@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
   Textarea,
-  useSurface,
+  useBaba,
 } from "babavoss/ui"
 import { UI_ROUTE } from "../routes.ts"
 import type { Finding, ReviewStanding, ScoredPerspective, Severity } from "../score.ts"
@@ -72,7 +72,7 @@ function severityGutter(sev: Severity): string {
 }
 
 function ReviewApp() {
-  const { view, role, offered, error, act, stealLease } = useSurface(UI_ROUTE)
+  const { view, role, offered, error, act, stealLease } = useBaba(UI_ROUTE)
   const [creatingReview, setCreatingReview] = useState(false)
   const [newTitle, setNewTitle] = useState("")
   const [newPerspectives, setNewPerspectives] = useState("security,cleanliness,testing,lean")
@@ -783,6 +783,6 @@ export function mountReviewUi(): void {
   mountBabaUi(ReviewApp)
 }
 
-if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
   mountReviewUi()
 }

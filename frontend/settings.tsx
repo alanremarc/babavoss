@@ -1,4 +1,4 @@
-// Layered Studio Settings page with User -> Workspace (git) -> Local inheritance cascade, per-row provenance, and override management
+// Layered Studio Settings page with User -> Home (git) -> Local inheritance cascade, per-row provenance, and override management
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {
@@ -129,9 +129,9 @@ function InheritancePopover({
   readonly trigger: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const canMoveToProject = state.isSetInActive && activeLayer === "local"
+  const canMoveToHome = state.isSetInActive && activeLayer === "local"
   const canMoveToUser =
-    state.isSetInActive && (activeLayer === "local" || activeLayer === "project")
+    state.isSetInActive && (activeLayer === "local" || activeLayer === "home")
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive)
 
   return (
@@ -235,19 +235,19 @@ function InheritancePopover({
                 <span>Clear {layerLabel(state.shadowedBy.layer)}</span>
               </Button>
             )}
-            {canMoveToProject && (
+            {canMoveToHome && (
               <Button
                 type="button"
                 size="xs"
                 variant="outline"
                 className="h-6 gap-1 text-meta"
                 onClick={() => {
-                  onMoveToLayer("local", "project", state.group.id)
+                  onMoveToLayer("local", "home", state.group.id)
                   setOpen(false)
                 }}
               >
                 <ArrowDownLeftIcon className="size-3" aria-hidden />
-                <span>Move to Workspace</span>
+                <span>Move to Home</span>
               </Button>
             )}
             {canMoveToUser && (
@@ -514,7 +514,7 @@ function DynamicPad({
         <div className="flex items-center gap-2">
           <span className="text-meta text-muted-foreground">Wash</span>
           <Segmented
-            label="Surface wash"
+            label="Program wash"
             value={wash}
             options={WASH_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
             onChange={(id) => {
@@ -734,11 +734,11 @@ const LAYER_META: Readonly<
   user: {
     label: "User",
     fallbackFile: "~/.babavoss/config/settings.json",
-    role: "Global defaults across workspaces",
+    role: "Global defaults across homes",
     icon: <UserIcon className="size-3 shrink-0" aria-hidden />,
   },
-  project: {
-    label: "Workspace",
+  home: {
+    label: "Home",
     fallbackFile: ".baba/settings.json",
     role: "Git-tracked · shared with worktrees",
     icon: <GitBranchIcon className="size-3 shrink-0" aria-hidden />,
@@ -758,7 +758,7 @@ export function SettingsPage() {
 
   const activeLayer: ConfigLayer = editLayer
 
-  // Layer-resolved values so selecting User or Workspace displays & edits that layer's values directly
+  // Layer-resolved values so selecting User or Home displays & edits that layer's values directly
   const layerSettings = useMemo(
     () => resolveSettingsAtLayer(layeredSettings, activeLayer, settings),
     [layeredSettings, activeLayer, settings],
@@ -767,7 +767,7 @@ export function SettingsPage() {
   const counts = useMemo(
     () => ({
       user: countLayerGroups(layeredSettings, "user"),
-      project: countLayerGroups(layeredSettings, "project"),
+      home: countLayerGroups(layeredSettings, "home"),
       local: countLayerGroups(layeredSettings, "local"),
     }),
     [layeredSettings],
@@ -828,8 +828,8 @@ export function SettingsPage() {
   const activeFile = shortenConfigPath(
     activeLayer === "user"
       ? layeredSettings?.files.user
-      : activeLayer === "project"
-        ? layeredSettings?.files.project
+      : activeLayer === "home"
+        ? layeredSettings?.files.home
         : layeredSettings?.files.local,
     LAYER_META[activeLayer].fallbackFile,
   )
@@ -848,7 +848,7 @@ export function SettingsPage() {
     },
   }
 
-  const visibleLayers: readonly ConfigLayer[] = ["user", "project", "local"]
+  const visibleLayers: readonly ConfigLayer[] = ["user", "home", "local"]
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -869,8 +869,8 @@ export function SettingsPage() {
               const fileForLayer = shortenConfigPath(
                 layer === "user"
                   ? layeredSettings?.files.user
-                  : layer === "project"
-                    ? layeredSettings?.files.project
+                  : layer === "home"
+                    ? layeredSettings?.files.home
                     : layeredSettings?.files.local,
                 meta.fallbackFile,
               )
@@ -1090,7 +1090,7 @@ export function SettingsPage() {
                   {visible(states.scale) && (
                     <SettingRow
                       label="Text size"
-                      note="Scale studio and tasks"
+                      note="Scale studio and babas"
                       state={states.scale}
                       {...rowProps}
                     >
@@ -1105,7 +1105,7 @@ export function SettingsPage() {
                   {visible(states.side) && (
                     <SettingRow
                       label="Side"
-                      note="Where a task's sidebar stands"
+                      note="Where a baba's sidebar stands"
                       state={states.side}
                       {...rowProps}
                     >

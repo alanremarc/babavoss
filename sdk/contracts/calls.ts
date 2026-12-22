@@ -6,7 +6,7 @@ import type { CapabilityName } from "./manifest.ts"
 // read: looks at something. change: alters something local. send: others will see it. run: starts something.
 export type CallKind = "read" | "change" | "send" | "run"
 
-// Optional on every host.* params object. The task author writes it for the person.
+// Optional on every host.* params object. The baba author writes it for the person.
 export interface CallLabel {
   // A short human name, such as "Post MR comment".
   readonly label?: string
@@ -34,14 +34,14 @@ export interface CallControls {
 export interface CallCause {
   readonly id?: string
   readonly actor: AuditActor
-  readonly handle?: string
+  readonly action?: string
   readonly route?: string
 }
 
 export interface HostCall {
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
-  readonly projectDir?: string
+  readonly homeDir?: string
   readonly capability: CapabilityName
   readonly label?: string
   readonly kind?: CallKind
@@ -58,7 +58,7 @@ export interface HeldCall extends HostCall {
 
 export interface ApiHeldCallsResponse {
   readonly calls: readonly HeldCall[]
-  /** For one workspace: how many calls wait in every other one. */
+  /** For one home: how many calls wait in every other one. */
   readonly elsewhere?: number
 }
 

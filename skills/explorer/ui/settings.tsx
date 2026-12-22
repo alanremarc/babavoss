@@ -1,4 +1,4 @@
-// Registered 3-layer Settings component for the Explorer skill (`User > Workspace > Local`)
+// Registered 3-layer Settings component for the Explorer skill (`User > Home > Local`)
 
 import { useState } from "react"
 import {
@@ -25,10 +25,10 @@ export type ExplorerSettingsValues = {
 }
 
 export function ExplorerSettings() {
-  const { snapshot, isProjectScoped, patch, reset } = useSkillSettings<ExplorerSettingsValues>({
+  const { snapshot, isHomeScoped, patch, reset } = useSkillSettings<ExplorerSettingsValues>({
     ...EXPLORER_SETTINGS_DEFAULTS,
   })
-  const [activeLayer, setActiveLayer] = useState<ConfigLayer>(isProjectScoped ? "local" : "user")
+  const [activeLayer, setActiveLayer] = useState<ConfigLayer>(isHomeScoped ? "local" : "user")
 
   const commit = (layer: ConfigLayer, values: Partial<ExplorerSettingsValues>) => {
     void patch(layer, values)

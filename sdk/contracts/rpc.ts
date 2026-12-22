@@ -1,14 +1,14 @@
-// WebSocket RPC frames between Baba Studio Host and Task VMs plus CLI/Studio control API envelopes
+// WebSocket RPC frames between Baba Studio Host and Baba VMs plus CLI/Studio control API envelopes
 
 import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
 import type { CallCause, HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
-import type { SurfaceErrorShape } from "./errors.ts"
+import type { HostErrorShape } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
-import type { TaskNotice, TaskRuntimeKind } from "./task.ts"
+import type { BabaNotice, BabaRuntimeKind } from "./baba.ts"
 import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
-import type { ActResult, FsWatchEvent, ViewSnapshot } from "./surface.ts"
+import type { ActResult, FsWatchEvent, ViewSnapshot } from "./program.ts"
 
 export type ClientRole = "browser" | "headless"
 
@@ -31,7 +31,7 @@ export type RpcClientToDaemon =
       readonly type: "reply"
       readonly id: string
       readonly ok: false
-      readonly error: SurfaceErrorShape
+      readonly error: HostErrorShape
     }
   | {
       readonly type: "syscall"
@@ -43,7 +43,7 @@ export type RpcClientToDaemon =
   | {
       readonly type: "person_act"
       readonly id: string
-      readonly handle: string
+      readonly action: string
       readonly payload?: unknown
       readonly route?: string
     }
@@ -111,7 +111,7 @@ export type RpcDaemonToClient =
       readonly type: "skill_settings_result"
       readonly id: string
       readonly ok: false
-      readonly error: SurfaceErrorShape
+      readonly error: HostErrorShape
     }
   | {
       readonly type: "vm_view"
@@ -122,7 +122,7 @@ export type RpcDaemonToClient =
   | {
       readonly type: "vm_act"
       readonly id: string
-      readonly handle: string
+      readonly action: string
       readonly payload?: unknown
       readonly route?: string
       readonly cause?: CallCause
@@ -146,7 +146,7 @@ export type RpcDaemonToClient =
       readonly type: "syscall_result"
       readonly id: string
       readonly ok: false
-      readonly error: SurfaceErrorShape
+      readonly error: HostErrorShape
     }
   | {
       readonly type: "person_act_result"
@@ -172,7 +172,7 @@ export type RpcDaemonToClient =
     }
   | {
       readonly type: "error"
-      readonly error: SurfaceErrorShape
+      readonly error: HostErrorShape
     }
 
 export interface ApiSkillSummary {
@@ -187,7 +187,7 @@ export interface ApiSkillSummary {
   readonly capabilities: CapabilityDeclarations
 }
 
-export interface ProjectRecord {
+export interface HomeRecord {
   readonly slug: string
   readonly name: string
   readonly path: string
@@ -195,7 +195,7 @@ export interface ProjectRecord {
   readonly lastSeenAt: string
 }
 
-export interface ApiProjectSummary extends ProjectRecord {
+export interface ApiHomeSummary extends HomeRecord {
   readonly displayPath?: string
   readonly isGit?: boolean
   readonly isWorktree?: boolean
@@ -203,16 +203,16 @@ export interface ApiProjectSummary extends ProjectRecord {
   readonly repoRoot?: string
   readonly exists: boolean
   readonly skillCount: number
-  readonly openTasks: number
-  readonly savedTasks: number
+  readonly openBabas: number
+  readonly savedBabas: number
 }
 
-export interface ApiProjectsResponse {
-  readonly projects: readonly ApiProjectSummary[]
-  readonly defaultProjectSlug?: string
+export interface ApiHomesResponse {
+  readonly homes: readonly ApiHomeSummary[]
+  readonly defaultHomeSlug?: string
 }
 
-export interface ApiAddProjectRequest {
+export interface ApiAddHomeRequest {
   readonly path: string
   readonly name?: string
 }
@@ -222,12 +222,12 @@ export interface ApiSkillsResponse {
 }
 
 
-export interface ApiTaskSummary {
-  readonly taskId: string
+export interface ApiBabaSummary {
+  readonly babaId: string
   readonly skill: string
   readonly title?: string
-  readonly projectDir: string
-  readonly runtime: TaskRuntimeKind
+  readonly homeDir: string
+  readonly runtime: BabaRuntimeKind
   readonly open?: boolean
   readonly gen: number
   readonly route: string
@@ -239,84 +239,84 @@ export interface ApiTaskSummary {
   readonly canUndo?: boolean
 }
 
-export interface ApiTasksResponse {
-  readonly notices: readonly TaskNotice[]
-  readonly tasks: readonly ApiTaskSummary[]
+export interface ApiBabasResponse {
+  readonly notices: readonly BabaNotice[]
+  readonly babas: readonly ApiBabaSummary[]
 }
 
-export interface ApiOpenTaskRequest {
+export interface ApiOpenBabaRequest {
   readonly skill: string
-  readonly taskId?: string
+  readonly babaId?: string
   readonly headless?: boolean
-  readonly projectDir?: string
+  readonly homeDir?: string
 }
 
-export interface ApiOpenTaskResponse {
-  readonly taskId: string
+export interface ApiOpenBabaResponse {
+  readonly babaId: string
   readonly skill: string
-  readonly runtime: TaskRuntimeKind
+  readonly runtime: BabaRuntimeKind
   readonly gen: number
   readonly url: string
   readonly studioUrl: string
   readonly resumed: boolean
 }
 
-/** `POST /__api/suspend`: checkpoints a workspace's live tasks before its browser tab leaves. They stay open. */
-export interface ApiSuspendWorkspaceRequest {
-  readonly project: string
+/** `POST /__api/suspend`: checkpoints a home's live babas before its browser tab leaves. They stay open. */
+export interface ApiSuspendHomeRequest {
+  readonly home: string
 }
 
-export interface ApiSuspendWorkspaceResponse {
+export interface ApiSuspendHomeResponse {
   readonly ok: boolean
   readonly saved: number
 }
 
-export interface ApiCloseTaskRequest {
-  readonly taskId: string
-  readonly projectDir?: string
+export interface ApiCloseBabaRequest {
+  readonly babaId: string
+  readonly homeDir?: string
 }
 
-export interface ApiCloseTaskResponse {
+export interface ApiCloseBabaResponse {
   readonly ok: true
-  readonly taskId: string
+  readonly babaId: string
   readonly gen: number
   readonly saved: boolean
 }
 
-export interface ApiReloadTaskRequest {
-  readonly taskId: string
-  readonly projectDir?: string
+export interface ApiReloadBabaRequest {
+  readonly babaId: string
+  readonly homeDir?: string
 }
 
-export interface ApiReloadTaskResponse {
+export interface ApiReloadBabaResponse {
   readonly ok: true
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly gen: number
   readonly bundleSha256: string
 }
 
-export interface ApiResetTaskRequest {
-  readonly projectDir?: string
-  readonly project?: string
+export interface ApiResetBabaRequest {
+  readonly homeDir?: string
+  readonly home?: string
 }
 
-export interface ApiResetTaskResponse {
+export interface ApiResetBabaResponse {
   readonly ok: true
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly gen: number
   readonly canUndo: boolean
 }
 
 export interface ApiUndoResetRequest {
-  readonly projectDir?: string
-  readonly project?: string
+  readonly homeDir?: string
+  readonly home?: string
 }
 
 export interface ApiUndoResetResponse {
   readonly ok: true
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly gen: number
   /** The undo replaced newer work, which another undo brings back. */
@@ -324,51 +324,51 @@ export interface ApiUndoResetResponse {
 }
 
 export interface ApiViewRequest {
-  readonly taskId: string
+  readonly babaId: string
   readonly route: string
   readonly full?: boolean
-  readonly projectDir?: string
+  readonly homeDir?: string
 }
 
 export interface ApiViewResponse {
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
-  readonly notices: readonly TaskNotice[]
+  readonly notices: readonly BabaNotice[]
   readonly result: ViewReadResult
-  // This task's host calls that still need the person's answer.
+  // This baba's host calls that still need the person's answer.
   readonly waiting?: readonly HeldCall[]
 }
 
 export interface ApiActRequest {
-  readonly taskId: string
-  readonly handle: string
+  readonly babaId: string
+  readonly action: string
   readonly payload?: unknown
   readonly gen: number
   readonly route?: string
-  readonly projectDir?: string
+  readonly homeDir?: string
 }
 
 export interface ApiActOkResponse {
   readonly ok: true
   readonly status: 200
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly gen: number
   readonly quiet: boolean
   readonly route?: string
   readonly summary?: string
-  readonly notices: readonly TaskNotice[]
+  readonly notices: readonly BabaNotice[]
   readonly view?: ViewReadResult
 }
 
 export interface ApiActRefusalResponse {
   readonly ok: false
   readonly status: 422
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly gen: number
   readonly reason: string
-  readonly notices: readonly TaskNotice[]
+  readonly notices: readonly BabaNotice[]
   // Set on the refusal that completes a friction streak: the moment to ask the agent why.
   readonly journalInvite?: boolean
 }
@@ -376,13 +376,13 @@ export interface ApiActRefusalResponse {
 export interface ApiActConflictResponse {
   readonly ok: false
   readonly status: 409
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly expectedGen: number
   readonly currentGen: number
   readonly diff?: ViewDiff
   readonly view?: ViewSnapshot
-  readonly notices: readonly TaskNotice[]
+  readonly notices: readonly BabaNotice[]
   readonly journalInvite?: boolean
 }
 
@@ -390,11 +390,11 @@ export interface ApiActConflictResponse {
 export interface ApiActWaitingResponse {
   readonly ok: false
   readonly status: 202
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly gen: number
   readonly waiting: HeldCall
-  readonly notices: readonly TaskNotice[]
+  readonly notices: readonly BabaNotice[]
 }
 
 export type ApiActResponse =
@@ -406,21 +406,21 @@ export type ApiActResponse =
 export type ApiBatchStep =
   | {
       readonly kind: "view"
-      readonly taskId: string
+      readonly babaId: string
       readonly route: string
       readonly full?: boolean
     }
   | {
       readonly kind: "act"
-      readonly taskId: string
-      readonly handle: string
+      readonly babaId: string
+      readonly action: string
       readonly payload?: unknown
       readonly route?: string
     }
 
 export interface ApiBatchRequest {
   readonly startGen?: number
-  readonly projectDir?: string
+  readonly homeDir?: string
   readonly steps: readonly ApiBatchStep[]
 }
 
@@ -432,20 +432,20 @@ export interface ApiBatchStepResult {
   readonly gen?: number
   readonly view?: ViewReadResult
   readonly act?: ApiActResponse
-  readonly error?: SurfaceErrorShape
+  readonly error?: HostErrorShape
 }
 
 export interface ApiBatchResponse {
   readonly ok: boolean
-  readonly notices: readonly TaskNotice[]
+  readonly notices: readonly BabaNotice[]
   readonly results: readonly ApiBatchStepResult[]
 }
 
 export interface ApiAuditResponse {
-  readonly taskId?: string
+  readonly babaId?: string
   readonly skill?: string
-  readonly scope?: "user" | "project" | "all"
-  readonly projectSlug?: string
+  readonly scope?: "user" | "home" | "all"
+  readonly homeSlug?: string
   readonly events: readonly AuditEvent[]
   readonly journal: readonly JournalEntry[]
   readonly report: DiagnosticReport
@@ -454,13 +454,13 @@ export interface ApiAuditResponse {
 
 export interface ApiAuditSettingsPatchRequest extends AuditSettingsPatch {
   readonly layer?: ConfigLayer
-  readonly project?: string
-  readonly projectDir?: string
+  readonly home?: string
+  readonly homeDir?: string
   readonly reset?: boolean
 }
 
 export interface ApiDiagnoseResponse {
-  readonly taskId?: string
+  readonly babaId?: string
   readonly report: DiagnosticReport
 }
 
@@ -485,9 +485,9 @@ export interface HostHealth {
   readonly heapUsedBytes: number
   readonly heapTotalBytes: number
   readonly cpuPercent: number
-  readonly openTasks: number
-  readonly browserTasks: number
-  readonly headlessTasks: number
+  readonly openBabas: number
+  readonly browserBabas: number
+  readonly headlessBabas: number
   readonly sseClients: number
   readonly heldCalls: number
 }
@@ -496,7 +496,7 @@ export interface ApiStatusResponse {
   readonly pid: number
   readonly port: number
   readonly version: string
-  readonly home: string
+  readonly dataDir: string
   readonly uptimeMs: number
   readonly headlessBackend: string
   readonly mode: HostRunMode
@@ -520,12 +520,12 @@ export interface ApiRestartResponse {
 }
 
 export type StudioEventKind =
-  | "tasks_changed"
-  | "projects_changed"
+  | "babas_changed"
+  | "homes_changed"
   | "skills_changed"
   | "settings_changed"
   | "audit_event"
-  | "task_reloaded"
+  | "baba_reloaded"
   | "calls_changed"
 
 export interface StudioEvent {
@@ -548,13 +548,13 @@ export interface FsDirectoryEntry {
 }
 
 export interface ApiFsDiscoverResponse {
-  readonly homeDir: string
+  readonly userHomeDir: string
   readonly nativePickerSupported: boolean
-  readonly projects: readonly FsDirectoryEntry[]
+  readonly homes: readonly FsDirectoryEntry[]
 }
 
 export interface ApiFsBrowseResponse {
-  readonly homeDir: string
+  readonly userHomeDir: string
   readonly dir: string
   readonly displayDir: string
   readonly parentDir: string | null

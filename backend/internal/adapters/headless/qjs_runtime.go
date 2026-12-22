@@ -1,4 +1,4 @@
-// Embedded QuickJS-NG (wazero) HeadlessRuntime adapter running isolated Phase 1 skill VMs over /__surface/rpc.
+// Embedded QuickJS-NG (wazero) HeadlessRuntime adapter running isolated Phase 1 skill VMs over /__baba/rpc.
 package headless
 
 import (
@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	defaultQjsMemoryLimit  = 64 * 1024 * 1024 // 64 MiB per task VM
+	defaultQjsMemoryLimit  = 64 * 1024 * 1024 // 64 MiB per baba VM
 	defaultQjsMaxStackSize = 2 * 1024 * 1024  // 2 MiB JS call stack
 	defaultQjsBootTimeout  = 10 * time.Second
 	defaultQjsExecTimeout  = 10 * time.Second
@@ -41,7 +41,7 @@ var (
 // QjsOption configures QjsRuntime limits and timeouts.
 type QjsOption func(*QjsRuntime)
 
-// WithMemoryLimit sets the QuickJS heap memory limit in bytes for each launched task VM.
+// WithMemoryLimit sets the QuickJS heap memory limit in bytes for each launched baba VM.
 func WithMemoryLimit(bytes int) QjsOption {
 	return func(r *QjsRuntime) {
 		if bytes > 0 {
@@ -59,7 +59,7 @@ func WithExecTimeout(d time.Duration) QjsOption {
 	}
 }
 
-// QjsRuntime executes Phase 1 skill bundles inside per-task QuickJS-NG (wazero) VMs.
+// QjsRuntime executes Phase 1 skill bundles inside per-baba QuickJS-NG (wazero) VMs.
 type QjsRuntime struct {
 	memoryLimit  int
 	maxStackSize int
@@ -414,7 +414,7 @@ func (inst *qjsInstance) stopAllTimers() {
 
 func (inst *qjsInstance) abort(reason string) {
 	inst.stopOnce.Do(func() {
-		fmt.Fprintf(os.Stderr, "[qjs] aborting task=%s skill=%s: %s\n", inst.spec.TaskID, inst.spec.Skill.Name, reason)
+		fmt.Fprintf(os.Stderr, "[qjs] aborting baba=%s skill=%s: %s\n", inst.spec.BabaID, inst.spec.Skill.Name, reason)
 		inst.cancel()
 		inst.stopAllTimers()
 		_ = inst.conn.Close(websocket.StatusInternalError, reason)
@@ -590,7 +590,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 			return
 		}
 
-		shape := contracts.SurfaceErrorShape{
+		shape := contracts.HostErrorShape{
 			Code:    contracts.E_RUNTIME_FAILED,
 			Message: "headless runtime error",
 		}
@@ -622,29 +622,35 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 
 	// Set initial launch metadata globals directly so no JS string escaping is needed.
 	global := qctx.Global()
-	global.SetPropertyStr("__SURFACE_HEADLESS", qctx.NewBool(true))
-	global.SetPropertyStr("__SURFACE_RPC_URL", newString(qctx, inst.spec.RPCURL))
-	global.SetPropertyStr("__SURFACE_LAUNCH_TOKEN", newString(qctx, inst.spec.LaunchToken))
-	global.SetPropertyStr("__SURFACE_SKILL", newString(qctx, inst.spec.Skill.Name))
-	global.SetPropertyStr("__SURFACE_TASK_ID", newString(qctx, inst.spec.TaskID))
+	global.SetPropertyStr("__BABA_HEADLESS", qctx.NewBool(true))
+	global.SetPropertyStr("__BABA_RPC_URL", newString(qctx, inst.spec.RPCURL))
+	global.SetPropertyStr("__BABA_LAUNCH_TOKEN", newString(qctx, inst.spec.LaunchToken))
+	global.SetPropertyStr("__BABA_SKILL", newString(qctx, inst.spec.Skill.Name))
+	global.SetPropertyStr("__BABA_ID", newString(qctx, inst.spec.BabaID))
+	for old, current := range map[string]string{
+		"__SURFACE_HEADLESS": "__BABA_HEADLESS", "__SURFACE_RPC_URL": "__BABA_RPC_URL", "__SURFACE_LAUNCH_TOKEN": "__BABA_LAUNCH_TOKEN",
+		"__SURFACE_SKILL": "__BABA_SKILL", "__SURFACE_TASK_ID": "__BABA_ID", "__SURFACE_PAGE_ID": "__BABA_ID",
+	} {
+		global.SetPropertyStr(old, global.GetPropertyStr(current))
+	}
 
 	// Evaluate bootstrap harness; returns the private bridge object held only by Go.
-	bridge, err := rt.Eval("<surface-bootstrap>", qjs.Code(qjsBootstrapJS))
+	bridge, err := rt.Eval("<baba-bootstrap>", qjs.Code(qjsBootstrapJS))
 	if err != nil {
 		bootCh <- fmt.Errorf("evaluate qjs sandbox bootstrap: %w", err)
 		return
 	}
 	defer bridge.Free()
 
-	// Announce headless client BEFORE executing the bundle so ready (triggered on window.__surface assignment) always follows hello.
+	// Announce headless client BEFORE executing the bundle so ready (triggered on window.__baba assignment) always follows hello.
 	inst.enqueueWrite(contracts.RpcClientToDaemon{
 		Type: "hello",
 		Role: contracts.ClientRoleHeadless,
 	})
 
-	bundleName := inst.spec.Skill.Name + "/surface.js"
+	bundleName := inst.spec.Skill.Name + "/blueprint.js"
 	if inst.spec.Skill.Name == "" {
-		bundleName = "surface.js"
+		bundleName = "blueprint.js"
 	}
 
 	stopBootWatch := inst.startExecWatchdog("bundle boot", inst.bootTimeout)
@@ -666,7 +672,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		return
 	}
 
-	// Ensure ready is sent if window.__surface was registered via defineProperty or prior to setter hook.
+	// Ensure ready is sent if window.__baba was registered via defineProperty or prior to setter hook.
 	if inst.runProtected("maybeSendReady", func() {
 		if v, callErr := bridge.InvokeJS("maybeSendReady"); callErr == nil && v != nil {
 			v.Free()
@@ -811,7 +817,7 @@ func randomUUIDv4() string {
 }
 
 // qjsBootstrapJS sets up browser-compatible globals, scrubs QuickJS/Node/Bun globals, wires
-// window.__surfaceHost syscalls, and returns the private RPC dispatcher object to Go.
+// window.__babaHost syscalls, and returns the private RPC dispatcher object to Go.
 const qjsBootstrapJS = `(function() {
   const randomUUID = globalThis.__qjsRandomUUID;
   const notifyReady = globalThis.__qjsNotifyReady;
@@ -996,7 +1002,7 @@ const qjsBootstrapJS = `(function() {
     };
   }
 
-  // Host capability RPC bridge (window.__surfaceHost).
+  // Host capability RPC bridge (window.__babaHost).
   let syscallSeq = 0;
   const pendingSyscalls = new Map();
   const watchHandlers = new Map();
@@ -1022,7 +1028,7 @@ const qjsBootstrapJS = `(function() {
     });
   }
 
-  globalThis.__surfaceHost = {
+  globalThis.__babaHost = {
     fs: {
       read: (params) => syscall("host.fs.read", params),
       write: (params) => syscall("host.fs.write", params),
@@ -1044,30 +1050,42 @@ const qjsBootstrapJS = `(function() {
     net: (params) => syscall("host.net", params)
   };
 
-  // Track window.__surface registration and send "ready" at most once.
-  let surfaceRef = undefined;
+  // Track window.__baba registration and send "ready" at most once.
+  let programRef = undefined;
   let readySent = false;
   function maybeSendReady() {
-    if (readySent || !surfaceRef) {
+    if (readySent || !programRef) {
       return;
     }
     readySent = true;
     notifyReady();
   }
 
-  Object.defineProperty(globalThis, "__surface", {
+  Object.defineProperty(globalThis, "__baba", {
     configurable: true,
     enumerable: true,
     get() {
-      return surfaceRef;
+      return programRef;
     },
     set(val) {
-      surfaceRef = val;
+      programRef = val;
       if (val) {
         maybeSendReady();
       }
     }
   });
+
+  // Bundles built before babas had their own words register and read the same objects under older names.
+  Object.defineProperty(globalThis, "__surface", {
+    configurable: true,
+    get() {
+      return programRef;
+    },
+    set(val) {
+      globalThis.__baba = val;
+    }
+  });
+  globalThis.__surfaceHost = globalThis.__babaHost;
 
   // Serialize lease_assigned snapshot hydration ahead of subsequent vm_* RPC calls.
   let leaseInitPromise = Promise.resolve();
@@ -1096,8 +1114,8 @@ const qjsBootstrapJS = `(function() {
         const snapshot = msg.snapshot;
         leaseInitPromise = leaseInitPromise.then(async () => {
           try {
-            if (surfaceRef && typeof surfaceRef.load === "function") {
-              await surfaceRef.load(snapshot);
+            if (programRef && typeof programRef.load === "function") {
+              await programRef.load(snapshot);
             }
           } catch (_) {
             // Handled via explicit vm_load if needed.
@@ -1137,18 +1155,18 @@ const qjsBootstrapJS = `(function() {
       (async () => {
         try {
           await leaseInitPromise;
-          if (!surfaceRef) {
-            throw new Error("window.__surface was not registered by skill bundle");
+          if (!programRef) {
+            throw new Error("window.__baba was not registered by skill bundle");
           }
           let result;
           if (msg.type === "vm_view") {
-            result = await descend(msg.cause, () => surfaceRef.view(msg.route));
+            result = await descend(msg.cause, () => programRef.view(msg.route));
           } else if (msg.type === "vm_act") {
-            result = await descend(msg.cause, () => surfaceRef.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined));
+            result = await descend(msg.cause, () => programRef.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
           } else if (msg.type === "vm_dump") {
-            result = await surfaceRef.dump();
+            result = await programRef.dump();
           } else {
-            await surfaceRef.load(msg.snapshot);
+            await programRef.load(msg.snapshot);
             result = { ok: true };
           }
           const jsonOut = result === undefined ? "null" : JSON.stringify(result);

@@ -29,8 +29,8 @@ func (d *Daemon) performRestart() {
 	}
 
 	port := d.Port()
-	home := d.paths.Root
-	project := d.defaultProjectDir
+	dataDir := d.paths.Root
+	home := d.defaultHomeDir
 
 	_ = d.Stop(stopCtx)
 
@@ -41,17 +41,15 @@ func (d *Daemon) performRestart() {
 
 	args := []string{
 		"daemon", "start", "--foreground",
-		"--home", home,
+		"--data", dataDir,
 		"--port", strconv.Itoa(port),
-		"--project", project,
+		"--home", home,
 	}
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(
 		os.Environ(),
-		"BABAVOSS_HOME="+home,
+		"BABAVOSS_DATA="+dataDir,
 		"BABAVOSS_PORT="+strconv.Itoa(port),
-		"SURFACE_HOME="+home,
-		"SURFACE_PORT="+strconv.Itoa(port),
 	)
 	cmd.Stdin = nil
 	cmd.Stdout = nil
@@ -65,7 +63,7 @@ func (d *Daemon) performRestart() {
 }
 
 // RunForeground runs the Baba Studio Host Daemon in the foreground until ctx cancels, SIGINT/SIGTERM arrives, or /__api/shutdown is called.
-func RunForeground(ctx context.Context, homeDir, projectDir string, port *int) error {
+func RunForeground(ctx context.Context, userHomeDir, homeDir string, port *int) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -74,9 +72,9 @@ func RunForeground(ctx context.Context, homeDir, projectDir string, port *int) e
 	defer stopSignals()
 
 	d := New(Options{
-		Home:              homeDir,
-		Port:              port,
-		DefaultProjectDir: projectDir,
+		DataDir:        userHomeDir,
+		Port:           port,
+		DefaultHomeDir: homeDir,
 	})
 
 	info, err := d.Start(sigCtx)
@@ -84,7 +82,7 @@ func RunForeground(ctx context.Context, homeDir, projectDir string, port *int) e
 		return err
 	}
 
-	fmt.Printf("surface-daemon listening on http://127.0.0.1:%d (pid=%d, home=%s)\n", info.Port, info.PID, info.Home)
+	fmt.Printf("baba-daemon listening on http://127.0.0.1:%d (pid=%d, dataDir=%s)\n", info.Port, info.PID, info.DataDir)
 
 	select {
 	case <-sigCtx.Done():

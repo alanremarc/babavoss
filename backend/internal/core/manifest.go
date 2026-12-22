@@ -12,11 +12,11 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// ManifestValidationResult is the outcome of validating a raw surface.json document.
+// ManifestValidationResult is the outcome of validating a raw blueprint.json document.
 type ManifestValidationResult struct {
-	OK       bool                       `json:"ok"`
-	Manifest *contracts.SurfaceManifest `json:"manifest,omitempty"`
-	Errors   []string                   `json:"errors,omitempty"`
+	OK       bool                         `json:"ok"`
+	Manifest *contracts.BlueprintManifest `json:"manifest,omitempty"`
+	Errors   []string                     `json:"errors,omitempty"`
 }
 
 // HostRouteKind classifies a parsed HTTP Host header.
@@ -24,15 +24,15 @@ type HostRouteKind string
 
 const (
 	HostRouteStudio  HostRouteKind = "studio"
-	HostRouteTask    HostRouteKind = "task"
+	HostRouteBaba    HostRouteKind = "baba"
 	HostRouteInvalid HostRouteKind = "invalid"
 )
 
-// ParsedHostRoute is the result of parsing a Host header into studio, task, or invalid.
+// ParsedHostRoute is the result of parsing a Host header into studio, baba, or invalid.
 type ParsedHostRoute struct {
 	Kind   HostRouteKind `json:"kind"`
 	Skill  string        `json:"skill,omitempty"`
-	TaskID string        `json:"taskId,omitempty"`
+	BabaID string        `json:"babaId,omitempty"`
 	Host   string        `json:"host,omitempty"`
 }
 
@@ -41,7 +41,7 @@ var (
 	trailingPortRe = regexp.MustCompile(`:\d+$`)
 )
 
-// IsValidSlug reports whether value is a valid lowercase skill or taskId slug.
+// IsValidSlug reports whether value is a valid lowercase skill or babaId slug.
 func IsValidSlug(value string) bool {
 	return slugRe.MatchString(value)
 }
@@ -149,7 +149,7 @@ func validateCapabilities(raw any, present bool, errors *[]string) *contracts.Ca
 	return out
 }
 
-// ValidateManifest validates a decoded JSON value as a SurfaceManifest.
+// ValidateManifest validates a decoded JSON value as a BlueprintManifest.
 func ValidateManifest(raw any) ManifestValidationResult {
 	obj, ok := asMap(raw)
 	if !ok {
@@ -227,7 +227,7 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		return ManifestValidationResult{OK: false, Errors: errors}
 	}
 
-	manifest := &contracts.SurfaceManifest{
+	manifest := &contracts.BlueprintManifest{
 		SchemaVersion: 1,
 		Name:          name,
 		Version:       version,
@@ -243,7 +243,7 @@ func ValidateManifest(raw any) ManifestValidationResult {
 	return ManifestValidationResult{OK: true, Manifest: manifest}
 }
 
-// ValidateManifestJSON unmarshals raw JSON bytes and validates them as a SurfaceManifest.
+// ValidateManifestJSON unmarshals raw JSON bytes and validates them as a BlueprintManifest.
 func ValidateManifestJSON(data []byte) ManifestValidationResult {
 	var raw any
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -255,7 +255,7 @@ func ValidateManifestJSON(data []byte) ManifestValidationResult {
 	return ValidateManifest(raw)
 }
 
-// ParseHostHeader parses an HTTP Host header into studio, <skill>.<taskId>.localhost task, or invalid.
+// ParseHostHeader parses an HTTP Host header into studio, <skill>.<babaId>.localhost baba, or invalid.
 func ParseHostHeader(hostHeader string) ParsedHostRoute {
 	if hostHeader == "" {
 		return ParsedHostRoute{Kind: HostRouteStudio}
@@ -273,12 +273,12 @@ func ParseHostHeader(hostHeader string) ParsedHostRoute {
 		parts := strings.Split(prefix, ".")
 		if len(parts) == 2 {
 			skill := parts[0]
-			taskID := parts[1]
-			if slugRe.MatchString(skill) && slugRe.MatchString(taskID) {
+			babaID := parts[1]
+			if slugRe.MatchString(skill) && slugRe.MatchString(babaID) {
 				return ParsedHostRoute{
-					Kind:   HostRouteTask,
+					Kind:   HostRouteBaba,
 					Skill:  skill,
-					TaskID: taskID,
+					BabaID: babaID,
 				}
 			}
 		}

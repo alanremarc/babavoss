@@ -28,9 +28,9 @@ const (
 	MinRefusalReasonLen = 12
 	// ReadStormCount is the threshold for repeated reads at the same gen or repeated --full reads.
 	ReadStormCount = 3
-	// MinEmptySummaryCount is the count of summary-less 200 acts on one handle before flagging.
+	// MinEmptySummaryCount is the count of summary-less 200 acts on one action before flagging.
 	MinEmptySummaryCount = 2
-	// MinNoisyGenChurnCount is the count of non-quiet empty-diff 200 acts on one handle before flagging.
+	// MinNoisyGenChurnCount is the count of non-quiet empty-diff 200 acts on one action before flagging.
 	MinNoisyGenChurnCount = 2
 )
 
@@ -39,7 +39,7 @@ type ViewQualityMetrics struct {
 	MaxFactBytes        int
 	MaxFactDepth        int
 	FactsHash           string
-	UndocumentedHandles int
+	UndocumentedActions int
 }
 
 // IsUIRoute reports whether route is a dedicated browser UI route excluded from agent-read lints.
@@ -75,7 +75,7 @@ func valueNestingDepth(v any) int {
 	}
 }
 
-// InspectViewMetrics computes deterministic surface-output quality metrics from a ViewSnapshot.
+// InspectViewMetrics computes deterministic baba-output quality metrics from a ViewSnapshot.
 func InspectViewMetrics(view contracts.ViewSnapshot) ViewQualityMetrics {
 	var out ViewQualityMetrics
 	if len(view.Facts) > 0 {
@@ -92,9 +92,9 @@ func InspectViewMetrics(view contracts.ViewSnapshot) ViewQualityMetrics {
 			out.FactsHash = hex.EncodeToString(sum[:6])
 		}
 	}
-	for _, h := range view.Handles {
+	for _, h := range view.Actions {
 		if strings.TrimSpace(h.Description) == "" {
-			out.UndocumentedHandles++
+			out.UndocumentedActions++
 		}
 	}
 	return out
@@ -157,7 +157,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		contracts.AuditKindView:    0,
 		contracts.AuditKindAct:     0,
 		contracts.AuditKindSyscall: 0,
-		contracts.AuditKindTask:    0,
+		contracts.AuditKindBaba:    0,
 	}
 
 	type viewBloatEntry struct {
@@ -168,7 +168,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 	type refusalEntry struct {
 		skill      string
-		handle     string
+		action     string
 		count      int
 		lastReason string
 	}
@@ -199,12 +199,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 	type diffAmpEntry struct {
 		skill    string
-		handle   string
+		action   string
 		maxRatio float64
 		maxBytes int
 		count    int
 	}
-	type handleCountEntry struct {
+	type actionCountEntry struct {
 		skill      string
 		target     string
 		count      int
@@ -212,14 +212,14 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 	type routeGenKey struct {
 		skill  string
-		taskID string
+		babaID string
 		gen    int
 	}
 
 	maxViewByRoute := make(map[string]*viewBloatEntry)
 	maxViewOrder := make([]string, 0)
 
-	refusalsByHandle := make(map[string]*refusalEntry)
+	refusalsByAction := make(map[string]*refusalEntry)
 	refusalOrder := make([]string, 0)
 
 	conflictsBySkill := make(map[string]int)
@@ -234,33 +234,33 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	unstructuredByRoute := make(map[string]*unstructuredEntry)
 	unstructuredOrder := make([]string, 0)
 
-	// (skill, taskId, gen, factsHash) -> first non-UI route seen with that hash
+	// (skill, babaId, gen, factsHash) -> first non-UI route seen with that hash
 	routeHashFirst := make(map[string]string)
 	unscopedBySkill := make(map[string]*unscopedEntry)
 	unscopedOrder := make([]string, 0)
 
-	diffAmpByHandle := make(map[string]*diffAmpEntry)
+	diffAmpByAction := make(map[string]*diffAmpEntry)
 	diffAmpOrder := make([]string, 0)
 
-	offeredRefusedByHandle := make(map[string]*handleCountEntry)
+	offeredRefusedByAction := make(map[string]*actionCountEntry)
 	offeredRefusedOrder := make([]string, 0)
 
-	undocByTarget := make(map[string]*handleCountEntry)
+	undocByTarget := make(map[string]*actionCountEntry)
 	undocOrder := make([]string, 0)
 
-	vagueRefusalByHandle := make(map[string]*handleCountEntry)
+	vagueRefusalByAction := make(map[string]*actionCountEntry)
 	vagueRefusalOrder := make([]string, 0)
 
-	emptySummaryByHandle := make(map[string]*handleCountEntry)
+	emptySummaryByAction := make(map[string]*actionCountEntry)
 	emptySummaryOrder := make([]string, 0)
 
-	noisyGenByHandle := make(map[string]*handleCountEntry)
+	noisyGenByAction := make(map[string]*actionCountEntry)
 	noisyGenOrder := make([]string, 0)
 
-	viewsPerTaskGen := make(map[routeGenKey]int)
-	fullReadsByRoute := make(map[string]*handleCountEntry)
+	viewsPerBabaGen := make(map[routeGenKey]int)
+	fullReadsByRoute := make(map[string]*actionCountEntry)
 	fullReadOrder := make([]string, 0)
-	stormBySkill := make(map[string]*handleCountEntry)
+	stormBySkill := make(map[string]*actionCountEntry)
 	stormOrder := make([]string, 0)
 
 	observedSkills := make(map[string]struct{})
@@ -334,7 +334,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 
 				if event.FactsHash != "" && event.ViewBytes >= MinUnscopedRouteBytes {
-					hKey := fmt.Sprintf("%s\x00%s\x00%d\x00%s", event.Skill, event.TaskID, event.Gen, event.FactsHash)
+					hKey := fmt.Sprintf("%s\x00%s\x00%d\x00%s", event.Skill, event.BabaID, event.Gen, event.FactsHash)
 					if firstRoute, seen := routeHashFirst[hKey]; !seen {
 						routeHashFirst[hKey] = event.Route
 					} else if firstRoute != event.Route {
@@ -353,41 +353,41 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 				}
 
-				if event.UndocumentedHandles > 0 {
+				if event.UndocumentedActions > 0 {
 					key := event.Skill + "\x00" + event.Route
 					existing, ok := undocByTarget[key]
 					if !ok {
 						undocOrder = append(undocOrder, key)
-						undocByTarget[key] = &handleCountEntry{
+						undocByTarget[key] = &actionCountEntry{
 							skill:      event.Skill,
 							target:     event.Route,
-							count:      event.UndocumentedHandles,
-							lastReason: "missing handle description",
+							count:      event.UndocumentedActions,
+							lastReason: "missing action description",
 						}
-					} else if event.UndocumentedHandles > existing.count {
-						existing.count = event.UndocumentedHandles
+					} else if event.UndocumentedActions > existing.count {
+						existing.count = event.UndocumentedActions
 					}
 				}
 
-				rgKey := routeGenKey{skill: event.Skill, taskID: event.TaskID, gen: event.Gen}
-				viewsPerTaskGen[rgKey]++
-				if viewsPerTaskGen[rgKey] == ReadStormCount {
+				rgKey := routeGenKey{skill: event.Skill, babaID: event.BabaID, gen: event.Gen}
+				viewsPerBabaGen[rgKey]++
+				if viewsPerBabaGen[rgKey] == ReadStormCount {
 					existing, ok := stormBySkill[event.Skill]
 					if !ok {
 						stormOrder = append(stormOrder, event.Skill)
-						stormBySkill[event.Skill] = &handleCountEntry{
+						stormBySkill[event.Skill] = &actionCountEntry{
 							skill:      event.Skill,
 							target:     event.Route,
-							count:      viewsPerTaskGen[rgKey],
+							count:      viewsPerBabaGen[rgKey],
 							lastReason: fmt.Sprintf("gen %d read %d+ times without acting", event.Gen, ReadStormCount),
 						}
 					} else {
 						existing.count++
 					}
-				} else if viewsPerTaskGen[rgKey] > ReadStormCount {
+				} else if viewsPerBabaGen[rgKey] > ReadStormCount {
 					if existing, ok := stormBySkill[event.Skill]; ok {
-						if viewsPerTaskGen[rgKey] > existing.count {
-							existing.count = viewsPerTaskGen[rgKey]
+						if viewsPerBabaGen[rgKey] > existing.count {
+							existing.count = viewsPerBabaGen[rgKey]
 						}
 					}
 				}
@@ -397,7 +397,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					existing, ok := fullReadsByRoute[key]
 					if !ok {
 						fullReadOrder = append(fullReadOrder, key)
-						fullReadsByRoute[key] = &handleCountEntry{
+						fullReadsByRoute[key] = &actionCountEntry{
 							skill:  event.Skill,
 							target: event.Route,
 							count:  1,
@@ -410,17 +410,17 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 		case contracts.AuditKindAct:
 			if event.Status == 422 {
-				key := event.Skill + "\x00" + event.Handle
-				existing, ok := refusalsByHandle[key]
+				key := event.Skill + "\x00" + event.Action
+				existing, ok := refusalsByAction[key]
 				if !ok {
 					reason := event.Reason
 					if reason == "" {
 						reason = "refused"
 					}
 					refusalOrder = append(refusalOrder, key)
-					refusalsByHandle[key] = &refusalEntry{
+					refusalsByAction[key] = &refusalEntry{
 						skill:      event.Skill,
-						handle:     event.Handle,
+						action:     event.Action,
 						count:      1,
 						lastReason: reason,
 					}
@@ -433,12 +433,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 				if event.Actor == contracts.AuditActorAgent {
 					if event.Offered != nil && *event.Offered {
-						oExisting, ok := offeredRefusedByHandle[key]
+						oExisting, ok := offeredRefusedByAction[key]
 						if !ok {
 							offeredRefusedOrder = append(offeredRefusedOrder, key)
-							offeredRefusedByHandle[key] = &handleCountEntry{
+							offeredRefusedByAction[key] = &actionCountEntry{
 								skill:      event.Skill,
-								target:     event.Handle,
+								target:     event.Action,
 								count:      1,
 								lastReason: event.Reason,
 							}
@@ -449,16 +449,16 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 							}
 						}
 
-						if event.HandleHasParams != nil && !*event.HandleHasParams {
-							uKey := event.Skill + "\x00handle:" + event.Handle
+						if event.ActionHasParams != nil && !*event.ActionHasParams {
+							uKey := event.Skill + "\x00handle:" + event.Action
 							uExisting, ok := undocByTarget[uKey]
 							if !ok {
 								undocOrder = append(undocOrder, uKey)
-								undocByTarget[uKey] = &handleCountEntry{
+								undocByTarget[uKey] = &actionCountEntry{
 									skill:      event.Skill,
-									target:     event.Handle,
+									target:     event.Action,
 									count:      1,
-									lastReason: "offered handle refused without declared params schema",
+									lastReason: "offered action refused without declared params schema",
 								}
 							} else {
 								uExisting.count++
@@ -467,12 +467,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 
 					if len(strings.TrimSpace(event.Reason)) < MinRefusalReasonLen {
-						vExisting, ok := vagueRefusalByHandle[key]
+						vExisting, ok := vagueRefusalByAction[key]
 						if !ok {
 							vagueRefusalOrder = append(vagueRefusalOrder, key)
-							vagueRefusalByHandle[key] = &handleCountEntry{
+							vagueRefusalByAction[key] = &actionCountEntry{
 								skill:      event.Skill,
-								target:     event.Handle,
+								target:     event.Action,
 								count:      1,
 								lastReason: strings.TrimSpace(event.Reason),
 							}
@@ -487,14 +487,14 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 				conflictsBySkill[event.Skill]++
 			} else if event.Status == 200 && event.Actor == contracts.AuditActorAgent {
-				key := event.Skill + "\x00" + event.Handle
+				key := event.Skill + "\x00" + event.Action
 				if event.EmptySummary {
-					eExisting, ok := emptySummaryByHandle[key]
+					eExisting, ok := emptySummaryByAction[key]
 					if !ok {
 						emptySummaryOrder = append(emptySummaryOrder, key)
-						emptySummaryByHandle[key] = &handleCountEntry{
+						emptySummaryByAction[key] = &actionCountEntry{
 							skill:  event.Skill,
-							target: event.Handle,
+							target: event.Action,
 							count:  1,
 						}
 					} else {
@@ -503,12 +503,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 
 				if !event.Quiet && event.GenAfter > event.GenBefore && event.EmptyDiff {
-					nExisting, ok := noisyGenByHandle[key]
+					nExisting, ok := noisyGenByAction[key]
 					if !ok {
 						noisyGenOrder = append(noisyGenOrder, key)
-						noisyGenByHandle[key] = &handleCountEntry{
+						noisyGenByAction[key] = &actionCountEntry{
 							skill:  event.Skill,
-							target: event.Handle,
+							target: event.Action,
 							count:  1,
 						}
 					} else {
@@ -519,12 +519,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				if event.ViewBytes >= MinDiffAmpViewBytes && event.DiffBytes > 0 {
 					ratio := float64(event.DiffBytes) / float64(event.ViewBytes)
 					if ratio >= DiffAmpRatio {
-						dExisting, ok := diffAmpByHandle[key]
+						dExisting, ok := diffAmpByAction[key]
 						if !ok {
 							diffAmpOrder = append(diffAmpOrder, key)
-							diffAmpByHandle[key] = &diffAmpEntry{
+							diffAmpByAction[key] = &diffAmpEntry{
 								skill:    event.Skill,
-								handle:   event.Handle,
+								action:   event.Action,
 								maxRatio: ratio,
 								maxBytes: event.DiffBytes,
 								count:    1,
@@ -543,13 +543,13 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			}
 
 			if event.LatencyMs > float64(thresholds.SlowActMs) {
-				key := event.Skill + "\x00act:" + event.Handle
+				key := event.Skill + "\x00act:" + event.Action
 				existing, ok := slowPaths[key]
 				if !ok {
 					slowOrder = append(slowOrder, key)
 					slowPaths[key] = &slowPathEntry{
 						skill:  event.Skill,
-						target: "act " + event.Handle,
+						target: "act " + event.Action,
 						maxMs:  event.LatencyMs,
 						count:  1,
 					}
@@ -626,15 +626,15 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 
 	for _, key := range refusalOrder {
-		item := refusalsByHandle[key]
+		item := refusalsByAction[key]
 		if item.count >= thresholds.RefusalLoopCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticRefusalLoop,
 				Severity: contracts.SeverityWarn,
 				Skill:    item.skill,
-				Target:   item.handle,
+				Target:   item.action,
 				Count:    intPtr(item.count),
-				Message:  fmt.Sprintf(`handle "%s" refused (422) %d times (last: %s)`, item.handle, item.count, item.lastReason),
+				Message:  fmt.Sprintf(`action "%s" refused (422) %d times (last: %s)`, item.action, item.count, item.lastReason),
 			})
 		}
 	}
@@ -725,23 +725,23 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 
 	for _, key := range diffAmpOrder {
-		item := diffAmpByHandle[key]
+		item := diffAmpByAction[key]
 		if item.count >= 2 || item.maxBytes >= 2048 {
 			pct := math.Round(item.maxRatio * 100)
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticDiffAmplification,
 				Severity: contracts.SeverityWarn,
 				Skill:    item.skill,
-				Target:   item.handle,
+				Target:   item.action,
 				Count:    intPtr(item.count),
 				Metric:   floatPtr(pct),
-				Message:  fmt.Sprintf(`handle "%s" rewrote %.0f%% of the view in one diff (%d bytes) — split monolithic facts`, item.handle, pct, item.maxBytes),
+				Message:  fmt.Sprintf(`action "%s" rewrote %.0f%% of the view in one diff (%d bytes) — split monolithic facts`, item.action, pct, item.maxBytes),
 			})
 		}
 	}
 
 	for _, key := range offeredRefusedOrder {
-		item := offeredRefusedByHandle[key]
+		item := offeredRefusedByAction[key]
 		sev := contracts.SeverityWarn
 		if item.count >= thresholds.RefusalLoopCount {
 			sev = contracts.SeverityError
@@ -751,19 +751,19 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			suffix = fmt.Sprintf(" (last: %s)", item.lastReason)
 		}
 		findings = append(findings, contracts.DiagnosticFinding{
-			Kind:     contracts.DiagnosticOfferedHandleRefused,
+			Kind:     contracts.DiagnosticOfferedActionRefused,
 			Severity: sev,
 			Skill:    item.skill,
 			Target:   item.target,
 			Count:    intPtr(item.count),
-			Message:  fmt.Sprintf(`offered handle "%s" refused (422) %d time(s)%s — omit illegal handles or expose preconditions`, item.target, item.count, suffix),
+			Message:  fmt.Sprintf(`offered action "%s" refused (422) %d time(s)%s — omit illegal actions or expose preconditions`, item.target, item.count, suffix),
 		})
 	}
 
 	for _, key := range undocOrder {
 		item := undocByTarget[key]
 		findings = append(findings, contracts.DiagnosticFinding{
-			Kind:     contracts.DiagnosticUndocumentedHandle,
+			Kind:     contracts.DiagnosticUndocumentedAction,
 			Severity: contracts.SeverityWarn,
 			Skill:    item.skill,
 			Target:   item.target,
@@ -773,7 +773,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 
 	for _, key := range vagueRefusalOrder {
-		item := vagueRefusalByHandle[key]
+		item := vagueRefusalByAction[key]
 		shown := item.lastReason
 		if shown == "" {
 			shown = "(empty)"
@@ -784,12 +784,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			Skill:    item.skill,
 			Target:   item.target,
 			Count:    intPtr(item.count),
-			Message:  fmt.Sprintf(`handle "%s" returned vague 422 reason %q — name missing fields or legal values`, item.target, shown),
+			Message:  fmt.Sprintf(`action "%s" returned vague 422 reason %q — name missing fields or legal values`, item.target, shown),
 		})
 	}
 
 	for _, key := range emptySummaryOrder {
-		item := emptySummaryByHandle[key]
+		item := emptySummaryByAction[key]
 		if item.count >= MinEmptySummaryCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticVagueAnswer,
@@ -797,13 +797,13 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				Skill:    item.skill,
 				Target:   item.target,
 				Count:    intPtr(item.count),
-				Message:  fmt.Sprintf(`handle "%s" succeeded %d times without a summary — return a concise one-line outcome`, item.target, item.count),
+				Message:  fmt.Sprintf(`action "%s" succeeded %d times without a summary — return a concise one-line outcome`, item.target, item.count),
 			})
 		}
 	}
 
 	for _, key := range noisyGenOrder {
-		item := noisyGenByHandle[key]
+		item := noisyGenByAction[key]
 		if item.count >= MinNoisyGenChurnCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticNoisyGenChurn,
@@ -811,7 +811,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				Skill:    item.skill,
 				Target:   item.target,
 				Count:    intPtr(item.count),
-				Message:  fmt.Sprintf(`handle "%s" advanced gen %d times with an empty view diff — mark quiet: true if ephemeral`, item.target, item.count),
+				Message:  fmt.Sprintf(`action "%s" advanced gen %d times with an empty view diff — mark quiet: true if ephemeral`, item.target, item.count),
 			})
 		}
 	}
@@ -853,12 +853,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 func FormatDiagnosticReport(report contracts.DiagnosticReport) string {
 	lines := []string{
 		fmt.Sprintf(
-			"audit events: %d (view=%d, act=%d, syscall=%d, task=%d)",
+			"audit events: %d (view=%d, act=%d, syscall=%d, baba=%d)",
 			report.TotalEvents,
 			report.ByKind[contracts.AuditKindView],
 			report.ByKind[contracts.AuditKindAct],
 			report.ByKind[contracts.AuditKindSyscall],
-			report.ByKind[contracts.AuditKindTask],
+			report.ByKind[contracts.AuditKindBaba],
 		),
 	}
 

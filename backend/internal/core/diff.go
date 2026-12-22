@@ -1,4 +1,4 @@
-// Pure per-task route net-diff engine, --gen concurrency guard, and compact CLI text formatter.
+// Pure per-baba route net-diff engine, --gen concurrency guard, and compact CLI text formatter.
 package core
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// GenCheckResult is the outcome of comparing an expected generation against current task generation.
+// GenCheckResult is the outcome of comparing an expected generation against current baba generation.
 type GenCheckResult struct {
 	OK          bool `json:"ok"`
 	ExpectedGen int  `json:"expectedGen,omitempty"`
@@ -164,47 +164,47 @@ func ComputeViewDiff(prev, next contracts.ViewSnapshot) contracts.ViewDiff {
 		}
 	}
 
-	prevHandles := make(map[string]contracts.HandleDescriptor, len(prev.Handles))
-	prevHandleOrder := make([]string, 0, len(prev.Handles))
-	for _, h := range prev.Handles {
-		if _, exists := prevHandles[h.Name]; !exists {
-			prevHandleOrder = append(prevHandleOrder, h.Name)
+	prevActions := make(map[string]contracts.ActionDescriptor, len(prev.Actions))
+	prevActionOrder := make([]string, 0, len(prev.Actions))
+	for _, h := range prev.Actions {
+		if _, exists := prevActions[h.Name]; !exists {
+			prevActionOrder = append(prevActionOrder, h.Name)
 		}
-		prevHandles[h.Name] = h
+		prevActions[h.Name] = h
 	}
 
-	nextHandles := make(map[string]contracts.HandleDescriptor, len(next.Handles))
-	nextHandleOrder := make([]string, 0, len(next.Handles))
-	for _, h := range next.Handles {
-		if _, exists := nextHandles[h.Name]; !exists {
-			nextHandleOrder = append(nextHandleOrder, h.Name)
+	nextActions := make(map[string]contracts.ActionDescriptor, len(next.Actions))
+	nextActionOrder := make([]string, 0, len(next.Actions))
+	for _, h := range next.Actions {
+		if _, exists := nextActions[h.Name]; !exists {
+			nextActionOrder = append(nextActionOrder, h.Name)
 		}
-		nextHandles[h.Name] = h
+		nextActions[h.Name] = h
 	}
 
-	addedHandles := make([]contracts.HandleDescriptor, 0)
-	removedHandles := make([]string, 0)
-	changedHandles := make([]contracts.HandleDescriptor, 0)
+	addedActions := make([]contracts.ActionDescriptor, 0)
+	removedActions := make([]string, 0)
+	changedActions := make([]contracts.ActionDescriptor, 0)
 
-	for _, name := range nextHandleOrder {
-		desc := nextHandles[name]
-		prior, ok := prevHandles[name]
+	for _, name := range nextActionOrder {
+		desc := nextActions[name]
+		prior, ok := prevActions[name]
 		if !ok {
-			addedHandles = append(addedHandles, desc)
+			addedActions = append(addedActions, desc)
 		} else if !DeepEqual(prior, desc) {
-			changedHandles = append(changedHandles, desc)
+			changedActions = append(changedActions, desc)
 		}
 	}
-	for _, name := range prevHandleOrder {
-		if _, ok := nextHandles[name]; !ok {
-			removedHandles = append(removedHandles, name)
+	for _, name := range prevActionOrder {
+		if _, ok := nextActions[name]; !ok {
+			removedActions = append(removedActions, name)
 		}
 	}
 
-	handles := contracts.HandleDiff{
-		Added:   addedHandles,
-		Removed: removedHandles,
-		Changed: changedHandles,
+	actions := contracts.ActionDiff{
+		Added:   addedActions,
+		Removed: removedActions,
+		Changed: changedActions,
 	}
 
 	prevLinks := make(map[string]struct{}, len(prev.Links))
@@ -245,9 +245,9 @@ func ComputeViewDiff(prev, next contracts.ViewSnapshot) contracts.ViewDiff {
 
 	empty := titleChanged == nil &&
 		len(facts) == 0 &&
-		len(addedHandles) == 0 &&
-		len(removedHandles) == 0 &&
-		len(changedHandles) == 0 &&
+		len(addedActions) == 0 &&
+		len(removedActions) == 0 &&
+		len(changedActions) == 0 &&
 		len(addedLinks) == 0 &&
 		len(removedLinks) == 0
 
@@ -255,7 +255,7 @@ func ComputeViewDiff(prev, next contracts.ViewSnapshot) contracts.ViewDiff {
 		Route:        next.Route,
 		TitleChanged: titleChanged,
 		Facts:        facts,
-		Handles:      handles,
+		Actions:      actions,
 		Links:        links,
 		Empty:        empty,
 	}
@@ -273,7 +273,7 @@ func CheckGen(expectedGen, currentGen int) GenCheckResult {
 	}
 }
 
-// RouteCursorStore tracks the last observed view snapshot per (taskId, route) pair.
+// RouteCursorStore tracks the last observed view snapshot per (babaId, route) pair.
 type RouteCursorStore struct {
 	mu      sync.Mutex
 	cursors map[string]contracts.RouteCursor
@@ -286,25 +286,25 @@ func NewRouteCursorStore() *RouteCursorStore {
 	}
 }
 
-func cursorKey(taskID, route string) string {
-	return taskID + "\x00" + route
+func cursorKey(babaID, route string) string {
+	return babaID + "\x00" + route
 }
 
-// Get retrieves the stored cursor for a (taskId, route) pair.
-func (s *RouteCursorStore) Get(taskID, route string) (contracts.RouteCursor, bool) {
+// Get retrieves the stored cursor for a (babaId, route) pair.
+func (s *RouteCursorStore) Get(babaID, route string) (contracts.RouteCursor, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	c, ok := s.cursors[cursorKey(taskID, route)]
+	c, ok := s.cursors[cursorKey(babaID, route)]
 	return c, ok
 }
 
 // Read updates the cursor and returns full (first read or full=true), unchanged, or diff.
-func (s *RouteCursorStore) Read(taskID string, view contracts.ViewSnapshot, gen int, full bool) contracts.ViewReadResult {
+func (s *RouteCursorStore) Read(babaID string, view contracts.ViewSnapshot, gen int, full bool) contracts.ViewReadResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	k := cursorKey(taskID, view.Route)
+	k := cursorKey(babaID, view.Route)
 	prev, hadPrev := s.cursors[k]
 
 	s.cursors[k] = contracts.RouteCursor{
@@ -341,11 +341,11 @@ func (s *RouteCursorStore) Read(taskID string, view contracts.ViewSnapshot, gen 
 }
 
 // DiffAgainstCursor computes a diff against the stored cursor without mutating it.
-func (s *RouteCursorStore) DiffAgainstCursor(taskID string, view contracts.ViewSnapshot) (*contracts.ViewDiff, bool) {
+func (s *RouteCursorStore) DiffAgainstCursor(babaID string, view contracts.ViewSnapshot) (*contracts.ViewDiff, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	prev, ok := s.cursors[cursorKey(taskID, view.Route)]
+	prev, ok := s.cursors[cursorKey(babaID, view.Route)]
 	if !ok {
 		return nil, false
 	}
@@ -354,12 +354,12 @@ func (s *RouteCursorStore) DiffAgainstCursor(taskID string, view contracts.ViewS
 	return &diff, true
 }
 
-// ClearTask removes all stored route cursors for taskID.
-func (s *RouteCursorStore) ClearTask(taskID string) {
+// ClearBaba removes all stored route cursors for babaID.
+func (s *RouteCursorStore) ClearBaba(babaID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	prefix := taskID + "\x00"
+	prefix := babaID + "\x00"
 	for k := range s.cursors {
 		if strings.HasPrefix(k, prefix) {
 			delete(s.cursors, k)
@@ -437,16 +437,16 @@ func formatFactBlock(prefix, key string, value any) []string {
 	return []string{fmt.Sprintf("%s%s: %s", prefix, key, compact)}
 }
 
-func formatHandleSignature(handle contracts.HandleDescriptor) string {
+func formatActionSignature(action contracts.ActionDescriptor) string {
 	var params string
-	if len(handle.Params) > 0 {
-		keys := make([]string, 0, len(handle.Params))
-		for k := range handle.Params {
+	if len(action.Params) > 0 {
+		keys := make([]string, 0, len(action.Params))
+		for k := range action.Params {
 			keys = append(keys, k)
 		}
 		sort.Slice(keys, func(i, j int) bool {
-			ri := handle.Params[keys[i]].Required
-			rj := handle.Params[keys[j]].Required
+			ri := action.Params[keys[i]].Required
+			rj := action.Params[keys[j]].Required
 			if ri != rj {
 				return ri
 			}
@@ -454,7 +454,7 @@ func formatHandleSignature(handle contracts.HandleDescriptor) string {
 		})
 		parts := make([]string, 0, len(keys))
 		for _, k := range keys {
-			hint := handle.Params[k]
+			hint := action.Params[k]
 			opt := "?"
 			if hint.Required {
 				opt = ""
@@ -465,36 +465,36 @@ func formatHandleSignature(handle contracts.HandleDescriptor) string {
 	}
 
 	if params != "" {
-		return fmt.Sprintf("%s(%s)", handle.Name, params)
+		return fmt.Sprintf("%s(%s)", action.Name, params)
 	}
-	return handle.Name
+	return action.Name
 }
 
-func formatHandleLine(handle contracts.HandleDescriptor) string {
-	return fmt.Sprintf("  - %s — %s", formatHandleSignature(handle), handle.Description)
+func formatActionLine(action contracts.ActionDescriptor) string {
+	return fmt.Sprintf("  - %s — %s", formatActionSignature(action), action.Description)
 }
 
-// FormatNotices formats human-first task notices into newline-separated CLI lines.
-func FormatNotices(notices []contracts.TaskNotice) string {
+// FormatNotices formats human-first baba notices into newline-separated CLI lines.
+func FormatNotices(notices []contracts.BabaNotice) string {
 	if len(notices) == 0 {
 		return ""
 	}
 	lines := make([]string, 0, len(notices))
 	for _, n := range notices {
-		if n.Kind == contracts.TaskNoticeAnswered {
-			lines = append(lines, fmt.Sprintf("notice: %s (%s): %s", n.Skill, n.TaskID, n.Text))
+		if n.Kind == contracts.BabaNoticeAnswered {
+			lines = append(lines, fmt.Sprintf("notice: %s (%s): %s", n.Skill, n.BabaID, n.Text))
 			continue
 		}
 		var label string
 		switch n.Kind {
-		case contracts.TaskNoticeOpenedByPerson:
+		case contracts.BabaNoticeOpenedByPerson:
 			label = "opened by person"
-		case contracts.TaskNoticeClosedByPerson:
+		case contracts.BabaNoticeClosedByPerson:
 			label = "closed by person"
 		default:
 			label = "reloaded"
 		}
-		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Skill, n.TaskID))
+		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Skill, n.BabaID))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -528,13 +528,13 @@ func FormatViewSnapshot(label string, gen int, view contracts.ViewSnapshot) stri
 		lines = append(lines, "facts: (none)")
 	}
 
-	if len(view.Handles) > 0 {
-		lines = append(lines, "handles:")
-		for _, h := range view.Handles {
-			lines = append(lines, formatHandleLine(h))
+	if len(view.Actions) > 0 {
+		lines = append(lines, "actions:")
+		for _, h := range view.Actions {
+			lines = append(lines, formatActionLine(h))
 		}
 	} else {
-		lines = append(lines, "handles: (none)")
+		lines = append(lines, "actions: (none)")
 	}
 
 	if len(view.Links) > 0 {
@@ -578,15 +578,15 @@ func FormatViewDiff(label string, fromGen, gen int, diff contracts.ViewDiff) str
 		}
 	}
 
-	if len(diff.Handles.Added) > 0 || len(diff.Handles.Removed) > 0 || len(diff.Handles.Changed) > 0 {
-		lines = append(lines, "handles:")
-		for _, h := range diff.Handles.Added {
-			lines = append(lines, fmt.Sprintf("  + %s — %s", formatHandleSignature(h), h.Description))
+	if len(diff.Actions.Added) > 0 || len(diff.Actions.Removed) > 0 || len(diff.Actions.Changed) > 0 {
+		lines = append(lines, "actions:")
+		for _, h := range diff.Actions.Added {
+			lines = append(lines, fmt.Sprintf("  + %s — %s", formatActionSignature(h), h.Description))
 		}
-		for _, h := range diff.Handles.Changed {
-			lines = append(lines, fmt.Sprintf("  ~ %s — %s", formatHandleSignature(h), h.Description))
+		for _, h := range diff.Actions.Changed {
+			lines = append(lines, fmt.Sprintf("  ~ %s — %s", formatActionSignature(h), h.Description))
 		}
-		for _, name := range diff.Handles.Removed {
+		for _, name := range diff.Actions.Removed {
 			lines = append(lines, fmt.Sprintf("  - %s", name))
 		}
 	}
@@ -605,8 +605,8 @@ func FormatViewDiff(label string, fromGen, gen int, diff contracts.ViewDiff) str
 	return strings.Join(lines, "\n")
 }
 
-// FormatViewRead renders a ViewReadResult with optional leading TaskNotices.
-func FormatViewRead(label string, read contracts.ViewReadResult, notices []contracts.TaskNotice) string {
+// FormatViewRead renders a ViewReadResult with optional leading BabaNotices.
+func FormatViewRead(label string, read contracts.ViewReadResult, notices []contracts.BabaNotice) string {
 	prefix := FormatNotices(notices)
 	var body string
 

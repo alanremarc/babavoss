@@ -10,7 +10,7 @@ const GATE_KICKER: Record<GateKind, string> = {
   reference: "Framing · behind a reference gate",
   lens: "Framing · held by a standpoint lens",
   member: "Framing · held by a standpoint lens",
-  surface: "Framing · bound to a baba",
+  program: "Framing · bound to a baba",
 }
 
 const GROUPS = [

@@ -22,15 +22,15 @@ var (
 
 // AnalyzeSkillInput holds the inputs needed to analyze a skill's promptware files.
 type AnalyzeSkillInput struct {
-	Slug    string
-	Title   string
-	Path    string
-	Home    bool
-	HasBaba bool
-	Files   []PromptDoc
+	Slug     string
+	Title    string
+	Path     string
+	UserHome bool
+	HasBaba  bool
+	Files    []PromptDoc
 }
 
-// AnalyzedSkill pairs the Level 1 workspace summary with the Level 2+ detail view.
+// AnalyzedSkill pairs the Level 1 home summary with the Level 2+ detail view.
 type AnalyzedSkill struct {
 	Summary SkillSummary    `json:"summary"`
 	Detail  SkillDetailView `json:"detail"`
@@ -336,18 +336,18 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 	}
 
 	summary := SkillSummary{
-		At:      "/skills/" + input.Slug,
-		Slug:    input.Slug,
-		Title:   title,
-		Path:    input.Path,
-		Home:    input.Home,
-		HasBaba: input.HasBaba,
-		Thesis:  parsed.Thesis,
-		Posture: posture,
-		Gates:   gates,
-		Mapped:  mapped,
-		Draft:   draft,
-		Status:  status,
+		At:       "/skills/" + input.Slug,
+		Slug:     input.Slug,
+		Title:    title,
+		Path:     input.Path,
+		UserHome: input.UserHome,
+		HasBaba:  input.HasBaba,
+		Thesis:   parsed.Thesis,
+		Posture:  posture,
+		Gates:    gates,
+		Mapped:   mapped,
+		Draft:    draft,
+		Status:   status,
 		Counts: SkillCounts{
 			Framings:   len(enrichedFramings),
 			Attend:     totalAttend,

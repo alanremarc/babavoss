@@ -37,7 +37,7 @@ function HeldCallCard({ call }: { readonly call: HeldCall }) {
           {call.target}
         </AlertDescription>
         <span className="truncate text-badge text-muted-foreground">
-          {describeCause(call)} · {call.skill} {call.taskId}
+          {describeCause(call)} · {call.skill} {call.babaId}
         </span>
       </div>
       <AlertAction className="static flex shrink-0 gap-1">

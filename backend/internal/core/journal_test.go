@@ -32,10 +32,10 @@ func TestFindJournalAnchor(t *testing.T) {
 		return now.Add(-time.Duration(minutesAgo) * time.Minute).Format("2006-01-02T15:04:05.000Z")
 	}
 	events := []contracts.AuditEvent{
-		{TS: at(40), Kind: contracts.AuditKindAct, Handle: "too_old", Status: 422},
+		{TS: at(40), Kind: contracts.AuditKindAct, Action: "too_old", Status: 422},
 		{TS: at(9), Kind: contracts.AuditKindSyscall, Capability: "host.exec", Outcome: contracts.CallFailed, Reason: "not declared"},
-		{TS: at(5), Kind: contracts.AuditKindAct, Handle: "record_finding", Status: 422, Reason: "no open review"},
-		{TS: at(2), Kind: contracts.AuditKindAct, Handle: "sign", Status: 200},
+		{TS: at(5), Kind: contracts.AuditKindAct, Action: "record_finding", Status: 422, Reason: "no open review"},
+		{TS: at(2), Kind: contracts.AuditKindAct, Action: "sign", Status: 200},
 		{TS: at(1), Kind: contracts.AuditKindView, Route: "/"},
 	}
 
@@ -61,7 +61,7 @@ func TestFindJournalAnchor(t *testing.T) {
 
 func TestFrictionStreaksInviteOncePerStreak(t *testing.T) {
 	f := NewFrictionStreaks()
-	observe := func(handle string, status int) bool { return f.ObserveAct("p1", handle, status, 3, 2) }
+	observe := func(action string, status int) bool { return f.ObserveAct("p1", action, status, 3, 2) }
 
 	if observe("a", 422) || observe("a", 422) {
 		t.Fatal("invited before the refusal threshold")
@@ -73,7 +73,7 @@ func TestFrictionStreaksInviteOncePerStreak(t *testing.T) {
 		t.Fatal("must not nag past the threshold")
 	}
 	if observe("b", 422) {
-		t.Fatal("another handle starts its own streak")
+		t.Fatal("another action starts its own streak")
 	}
 
 	if observe("a", 200) {
@@ -84,10 +84,10 @@ func TestFrictionStreaksInviteOncePerStreak(t *testing.T) {
 	}
 
 	if observe("a", 409) || !observe("b", 409) {
-		t.Fatal("conflicts count per task across handles and invite at the churn threshold")
+		t.Fatal("conflicts count per baba across actions and invite at the churn threshold")
 	}
 	if f.ObserveAct("p2", "a", 409, 3, 2) {
-		t.Fatal("tasks keep separate streaks")
+		t.Fatal("babas keep separate streaks")
 	}
 	if f.ObserveAct("p3", "a", 422, 0, 0) {
 		t.Fatal("a zero threshold disables invites")
@@ -101,7 +101,7 @@ func TestFormatJournal(t *testing.T) {
 	out := FormatJournal([]contracts.JournalEntry{
 		{TS: "not-a-time", Skill: "review", Text: "promptware never mentions --id"},
 		{
-			TS: "not-a-time", Skill: "review", TaskID: "review-1", Gen: 4, Text: "refused thrice", Stale: true,
+			TS: "not-a-time", Skill: "review", BabaID: "review-1", Gen: 4, Text: "refused thrice", Stale: true,
 			After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "record_finding", Outcome: "422"},
 		},
 	})

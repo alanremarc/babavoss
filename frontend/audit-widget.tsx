@@ -10,10 +10,10 @@ import { useStudio } from "./context.tsx"
 import { plural, RING } from "./skills/parts.tsx"
 
 export function AuditWidget() {
-  const { api, workspace, navigate } = useStudio()
+  const { api, home, navigate } = useStudio()
   const [data, setData] = useState<ApiAuditResponse | null>(null)
-  // The Audit page of the home folder starts with every workspace, so its summary does too.
-  const query = workspace.displayPath === "~" ? "scope=all" : `project=${encodeURIComponent(workspace.slug)}&scope=project`
+  // The Audit page of the home folder starts with every home, so its summary does too.
+  const query = home.displayPath === "~" ? "scope=all" : `home=${encodeURIComponent(home.slug)}&scope=home`
 
   useEffect(() => {
     let current = true

@@ -1,4 +1,4 @@
-// Agent journal: resolves a taskId or skill target, stamps and anchors entries, marks stale ones, and decides friction invites.
+// Agent journal: resolves a babaId or skill target, stamps and anchors entries, marks stale ones, and decides friction invites.
 package daemon
 
 import (
@@ -15,15 +15,15 @@ import (
 )
 
 type journalTarget struct {
-	skill      string
-	taskID     string
-	projectDir string
-	gen        int
+	skill   string
+	babaID  string
+	homeDir string
+	gen     int
 }
 
-// journalProject maps a directory to the project that owns its journal: the main checkout of its repository,
-// so every worktree writes to and reads from one journal. A directory outside git is its own project.
-func journalProject(dir string) string {
+// journalHome maps a directory to the home that owns its journal: the main checkout of its repository,
+// so every worktree writes to and reads from one journal. A directory outside git is its own home.
+func journalHome(dir string) string {
 	if dir == "" {
 		return ""
 	}
@@ -40,43 +40,43 @@ func journalProject(dir string) string {
 	}
 }
 
-// resolveJournalTarget accepts an open taskId, a saved taskId, or a bare skill name. Unlike view and act, a bare
-// skill is fine here: an entry mutates no task, and a complaint may come before any tab exists. The skill may be promptware only, without a surface.
-func (d *Daemon) resolveJournalTarget(ctx context.Context, target, projectDir string) (journalTarget, error) {
+// resolveJournalTarget accepts an open babaId, a saved babaId, or a bare skill name. Unlike view and act, a bare
+// skill is fine here: an entry mutates no baba, and a complaint may come before any tab exists. The skill may be promptware only, without a program.
+func (d *Daemon) resolveJournalTarget(ctx context.Context, target, homeDir string) (journalTarget, error) {
 	target = strings.TrimSpace(target)
 	if target == "" {
-		return journalTarget{}, fmt.Errorf("missing taskId or skill")
+		return journalTarget{}, fmt.Errorf("missing babaId or skill")
 	}
-	resolvedDir := absCleanPath(strings.TrimSpace(projectDir))
+	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
 	if resolvedDir == "" {
-		resolvedDir = d.defaultProjectDir
+		resolvedDir = d.defaultHomeDir
 	}
 
 	if slot := d.getSlot(target); slot != nil {
 		gen := 0
-		if snap, ok := d.tasks.Get(slot.taskID); ok {
+		if snap, ok := d.babas.Get(slot.babaID); ok {
 			gen = snap.Gen
 		}
-		return journalTarget{skill: slot.skill, taskID: slot.taskID, projectDir: slot.getProjectDir(), gen: gen}, nil
+		return journalTarget{skill: slot.skill, babaID: slot.babaID, homeDir: slot.getHomeDir(), gen: gen}, nil
 	}
 	if saved, err := d.saves.Load(ctx, target); err == nil && saved != nil {
-		dir := saved.ProjectDir
+		dir := saved.HomeDir
 		if dir == "" {
 			dir = resolvedDir
 		}
-		return journalTarget{skill: saved.Skill, taskID: saved.TaskID, projectDir: dir, gen: saved.Gen}, nil
+		return journalTarget{skill: saved.Skill, babaID: saved.BabaID, homeDir: dir, gen: saved.Gen}, nil
 	}
 	if skill, err := d.registry.Find(ctx, resolvedDir, target); err == nil && skill != nil {
-		return journalTarget{skill: skill.Name, projectDir: resolvedDir}, nil
+		return journalTarget{skill: skill.Name, homeDir: resolvedDir}, nil
 	}
 	slug := salience.ToSlug(target)
 	if _, ok := salience.ScanPromptwareSkills(resolvedDir, d.paths.GlobalSkillsDir, salience.ScopeAll)[slug]; ok {
-		return journalTarget{skill: slug, projectDir: resolvedDir}, nil
+		return journalTarget{skill: slug, homeDir: resolvedDir}, nil
 	}
-	return journalTarget{}, fmt.Errorf(`"%s" is not an open or saved taskId, nor a skill (see baba tasks --all, baba skills)`, target)
+	return journalTarget{}, fmt.Errorf(`"%s" is not an open or saved babaId, nor a skill (see baba list --all, baba skills)`, target)
 }
 
-// WriteJournal appends one agent-authored entry, stamped with task, gen, bundle hash, and the trouble it follows.
+// WriteJournal appends one agent-authored entry, stamped with baba, gen, bundle hash, and the trouble it follows.
 func (d *Daemon) WriteJournal(ctx context.Context, req contracts.ApiJournalWriteRequest) (contracts.ApiJournalWriteResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -85,84 +85,84 @@ func (d *Daemon) WriteJournal(ctx context.Context, req contracts.ApiJournalWrite
 	if err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
-	target, err := d.resolveJournalTarget(ctx, req.Target, req.ProjectDir)
+	target, err := d.resolveJournalTarget(ctx, req.Target, req.HomeDir)
 	if err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
 
 	entry := contracts.JournalEntry{
-		TS:         nowISO(),
-		Skill:      target.skill,
-		Text:       text,
-		Actor:      contracts.AuditActorAgent,
-		TaskID:     target.taskID,
-		ProjectDir: target.projectDir,
-		Session:    strings.TrimSpace(req.Session),
-		Gen:        target.gen,
+		TS:      nowISO(),
+		Skill:   target.skill,
+		Text:    text,
+		Actor:   contracts.AuditActorAgent,
+		BabaID:  target.babaID,
+		HomeDir: target.homeDir,
+		Session: strings.TrimSpace(req.Session),
+		Gen:     target.gen,
 	}
-	if skill, findErr := d.registry.Find(ctx, target.projectDir, target.skill); findErr == nil && skill != nil {
+	if skill, findErr := d.registry.Find(ctx, target.homeDir, target.skill); findErr == nil && skill != nil {
 		entry.BundleSha256 = skill.BundleSha256
 	}
-	if target.taskID != "" {
-		if events, readErr := d.audit.Read(ctx, target.taskID); readErr == nil {
+	if target.babaID != "" {
+		if events, readErr := d.audit.Read(ctx, target.babaID); readErr == nil {
 			entry.After = core.FindJournalAnchor(events, time.Now())
 		}
 	}
 
-	project := journalProject(target.projectDir)
-	if err := d.journal.Append(ctx, project, entry); err != nil {
+	home := journalHome(target.homeDir)
+	if err := d.journal.Append(ctx, home, entry); err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
-	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: d.journal.File(project)}, nil
+	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: d.journal.File(home)}, nil
 }
 
-// ReadJournal returns one project's journal, whichever of its worktrees asks, narrowed to a task or skill when target is given.
-func (d *Daemon) ReadJournal(ctx context.Context, target, projectDir string) (contracts.ApiJournalResponse, error) {
+// ReadJournal returns one home's journal, whichever of its worktrees asks, narrowed to a baba or skill when target is given.
+func (d *Daemon) ReadJournal(ctx context.Context, target, homeDir string) (contracts.ApiJournalResponse, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	resolvedDir := absCleanPath(strings.TrimSpace(projectDir))
+	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
 	if resolvedDir == "" {
-		resolvedDir = d.defaultProjectDir
+		resolvedDir = d.defaultHomeDir
 	}
-	skill, taskID := "", ""
+	skill, babaID := "", ""
 	if strings.TrimSpace(target) != "" {
 		t, err := d.resolveJournalTarget(ctx, target, resolvedDir)
 		if err != nil {
 			return contracts.ApiJournalResponse{}, err
 		}
-		skill, taskID, resolvedDir = t.skill, t.taskID, t.projectDir
+		skill, babaID, resolvedDir = t.skill, t.babaID, t.homeDir
 	}
-	entries, err := d.readJournalEntries(ctx, resolvedDir, skill, taskID)
+	entries, err := d.readJournalEntries(ctx, resolvedDir, skill, babaID)
 	if err != nil {
 		return contracts.ApiJournalResponse{}, err
 	}
 	return contracts.ApiJournalResponse{
 		Target:  strings.TrimSpace(target),
-		File:    d.journal.File(journalProject(resolvedDir)),
+		File:    d.journal.File(journalHome(resolvedDir)),
 		Entries: entries,
 	}, nil
 }
 
-// readJournalEntries reads the journal of projectDir's project (the user-level one when empty), filters it, and marks
+// readJournalEntries reads the journal of homeDir's home (the user-level one when empty), filters it, and marks
 // entries as stale once the checkout they were written in has a newer build of their skill. Nobody resolves an entry: a rebuild ages it.
-func (d *Daemon) readJournalEntries(ctx context.Context, projectDir, skill, taskID string) ([]contracts.JournalEntry, error) {
-	all, err := d.journal.Read(ctx, journalProject(projectDir))
+func (d *Daemon) readJournalEntries(ctx context.Context, homeDir, skill, babaID string) ([]contracts.JournalEntry, error) {
+	all, err := d.journal.Read(ctx, journalHome(homeDir))
 	if err != nil {
 		return nil, err
 	}
 	currentSha := map[string]string{}
 	entries := make([]contracts.JournalEntry, 0, len(all))
 	for _, entry := range all {
-		if taskID != "" && entry.TaskID != taskID {
+		if babaID != "" && entry.BabaID != babaID {
 			continue
 		}
 		if skill != "" && entry.Skill != skill {
 			continue
 		}
-		dir := entry.ProjectDir
+		dir := entry.HomeDir
 		if dir == "" {
-			dir = projectDir
+			dir = homeDir
 		}
 		key := dir + "\x00" + entry.Skill
 		sha, seen := currentSha[key]
@@ -180,11 +180,11 @@ func (d *Daemon) readJournalEntries(ctx context.Context, projectDir, skill, task
 
 // observeAgentAct feeds an agent act outcome to the friction tracker and reports whether to invite a journal entry.
 // The thresholds are the audit's own refusal-loop and conflict-churn settings; a paused audit invites nothing.
-func (d *Daemon) observeAgentAct(ctx context.Context, slot *taskRuntimeSlot, handle string, status int) bool {
+func (d *Daemon) observeAgentAct(ctx context.Context, slot *babaRuntimeSlot, action string, status int) bool {
 	refusalLoop, conflictChurn := 0, 0
-	if cfg, err := d.GetLayeredAuditSettings(ctx, slot.getProjectDir()); err == nil && cfg.Effective.Enabled {
+	if cfg, err := d.GetLayeredAuditSettings(ctx, slot.getHomeDir()); err == nil && cfg.Effective.Enabled {
 		refusalLoop = cfg.Effective.Thresholds.RefusalLoopCount
 		conflictChurn = cfg.Effective.Thresholds.ConflictChurnCount
 	}
-	return d.friction.ObserveAct(slot.taskID, handle, status, refusalLoop, conflictChurn)
+	return d.friction.ObserveAct(slot.babaID, action, status, refusalLoop, conflictChurn)
 }

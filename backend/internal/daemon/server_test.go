@@ -1,4 +1,4 @@
-// Integration tests for Baba Studio Host Daemon: multi-route Studio SPA, *.localhost origins, QJS headless sandbox, SkillWatcher live reload, WS RPC, settings, permissions, health, and multi-project isolation.
+// Integration tests for Baba Studio Host Daemon: multi-route Studio SPA, *.localhost origins, QJS headless sandbox, SkillWatcher live reload, WS RPC, settings, permissions, health, and multi-home isolation.
 package daemon
 
 import (
@@ -38,9 +38,9 @@ func writeFile(t *testing.T, path string, data []byte) {
 	}
 }
 
-func makePackedSkill(t *testing.T, projectDir, name string, manifest map[string]any, surfaceJS string) string {
+func makePackedSkill(t *testing.T, homeDir, name string, manifest map[string]any, programJS string) string {
 	t.Helper()
-	skillDir := filepath.Join(projectDir, "skills", name)
+	skillDir := filepath.Join(homeDir, "skills", name)
 	distDir := filepath.Join(skillDir, "dist")
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		t.Fatalf("mkdir dist: %v", err)
@@ -49,13 +49,13 @@ func makePackedSkill(t *testing.T, projectDir, name string, manifest map[string]
 	if err != nil {
 		t.Fatalf("marshal manifest: %v", err)
 	}
-	writeFile(t, filepath.Join(skillDir, "surface.json"), rawManifest)
-	writeFile(t, filepath.Join(skillDir, "surface.ts"), []byte(surfaceJS))
-	writeFile(t, filepath.Join(distDir, "surface.js"), []byte(surfaceJS))
+	writeFile(t, filepath.Join(skillDir, "blueprint.json"), rawManifest)
+	writeFile(t, filepath.Join(skillDir, "blueprint.ts"), []byte(programJS))
+	writeFile(t, filepath.Join(distDir, "blueprint.js"), []byte(programJS))
 	writeFile(t, filepath.Join(distDir, "index.html"), []byte(fmt.Sprintf(`<!doctype html>
 <html>
 <head><meta charset="utf-8" /><title>%s</title></head>
-<body><div id="app"></div><script type="module" src="/surface.js"></script></body>
+<body><div id="app"></div><script type="module" src="/blueprint.js"></script></body>
 </html>
 `, name)))
 	return skillDir
@@ -63,8 +63,8 @@ func makePackedSkill(t *testing.T, projectDir, name string, manifest map[string]
 
 func startTestDaemon(t *testing.T, opts Options) (*Daemon, contracts.DaemonInfo) {
 	t.Helper()
-	if opts.Home == "" {
-		opts.Home = t.TempDir()
+	if opts.DataDir == "" {
+		opts.DataDir = t.TempDir()
 	}
 	if opts.Port == nil {
 		opts.Port = intPtr(0)
@@ -154,30 +154,30 @@ func pollUntil(t *testing.T, timeout time.Duration, interval time.Duration, desc
 }
 
 func TestStudioOriginsHeadlessSandboxAndLiveReload(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
 	makeSource := func(versionLabel string) string {
 		return fmt.Sprintf(`let state = { count: 0 };
 const sandboxReport = {
-  headless: Boolean(window.__SURFACE_HEADLESS),
+  headless: Boolean(window.__BABA_HEADLESS),
   bunType: typeof Bun,
   processType: typeof process,
   globalBunType: typeof globalThis.Bun,
   stdType: typeof std,
   osType: typeof os,
 };
-window.__surface = {
+window.__baba = {
   view(route) {
     return {
       route,
       title: "Probe %s",
       facts: { count: state.count, version: "%s", sandbox: sandboxReport },
-      handles: [{ name: "bump", description: "Increment count" }],
+      actions: [{ name: "bump", description: "Increment count" }],
     };
   },
-  act(handle) {
-    if (handle !== "bump") return { ok: false, status: 422, reason: "bad handle" };
+  act(action) {
+    if (action !== "bump") return { ok: false, status: 422, reason: "bad action" };
     state.count += 1;
     return { ok: true, summary: "bumped" };
   },
@@ -187,22 +187,22 @@ window.__surface = {
 `, versionLabel, versionLabel)
 	}
 
-	skillDir := makePackedSkill(t, project, "probe", map[string]any{
+	skillDir := makePackedSkill(t, home, "probe", map[string]any{
 		"schemaVersion": 1,
 		"name":          "probe",
 		"version":       "0.1.0",
 		"description":   "Sandbox probe skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 		"coopCoep":      true,
 	}, makeSource("v1"))
 	writeFile(t, filepath.Join(skillDir, "dist", "engine.wasm"), []byte{0x00, 0x61, 0x73, 0x6d})
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 	if info.Port <= 0 {
 		t.Fatalf("expected port > 0, got %d", info.Port)
@@ -215,7 +215,7 @@ window.__surface = {
 	}
 
 	// 1. Multi-route Baba Studio SPA served on localhost.
-	for _, route := range []string{"/", "/skills", "/audit", "/settings", "/tasks/p-test"} {
+	for _, route := range []string{"/", "/skills", "/audit", "/settings", "/babas/p-test"} {
 		resp := doReq(t, http.MethodGet, fmt.Sprintf("%s%s", d.BaseURL(), route), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 		if resp.StatusCode != 200 {
 			t.Fatalf("route %s: expected 200, got %d", route, resp.StatusCode)
@@ -323,7 +323,7 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected promptware detail: %+v", pwDetail)
 	}
 
-	// 2. Fallback /__open/<taskId>/<skill> redirect.
+	// 2. Fallback /__open/<babaId>/<skill> redirect.
 	redirResp := doReq(t, http.MethodGet, d.BaseURL()+"/__open/p-test/probe", "", nil, nil)
 	if redirResp.StatusCode != 302 {
 		t.Fatalf("/__open redirect: expected 302, got %d", redirResp.StatusCode)
@@ -335,10 +335,10 @@ description: Sandbox probe promptware.
 	_ = redirResp.Body.Close()
 
 	// 3. Skill subdomain asset serving + bootstrap injection + CSP + COOP/COEP + WASM MIME + real 404.
-	taskHost := fmt.Sprintf("probe.p-test.localhost:%d", info.Port)
-	indexResp := doReq(t, http.MethodGet, d.BaseURL()+"/", taskHost, nil, nil)
+	babaHost := fmt.Sprintf("probe.p-test.localhost:%d", info.Port)
+	indexResp := doReq(t, http.MethodGet, d.BaseURL()+"/", babaHost, nil, nil)
 	if indexResp.StatusCode != 200 {
-		t.Fatalf("task index: expected 200, got %d", indexResp.StatusCode)
+		t.Fatalf("baba index: expected 200, got %d", indexResp.StatusCode)
 	}
 	wantCSP := fmt.Sprintf("frame-ancestors http://localhost:%d", info.Port)
 	if csp := indexResp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, wantCSP) {
@@ -350,26 +350,26 @@ description: Sandbox probe promptware.
 	if coep := indexResp.Header.Get("Cross-Origin-Embedder-Policy"); coep != "require-corp" {
 		t.Fatalf("COEP = %q, want require-corp", coep)
 	}
-	if indexResp.Header.Get("X-Surface-Launch-Token") == "" {
-		t.Fatalf("missing X-Surface-Launch-Token header")
+	if indexResp.Header.Get("X-Baba-Launch-Token") == "" {
+		t.Fatalf("missing X-Baba-Launch-Token header")
 	}
 	indexHTML := readBodyString(t, indexResp)
-	if !strings.Contains(indexHTML, "__SURFACE_TASK_ID") {
-		t.Fatalf("task HTML missing injected __SURFACE_TASK_ID")
+	if !strings.Contains(indexHTML, "__BABA_ID") {
+		t.Fatalf("baba HTML missing injected __BABA_ID")
 	}
 	if strings.Contains(indexHTML, "__BABASTUDIO__") {
-		t.Fatalf("task HTML should not contain Studio bootstrap")
+		t.Fatalf("baba HTML should not contain Studio bootstrap")
 	}
 
-	wasmResp := doReq(t, http.MethodGet, d.BaseURL()+"/engine.wasm", taskHost, nil, nil)
+	wasmResp := doReq(t, http.MethodGet, d.BaseURL()+"/engine.wasm", babaHost, nil, nil)
 	if wasmResp.StatusCode != 200 || wasmResp.Header.Get("Content-Type") != "application/wasm" {
 		t.Fatalf("wasm asset: status=%d ct=%q", wasmResp.StatusCode, wasmResp.Header.Get("Content-Type"))
 	}
 	_ = wasmResp.Body.Close()
 
-	missingAsset := doReq(t, http.MethodGet, d.BaseURL()+"/does-not-exist.js", taskHost, nil, nil)
+	missingAsset := doReq(t, http.MethodGet, d.BaseURL()+"/does-not-exist.js", babaHost, nil, nil)
 	if missingAsset.StatusCode != 404 {
-		t.Fatalf("missing task asset: expected 404, got %d", missingAsset.StatusCode)
+		t.Fatalf("missing baba asset: expected 404, got %d", missingAsset.StatusCode)
 	}
 	_ = missingAsset.Body.Close()
 
@@ -393,24 +393,24 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected ping payload: %+v", pingBody)
 	}
 
-	// 5. Open headless task -> generated multi-instance taskId -> isolated QJS sandbox.
+	// 5. Open headless baba -> generated multi-instance babaId -> isolated QJS sandbox.
 	ctx := context.Background()
-	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
-		Skill:      "probe",
-		Headless:   true,
-		ProjectDir: project,
+	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{
+		Skill:    "probe",
+		Headless: true,
+		HomeDir:  home,
 	})
 	if err != nil {
-		t.Fatalf("OpenTask: %v", err)
+		t.Fatalf("OpenBaba: %v", err)
 	}
-	if !strings.HasPrefix(opened.TaskID, "probe-") || opened.Runtime != contracts.TaskRuntimeHeadless {
-		t.Fatalf("unexpected OpenTask result: %+v", opened)
+	if !strings.HasPrefix(opened.BabaID, "probe-") || opened.Runtime != contracts.BabaRuntimeHeadless {
+		t.Fatalf("unexpected OpenBaba result: %+v", opened)
 	}
-	if d.GetTaskRuntime(opened.TaskID) != contracts.TaskRuntimeHeadless {
-		t.Fatalf("expected GetTaskRuntime=headless, got %s", d.GetTaskRuntime(opened.TaskID))
+	if d.GetBabaRuntime(opened.BabaID) != contracts.BabaRuntimeHeadless {
+		t.Fatalf("expected GetBabaRuntime=headless, got %s", d.GetBabaRuntime(opened.BabaID))
 	}
 
-	viewRes, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/"})
+	viewRes, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/"})
 	if err != nil {
 		t.Fatalf("PerformView: %v", err)
 	}
@@ -434,7 +434,7 @@ description: Sandbox probe promptware.
 	}
 
 	// 6. Mutate state (gen 0 -> 1), verify 409 conflict & 422 refusal.
-	actRes, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "bump", Gen: 0})
+	actRes, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "bump", Gen: 0})
 	if err != nil {
 		t.Fatalf("PerformAct: %v", err)
 	}
@@ -442,7 +442,7 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected act result: %+v", actRes)
 	}
 
-	conflictRes, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "bump", Gen: 0})
+	conflictRes, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "bump", Gen: 0})
 	if err != nil {
 		t.Fatalf("PerformAct conflict: %v", err)
 	}
@@ -450,25 +450,25 @@ description: Sandbox probe promptware.
 		t.Fatalf("expected 409 conflict, got %+v", conflictRes)
 	}
 
-	refusalRes, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "invalid", Gen: 1})
+	refusalRes, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "invalid", Gen: 1})
 	if err != nil {
 		t.Fatalf("PerformAct refusal: %v", err)
 	}
-	if refusalRes.OK || refusalRes.Status != 422 || refusalRes.Reason != "bad handle" {
+	if refusalRes.OK || refusalRes.Status != 422 || refusalRes.Reason != "bad action" {
 		t.Fatalf("expected 422 refusal, got %+v", refusalRes)
 	}
 
-	// 7. Edit dist/surface.js -> ReloadTask restarts QJS VM with fresh code preserving count=1 & gen=1.
-	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(makeSource("v2")))
-	reloaded, err := d.ReloadTask(ctx, contracts.ApiReloadTaskRequest{TaskID: opened.TaskID})
+	// 7. Edit dist/blueprint.js -> ReloadBaba restarts QJS VM with fresh code preserving count=1 & gen=1.
+	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(makeSource("v2")))
+	reloaded, err := d.ReloadBaba(ctx, contracts.ApiReloadBabaRequest{BabaID: opened.BabaID})
 	if err != nil {
-		t.Fatalf("ReloadTask: %v", err)
+		t.Fatalf("ReloadBaba: %v", err)
 	}
 	if !reloaded.OK || reloaded.Gen != 1 || reloaded.BundleSha256 == "" {
-		t.Fatalf("unexpected ReloadTask result: %+v", reloaded)
+		t.Fatalf("unexpected ReloadBaba result: %+v", reloaded)
 	}
 
-	afterReload, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/", Full: true})
+	afterReload, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/", Full: true})
 	if err != nil {
 		t.Fatalf("PerformView after reload: %v", err)
 	}
@@ -487,13 +487,13 @@ description: Sandbox probe promptware.
 }
 
 func TestSkillWatcherAutoReloadAndPromptwareSSE(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
 	makeSrc := func(tag string) string {
 		return fmt.Sprintf(`let n = 0;
-window.__surface = {
-  view: (route) => ({ route, title: "Live %s", facts: { tag: "%s", n }, handles: [{ name: "inc", description: "Inc" }] }),
+window.__baba = {
+  view: (route) => ({ route, title: "Live %s", facts: { tag: "%s", n }, actions: [{ name: "inc", description: "Inc" }] }),
   act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "no" }; n += 1; return { ok: true }; },
   dump: () => ({ n }),
   load: (s) => { if (s && typeof s.n === "number") n = s.n; },
@@ -501,42 +501,42 @@ window.__surface = {
 `, tag, tag)
 	}
 
-	skillDir := makePackedSkill(t, project, "live", map[string]any{
+	skillDir := makePackedSkill(t, home, "live", map[string]any{
 		"schemaVersion": 1,
 		"name":          "live",
 		"version":       "0.1.0",
 		"description":   "Live reload skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 	}, makeSrc("rev1"))
 	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: live\ndescription: Live v1\n---\n# Live\n"))
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(true),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(true),
 	})
 
 	ctx := context.Background()
-	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
-		Skill:      "live",
-		Headless:   true,
-		ProjectDir: project,
+	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{
+		Skill:    "live",
+		Headless: true,
+		HomeDir:  home,
 	})
 	if err != nil {
-		t.Fatalf("OpenTask: %v", err)
+		t.Fatalf("OpenBaba: %v", err)
 	}
-	if opened.Runtime != contracts.TaskRuntimeHeadless {
+	if opened.Runtime != contracts.BabaRuntimeHeadless {
 		t.Fatalf("expected headless runtime, got %s", opened.Runtime)
 	}
 
-	acted, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "inc", Gen: 0})
+	acted, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "inc", Gen: 0})
 	if err != nil || !acted.OK {
 		t.Fatalf("PerformAct failed: %+v err=%v", acted, err)
 	}
 
-	// Subscribe to SSE /__api/events using ?token= query param to observe task_reloaded and skills_changed.
+	// Subscribe to SSE /__api/events using ?token= query param to observe baba_reloaded and skills_changed.
 	sseCtx, sseCancel := context.WithCancel(context.Background())
 	defer sseCancel()
 
@@ -575,12 +575,12 @@ window.__surface = {
 		}
 	}()
 
-	// Modify dist/surface.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit task_reloaded.
-	writeFile(t, filepath.Join(skillDir, "dist", "surface.js"), []byte(makeSrc("rev2")))
+	// Modify dist/blueprint.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit baba_reloaded.
+	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(makeSrc("rev2")))
 
 	var preservedN float64 = -1
 	pollUntil(t, 6*time.Second, 50*time.Millisecond, "rev2 loaded with n=1", func() bool {
-		res, viewErr := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/", Full: true})
+		res, viewErr := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/", Full: true})
 		if viewErr != nil || res.Result.View == nil {
 			return false
 		}
@@ -596,11 +596,11 @@ window.__surface = {
 		t.Fatalf("expected preserved n=1 after watcher reload, got %v", preservedN)
 	}
 
-	pollUntil(t, 3*time.Second, 25*time.Millisecond, "task_reloaded SSE event", func() bool {
+	pollUntil(t, 3*time.Second, 25*time.Millisecond, "baba_reloaded SSE event", func() bool {
 		sseMu.Lock()
 		defer sseMu.Unlock()
 		for _, ev := range sseEvents {
-			if ev.Type == contracts.StudioEventTaskReloaded {
+			if ev.Type == contracts.StudioEventBabaReloaded {
 				return true
 			}
 		}
@@ -622,35 +622,35 @@ window.__surface = {
 }
 
 func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
-	makePackedSkill(t, project, "themed", map[string]any{
+	makePackedSkill(t, home, "themed", map[string]any{
 		"schemaVersion": 1,
 		"name":          "themed",
 		"version":       "0.1.0",
 		"description":   "Themed skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-	}, `window.__surface = { view: (r) => ({ route: r, title: "Themed", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 
-	// Fetch task HTML to obtain launch token and verify applyAppearance shim.
-	taskResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("themed.p-th1.localhost:%d", info.Port), nil, nil)
-	if taskResp.StatusCode != 200 {
-		t.Fatalf("task html: expected 200, got %d", taskResp.StatusCode)
+	// Fetch baba HTML to obtain launch token and verify applyAppearance shim.
+	babaResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("themed.p-th1.localhost:%d", info.Port), nil, nil)
+	if babaResp.StatusCode != 200 {
+		t.Fatalf("baba html: expected 200, got %d", babaResp.StatusCode)
 	}
-	launchToken := taskResp.Header.Get("X-Surface-Launch-Token")
+	launchToken := babaResp.Header.Get("X-Baba-Launch-Token")
 	if launchToken == "" {
-		t.Fatalf("missing X-Surface-Launch-Token")
+		t.Fatalf("missing X-Baba-Launch-Token")
 	}
-	html := readBodyString(t, taskResp)
+	html := readBodyString(t, babaResp)
 	if !strings.Contains(html, "applyAppearance") {
 		t.Fatalf("expected applyAppearance in injected bootstrap")
 	}
@@ -658,7 +658,7 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 	// Connect browser WS client.
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=themed&taskId=p-th1", info.Port, url.QueryEscape(launchToken))
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=themed&babaId=p-th1", info.Port, url.QueryEscape(launchToken))
 	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
@@ -822,18 +822,18 @@ func (f *fakeServiceManager) Restart(_ context.Context) error {
 }
 
 func TestHealthServiceConsentAndRestart(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 	svc := &fakeServiceManager{}
 	var restarted atomic.Bool
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
-		RunMode:           contracts.HostRunModeEphemeral,
-		ServiceManager:    svc,
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
+		RunMode:        contracts.HostRunModeEphemeral,
+		ServiceManager: svc,
 		OnRestart: func() {
 			restarted.Store(true)
 		},
@@ -903,8 +903,8 @@ func TestHealthServiceConsentAndRestart(t *testing.T) {
 	})
 }
 
-func TestMultiProjectIsolationAndTaskDelete(t *testing.T) {
-	home := t.TempDir()
+func TestMultiHomeIsolationAndBabaDelete(t *testing.T) {
+	dataDir := t.TempDir()
 	projA := t.TempDir()
 	projB := t.TempDir()
 
@@ -913,9 +913,9 @@ func TestMultiProjectIsolationAndTaskDelete(t *testing.T) {
 		"name":          "alpha",
 		"version":       "0.1.0",
 		"description":   "Alpha skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-	}, `window.__surface = { view: (r) => ({ route: r, title: "A", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { view: (r) => ({ route: r, title: "A", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
 	writeFile(t, filepath.Join(skillADir, "SKILL.md"), []byte("---\nname: alpha\ndescription: Alpha promptware\n---\n# Alpha\n"))
 
 	skillBDir := makePackedSkill(t, projB, "beta", map[string]any{
@@ -923,32 +923,32 @@ func TestMultiProjectIsolationAndTaskDelete(t *testing.T) {
 		"name":          "beta",
 		"version":       "0.1.0",
 		"description":   "Beta skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-	}, `window.__surface = { view: (r) => ({ route: r, title: "B", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { view: (r) => ({ route: r, title: "B", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
 	writeFile(t, filepath.Join(skillBDir, "SKILL.md"), []byte("---\nname: beta\ndescription: Beta promptware\n---\n# Beta\n"))
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: projA,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: projA,
+		WatchSkills:    boolPtr(false),
 	})
 
 	headers := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	addAResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/projects", "", headers, map[string]any{"path": projA, "name": "repo-alpha"})
-	addA := decodeBodyJSON[contracts.ApiProjectSummary](t, addAResp)
-	addBResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/projects", "", headers, map[string]any{"path": projB, "name": "repo-beta"})
-	addB := decodeBodyJSON[contracts.ApiProjectSummary](t, addBResp)
+	addAResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/homes", "", headers, map[string]any{"path": projA, "name": "repo-alpha"})
+	addA := decodeBodyJSON[contracts.ApiHomeSummary](t, addAResp)
+	addBResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/homes", "", headers, map[string]any{"path": projB, "name": "repo-beta"})
+	addB := decodeBodyJSON[contracts.ApiHomeSummary](t, addBResp)
 
 	if addA.SkillCount != 1 || addB.SkillCount != 1 {
-		t.Fatalf("expected skillCount=1 for both projects, got A=%d B=%d", addA.SkillCount, addB.SkillCount)
+		t.Fatalf("expected skillCount=1 for both homes, got A=%d B=%d", addA.SkillCount, addB.SkillCount)
 	}
 
-	// /__api/skills?project=<slug> isolates each project's skills.
-	skillsA := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?project="+url.QueryEscape(addA.Slug), "", headers, nil))
-	skillsB := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?project="+url.QueryEscape(addB.Slug), "", headers, nil))
+	// /__api/skills?home=<slug> isolates each home's skills.
+	skillsA := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?home="+url.QueryEscape(addA.Slug), "", headers, nil))
+	skillsB := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?home="+url.QueryEscape(addB.Slug), "", headers, nil))
 	if len(skillsA.Skills) != 1 || skillsA.Skills[0].Name != "alpha" {
 		t.Fatalf("expected only alpha in projA, got %+v", skillsA.Skills)
 	}
@@ -956,106 +956,106 @@ func TestMultiProjectIsolationAndTaskDelete(t *testing.T) {
 		t.Fatalf("expected only beta in projB, got %+v", skillsB.Skills)
 	}
 
-	// /__api/promptware?project=<slug>&scope=project isolates strictly project-level promptware.
+	// /__api/promptware?home=<slug>&scope=home isolates strictly project-level promptware.
 	promptB := decodeBodyJSON[struct {
 		Skills []struct {
-			Slug string `json:"slug"`
-			Home bool   `json:"home"`
+			Slug     string `json:"slug"`
+			UserHome bool   `json:"userHome"`
 		} `json:"skills"`
-	}](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware?project="+url.QueryEscape(addB.Slug)+"&scope=project", "", headers, nil))
-	if len(promptB.Skills) != 1 || promptB.Skills[0].Slug != "beta" || promptB.Skills[0].Home {
-		t.Fatalf("unexpected project promptware for B: %+v", promptB.Skills)
+	}](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware?home="+url.QueryEscape(addB.Slug)+"&scope=home", "", headers, nil))
+	if len(promptB.Skills) != 1 || promptB.Skills[0].Slug != "beta" || promptB.Skills[0].UserHome {
+		t.Fatalf("unexpected home promptware for B: %+v", promptB.Skills)
 	}
 
 	promptHome := decodeBodyJSON[struct {
 		Skills []struct {
-			Slug string `json:"slug"`
-			Home bool   `json:"home"`
+			Slug     string `json:"slug"`
+			UserHome bool   `json:"userHome"`
 		} `json:"skills"`
-	}](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware?scope=home", "", headers, nil))
+	}](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/promptware?scope=user", "", headers, nil))
 	for _, s := range promptHome.Skills {
-		if !s.Home || s.Slug == "beta" {
-			t.Fatalf("unexpected non-home or project skill in home scope: %+v", s)
+		if !s.UserHome || s.Slug == "beta" {
+			t.Fatalf("unexpected non-home or home skill in user scope: %+v", s)
 		}
 	}
 
-	// /<slug>/skills serves the shell of that workspace.
+	// /<slug>/skills serves the shell of that home.
 	spaResp := doReq(t, http.MethodGet, fmt.Sprintf("%s/%s/skills", d.BaseURL(), url.PathEscape(addB.Slug)), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 	if spaResp.StatusCode != 200 || !strings.Contains(readBodyString(t, spaResp), "__BABASTUDIO__") {
 		t.Fatalf("expected Studio SPA on /%s/skills", addB.Slug)
 	}
 
-	// DELETE /__api/projects/<slug> removes project cleanly.
-	delProj := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/projects/"+url.PathEscape(addB.Slug), "", headers, nil)
+	// DELETE /__api/homes/<slug> removes home cleanly.
+	delProj := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/homes/"+url.PathEscape(addB.Slug), "", headers, nil)
 	if delProj.StatusCode != 200 {
-		t.Fatalf("DELETE project: status=%d", delProj.StatusCode)
+		t.Fatalf("DELETE home: status=%d", delProj.StatusCode)
 	}
 	_ = delProj.Body.Close()
 
-	listAfter := decodeBodyJSON[contracts.ApiProjectsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/projects", "", headers, nil))
-	for _, p := range listAfter.Projects {
+	listAfter := decodeBodyJSON[contracts.ApiHomesResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/homes", "", headers, nil))
+	for _, p := range listAfter.Homes {
 		if p.Slug == addB.Slug {
-			t.Fatalf("deleted project %s still listed", addB.Slug)
+			t.Fatalf("deleted home %s still listed", addB.Slug)
 		}
 	}
 
-	// Open + act + close + DELETE /__api/tasks/<taskId> permanently removes saved checkpoint.
+	// Open + act + close + DELETE /__api/babas/<babaId> permanently removes saved checkpoint.
 	ctx := context.Background()
-	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
-		Skill:      "alpha",
-		Headless:   true,
-		ProjectDir: projA,
+	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{
+		Skill:    "alpha",
+		Headless: true,
+		HomeDir:  projA,
 	})
-	if err != nil || !strings.HasPrefix(opened.TaskID, "alpha-") {
-		t.Fatalf("OpenTask: %+v err=%v", opened, err)
+	if err != nil || !strings.HasPrefix(opened.BabaID, "alpha-") {
+		t.Fatalf("OpenBaba: %+v err=%v", opened, err)
 	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "noop", Gen: 0}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "noop", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct: %v", err)
 	}
-	if _, err := d.CloseTask(ctx, contracts.ApiCloseTaskRequest{TaskID: opened.TaskID}); err != nil {
-		t.Fatalf("CloseTask: %v", err)
+	if _, err := d.CloseBaba(ctx, contracts.ApiCloseBabaRequest{BabaID: opened.BabaID}); err != nil {
+		t.Fatalf("CloseBaba: %v", err)
 	}
-	tasksBefore, err := d.ListTasks(ctx, true, false)
+	babasBefore, err := d.ListBabas(ctx, true, false)
 	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
+		t.Fatalf("ListBabas: %v", err)
 	}
 	foundBefore := false
-	for _, p := range tasksBefore.Tasks {
-		if p.TaskID == opened.TaskID {
+	for _, p := range babasBefore.Babas {
+		if p.BabaID == opened.BabaID {
 			foundBefore = true
 		}
 	}
 	if !foundBefore {
-		t.Fatalf("expected closed saved task %s in ListTasks(all=true)", opened.TaskID)
+		t.Fatalf("expected closed saved baba %s in ListBabas(all=true)", opened.BabaID)
 	}
 
-	delTask := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/tasks/"+opened.TaskID, "", headers, nil)
-	if delTask.StatusCode != 200 {
-		t.Fatalf("DELETE /__api/tasks/%s: status=%d", opened.TaskID, delTask.StatusCode)
+	delBaba := doReq(t, http.MethodDelete, d.BaseURL()+"/__api/babas/"+opened.BabaID, "", headers, nil)
+	if delBaba.StatusCode != 200 {
+		t.Fatalf("DELETE /__api/babas/%s: status=%d", opened.BabaID, delBaba.StatusCode)
 	}
-	_ = delTask.Body.Close()
+	_ = delBaba.Body.Close()
 
-	tasksAfter, err := d.ListTasks(ctx, true, false)
+	babasAfter, err := d.ListBabas(ctx, true, false)
 	if err != nil {
-		t.Fatalf("ListTasks after delete: %v", err)
+		t.Fatalf("ListBabas after delete: %v", err)
 	}
-	for _, p := range tasksAfter.Tasks {
-		if p.TaskID == opened.TaskID {
-			t.Fatalf("deleted task %s still present in ListTasks", opened.TaskID)
+	for _, p := range babasAfter.Babas {
+		if p.BabaID == opened.BabaID {
+			t.Fatalf("deleted baba %s still present in ListBabas", opened.BabaID)
 		}
 	}
 }
 
 func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
 	d1 := New(Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
-		HeadlessRuntime:   headless.NewQjsRuntime(),
+		DataDir:         dataDir,
+		Port:            intPtr(0),
+		DefaultHomeDir:  home,
+		WatchSkills:     boolPtr(false),
+		HeadlessRuntime: headless.NewQjsRuntime(),
 	})
 	info1, err := d1.Start(context.Background())
 	if err != nil {
@@ -1080,10 +1080,10 @@ func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 
 	// Second daemon boot generates a distinct bootId.
 	d2, info2 := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 	ping2 := decodeBodyJSON[struct {
 		OK     bool   `json:"ok"`
@@ -1095,59 +1095,59 @@ func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 }
 
 func TestHeadlessToBrowserPromotionPreservesState(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
-	makePackedSkill(t, project, "counter", map[string]any{
+	makePackedSkill(t, home, "counter", map[string]any{
 		"schemaVersion": 1,
 		"name":          "counter",
 		"version":       "0.1.0",
 		"description":   "Counter skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 	}, `let n = 0;
-window.__surface = {
-  view: (route) => ({ route, title: "Counter", facts: { n }, handles: [{ name: "inc", description: "Inc" }] }),
+window.__baba = {
+  view: (route) => ({ route, title: "Counter", facts: { n }, actions: [{ name: "inc", description: "Inc" }] }),
   act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "bad" }; n += 1; return { ok: true }; },
   dump: () => ({ n }),
   load: (s) => { if (s && typeof s.n === "number") n = s.n; },
 };`)
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 
 	ctx := context.Background()
-	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{
-		Skill:      "counter",
-		Headless:   true,
-		ProjectDir: project,
+	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{
+		Skill:    "counter",
+		Headless: true,
+		HomeDir:  home,
 	})
 	if err != nil {
-		t.Fatalf("OpenTask: %v", err)
+		t.Fatalf("OpenBaba: %v", err)
 	}
-	promoID := opened.TaskID
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: promoID, Handle: "inc", Gen: 0}); err != nil {
+	promoID := opened.BabaID
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: promoID, Action: "inc", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct 1: %v", err)
 	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: promoID, Handle: "inc", Gen: 1}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: promoID, Action: "inc", Gen: 1}); err != nil {
 		t.Fatalf("PerformAct 2: %v", err)
 	}
-	if d.GetTaskRuntime(promoID) != contracts.TaskRuntimeHeadless {
-		t.Fatalf("expected headless before promotion, got %s", d.GetTaskRuntime(promoID))
+	if d.GetBabaRuntime(promoID) != contracts.BabaRuntimeHeadless {
+		t.Fatalf("expected headless before promotion, got %s", d.GetBabaRuntime(promoID))
 	}
 
 	// Open browser HTML to mint launch token and promote headless -> browser.
-	taskResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("counter.%s.localhost:%d", promoID, info.Port), nil, nil)
-	token := taskResp.Header.Get("X-Surface-Launch-Token")
-	_ = taskResp.Body.Close()
+	babaResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("counter.%s.localhost:%d", promoID, info.Port), nil, nil)
+	token := babaResp.Header.Get("X-Baba-Launch-Token")
+	_ = babaResp.Body.Close()
 
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=counter&taskId=%s", info.Port, url.QueryEscape(token), promoID)
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=counter&babaId=%s", info.Port, url.QueryEscape(token), promoID)
 	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
@@ -1175,30 +1175,30 @@ window.__surface = {
 	if assigned.Type != "lease_assigned" || assigned.Role != "leader" || assigned.Gen != 2 || !assigned.HasSnapshot || assigned.Snapshot["n"] != float64(2) {
 		t.Fatalf("unexpected promotion frame: %+v", assigned)
 	}
-	if d.GetTaskRuntime(promoID) != contracts.TaskRuntimeBrowser {
-		t.Fatalf("expected browser runtime after promotion, got %s", d.GetTaskRuntime(promoID))
+	if d.GetBabaRuntime(promoID) != contracts.BabaRuntimeBrowser {
+		t.Fatalf("expected browser runtime after promotion, got %s", d.GetBabaRuntime(promoID))
 	}
 }
 
 func TestControlPlaneHTTPBatchAuditAndTraversal(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
-	makePackedSkill(t, project, "vault", map[string]any{
+	makePackedSkill(t, home, "vault", map[string]any{
 		"schemaVersion": 1,
 		"name":          "vault",
 		"version":       "0.1.0",
 		"description":   "Vault skill with fs.read",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 		"capabilities": map[string]any{
-			"host.fs.read": map[string]any{"paths": []string{"$WORKSPACE/**"}},
+			"host.fs.read": map[string]any{"paths": []string{"$BABA_HOME/**"}},
 		},
 	}, `let items = [];
-window.__surface = {
-  view: (route) => ({ route, title: "Vault", facts: { count: items.length }, handles: [{ name: "add", description: "Add item" }] }),
+window.__baba = {
+  view: (route) => ({ route, title: "Vault", facts: { count: items.length }, actions: [{ name: "add", description: "Add item" }] }),
   act: (h, p) => {
-    if (h !== "add") return { ok: false, status: 422, reason: "unknown handle" };
+    if (h !== "add") return { ok: false, status: 422, reason: "unknown action" };
     items.push(p || "x");
     return { ok: true, summary: "added" };
   },
@@ -1207,35 +1207,35 @@ window.__surface = {
 };`)
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	// Path traversal on *.localhost must never leak surface.json outside dist/.
-	travResp := doReq(t, http.MethodGet, d.BaseURL()+"/%2e%2e/surface.json", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
+	// Path traversal on *.localhost must never leak blueprint.json outside dist/.
+	travResp := doReq(t, http.MethodGet, d.BaseURL()+"/%2e%2e/blueprint.json", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
 	if travResp.StatusCode != 403 && travResp.StatusCode != 404 {
 		t.Fatalf("path traversal: expected 403/404, got %d body=%s", travResp.StatusCode, readBodyString(t, travResp))
 	}
 	_ = travResp.Body.Close()
 
 	// HTTP /__api/open -> /__api/batch -> /__api/act (409) -> /__api/close.
-	openResp := decodeBodyJSON[contracts.ApiOpenTaskResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
-		"skill":      "vault",
-		"headless":   true,
-		"projectDir": project,
+	openResp := decodeBodyJSON[contracts.ApiOpenBabaResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
+		"skill":    "vault",
+		"headless": true,
+		"homeDir":  home,
 	}))
-	if !strings.HasPrefix(openResp.TaskID, "vault-") || openResp.Runtime != contracts.TaskRuntimeHeadless {
+	if !strings.HasPrefix(openResp.BabaID, "vault-") || openResp.Runtime != contracts.BabaRuntimeHeadless {
 		t.Fatalf("unexpected /__api/open: %+v", openResp)
 	}
 
 	batchResp := decodeBodyJSON[contracts.ApiBatchResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/batch", "", auth, map[string]any{
 		"steps": []map[string]any{
-			{"kind": "view", "taskId": openResp.TaskID, "route": "/"},
-			{"kind": "act", "taskId": openResp.TaskID, "handle": "add", "payload": "one"},
-			{"kind": "act", "taskId": openResp.TaskID, "handle": "add", "payload": "two"},
+			{"kind": "view", "babaId": openResp.BabaID, "route": "/"},
+			{"kind": "act", "babaId": openResp.BabaID, "action": "add", "payload": "one"},
+			{"kind": "act", "babaId": openResp.BabaID, "action": "add", "payload": "two"},
 		},
 	}))
 	if !batchResp.OK || len(batchResp.Results) != 3 || batchResp.Results[2].Gen == nil || *batchResp.Results[2].Gen != 2 {
@@ -1243,8 +1243,8 @@ window.__surface = {
 	}
 
 	conflictHTTP := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
-		"taskId": openResp.TaskID,
-		"handle": "add",
+		"babaId": openResp.BabaID,
+		"action": "add",
 		"gen":    0,
 	})
 	if conflictHTTP.StatusCode != 409 {
@@ -1253,12 +1253,12 @@ window.__surface = {
 	_ = conflictHTTP.Body.Close()
 
 	// Audit + diagnose + audit settings.
-	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?taskId="+openResp.TaskID, "", auth, nil))
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?babaId="+openResp.BabaID, "", auth, nil))
 	if len(auditResp.Events) == 0 || auditResp.Report.TotalEvents != len(auditResp.Events) {
 		t.Fatalf("unexpected /__api/audit: %+v", auditResp)
 	}
-	diagResp := decodeBodyJSON[contracts.ApiDiagnoseResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/diagnose?taskId="+openResp.TaskID, "", auth, nil))
-	if diagResp.TaskID != openResp.TaskID || diagResp.Report.TotalEvents != len(auditResp.Events) {
+	diagResp := decodeBodyJSON[contracts.ApiDiagnoseResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/diagnose?babaId="+openResp.BabaID, "", auth, nil))
+	if diagResp.BabaID != openResp.BabaID || diagResp.Report.TotalEvents != len(auditResp.Events) {
 		t.Fatalf("unexpected /__api/diagnose: %+v", diagResp)
 	}
 
@@ -1270,7 +1270,7 @@ window.__surface = {
 	}
 
 	// fs/browse + fs/discover.
-	browseResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/fs/browse?path="+url.QueryEscape(project), "", auth, nil)
+	browseResp := doReq(t, http.MethodGet, d.BaseURL()+"/__api/fs/browse?path="+url.QueryEscape(home), "", auth, nil)
 	if browseResp.StatusCode != 200 {
 		t.Fatalf("fs/browse: status=%d", browseResp.StatusCode)
 	}
@@ -1308,90 +1308,90 @@ func (b *syncBuffer) String() string {
 }
 
 func TestDaemonHardeningUnbuiltDev503AndCloseWedgedVM(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 	var logs syncBuffer
 
 	// Unbuilt .ts skill without dist/
-	tsSkillDir := filepath.Join(project, "skills", "unbuilt")
+	tsSkillDir := filepath.Join(home, "skills", "unbuilt")
 	if err := os.MkdirAll(tsSkillDir, 0o755); err != nil {
 		t.Fatalf("mkdir unbuilt: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(tsSkillDir, "surface.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(tsSkillDir, "blueprint.json"), []byte(`{
 		"schemaVersion": 1,
 		"name": "unbuilt",
 		"version": "0.1.0",
 		"description": "Unbuilt TS skill",
-		"entry": "./surface.ts",
+		"entry": "./blueprint.ts",
 		"dist": "./dist"
 	}`), 0o600); err != nil {
-		t.Fatalf("write surface.json: %v", err)
+		t.Fatalf("write blueprint.json: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(tsSkillDir, "surface.ts"), []byte("const x: number = 1\n"), 0o600); err != nil {
-		t.Fatalf("write surface.ts: %v", err)
+	if err := os.WriteFile(filepath.Join(tsSkillDir, "blueprint.ts"), []byte("const x: number = 1\n"), 0o600); err != nil {
+		t.Fatalf("write blueprint.ts: %v", err)
 	}
 
 	// Infinite loop packed skill
-	loopDist := filepath.Join(project, "skills", "loopy", "dist")
+	loopDist := filepath.Join(home, "skills", "loopy", "dist")
 	if err := os.MkdirAll(loopDist, 0o755); err != nil {
 		t.Fatalf("mkdir loopy dist: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(project, "skills", "loopy", "surface.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(home, "skills", "loopy", "blueprint.json"), []byte(`{
 		"schemaVersion": 1,
 		"name": "loopy",
 		"version": "0.1.0",
 		"description": "Loop skill",
-		"entry": "./surface.ts",
+		"entry": "./blueprint.ts",
 		"dist": "./dist"
 	}`), 0o600); err != nil {
-		t.Fatalf("write loopy surface.json: %v", err)
+		t.Fatalf("write loopy blueprint.json: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(loopDist, "surface.js"), []byte(`
-window.__surface = {
-  view() { return { title: "Loopy", facts: {}, handles: [{ name: "spin", description: "spin" }] }; },
+	if err := os.WriteFile(filepath.Join(loopDist, "blueprint.js"), []byte(`
+window.__baba = {
+  view() { return { title: "Loopy", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
   load() {}
 };
 `), 0o600); err != nil {
-		t.Fatalf("write loopy surface.js: %v", err)
+		t.Fatalf("write loopy blueprint.js: %v", err)
 	}
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
-		HeadlessRuntime:   headless.NewQjsRuntime(headless.WithExecTimeout(8 * time.Second)),
-		LogWriter:         &logs,
+		DataDir:         dataDir,
+		Port:            intPtr(0),
+		DefaultHomeDir:  home,
+		WatchSkills:     boolPtr(false),
+		HeadlessRuntime: headless.NewQjsRuntime(headless.WithExecTimeout(8 * time.Second)),
+		LogWriter:       &logs,
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
 	// 1. Browser GET / on unbuilt dev skill returns 503 explaining dist/ needs building.
-	taskResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
-	taskBody := readBodyString(t, taskResp)
-	if taskResp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 on unbuilt dev skill browser GET /, got %d body=%s", taskResp.StatusCode, taskBody)
+	babaResp := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
+	babaBody := readBodyString(t, babaResp)
+	if babaResp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 on unbuilt dev skill browser GET /, got %d body=%s", babaResp.StatusCode, babaBody)
 	}
-	if !strings.Contains(taskBody, "has not built dist/ yet") {
-		t.Fatalf("expected helpful build message on 503, got %q", taskBody)
+	if !strings.Contains(babaBody, "has not built dist/ yet") {
+		t.Fatalf("expected helpful build message on 503, got %q", babaBody)
 	}
 
 	// 2. Headless open of unbuilt .ts skill returns clear error and logs to LogWriter.
 	openBadResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
 		"skill":    "unbuilt",
 		"headless": true,
-		"taskId":   "p-u2",
+		"babaId":   "p-u2",
 	})
 	openBadBody := readBodyString(t, openBadResp)
-	if openBadResp.StatusCode != http.StatusInternalServerError || !strings.Contains(openBadBody, "has not built dist/surface.js yet") {
-		t.Fatalf("expected 500 with dist/surface.js message, got %d body=%s", openBadResp.StatusCode, openBadBody)
+	if openBadResp.StatusCode != http.StatusInternalServerError || !strings.Contains(openBadBody, "has not built dist/blueprint.js yet") {
+		t.Fatalf("expected 500 with dist/blueprint.js message, got %d body=%s", openBadResp.StatusCode, openBadBody)
 	}
-	if !strings.Contains(logs.String(), "[babastudio]") || !strings.Contains(logs.String(), "has not built dist/surface.js yet") {
+	if !strings.Contains(logs.String(), "[babastudio]") || !strings.Contains(logs.String(), "has not built dist/blueprint.js yet") {
 		t.Fatalf("expected structured daemon error log in LogWriter, got:\n%s", logs.String())
 	}
 
-	// 3. CloseTask unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
+	// 3. CloseBaba unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
 	openLoopResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/open", "", auth, map[string]any{
 		"skill":    "loopy",
 		"headless": true,
@@ -1399,13 +1399,13 @@ window.__surface = {
 	if openLoopResp.StatusCode != http.StatusOK {
 		t.Fatalf("open loopy: status=%d body=%s", openLoopResp.StatusCode, readBodyString(t, openLoopResp))
 	}
-	openLoop := decodeBodyJSON[contracts.ApiOpenTaskResponse](t, openLoopResp)
+	openLoop := decodeBodyJSON[contracts.ApiOpenBabaResponse](t, openLoopResp)
 
 	actDone := make(chan int, 1)
 	go func() {
 		resp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/act", "", auth, map[string]any{
-			"taskId": openLoop.TaskID,
-			"handle": "spin",
+			"babaId": openLoop.BabaID,
+			"action": "spin",
 			"gen":    0,
 		})
 		_ = resp.Body.Close()
@@ -1417,14 +1417,14 @@ window.__surface = {
 
 	closeStart := time.Now()
 	closeResp := doReq(t, http.MethodPost, d.BaseURL()+"/__api/close", "", auth, map[string]any{
-		"taskId": openLoop.TaskID,
+		"babaId": openLoop.BabaID,
 	})
 	closeBody := readBodyString(t, closeResp)
 	if closeResp.StatusCode != http.StatusOK {
-		t.Fatalf("close wedged task: status=%d body=%s", closeResp.StatusCode, closeBody)
+		t.Fatalf("close wedged baba: status=%d body=%s", closeResp.StatusCode, closeBody)
 	}
 	if elapsed := time.Since(closeStart); elapsed > 4*time.Second {
-		t.Fatalf("CloseTask took too long on wedged VM: %s", elapsed)
+		t.Fatalf("CloseBaba took too long on wedged VM: %s", elapsed)
 	}
 
 	select {
@@ -1433,32 +1433,32 @@ window.__surface = {
 			t.Fatalf("expected wedged /__api/act to unblock with 500, got %d", actStatus)
 		}
 	case <-time.After(3 * time.Second):
-		t.Fatal("in-flight /__api/act did not unblock after CloseTask")
+		t.Fatal("in-flight /__api/act did not unblock after CloseBaba")
 	}
 }
 
-func TestServeStudioHydratesTheWorkspaceInTheURL(t *testing.T) {
+func TestServeStudioHydratesTheHomeInTheURL(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
 	d, _ := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 
 	ctx := context.Background()
-	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "shell-ws"})
+	proj, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "shell-ws"})
 	if err != nil {
-		t.Fatalf("AddProject: %v", err)
+		t.Fatalf("AddHome: %v", err)
 	}
 
 	ocean := contracts.ThemeOcean
 	dark := contracts.AppearanceDark
 	if _, err := d.UpdateSettings(ctx, SettingsUpdateRequest{
-		Layer:   contracts.LayerLocal,
-		Project: proj.Slug,
+		Layer: contracts.LayerLocal,
+		Home:  proj.Slug,
 		StudioSettingsPatch: contracts.StudioSettingsPatch{
 			Theme: &ocean,
 			Mode:  &dark,
@@ -1495,8 +1495,8 @@ func TestServeStudioHydratesTheWorkspaceInTheURL(t *testing.T) {
 	var parsed struct {
 		Settings contracts.StudioSettings `json:"settings"`
 		Initial  struct {
-			ProjectSlug     string                             `json:"projectSlug"`
-			Projects        []contracts.ApiProjectSummary      `json:"projects"`
+			HomeSlug        string                             `json:"homeSlug"`
+			Homes           []contracts.ApiHomeSummary         `json:"homes"`
 			LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings"`
 		} `json:"initial"`
 	}
@@ -1506,55 +1506,55 @@ func TestServeStudioHydratesTheWorkspaceInTheURL(t *testing.T) {
 	if parsed.Settings.Theme != contracts.ThemeOcean || parsed.Settings.Mode != contracts.AppearanceDark {
 		t.Fatalf("expected ocean/dark effective settings, got theme=%q mode=%q", parsed.Settings.Theme, parsed.Settings.Mode)
 	}
-	if parsed.Initial.ProjectSlug != proj.Slug {
-		t.Fatalf("expected initial.projectSlug=%q, got %q", proj.Slug, parsed.Initial.ProjectSlug)
+	if parsed.Initial.HomeSlug != proj.Slug {
+		t.Fatalf("expected initial.homeSlug=%q, got %q", proj.Slug, parsed.Initial.HomeSlug)
 	}
-	if len(parsed.Initial.Projects) != 1 {
-		t.Fatalf("expected only the shell's own project in initial snapshot, got %d", len(parsed.Initial.Projects))
+	if len(parsed.Initial.Homes) != 1 {
+		t.Fatalf("expected only the shell's own home in initial snapshot, got %d", len(parsed.Initial.Homes))
 	}
 	if parsed.Initial.LayeredSettings == nil || parsed.Initial.LayeredSettings.Origins[contracts.SettingKeyTheme] != contracts.OriginLocal {
 		t.Fatalf("expected local origin for theme, got %+v", parsed.Initial.LayeredSettings)
 	}
 }
 
-func TestStudioTabSeesOnlyItsWorkspace(t *testing.T) {
-	home, projA, projB := t.TempDir(), t.TempDir(), t.TempDir()
+func TestStudioTabSeesOnlyItsHome(t *testing.T) {
+	dataDir, projA, projB := t.TempDir(), t.TempDir(), t.TempDir()
 	for dir, name := range map[string]string{projA: "alpha", projB: "beta"} {
 		makePackedSkill(t, dir, name, map[string]any{
 			"schemaVersion": 1, "name": name, "version": "0.1.0", "description": name,
-			"entry": "./surface.ts", "dist": "./dist", "capabilities": map[string]any{},
-		}, scopeSurfaceJS)
+			"entry": "./blueprint.ts", "dist": "./dist", "capabilities": map[string]any{},
+		}, scopeProgramJS)
 	}
 	d, info := startTestDaemon(t, Options{
-		Home: home, Port: intPtr(0), DefaultProjectDir: projA,
+		DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: projA,
 		WatchSkills: boolPtr(false), HeadlessRuntime: headless.NewQjsRuntime(),
 	})
 	ctx := context.Background()
-	a, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: projA, Name: "shop"})
+	a, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: projA, Name: "shop"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: projB, Name: "money"})
+	b, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: projB, Name: "money"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	taskA, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "alpha", Headless: true, ProjectDir: projA})
+	babaA, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "alpha", Headless: true, HomeDir: projA})
 	if err != nil {
 		t.Fatal(err)
 	}
-	taskB, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "beta", Headless: true, ProjectDir: projB})
+	babaB, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "beta", Headless: true, HomeDir: projB})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := fmt.Sprintf("http://localhost:%d/%s/tasks/%s", info.Port, a.Slug, taskA.TaskID); taskA.StudioURL != want {
-		t.Fatalf("task link = %q, want %q", taskA.StudioURL, want)
+	if want := fmt.Sprintf("http://localhost:%d/%s/babas/%s", info.Port, a.Slug, babaA.BabaID); babaA.StudioURL != want {
+		t.Fatalf("baba link = %q, want %q", babaA.StudioURL, want)
 	}
 
 	type initialState struct {
-		ProjectSlug      string                        `json:"projectSlug"`
-		UnknownWorkspace string                        `json:"unknownWorkspace"`
-		Projects         []contracts.ApiProjectSummary `json:"projects"`
-		Tasks            []contracts.ApiTaskSummary    `json:"tasks"`
+		HomeSlug    string                     `json:"homeSlug"`
+		UnknownHome string                     `json:"unknownHome"`
+		Homes       []contracts.ApiHomeSummary `json:"homes"`
+		Babas       []contracts.ApiBabaSummary `json:"babas"`
 	}
 	load := func(path string) initialState {
 		t.Helper()
@@ -1570,103 +1570,103 @@ func TestStudioTabSeesOnlyItsWorkspace(t *testing.T) {
 		return parsed.Initial
 	}
 
-	shell := load("/" + b.Slug + "/tasks/" + taskB.TaskID)
-	if shell.ProjectSlug != b.Slug || len(shell.Projects) != 1 || len(shell.Tasks) != 1 || shell.Tasks[0].TaskID != taskB.TaskID {
-		t.Fatalf("shell shows more than its workspace: %+v", shell)
+	shell := load("/" + b.Slug + "/babas/" + babaB.BabaID)
+	if shell.HomeSlug != b.Slug || len(shell.Homes) != 1 || len(shell.Babas) != 1 || shell.Babas[0].BabaID != babaB.BabaID {
+		t.Fatalf("shell shows more than its home: %+v", shell)
 	}
-	if picker := load("/"); picker.ProjectSlug != "" || picker.UnknownWorkspace != "" || len(picker.Projects) != 2 || len(picker.Tasks) != 0 {
+	if picker := load("/"); picker.HomeSlug != "" || picker.UnknownHome != "" || len(picker.Homes) != 2 || len(picker.Babas) != 0 {
 		t.Fatalf("unexpected picker: %+v", picker)
 	}
-	for _, path := range []string{"/typo", "/tasks/" + taskA.TaskID} {
-		if got := load(path); got.ProjectSlug != "" || got.UnknownWorkspace != strings.Split(path, "/")[1] {
-			t.Fatalf("%s fell back to a workspace: %+v", path, got)
+	for _, path := range []string{"/typo", "/babas/" + babaA.BabaID} {
+		if got := load(path); got.HomeSlug != "" || got.UnknownHome != strings.Split(path, "/")[1] {
+			t.Fatalf("%s fell back to a home: %+v", path, got)
 		}
 	}
 
 	headers := map[string]string{"Authorization": "Bearer " + info.Token}
-	listed := decodeBodyJSON[contracts.ApiTasksResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/tasks?all=1&peek=1&project="+a.Slug, "", headers, nil))
-	if len(listed.Tasks) != 1 || listed.Tasks[0].TaskID != taskA.TaskID {
-		t.Fatalf("task list of shop: %+v", listed.Tasks)
+	listed := decodeBodyJSON[contracts.ApiBabasResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/babas?all=1&peek=1&home="+a.Slug, "", headers, nil))
+	if len(listed.Babas) != 1 || listed.Babas[0].BabaID != babaA.BabaID {
+		t.Fatalf("baba list of shop: %+v", listed.Babas)
 	}
-	missing := doReq(t, http.MethodGet, d.BaseURL()+"/__api/tasks?project=typo", "", headers, nil)
+	missing := doReq(t, http.MethodGet, d.BaseURL()+"/__api/babas?home=typo", "", headers, nil)
 	_ = missing.Body.Close()
 	if missing.StatusCode != http.StatusNotFound {
-		t.Fatalf("unknown workspace: status=%d, want 404", missing.StatusCode)
+		t.Fatalf("unknown home: status=%d, want 404", missing.StatusCode)
 	}
 
 	inA, everywhere := d.addSSEListener(absCleanPath(projA)), d.addSSEListener("")
 	defer d.removeSSEListener(inA)
 	defer d.removeSSEListener(everywhere)
-	d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": taskB.TaskID})
+	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": babaB.BabaID})
 	d.emitStudioEvent(contracts.StudioEventSkillsChanged, map[string]any{"skill": "alpha"})
 	if first := <-inA; first.Type != contracts.StudioEventSkillsChanged {
 		t.Fatalf("shop heard about money: %+v", first)
 	}
-	if first := <-everywhere; first.Type != contracts.StudioEventTasksChanged {
+	if first := <-everywhere; first.Type != contracts.StudioEventBabasChanged {
 		t.Fatalf("the picker missed an event: %+v", first)
 	}
 }
 
-const scopeSurfaceJS = `
+const scopeProgramJS = `
 let n = 0
-window.__surface = {
-  view: () => ({ route: "/", title: "Scope", facts: { n }, handles: [{ name: "peek", description: "quiet" }] }),
+window.__baba = {
+  view: () => ({ route: "/", title: "Scope", facts: { n }, actions: [{ name: "peek", description: "quiet" }] }),
   act: () => { n += 1; return { ok: true, quiet: true } },
   dump: () => ({ n }),
   load: (s) => { n = s && s.n || 0 }
 }`
 
-func TestSuspendWorkspaceSavesQuietStateAndKeepsTasksOpen(t *testing.T) {
-	home, project := t.TempDir(), t.TempDir()
-	makePackedSkill(t, project, "alpha", map[string]any{
+func TestSuspendHomeSavesQuietStateAndKeepsBabasOpen(t *testing.T) {
+	dataDir, home := t.TempDir(), t.TempDir()
+	makePackedSkill(t, home, "alpha", map[string]any{
 		"schemaVersion": 1, "name": "alpha", "version": "0.1.0", "description": "alpha",
-		"entry": "./surface.ts", "dist": "./dist", "capabilities": map[string]any{},
-	}, scopeSurfaceJS)
+		"entry": "./blueprint.ts", "dist": "./dist", "capabilities": map[string]any{},
+	}, scopeProgramJS)
 	d, info := startTestDaemon(t, Options{
-		Home: home, Port: intPtr(0), DefaultProjectDir: project,
+		DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home,
 		WatchSkills: boolPtr(false), HeadlessRuntime: headless.NewQjsRuntime(),
 	})
 	ctx := context.Background()
-	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "shop"})
+	proj, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "shop"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "alpha", Headless: true, ProjectDir: project})
+	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "alpha", Headless: true, HomeDir: home})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "peek"}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "peek"}); err != nil {
 		t.Fatal(err)
 	}
 
 	headers := map[string]string{"Authorization": "Bearer " + info.Token}
-	res := decodeBodyJSON[contracts.ApiSuspendWorkspaceResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/suspend", "", headers, map[string]any{"project": proj.Slug}))
+	res := decodeBodyJSON[contracts.ApiSuspendHomeResponse](t, doReq(t, http.MethodPost, d.BaseURL()+"/__api/suspend", "", headers, map[string]any{"home": proj.Slug}))
 	if !res.OK || res.Saved != 1 {
 		t.Fatalf("suspend: %+v", res)
 	}
-	saved, err := d.saves.Load(ctx, opened.TaskID)
+	saved, err := d.saves.Load(ctx, opened.BabaID)
 	if err != nil || saved == nil || saved.Gen != 0 || fmt.Sprint(saved.State) != "map[n:1]" {
 		t.Fatalf("quiet state was not saved: %+v err=%v", saved, err)
 	}
-	if _, open := d.getOpenTask(opened.TaskID); !open {
-		t.Fatal("suspending closed the task")
+	if _, open := d.getOpenBaba(opened.BabaID); !open {
+		t.Fatal("suspending closed the baba")
 	}
 }
 
-func TestMultiInstanceTasksResetAndUndo(t *testing.T) {
+func TestMultiInstanceBabasResetAndUndo(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
-	makePackedSkill(t, project, "tally", map[string]any{
+	makePackedSkill(t, home, "tally", map[string]any{
 		"schemaVersion": 1,
 		"name":          "tally",
 		"version":       "0.1.0",
 		"description":   "Multi-instance tally test",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 	}, `let n = 0;
-window.__surface = {
-  view: (route) => ({ route, title: "Tally " + n, facts: { n }, handles: [{ name: "inc", description: "Increment" }] }),
+window.__baba = {
+  view: (route) => ({ route, title: "Tally " + n, facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (h) => {
     if (h !== "inc") return { ok: false, status: 422, reason: "bad" };
     n += 1;
@@ -1677,45 +1677,45 @@ window.__surface = {
 };`)
 
 	d, _ := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 
 	ctx := context.Background()
 
 	// Open twice without explicit ID -> creates two distinct tabs
-	open1, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
-	if err != nil || !strings.HasPrefix(open1.TaskID, "tally-") || open1.Resumed {
-		t.Fatalf("open1 = (%+v, %v), want fresh tally-* taskId", open1, err)
+	open1, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", Headless: true, HomeDir: home})
+	if err != nil || !strings.HasPrefix(open1.BabaID, "tally-") || open1.Resumed {
+		t.Fatalf("open1 = (%+v, %v), want fresh tally-* babaId", open1, err)
 	}
-	open2, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
-	if err != nil || !strings.HasPrefix(open2.TaskID, "tally-") || open2.TaskID == open1.TaskID || open2.Resumed {
-		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* taskId", open2, err)
+	open2, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", Headless: true, HomeDir: home})
+	if err != nil || !strings.HasPrefix(open2.BabaID, "tally-") || open2.BabaID == open1.BabaID || open2.Resumed {
+		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* babaId", open2, err)
 	}
 
-	// Explicit TaskID resumes existing tab
-	resumed, err := d.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", TaskID: open1.TaskID, Headless: true, ProjectDir: project})
-	if err != nil || resumed.TaskID != open1.TaskID || !resumed.Resumed {
+	// Explicit BabaID resumes existing tab
+	resumed, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", BabaID: open1.BabaID, Headless: true, HomeDir: home})
+	if err != nil || resumed.BabaID != open1.BabaID || !resumed.Resumed {
 		t.Fatalf("expected resumed open1, got (%+v, %v)", resumed, err)
 	}
 
 	// Bare skill name must be rejected with available tabs listed
-	if _, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: "tally", Route: "/", ProjectDir: project}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.TaskID) || !strings.Contains(err.Error(), open2.TaskID) {
+	if _, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: "tally", Route: "/", HomeDir: home}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.BabaID) || !strings.Contains(err.Error(), open2.BabaID) {
 		t.Fatalf("expected bare skill rejection listing both tabs, got %v", err)
 	}
 
 	// Mutate tab 1 independently; tab 2 remains at n=0
-	v1, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", ProjectDir: project})
-	if err != nil || v1.TaskID != open1.TaskID || v1.Result.View.Facts["n"] != float64(0) {
+	v1, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", HomeDir: home})
+	if err != nil || v1.BabaID != open1.BabaID || v1.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("tab1 view failed: (%+v, %v)", v1, err)
 	}
 	batchRes := d.PerformBatch(ctx, contracts.ApiBatchRequest{
-		ProjectDir: project,
+		HomeDir: home,
 		Steps: []contracts.ApiBatchStep{
-			{Kind: "act", TaskID: open1.TaskID, Handle: "inc"},
-			{Kind: "act", TaskID: open1.TaskID, Handle: "inc"},
+			{Kind: "act", BabaID: open1.BabaID, Action: "inc"},
+			{Kind: "act", BabaID: open1.BabaID, Action: "inc"},
 		},
 	})
 	if !batchRes.OK || len(batchRes.Results) != 2 || *batchRes.Results[1].Gen != 2 {
@@ -1723,47 +1723,47 @@ window.__surface = {
 	}
 
 	// Advance tab 1 to n=3, gen=3 then reset -> keeps n=3, advances gen=4, resets n=0; tab 2 stays untouched
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: 2, ProjectDir: project}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: 2, HomeDir: home}); err != nil {
 		t.Fatalf("PerformAct inc to 3: %v", err)
 	}
-	resetRes, err := d.ResetTask(ctx, open1.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project})
+	resetRes, err := d.ResetBaba(ctx, open1.BabaID, contracts.ApiResetBabaRequest{HomeDir: home})
 	if err != nil || !resetRes.OK || resetRes.Gen != 4 || !resetRes.CanUndo {
-		t.Fatalf("ResetTask failed: (%+v, %v)", resetRes, err)
+		t.Fatalf("ResetBaba failed: (%+v, %v)", resetRes, err)
 	}
 
 	// Stale gen=3 after reset must yield 409 Conflict
-	staleAfterReset, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: 3, ProjectDir: project})
+	staleAfterReset, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: 3, HomeDir: home})
 	if err != nil || staleAfterReset.Status != 409 || staleAfterReset.CurrentGen != 4 {
 		t.Fatalf("expected 409 with currentGen=4 after reset, got (%+v, %v)", staleAfterReset, err)
 	}
 
-	vClean, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", Full: true, ProjectDir: project})
+	vClean, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", Full: true, HomeDir: home})
 	if err != nil || vClean.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("expected n=0 after reset, got (%+v, %v)", vClean, err)
 	}
-	vTab2, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open2.TaskID, Route: "/", Full: true, ProjectDir: project})
+	vTab2, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: open2.BabaID, Route: "/", Full: true, HomeDir: home})
 	if err != nil || vTab2.Result.View.Facts["n"] != float64(0) || vTab2.Result.Gen != 0 {
 		t.Fatalf("expected tab2 untouched at gen=0,n=0, got (%+v, %v)", vTab2, err)
 	}
 
 	value := func(gen int, n float64, when string) {
 		t.Helper()
-		v, err := d.PerformView(ctx, contracts.ApiViewRequest{TaskID: open1.TaskID, Route: "/", Full: true, ProjectDir: project})
+		v, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", Full: true, HomeDir: home})
 		if err != nil || v.Result.View.Facts["n"] != n || v.Result.Gen != gen {
 			t.Fatalf("%s: want n=%v at gen %d, got (%+v, %v)", when, n, gen, v.Result, err)
 		}
 	}
-	reset := func() contracts.ApiResetTaskResponse {
+	reset := func() contracts.ApiResetBabaResponse {
 		t.Helper()
-		res, err := d.ResetTask(ctx, open1.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project})
+		res, err := d.ResetBaba(ctx, open1.BabaID, contracts.ApiResetBabaRequest{HomeDir: home})
 		if err != nil {
-			t.Fatalf("ResetTask: %v", err)
+			t.Fatalf("ResetBaba: %v", err)
 		}
 		return res
 	}
 	undo := func() contracts.ApiUndoResetResponse {
 		t.Helper()
-		res, err := d.UndoReset(ctx, open1.TaskID, contracts.ApiUndoResetRequest{ProjectDir: project})
+		res, err := d.UndoReset(ctx, open1.BabaID, contracts.ApiUndoResetRequest{HomeDir: home})
 		if err != nil {
 			t.Fatalf("UndoReset: %v", err)
 		}
@@ -1779,13 +1779,13 @@ window.__surface = {
 		t.Fatalf("undo = %+v, want nothing left to undo", res)
 	}
 	value(8, 3, "after undo")
-	if _, err := d.UndoReset(ctx, open1.TaskID, contracts.ApiUndoResetRequest{ProjectDir: project}); err == nil || !strings.Contains(err.Error(), "no reset to undo") {
+	if _, err := d.UndoReset(ctx, open1.BabaID, contracts.ApiUndoResetRequest{HomeDir: home}); err == nil || !strings.Contains(err.Error(), "no reset to undo") {
 		t.Fatalf("expected an undo with nothing kept to be refused, got %v", err)
 	}
 
 	// Work done after a reset takes the place of what the undo brings back
 	afterReset := reset()
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{TaskID: open1.TaskID, Handle: "inc", Gen: afterReset.Gen, ProjectDir: project}); err != nil {
+	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: afterReset.Gen, HomeDir: home}); err != nil {
 		t.Fatalf("PerformAct after reset: %v", err)
 	}
 	back := undo()
@@ -1796,7 +1796,7 @@ window.__surface = {
 	newer := undo()
 	value(newer.Gen, 1, "after undoing the undo")
 
-	// A reset right after an undo keeps the work it clears, and deleting the task clears what was kept
+	// A reset right after an undo keeps the work it clears, and deleting the baba clears what was kept
 	reset()
 	last := undo()
 	value(last.Gen, 1, "after reset and undo of undone work")
@@ -1804,15 +1804,15 @@ window.__surface = {
 	undo()
 
 	// Verify handleStateFlush is suppressed while slot.reloading == true
-	slot := d.getSlot(open1.TaskID)
+	slot := d.getSlot(open1.BabaID)
 	slot.mu.Lock()
 	slot.reloading = true
 	slot.mu.Unlock()
-	d.handleStateFlush(wsSocketData{TaskID: open1.TaskID, Skill: "tally", ProjectDir: project}, json.RawMessage(`{"n":999}`))
+	d.handleStateFlush(wsSocketData{BabaID: open1.BabaID, Skill: "tally", HomeDir: home}, json.RawMessage(`{"n":999}`))
 	slot.mu.Lock()
 	slot.reloading = false
 	slot.mu.Unlock()
-	savedNow, err := d.saves.Load(ctx, open1.TaskID)
+	savedNow, err := d.saves.Load(ctx, open1.BabaID)
 	if err != nil || savedNow == nil {
 		t.Fatalf("expected save envelope present, got (%+v, %v)", savedNow, err)
 	}
@@ -1821,102 +1821,102 @@ window.__surface = {
 	}
 
 	reset()
-	if _, err := d.DeleteTask(ctx, open1.TaskID); err != nil {
-		t.Fatalf("DeleteTask: %v", err)
+	if _, err := d.DeleteBaba(ctx, open1.BabaID); err != nil {
+		t.Fatalf("DeleteBaba: %v", err)
 	}
-	if kept, err := d.resets.Load(ctx, open1.TaskID); err != nil || kept != nil {
+	if kept, err := d.resets.Load(ctx, open1.BabaID); err != nil || kept != nil {
 		t.Fatalf("expected no kept state after delete, got (%+v, %v)", kept, err)
 	}
 }
 
-// A reset task has no checkpoint, so a new daemon must take its generation from what the reset kept.
+// A reset baba has no checkpoint, so a new daemon must take its generation from what the reset kept.
 func TestUndoResetAfterDaemonRestart(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
-	makePackedSkill(t, project, "tally", map[string]any{
-		"schemaVersion": 1, "name": "tally", "version": "0.1.0", "description": "t", "entry": "./surface.ts", "dist": "./dist",
+	makePackedSkill(t, home, "tally", map[string]any{
+		"schemaVersion": 1, "name": "tally", "version": "0.1.0", "description": "t", "entry": "./blueprint.ts", "dist": "./dist",
 	}, `let n = 0;
-window.__surface = {
-  view: (route) => ({ route, title: "Tally", facts: { n }, handles: [{ name: "inc", description: "Increment" }] }),
+window.__baba = {
+  view: (route) => ({ route, title: "Tally", facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: () => { n += 1; return { ok: true }; },
   dump: () => ({ n }),
   load: (s) => { if (s && typeof s.n === "number") n = s.n; },
 };`)
-	opts := Options{Home: home, Port: intPtr(0), DefaultProjectDir: project, WatchSkills: boolPtr(false)}
+	opts := Options{DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home, WatchSkills: boolPtr(false)}
 	ctx := context.Background()
 
 	first, _ := startTestDaemon(t, opts)
-	opened, err := first.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	opened, err := first.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", Headless: true, HomeDir: home})
 	if err != nil {
-		t.Fatalf("OpenTask: %v", err)
+		t.Fatalf("OpenBaba: %v", err)
 	}
 	for gen := range 2 {
-		if _, err := first.PerformAct(ctx, contracts.ApiActRequest{TaskID: opened.TaskID, Handle: "inc", Gen: gen, ProjectDir: project}); err != nil {
+		if _, err := first.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "inc", Gen: gen, HomeDir: home}); err != nil {
 			t.Fatalf("PerformAct: %v", err)
 		}
 	}
-	if res, err := first.ResetTask(ctx, opened.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project}); err != nil || res.Gen != 3 {
-		t.Fatalf("ResetTask = (%+v, %v), want gen 3", res, err)
+	if res, err := first.ResetBaba(ctx, opened.BabaID, contracts.ApiResetBabaRequest{HomeDir: home}); err != nil || res.Gen != 3 {
+		t.Fatalf("ResetBaba = (%+v, %v), want gen 3", res, err)
 	}
 	if err := first.Stop(ctx); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
 
 	second, _ := startTestDaemon(t, opts)
-	if again, err := second.ResetTask(ctx, opened.TaskID, contracts.ApiResetTaskRequest{ProjectDir: project}); err != nil || !again.CanUndo || again.Gen != 4 {
+	if again, err := second.ResetBaba(ctx, opened.BabaID, contracts.ApiResetBabaRequest{HomeDir: home}); err != nil || !again.CanUndo || again.Gen != 4 {
 		t.Fatalf("reset after restart = (%+v, %v), want gen 4 and an undo", again, err)
 	}
-	if _, err := second.UndoReset(ctx, opened.TaskID, contracts.ApiUndoResetRequest{ProjectDir: project}); err != nil {
+	if _, err := second.UndoReset(ctx, opened.BabaID, contracts.ApiUndoResetRequest{HomeDir: home}); err != nil {
 		t.Fatalf("UndoReset after restart: %v", err)
 	}
-	view, err := second.PerformView(ctx, contracts.ApiViewRequest{TaskID: opened.TaskID, Route: "/", Full: true, ProjectDir: project})
+	view, err := second.PerformView(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/", Full: true, HomeDir: home})
 	if err != nil || view.Result.View.Facts["n"] != float64(2) {
 		t.Fatalf("expected n=2 back after the restart, got (%+v, %v)", view.Result, err)
 	}
 }
 
 func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
-	alphaDir := makePackedSkill(t, project, "alpha", map[string]any{
+	alphaDir := makePackedSkill(t, home, "alpha", map[string]any{
 		"schemaVersion": 1,
 		"name":          "alpha",
 		"version":       "0.1.0",
 		"description":   "Alpha skill with settings",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"ui":            "./ui/index.tsx",
 		"settings":      true,
 		"dist":          "./dist",
-	}, `window.__surface = { view: (r) => ({ route: r, title: "Alpha", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
 	writeFile(t, filepath.Join(alphaDir, "ui", "index.tsx"), []byte("// stub ui\n"))
 
-	makePackedSkill(t, project, "beta", map[string]any{
+	makePackedSkill(t, home, "beta", map[string]any{
 		"schemaVersion": 1,
 		"name":          "beta",
 		"version":       "0.1.0",
 		"description":   "Beta skill without settings",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-	}, `window.__surface = { view: (r) => ({ route: r, title: "Beta", facts: {}, handles: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
 
 	d, info := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	proj, err := d.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project, Name: "facets"})
+	proj, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "facets"})
 	if err != nil {
-		t.Fatalf("AddProject: %v", err)
+		t.Fatalf("AddHome: %v", err)
 	}
 
 	// Verify hasSettings flag in /__api/skills
-	skillsResp := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?scope=project&project="+url.QueryEscape(proj.Slug), "", auth, nil))
+	skillsResp := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/skills?scope=home&home="+url.QueryEscape(proj.Slug), "", auth, nil))
 	var alphaHasSettings, betaHasSettings bool
 	for _, s := range skillsResp.Skills {
 		if s.Name == "alpha" {
@@ -1932,36 +1932,36 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 
 	// Verify /__api/audit?skill=alpha filters out beta events
 	if err := d.appendAudit(ctx, contracts.AuditEvent{
-		TS: nowISO(), TaskID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
-		ProjectDir: project, Scope: "project", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+		TS: nowISO(), BabaID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
+		HomeDir: home, Scope: "home", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit alpha: %v", err)
 	}
 	if err := d.appendAudit(ctx, contracts.AuditEvent{
-		TS: nowISO(), TaskID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
-		ProjectDir: project, Scope: "project", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+		TS: nowISO(), BabaID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
+		HomeDir: home, Scope: "home", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit beta: %v", err)
 	}
-	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?scope=project&project="+url.QueryEscape(proj.Slug)+"&skill=alpha", "", auth, nil))
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?scope=home&home="+url.QueryEscape(proj.Slug)+"&skill=alpha", "", auth, nil))
 	if auditResp.Skill != "alpha" || len(auditResp.Events) != 1 || auditResp.Events[0].Skill != "alpha" {
 		t.Fatalf("expected 1 alpha event in filtered audit, got %+v", auditResp)
 	}
 
 	// REST GET/PATCH/reset on /__api/skills/alpha/settings
 	patched := decodeBodyJSON[contracts.LayeredSkillSettingsSnapshot](t, doReq(t, http.MethodPatch, d.BaseURL()+"/__api/skills/alpha/settings", "", auth, map[string]any{
-		"layer":   "user",
-		"project": proj.Slug,
-		"values":  map[string]any{"defaultBase": "main", "expandTrace": false},
+		"layer":  "user",
+		"home":   proj.Slug,
+		"values": map[string]any{"defaultBase": "main", "expandTrace": false},
 	}))
 	if patched.Effective["defaultBase"] != "main" || patched.Origins["defaultBase"] != contracts.OriginUser {
 		t.Fatalf("unexpected user skill settings snapshot: %+v", patched)
 	}
 
-	// Serve settings iframe — must NOT create a task slot or save file
+	// Serve settings iframe — must NOT create a baba slot or save file
 	settingsHost := fmt.Sprintf("alpha.baba-settings.localhost:%d", info.Port)
-	settingsHTMLResp := doReq(t, http.MethodGet, d.BaseURL()+"/?__view=settings&__project="+url.QueryEscape(proj.Slug), settingsHost, nil, nil)
-	settingsToken := settingsHTMLResp.Header.Get("X-Surface-Launch-Token")
+	settingsHTMLResp := doReq(t, http.MethodGet, d.BaseURL()+"/?__view=settings&__home="+url.QueryEscape(proj.Slug), settingsHost, nil, nil)
+	settingsToken := settingsHTMLResp.Header.Get("X-Baba-Launch-Token")
 	settingsHTML := readBodyString(t, settingsHTMLResp)
 	if settingsHTMLResp.StatusCode != http.StatusOK || settingsToken == "" {
 		t.Fatalf("settings HTML failed: status=%d token=%q", settingsHTMLResp.StatusCode, settingsToken)
@@ -1970,7 +1970,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("expected bootstrap view=settings in HTML")
 	}
 	if d.getSlot("baba-settings") != nil {
-		t.Fatalf("settings view must not register a task slot")
+		t.Fatalf("settings view must not register a baba slot")
 	}
 	if saved, _ := d.saves.Load(ctx, "baba-settings"); saved != nil {
 		t.Fatalf("settings view must not create a save file")
@@ -1979,13 +1979,13 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	// Open a regular browser WS client on alpha tab and a settings WS client
 	tabHost := fmt.Sprintf("alpha.alpha-tab1.localhost:%d", info.Port)
 	tabHTMLResp := doReq(t, http.MethodGet, d.BaseURL()+"/", tabHost, nil, nil)
-	tabToken := tabHTMLResp.Header.Get("X-Surface-Launch-Token")
+	tabToken := tabHTMLResp.Header.Get("X-Baba-Launch-Token")
 	_ = tabHTMLResp.Body.Close()
 
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
 
-	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&taskId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
+	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=alpha&babaId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
 	if err != nil {
 		t.Fatalf("tab ws dial: %v", err)
 	}
@@ -1994,7 +1994,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("tab ws hello: %v", err)
 	}
 
-	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=alpha&taskId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
+	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=alpha&babaId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
 	if err != nil {
 		t.Fatalf("settings ws dial: %v", err)
 	}
@@ -2057,31 +2057,31 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 
 	// Reset local layer via REST -> effective reverts to user value (false)
 	afterReset := decodeBodyJSON[contracts.LayeredSkillSettingsSnapshot](t, doReq(t, http.MethodPatch, d.BaseURL()+"/__api/skills/alpha/settings", "", auth, map[string]any{
-		"layer":   "local",
-		"project": proj.Slug,
-		"reset":   true,
+		"layer": "local",
+		"home":  proj.Slug,
+		"reset": true,
 	}))
 	if afterReset.Effective["expandTrace"] != false || afterReset.Origins["expandTrace"] != contracts.OriginUser {
 		t.Fatalf("expected expandTrace reset to user false, got %+v", afterReset)
 	}
 }
 
-func TestOpenTasksPersistAcrossDaemonRestart(t *testing.T) {
+func TestOpenBabasPersistAcrossDaemonRestart(t *testing.T) {
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
 
-	makePackedSkill(t, project, "tally", map[string]any{
+	makePackedSkill(t, home, "tally", map[string]any{
 		"schemaVersion": 1,
 		"name":          "tally",
 		"version":       "0.1.0",
 		"description":   "Restart persistence tally",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 	}, `let n = 0;
-window.__surface = {
-  view: (route) => ({ route, title: "Tally " + n, facts: { n }, handles: [{ name: "inc", description: "Increment" }] }),
+window.__baba = {
+  view: (route) => ({ route, title: "Tally " + n, facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (h) => {
-    if (h !== "inc") return { ok: false, status: 422, reason: "bad handle" };
+    if (h !== "inc") return { ok: false, status: 422, reason: "bad action" };
     n += 1;
     return { ok: true, summary: "n=" + n };
   },
@@ -2091,53 +2091,53 @@ window.__surface = {
 
 	ctx := context.Background()
 	d1 := New(Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 	if _, err := d1.Start(ctx); err != nil {
 		t.Fatalf("d1.Start: %v", err)
 	}
-	if _, err := d1.AddProject(ctx, contracts.ApiAddProjectRequest{Path: project}); err != nil {
-		t.Fatalf("AddProject: %v", err)
+	if _, err := d1.AddHome(ctx, contracts.ApiAddHomeRequest{Path: home}); err != nil {
+		t.Fatalf("AddHome: %v", err)
 	}
 
-	// Open two tasks: one mutated (saved checkpoint) and one untouched (gen 0, no save file yet).
-	t1, err := d1.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", Headless: true, ProjectDir: project})
+	// Open two babas: one mutated (saved checkpoint) and one untouched (gen 0, no save file yet).
+	t1, err := d1.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", Headless: true, HomeDir: home})
 	if err != nil {
-		t.Fatalf("OpenTask t1: %v", err)
+		t.Fatalf("OpenBaba t1: %v", err)
 	}
-	if _, err := d1.PerformAct(ctx, contracts.ApiActRequest{TaskID: t1.TaskID, Handle: "inc", Gen: 0, ProjectDir: project}); err != nil {
+	if _, err := d1.PerformAct(ctx, contracts.ApiActRequest{BabaID: t1.BabaID, Action: "inc", Gen: 0, HomeDir: home}); err != nil {
 		t.Fatalf("PerformAct t1: %v", err)
 	}
-	t2, err := d1.OpenTask(ctx, contracts.ApiOpenTaskRequest{Skill: "tally", ProjectDir: project})
+	t2, err := d1.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
 	if err != nil {
-		t.Fatalf("OpenTask t2: %v", err)
+		t.Fatalf("OpenBaba t2: %v", err)
 	}
 
 	if err := d1.Stop(ctx); err != nil {
 		t.Fatalf("d1.Stop: %v", err)
 	}
 
-	// Restart daemon on the same SURFACE_HOME.
+	// Restart daemon on the same BABAVOSS_DATA.
 	d2, _ := startTestDaemon(t, Options{
-		Home:              home,
-		Port:              intPtr(0),
-		DefaultProjectDir: project,
-		WatchSkills:       boolPtr(false),
+		DataDir:        dataDir,
+		Port:           intPtr(0),
+		DefaultHomeDir: home,
+		WatchSkills:    boolPtr(false),
 	})
 
-	listed, err := d2.ListTasks(ctx, true, false)
+	listed, err := d2.ListBabas(ctx, true, false)
 	if err != nil {
-		t.Fatalf("d2.ListTasks: %v", err)
+		t.Fatalf("d2.ListBabas: %v", err)
 	}
-	byID := map[string]contracts.ApiTaskSummary{}
-	for _, item := range listed.Tasks {
-		byID[item.TaskID] = item
+	byID := map[string]contracts.ApiBabaSummary{}
+	for _, item := range listed.Babas {
+		byID[item.BabaID] = item
 	}
-	r1, ok1 := byID[t1.TaskID]
-	r2, ok2 := byID[t2.TaskID]
+	r1, ok1 := byID[t1.BabaID]
+	r2, ok2 := byID[t2.BabaID]
 	if !ok1 || !r1.Open || r1.Gen != 1 || !r1.HasSave {
 		t.Fatalf("expected restored open saved t1, got ok=%v %+v", ok1, r1)
 	}
@@ -2145,40 +2145,40 @@ window.__surface = {
 		t.Fatalf("expected restored open unsaved t2, got ok=%v %+v", ok2, r2)
 	}
 
-	projs, err := d2.ListProjects(ctx)
+	projs, err := d2.ListHomes(ctx)
 	if err != nil {
-		t.Fatalf("d2.ListProjects: %v", err)
+		t.Fatalf("d2.ListHomes: %v", err)
 	}
 	foundProj := false
-	for _, p := range projs.Projects {
-		if p.Path == project {
+	for _, p := range projs.Homes {
+		if p.Path == home {
 			foundProj = true
-			if p.OpenTasks != 2 {
-				t.Fatalf("expected OpenTasks=2 after restart, got %d", p.OpenTasks)
+			if p.OpenBabas != 2 {
+				t.Fatalf("expected OpenBabas=2 after restart, got %d", p.OpenBabas)
 			}
 		}
 	}
 	if !foundProj {
-		t.Fatalf("project %q not found in ListProjects", project)
+		t.Fatalf("home %q not found in ListHomes", home)
 	}
 
-	// Explicitly closing both tasks removes them from open-tasks.json.
-	if _, err := d2.CloseTask(ctx, contracts.ApiCloseTaskRequest{TaskID: t1.TaskID}); err != nil {
-		t.Fatalf("CloseTask t1: %v", err)
+	// Explicitly closing both babas removes them from open-babas.json.
+	if _, err := d2.CloseBaba(ctx, contracts.ApiCloseBabaRequest{BabaID: t1.BabaID}); err != nil {
+		t.Fatalf("CloseBaba t1: %v", err)
 	}
-	if _, err := d2.CloseTask(ctx, contracts.ApiCloseTaskRequest{TaskID: t2.TaskID}); err != nil {
-		t.Fatalf("CloseTask t2: %v", err)
+	if _, err := d2.CloseBaba(ctx, contracts.ApiCloseBabaRequest{BabaID: t2.BabaID}); err != nil {
+		t.Fatalf("CloseBaba t2: %v", err)
 	}
-	afterClose, err := d2.ListTasks(ctx, true, false)
+	afterClose, err := d2.ListBabas(ctx, true, false)
 	if err != nil {
-		t.Fatalf("d2.ListTasks after close: %v", err)
+		t.Fatalf("d2.ListBabas after close: %v", err)
 	}
-	for _, item := range afterClose.Tasks {
+	for _, item := range afterClose.Babas {
 		if item.Open {
-			t.Fatalf("expected no open tasks after explicit close, found %+v", item)
+			t.Fatalf("expected no open babas after explicit close, found %+v", item)
 		}
-		if item.TaskID == t2.TaskID {
-			t.Fatalf("expected unsaved closed task t2 to vanish, found %+v", item)
+		if item.BabaID == t2.BabaID {
+			t.Fatalf("expected unsaved closed baba t2 to vanish, found %+v", item)
 		}
 	}
 }

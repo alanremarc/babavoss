@@ -1,11 +1,11 @@
-// Per-task auto-checkpoint save envelope and daemon runtime metadata contracts
+// Per-baba auto-checkpoint save envelope and daemon runtime metadata contracts
 
 export interface SaveEnvelope {
   readonly schemaVersion: 1
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly title?: string
-  readonly projectDir: string
+  readonly homeDir: string
   readonly gen: number
   readonly savedAt: string
   readonly state: unknown
@@ -17,5 +17,5 @@ export interface DaemonInfo {
   readonly version: string
   readonly token: string
   readonly startedAt: string
-  readonly home: string
+  readonly dataDir: string
 }

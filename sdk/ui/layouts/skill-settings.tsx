@@ -6,17 +6,17 @@ import type { ConfigLayer, LayeredSkillSettingsSnapshot } from "../../contracts/
 import { cn } from "../cn.ts"
 import { PropertyRow, type PropertyState } from "../components/property-row.tsx"
 
-const LAYER_ORDER: readonly ConfigLayer[] = ["user", "project", "local"]
+const LAYER_ORDER: readonly ConfigLayer[] = ["user", "home", "local"]
 
 const LAYER_LABELS: Readonly<Record<ConfigLayer, string>> = {
   user: "User",
-  project: "Workspace",
+  home: "Home",
   local: "Local",
 }
 
 const LAYER_NOTES: Readonly<Record<ConfigLayer, string>> = {
-  user: "~/.babavoss/config/settings.json · Personal defaults across workspaces",
-  project: ".baba/settings.json · Git-tracked · shared with worktrees",
+  user: "~/.babavoss/config/settings.json · Personal defaults across homes",
+  home: ".baba/settings.json · Git-tracked · shared with worktrees",
   local: ".baba/settings.local.json · Git-ignored · overrides here",
 }
 
@@ -24,7 +24,7 @@ function layerIcon(layer: ConfigLayer): ReactNode {
   if (layer === "user") {
     return <UserIcon className="size-3 shrink-0" aria-hidden />
   }
-  if (layer === "project") {
+  if (layer === "home") {
     return <GitBranchIcon className="size-3 shrink-0" aria-hidden />
   }
 
@@ -33,7 +33,7 @@ function layerIcon(layer: ConfigLayer): ReactNode {
 
 interface SkillSettingsCtxValue {
   readonly activeLayer: ConfigLayer
-  readonly isProjectScoped: boolean
+  readonly isHomeScoped: boolean
   readonly snapshot: LayeredSkillSettingsSnapshot | null
   readonly defaults: Readonly<Record<string, unknown>>
   readonly onlyModified: boolean
@@ -50,8 +50,8 @@ function layerMapOf(snap: LayeredSkillSettingsSnapshot | null, layer: ConfigLaye
   if (layer === "user") {
     return snap.layers.user
   }
-  if (layer === "project") {
-    return snap.layers.project ?? {}
+  if (layer === "home") {
+    return snap.layers.home ?? {}
   }
 
   return snap.layers.local ?? {}
@@ -108,7 +108,7 @@ export interface SkillSettingsSheetProps {
   readonly children: ReactNode
 }
 
-/** Minimal sticky 3-layer cascade sheet (`User > Workspace > Local`) for a skill's registered Settings view. */
+/** Minimal sticky 3-layer cascade sheet (`User > Home > Local`) for a skill's registered Settings view. */
 export function SkillSettingsSheet({
   title,
   description,
@@ -120,12 +120,12 @@ export function SkillSettingsSheet({
   children,
 }: SkillSettingsSheetProps) {
   const [onlyModified, setOnlyModified] = useState(false)
-  const isProjectScoped = Boolean(snapshot?.files.project)
-  const visibleLayers: readonly ConfigLayer[] = isProjectScoped ? LAYER_ORDER : ["user"]
-  const resolvedLayer: ConfigLayer = isProjectScoped ? activeLayer : "user"
+  const isHomeScoped = Boolean(snapshot?.files.home)
+  const visibleLayers: readonly ConfigLayer[] = isHomeScoped ? LAYER_ORDER : ["user"]
+  const resolvedLayer: ConfigLayer = isHomeScoped ? activeLayer : "user"
 
   const counts = useMemo(() => {
-    const result: Record<ConfigLayer, number> = { user: 0, project: 0, local: 0 }
+    const result: Record<ConfigLayer, number> = { user: 0, home: 0, local: 0 }
     for (const tier of LAYER_ORDER) {
       const m = layerMapOf(snapshot, tier)
       result[tier] = Object.keys(m).filter((k) => k in defaults && m[k] !== undefined && m[k] !== null).length
@@ -139,7 +139,7 @@ export function SkillSettingsSheet({
   const ctxValue = useMemo<SkillSettingsCtxValue>(
     () => ({
       activeLayer: resolvedLayer,
-      isProjectScoped,
+      isHomeScoped,
       snapshot,
       defaults,
       onlyModified,
@@ -148,7 +148,7 @@ export function SkillSettingsSheet({
       },
       onSelectLayer: onActiveLayerChange,
     }),
-    [resolvedLayer, isProjectScoped, snapshot, defaults, onlyModified, onReset, onActiveLayerChange],
+    [resolvedLayer, isHomeScoped, snapshot, defaults, onlyModified, onReset, onActiveLayerChange],
   )
 
   return (
@@ -218,7 +218,7 @@ export function SkillSettingsSheet({
           <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2 px-6 pb-2 text-badge text-muted-foreground">
             <span className="truncate font-mono">
               {resolvedLayer === "user" && snapshot?.files.user
-                ? `${snapshot.files.user} · Personal defaults across workspaces`
+                ? `${snapshot.files.user} · Personal defaults across homes`
                 : LAYER_NOTES[resolvedLayer]}
             </span>
           </div>

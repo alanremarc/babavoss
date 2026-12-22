@@ -7,10 +7,10 @@ import {
   cn,
   require_jsx_runtime,
   require_jsx_dev_runtime
-} from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["cyd8be73","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+} from "./chunk-index-ka0vs3hf.js";
+__chunks(import.meta.url,["1d6hs98f","twh8xb85","ka0vs3hf"],[["./ui.js",2],["./chunk-markdown-render-twh8xb85.js",2],["./chunk-index-ka0vs3hf.js"]],0);
 
-// node_modules/scheduler/cjs/scheduler.development.js
+// ../../../node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
   (function() {
     function performWorkUntilDeadline() {
@@ -265,7 +265,7 @@ var require_scheduler_development = __commonJS(function(exports) {
   })();
 });
 
-// node_modules/scheduler/index.js
+// ../../../node_modules/scheduler/index.js
 var require_scheduler = __commonJS(function(exports, module) {
   var scheduler_development = __toESM(require_scheduler_development());
   if (false) {} else {
@@ -273,7 +273,7 @@ var require_scheduler = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/react-dom/cjs/react-dom.development.js
+// ../../../node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -469,7 +469,7 @@ See https://react.dev/link/invalid-hook-call for tips about how to debug and fix
   })();
 });
 
-// node_modules/react-dom/index.js
+// ../../../node_modules/react-dom/index.js
 var require_react_dom = __commonJS(function(exports, module) {
   var react_dom_development = __toESM(require_react_dom_development());
   if (false) {} else {
@@ -477,7 +477,7 @@ var require_react_dom = __commonJS(function(exports, module) {
   }
 });
 
-// node_modules/react-dom/cjs/react-dom-client.development.js
+// ../../../node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS(function(exports) {
   var Scheduler = __toESM(require_scheduler());
   var React = __toESM(require_react());
@@ -17647,7 +17647,7 @@ You might need to use a local HTTP server (instead of file://): https://react.de
   })();
 });
 
-// node_modules/react-dom/client.js
+// ../../../node_modules/react-dom/client.js
 var require_client = __commonJS(function(exports, module) {
   var react_dom_client_development = __toESM(require_react_dom_client_development());
   if (false) {} else {
@@ -17656,13 +17656,13 @@ var require_client = __commonJS(function(exports, module) {
 });
 // skills/verification/ui/index.tsx
 var import_react17 = __toESM(require_react(), 1);
-// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// ../../../node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react3 = __toESM(require_react(), 1);
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
 var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
 function toLucideIconData(iconName, iconNode, aliases = []) {
   if (iconNode == null) {
     throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -17675,7 +17675,7 @@ function toLucideIconData(iconName, iconNode, aliases = []) {
   };
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
 var toCamelCase = (string) => {
   let out = "";
   let upperNext = false;
@@ -17694,16 +17694,16 @@ var toCamelCase = (string) => {
   return out;
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
 var toPascalCase = (string) => {
   const camelCase = toCamelCase(string);
   return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
 };
 
-// node_modules/lucide-react/dist/esm/Icon.mjs
+// ../../../node_modules/lucide-react/dist/esm/Icon.mjs
 var import_react2 = __toESM(require_react(), 1);
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
 var mergeClasses = (...classes) => {
   const tokens = /* @__PURE__ */ new Set;
   for (const cls of classes) {
@@ -17717,7 +17717,7 @@ var mergeClasses = (...classes) => {
   return [...tokens].join(" ");
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
 var defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -17730,7 +17730,7 @@ var defaultAttributes = {
   "stroke-linejoin": "round"
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function isDefined(value) {
   return value !== null && value !== undefined;
 }
@@ -17788,7 +17788,7 @@ function buildLucideIconNode(icon, params = {}) {
   ];
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
 function buildLucideIconForReact(icon, params = {}) {
   return buildLucideIconNode(icon, {
     ...params,
@@ -17803,7 +17803,7 @@ function buildLucideIconForReact(icon, params = {}) {
   });
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
+// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
 var hasA11yProp = (props) => {
   if (props == null || typeof props !== "object") {
     return false;
@@ -17816,13 +17816,13 @@ var hasA11yProp = (props) => {
   return false;
 };
 
-// node_modules/lucide-react/dist/esm/context.mjs
+// ../../../node_modules/lucide-react/dist/esm/context.mjs
 var import_react = __toESM(require_react(), 1);
 "use client";
 var LucideContext = import_react.createContext({});
 var useLucideContext = () => import_react.useContext(LucideContext);
 
-// node_modules/lucide-react/dist/esm/Icon.mjs
+// ../../../node_modules/lucide-react/dist/esm/Icon.mjs
 "use client";
 var Icon = import_react2.forwardRef(({
   color,
@@ -17871,7 +17871,7 @@ var Icon = import_react2.forwardRef(({
   ]);
 });
 
-// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// ../../../node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
   const Component = import_react3.forwardRef(({ className, ...props }, ref) => import_react3.createElement(Icon, {
@@ -17886,7 +17886,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   return Component;
 }
 
-// node_modules/lucide-react/dist/esm/icons/circle-check.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/circle-check.mjs
 var __iconData = {
   name: "circle-check",
   size: 24,
@@ -17898,7 +17898,7 @@ var __iconData = {
 };
 __iconData.node;
 var CircleCheck = createLucideIcon(__iconData);
-// node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
 var __iconData2 = {
   name: "circle-exclamation-point",
   size: 24,
@@ -17911,7 +17911,7 @@ var __iconData2 = {
 };
 __iconData2.node;
 var CircleExclamationPoint = createLucideIcon(__iconData2);
-// node_modules/lucide-react/dist/esm/icons/circle-x.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/circle-x.mjs
 var __iconData3 = {
   name: "circle-x",
   size: 24,
@@ -17924,7 +17924,7 @@ var __iconData3 = {
 };
 __iconData3.node;
 var CircleX = createLucideIcon(__iconData3);
-// node_modules/lucide-react/dist/esm/icons/chevrons-up-down.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/chevrons-up-down.mjs
 var __iconData4 = {
   name: "chevrons-up-down",
   size: 24,
@@ -17935,7 +17935,7 @@ var __iconData4 = {
 };
 __iconData4.node;
 var ChevronsUpDown = createLucideIcon(__iconData4);
-// node_modules/lucide-react/dist/esm/icons/list-checks.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/list-checks.mjs
 var __iconData5 = {
   name: "list-checks",
   size: 24,
@@ -17949,7 +17949,7 @@ var __iconData5 = {
 };
 __iconData5.node;
 var ListChecks = createLucideIcon(__iconData5);
-// node_modules/lucide-react/dist/esm/icons/plus.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/plus.mjs
 var __iconData6 = {
   name: "plus",
   size: 24,
@@ -17960,7 +17960,7 @@ var __iconData6 = {
 };
 __iconData6.node;
 var Plus = createLucideIcon(__iconData6);
-// node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
 var __iconData7 = {
   name: "refresh-cw",
   size: 24,
@@ -17973,7 +17973,7 @@ var __iconData7 = {
 };
 __iconData7.node;
 var RefreshCw = createLucideIcon(__iconData7);
-// node_modules/lucide-react/dist/esm/icons/x.mjs
+// ../../../node_modules/lucide-react/dist/esm/icons/x.mjs
 var __iconData8 = {
   name: "x",
   size: 24,
@@ -17988,7 +17988,7 @@ var X = createLucideIcon(__iconData8);
 var import_react4 = __toESM(require_react(), 1);
 var cache = new Map;
 var listeners = new Map;
-// sdk/ui/surface.tsx
+// sdk/ui/baba.tsx
 var import_react8 = __toESM(require_react(), 1);
 var import_client = __toESM(require_client(), 1);
 // sdk/contracts/errors.ts
@@ -18013,18 +18013,18 @@ function getScope() {
   return typeof window !== "undefined" ? window : globalThis;
 }
 function isHeadless() {
-  return Boolean(getScope().__SURFACE_HEADLESS);
+  return Boolean(getScope().__BABA_HEADLESS);
 }
-function getTaskId() {
-  return getScope().__SURFACE_TASK_ID;
+function getBabaId() {
+  return getScope().__BABA_ID;
 }
-function getSurfaceView() {
-  return getScope().__SURFACE_VIEW === "settings" ? "settings" : "ui";
+function getBabaView() {
+  return getScope().__BABA_VIEW === "settings" ? "settings" : "ui";
 }
-function registerSurface(surface) {
+function registerBaba(program) {
   const scope = getScope();
-  scope.__surface = surface;
-  return surface;
+  scope.__baba = program;
+  return program;
 }
 function makeHostError(shape) {
   const resolved = shape ?? {
@@ -18035,14 +18035,14 @@ function makeHostError(shape) {
   err.shape = resolved;
   return err;
 }
-function connectSurface(options = {}) {
+function connectBaba(options = {}) {
   const scope = getScope();
-  if (options.surface) {
-    registerSurface(options.surface);
+  if (options.program) {
+    registerBaba(options.program);
   }
-  if (!options.url && scope.__surfaceBridge && scope.__surfaceHost) {
-    const injected = scope.__surfaceBridge;
-    const host = scope.__surfaceHost;
+  if (!options.url && scope.__babaBridge && scope.__babaHost) {
+    const injected = scope.__babaBridge;
+    const host = scope.__babaHost;
     return {
       get role() {
         return injected.role;
@@ -18052,15 +18052,15 @@ function connectSurface(options = {}) {
       },
       host,
       view: (route = "/") => injected.view(route),
-      act: (handle, payload, route = "/") => injected.act(handle, payload, route),
+      act: (action, payload, route = "/") => injected.act(action, payload, route),
       subscribe: (listener) => injected.subscribe(listener),
       onRoleChange: (listener) => injected.onRoleChange(listener),
       stealLease: () => injected.stealLease()
     };
   }
-  const rpcUrl = options.url ?? scope.__SURFACE_RPC_URL;
+  const rpcUrl = options.url ?? scope.__BABA_RPC_URL;
   if (!rpcUrl) {
-    throw new Error("No Surface RPC URL provided and window.__SURFACE_RPC_URL is unset");
+    throw new Error("No Program RPC URL provided and window.__BABA_RPC_URL is unset");
   }
   const ws = new WebSocket(rpcUrl);
   let seq = 0;
@@ -18126,12 +18126,12 @@ function connectSurface(options = {}) {
     exec: (params) => callSyscall("host.exec", params),
     net: (params) => callSyscall("host.net", params)
   };
-  scope.__surfaceHost = host;
+  scope.__babaHost = host;
   function maybeReady() {
     if (readySent || ws.readyState !== 1) {
       return;
     }
-    if (options.surface ?? scope.__surface) {
+    if (options.program ?? scope.__baba) {
       readySent = true;
       send({ type: "ready" });
     }
@@ -18151,10 +18151,10 @@ function connectSurface(options = {}) {
     }
     if (msg.type === "lease_assigned") {
       emitRole(msg.role, msg.gen);
-      const surface = options.surface ?? scope.__surface;
-      if (msg.role === "leader" && surface) {
+      const program = options.program ?? scope.__baba;
+      if (msg.role === "leader" && program) {
         if (msg.hasSnapshot) {
-          await surface.load(msg.snapshot);
+          await program.load(msg.snapshot);
         }
         maybeReady();
       }
@@ -18172,9 +18172,9 @@ function connectSurface(options = {}) {
     }
     if (msg.type === "lease_promoted") {
       emitRole("leader", msg.gen);
-      const surface = options.surface ?? scope.__surface;
-      if (surface && msg.hasSnapshot) {
-        await surface.load(msg.snapshot);
+      const program = options.program ?? scope.__baba;
+      if (program && msg.hasSnapshot) {
+        await program.load(msg.snapshot);
       }
       return;
     }
@@ -18208,7 +18208,7 @@ function connectSurface(options = {}) {
         pendingPerson.delete(msg.id);
         pending.resolve({ gen: msg.gen, view: msg.view });
       }
-      emitView(msg.gen, msg.view);
+      currentGen = msg.gen;
       return;
     }
     if (msg.type === "view_push") {
@@ -18220,26 +18220,26 @@ function connectSurface(options = {}) {
       return;
     }
     if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
-      const surface = options.surface ?? scope.__surface;
-      if (!surface) {
+      const program = options.program ?? scope.__baba;
+      if (!program) {
         send({
           type: "reply",
           id: msg.id,
           ok: false,
-          error: { code: ERROR_CODES.E_RUNTIME_FAILED, message: "window.__surface not registered" }
+          error: { code: ERROR_CODES.E_RUNTIME_FAILED, message: "window.__baba not registered" }
         });
         return;
       }
       try {
         let result;
         if (msg.type === "vm_view") {
-          result = await surface.view(msg.route);
+          result = await program.view(msg.route);
         } else if (msg.type === "vm_act") {
-          result = await surface.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined);
+          result = await program.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined);
         } else if (msg.type === "vm_dump") {
-          result = await surface.dump();
+          result = await program.dump();
         } else {
-          await surface.load(msg.snapshot);
+          await program.load(msg.snapshot);
           result = { ok: true };
         }
         send({ type: "reply", id: msg.id, ok: true, result });
@@ -18268,12 +18268,12 @@ function connectSurface(options = {}) {
         send({ type: "person_view", id, route });
       });
     },
-    async act(handle, payload, route = "/") {
+    async act(action, payload, route = "/") {
       await openPromise;
       return new Promise((resolve, reject) => {
         const id = nextId("pa");
         pendingPerson.set(id, { resolve: (v) => resolve(v), reject });
-        send({ type: "person_act", id, handle, payload, route });
+        send({ type: "person_act", id, action, payload, route });
       });
     },
     subscribe(listener) {
@@ -18292,18 +18292,18 @@ function connectSurface(options = {}) {
     }
   };
 }
-function createFollowerBridge(client = connectSurface()) {
+function createFollowerBridge(client = connectBaba()) {
   return {
     getRole: () => client.role,
     getGen: () => client.gen,
     refresh: (route = "/") => client.view(route),
-    dispatch: (handle, payload, route = "/") => client.act(handle, payload, route),
+    dispatch: (action, payload, route = "/") => client.act(action, payload, route),
     onView: (listener) => client.subscribe(listener),
     onRole: (listener) => client.onRoleChange(listener),
     stealLease: () => client.stealLease()
   };
 }
-// node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 var React = __toESM(require_react(), 1);
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
@@ -18345,7 +18345,7 @@ function useComposedRefs(...refs) {
 }
 __name(useComposedRefs, "useComposedRefs");
 
-// node_modules/@radix-ui/react-context/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-context/dist/index.mjs
 var React2 = __toESM(require_react(), 1);
 var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
 var __defProp2 = Object.defineProperty;
@@ -18440,10 +18440,10 @@ function composeContextScopes(...scopes) {
 }
 __name2(composeContextScopes, "composeContextScopes");
 
-// node_modules/@radix-ui/utils/dist/can-use-dom.mjs
+// ../../../node_modules/@radix-ui/utils/dist/can-use-dom.mjs
 var canUseDOM = !!(typeof window !== "undefined" && window.document && window.document.createElement);
 
-// node_modules/@radix-ui/utils/dist/dom.mjs
+// ../../../node_modules/@radix-ui/utils/dist/dom.mjs
 var __defProp3 = Object.defineProperty;
 var __name3 = (target, value) => __defProp3(target, "name", { value, configurable: true });
 function composeEventHandlers(originalEventHandler, ourEventHandler, { checkForDefaultPrevented = true } = {}) {
@@ -18494,13 +18494,13 @@ function isFrame(element) {
 }
 __name3(isFrame, "isFrame");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React5 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/utils/dist/conditional/is-development.true.mjs
+// ../../../node_modules/@radix-ui/utils/dist/conditional/is-development.true.mjs
 var IS_DEVELOPMENT = true;
 
-// node_modules/@radix-ui/utils/dist/warning.mjs
+// ../../../node_modules/@radix-ui/utils/dist/warning.mjs
 var __defProp4 = Object.defineProperty;
 var __name4 = (target, value) => __defProp4(target, "name", { value, configurable: true });
 function warning(condition, message) {
@@ -18516,14 +18516,14 @@ function warning(condition, message) {
 }
 __name4(warning, "warning");
 
-// node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
 var React3 = __toESM(require_react(), 1);
 var useLayoutEffect2 = globalThis?.document ? React3.useLayoutEffect : () => {};
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React22 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
 var React4 = __toESM(require_react(), 1);
 var __defProp5 = Object.defineProperty;
 var __name5 = (target, value) => __defProp5(target, "name", { value, configurable: true });
@@ -18549,7 +18549,7 @@ function useEffectEvent(callback) {
 }
 __name5(useEffectEvent, "useEffectEvent");
 
-// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var __defProp6 = Object.defineProperty;
 var __name6 = (target, value) => __defProp6(target, "name", { value, configurable: true });
 var useInsertionEffect = React5[" useInsertionEffect ".trim().toString()] || useLayoutEffect2;
@@ -18666,7 +18666,7 @@ function useControllableStateReducer(reducer, userArgs, initialArg, init) {
 }
 __name6(useControllableStateReducer, "useControllableStateReducer");
 
-// node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-is-hydrated/dist/index.mjs
 var React23 = __toESM(require_react(), 1);
 var React6 = __toESM(require_react(), 1);
 var __defProp7 = Object.defineProperty;
@@ -18694,7 +18694,7 @@ function useIsHydratedModern() {
 __name7(useIsHydratedModern, "useIsHydratedModern");
 var useIsHydrated2 = typeof useReactSyncExternalStore === "function" ? useIsHydratedModern : useIsHydrated;
 
-// node_modules/@radix-ui/react-use-size/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-size/dist/index.mjs
 var React7 = __toESM(require_react(), 1);
 var __defProp8 = Object.defineProperty;
 var __name8 = (target, value) => __defProp8(target, "name", { value, configurable: true });
@@ -18755,7 +18755,7 @@ function useSize(element) {
 }
 __name8(useSize, "useSize");
 
-// node_modules/@radix-ui/react-presence/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-presence/dist/index.mjs
 var React24 = __toESM(require_react(), 1);
 var React8 = __toESM(require_react(), 1);
 "use client";
@@ -18943,17 +18943,17 @@ function getElementRef(element) {
 }
 __name9(getElementRef, "getElementRef");
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-primitive/dist/index.mjs
 var React11 = __toESM(require_react(), 1);
 var ReactDOM = __toESM(require_react_dom(), 1);
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-slot/dist/index.mjs
 var React10 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/utils/dist/react.mjs
+// ../../../node_modules/@radix-ui/utils/dist/react.mjs
 var React9 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/utils/dist/type-checking.mjs
+// ../../../node_modules/@radix-ui/utils/dist/type-checking.mjs
 var __defProp10 = Object.defineProperty;
 var __name10 = (target, value) => __defProp10(target, "name", { value, configurable: true });
 function isFunction2(value) {
@@ -18965,7 +18965,7 @@ function isPromiseLike(value) {
 }
 __name10(isPromiseLike, "isPromiseLike");
 
-// node_modules/@radix-ui/utils/dist/react.mjs
+// ../../../node_modules/@radix-ui/utils/dist/react.mjs
 var __defProp11 = Object.defineProperty;
 var __name11 = (target, value) => __defProp11(target, "name", { value, configurable: true });
 var use = React9[" use ".trim().toString()];
@@ -18983,7 +18983,7 @@ function useUnwrappedLazy(value) {
 }
 __name11(useUnwrappedLazy, "useUnwrappedLazy");
 
-// node_modules/@radix-ui/react-slot/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-slot/dist/index.mjs
 var __defProp12 = Object.defineProperty;
 var __name12 = (target, value) => __defProp12(target, "name", { value, configurable: true });
 var use2 = React10[" use ".trim().toString()];
@@ -19113,7 +19113,7 @@ var createSlottableError = /* @__PURE__ */ __name12((ownerName) => {
   return `${ownerName} failed to slot onto its \`Slottable\`. Expected \`Slottable\` to receive a single React element child.`;
 }, "createSlottableError");
 
-// node_modules/@radix-ui/react-primitive/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-primitive/dist/index.mjs
 var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp13 = Object.defineProperty;
@@ -19155,10 +19155,10 @@ function dispatchDiscreteCustomEvent(target, event) {
     ReactDOM.flushSync(() => target.dispatchEvent(event));
 }
 __name13(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-menu/dist/index.mjs
 var React34 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-collection/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-collection/dist/index.mjs
 var React12 = __toESM(require_react(), 1);
 var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
 var React25 = __toESM(require_react(), 1);
@@ -19745,7 +19745,7 @@ function getChildListObserver(callback) {
 }
 __name14(getChildListObserver, "getChildListObserver");
 
-// node_modules/@radix-ui/react-direction/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-direction/dist/index.mjs
 var React13 = __toESM(require_react(), 1);
 var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -19762,10 +19762,10 @@ function useDirection(localDir) {
 }
 __name15(useDirection, "useDirection");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React15 = __toESM(require_react(), 1);
 
-// node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
 var React14 = __toESM(require_react(), 1);
 var __defProp16 = Object.defineProperty;
 var __name16 = (target, value) => __defProp16(target, "name", { value, configurable: true });
@@ -19785,7 +19785,7 @@ function useCallbackRef(callback) {
 }
 __name16(useCallbackRef, "useCallbackRef");
 
-// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp17 = Object.defineProperty;
@@ -20122,7 +20122,7 @@ function handleAndDispatchCustomEvent(name, handler, detail, { discrete }) {
 }
 __name17(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
-// node_modules/@radix-ui/react-focus-guards/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-focus-guards/dist/index.mjs
 var React16 = __toESM(require_react(), 1);
 "use client";
 var __defProp18 = Object.defineProperty;
@@ -20170,7 +20170,7 @@ function createFocusGuard() {
 }
 __name18(createFocusGuard, "createFocusGuard");
 
-// node_modules/@radix-ui/react-focus-scope/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React17 = __toESM(require_react(), 1);
 var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -20472,7 +20472,7 @@ function removeLinks(items) {
 }
 __name19(removeLinks, "removeLinks");
 
-// node_modules/@radix-ui/react-id/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-id/dist/index.mjs
 var React18 = __toESM(require_react(), 1);
 var __defProp20 = Object.defineProperty;
 var __name20 = (target, value) => __defProp20(target, "name", { value, configurable: true });
@@ -20494,10 +20494,10 @@ function useIdLegacy(deterministicId) {
 __name20(useIdLegacy, "useIdLegacy");
 var useId = typeof useReactId === "function" ? useIdModern : useIdLegacy;
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-popper/dist/index.mjs
 var React20 = __toESM(require_react(), 1);
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// ../../../node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
 var min = Math.min;
 var max = Math.max;
@@ -20627,7 +20627,7 @@ function rectToClientRect(rect) {
   };
 }
 
-// node_modules/@floating-ui/core/dist/floating-ui.core.mjs
+// ../../../node_modules/@floating-ui/core/dist/floating-ui.core.mjs
 function computeCoordsFromPlacement(_ref, placement, rtl) {
   let {
     reference,
@@ -21320,7 +21320,7 @@ var size = function(options) {
   };
 };
 
-// node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// ../../../node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window !== "undefined";
 }
@@ -21469,7 +21469,7 @@ function getFrameElement(win) {
   return win.parent && Object.getPrototypeOf(win.parent) ? win.frameElement : null;
 }
 
-// node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
+// ../../../node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
 function getCssDimensions(element) {
   const css = getComputedStyle2(element);
   let width = parseFloat(css.width) || 0;
@@ -22077,7 +22077,7 @@ var computePosition2 = (reference, floating, options) => {
   });
 };
 
-// node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
+// ../../../node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
 var React19 = __toESM(require_react(), 1);
 var import_react6 = __toESM(require_react(), 1);
 var ReactDOM2 = __toESM(require_react_dom(), 1);
@@ -22386,7 +22386,7 @@ var arrow3 = (options, deps) => {
   };
 };
 
-// node_modules/@radix-ui/react-popper/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-popper/dist/index.mjs
 var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp21 = Object.defineProperty;
@@ -22657,7 +22657,7 @@ function getSideAndAlignFromPlacement(placement) {
 }
 __name21(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 
-// node_modules/@radix-ui/react-portal/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-portal/dist/index.mjs
 var React21 = __toESM(require_react(), 1);
 var ReactDOM3 = __toESM(require_react_dom(), 1);
 var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
@@ -22692,7 +22692,7 @@ function useIsHydratedLegacy() {
 __name22(useIsHydratedLegacy, "useIsHydratedLegacy");
 var useIsHydrated3 = typeof useSyncExternalStore2 === "function" ? useIsHydratedModern2 : useIsHydratedLegacy;
 
-// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var React26 = __toESM(require_react(), 1);
 var import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -22908,7 +22908,7 @@ function wrapArray(array, startIndex) {
 }
 __name23(wrapArray, "wrapArray");
 
-// node_modules/@radix-ui/utils/dist/aria-hidden.mjs
+// ../../../node_modules/@radix-ui/utils/dist/aria-hidden.mjs
 var __defProp24 = Object.defineProperty;
 var __name24 = (target, value) => __defProp24(target, "name", { value, configurable: true });
 var counterMap = /* @__PURE__ */ new WeakMap;
@@ -23167,7 +23167,7 @@ function suppressOthers(originalTargets, parentNode, markerName = "data-suppress
 }
 __name24(suppressOthers, "suppressOthers");
 
-// node_modules/tslib/tslib.es6.mjs
+// ../../../node_modules/tslib/tslib.es6.mjs
 var __assign = function() {
   __assign = Object.assign || function __assign(t) {
     for (var s, i = 1, n = arguments.length;i < n; i++) {
@@ -23204,21 +23204,21 @@ function __spreadArray(to, from, pack) {
   return to.concat(ar || Array.prototype.slice.call(from));
 }
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/Combination.js
 var React33 = __toESM(require_react());
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/UI.js
 var React29 = __toESM(require_react());
 
-// node_modules/react-remove-scroll-bar/dist/es2015/constants.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/constants.js
 var zeroRightClassName = "right-scroll-bar-position";
 var fullWidthClassName = "width-before-scroll-bar";
 var noScrollbarsClassName = "with-scroll-bars-hidden";
 var removedBarSizeVariable = "--removed-body-scroll-bar-size";
-// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var React27 = __toESM(require_react());
 
-// node_modules/use-callback-ref/dist/es2015/assignRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/assignRef.js
 function assignRef(ref, value) {
   if (typeof ref === "function") {
     ref(value);
@@ -23228,7 +23228,7 @@ function assignRef(ref, value) {
   return ref;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/useRef.js
 var import_react7 = __toESM(require_react());
 function useCallbackRef2(initialValue, callback) {
   var ref = import_react7.useState(function() {
@@ -23253,7 +23253,7 @@ function useCallbackRef2(initialValue, callback) {
   return ref.facade;
 }
 
-// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// ../../../node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var useIsomorphicLayoutEffect = typeof window !== "undefined" ? React27.useLayoutEffect : React27.useEffect;
 var currentValues = new WeakMap;
 function useMergeRefs(refs, defaultValue) {
@@ -23283,7 +23283,7 @@ function useMergeRefs(refs, defaultValue) {
   }, [refs]);
   return callbackRef;
 }
-// node_modules/use-sidecar/dist/es2015/medium.js
+// ../../../node_modules/use-sidecar/dist/es2015/medium.js
 function ItoI(a) {
   return a;
 }
@@ -23368,7 +23368,7 @@ function createSidecarMedium(options) {
   medium.options = __assign({ async: true, ssr: false }, options);
   return medium;
 }
-// node_modules/use-sidecar/dist/es2015/exports.js
+// ../../../node_modules/use-sidecar/dist/es2015/exports.js
 var React28 = __toESM(require_react());
 var SideCar = function(_a) {
   var sideCar = _a.sideCar, rest = __rest(_a, ["sideCar"]);
@@ -23386,10 +23386,10 @@ function exportSidecar(medium, exported) {
   medium.useMedium(exported);
   return SideCar;
 }
-// node_modules/react-remove-scroll/dist/es2015/medium.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/medium.js
 var effectCar = createSidecarMedium();
 
-// node_modules/react-remove-scroll/dist/es2015/UI.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/UI.js
 var nothing = function() {
   return;
 };
@@ -23416,16 +23416,16 @@ RemoveScroll.classNames = {
   zeroRight: zeroRightClassName
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var React32 = __toESM(require_react());
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var React31 = __toESM(require_react());
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// ../../../node_modules/react-style-singleton/dist/es2015/hook.js
 var React30 = __toESM(require_react());
 
-// node_modules/get-nonce/dist/es2015/index.js
+// ../../../node_modules/get-nonce/dist/es2015/index.js
 var currentNonce;
 var getNonce = function() {
   if (currentNonce) {
@@ -23437,7 +23437,7 @@ var getNonce = function() {
   return;
 };
 
-// node_modules/react-style-singleton/dist/es2015/singleton.js
+// ../../../node_modules/react-style-singleton/dist/es2015/singleton.js
 function makeStyleTag() {
   if (!document)
     return null;
@@ -23483,7 +23483,7 @@ var stylesheetSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/hook.js
+// ../../../node_modules/react-style-singleton/dist/es2015/hook.js
 var styleHookSingleton = function() {
   var sheet = stylesheetSingleton();
   return function(styles, isDynamic) {
@@ -23496,7 +23496,7 @@ var styleHookSingleton = function() {
   };
 };
 
-// node_modules/react-style-singleton/dist/es2015/component.js
+// ../../../node_modules/react-style-singleton/dist/es2015/component.js
 var styleSingleton = function() {
   var useStyle = styleHookSingleton();
   var Sheet = function(_a) {
@@ -23506,7 +23506,7 @@ var styleSingleton = function() {
   };
   return Sheet;
 };
-// node_modules/react-remove-scroll-bar/dist/es2015/utils.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/utils.js
 var zeroGap = {
   left: 0,
   top: 0,
@@ -23541,7 +23541,7 @@ var getGapWidth = function(gapMode) {
   };
 };
 
-// node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// ../../../node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var Style = styleSingleton();
 var lockAttribute = "data-scroll-locked";
 var getStyles = function(_a, allowRelative, gapMode, important) {
@@ -23618,7 +23618,7 @@ var RemoveScrollBar = function(_a) {
   return React31.createElement(Style, { styles: getStyles(gap, !noRelative, gapMode, !noImportant ? "!important" : "") });
 };
 
-// node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
 var passiveSupported = false;
 if (typeof window !== "undefined") {
   try {
@@ -23637,7 +23637,7 @@ if (typeof window !== "undefined") {
 var options;
 var nonPassive = passiveSupported ? { passive: false } : false;
 
-// node_modules/react-remove-scroll/dist/es2015/handleScroll.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/handleScroll.js
 var alwaysContainsScroll = function(node) {
   return node.tagName === "TEXTAREA";
 };
@@ -23729,7 +23729,7 @@ var handleScroll = function(axis, endTarget, event, sourceDelta, noOverscroll) {
   return shouldCancelScroll;
 };
 
-// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var getTouchXY = function(event) {
   return "changedTouches" in event ? [event.changedTouches[0].clientX, event.changedTouches[0].clientY] : [0, 0];
 };
@@ -23898,17 +23898,17 @@ function getOutermostShadowParent(node) {
   return shadowParent;
 }
 
-// node_modules/react-remove-scroll/dist/es2015/sidecar.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/sidecar.js
 var sidecar_default = exportSidecar(effectCar, RemoveScrollSideCar);
 
-// node_modules/react-remove-scroll/dist/es2015/Combination.js
+// ../../../node_modules/react-remove-scroll/dist/es2015/Combination.js
 var ReactRemoveScroll = React33.forwardRef(function(props, ref) {
   return React33.createElement(RemoveScroll, __assign({}, props, { ref, sideCar: sidecar_default }));
 });
 ReactRemoveScroll.classNames = RemoveScroll.classNames;
 var Combination_default = ReactRemoveScroll;
 
-// node_modules/@radix-ui/react-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-menu/dist/index.mjs
 var import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp25 = Object.defineProperty;
@@ -24387,7 +24387,7 @@ function whenMouse(handler) {
 }
 __name25(whenMouse, "whenMouse");
 
-// node_modules/@radix-ui/react-dialog/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dialog/dist/index.mjs
 var React35 = __toESM(require_react(), 1);
 var import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -24646,7 +24646,7 @@ function toValidId(value) {
   return value;
 }
 __name26(toValidId, "toValidId");
-// node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
 var React36 = __toESM(require_react(), 1);
 var import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -24774,7 +24774,7 @@ var DropdownMenuSeparator = /* @__PURE__ */ React36.forwardRef(/* @__PURE__ */ _
   const menuScope = useMenuScope(__scopeDropdownMenu);
   return /* @__PURE__ */ import_jsx_runtime13.jsx(MenuSeparator, { ...menuScope, ...separatorProps, ref: forwardedRef });
 }, "DropdownMenuSeparator"));
-// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React37 = __toESM(require_react(), 1);
 var import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -24799,7 +24799,7 @@ var VisuallyHidden = /* @__PURE__ */ React37.forwardRef(/* @__PURE__ */ __name28
     style: { ...VISUALLY_HIDDEN_STYLES, ...props.style }
   });
 }, "VisuallyHidden"));
-// node_modules/@radix-ui/react-tooltip/dist/index.mjs
+// ../../../node_modules/@radix-ui/react-tooltip/dist/index.mjs
 var React38 = __toESM(require_react(), 1);
 var import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -25333,12 +25333,12 @@ function TooltipContent2({ className, sideOffset = 6, ...props }) {
   }, undefined, false, undefined, this);
 }
 
-// sdk/ui/surface.tsx
+// sdk/ui/baba.tsx
 var jsx_dev_runtime2 = __toESM(require_jsx_dev_runtime(), 1);
-function useSurface(route = "/") {
+function useBaba(route = "/") {
   const bridgeRef = import_react8.useRef(null);
   if (!bridgeRef.current) {
-    bridgeRef.current = createFollowerBridge(connectSurface());
+    bridgeRef.current = createFollowerBridge(connectBaba());
   }
   const bridge = bridgeRef.current;
   const [view, setView] = import_react8.useState(null);
@@ -25356,7 +25356,7 @@ function useSurface(route = "/") {
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => {
         if (typeof window !== "undefined" && window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "baba:task:ready", taskId: getTaskId() }, "*");
+          window.parent.postMessage({ type: "baba:ready", babaId: getBabaId() }, "*");
         }
       });
     });
@@ -25410,9 +25410,9 @@ function useSurface(route = "/") {
       setView(res.view);
     }
   }, [bridge, route]);
-  const act = import_react8.useCallback(async (handle, payload, nextRoute = route) => {
+  const act = import_react8.useCallback(async (action, payload, nextRoute = route) => {
     setError(null);
-    const res = await bridge.dispatch(handle, payload, nextRoute);
+    const res = await bridge.dispatch(action, payload, nextRoute);
     if (!res.result.ok) {
       setError(res.result.reason);
     }
@@ -25433,12 +25433,12 @@ function useSurface(route = "/") {
     }
     return res;
   }, [bridge, route]);
-  const offered = import_react8.useMemo(() => new Set((view?.handles ?? []).map((h) => h.name)), [view]);
+  const offered = import_react8.useMemo(() => new Set((view?.actions ?? []).map((h) => h.name)), [view]);
   return {
     view,
     gen,
     role,
-    taskId: getTaskId(),
+    babaId: getBabaId(),
     offered,
     error,
     clearError: () => setError(null),
@@ -25454,7 +25454,7 @@ function mountBabaUi(Page, options) {
   if (!host) {
     return;
   }
-  if (getSurfaceView() === "settings") {
+  if (getBabaView() === "settings") {
     import_client.createRoot(host).render(/* @__PURE__ */ jsx_dev_runtime2.jsxDEV(TooltipProvider2, {
       children: Settings ? /* @__PURE__ */ jsx_dev_runtime2.jsxDEV(Settings, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime2.jsxDEV("div", {
         className: "flex h-dvh items-center justify-center bg-background p-6 text-body text-muted-foreground",
@@ -25473,7 +25473,7 @@ var SkillSettingsContext = import_react9.createContext(null);
 // sdk/ui/layouts/frame.tsx
 var import_react14 = __toESM(require_react(), 1);
 
-// node_modules/clsx/dist/clsx.mjs
+// ../../../node_modules/clsx/dist/clsx.mjs
 function r(e) {
   var t, f, n = "";
   if (typeof e == "string" || typeof e == "number")
@@ -25494,7 +25494,7 @@ function clsx() {
   return n;
 }
 
-// node_modules/class-variance-authority/dist/index.mjs
+// ../../../node_modules/class-variance-authority/dist/index.mjs
 var falsyToString = (value) => typeof value === "boolean" ? `${value}` : value === 0 ? "0" : value;
 var cx = clsx;
 var cva = (base, config) => (props) => {
@@ -25699,7 +25699,7 @@ var renderer;
 var loaded = () => {
   if (renderer && renderer.status !== "rejected")
     return renderer;
-  renderer = tracked((__preload("6v0qv2fx"), import("./chunk-markdown-render-6v0qv2fx.js")).catch((error) => {
+  renderer = tracked((__preload("twh8xb85"), import("./chunk-markdown-render-twh8xb85.js")).catch((error) => {
     try {
       if (Date.now() - Number(sessionStorage.getItem("baba.reloadedForMarkdown") ?? 0) < 1e4)
         throw error;
@@ -26074,7 +26074,7 @@ function outcomeTextTone(outcome) {
   return "text-subtle-foreground";
 }
 function VerificationApp() {
-  const { view, role, offered, error, act, stealLease } = useSurface("/");
+  const { view, role, offered, error, act, stealLease } = useBaba("/");
   const [creatingRun, setCreatingRun] = import_react17.useState(false);
   const [runLabel, setRunLabel] = import_react17.useState("");
   const [selectedStepKey, setSelectedStepKey] = import_react17.useState(null);
@@ -26744,7 +26744,7 @@ function VerificationApp() {
 function mountVerificationUi() {
   mountBabaUi(VerificationApp);
 }
-if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
   mountVerificationUi();
 }
 export {

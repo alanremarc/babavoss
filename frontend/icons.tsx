@@ -1,9 +1,9 @@
-// Workspace monogram, its avatar, and the quiet look of a git worktree's branch
+// Home monogram, its avatar, and the quiet look of a git worktree's branch
 
 import { GitBranchIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
 
-export function projectMonogram(name: string): string {
+export function homeMonogram(name: string): string {
   const cleaned = name.trim()
 
   if (!cleaned) {
@@ -28,7 +28,7 @@ export function projectMonogram(name: string): string {
   return single.slice(0, 2).toUpperCase()
 }
 
-export function WorkspaceAvatar({ name, className }: { readonly name: string; readonly className?: string }) {
+export function HomeAvatar({ name, className }: { readonly name: string; readonly className?: string }) {
   return (
     <span
       aria-hidden
@@ -37,7 +37,7 @@ export function WorkspaceAvatar({ name, className }: { readonly name: string; re
         className,
       )}
     >
-      {projectMonogram(name)}
+      {homeMonogram(name)}
     </span>
   )
 }

@@ -29,7 +29,7 @@ import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
 import { SourceLevel } from "./source.tsx"
-import { WorkspaceLevel } from "./workspace.tsx"
+import { HomeLevel } from "./home.tsx"
 
 const ROOT_STEP: Step = { level: 1, route: "/", label: "Skills" }
 const NOWHERE: ReadonlySet<string> = new Set()
@@ -50,16 +50,16 @@ function usePrevious(route: string): string | undefined {
 }
 
 export function SkillsMicroscope() {
-  const { promptware, skillEntries, continueSkill, refreshCore, route, navigate, api, workspace } = useStudio()
+  const { promptware, skillEntries, continueSkill, refreshCore, route, navigate, api, home } = useStudio()
   const skillsView = promptware
   const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
   const [loading, setLoading] = useState(skillsView === null)
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const previous = usePrevious(route)
-  const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "workspace", level: 1 }, [route])
-  const slug = zoom.kind === "workspace" ? undefined : zoom.slug
-  const projectQuery = `?project=${encodeURIComponent(workspace.slug)}&scope=project`
+  const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "home", level: 1 }, [route])
+  const slug = zoom.kind === "home" ? undefined : zoom.slug
+  const homeQuery = `?home=${encodeURIComponent(home.slug)}&scope=home`
   const skill = slug ? detailCache[slug] : undefined
   const detailRef = useRef(detailCache)
   detailRef.current = detailCache
@@ -70,7 +70,7 @@ export function SkillsMicroscope() {
 
   const refreshSkill = async (targetSlug: string) => {
     try {
-      const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}${projectQuery}`)
+      const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}${homeQuery}`)
       if (det && "slug" in det) {
         setDetailCache((prev) => ({ ...prev, [targetSlug]: det }))
       }
@@ -83,13 +83,13 @@ export function SkillsMicroscope() {
     if (slug && !detailRef.current[slug]) {
       void refreshSkill(slug)
     }
-  }, [slug, projectQuery])
+  }, [slug, homeQuery])
 
   // Build magnification trail and reachable 5-slot targets
   const trail = useMemo(() => trailOf(zoom, skill), [zoom, skill])
   const steps: Step[] = useMemo(() => {
     return trail.map((z) => {
-      if (z.kind === "workspace") {
+      if (z.kind === "home") {
         return ROOT_STEP
       }
       if (z.kind === "skill") {
@@ -244,7 +244,7 @@ export function SkillsMicroscope() {
 
   const entry = skillEntries.find((e) => e.skill === slug)
 
-  // Zoom crumbs below the skill; the page bar already names the workspace and the skill.
+  // Zoom crumbs below the skill; the page bar already names the home and the skill.
   const subSteps = steps.slice(2)
   const headerNav: ReactNode = subSteps.length > 0 && (
     <>
@@ -285,7 +285,7 @@ export function SkillsMicroscope() {
       {entry?.hasUi && (
         <Button size="xs" variant="default" onClick={() => continueSkill(entry)}>
           <PlayIcon className="size-3" />
-          <span className="max-sm:sr-only">Open task</span>
+          <span className="max-sm:sr-only">Open baba</span>
         </Button>
       )}
       <span className="flex max-sm:hidden">
@@ -309,9 +309,9 @@ export function SkillsMicroscope() {
 
   let body: ReactNode
 
-  if (zoom.kind === "workspace") {
+  if (zoom.kind === "home") {
     body = skillsView ? (
-      <WorkspaceLevel />
+      <HomeLevel />
     ) : (
       <Content.Prose>
         <p className="text-body text-muted-foreground">{loading ? "Scanning skills…" : "No skills found."}</p>

@@ -6,23 +6,23 @@ import type { CapabilityDeclarations } from "../../sdk/contracts/index.ts"
 import { evaluateCapability, matchesPathPattern, normalizePosixPath } from "../../sdk/core/index.ts"
 
 const DECLARED: CapabilityDeclarations = {
-  "host.fs.read": { paths: ["$WORKSPACE/**"] },
-  "host.fs.write": { paths: ["$WORKSPACE/notes/**"] },
+  "host.fs.read": { paths: ["$BABA_HOME/**"] },
+  "host.fs.write": { paths: ["$BABA_HOME/notes/**"] },
 }
 
 describe("capability policy evaluator", () => {
-  it("normalizes paths and matches workspace globs", () => {
+  it("normalizes paths and matches home globs", () => {
     expect(normalizePosixPath("/work/a/../b/./c.txt")).toBe("/work/b/c.txt")
-    expect(matchesPathPattern("/work/notes/today.md", "$WORKSPACE/notes/**", "/work")).toBe(true)
-    expect(matchesPathPattern("/work/notes", "$WORKSPACE/notes/**", "/work")).toBe(true)
-    expect(matchesPathPattern("/work/secret.env", "$WORKSPACE/notes/**", "/work")).toBe(false)
+    expect(matchesPathPattern("/work/notes/today.md", "$BABA_HOME/notes/**", "/work")).toBe(true)
+    expect(matchesPathPattern("/work/notes", "$BABA_HOME/notes/**", "/work")).toBe(true)
+    expect(matchesPathPattern("/work/secret.env", "$BABA_HOME/notes/**", "/work")).toBe(false)
   })
 
-  it("allows what surface.json declares and nothing else", () => {
+  it("allows what blueprint.json declares and nothing else", () => {
     const undeclared = evaluateCapability({
       skill: "notes",
       capability: "host.fs.watch",
-      workspaceRoot: "/work",
+      homeRoot: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/a.md",
     })
@@ -34,7 +34,7 @@ describe("capability policy evaluator", () => {
     const declared = evaluateCapability({
       skill: "other",
       capability: "host.fs.read",
-      workspaceRoot: "/work",
+      homeRoot: "/work",
       declared: DECLARED,
       targetPath: "/work/README.md",
     })
@@ -45,7 +45,7 @@ describe("capability policy evaluator", () => {
     const allowed = evaluateCapability({
       skill: "notes",
       capability: "host.fs.write",
-      workspaceRoot: "/work",
+      homeRoot: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/item.md",
       canonicalTargetPath: "/work/notes/item.md",
@@ -55,7 +55,7 @@ describe("capability policy evaluator", () => {
     const symlinkEscape = evaluateCapability({
       skill: "notes",
       capability: "host.fs.write",
-      workspaceRoot: "/work",
+      homeRoot: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/link.md",
       canonicalTargetPath: "/etc/passwd",
@@ -65,7 +65,7 @@ describe("capability policy evaluator", () => {
     const traversal = evaluateCapability({
       skill: "notes",
       capability: "host.fs.write",
-      workspaceRoot: "/work",
+      homeRoot: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/../../etc/hosts",
       canonicalTargetPath: "/etc/hosts",
@@ -75,7 +75,7 @@ describe("capability policy evaluator", () => {
 
   it("needs no declaration for exec and net, and refuses malformed ones", () => {
     const check = (capability: "host.exec" | "host.net", rest: { command?: string; netUrl?: string }) =>
-      evaluateCapability({ skill: "notes", capability, workspaceRoot: "/work", declared: undefined, ...rest })
+      evaluateCapability({ skill: "notes", capability, homeRoot: "/work", declared: undefined, ...rest })
 
     expect(check("host.exec", { command: "git" }).allowed).toBe(true)
     expect(check("host.net", { netUrl: "https://api.example.com/v1/items" }).allowed).toBe(true)

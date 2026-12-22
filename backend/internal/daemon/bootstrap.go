@@ -10,14 +10,14 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// BootstrapConfig configures the injected window.__SURFACE_* and WebSocket RPC bootstrap script.
+// BootstrapConfig configures the injected window.__BABA_* and WebSocket RPC bootstrap script.
 type BootstrapConfig struct {
 	Headless      bool                                    `json:"headless"`
 	View          string                                  `json:"view,omitempty"`
 	RPCURL        string                                  `json:"rpcUrl"`
 	LaunchToken   string                                  `json:"launchToken"`
 	Skill         string                                  `json:"skill"`
-	TaskID        string                                  `json:"taskId"`
+	BabaID        string                                  `json:"babaId"`
 	Settings      *contracts.StudioSettings               `json:"settings,omitempty"`
 	SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
 }
@@ -33,18 +33,16 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 	return `(() => {
   const cfg = ` + serialized + `;
   const g = typeof window !== "undefined" ? window : globalThis;
-  g.__SURFACE_HEADLESS = Boolean(cfg.headless);
-  g.__SURFACE_VIEW = cfg.view === "settings" ? "settings" : "ui";
-  g.__SURFACE_RPC_URL = cfg.rpcUrl;
-  g.__SURFACE_LAUNCH_TOKEN = cfg.launchToken;
-  g.__SURFACE_SKILL = cfg.skill;
-  g.__SURFACE_TASK_ID = cfg.taskId;
-  // Bundles built before pages were renamed to tasks read the id under its old name.
-  g.__SURFACE_PAGE_ID = cfg.taskId;
+  g.__BABA_HEADLESS = Boolean(cfg.headless);
+  g.__BABA_VIEW = cfg.view === "settings" ? "settings" : "ui";
+  g.__BABA_RPC_URL = cfg.rpcUrl;
+  g.__BABA_LAUNCH_TOKEN = cfg.launchToken;
+  g.__BABA_SKILL = cfg.skill;
+  g.__BABA_ID = cfg.babaId;
 
   let currentSettings = cfg.settings || null;
   let currentSkillSettings = cfg.skillSettings || null;
-  g.__SURFACE_SKILL_SETTINGS = currentSkillSettings;
+  g.__BABA_SKILL_SETTINGS = currentSkillSettings;
 
   function applyAppearance(s) {
     if (!s || typeof document === "undefined" || !document.documentElement) return;
@@ -69,7 +67,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     const scale = typeof s.scale === "number" && Number.isFinite(s.scale) ? s.scale : 1;
     root.dataset.scale = String(scale);
     root.style.setProperty("--scale", String(scale));
-    g.__SURFACE_SETTINGS = s;
+    g.__BABA_SETTINGS = s;
     if (typeof window !== "undefined" && typeof CustomEvent === "function") {
       window.dispatchEvent(new CustomEvent("babastudio:appearance", { detail: s }));
     }
@@ -104,6 +102,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
   function notifySkillSettings(snap) {
     if (!snap) return;
     currentSkillSettings = snap;
+    g.__BABA_SKILL_SETTINGS = snap;
     g.__SURFACE_SKILL_SETTINGS = snap;
     for (const fn of skillSettingsListeners) {
       try { fn(snap); } catch {}
@@ -131,6 +130,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
   function notifyView(gen, view) {
     currentGen = gen;
+    withOldNames(view);
     for (const fn of viewListeners) {
       try { fn({ gen, view }); } catch {}
     }
@@ -153,7 +153,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     });
   }
 
-  g.__surfaceHost = {
+  g.__babaHost = {
     fs: {
       read: (params) => syscall("host.fs.read", params),
       write: (params) => syscall("host.fs.write", params),
@@ -171,7 +171,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     net: (params) => syscall("host.net", params)
   };
 
-  g.__surfaceBridge = {
+  g.__babaBridge = {
     get role() { return role; },
     get gen() { return currentGen; },
     subscribe(fn) {
@@ -190,12 +190,12 @@ func RenderBootstrapScript(config BootstrapConfig) string {
         send({ type: "person_view", id, route });
       });
     },
-    async act(handle, payload, route = "/") {
+    async act(action, payload, route = "/") {
       await openPromise;
       return new Promise((resolve, reject) => {
         const id = nextId("pa");
         pendingPerson.set(id, { resolve, reject });
-        send({ type: "person_act", id, handle, payload, route });
+        send({ type: "person_act", id, action, payload, route });
       });
     },
     stealLease() {
@@ -203,7 +203,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     }
   };
 
-  g.__surfaceSkillSettings = {
+  g.__babaSkillSettings = {
     getSnapshot() { return currentSkillSettings; },
     subscribe(fn) {
       skillSettingsListeners.add(fn);
@@ -235,19 +235,43 @@ func RenderBootstrapScript(config BootstrapConfig) string {
     }
   };
 
+  // Bundles built before babas had their own words: the same values and objects under the names they read.
+  Object.assign(g, {
+    __SURFACE_HEADLESS: g.__BABA_HEADLESS,
+    __SURFACE_VIEW: g.__BABA_VIEW,
+    __SURFACE_RPC_URL: g.__BABA_RPC_URL,
+    __SURFACE_LAUNCH_TOKEN: g.__BABA_LAUNCH_TOKEN,
+    __SURFACE_SKILL: g.__BABA_SKILL,
+    __SURFACE_TASK_ID: g.__BABA_ID,
+    __SURFACE_PAGE_ID: g.__BABA_ID,
+    __SURFACE_SKILL_SETTINGS: g.__BABA_SKILL_SETTINGS,
+    __surfaceHost: g.__babaHost,
+    __surfaceBridge: g.__babaBridge,
+    __surfaceSkillSettings: g.__babaSkillSettings
+  });
+  Object.defineProperty(g, "__surface", {
+    configurable: true,
+    get() { return g.__baba; },
+    set(program) { g.__baba = program; }
+  });
+  function withOldNames(view) {
+    if (view && view.actions && !view.handles) view.handles = view.actions;
+    return view;
+  }
+
   function maybeSendReady() {
     if (readySent) return;
-    if (!g.__surface || !ws || ws.readyState !== 1) return;
+    if (!g.__baba || !ws || ws.readyState !== 1) return;
     readySent = true;
     send({ type: "ready" });
   }
 
-  async function waitForSurface() {
+  async function waitForBaba() {
     for (let i = 0; i < 400; i += 1) {
-      if (g.__surface) return g.__surface;
+      if (g.__baba) return g.__baba;
       await new Promise((r) => setTimeout(r, 10));
     }
-    throw new Error("window.__surface was not registered within timeout");
+    throw new Error("window.__baba was not registered within timeout");
   }
 
   ws = new WebSocket(cfg.rpcUrl);
@@ -280,9 +304,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       notifyRole(msg.role, msg.gen);
       if (msg.role === "leader" && msg.hasSnapshot) {
         try {
-          const surface = await waitForSurface();
-          await surface.load(msg.snapshot);
-          const v = await surface.view("/");
+          const program = await waitForBaba();
+          await program.load(msg.snapshot);
+          const v = await program.view("/");
           notifyView(msg.gen, v);
         } catch {}
       }
@@ -331,9 +355,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       notifyRole("leader", msg.gen);
       if (msg.hasSnapshot) {
         try {
-          const surface = await waitForSurface();
-          await surface.load(msg.snapshot);
-          const v = await surface.view("/");
+          const program = await waitForBaba();
+          await program.load(msg.snapshot);
+          const v = await program.view("/");
           notifyView(msg.gen, v);
         } catch {}
       }
@@ -365,6 +389,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
       const pending = pendingPerson.get(msg.id);
       if (pending) {
         pendingPerson.delete(msg.id);
+        withOldNames(msg.view);
         pending.resolve(msg);
       }
       // Only the asker gets the answer: announced to listeners, a view whose route differs from the asked one makes them ask again, forever.
@@ -385,16 +410,16 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
     if (msg.type === "vm_view" || msg.type === "vm_act" || msg.type === "vm_dump" || msg.type === "vm_load") {
       try {
-        const surface = await waitForSurface();
+        const program = await waitForBaba();
         let result;
         if (msg.type === "vm_view") {
-          result = await descend(msg.cause, () => surface.view(msg.route));
+          result = await descend(msg.cause, () => program.view(msg.route));
         } else if (msg.type === "vm_act") {
-          result = await descend(msg.cause, () => surface.act(msg.handle, msg.payload, msg.route ? { route: msg.route } : undefined));
+          result = await descend(msg.cause, () => program.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
         } else if (msg.type === "vm_dump") {
-          result = await surface.dump();
+          result = await program.dump();
         } else if (msg.type === "vm_load") {
-          await surface.load(msg.snapshot);
+          await program.load(msg.snapshot);
           result = { ok: true };
         }
         send({ type: "reply", id: msg.id, ok: true, result });
@@ -409,9 +434,9 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 
   if (cfg.view !== "settings" && typeof window !== "undefined" && typeof window.addEventListener === "function") {
     window.addEventListener("beforeunload", () => {
-      if (role === "leader" && g.__surface && ws && ws.readyState === 1) {
+      if (role === "leader" && g.__baba && ws && ws.readyState === 1) {
         try {
-          const dumped = g.__surface.dump();
+          const dumped = g.__baba.dump();
           if (dumped && typeof dumped.then !== "function") {
             send({ type: "state_flush", state: dumped });
           }
@@ -422,7 +447,7 @@ func RenderBootstrapScript(config BootstrapConfig) string {
 })();`
 }
 
-func renderTaskPrePaintHead(s *contracts.StudioSettings) string {
+func renderBabaPrePaintHead(s *contracts.StudioSettings) string {
 	scheme := "dark light"
 	var varsCSS string
 	modeOverride := ""
@@ -458,7 +483,7 @@ func renderTaskPrePaintHead(s *contracts.StudioSettings) string {
 
 // InjectBootstrapIntoHTML injects pre-paint color-scheme CSS after <head> and the bootstrap <script> before </head>.
 func InjectBootstrapIntoHTML(html string, config BootstrapConfig) string {
-	prePaint := renderTaskPrePaintHead(config.Settings)
+	prePaint := renderBabaPrePaintHead(config.Settings)
 	scriptTag := "<script>" + RenderBootstrapScript(config) + "</script>"
 
 	out := html

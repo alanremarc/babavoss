@@ -1,11 +1,11 @@
-// Pure per-task route net-diff engine, --gen concurrency guard, and compact CLI text formatter
+// Pure per-baba route net-diff engine, --gen concurrency guard, and compact CLI text formatter
 
 import type {
   FactChange,
-  HandleDescriptor,
-  HandleDiff,
+  ActionDescriptor,
+  ActionDiff,
   LinkDiff,
-  TaskNotice,
+  BabaNotice,
   RouteCursor,
   ViewDiff,
   ViewReadResult,
@@ -77,39 +77,39 @@ export function computeViewDiff(prev: ViewSnapshot, next: ViewSnapshot): ViewDif
     }
   }
 
-  const prevHandles = new Map<string, HandleDescriptor>()
-  const nextHandles = new Map<string, HandleDescriptor>()
+  const prevActions = new Map<string, ActionDescriptor>()
+  const nextActions = new Map<string, ActionDescriptor>()
 
-  for (const h of prev.handles) {
-    prevHandles.set(h.name, h)
+  for (const h of prev.actions) {
+    prevActions.set(h.name, h)
   }
-  for (const h of next.handles) {
-    nextHandles.set(h.name, h)
+  for (const h of next.actions) {
+    nextActions.set(h.name, h)
   }
 
-  const addedHandles: HandleDescriptor[] = []
-  const removedHandles: string[] = []
-  const changedHandles: HandleDescriptor[] = []
+  const addedActions: ActionDescriptor[] = []
+  const removedActions: string[] = []
+  const changedActions: ActionDescriptor[] = []
 
-  for (const [name, desc] of nextHandles) {
-    const prior = prevHandles.get(name)
+  for (const [name, desc] of nextActions) {
+    const prior = prevActions.get(name)
 
     if (!prior) {
-      addedHandles.push(desc)
+      addedActions.push(desc)
     } else if (!deepEqual(prior, desc)) {
-      changedHandles.push(desc)
+      changedActions.push(desc)
     }
   }
-  for (const name of prevHandles.keys()) {
-    if (!nextHandles.has(name)) {
-      removedHandles.push(name)
+  for (const name of prevActions.keys()) {
+    if (!nextActions.has(name)) {
+      removedActions.push(name)
     }
   }
 
-  const handles: HandleDiff = {
-    added: addedHandles,
-    removed: removedHandles,
-    changed: changedHandles,
+  const actions: ActionDiff = {
+    added: addedActions,
+    removed: removedActions,
+    changed: changedActions,
   }
 
   const prevLinks = new Set(prev.links ?? [])
@@ -136,9 +136,9 @@ export function computeViewDiff(prev: ViewSnapshot, next: ViewSnapshot): ViewDif
   const empty =
     titleChanged === undefined &&
     facts.length === 0 &&
-    addedHandles.length === 0 &&
-    removedHandles.length === 0 &&
-    changedHandles.length === 0 &&
+    addedActions.length === 0 &&
+    removedActions.length === 0 &&
+    changedActions.length === 0 &&
     addedLinks.length === 0 &&
     removedLinks.length === 0
 
@@ -146,7 +146,7 @@ export function computeViewDiff(prev: ViewSnapshot, next: ViewSnapshot): ViewDif
     route: next.route,
     ...(titleChanged ? { titleChanged } : {}),
     facts,
-    handles,
+    actions,
     links,
     empty,
   }
@@ -163,21 +163,21 @@ export function checkGen(expectedGen: number, currentGen: number): GenCheckResul
 export class RouteCursorStore {
   private readonly cursors = new Map<string, RouteCursor>()
 
-  private key(taskId: string, route: string): string {
-    return `${taskId}\0${route}`
+  private key(babaId: string, route: string): string {
+    return `${babaId}\0${route}`
   }
 
-  get(taskId: string, route: string): RouteCursor | undefined {
-    return this.cursors.get(this.key(taskId, route))
+  get(babaId: string, route: string): RouteCursor | undefined {
+    return this.cursors.get(this.key(babaId, route))
   }
 
   read(
-    taskId: string,
+    babaId: string,
     view: ViewSnapshot,
     gen: number,
     full = false,
   ): ViewReadResult {
-    const k = this.key(taskId, view.route)
+    const k = this.key(babaId, view.route)
     const prev = this.cursors.get(k)
 
     this.cursors.set(k, {
@@ -204,8 +204,8 @@ export class RouteCursorStore {
     }
   }
 
-  diffAgainstCursor(taskId: string, view: ViewSnapshot): ViewDiff | undefined {
-    const prev = this.cursors.get(this.key(taskId, view.route))
+  diffAgainstCursor(babaId: string, view: ViewSnapshot): ViewDiff | undefined {
+    const prev = this.cursors.get(this.key(babaId, view.route))
 
     if (!prev) {
       return undefined
@@ -214,8 +214,8 @@ export class RouteCursorStore {
     return computeViewDiff(prev.lastView, view)
   }
 
-  clearTask(taskId: string): void {
-    const prefix = `${taskId}\0`
+  clearBaba(babaId: string): void {
+    const prefix = `${babaId}\0`
 
     for (const k of this.cursors.keys()) {
       if (k.startsWith(prefix)) {
@@ -276,10 +276,10 @@ function formatFactBlock(prefix: string, key: string, value: unknown): string[] 
   return [`${prefix}${key}: ${compact}`]
 }
 
-function formatHandleSignature(handle: HandleDescriptor): string {
+function formatActionSignature(action: ActionDescriptor): string {
   // Required parameters lead, optional (?) follow; alphabetical within each group (mirrors Go core).
-  const params = handle.params
-    ? Object.entries(handle.params)
+  const params = action.params
+    ? Object.entries(action.params)
       .sort(([a, ha], [b, hb]) => {
         const ra = Boolean(ha.required)
         const rb = Boolean(hb.required)
@@ -293,14 +293,14 @@ function formatHandleSignature(handle: HandleDescriptor): string {
       .join(", ")
     : ""
 
-  return params ? `${handle.name}(${params})` : handle.name
+  return params ? `${action.name}(${params})` : action.name
 }
 
-function formatHandleLine(handle: HandleDescriptor): string {
-  return `  - ${formatHandleSignature(handle)} — ${handle.description}`
+function formatActionLine(action: ActionDescriptor): string {
+  return `  - ${formatActionSignature(action)} — ${action.description}`
 }
 
-export function formatNotices(notices: readonly TaskNotice[]): string {
+export function formatNotices(notices: readonly BabaNotice[]): string {
   if (notices.length === 0) {
     return ""
   }
@@ -308,7 +308,7 @@ export function formatNotices(notices: readonly TaskNotice[]): string {
   return notices
     .map((n) => {
       if (n.kind === "answered") {
-        return `notice: ${n.skill} (${n.taskId}): ${n.text ?? ""}`
+        return `notice: ${n.skill} (${n.babaId}): ${n.text ?? ""}`
       }
 
       const label = n.kind === "opened_by_person"
@@ -317,7 +317,7 @@ export function formatNotices(notices: readonly TaskNotice[]): string {
           ? "closed by person"
           : "reloaded"
 
-      return `notice: ${label}: ${n.skill} (${n.taskId})`
+      return `notice: ${label}: ${n.skill} (${n.babaId})`
     })
     .join("\n")
 }
@@ -338,13 +338,13 @@ export function formatViewSnapshot(label: string, gen: number, view: ViewSnapsho
     lines.push("facts: (none)")
   }
 
-  if (view.handles.length > 0) {
-    lines.push("handles:")
-    for (const handle of view.handles) {
-      lines.push(formatHandleLine(handle))
+  if (view.actions.length > 0) {
+    lines.push("actions:")
+    for (const action of view.actions) {
+      lines.push(formatActionLine(action))
     }
   } else {
-    lines.push("handles: (none)")
+    lines.push("actions: (none)")
   }
 
   if (view.links && view.links.length > 0) {
@@ -383,15 +383,15 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
     }
   }
 
-  if (diff.handles.added.length > 0 || diff.handles.removed.length > 0 || diff.handles.changed.length > 0) {
-    lines.push("handles:")
-    for (const h of diff.handles.added) {
-      lines.push(`  + ${formatHandleSignature(h)} — ${h.description}`)
+  if (diff.actions.added.length > 0 || diff.actions.removed.length > 0 || diff.actions.changed.length > 0) {
+    lines.push("actions:")
+    for (const h of diff.actions.added) {
+      lines.push(`  + ${formatActionSignature(h)} — ${h.description}`)
     }
-    for (const h of diff.handles.changed) {
-      lines.push(`  ~ ${formatHandleSignature(h)} — ${h.description}`)
+    for (const h of diff.actions.changed) {
+      lines.push(`  ~ ${formatActionSignature(h)} — ${h.description}`)
     }
-    for (const name of diff.handles.removed) {
+    for (const name of diff.actions.removed) {
       lines.push(`  - ${name}`)
     }
   }
@@ -414,7 +414,7 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
 export function formatViewRead(
   label: string,
   read: ViewReadResult,
-  notices: readonly TaskNotice[] = [],
+  notices: readonly BabaNotice[] = [],
 ): string {
   const prefix = formatNotices(notices)
   let body: string

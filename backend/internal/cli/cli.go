@@ -1,4 +1,4 @@
-// Thin Baba Studio CLI (`baba`): daemon lifecycle, taskId sessions, view/act/--gen/-e batch, reload, and diagnose.
+// Thin Baba Studio CLI (`baba`): daemon lifecycle, babaId sessions, view/act/--gen/-e batch, reload, and diagnose.
 package cli
 
 import (
@@ -45,7 +45,7 @@ type Deps struct {
 	Version             string
 	WorkingDir          func() (string, error)
 	Executable          func() (string, error)
-	RunForegroundDaemon func(ctx context.Context, homeDir, projectDir string, port *int) error
+	RunForegroundDaemon func(ctx context.Context, dataDir, homeDir string, port *int) error
 }
 
 // Run executes the baba CLI with argv (excluding argv[0]) and returns a process exit code.
@@ -80,7 +80,7 @@ func Run(ctx context.Context, argv []string, deps Deps) int {
 	return code
 }
 
-func resolveProjectDir(override string, workingDir func() (string, error)) (string, error) {
+func resolveHomeDir(override string, workingDir func() (string, error)) (string, error) {
 	if strings.TrimSpace(override) != "" {
 		if filepath.IsAbs(override) {
 			return filepath.Clean(override), nil
@@ -129,7 +129,7 @@ func writeIndentedRawJSON(w io.Writer, raw []byte) error {
 }
 
 type apiErrorEnvelope struct {
-	Error *contracts.SurfaceErrorShape `json:"error,omitempty"`
+	Error *contracts.HostErrorShape `json:"error,omitempty"`
 }
 
 func extractAPIError(raw []byte, fallback string) string {
@@ -189,8 +189,8 @@ func apiRequest(
 	return res.StatusCode, raw, nil
 }
 
-func readRunningDaemon(ctx context.Context, homeDir string) *contracts.DaemonInfo {
-	paths := stores.ResolveSurfaceHome(homeDir)
+func readRunningDaemon(ctx context.Context, dataDir string) *contracts.DaemonInfo {
+	paths := stores.ResolveDataDir(dataDir)
 	info, err := stores.ReadDaemonInfo(paths)
 	if err != nil || info == nil || info.Port <= 0 {
 		return nil
@@ -207,14 +207,14 @@ func readRunningDaemon(ctx context.Context, homeDir string) *contracts.DaemonInf
 	return info
 }
 
-func waitForDaemon(ctx context.Context, homeDir string, timeout time.Duration) (*contracts.DaemonInfo, error) {
+func waitForDaemon(ctx context.Context, dataDir string, timeout time.Duration) (*contracts.DaemonInfo, error) {
 	deadline := time.Now().Add(timeout)
 	for {
-		if running := readRunningDaemon(ctx, homeDir); running != nil {
+		if running := readRunningDaemon(ctx, dataDir); running != nil {
 			return running, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("Timed out waiting for babastudio daemon in %s to start", homeDir)
+			return nil, fmt.Errorf("Timed out waiting for babastudio daemon in %s to start", dataDir)
 		}
 		select {
 		case <-ctx.Done():
@@ -244,11 +244,11 @@ func withEnvOverrides(base []string, overrides map[string]string) []string {
 func startDaemonBackground(
 	ctx context.Context,
 	flags CommonCliFlags,
+	dataDir string,
 	homeDir string,
-	projectDir string,
 	deps Deps,
 ) (*contracts.DaemonInfo, error) {
-	if existing := readRunningDaemon(ctx, homeDir); existing != nil {
+	if existing := readRunningDaemon(ctx, dataDir); existing != nil {
 		return existing, nil
 	}
 
@@ -259,18 +259,16 @@ func startDaemonBackground(
 
 	args := []string{
 		"daemon", "start", "--foreground",
+		"--data", dataDir,
 		"--home", homeDir,
-		"--project", projectDir,
 	}
 	overrides := map[string]string{
-		"BABAVOSS_HOME": homeDir,
-		"SURFACE_HOME":  homeDir,
+		"BABAVOSS_DATA": dataDir,
 	}
 	if flags.Port != nil {
 		portStr := strconv.Itoa(*flags.Port)
 		args = append(args, "--port", portStr)
 		overrides["BABAVOSS_PORT"] = portStr
-		overrides["SURFACE_PORT"] = portStr
 	}
 
 	cmd := exec.Command(exe, args...)
@@ -287,40 +285,40 @@ func startDaemonBackground(
 		_ = cmd.Process.Release()
 	}
 
-	return waitForDaemon(ctx, homeDir, daemonStartTimeout)
+	return waitForDaemon(ctx, dataDir, daemonStartTimeout)
 }
 
 func printHelp(w io.Writer) {
 	fmt.Fprintln(w, `baba — Baba Studio Multi-Tab Skill Runtime CLI
 
 Usage:
-  baba open [skill] [--id <taskId>] [--headless]     Open Baba Studio, or create/resume a skill tab
+  baba open [skill] [--id <babaId>] [--headless]     Open Baba Studio, or create/resume a skill tab
   baba service [status|install|remove]               Inspect, install, or remove the OS auto-boot host daemon
   baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
   baba skills                                        List discovered skills
-  baba tasks [--all]                                 List live tabs (add --all for saved closed tabs)
-  baba close <taskId>                                Checkpoint and close a tab
-  baba reload <taskId>                               Checkpoint and live-reload a tab
-  baba reset <taskId>                                Reset a task to a clean state
-  baba undo <taskId>                                 Undo the last reset of a task
-  baba <taskId> [route] [--full]                     Read tab view (net diff by default)
-  baba <taskId> [route] <handle> [k=v] --gen N       Execute a mutating action with CAS
-  baba <taskId> act <handle> [k=v] --gen N           Explicit action form
+  baba list [--all]                                  List awake babas (add --all for sleeping ones)
+  baba close <babaId>                                Checkpoint and close a tab
+  baba reload <babaId>                               Checkpoint and live-reload a tab
+  baba reset <babaId>                                Reset a baba to a clean state
+  baba undo <babaId>                                 Undo the last reset of a baba
+  baba <babaId> [route] [--full]                     Read tab view (net diff by default)
+  baba <babaId> [route] <action> [k=v] --gen N       Execute a mutating action with CAS
+  baba <babaId> act <action> [k=v] --gen N           Explicit action form
   baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
-  baba diagnose [taskId]                             Run audit self-diagnostics
-  baba <taskId|skill> journal "<what went wrong>"    Tell the author of any skill what misled you
-  baba [taskId|skill] journal                        Read the project journal, shared by its worktrees
+  baba diagnose [babaId]                             Run audit self-diagnostics
+  baba <babaId|skill> journal "<what went wrong>"    Tell the author of any skill what misled you
+  baba [babaId|skill] journal                        Read the home journal, shared by its worktrees
 
 Flags:
-  --headless         Boot task in headless VM (QuickJS)
-  --id <taskId>      Explicit taskId when opening or resuming a saved checkpoint
-  --all              Include closed auto-checkpointed tasks in `+"`baba tasks`"+`
+  --headless         Boot baba in headless VM (QuickJS)
+  --id <babaId>      Explicit babaId when opening or resuming a saved checkpoint
+  --all              Include closed auto-checkpointed babas in `+"`baba list`"+`
   --gen <N>          Optimistic concurrency generation for mutations
   --full             Force full ViewSnapshot instead of net diff
   --json             Emit raw JSON response
-  --home <dir>       Override BABAVOSS_HOME (default ~/.babavoss)
+  --data <dir>       Data folder (BABAVOSS_DATA, default ~/.babavoss)
   --port <N>         Override BABAVOSS_PORT (0 for ephemeral)
-  --project <dir>    Override project directory
+  --home <dir>       Act from another home (default: the current folder)
   -v, --version      Print version
   -h, --help         Show this help`)
 }
@@ -328,7 +326,7 @@ Flags:
 type rawApiActResponse struct {
 	OK          bool                   `json:"ok"`
 	Status      int                    `json:"status"`
-	TaskID      string                 `json:"taskId"`
+	BabaID      string                 `json:"babaId"`
 	Skill       string                 `json:"skill"`
 	Gen         int                    `json:"gen,omitempty"`
 	Quiet       bool                   `json:"quiet,omitempty"`
@@ -339,7 +337,7 @@ type rawApiActResponse struct {
 	CurrentGen  int                    `json:"currentGen,omitempty"`
 	Diff        *contracts.ViewDiff    `json:"diff,omitempty"`
 	ViewRaw     json.RawMessage        `json:"view,omitempty"`
-	Notices     []contracts.TaskNotice `json:"notices"`
+	Notices     []contracts.BabaNotice `json:"notices"`
 	Waiting     *contracts.HeldCall    `json:"waiting,omitempty"`
 	Invite      bool                   `json:"journalInvite,omitempty"`
 }
@@ -348,7 +346,7 @@ func (r rawApiActResponse) toContract() (contracts.ApiActResponse, error) {
 	out := contracts.ApiActResponse{
 		OK:          r.OK,
 		Status:      r.Status,
-		TaskID:      r.TaskID,
+		BabaID:      r.BabaID,
 		Skill:       r.Skill,
 		Gen:         r.Gen,
 		Quiet:       r.Quiet,
@@ -393,19 +391,19 @@ func decodeActResponse(raw []byte) (contracts.ApiActResponse, error) {
 }
 
 type rawApiBatchStepResult struct {
-	Index  int                          `json:"index"`
-	Step   contracts.ApiBatchStep       `json:"step"`
-	OK     bool                         `json:"ok"`
-	Status int                          `json:"status"`
-	Gen    *int                         `json:"gen,omitempty"`
-	View   *contracts.ViewReadResult    `json:"view,omitempty"`
-	Act    *rawApiActResponse           `json:"act,omitempty"`
-	Error  *contracts.SurfaceErrorShape `json:"error,omitempty"`
+	Index  int                       `json:"index"`
+	Step   contracts.ApiBatchStep    `json:"step"`
+	OK     bool                      `json:"ok"`
+	Status int                       `json:"status"`
+	Gen    *int                      `json:"gen,omitempty"`
+	View   *contracts.ViewReadResult `json:"view,omitempty"`
+	Act    *rawApiActResponse        `json:"act,omitempty"`
+	Error  *contracts.HostErrorShape `json:"error,omitempty"`
 }
 
 type rawApiBatchResponse struct {
 	OK      bool                    `json:"ok"`
-	Notices []contracts.TaskNotice  `json:"notices"`
+	Notices []contracts.BabaNotice  `json:"notices"`
 	Results []rawApiBatchStepResult `json:"results"`
 }
 
@@ -450,7 +448,7 @@ func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 	if noticeLine != "" {
 		prefix = noticeLine + "\n"
 	}
-	label := fmt.Sprintf("%s (%s)", res.Skill, res.TaskID)
+	label := fmt.Sprintf("%s (%s)", res.Skill, res.BabaID)
 
 	if res.OK {
 		quietPart := ""
@@ -520,14 +518,14 @@ type daemonRunningStatusJSON struct {
 	contracts.ApiStatusResponse
 }
 
-type openStudioProjectJSON struct {
+type openStudioHomeJSON struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
 	Path string `json:"path"`
 }
 
 type openStudioJSON struct {
-	Project          openStudioProjectJSON `json:"project"`
+	Home             openStudioHomeJSON    `json:"home"`
 	StudioURL        string                `json:"studioUrl"`
 	HomeURL          string                `json:"homeUrl"`
 	Mode             contracts.HostRunMode `json:"mode"`
@@ -557,10 +555,10 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return 0, nil
 	}
 
-	homePaths := stores.ResolveSurfaceHome(cmd.Flags.Home)
-	homeDir := homePaths.Root
+	homePaths := stores.ResolveDataDir(cmd.Flags.DataDir)
+	dataDir := homePaths.Root
 
-	projectDir, err := resolveProjectDir(cmd.Flags.ProjectDir, deps.WorkingDir)
+	homeDir, err := resolveHomeDir(cmd.Flags.HomeDir, deps.WorkingDir)
 	if err != nil {
 		return 1, err
 	}
@@ -568,46 +566,46 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	client := newHTTPClient(apiRequestTimeout)
 
 	if cmd.Kind == CommandService {
-		return runServiceCommand(ctx, cmd, homeDir, projectDir, client, deps)
+		return runServiceCommand(ctx, cmd, dataDir, homeDir, client, deps)
 	}
 
 	if cmd.Kind == CommandDaemon {
-		return runDaemonCommand(ctx, cmd, homeDir, projectDir, client, deps)
+		return runDaemonCommand(ctx, cmd, dataDir, homeDir, client, deps)
 	}
 
-	info, err := startDaemonBackground(ctx, cmd.Flags, homeDir, projectDir, deps)
+	info, err := startDaemonBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
 	if err != nil {
 		return 1, err
 	}
 
 	switch cmd.Kind {
 	case CommandSkills:
-		return runSkillsCommand(ctx, cmd, info, projectDir, client, deps)
-	case CommandTasks:
-		return runTasksCommand(ctx, cmd, info, client, deps)
+		return runSkillsCommand(ctx, cmd, info, homeDir, client, deps)
+	case CommandList:
+		return runBabasCommand(ctx, cmd, info, client, deps)
 	case CommandOpen:
 		if cmd.Skill == "" {
-			return runOpenStudioCommand(ctx, cmd, info, projectDir, client, deps)
+			return runOpenStudioCommand(ctx, cmd, info, homeDir, client, deps)
 		}
-		return runOpenSkillCommand(ctx, cmd, info, projectDir, client, deps)
+		return runOpenSkillCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandClose:
-		return runCloseCommand(ctx, cmd, info, projectDir, client, deps)
+		return runCloseCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandReload:
-		return runReloadCommand(ctx, cmd, info, projectDir, client, deps)
+		return runReloadCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandUndo:
-		return runUndoCommand(ctx, cmd, info, projectDir, client, deps)
+		return runUndoCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandReset:
-		return runResetCommand(ctx, cmd, info, projectDir, client, deps)
+		return runResetCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandDiagnose:
 		return runDiagnoseCommand(ctx, cmd, info, client, deps)
 	case CommandJournal:
-		return runJournalCommand(ctx, cmd, info, projectDir, client, deps)
+		return runJournalCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandView:
-		return runViewCommand(ctx, cmd, info, projectDir, client, deps)
+		return runViewCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandAct:
-		return runActCommand(ctx, cmd, info, projectDir, client, deps)
+		return runActCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandBatch:
-		return runBatchCommand(ctx, cmd, info, projectDir, client, deps)
+		return runBatchCommand(ctx, cmd, info, homeDir, client, deps)
 	default:
 		return 1, fmt.Errorf("Unsupported command: %s", cmd.Kind)
 	}
@@ -616,13 +614,13 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 func runServiceCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
+	dataDir string,
 	homeDir string,
-	projectDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	port := stores.ResolveDaemonPort(cmd.Flags.Port)
-	running := readRunningDaemon(ctx, homeDir)
+	running := readRunningDaemon(ctx, dataDir)
 	servicePort := port
 	if running != nil {
 		servicePort = running.Port
@@ -634,18 +632,18 @@ func runServiceCommand(
 	}
 
 	manager := service.NewManager(service.Options{
-		Executable:  exe,
-		Args:        []string{"daemon", "start", "--foreground"},
-		SurfaceHome: homeDir,
-		Port:        servicePort,
-		ProjectDir:  projectDir,
+		Executable: exe,
+		Args:       []string{"daemon", "start", "--foreground"},
+		DataDir:    dataDir,
+		Port:       servicePort,
+		HomeDir:    homeDir,
 		BeforeStart: func() error {
 			if running == nil {
 				return nil
 			}
 			_, _, _ = apiRequest(ctx, client, running, http.MethodPost, "/__api/shutdown", nil)
 			for range serviceShutdownMax {
-				if readRunningDaemon(ctx, homeDir) == nil {
+				if readRunningDaemon(ctx, dataDir) == nil {
 					break
 				}
 				select {
@@ -724,21 +722,21 @@ func runServiceCommand(
 func runDaemonCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
+	dataDir string,
 	homeDir string,
-	projectDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	switch cmd.Subcommand {
 	case "status":
-		running := readRunningDaemon(ctx, homeDir)
+		running := readRunningDaemon(ctx, dataDir)
 		if running == nil {
 			if cmd.Flags.JSON {
-				if err := writeJSON(deps.Stdout, map[string]any{"running": false, "home": homeDir}); err != nil {
+				if err := writeJSON(deps.Stdout, map[string]any{"running": false, "home": dataDir}); err != nil {
 					return 1, err
 				}
 			} else {
-				fmt.Fprintf(deps.Stdout, "babastudio: stopped (home=%s)\n", homeDir)
+				fmt.Fprintf(deps.Stdout, "babastudio: stopped (data=%s)\n", dataDir)
 			}
 			return 1, nil
 		}
@@ -782,9 +780,9 @@ func runDaemonCommand(
 		return 0, nil
 
 	case "restart":
-		running := readRunningDaemon(ctx, homeDir)
+		running := readRunningDaemon(ctx, dataDir)
 		if running == nil {
-			info, err := startDaemonBackground(ctx, cmd.Flags, homeDir, projectDir, deps)
+			info, err := startDaemonBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
 			if err != nil {
 				return 1, err
 			}
@@ -814,7 +812,7 @@ func runDaemonCommand(
 				return 1, ctx.Err()
 			case <-time.After(daemonRestartPoll):
 			}
-			fresh := readRunningDaemon(ctx, homeDir)
+			fresh := readRunningDaemon(ctx, dataDir)
 			if fresh != nil && fresh.PID != running.PID {
 				if cmd.Flags.JSON {
 					if err := writeJSON(deps.Stdout, fresh); err != nil {
@@ -831,9 +829,9 @@ func runDaemonCommand(
 		return 0, nil
 
 	case "stop":
-		paths := stores.ResolveSurfaceHome(homeDir)
+		paths := stores.ResolveDataDir(dataDir)
 		info, _ := stores.ReadDaemonInfo(paths)
-		running := readRunningDaemon(ctx, homeDir)
+		running := readRunningDaemon(ctx, dataDir)
 		if running != nil {
 			_, _, _ = apiRequest(ctx, client, running, http.MethodPost, "/__api/shutdown", nil)
 			if !waitProcessExit(running.PID, 2*time.Second) {
@@ -864,13 +862,13 @@ func runDaemonCommand(
 			if deps.RunForegroundDaemon == nil {
 				return 1, errors.New("foreground daemon runner is not configured")
 			}
-			if err := deps.RunForegroundDaemon(ctx, homeDir, projectDir, cmd.Flags.Port); err != nil {
+			if err := deps.RunForegroundDaemon(ctx, dataDir, homeDir, cmd.Flags.Port); err != nil {
 				return 1, err
 			}
 			return 0, nil
 		}
 
-		info, err := startDaemonBackground(ctx, cmd.Flags, homeDir, projectDir, deps)
+		info, err := startDaemonBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
 		if err != nil {
 			return 1, err
 		}
@@ -889,12 +887,12 @@ func runSkillsCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	q := url.Values{}
-	q.Set("projectDir", projectDir)
+	q.Set("homeDir", homeDir)
 	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, "/__api/skills?"+q.Encode(), nil)
 	if err != nil {
 		return 1, err
@@ -936,27 +934,27 @@ func runSkillsCommand(
 	return 0, nil
 }
 
-func runTasksCommand(
+func runBabasCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := "/__api/tasks"
+	path := "/__api/babas"
 	if cmd.Flags.All {
-		path = "/__api/tasks?all=1"
+		path = "/__api/babas?all=1"
 	}
 	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, path, nil)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to list tasks"))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to list babas"))
 		return 1, nil
 	}
 
-	var data contracts.ApiTasksResponse
+	var data contracts.ApiBabasResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -969,15 +967,15 @@ func runTasksCommand(
 		fmt.Fprintln(deps.Stdout, notices)
 	}
 	fmt.Fprintf(deps.Stdout, "studio: http://localhost:%d/\n", info.Port)
-	if len(data.Tasks) == 0 {
-		fmt.Fprintln(deps.Stdout, "  (no open tasks — open one in Baba Studio or run `baba open <skill>`)")
+	if len(data.Babas) == 0 {
+		fmt.Fprintln(deps.Stdout, "  (no open babas — open one in Baba Studio or run `baba open <skill>`)")
 		return 0, nil
 	}
-	for _, p := range data.Tasks {
+	for _, p := range data.Babas {
 		fmt.Fprintf(
 			deps.Stdout,
 			"  %s  %s  [%s]  gen=%d  %s  %s\n",
-			p.TaskID,
+			p.BabaID,
 			p.Skill,
 			p.Runtime,
 			p.Gen,
@@ -992,7 +990,7 @@ func runOpenStudioCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
@@ -1014,8 +1012,8 @@ func runOpenStudioCommand(
 			client,
 			info,
 			http.MethodPost,
-			"/__api/projects",
-			contracts.ApiAddProjectRequest{Path: projectDir},
+			"/__api/homes",
+			contracts.ApiAddHomeRequest{Path: homeDir},
 		)
 	}()
 	go func() {
@@ -1028,7 +1026,7 @@ func runOpenStudioCommand(
 		return 1, projErr
 	}
 	if projStatus != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(projRaw, fmt.Sprintf("Failed to register project %s", projectDir)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(projRaw, fmt.Sprintf("Failed to register home %s", homeDir)))
 		return 1, nil
 	}
 	if statusErr != nil {
@@ -1039,8 +1037,8 @@ func runOpenStudioCommand(
 		return 1, nil
 	}
 
-	var project contracts.ApiProjectSummary
-	if err := json.Unmarshal(projRaw, &project); err != nil {
+	var home contracts.ApiHomeSummary
+	if err := json.Unmarshal(projRaw, &home); err != nil {
 		return 1, err
 	}
 	var statusData contracts.ApiStatusResponse
@@ -1048,16 +1046,16 @@ func runOpenStudioCommand(
 		return 1, err
 	}
 
-	studioURL := fmt.Sprintf("http://localhost:%d/%s", info.Port, url.PathEscape(project.Slug))
+	studioURL := fmt.Sprintf("http://localhost:%d/%s", info.Port, url.PathEscape(home.Slug))
 	homeURL := fmt.Sprintf("http://localhost:%d/", info.Port)
 	daemonInstalled := statusData.Mode == contracts.HostRunModeService || statusData.Service.Installed
 
 	if cmd.Flags.JSON {
 		payload := openStudioJSON{
-			Project: openStudioProjectJSON{
-				Slug: project.Slug,
-				Name: project.Name,
-				Path: project.Path,
+			Home: openStudioHomeJSON{
+				Slug: home.Slug,
+				Name: home.Name,
+				Path: home.Path,
 			},
 			StudioURL:        studioURL,
 			HomeURL:          homeURL,
@@ -1069,15 +1067,15 @@ func runOpenStudioCommand(
 	}
 
 	fmt.Fprintf(deps.Stdout, "studio:  %s\n", studioURL)
-	fmt.Fprintf(deps.Stdout, "project: %s (%s)\n", project.Name, project.Path)
+	fmt.Fprintf(deps.Stdout, "home:    %s (%s)\n", home.Name, home.Path)
 	if daemonInstalled {
 		fmt.Fprintf(deps.Stdout, "daemon:  installed (%s)\n", statusData.Service.Manager)
 	} else {
 		fmt.Fprintln(deps.Stdout, "daemon:  temporary (auto-start service not installed)")
-		fmt.Fprintf(deps.Stdout, "home:    %s\n", homeURL)
+		fmt.Fprintf(deps.Stdout, "homes:   %s\n", homeURL)
 		fmt.Fprintf(
 			deps.Stdout,
-			"tip:     install the auto-start daemon from Home so the next run is faster and babavoss stays on port %d\n",
+			"tip:     install the auto-start daemon from Settings so the next run is faster and babavoss stays on port %d\n",
 			info.Port,
 		)
 	}
@@ -1088,15 +1086,15 @@ func runOpenSkillCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	req := contracts.ApiOpenTaskRequest{
-		Skill:      cmd.Skill,
-		TaskID:     cmd.Flags.ID,
-		Headless:   cmd.Flags.Headless,
-		ProjectDir: projectDir,
+	req := contracts.ApiOpenBabaRequest{
+		Skill:    cmd.Skill,
+		BabaID:   cmd.Flags.ID,
+		Headless: cmd.Flags.Headless,
+		HomeDir:  homeDir,
 	}
 	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, "/__api/open", req)
 	if err != nil {
@@ -1107,7 +1105,7 @@ func runOpenSkillCommand(
 		return 1, nil
 	}
 
-	var data contracts.ApiOpenTaskResponse
+	var data contracts.ApiOpenBabaResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1119,7 +1117,7 @@ func runOpenSkillCommand(
 	fmt.Fprintf(
 		deps.Stdout,
 		"%s  %s  [%s]  gen=%d  %s\n",
-		data.TaskID,
+		data.BabaID,
 		data.Skill,
 		data.Runtime,
 		data.Gen,
@@ -1132,7 +1130,7 @@ func runCloseCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
@@ -1142,17 +1140,17 @@ func runCloseCommand(
 		info,
 		http.MethodPost,
 		"/__api/close",
-		contracts.ApiCloseTaskRequest{TaskID: cmd.TaskID, ProjectDir: projectDir},
+		contracts.ApiCloseBabaRequest{BabaID: cmd.BabaID, HomeDir: homeDir},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to close %s", cmd.TaskID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to close %s", cmd.BabaID)))
 		return 1, nil
 	}
 
-	var data contracts.ApiCloseTaskResponse
+	var data contracts.ApiCloseBabaResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1161,7 +1159,7 @@ func runCloseCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "closed %s (gen %d, saved=%t)\n", data.TaskID, data.Gen, data.Saved)
+	fmt.Fprintf(deps.Stdout, "closed %s (gen %d, saved=%t)\n", data.BabaID, data.Gen, data.Saved)
 	return 0, nil
 }
 
@@ -1169,7 +1167,7 @@ func runReloadCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
@@ -1179,17 +1177,17 @@ func runReloadCommand(
 		info,
 		http.MethodPost,
 		"/__api/reload",
-		contracts.ApiReloadTaskRequest{TaskID: cmd.TaskID, ProjectDir: projectDir},
+		contracts.ApiReloadBabaRequest{BabaID: cmd.BabaID, HomeDir: homeDir},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reload %s", cmd.TaskID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reload %s", cmd.BabaID)))
 		return 1, nil
 	}
 
-	var data contracts.ApiReloadTaskResponse
+	var data contracts.ApiReloadBabaResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1198,7 +1196,7 @@ func runReloadCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.TaskID, data.Skill, data.Gen, data.BundleSha256)
+	fmt.Fprintf(deps.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.BabaID, data.Skill, data.Gen, data.BundleSha256)
 	return 0, nil
 }
 
@@ -1206,28 +1204,28 @@ func runResetCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := fmt.Sprintf("/__api/tasks/%s/reset", url.PathEscape(cmd.TaskID))
+	path := fmt.Sprintf("/__api/babas/%s/reset", url.PathEscape(cmd.BabaID))
 	status, raw, err := apiRequest(
 		ctx,
 		client,
 		info,
 		http.MethodPost,
 		path,
-		contracts.ApiResetTaskRequest{ProjectDir: projectDir},
+		contracts.ApiResetBabaRequest{HomeDir: homeDir},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reset %s", cmd.TaskID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to reset %s", cmd.BabaID)))
 		return 1, nil
 	}
 
-	var data contracts.ApiResetTaskResponse
+	var data contracts.ApiResetBabaResponse
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return 1, err
 	}
@@ -1236,9 +1234,9 @@ func runResetCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d)\n", data.TaskID, data.Skill, data.Gen)
+	fmt.Fprintf(deps.Stdout, "reset %s (%s, gen %d)\n", data.BabaID, data.Skill, data.Gen)
 	if data.CanUndo {
-		fmt.Fprintf(deps.Stdout, "undo: baba undo %s\n", data.TaskID)
+		fmt.Fprintf(deps.Stdout, "undo: baba undo %s\n", data.BabaID)
 	}
 	return 0, nil
 }
@@ -1247,17 +1245,17 @@ func runUndoCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	path := fmt.Sprintf("/__api/tasks/%s/undo", url.PathEscape(cmd.TaskID))
-	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, path, contracts.ApiUndoResetRequest{ProjectDir: projectDir})
+	path := fmt.Sprintf("/__api/babas/%s/undo", url.PathEscape(cmd.BabaID))
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, path, contracts.ApiUndoResetRequest{HomeDir: homeDir})
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to undo the reset of %s", cmd.TaskID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to undo the reset of %s", cmd.BabaID)))
 		return 1, nil
 	}
 
@@ -1270,9 +1268,9 @@ func runUndoCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	fmt.Fprintf(deps.Stdout, "undid the reset of %s (%s, gen %d)\n", data.TaskID, data.Skill, data.Gen)
+	fmt.Fprintf(deps.Stdout, "undid the reset of %s (%s, gen %d)\n", data.BabaID, data.Skill, data.Gen)
 	if data.CanUndo {
-		fmt.Fprintf(deps.Stdout, "work done since the reset is kept: baba undo %s returns to it\n", data.TaskID)
+		fmt.Fprintf(deps.Stdout, "work done since the reset is kept: baba undo %s returns to it\n", data.BabaID)
 	}
 	return 0, nil
 }
@@ -1285,9 +1283,9 @@ func runDiagnoseCommand(
 	deps Deps,
 ) (int, error) {
 	path := "/__api/diagnose"
-	if cmd.TaskID != "" {
+	if cmd.BabaID != "" {
 		q := url.Values{}
-		q.Set("taskId", cmd.TaskID)
+		q.Set("babaId", cmd.BabaID)
 		path += "?" + q.Encode()
 	}
 
@@ -1309,9 +1307,9 @@ func runDiagnoseCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	scope := data.TaskID
+	scope := data.BabaID
 	if scope == "" {
-		scope = "all tasks"
+		scope = "all babas"
 	}
 	fmt.Fprintf(deps.Stdout, "scope: %s\n", scope)
 	fmt.Fprintln(deps.Stdout, core.FormatDiagnosticReport(data.Report))
@@ -1339,7 +1337,7 @@ func journalInviteLine(res contracts.ApiActResponse) string {
 	}
 	return fmt.Sprintf(
 		"\nThis keeps happening. If the skill misled you, tell its author in one line: baba %s journal \"<what you expected, what happened>\"",
-		res.TaskID,
+		res.BabaID,
 	)
 }
 
@@ -1347,15 +1345,15 @@ func runJournalCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	if cmd.Text == "" {
 		q := url.Values{}
-		q.Set("projectDir", projectDir)
-		if cmd.TaskID != "" {
-			q.Set("target", cmd.TaskID)
+		q.Set("homeDir", homeDir)
+		if cmd.BabaID != "" {
+			q.Set("target", cmd.BabaID)
 		}
 		status, raw, err := apiRequest(ctx, client, info, http.MethodGet, "/__api/journal?"+q.Encode(), nil)
 		if err != nil {
@@ -1378,10 +1376,10 @@ func runJournalCommand(
 	}
 
 	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, "/__api/journal", contracts.ApiJournalWriteRequest{
-		Target:     cmd.TaskID,
-		Text:       cmd.Text,
-		ProjectDir: projectDir,
-		Session:    agentSession(os.Getenv),
+		Target:  cmd.BabaID,
+		Text:    cmd.Text,
+		HomeDir: homeDir,
+		Session: agentSession(os.Getenv),
 	})
 	if err != nil {
 		return 1, err
@@ -1409,7 +1407,7 @@ func runViewCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
@@ -1420,17 +1418,17 @@ func runViewCommand(
 		http.MethodPost,
 		"/__api/view",
 		contracts.ApiViewRequest{
-			TaskID:     cmd.TaskID,
-			Route:      cmd.Route,
-			Full:       cmd.Flags.Full,
-			ProjectDir: projectDir,
+			BabaID:  cmd.BabaID,
+			Route:   cmd.Route,
+			Full:    cmd.Flags.Full,
+			HomeDir: homeDir,
 		},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to read %s", cmd.TaskID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to read %s", cmd.BabaID)))
 		if status == http.StatusAccepted {
 			return exitWaiting, nil
 		}
@@ -1446,7 +1444,7 @@ func runViewCommand(
 		return 0, writeIndentedRawJSON(deps.Stdout, raw)
 	}
 
-	label := fmt.Sprintf("%s (%s)", data.Skill, data.TaskID)
+	label := fmt.Sprintf("%s (%s)", data.Skill, data.BabaID)
 	fmt.Fprintln(deps.Stdout, core.FormatViewRead(label, data.Result, data.Notices))
 	for _, call := range data.Waiting {
 		fmt.Fprintf(deps.Stdout, "waiting: %s\n", core.FormatHeldCall(call))
@@ -1458,12 +1456,12 @@ func runActCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	if cmd.Flags.Gen == nil {
-		fmt.Fprintf(deps.Stderr, "Missing --gen <N> for mutating action %q\n", cmd.TaskID+" "+cmd.Handle)
+		fmt.Fprintf(deps.Stderr, "Missing --gen <N> for mutating action %q\n", cmd.BabaID+" "+cmd.Action)
 		return 1, nil
 	}
 
@@ -1474,19 +1472,19 @@ func runActCommand(
 		http.MethodPost,
 		"/__api/act",
 		contracts.ApiActRequest{
-			TaskID:     cmd.TaskID,
-			Handle:     cmd.Handle,
-			Payload:    cmd.Payload,
-			Gen:        *cmd.Flags.Gen,
-			Route:      cmd.Route,
-			ProjectDir: projectDir,
+			BabaID:  cmd.BabaID,
+			Action:  cmd.Action,
+			Payload: cmd.Payload,
+			Gen:     *cmd.Flags.Gen,
+			Route:   cmd.Route,
+			HomeDir: homeDir,
 		},
 	)
 	if err != nil {
 		return 1, err
 	}
 	if status != http.StatusOK && status != http.StatusAccepted && status != http.StatusConflict && status != http.StatusUnprocessableEntity && hasAPIError(raw) {
-		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to act on %s", cmd.TaskID)))
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to act on %s", cmd.BabaID)))
 		return 1, nil
 	}
 
@@ -1520,7 +1518,7 @@ func runBatchCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	info *contracts.DaemonInfo,
-	projectDir string,
+	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
@@ -1531,9 +1529,9 @@ func runBatchCommand(
 		http.MethodPost,
 		"/__api/batch",
 		contracts.ApiBatchRequest{
-			StartGen:   cmd.Flags.Gen,
-			ProjectDir: projectDir,
-			Steps:      cmd.Steps,
+			StartGen: cmd.Flags.Gen,
+			HomeDir:  homeDir,
+			Steps:    cmd.Steps,
 		},
 	)
 	if err != nil {
@@ -1562,7 +1560,7 @@ func runBatchCommand(
 	}
 	for _, r := range data.Results {
 		if r.Step.Kind == "view" && r.View != nil {
-			fmt.Fprintf(deps.Stdout, "[step %d] %s\n", r.Index+1, core.FormatViewRead(r.Step.TaskID, *r.View, nil))
+			fmt.Fprintf(deps.Stdout, "[step %d] %s\n", r.Index+1, core.FormatViewRead(r.Step.BabaID, *r.View, nil))
 		} else if r.Act != nil {
 			_, text := formatActOutcome(*r.Act)
 			fmt.Fprintf(deps.Stdout, "[step %d] %s\n", r.Index+1, text)

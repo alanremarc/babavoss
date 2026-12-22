@@ -1,4 +1,4 @@
-// Host calls that wait for the person: the in-memory held list, the control gate, and task operations that outlive their request.
+// Host calls that wait for the person: the in-memory held list, the control gate, and baba operations that outlive their request.
 package daemon
 
 import (
@@ -74,15 +74,15 @@ func (d *Daemon) emitHeldCalls() {
 	d.emitStudioEvent(contracts.StudioEventCallsChanged, nil)
 }
 
-// heldCallsIn splits the waiting calls into those of one workspace and a count of the rest. An empty dir means all of them.
-func (d *Daemon) heldCallsIn(ctx context.Context, projectDir string) contracts.ApiHeldCallsResponse {
+// heldCallsIn splits the waiting calls into those of one home and a count of the rest. An empty dir means all of them.
+func (d *Daemon) heldCallsIn(ctx context.Context, homeDir string) contracts.ApiHeldCallsResponse {
 	all := d.held.list()
-	if projectDir == "" {
+	if homeDir == "" {
 		return contracts.ApiHeldCallsResponse{Calls: all}
 	}
 	own := make([]contracts.HeldCall, 0, len(all))
 	for _, call := range all {
-		if d.taskProjectDir(ctx, call.TaskID) == projectDir {
+		if d.babaHomeDir(ctx, call.BabaID) == homeDir {
 			own = append(own, call)
 		}
 	}
@@ -90,18 +90,18 @@ func (d *Daemon) heldCallsIn(ctx context.Context, projectDir string) contracts.A
 }
 
 func callRefused(code contracts.ErrorCode, format string, args ...any) error {
-	return capabilities.NewCapabilityDeniedError(contracts.SurfaceErrorShape{Code: code, Message: fmt.Sprintf(format, args...)})
+	return capabilities.NewCapabilityDeniedError(contracts.HostErrorShape{Code: code, Message: fmt.Sprintf(format, args...)})
 }
 
 // gateCall applies the person's control to a host call, holding it until they answer when the control is ask.
 func (d *Daemon) gateCall(ctx context.Context, call contracts.HostCall) (time.Duration, error) {
-	settings, err := d.GetSettings(ctx, call.ProjectDir)
+	settings, err := d.GetSettings(ctx, call.HomeDir)
 	if err != nil {
 		return 0, fmt.Errorf("read host call controls: %w", err)
 	}
 
 	// The log never guesses a cause. The control may: with no known cause, an agent's operation in flight is the likely one.
-	op := d.getSlot(call.TaskID).opFor(call.Cause.ID)
+	op := d.getSlot(call.BabaID).opFor(call.Cause.ID)
 	byAgent := call.Cause.Actor == contracts.AuditActorAgent || (op != nil && op.actor == contracts.AuditActorAgent)
 	name := call.Label
 	if name == "" {
@@ -120,7 +120,7 @@ func (d *Daemon) gateCall(ctx context.Context, call contracts.HostCall) (time.Du
 		ID:        d.nextRPCID("call"),
 		HostCall:  call,
 		HeldAt:    nowISO(),
-		StudioURL: d.studioURL(ctx, d.taskProjectDir(ctx, call.TaskID), "/audit"),
+		StudioURL: d.studioURL(ctx, d.babaHomeDir(ctx, call.BabaID), "/audit"),
 	}
 	start := time.Now()
 	answer := d.held.add(held)
@@ -143,15 +143,15 @@ func (d *Daemon) gateCall(ctx context.Context, call contracts.HostCall) (time.Du
 	case answered && !approved:
 		return waited, callRefused(contracts.E_DECLINED, "the person declined %q", name)
 	case !answered || ctx.Err() != nil || d.isStopped():
-		return waited, callRefused(contracts.E_INTERNAL, "dropped: the task closed before %q could run", name)
+		return waited, callRefused(contracts.E_INTERNAL, "dropped: the baba closed before %q could run", name)
 	default:
 		return waited, nil
 	}
 }
 
-// taskOp is one view or act working on a task. It holds the slot, except while one of its host calls waits for the person.
-type taskOp struct {
-	slot   *taskRuntimeSlot
+// babaOp is one view or act working on a baba. It holds the slot, except while one of its host calls waits for the person.
+type babaOp struct {
+	slot   *babaRuntimeSlot
 	actor  contracts.AuditActor
 	onHold func(contracts.HeldCall)
 
@@ -165,34 +165,34 @@ type taskOp struct {
 	slotFree bool
 }
 
-func (s *taskRuntimeSlot) beginOp(ctx context.Context, actor contracts.AuditActor, onHold func(contracts.HeldCall)) (*taskOp, error) {
+func (s *babaRuntimeSlot) beginOp(ctx context.Context, actor contracts.AuditActor, onHold func(contracts.HeldCall)) (*babaOp, error) {
 	if err := s.acquire(ctx); err != nil {
 		return nil, err
 	}
-	op := &taskOp{slot: s, actor: actor, onHold: onHold}
+	op := &babaOp{slot: s, actor: actor, onHold: onHold}
 	s.mu.Lock()
 	s.ops = append(s.ops, op)
 	s.mu.Unlock()
 	return op, nil
 }
 
-func (op *taskOp) end() {
+func (op *babaOp) end() {
 	s := op.slot
 	s.mu.Lock()
-	s.ops = slices.DeleteFunc(s.ops, func(other *taskOp) bool { return other == op })
+	s.ops = slices.DeleteFunc(s.ops, func(other *babaOp) bool { return other == op })
 	s.mu.Unlock()
 	s.release()
 }
 
 // opFor finds the operation waiting on a host call. A call without a known cause may belong to any of them; an agent's comes first.
-func (s *taskRuntimeSlot) opFor(causeID string) *taskOp {
+func (s *babaRuntimeSlot) opFor(causeID string) *babaOp {
 	if s == nil {
 		return nil
 	}
 	s.mu.Lock()
 	ops := slices.Clone(s.ops)
 	s.mu.Unlock()
-	var found *taskOp
+	var found *babaOp
 	for _, op := range ops {
 		op.mu.Lock()
 		request := op.request
@@ -207,7 +207,7 @@ func (s *taskRuntimeSlot) opFor(causeID string) *taskOp {
 	return found
 }
 
-func (op *taskOp) begin(request string) {
+func (op *babaOp) begin(request string) {
 	op.mu.Lock()
 	op.request = request
 	op.since = time.Now()
@@ -215,7 +215,7 @@ func (op *taskOp) begin(request string) {
 }
 
 // settle ends the VM request and takes the slot back if a held call had freed it.
-func (op *taskOp) settle() {
+func (op *babaOp) settle() {
 	op.mu.Lock()
 	op.request = ""
 	retake := op.slotFree
@@ -226,8 +226,8 @@ func (op *taskOp) settle() {
 	}
 }
 
-// hold frees the slot so the task stays usable, stops the request's clock, and tells the caller what it waits on.
-func (op *taskOp) hold(causeID string, call contracts.HeldCall) {
+// hold frees the slot so the baba stays usable, stops the request's clock, and tells the caller what it waits on.
+func (op *babaOp) hold(causeID string, call contracts.HeldCall) {
 	if op == nil {
 		return
 	}
@@ -250,7 +250,7 @@ func (op *taskOp) hold(causeID string, call contracts.HeldCall) {
 	}
 }
 
-func (op *taskOp) resume() {
+func (op *babaOp) resume() {
 	if op == nil {
 		return
 	}
@@ -267,7 +267,7 @@ func (op *taskOp) resume() {
 }
 
 // remaining says how much of timeout the VM request has left, not counting time spent waiting for the person.
-func (op *taskOp) remaining(timeout time.Duration) time.Duration {
+func (op *babaOp) remaining(timeout time.Duration) time.Duration {
 	if op == nil {
 		return 0
 	}
@@ -279,14 +279,14 @@ func (op *taskOp) remaining(timeout time.Duration) time.Duration {
 	return timeout - time.Since(op.since)
 }
 
-func (op *taskOp) held() bool {
+func (op *babaOp) held() bool {
 	op.mu.Lock()
 	defer op.mu.Unlock()
 	return op.wasHeld
 }
 
 // latencyMs is the time since start without the time spent waiting for the person.
-func (op *taskOp) latencyMs(start time.Time) float64 {
+func (op *babaOp) latencyMs(start time.Time) float64 {
 	op.mu.Lock()
 	defer op.mu.Unlock()
 	return float64((time.Since(start) - op.waited).Milliseconds())
@@ -336,16 +336,16 @@ func untilHeld[T any](
 	}
 }
 
-// waitUntilAnswered blocks while the task has held calls, so opening a tab on a headless task does not drop them.
-func (d *Daemon) waitUntilAnswered(ctx context.Context, slot *taskRuntimeSlot) {
+// waitUntilAnswered blocks while the baba has held calls, so opening a tab on a headless baba does not drop them.
+func (d *Daemon) waitUntilAnswered(ctx context.Context, slot *babaRuntimeSlot) {
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		waiting := d.heldFor(slot.taskID)
+		waiting := d.heldFor(slot.babaID)
 		slot.mu.Lock()
 		ops := slices.Clone(slot.ops)
 		slot.mu.Unlock()
-		if len(waiting) == 0 && !slices.ContainsFunc(ops, (*taskOp).held) {
+		if len(waiting) == 0 && !slices.ContainsFunc(ops, (*babaOp).held) {
 			return
 		}
 		select {
@@ -358,19 +358,19 @@ func (d *Daemon) waitUntilAnswered(ctx context.Context, slot *taskRuntimeSlot) {
 	}
 }
 
-func (d *Daemon) heldFor(taskID string) []contracts.HeldCall {
-	return d.held.listWhere(func(call contracts.HeldCall) bool { return call.TaskID == taskID })
+func (d *Daemon) heldFor(babaID string) []contracts.HeldCall {
+	return d.held.listWhere(func(call contracts.HeldCall) bool { return call.BabaID == babaID })
 }
 
 // errorShape keeps the typed code of an error on its way to an API response.
-func errorShape(err error) contracts.SurfaceErrorShape {
+func errorShape(err error) contracts.HostErrorShape {
 	var remote *rpcRemoteError
 	if errors.As(err, &remote) {
 		return remote.shape
 	}
-	var shape contracts.SurfaceErrorShape
+	var shape contracts.HostErrorShape
 	if errors.As(err, &shape) {
 		return shape
 	}
-	return contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
+	return contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
 }

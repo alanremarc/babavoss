@@ -88,15 +88,15 @@ func NewDaemonHostCapabilities(audit contracts.AuditLog, gate contracts.CallGate
 	}
 }
 
-// CloseWatches closes all active host.fs.watch handles owned by taskID and waits for their goroutines to exit.
-func (d *DaemonHostCapabilities) CloseWatches(_ context.Context, taskID string) error {
+// CloseWatches closes all active host.fs.watch actions owned by babaID and waits for their goroutines to exit.
+func (d *DaemonHostCapabilities) CloseWatches(_ context.Context, babaID string) error {
 	d.mu.Lock()
-	handles := d.watches[taskID]
-	delete(d.watches, taskID)
+	actions := d.watches[babaID]
+	delete(d.watches, babaID)
 	d.mu.Unlock()
 
 	var errs []error
-	for _, h := range handles {
+	for _, h := range actions {
 		if err := h.watcher.Close(); err != nil {
 			errs = append(errs, err)
 		}
@@ -105,13 +105,13 @@ func (d *DaemonHostCapabilities) CloseWatches(_ context.Context, taskID string) 
 	return errors.Join(errs...)
 }
 
-// Close closes all active filesystem watches across all tasks.
+// Close closes all active filesystem watches across all babas.
 func (d *DaemonHostCapabilities) Close() error {
 	d.mu.Lock()
 	all := make([]*activeWatch, 0)
-	for taskID, handles := range d.watches {
-		all = append(all, handles...)
-		delete(d.watches, taskID)
+	for babaID, actions := range d.watches {
+		all = append(all, actions...)
+		delete(d.watches, babaID)
 	}
 	d.mu.Unlock()
 
@@ -133,14 +133,14 @@ type preparedCall struct {
 }
 
 func invalidParams(method contracts.CapabilityName, err error) error {
-	return NewCapabilityDeniedError(contracts.SurfaceErrorShape{
+	return NewCapabilityDeniedError(contracts.HostErrorShape{
 		Code:    contracts.E_INVALID_REQUEST,
 		Message: fmt.Sprintf("invalid %s params: %v", method, err),
 	})
 }
 
 func outsideScope(message string) error {
-	return NewCapabilityDeniedError(contracts.SurfaceErrorShape{
+	return NewCapabilityDeniedError(contracts.HostErrorShape{
 		Code:    contracts.E_CAPABILITY_DENIED,
 		Message: message,
 	})
@@ -151,14 +151,14 @@ func (d *DaemonHostCapabilities) prepare(
 	method contracts.CapabilityName,
 	params any,
 	label contracts.CallLabel,
-	workspace string,
+	home string,
 	syscallCtx contracts.HostSyscallContext,
 ) (preparedCall, error) {
 	call := preparedCall{eval: contracts.CapabilityEvalRequest{
-		Skill:         syscallCtx.Skill.Name,
-		Capability:    method,
-		WorkspaceRoot: filepath.ToSlash(workspace),
-		Declared:      syscallCtx.Skill.Manifest.Capabilities,
+		Skill:      syscallCtx.Skill.Name,
+		Capability: method,
+		HomeRoot:   filepath.ToSlash(home),
+		Declared:   syscallCtx.Skill.Manifest.Capabilities,
 	}}
 
 	resolveTarget := func(target string) (string, error) {
@@ -166,7 +166,7 @@ func (d *DaemonHostCapabilities) prepare(
 		if target == "" {
 			return "", nil
 		}
-		resolved, canonical, err := resolveCanonicalPath(target, workspace)
+		resolved, canonical, err := resolveCanonicalPath(target, home)
 		if err != nil {
 			return "", outsideScope(fmt.Sprintf("failed to canonicalize path %q: %v", target, err))
 		}
@@ -209,9 +209,9 @@ func (d *DaemonHostCapabilities) prepare(
 			return call, invalidParams(method, err)
 		}
 		call.target = core.ExecTarget(p.Command, p.Args, label)
-		canonicalCwd := workspace
+		canonicalCwd := home
 		if p.Cwd != "" {
-			_, canonicalCwd, err = resolveCanonicalPath(p.Cwd, workspace)
+			_, canonicalCwd, err = resolveCanonicalPath(p.Cwd, home)
 			if err != nil {
 				return call, outsideScope(fmt.Sprintf("failed to canonicalize cwd %q: %v", p.Cwd, err))
 			}
@@ -243,7 +243,7 @@ func (d *DaemonHostCapabilities) Execute(
 	syscallCtx contracts.HostSyscallContext,
 ) (any, error) {
 	start := time.Now()
-	workspace := canonicalizeWorkspace(syscallCtx.WorkspaceRoot)
+	home := canonicalizeHome(syscallCtx.HomeRoot)
 	rawLabel, _ := decodeStruct[contracts.CallLabel](params)
 	label := core.NormalizeCallLabel(rawLabel)
 	cause := syscallCtx.Cause
@@ -252,17 +252,17 @@ func (d *DaemonHostCapabilities) Execute(
 	}
 
 	var waited time.Duration
-	call, err := d.prepare(method, params, label, workspace, syscallCtx)
+	call, err := d.prepare(method, params, label, home, syscallCtx)
 	if err == nil {
 		if decision := core.EvaluateCapability(call.eval); !decision.Allowed {
-			err = NewCapabilityDeniedError(contracts.SurfaceErrorShape{Code: decision.Code, Message: decision.Reason})
+			err = NewCapabilityDeniedError(contracts.HostErrorShape{Code: decision.Code, Message: decision.Reason})
 		}
 	}
 	if err == nil && d.gate != nil {
 		waited, err = d.gate(ctx, contracts.HostCall{
-			TaskID:     syscallCtx.TaskID,
+			BabaID:     syscallCtx.BabaID,
 			Skill:      syscallCtx.Skill.Name,
-			ProjectDir: workspace,
+			HomeDir:    home,
 			Capability: method,
 			Label:      label.Label,
 			Kind:       label.Kind,
@@ -277,17 +277,17 @@ func (d *DaemonHostCapabilities) Execute(
 
 	event := contracts.AuditEvent{
 		TS:         time.Now().UTC().Format(isoMillisFormat),
-		TaskID:     syscallCtx.TaskID,
+		BabaID:     syscallCtx.BabaID,
 		Skill:      syscallCtx.Skill.Name,
 		Actor:      cause.Actor,
-		ProjectDir: workspace,
+		HomeDir:    home,
 		Scope:      auditScope(syscallCtx.Skill.Source),
 		Kind:       contracts.AuditKindSyscall,
 		Capability: method,
 		Label:      label.Label,
 		CallKind:   label.Kind,
 		Target:     call.target,
-		Handle:     cause.Handle,
+		Action:     cause.Action,
 		Route:      cause.Route,
 		WaitMs:     roundMs(waited),
 		LatencyMs:  roundMs(time.Since(start) - waited),
@@ -301,7 +301,7 @@ func (d *DaemonHostCapabilities) Execute(
 	if err != nil {
 		shape, ok := ExtractErrorShape(err)
 		if !ok {
-			shape = contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
+			shape = contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
 		}
 		return nil, NewCapabilityDeniedError(shape)
 	}
@@ -450,21 +450,21 @@ func (d *DaemonHostCapabilities) execFsWatch(
 	}
 
 	watchID := fmt.Sprintf("w-%d", d.watchSeq.Add(1))
-	handle := &activeWatch{
+	action := &activeWatch{
 		watchID: watchID,
 		watcher: watcher,
 		done:    make(chan struct{}),
 	}
 
 	d.mu.Lock()
-	d.watches[syscallCtx.TaskID] = append(d.watches[syscallCtx.TaskID], handle)
+	d.watches[syscallCtx.BabaID] = append(d.watches[syscallCtx.BabaID], action)
 	d.mu.Unlock()
 
 	emit := syscallCtx.EmitWatchEvent
 	baseParamPath := params.Path
 
 	go func() {
-		defer close(handle.done)
+		defer close(action.done)
 		for {
 			select {
 			case ev, ok := <-watcher.Events:
@@ -591,10 +591,10 @@ func (d *DaemonHostCapabilities) execNet(ctx context.Context, params netWirePara
 	}, nil
 }
 
-func canonicalizeWorkspace(workspaceRoot string) string {
-	abs, err := filepath.Abs(workspaceRoot)
+func canonicalizeHome(homeRoot string) string {
+	abs, err := filepath.Abs(homeRoot)
 	if err != nil {
-		abs = filepath.Clean(workspaceRoot)
+		abs = filepath.Clean(homeRoot)
 	}
 	if canonical, err := filepath.EvalSymlinks(abs); err == nil {
 		return canonical
@@ -602,14 +602,14 @@ func canonicalizeWorkspace(workspaceRoot string) string {
 	return abs
 }
 
-// resolveCanonicalPath resolves targetPath relative to workspaceRoot and canonicalizes all symlinks,
+// resolveCanonicalPath resolves targetPath relative to homeRoot and canonicalizes all symlinks,
 // including dangling symlinks and nearest existing ancestor directories for not-yet-created targets.
-func resolveCanonicalPath(targetPath, workspaceRoot string) (string, string, error) {
+func resolveCanonicalPath(targetPath, homeRoot string) (string, string, error) {
 	var resolved string
 	if filepath.IsAbs(targetPath) {
 		resolved = filepath.Clean(targetPath)
 	} else {
-		resolved = filepath.Clean(filepath.Join(workspaceRoot, targetPath))
+		resolved = filepath.Clean(filepath.Join(homeRoot, targetPath))
 	}
 
 	canonical, err := evalSymlinksWithDangling(resolved, 0)
@@ -717,7 +717,7 @@ func auditScope(source contracts.SkillSourceKind) string {
 	if source == contracts.SkillSourceGlobal {
 		return "user"
 	}
-	return "project"
+	return "home"
 }
 
 func roundMs(d time.Duration) float64 {

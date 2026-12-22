@@ -1,4 +1,4 @@
-// Unit tests for the promptware filesystem scanner (project/home scopes, precedence, symlinks, and JSON parity).
+// Unit tests for the promptware filesystem scanner (home/home scopes, precedence, symlinks, and JSON parity).
 package salience
 
 import (
@@ -29,89 +29,89 @@ func writeSkillFixture(t *testing.T, dir, skillMD string, refs map[string]string
 		}
 	}
 	if withBaba {
-		if err := os.WriteFile(filepath.Join(dir, "surface.json"), []byte(`{"schemaVersion":1,"name":"test"}`), 0o644); err != nil {
-			t.Fatalf("write surface.json: %v", err)
+		if err := os.WriteFile(filepath.Join(dir, "blueprint.json"), []byte(`{"schemaVersion":1,"name":"test"}`), 0o644); err != nil {
+			t.Fatalf("write blueprint.json: %v", err)
 		}
 	}
 }
 
-func TestPromptwareWorkspacePrecedenceAndScopes(t *testing.T) {
+func TestPromptwareHomePrecedenceAndScopes(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
 
-	projectDir := filepath.Join(t.TempDir(), "my-repo")
-	extraHomeDir := filepath.Join(t.TempDir(), "extra-home-skills")
+	homeDir := filepath.Join(t.TempDir(), "my-repo")
+	extraUserHomeDir := filepath.Join(t.TempDir(), "extra-home-skills")
 
-	// 1. Project .agents/skills/shared wins over .claude/skills/shared and skills/shared and home.
+	// 1. Home .agents/skills/shared wins over .claude/skills/shared and skills/shared and userHome.
 	writeSkillFixture(t,
-		filepath.Join(projectDir, ".agents", "skills", "shared"),
+		filepath.Join(homeDir, ".agents", "skills", "shared"),
 		"---\nname: shared\n---\n# Shared From Agents\n\n> Agents root stance.\n",
 		map[string]string{"ui.md": "# UI\n\n> UI stance.\n"},
 		true,
 	)
 	writeSkillFixture(t,
-		filepath.Join(projectDir, ".claude", "skills", "shared"),
+		filepath.Join(homeDir, ".claude", "skills", "shared"),
 		"---\nname: shared\n---\n# Shared From Claude\n\n> Claude root stance.\n",
 		nil,
 		false,
 	)
 	writeSkillFixture(t,
-		filepath.Join(projectDir, "skills", "shared"),
+		filepath.Join(homeDir, "skills", "shared"),
 		"---\nname: shared\n---\n# Shared From Skills\n",
 		nil,
 		false,
 	)
 
-	// 2. Project .claude/skills/claude-only and skills/proj-only.
+	// 2. Home .claude/skills/claude-only and skills/proj-only.
 	writeSkillFixture(t,
-		filepath.Join(projectDir, ".claude", "skills", "claude-only"),
+		filepath.Join(homeDir, ".claude", "skills", "claude-only"),
 		"# Claude Only\n\n> Standing claude stance.\n",
 		nil,
 		false,
 	)
 	writeSkillFixture(t,
-		filepath.Join(projectDir, "skills", "proj-only"),
-		"---\nname: Custom Slug\n---\n# Project Skill\n\n> Project stance.\n",
+		filepath.Join(homeDir, "skills", "proj-only"),
+		"---\nname: Custom Slug\n---\n# Home Skill\n\n> Home stance.\n",
 		nil,
 		true,
 	)
 
-	// 3. Home skills: extraHomeDir, ~/.agents/skills, ~/.claude/skills.
+	// 3. UserHome skills: extraUserHomeDir, ~/.agents/skills, ~/.claude/skills.
 	writeSkillFixture(t,
-		filepath.Join(extraHomeDir, "home-dup"),
-		"# Extra Home Wins\n\n> Extra home stance.\n",
+		filepath.Join(extraUserHomeDir, "home-dup"),
+		"# Extra UserHome Wins\n\n> Extra userHome stance.\n",
 		nil,
 		false,
 	)
 	writeSkillFixture(t,
 		filepath.Join(tmpHome, ".agents", "skills", "home-dup"),
-		"# Agents Home Loses\n",
+		"# Agents UserHome Loses\n",
 		nil,
 		false,
 	)
 	writeSkillFixture(t,
 		filepath.Join(tmpHome, ".agents", "skills", "home-agents"),
-		"# Home Agents\n\n> Home agents stance.\n",
+		"# UserHome Agents\n\n> UserHome agents stance.\n",
 		nil,
 		false,
 	)
 	writeSkillFixture(t,
 		filepath.Join(tmpHome, ".claude", "skills", "home-claude"),
-		"# Home Claude\n\n> Home claude stance.\n",
+		"# UserHome Claude\n\n> UserHome claude stance.\n",
 		nil,
 		false,
 	)
 
-	// ScopeAll includes project skills sorted before home skills.
-	wsAll := ListPromptwareWorkspace(projectDir, extraHomeDir, ScopeAll)
-	if wsAll.Title != "Skills" || wsAll.Project != "my-repo" {
-		t.Fatalf("unexpected ScopeAll header: title=%q project=%q", wsAll.Title, wsAll.Project)
+	// ScopeAll includes home skills sorted before userHome skills.
+	wsAll := ListPromptwareHome(homeDir, extraUserHomeDir, ScopeAll)
+	if wsAll.Title != "Skills" || wsAll.Home != "my-repo" {
+		t.Fatalf("unexpected ScopeAll header: title=%q home=%q", wsAll.Title, wsAll.Home)
 	}
 	if len(wsAll.Skills) != 6 {
 		t.Fatalf("expected 6 unique skills in ScopeAll, got %d: %+v", len(wsAll.Skills), wsAll.Skills)
 	}
 
-	// Verify ordering: project skills first (claude-only, custom-slug, shared), then home (home-agents, home-claude, home-dup).
+	// Verify ordering: home skills first (claude-only, custom-slug, shared), then userHome (home-agents, home-claude, home-dup).
 	wantSlugs := []string{"claude-only", "custom-slug", "shared", "home-agents", "home-claude", "home-dup"}
 	for i, want := range wantSlugs {
 		if wsAll.Skills[i].Slug != want {
@@ -120,7 +120,7 @@ func TestPromptwareWorkspacePrecedenceAndScopes(t *testing.T) {
 	}
 
 	// Verify precedence winner for "shared".
-	sharedDetail := GetPromptwareSkillDetail(projectDir, "shared", extraHomeDir, ScopeAll)
+	sharedDetail := GetPromptwareSkillDetail(homeDir, "shared", extraUserHomeDir, ScopeAll)
 	if sharedDetail == nil {
 		t.Fatalf("expected shared detail")
 	}
@@ -131,34 +131,34 @@ func TestPromptwareWorkspacePrecedenceAndScopes(t *testing.T) {
 		t.Fatalf("unexpected shared files: %+v", sharedDetail.Files)
 	}
 
-	// Verify extraHomeDir precedence winner for "home-dup".
-	homeDupDetail := GetPromptwareSkillDetail(projectDir, "home-dup", extraHomeDir, ScopeHome)
-	if homeDupDetail == nil || homeDupDetail.Title != "Extra Home Wins" {
-		t.Fatalf("expected Extra Home Wins for home-dup, got %+v", homeDupDetail)
+	// Verify extraUserHomeDir precedence winner for "home-dup".
+	homeDupDetail := GetPromptwareSkillDetail(homeDir, "home-dup", extraUserHomeDir, ScopeUser)
+	if homeDupDetail == nil || homeDupDetail.Title != "Extra UserHome Wins" {
+		t.Fatalf("expected Extra UserHome Wins for home-dup, got %+v", homeDupDetail)
 	}
 
-	// Verify ScopeProject excludes home skills.
-	wsProj := ListPromptwareWorkspace(projectDir, extraHomeDir, ScopeProject)
+	// Verify ScopeHome excludes userHome skills.
+	wsProj := ListPromptwareHome(homeDir, extraUserHomeDir, ScopeHome)
 	if len(wsProj.Skills) != 3 {
-		t.Fatalf("expected 3 project skills, got %d", len(wsProj.Skills))
+		t.Fatalf("expected 3 home skills, got %d", len(wsProj.Skills))
 	}
 	for _, s := range wsProj.Skills {
-		if s.Home {
-			t.Fatalf("ScopeProject returned home skill: %+v", s)
+		if s.UserHome {
+			t.Fatalf("ScopeHome returned userHome skill: %+v", s)
 		}
 	}
 
-	// Verify ScopeHome excludes project skills and formats home paths with ~.
-	wsHome := ListPromptwareWorkspace(projectDir, extraHomeDir, ScopeHome)
-	if wsHome.Title != "User skills" || wsHome.Project != "~" {
-		t.Fatalf("unexpected ScopeHome header: title=%q project=%q", wsHome.Title, wsHome.Project)
+	// Verify ScopeUser excludes home skills and formats the user's own paths with ~.
+	wsHome := ListPromptwareHome(homeDir, extraUserHomeDir, ScopeUser)
+	if wsHome.Title != "User skills" || wsHome.Home != "~" {
+		t.Fatalf("unexpected ScopeUser header: title=%q home=%q", wsHome.Title, wsHome.Home)
 	}
 	if len(wsHome.Skills) != 3 {
-		t.Fatalf("expected 3 home skills, got %d", len(wsHome.Skills))
+		t.Fatalf("expected 3 userHome skills, got %d", len(wsHome.Skills))
 	}
 	for _, s := range wsHome.Skills {
-		if !s.Home {
-			t.Fatalf("ScopeHome returned non-home skill: %+v", s)
+		if !s.UserHome {
+			t.Fatalf("ScopeUser returned non-user skill: %+v", s)
 		}
 		if s.Slug == "home-agents" && !strings.HasPrefix(s.Path, "~/.agents/skills/") {
 			t.Fatalf("expected ~ prefix on home-agents path, got %q", s.Path)
@@ -166,7 +166,7 @@ func TestPromptwareWorkspacePrecedenceAndScopes(t *testing.T) {
 	}
 
 	// Missing slug returns nil.
-	if missing := GetPromptwareSkillDetail(projectDir, "does-not-exist", extraHomeDir, ScopeAll); missing != nil {
+	if missing := GetPromptwareSkillDetail(homeDir, "does-not-exist", extraUserHomeDir, ScopeAll); missing != nil {
 		t.Fatalf("expected nil for missing skill, got %+v", missing)
 	}
 }
@@ -208,9 +208,9 @@ func TestReferenceDocsSecurityAndSymlinks(t *testing.T) {
 		t.Fatalf("unexpected doc order: %+v", docs)
 	}
 
-	// Symlinked skill directory under project/.agents/skills/linked -> skillDir works.
-	projectDir := filepath.Join(tmp, "proj")
-	agentsSkills := filepath.Join(projectDir, ".agents", "skills")
+	// Symlinked skill directory under home/.agents/skills/linked -> skillDir works.
+	homeDir := filepath.Join(tmp, "proj")
+	agentsSkills := filepath.Join(homeDir, ".agents", "skills")
 	if err := os.MkdirAll(agentsSkills, 0o755); err != nil {
 		t.Fatalf("mkdir agentsSkills: %v", err)
 	}
@@ -218,17 +218,17 @@ func TestReferenceDocsSecurityAndSymlinks(t *testing.T) {
 		t.Fatalf("symlink skill dir: %v", err)
 	}
 
-	scanned := ScanPromptwareSkills(projectDir, "", ScopeProject)
+	scanned := ScanPromptwareSkills(homeDir, "", ScopeHome)
 	if _, ok := scanned["linked"]; !ok {
 		t.Fatalf("expected symlinked skill 'linked' to be discovered, got %v", scanned)
 	}
 }
 
-func TestEmptyWorkspaceJSONParity(t *testing.T) {
+func TestEmptyHomeJSONParity(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	emptyProject := t.TempDir()
+	emptyHome := t.TempDir()
 
-	ws := ListPromptwareWorkspace(emptyProject, "", ScopeAll)
+	ws := ListPromptwareHome(emptyHome, "", ScopeAll)
 	data, err := json.Marshal(ws)
 	if err != nil {
 		t.Fatalf("marshal empty SkillsView: %v", err)
@@ -246,22 +246,22 @@ func TestEmptyWorkspaceJSONParity(t *testing.T) {
 func TestBabavossDetailGlobalFallback(t *testing.T) {
 	tmpHome := t.TempDir()
 	t.Setenv("HOME", tmpHome)
-	emptyProject := t.TempDir()
-	extraHomeDir := filepath.Join(t.TempDir(), "global-skills")
+	emptyHome := t.TempDir()
+	extraUserHomeDir := filepath.Join(t.TempDir(), "global-skills")
 
 	writeSkillFixture(t,
-		filepath.Join(extraHomeDir, "babavoss"),
+		filepath.Join(extraUserHomeDir, "babavoss"),
 		"---\nname: babavoss\n---\n# Baba VOSS\n\n> Shell skill stance.\n",
 		nil,
 		false,
 	)
 
-	got := GetPromptwareSkillDetail(emptyProject, "babavoss", extraHomeDir, ScopeProject)
+	got := GetPromptwareSkillDetail(emptyHome, "babavoss", extraUserHomeDir, ScopeHome)
 	if got == nil || got.Slug != "babavoss" {
 		t.Fatalf("expected global babavoss fallback, got %+v", got)
 	}
 
-	if missing := GetPromptwareSkillDetail(emptyProject, "nonexistent", extraHomeDir, ScopeProject); missing != nil {
+	if missing := GetPromptwareSkillDetail(emptyHome, "nonexistent", extraUserHomeDir, ScopeHome); missing != nil {
 		t.Fatalf("expected nil for missing non-babavoss skill, got %+v", missing)
 	}
 }

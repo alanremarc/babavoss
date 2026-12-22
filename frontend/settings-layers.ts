@@ -27,7 +27,7 @@ export const SETTING_GROUPS: Readonly<Record<SettingGroupId, SettingGroupDef>> =
   motion: { id: "motion", label: "Motion", keys: ["motion"] },
 }
 
-export const LAYER_ORDER: readonly ConfigLayer[] = ["user", "project", "local"]
+export const LAYER_ORDER: readonly ConfigLayer[] = ["user", "home", "local"]
 
 export function layerLabel(origin: SettingsLayerOrigin): string {
   switch (origin) {
@@ -35,8 +35,8 @@ export function layerLabel(origin: SettingsLayerOrigin): string {
       return "Default"
     case "user":
       return "User"
-    case "project":
-      return "Workspace"
+    case "home":
+      return "Home"
     case "local":
       return "Local"
   }
@@ -48,8 +48,8 @@ export function layerShortTag(origin: SettingsLayerOrigin): string {
       return "Default"
     case "user":
       return "User"
-    case "project":
-      return "Workspace (git)"
+    case "home":
+      return "Home (git)"
     case "local":
       return "Local"
   }
@@ -62,8 +62,8 @@ export function layerPatchOf(snapshot: LayeredSettingsSnapshot | null, layer: Co
   if (layer === "user") {
     return snapshot.layers.user
   }
-  if (layer === "project") {
-    return snapshot.layers.project
+  if (layer === "home") {
+    return snapshot.layers.home
   }
 
   return snapshot.layers.local
@@ -100,7 +100,7 @@ function applyPatch(base: StudioSettings, patch: StudioSettingsPatch | undefined
   return next as unknown as StudioSettings
 }
 
-/** Resolve effective settings up to (and including) the given layer: Default -> User -> Project -> Local. */
+/** Resolve effective settings up to (and including) the given layer: Default -> User -> Home -> Local. */
 export function resolveSettingsAtLayer(
   snapshot: LayeredSettingsSnapshot | null,
   layer: ConfigLayer,
@@ -113,8 +113,8 @@ export function resolveSettingsAtLayer(
   if (layer === "user") {
     return cur
   }
-  cur = applyPatch(cur, snapshot.layers.project)
-  if (layer === "project") {
+  cur = applyPatch(cur, snapshot.layers.home)
+  if (layer === "home") {
     return cur
   }
 
@@ -175,7 +175,7 @@ export interface SettingGroupState {
   readonly shadowedBy: ShadowedInfo | null
   /** Winning layer in the full effective stack. */
   readonly effectiveOrigin: SettingsLayerOrigin
-  /** Whether any layer (user, project, or local) sets this group. */
+  /** Whether any layer (user, home, or local) sets this group. */
   readonly hasAnyOverride: boolean
   /** Full inheritance trace from Default through Local. */
   readonly chain: readonly CascadeStep[]
@@ -223,14 +223,14 @@ export function inspectSettingGroup(
   const resolvedByOrigin: Record<SettingsLayerOrigin, StudioSettings> = {
     default: DEFAULT_STUDIO_SETTINGS,
     user: resolveSettingsAtLayer(snapshot, "user", DEFAULT_STUDIO_SETTINGS),
-    project: resolveSettingsAtLayer(snapshot, "project", DEFAULT_STUDIO_SETTINGS),
+    home: resolveSettingsAtLayer(snapshot, "home", DEFAULT_STUDIO_SETTINGS),
     local: resolveSettingsAtLayer(snapshot, "local", DEFAULT_STUDIO_SETTINGS),
   }
 
   const definedMap: Record<SettingsLayerOrigin, boolean> = {
     default: true,
     user: hasGroupInLayer(snapshot, "user", groupId),
-    project: hasGroupInLayer(snapshot, "project", groupId),
+    home: hasGroupInLayer(snapshot, "home", groupId),
     local: hasGroupInLayer(snapshot, "local", groupId),
   }
 
@@ -275,7 +275,7 @@ export function inspectSettingGroup(
     }
   }
 
-  const origins: readonly SettingsLayerOrigin[] = ["default", "user", "project", "local"]
+  const origins: readonly SettingsLayerOrigin[] = ["default", "user", "home", "local"]
   const effectiveIdx = origins.indexOf(effectiveOrigin)
 
   const chain: CascadeStep[] = origins
@@ -321,10 +321,6 @@ export function shortenConfigPath(fullPath: string | undefined, fallback: string
   const babavossIdx = normalized.lastIndexOf("/.babavoss/")
   if (babavossIdx >= 0) {
     return `~${normalized.slice(babavossIdx)}`
-  }
-  const surfaceIdx = normalized.lastIndexOf("/.surface/")
-  if (surfaceIdx >= 0) {
-    return `~${normalized.slice(surfaceIdx)}`
   }
 
   return normalized

@@ -122,7 +122,7 @@ export function editControls(
 }
 
 export function describeCause(call: HeldCall): string {
-  const via = call.cause.handle ? ` through ${call.cause.handle}` : call.cause.route ? ` reading ${call.cause.route}` : ""
+  const via = call.cause.action ? ` through ${call.cause.action}` : call.cause.route ? ` reading ${call.cause.route}` : ""
 
   switch (call.cause.actor) {
     case "agent":

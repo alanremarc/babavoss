@@ -34458,7 +34458,7 @@ function usePref(key, initial) {
   }, [key, initial]);
   return [key ? persisted : local, set];
 }
-// sdk/ui/surface.tsx
+// sdk/ui/baba.tsx
 var import_react5 = __toESM(require_react(), 1);
 var import_client = __toESM(require_client(), 1);
 // sdk/contracts/errors.ts
@@ -47790,12 +47790,12 @@ var DEFAULT_THRESHOLDS = {
   slowSyscallMs: 500,
   capabilityDenyCount: 1
 };
-var TROUBLE_KINDS = ["conflict", "denied", "refused", "slow", "heavy", "surface"];
+var TROUBLE_KINDS = ["conflict", "denied", "refused", "slow", "heavy", "program"];
 var MAX_COLUMNS = 36;
 var MAX_ROWS = 8;
 var MIN_TREND_SAMPLE = 6;
 function isOperation(ev) {
-  return ev.kind !== "task";
+  return ev.kind !== "baba";
 }
 function isUiRoute(route) {
   return route === "/ui" || route.startsWith("/ui/");
@@ -47808,12 +47808,12 @@ function eventTroubles(ev, t = DEFAULT_THRESHOLDS) {
     } else if (ev.status === 422) {
       out.push("refused");
       if (ev.actor === "agent" && (ev.offered === true || ev.reason !== undefined && ev.reason.trim().length < 12)) {
-        out.push("surface");
+        out.push("program");
       }
     } else if (ev.status === 200 && ev.actor === "agent") {
       const diffAmp = (ev.viewBytes ?? 0) >= 1024 && (ev.diffBytes ?? 0) > 0 && (ev.diffBytes ?? 0) / (ev.viewBytes ?? 1) >= 0.75;
       if (ev.emptyDiff || diffAmp) {
-        out.push("surface");
+        out.push("program");
       }
     }
     if (ev.latencyMs > t.slowActMs) {
@@ -47833,8 +47833,8 @@ function eventTroubles(ev, t = DEFAULT_THRESHOLDS) {
     if (ev.viewBytes > t.maxViewBytes) {
       out.push("heavy");
     }
-    if (ev.actor === "agent" && !isUiRoute(ev.route) && ((ev.maxFactBytes ?? 0) > 1024 || (ev.maxFactDepth ?? 0) > 3 || (ev.undocumentedHandles ?? 0) > 0)) {
-      out.push("surface");
+    if (ev.actor === "agent" && !isUiRoute(ev.route) && ((ev.maxFactBytes ?? 0) > 1024 || (ev.maxFactDepth ?? 0) > 3 || (ev.undocumentedActions ?? 0) > 0)) {
+      out.push("program");
     }
   }
   return out;
@@ -47863,7 +47863,7 @@ function filterEventsByWindow(events, windowKind, nowMs = Date.now()) {
   });
 }
 function newAcc() {
-  return { total: 0, bad: 0, error: false, trouble: { conflict: 0, denied: 0, refused: 0, slow: 0, heavy: 0, surface: 0 } };
+  return { total: 0, bad: 0, error: false, trouble: { conflict: 0, denied: 0, refused: 0, slow: 0, heavy: 0, program: 0 } };
 }
 function addTo(acc, troubles) {
   acc.total += 1;
@@ -47916,7 +47916,7 @@ function rowKey(op, skillScoped) {
     return op.skill;
   }
   if (op.kind === "act") {
-    return op.handle;
+    return op.action;
   }
   if (op.kind === "syscall") {
     return op.capability.replace(/^host\./, "");
@@ -48089,7 +48089,7 @@ var TROUBLE_LABEL = {
   refused: "Refused",
   slow: "Slow",
   heavy: "Heavy view",
-  surface: "Surface quality"
+  program: "Program quality"
 };
 var VERDICT = {
   smooth: { label: "Running smoothly", dot: "bg-success" },
@@ -48817,7 +48817,7 @@ function editControls(controls, target, cause, value) {
   return "label" in target ? { ...controls, labels: withRule(controls?.labels, target.label, cause, value) } : { ...controls, kinds: withRule(controls?.kinds, target.kind, cause, value) };
 }
 function describeCause(call) {
-  const via = call.cause.handle ? ` through ${call.cause.handle}` : call.cause.route ? ` reading ${call.cause.route}` : "";
+  const via = call.cause.action ? ` through ${call.cause.action}` : call.cause.route ? ` reading ${call.cause.route}` : "";
   switch (call.cause.actor) {
     case "agent":
       return `an agent${via}`;
@@ -49005,8 +49005,8 @@ var FINDING_LABEL = {
   unstructured_fact: "Unstructured fact",
   unscoped_route: "Unscoped route",
   diff_amplification: "Diff amplification",
-  offered_handle_refused: "Offered handle refused",
-  undocumented_handle: "Undocumented handle",
+  offered_action_refused: "Offered action refused",
+  undocumented_action: "Undocumented action",
   vague_answer: "Vague answer",
   noisy_gen_churn: "Noisy gen churn",
   read_storm: "Read storm"
@@ -49077,7 +49077,7 @@ function JournalSection({ entries, showSkill }) {
       /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("div", {
         className: "flex flex-col gap-3.5",
         children: shown.map((entry) => {
-          const where = [showSkill ? entry.skill : null, entry.taskId].filter(Boolean).join(" · ");
+          const where = [showSkill ? entry.skill : null, entry.babaId].filter(Boolean).join(" · ");
           return /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("div", {
             className: cn("flex items-start gap-2.5", entry.stale && "opacity-55"),
             children: [
@@ -49143,8 +49143,8 @@ function describeEvent(ev) {
     if ((ev.maxFactDepth ?? 0) > 3) {
       flags.push(`depth ${ev.maxFactDepth}`);
     }
-    if ((ev.undocumentedHandles ?? 0) > 0) {
-      flags.push(`${ev.undocumentedHandles} undoc`);
+    if ((ev.undocumentedActions ?? 0) > 0) {
+      flags.push(`${ev.undocumentedActions} undoc`);
     }
     const tail = flags.length > 0 ? ` · ${flags.join(", ")}` : "";
     return `${ev.route} g${ev.gen} · ${formatKB(ev.viewBytes)}KB (Δ${formatKB(ev.diffBytes)}KB) · ${Math.round(ev.latencyMs)}ms${tail}`;
@@ -49161,12 +49161,12 @@ function describeEvent(ev) {
       flags.push("no summary");
     }
     const tail = flags.length > 0 ? ` · ${flags.join(", ")}` : "";
-    return `${ev.handle} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`;
+    return `${ev.action} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`;
   }
   if (ev.kind === "syscall") {
     const name = ev.label ? `${ev.label} (${ev.capability.replace(/^host\./, "")})` : ev.capability.replace(/^host\./, "");
     const code = ev.exitCode ? ` exit ${ev.exitCode}` : ev.httpStatus ? ` ${ev.httpStatus}` : "";
-    const cause = ev.actor === "system" ? "" : ` · by ${ev.actor}${ev.handle ? ` ${ev.handle}` : ""}`;
+    const cause = ev.actor === "system" ? "" : ` · by ${ev.actor}${ev.action ? ` ${ev.action}` : ""}`;
     const waited = ev.waitMs ? ` · waited ${(ev.waitMs / 1000).toFixed(1)}s` : "";
     return `${name} [${ev.outcome}${code}] ${ev.target} · ${Math.round(ev.latencyMs)}ms${cause}${waited}`;
   }
@@ -49285,7 +49285,7 @@ function ActorSplit({ actors }) {
 }
 function AuditConfigPopover({
   cfg,
-  isProject,
+  isHome,
   activeLayer,
   editLayer,
   saving,
@@ -49325,7 +49325,7 @@ function AuditConfigPopover({
                 /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("div", {
                   className: "flex items-center gap-1",
                   children: [
-                    isProject && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(Segmented, {
+                    isHome && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(Segmented, {
                       label: "Audit config layer",
                       size: "xs",
                       value: editLayer,
@@ -49333,7 +49333,7 @@ function AuditConfigPopover({
                         { value: "local", label: "Local", icon: /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(Laptop, {
                           "aria-hidden": true
                         }, undefined, false, undefined, this) },
-                        { value: "project", label: "Git", icon: /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(GitBranch, {
+                        { value: "home", label: "Git", icon: /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(GitBranch, {
                           "aria-hidden": true
                         }, undefined, false, undefined, this) }
                       ],
@@ -49432,7 +49432,7 @@ function AuditConfigPopover({
   }, undefined, true, undefined, this);
 }
 function AuditPage({ skill } = {}) {
-  const { api, workspace, layeredSettings, navigate, notify, updateSettings } = useStudio();
+  const { api, home, layeredSettings, navigate, notify, updateSettings } = useStudio();
   const [filter, setFilter] = import_react23.useState("");
   const [appliedFilter, setAppliedFilter] = import_react23.useState("");
   const [userScopeMode, setUserScopeMode] = import_react23.useState("all");
@@ -49442,9 +49442,9 @@ function AuditPage({ skill } = {}) {
   const [flaggedOnly, setFlaggedOnly] = import_react23.useState(false);
   const [data, setData] = import_react23.useState(null);
   const [savingConfig, setSavingConfig] = import_react23.useState(false);
-  const projectSlug = workspace.slug;
-  const isHomeWorkspace = workspace.displayPath === "~";
-  const isGlobalView = isHomeWorkspace && userScopeMode === "all";
+  const homeSlug = home.slug;
+  const isHomeHome = home.displayPath === "~";
+  const isGlobalView = isHomeHome && userScopeMode === "all";
   const activeLayer = isGlobalView ? "user" : editLayer;
   const load = import_react23.useCallback(async () => {
     try {
@@ -49453,20 +49453,20 @@ function AuditPage({ skill } = {}) {
         params.set("skill", skill);
       }
       if (appliedFilter) {
-        params.set("taskId", appliedFilter);
+        params.set("babaId", appliedFilter);
       }
       if (isGlobalView) {
         params.set("scope", "all");
       } else {
-        params.set("project", projectSlug);
-        params.set("scope", "project");
+        params.set("home", homeSlug);
+        params.set("scope", "home");
       }
       const res = await api(`/__api/audit?${params.toString()}`);
       if (res && typeof res === "object" && !("error" in res) && res.report) {
         setData(res);
       }
     } catch {}
-  }, [api, appliedFilter, isGlobalView, projectSlug, skill]);
+  }, [api, appliedFilter, isGlobalView, homeSlug, skill]);
   import_react23.useEffect(() => {
     load();
   }, [load]);
@@ -49478,7 +49478,7 @@ function AuditPage({ skill } = {}) {
         body: JSON.stringify({
           ...patch,
           layer: activeLayer,
-          project: projectSlug
+          home: homeSlug
         })
       });
       notify(patch.reset ? `Reset ${activeLayer} audit overrides` : `Saved audit config (${activeLayer})`);
@@ -49633,12 +49633,12 @@ function AuditPage({ skill } = {}) {
             /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("div", {
               className: "flex shrink-0 items-center gap-1",
               children: [
-                isHomeWorkspace && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(Segmented, {
+                isHomeHome && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(Segmented, {
                   label: "Audit scope",
                   size: "xs",
                   value: userScopeMode,
                   options: [
-                    { value: "all", label: "All workspaces" },
+                    { value: "all", label: "All homes" },
                     { value: "user", label: "This folder" }
                   ],
                   onChange: setUserScopeMode
@@ -49656,7 +49656,7 @@ function AuditPage({ skill } = {}) {
                 }, undefined, false, undefined, this),
                 !skill && cfg && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(AuditConfigPopover, {
                   cfg,
-                  isProject: !isGlobalView,
+                  isHome: !isGlobalView,
                   activeLayer,
                   editLayer,
                   saving: savingConfig,
@@ -49725,7 +49725,7 @@ function AuditPage({ skill } = {}) {
         }, undefined, true, undefined, this) : data && /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(jsx_dev_runtime19.Fragment, {
           children: [
             /* @__PURE__ */ jsx_dev_runtime19.jsxDEV(IdlePulse, {
-              note: recording ? windowKind === "all" ? "The pulse appears as soon as a task is viewed or acted on." : "No operations recorded in this window." : "Recording is paused."
+              note: recording ? windowKind === "all" ? "The pulse appears as soon as a baba is viewed or acted on." : "No operations recorded in this window." : "Recording is paused."
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("section", {
               "aria-label": "Vitals",
@@ -49879,7 +49879,7 @@ function AuditPage({ skill } = {}) {
                       value: filter,
                       onChange: (e) => setFilter(e.target.value),
                       onKeyDown: (e) => e.key === "Enter" && setAppliedFilter(filter.trim()),
-                      placeholder: "Filter taskId…",
+                      placeholder: "Filter babaId…",
                       className: "ml-2 h-6 w-36 font-mono text-meta"
                     }, undefined, false, undefined, this)
                   ]
@@ -49913,7 +49913,7 @@ function AuditPage({ skill } = {}) {
                       children: [
                         /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("span", {
                           className: "text-foreground",
-                          children: ev.taskId
+                          children: ev.babaId
                         }, undefined, false, undefined, this),
                         " ",
                         describeEvent(ev)
@@ -49980,7 +49980,7 @@ function HeldCallCard({ call }) {
               " · ",
               call.skill,
               " ",
-              call.taskId
+              call.babaId
             ]
           }, undefined, true, undefined, this)
         ]
@@ -50077,8 +50077,8 @@ function useHostConnection(bootstrap, listeners, slug) {
     return data;
   }, [bootstrap.token, recoverFromHostRestart]);
   import_react25.useEffect(() => {
-    const project = slug ? `&project=${encodeURIComponent(slug)}` : "";
-    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}${project}`);
+    const home = slug ? `&home=${encodeURIComponent(slug)}` : "";
+    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}${home}`);
     let lostTimer;
     let wasUp = false;
     es.onopen = () => {
@@ -50127,7 +50127,7 @@ var import_react28 = __toESM(require_react(), 1);
 var import_react26 = __toESM(require_react(), 1);
 var import_react27 = __toESM(require_react(), 1);
 // frontend/skills/salience/zoom.ts
-var LEVEL_NAMES = ["Workspace", "Skill", "Framing", "Primitive", "Source"];
+var LEVEL_NAMES = ["Home", "Skill", "Framing", "Primitive", "Source"];
 var UNSCOPED = "unscoped";
 var SEGMENT = { cue: "cues", leap: "leaps", taste: "taste" };
 var SECTION = { cues: "cue", leaps: "leap", taste: "taste" };
@@ -50139,7 +50139,7 @@ function docKey(file) {
 }
 var docOf = (files, key) => files.find((doc) => docKey(doc.file) === key);
 var paths = {
-  workspace: () => "/",
+  home: () => "/",
   skill: (slug) => `/skills/${slug}`,
   framing: (slug, id) => `/skills/${slug}/framings/${id}`,
   rethink: (slug) => `/skills/${slug}/rethink`,
@@ -50156,7 +50156,7 @@ var decoded = (segment) => {
 function parseZoom(route) {
   const parts = route.split("/").filter(Boolean).map(decoded);
   if (parts.length === 0 || parts.length === 1 && parts[0] === "skills")
-    return { kind: "workspace", level: 1 };
+    return { kind: "home", level: 1 };
   if (parts[0] !== "skills" || parts.length > 5)
     return;
   const slug = parts[1];
@@ -50179,8 +50179,8 @@ function parseZoom(route) {
   return /^\d+$/.test(tail) && line >= 1 ? { kind: "source", level: 5, slug, doc: id, line } : undefined;
 }
 function pathOf(zoom) {
-  if (zoom.kind === "workspace")
-    return paths.workspace();
+  if (zoom.kind === "home")
+    return paths.home();
   if (zoom.kind === "skill")
     return paths.skill(zoom.slug);
   if (zoom.kind === "framing")
@@ -50298,8 +50298,8 @@ function flaggedOf(skill) {
   ];
 }
 function trailOf(zoom, skill) {
-  const root = { kind: "workspace", level: 1 };
-  if (zoom.kind === "workspace")
+  const root = { kind: "home", level: 1 };
+  if (zoom.kind === "home")
     return [root];
   const top = { kind: "skill", level: 2, slug: zoom.slug };
   if (zoom.kind === "skill")
@@ -50803,13 +50803,13 @@ function HostStatusWidget({
                   children: [
                     /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("span", {
                       className: "text-muted-foreground",
-                      children: "tasks"
+                      children: "babas"
                     }, undefined, false, undefined, this),
                     /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("span", {
                       className: "text-foreground",
-                      title: `${status.health.browserTasks} tab · ${status.health.headlessTasks} headless`,
+                      title: `${status.health.browserBabas} tab · ${status.health.headlessBabas} headless`,
                       children: [
-                        status.health.openTasks,
+                        status.health.openBabas,
                         " open"
                       ]
                     }, undefined, true, undefined, this)
@@ -50848,8 +50848,8 @@ function HostStatusWidget({
             }, undefined, true, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("div", {
               className: "truncate font-mono text-badge text-muted-foreground/80",
-              title: status.service.unitFile ?? status.home,
-              children: status.service.unitFile ?? status.home
+              title: status.service.unitFile ?? status.dataDir,
+              children: status.service.unitFile ?? status.dataDir
             }, undefined, false, undefined, this),
             actionError && /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("p", {
               className: "text-badge text-destructive",
@@ -50922,15 +50922,15 @@ var SETTING_GROUPS = {
   side: { id: "side", label: "Side", keys: ["side"] },
   motion: { id: "motion", label: "Motion", keys: ["motion"] }
 };
-var LAYER_ORDER = ["user", "project", "local"];
+var LAYER_ORDER = ["user", "home", "local"];
 function layerLabel(origin) {
   switch (origin) {
     case "default":
       return "Default";
     case "user":
       return "User";
-    case "project":
-      return "Workspace";
+    case "home":
+      return "Home";
     case "local":
       return "Local";
   }
@@ -50941,8 +50941,8 @@ function layerShortTag(origin) {
       return "Default";
     case "user":
       return "User";
-    case "project":
-      return "Workspace (git)";
+    case "home":
+      return "Home (git)";
     case "local":
       return "Local";
   }
@@ -50954,8 +50954,8 @@ function layerPatchOf(snapshot, layer) {
   if (layer === "user") {
     return snapshot.layers.user;
   }
-  if (layer === "project") {
-    return snapshot.layers.project;
+  if (layer === "home") {
+    return snapshot.layers.home;
   }
   return snapshot.layers.local;
 }
@@ -50992,8 +50992,8 @@ function resolveSettingsAtLayer(snapshot, layer, fallback) {
   if (layer === "user") {
     return cur;
   }
-  cur = applyPatch(cur, snapshot.layers.project);
-  if (layer === "project") {
+  cur = applyPatch(cur, snapshot.layers.home);
+  if (layer === "home") {
     return cur;
   }
   return applyPatch(cur, snapshot.layers.local);
@@ -51052,13 +51052,13 @@ function inspectSettingGroup(snapshot, groupId, activeLayer) {
   const resolvedByOrigin = {
     default: DEFAULT_STUDIO_SETTINGS,
     user: resolveSettingsAtLayer(snapshot, "user", DEFAULT_STUDIO_SETTINGS),
-    project: resolveSettingsAtLayer(snapshot, "project", DEFAULT_STUDIO_SETTINGS),
+    home: resolveSettingsAtLayer(snapshot, "home", DEFAULT_STUDIO_SETTINGS),
     local: resolveSettingsAtLayer(snapshot, "local", DEFAULT_STUDIO_SETTINGS)
   };
   const definedMap = {
     default: true,
     user: hasGroupInLayer(snapshot, "user", groupId),
-    project: hasGroupInLayer(snapshot, "project", groupId),
+    home: hasGroupInLayer(snapshot, "home", groupId),
     local: hasGroupInLayer(snapshot, "local", groupId)
   };
   const isSetInActive = definedMap[activeLayer];
@@ -51093,7 +51093,7 @@ function inspectSettingGroup(snapshot, groupId, activeLayer) {
       effectiveOrigin = l;
     }
   }
-  const origins = ["default", "user", "project", "local"];
+  const origins = ["default", "user", "home", "local"];
   const effectiveIdx = origins.indexOf(effectiveOrigin);
   const chain = origins.map((origin) => {
     const idx = origins.indexOf(origin);
@@ -51134,7 +51134,7 @@ function shortenConfigPath(fullPath, fallback) {
   if (babavossIdx >= 0) {
     return `~${normalized.slice(babavossIdx)}`;
   }
-  const surfaceIdx = normalized.lastIndexOf("/.surface/");
+  const surfaceIdx = normalized.lastIndexOf("/.program/");
   if (surfaceIdx >= 0) {
     return `~${normalized.slice(surfaceIdx)}`;
   }
@@ -51218,8 +51218,8 @@ function InheritancePopover({
   trigger
 }) {
   const [open, setOpen] = import_react29.useState(false);
-  const canMoveToProject = state.isSetInActive && activeLayer === "local";
-  const canMoveToUser = state.isSetInActive && (activeLayer === "local" || activeLayer === "project");
+  const canMoveToHome = state.isSetInActive && activeLayer === "local";
+  const canMoveToUser = state.isSetInActive && (activeLayer === "local" || activeLayer === "home");
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive);
   return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Popover2, {
     open,
@@ -51316,13 +51316,13 @@ function InheritancePopover({
                   }, undefined, true, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              canMoveToProject && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Button, {
+              canMoveToHome && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Button, {
                 type: "button",
                 size: "xs",
                 variant: "outline",
                 className: "h-6 gap-1 text-meta",
                 onClick: () => {
-                  onMoveToLayer("local", "project", state.group.id);
+                  onMoveToLayer("local", "home", state.group.id);
                   setOpen(false);
                 },
                 children: [
@@ -51331,7 +51331,7 @@ function InheritancePopover({
                     "aria-hidden": true
                   }, undefined, false, undefined, this),
                   /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
-                    children: "Move to Workspace"
+                    children: "Move to Home"
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
@@ -51571,7 +51571,7 @@ function DynamicPad({
                 children: "Wash"
               }, undefined, false, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Segmented, {
-                label: "Surface wash",
+                label: "Program wash",
                 value: wash,
                 options: WASH_OPTIONS.map((o) => ({ value: o.id, label: o.label })),
                 onChange: (id) => {
@@ -51776,14 +51776,14 @@ var LAYER_META = {
   user: {
     label: "User",
     fallbackFile: "~/.babavoss/config/settings.json",
-    role: "Global defaults across workspaces",
+    role: "Global defaults across homes",
     icon: /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(User, {
       className: "size-3 shrink-0",
       "aria-hidden": true
     }, undefined, false, undefined, this)
   },
-  project: {
-    label: "Workspace",
+  home: {
+    label: "Home",
     fallbackFile: ".baba/settings.json",
     role: "Git-tracked · shared with worktrees",
     icon: /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(GitBranch, {
@@ -51809,7 +51809,7 @@ function SettingsPage() {
   const layerSettings = import_react29.useMemo(() => resolveSettingsAtLayer(layeredSettings, activeLayer, settings), [layeredSettings, activeLayer, settings]);
   const counts = import_react29.useMemo(() => ({
     user: countLayerGroups(layeredSettings, "user"),
-    project: countLayerGroups(layeredSettings, "project"),
+    home: countLayerGroups(layeredSettings, "home"),
     local: countLayerGroups(layeredSettings, "local")
   }), [layeredSettings]);
   const states = import_react29.useMemo(() => ({
@@ -51850,7 +51850,7 @@ function SettingsPage() {
   const matchedTheme = matchCuratedTheme(layerSettings.theme, layerSettings.hue, layerSettings.tint, layerSettings.vivid);
   const isCustomTheme = layerSettings.theme === "dynamic" && !matchedTheme;
   const customPadValue = layerSettings.theme === "dynamic" ? activeNumbers : { hue: layerSettings.hue || 265, tint: layerSettings.tint || 24, vivid: layerSettings.vivid || 68 };
-  const activeFile = shortenConfigPath(activeLayer === "user" ? layeredSettings?.files.user : activeLayer === "project" ? layeredSettings?.files.project : layeredSettings?.files.local, LAYER_META[activeLayer].fallbackFile);
+  const activeFile = shortenConfigPath(activeLayer === "user" ? layeredSettings?.files.user : activeLayer === "home" ? layeredSettings?.files.home : layeredSettings?.files.local, LAYER_META[activeLayer].fallbackFile);
   const visible = (groupState) => !onlyModified || groupState.hasAnyOverride;
   const showAppearanceSection = visible(states.mode) || visible(states.theme);
   const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion);
@@ -51863,7 +51863,7 @@ function SettingsPage() {
       moveGroupBetweenLayers(from, to, groupId);
     }
   };
-  const visibleLayers = ["user", "project", "local"];
+  const visibleLayers = ["user", "home", "local"];
   return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("div", {
     className: "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
     children: [
@@ -51881,7 +51881,7 @@ function SettingsPage() {
                 const meta = LAYER_META[layer];
                 const count = counts[layer];
                 const selected = activeLayer === layer;
-                const fileForLayer = shortenConfigPath(layer === "user" ? layeredSettings?.files.user : layer === "project" ? layeredSettings?.files.project : layeredSettings?.files.local, meta.fallbackFile);
+                const fileForLayer = shortenConfigPath(layer === "user" ? layeredSettings?.files.user : layer === "home" ? layeredSettings?.files.home : layeredSettings?.files.local, meta.fallbackFile);
                 return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("div", {
                   className: "flex h-full items-center gap-1",
                   children: [
@@ -52105,7 +52105,7 @@ function SettingsPage() {
                 children: [
                   visible(states.scale) && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(SettingRow, {
                     label: "Text size",
-                    note: "Scale studio and tasks",
+                    note: "Scale studio and babas",
                     state: states.scale,
                     ...rowProps,
                     children: /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(ScaleStepper, {
@@ -52116,7 +52116,7 @@ function SettingsPage() {
                   }, undefined, false, undefined, this),
                   visible(states.side) && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(SettingRow, {
                     label: "Side",
-                    note: "Where a task's sidebar stands",
+                    note: "Where a baba's sidebar stands",
                     state: states.side,
                     ...rowProps,
                     children: /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Segmented, {
@@ -52168,7 +52168,7 @@ var import_react_dom3 = __toESM(require_react_dom(), 1);
 
 // frontend/icons.tsx
 var jsx_dev_runtime24 = __toESM(require_jsx_dev_runtime(), 1);
-function projectMonogram(name) {
+function homeMonogram(name) {
   const cleaned = name.trim();
   if (!cleaned) {
     return "P";
@@ -52184,11 +52184,11 @@ function projectMonogram(name) {
   }
   return single.slice(0, 2).toUpperCase();
 }
-function WorkspaceAvatar({ name, className }) {
+function HomeAvatar({ name, className }) {
   return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
     "aria-hidden": true,
     className: cn("inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] bg-foreground/[0.08] text-[8px] leading-none font-semibold tracking-tight text-foreground uppercase select-none", className),
-    children: projectMonogram(name)
+    children: homeMonogram(name)
   }, undefined, false, undefined, this);
 }
 function BranchName({
@@ -52214,12 +52214,12 @@ function BranchName({
   }, undefined, true, undefined, this);
 }
 
-// frontend/workspaces.ts
-function workspacePath(slug, place = "/") {
+// frontend/homes.ts
+function homePath(slug, place = "/") {
   return `/${encodeURIComponent(slug)}${place === "/" ? "" : place}`;
 }
 function placeOf(slug, url) {
-  const base = workspacePath(slug);
+  const base = homePath(slug);
   const rest = url.startsWith(base) ? url.slice(base.length) : "";
   return rest.startsWith("/") && rest.length > 1 ? rest : "/";
 }
@@ -52257,8 +52257,8 @@ function placeRows(places, query = "") {
 function isPathQuery(query) {
   return /^(\/|~|\.\.?\/)/.test(query.trim());
 }
-function folderQuery(path, homeDir) {
-  const short = path === homeDir || path.startsWith(`${homeDir}/`) ? `~${path.slice(homeDir.length)}` : path;
+function folderQuery(path, userHomeDir) {
+  const short = path === userHomeDir || path.startsWith(`${userHomeDir}/`) ? `~${path.slice(userHomeDir.length)}` : path;
   return short.endsWith("/") ? short : `${short}/`;
 }
 
@@ -52335,12 +52335,12 @@ function ExitButton({
   callsElsewhere,
   onExit
 }) {
-  const waiting = callsElsewhere > 0 ? `${callsElsewhere} ${callsElsewhere === 1 ? "call waits" : "calls wait"} in another workspace` : "";
+  const waiting = callsElsewhere > 0 ? `${callsElsewhere} ${callsElsewhere === 1 ? "call waits" : "calls wait"} in another home` : "";
   return /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("a", {
     href: "/",
     "data-slot": "exit",
     "aria-disabled": exiting || undefined,
-    title: waiting ? `Exit to workspaces · ${waiting}` : "Exit to workspaces",
+    title: waiting ? `Exit to homes · ${waiting}` : "Exit to homes",
     onClick: (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
         return;
@@ -52372,11 +52372,11 @@ function StudioPage({
   onExit,
   children
 }) {
-  const { workspace, skillEntries, route, navigate } = useStudio();
+  const { home, skillEntries, route, navigate } = useStudio();
   const [nav, setNav] = import_react30.useState(null);
   const [tools, setTools] = import_react30.useState(null);
-  const place = placeParts(workspace);
-  const atHome = scope.kind === "workspace" && scope.view === "skills";
+  const place = placeParts(home);
+  const atHome = scope.kind === "home" && scope.view === "skills";
   const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined;
   const skill = skillEntries.find((e) => e.skill === skillSlug);
   const skillBase = skillSlug ? `/skills/${encodeURIComponent(skillSlug)}` : "";
@@ -52463,7 +52463,7 @@ var GATE_KICKER = {
   reference: "Framing · behind a reference gate",
   lens: "Framing · held by a standpoint lens",
   member: "Framing · held by a standpoint lens",
-  surface: "Framing · bound to a baba"
+  program: "Framing · bound to a baba"
 };
 var GROUPS = [
   { kind: "attend", title: "Attend" },
@@ -53197,16 +53197,16 @@ function RethinkLevel({ skill }) {
 // frontend/skills/skill.tsx
 var import_react36 = __toESM(require_react(), 1);
 
-// frontend/skills/workspace.tsx
+// frontend/skills/home.tsx
 var import_react35 = __toESM(require_react(), 1);
 
 // frontend/audit-widget.tsx
 var import_react32 = __toESM(require_react(), 1);
 var jsx_dev_runtime30 = __toESM(require_jsx_dev_runtime(), 1);
 function AuditWidget() {
-  const { api, workspace, navigate } = useStudio();
+  const { api, home, navigate } = useStudio();
   const [data, setData] = import_react32.useState(null);
-  const query = workspace.displayPath === "~" ? "scope=all" : `project=${encodeURIComponent(workspace.slug)}&scope=project`;
+  const query = home.displayPath === "~" ? "scope=all" : `home=${encodeURIComponent(home.slug)}&scope=home`;
   import_react32.useEffect(() => {
     let current = true;
     api(`/__api/audit?${query}`).then((res) => {
@@ -53348,7 +53348,7 @@ function RightClickMenu({
   }, undefined, true, undefined, this);
 }
 
-// frontend/task-avatar.tsx
+// frontend/baba-avatar.tsx
 var import_react34 = __toESM(require_react(), 1);
 var jsx_dev_runtime32 = __toESM(require_jsx_dev_runtime(), 1);
 var AVATAR_RADIUS = 50;
@@ -53375,8 +53375,8 @@ function ring2(count, distance, r, turn, tone) {
   });
 }
 var FOLDS = [2, 3, 4, 5, 6];
-function avatarShape(taskId) {
-  const draw = drawsFrom(seedOf(taskId));
+function avatarShape(babaId) {
+  const draw = drawsFrom(seedOf(babaId));
   const pick = (from) => from[Math.floor(draw() * from.length)];
   const hue = Math.floor(draw() * 18) * 20;
   const light = Math.floor(draw() * 8) * 45;
@@ -53400,17 +53400,17 @@ var TONE = [
   { l: 0.88, c: 0.11, o: 0.66 },
   { l: 0.72, c: 0.14, o: 0.42 }
 ];
-function TaskAvatar({
-  taskId,
+function BabaAvatar({
+  babaId,
   muted = false,
   className
 }) {
   const id = import_react34.useId().replace(/[^\w-]/g, "");
-  const { hue, light, dots } = avatarShape(taskId);
+  const { hue, light, dots } = avatarShape(babaId);
   return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("svg", {
     viewBox: `${-AVATAR_RADIUS} ${-AVATAR_RADIUS} ${AVATAR_RADIUS * 2} ${AVATAR_RADIUS * 2}`,
     "aria-hidden": true,
-    "data-slot": "task-avatar",
+    "data-slot": "baba-avatar",
     className: cn("size-4 shrink-0 rounded-full", muted && "opacity-60 saturate-[0.35]", className),
     children: [
       /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("defs", {
@@ -53454,7 +53454,7 @@ var jsx_dev_runtime33 = __toESM(require_jsx_dev_runtime(), 1);
 function cleanTabTitle(tab) {
   const raw = tab.title?.trim();
   if (!raw) {
-    return tab.taskId;
+    return tab.babaId;
   }
   const escaped = tab.skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const stripped = raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim();
@@ -53481,29 +53481,29 @@ function TabPill({
   onSelect
 }) {
   const {
-    unreadTasks,
+    unreadBabas,
     pendingTabIds,
     closingTabIds,
-    resetTask,
+    resetBaba,
     undoReset,
-    reloadTask,
-    closeTask,
-    deleteTask,
+    reloadBaba,
+    closeBaba,
+    deleteBaba,
     notify
   } = useStudio();
   const isClosed = tab.runtime === "closed" && !tab.open;
-  const isPending = pendingTabIds.has(tab.taskId);
-  const isClosing = closingTabIds.has(tab.taskId);
+  const isPending = pendingTabIds.has(tab.babaId);
+  const isClosing = closingTabIds.has(tab.babaId);
   const isBusy = isPending || isClosing;
-  const isUnread = unreadTasks.has(tab.taskId);
-  const taskTitle = cleanTabTitle(tab);
-  const label = labelOverride ?? taskTitle;
+  const isUnread = unreadBabas.has(tab.babaId);
+  const babaTitle = cleanTabTitle(tab);
+  const label = labelOverride ?? babaTitle;
   const bar = variant === "bar";
   const handleDismiss = () => {
     if (isClosed) {
-      deleteTask(tab.taskId);
+      deleteBaba(tab.babaId);
     } else {
-      closeTask(tab.taskId);
+      closeBaba(tab.babaId);
     }
   };
   const dot = isUnread || tab.runtime === "headless" ? /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
@@ -53515,7 +53515,7 @@ function TabPill({
       menuItems,
       menuItems && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-        onSelect: () => void resetTask(tab.taskId),
+        onSelect: () => void resetBaba(tab.babaId),
         children: [
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(RotateCcw, {
             "aria-hidden": true
@@ -53524,7 +53524,7 @@ function TabPill({
         ]
       }, undefined, true, undefined, this),
       tab.canUndo && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-        onSelect: () => void undoReset(tab.taskId),
+        onSelect: () => void undoReset(tab.babaId),
         children: [
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Undo2, {
             "aria-hidden": true
@@ -53534,7 +53534,7 @@ function TabPill({
       }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
       !isClosed && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-        onSelect: () => void reloadTask(tab.taskId),
+        onSelect: () => void reloadBaba(tab.babaId),
         children: [
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(RefreshCw, {
             "aria-hidden": true
@@ -53553,18 +53553,18 @@ function TabPill({
       }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
         onSelect: () => {
-          navigator.clipboard?.writeText(tab.taskId);
-          notify(`Copied ${tab.taskId}`);
+          navigator.clipboard?.writeText(tab.babaId);
+          notify(`Copied ${tab.babaId}`);
         },
         children: [
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Copy, {
             "aria-hidden": true
           }, undefined, false, undefined, this),
-          "Copy taskId"
+          "Copy babaId"
         ]
       }, undefined, true, undefined, this),
       !isClosed && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
-        onSelect: () => void closeTask(tab.taskId),
+        onSelect: () => void closeBaba(tab.babaId),
         children: [
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(X, {
             "aria-hidden": true
@@ -53575,7 +53575,7 @@ function TabPill({
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(DropdownMenuItem2, {
         variant: "destructive",
-        onSelect: () => void deleteTask(tab.taskId),
+        onSelect: () => void deleteBaba(tab.babaId),
         children: [
           /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Trash, {
             "aria-hidden": true
@@ -53592,7 +53592,7 @@ function TabPill({
     disabled: isBusy,
     onOpenChange: onMenuOpenChange,
     "data-slot": "tab-pill",
-    "data-task-id": tab.taskId,
+    "data-baba-id": tab.babaId,
     "data-state": isClosing ? "closing" : isPending ? "opening" : isClosed ? "saved" : active ? "active" : "open",
     "aria-busy": isBusy || undefined,
     className: cn("relative flex shrink-0 transition-colors", bar ? "h-6 max-w-48 rounded-full text-meta" : "h-7 w-full rounded-md text-meta", active ? cn("text-foreground", !folded && "bg-foreground/[0.1]") : cn(isClosed ? "text-muted-foreground" : "text-foreground/70", "hover:bg-foreground/[0.06] hover:text-foreground data-menu-open:bg-foreground/[0.06] data-menu-open:text-foreground"), isBusy && "baba-shimmer pointer-events-none text-muted-foreground"),
@@ -53602,8 +53602,8 @@ function TabPill({
       "aria-label": label,
       "aria-selected": bar ? active : undefined,
       "aria-keyshortcuts": "Shift+F10",
-      title: labelOverride && taskTitle !== tab.taskId ? `${label} · ${taskTitle} (${tab.taskId})` : `${label} (${tab.taskId})`,
-      onClick: () => onSelect(tab.taskId),
+      title: labelOverride && babaTitle !== tab.babaId ? `${label} · ${babaTitle} (${tab.babaId})` : `${label} (${tab.babaId})`,
+      onClick: () => onSelect(tab.babaId),
       onMouseDown: (e) => e.button === 1 && e.preventDefault(),
       onAuxClick: (e) => {
         if (e.button === 1) {
@@ -53616,8 +53616,8 @@ function TabPill({
         /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
           className: "relative shrink-0",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(TaskAvatar, {
-              taskId: tab.taskId,
+            /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(BabaAvatar, {
+              babaId: tab.babaId,
               muted: isClosed || isBusy,
               className: bar ? "size-6" : "size-4"
             }, undefined, false, undefined, this),
@@ -53648,7 +53648,7 @@ function TabPill({
   }, undefined, false, undefined, this);
 }
 
-// frontend/skills/workspace.tsx
+// frontend/skills/home.tsx
 var jsx_dev_runtime34 = __toESM(require_jsx_dev_runtime(), 1);
 function hurtNote(counts) {
   return [
@@ -53660,22 +53660,22 @@ function hurtNote(counts) {
 function countLabel(n, word) {
   return n === 0 ? "" : n === 1 ? word : `${n} ${word}`;
 }
-function SkillTasks({ entry }) {
-  const { openSkillTask } = useStudio();
+function SkillBabas({ entry }) {
+  const { openSkillBaba } = useStudio();
   return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("div", {
-    "data-slot": "skill-tasks",
+    "data-slot": "skill-babas",
     className: "mb-1.5 ml-8 flex flex-col",
     children: [
       [...entry.openTabs, ...entry.savedTabs].map((tab) => /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(TabPill, {
         tab,
         variant: "row",
         meta: tab.runtime === "closed" && !tab.open ? "saved" : tab.runtime === "headless" ? "headless" : "open",
-        onSelect: (taskId) => void openSkillTask(entry.skill, { taskId })
-      }, tab.taskId, false, undefined, this)),
+        onSelect: (babaId) => void openSkillBaba(entry.skill, { babaId })
+      }, tab.babaId, false, undefined, this)),
       /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("button", {
         type: "button",
-        "data-action": "new-task",
-        onClick: () => void openSkillTask(entry.skill),
+        "data-action": "new-baba",
+        onClick: () => void openSkillBaba(entry.skill),
         className: cn("flex h-7 cursor-pointer items-center gap-1.5 pr-2 pl-1.5 text-left text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground", RING),
         children: [
           /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
@@ -53685,7 +53685,7 @@ function SkillTasks({ entry }) {
               className: "size-3.5"
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
-          "New task"
+          "New baba"
         ]
       }, undefined, true, undefined, this)
     ]
@@ -53699,7 +53699,7 @@ function SkillRow({ entry }) {
   const note = pw ? hurtNote(pw.counts) : "";
   const desc = !pw ? entry.description : pw.mapped ? pw.posture || pw.thesis : pw.draft ? "unbound draft" : "plain prose";
   const openCount = entry.openTabs.length;
-  const hasTasks = openCount + entry.savedTabs.length > 0;
+  const hasBabas = openCount + entry.savedTabs.length > 0;
   const opening = openingSkills.has(entry.skill);
   return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("div", {
     "data-slot": "skill-row",
@@ -53747,12 +53747,12 @@ function SkillRow({ entry }) {
         meta: pw && !pw.mapped && pw.budget.rootLines > 0 ? `${pw.budget.rootLines}L` : undefined,
         action: entry.hasUi ? /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(jsx_dev_runtime34.Fragment, {
           children: [
-            hasTasks && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Button, {
+            hasBabas && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Button, {
               type: "button",
               size: "icon-xs",
               variant: "ghost",
-              "data-action": "tasks",
-              tip: expanded ? "Hide tasks" : "Show tasks",
+              "data-action": "babas",
+              tip: expanded ? "Hide babas" : "Show babas",
               "aria-expanded": expanded,
               onClick: () => setExpanded((cur) => !cur),
               className: "text-muted-foreground hover:text-foreground",
@@ -53766,7 +53766,7 @@ function SkillRow({ entry }) {
               variant: "ghost",
               "data-action": "play",
               disabled: opening,
-              tip: hasTasks ? `Continue ${entry.skill}` : `Start ${entry.skill}`,
+              tip: hasBabas ? `Continue ${entry.skill}` : `Start ${entry.skill}`,
               onClick: () => continueSkill(entry),
               className: "text-muted-foreground transition-colors group-hover:text-foreground hover:text-primary",
               children: /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Play, {
@@ -53776,18 +53776,18 @@ function SkillRow({ entry }) {
           ]
         }, undefined, true, undefined, this) : undefined
       }, undefined, false, undefined, this),
-      expanded && hasTasks && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(SkillTasks, {
+      expanded && hasBabas && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(SkillBabas, {
         entry
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
 }
-function WorkspaceLevel() {
+function HomeLevel() {
   const { skillEntries, refreshCore } = useStudio();
   if (skillEntries.length === 0) {
     return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Content.Empty, {
       icon: /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(ScanEye, {}, undefined, false, undefined, this),
-      title: "No skills in this workspace",
+      title: "No skills in this home",
       children: "Add a SKILL.md under skills/ or .agents/skills/ — it appears here automatically."
     }, undefined, false, undefined, this);
   }
@@ -54158,16 +54158,16 @@ function usePrevious(route) {
   return seen.route === route ? seen.previous : seen.route;
 }
 function SkillsMicroscope() {
-  const { promptware, skillEntries, continueSkill, refreshCore, route, navigate, api, workspace } = useStudio();
+  const { promptware, skillEntries, continueSkill, refreshCore, route, navigate, api, home } = useStudio();
   const skillsView = promptware;
   const [detailCache, setDetailCache] = import_react38.useState({});
   const [loading, setLoading] = import_react38.useState(skillsView === null);
   const [dim, setDim] = usePref("babavoss.skills.dimMechanics", true);
   const [stageEl, setStageEl] = import_react38.useState(null);
   const previous = usePrevious(route);
-  const zoom = import_react38.useMemo(() => parseZoom(route) ?? { kind: "workspace", level: 1 }, [route]);
-  const slug = zoom.kind === "workspace" ? undefined : zoom.slug;
-  const projectQuery = `?project=${encodeURIComponent(workspace.slug)}&scope=project`;
+  const zoom = import_react38.useMemo(() => parseZoom(route) ?? { kind: "home", level: 1 }, [route]);
+  const slug = zoom.kind === "home" ? undefined : zoom.slug;
+  const homeQuery = `?home=${encodeURIComponent(home.slug)}&scope=home`;
   const skill = slug ? detailCache[slug] : undefined;
   const detailRef = import_react38.useRef(detailCache);
   detailRef.current = detailCache;
@@ -54176,7 +54176,7 @@ function SkillsMicroscope() {
   }, [skillsView]);
   const refreshSkill = async (targetSlug) => {
     try {
-      const det = await api(`/__api/promptware/${encodeURIComponent(targetSlug)}${projectQuery}`);
+      const det = await api(`/__api/promptware/${encodeURIComponent(targetSlug)}${homeQuery}`);
       if (det && "slug" in det) {
         setDetailCache((prev) => ({ ...prev, [targetSlug]: det }));
       }
@@ -54186,11 +54186,11 @@ function SkillsMicroscope() {
     if (slug && !detailRef.current[slug]) {
       refreshSkill(slug);
     }
-  }, [slug, projectQuery]);
+  }, [slug, homeQuery]);
   const trail = import_react38.useMemo(() => trailOf(zoom, skill), [zoom, skill]);
   const steps = import_react38.useMemo(() => {
     return trail.map((z) => {
-      if (z.kind === "workspace") {
+      if (z.kind === "home") {
         return ROOT_STEP;
       }
       if (z.kind === "skill") {
@@ -54362,7 +54362,7 @@ function SkillsMicroscope() {
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
             className: "max-sm:sr-only",
-            children: "Open task"
+            children: "Open baba"
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
@@ -54390,8 +54390,8 @@ function SkillsMicroscope() {
     ]
   }, undefined, true, undefined, this);
   let body;
-  if (zoom.kind === "workspace") {
-    body = skillsView ? /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(WorkspaceLevel, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(Content.Prose, {
+  if (zoom.kind === "home") {
+    body = skillsView ? /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(HomeLevel, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(Content.Prose, {
       children: /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("p", {
         className: "text-body text-muted-foreground",
         children: loading ? "Scanning skills…" : "No skills found."
@@ -54466,7 +54466,7 @@ function SkillsMicroscope() {
   }, undefined, true, undefined, this);
 }
 
-// frontend/task-bar.tsx
+// frontend/baba-bar.tsx
 var import_react39 = __toESM(require_react(), 1);
 var jsx_dev_runtime38 = __toESM(require_jsx_dev_runtime(), 1);
 var FOLD_DELAY_MS = 250;
@@ -54509,11 +54509,11 @@ function useUnfolded() {
   }, [pointed]);
   return { ref, unfolded, point, setFocused, setMenuOpen };
 }
-function TaskBar({
+function BabaBar({
   homeActive,
   tabs,
-  activeTaskId,
-  workspace,
+  activeBabaId,
+  home,
   callsElsewhere,
   onSelectHome,
   onSelectTab,
@@ -54521,16 +54521,16 @@ function TaskBar({
   onShowSkill,
   onExit
 }) {
-  const { heldCalls, unreadTasks, navigate, notify } = useStudio();
+  const { heldCalls, unreadBabas, navigate, notify } = useStudio();
   const { ref, unfolded, point, setFocused, setMenuOpen } = useUnfolded();
-  const label = placeLabel(workspace);
+  const label = placeLabel(home);
   const callWaits = heldCalls.length > 0 || callsElsewhere > 0;
-  const foldedUnread = !unfolded && tabs.some(({ task }) => task.taskId !== activeTaskId && unreadTasks.has(task.taskId));
+  const foldedUnread = !unfolded && tabs.some(({ baba }) => baba.babaId !== activeBabaId && unreadBabas.has(baba.babaId));
   return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
     ref,
     role: "tablist",
-    "aria-label": "Studio tasks",
-    "data-slot": "task-bar",
+    "aria-label": "Studio babas",
+    "data-slot": "baba-bar",
     "data-state": unfolded ? "unfolded" : "folded",
     onPointerEnter: (e) => e.pointerType === "mouse" && point(true),
     onPointerLeave: (e) => e.pointerType === "mouse" && point(false),
@@ -54572,8 +54572,8 @@ function TaskBar({
             }, undefined, true, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(DropdownMenuItem2, {
               onSelect: () => {
-                navigator.clipboard?.writeText(workspace.path);
-                notify(`Copied ${workspace.path}`);
+                navigator.clipboard?.writeText(home.path);
+                notify(`Copied ${home.path}`);
               },
               children: [
                 /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Copy, {
@@ -54589,7 +54589,7 @@ function TaskBar({
                 /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(LogOut, {
                   "aria-hidden": true
                 }, undefined, false, undefined, this),
-                "Exit to workspaces"
+                "Exit to homes"
               ]
             }, undefined, true, undefined, this)
           ]
@@ -54605,7 +54605,7 @@ function TaskBar({
           onClick: onSelectHome,
           className: cn("block cursor-pointer rounded-full", RING, "focus-visible:ring-inset"),
           children: [
-            /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(WorkspaceAvatar, {
+            /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(HomeAvatar, {
               name: label,
               className: cn("size-6 rounded-full text-[9px] transition-colors", homeActive && unfolded ? "bg-foreground/[0.18]" : "hover:bg-foreground/[0.14]")
             }, undefined, false, undefined, this),
@@ -54616,8 +54616,8 @@ function TaskBar({
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      tabs.map(({ task, title }) => {
-        const active = task.taskId === activeTaskId;
+      tabs.map(({ baba, title }) => {
+        const active = baba.babaId === activeBabaId;
         return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Unfold, {
           open: unfolded || active,
           children: [
@@ -54626,7 +54626,7 @@ function TaskBar({
               className: "w-1 shrink-0"
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(TabPill, {
-              tab: task,
+              tab: baba,
               active,
               variant: "bar",
               folded: !unfolded,
@@ -54636,7 +54636,7 @@ function TaskBar({
               menuItems: /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(jsx_dev_runtime38.Fragment, {
                 children: [
                   /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(DropdownMenuItem2, {
-                    onSelect: () => onShowSkill(task.skill),
+                    onSelect: () => onShowSkill(baba.skill),
                     children: [
                       /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(PanelLeft, {
                         "aria-hidden": true
@@ -54645,13 +54645,13 @@ function TaskBar({
                     ]
                   }, undefined, true, undefined, this),
                   /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(DropdownMenuItem2, {
-                    onSelect: () => onNewTab(task.skill),
+                    onSelect: () => onNewTab(baba.skill),
                     children: [
                       /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Plus, {
                         "aria-hidden": true
                       }, undefined, false, undefined, this),
                       "New ",
-                      task.skill,
+                      baba.skill,
                       " tab"
                     ]
                   }, undefined, true, undefined, this)
@@ -54659,7 +54659,7 @@ function TaskBar({
               }, undefined, true, undefined, this)
             }, undefined, false, undefined, this)
           ]
-        }, task.taskId, true, undefined, this);
+        }, baba.babaId, true, undefined, this);
       })
     ]
   }, undefined, true, undefined, this);
@@ -54667,29 +54667,29 @@ function TaskBar({
 
 // frontend/studio.tsx
 var jsx_dev_runtime39 = __toESM(require_jsx_dev_runtime(), 1);
-var warmTasksKey = (slug) => `babastudio.warmTasks.v2.${slug}`;
-var lastTaskKey = (slug) => `babastudio.lastTask.v1.${slug}`;
-function loadWarmTaskIds(slug) {
+var warmBabasKey = (slug) => `babastudio.warmBabas.v2.${slug}`;
+var lastBabaKey = (slug) => `babastudio.lastBaba.v1.${slug}`;
+function loadWarmBabaIds(slug) {
   try {
-    const raw = sessionStorage.getItem(warmTasksKey(slug));
+    const raw = sessionStorage.getItem(warmBabasKey(slug));
     const parsed = raw ? JSON.parse(raw) : null;
     return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string" && id.length > 0) : [];
   } catch {
     return [];
   }
 }
-function loadLastTaskId(slug) {
+function loadLastBabaId(slug) {
   try {
-    return sessionStorage.getItem(lastTaskKey(slug));
+    return sessionStorage.getItem(lastBabaKey(slug));
   } catch {
     return null;
   }
 }
-function settingsHostIdFor(projectSlug) {
-  if (!projectSlug) {
+function settingsHostIdFor(homeSlug) {
+  if (!homeSlug) {
     return "baba-settings";
   }
-  const clean = projectSlug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 49);
+  const clean = homeSlug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 49);
   return clean ? `baba-settings-${clean}` : "baba-settings";
 }
 function listSkillCapabilities(apiSkill) {
@@ -54730,11 +54730,11 @@ function SkillSettingsPanel({
   apiSkill,
   hasSettings,
   port,
-  projectSlug,
+  homeSlug,
   resolvedDark
 }) {
-  const hostId = settingsHostIdFor(projectSlug);
-  const query = projectSlug ? `&__project=${encodeURIComponent(projectSlug)}` : "";
+  const hostId = settingsHostIdFor(homeSlug);
+  const query = homeSlug ? `&__home=${encodeURIComponent(homeSlug)}` : "";
   const src = `http://${encodeURIComponent(skill)}.${hostId}.localhost:${port}/?__view=settings${query}`;
   if (hasSettings) {
     return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
@@ -54745,14 +54745,14 @@ function SkillSettingsPanel({
         src,
         style: { colorScheme: resolvedDark ? "dark" : "light" },
         className: "block h-full w-full flex-1 border-0 bg-background"
-      }, `${skill}:${projectSlug ?? "user"}`, false, undefined, this)
+      }, `${skill}:${homeSlug ?? "user"}`, false, undefined, this)
     }, undefined, false, undefined, this);
   }
   const pw = entry?.promptware;
   const title = entry?.title ?? skill;
   const summary = apiSkill?.description || pw?.thesis || pw?.posture || entry?.description || "";
-  const runtimeLabel = apiSkill ? apiSkill.hasUi ? `Task with UI (${apiSkill.mode})` : `Headless task (${apiSkill.mode})` : "Promptware only";
-  const sourceLabel = apiSkill?.source === "global" || pw?.home ? "User (~)" : "Workspace";
+  const runtimeLabel = apiSkill ? apiSkill.hasUi ? `Baba with UI (${apiSkill.mode})` : `Headless baba (${apiSkill.mode})` : "Promptware only";
+  const sourceLabel = apiSkill?.source === "global" || pw?.userHome ? "User (~)" : "Home";
   const caps = listSkillCapabilities(apiSkill);
   return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
     className: "min-h-0 flex-1 overflow-y-auto bg-background",
@@ -54837,8 +54837,8 @@ function settingsScopeOf(address) {
 function routeKind(rawUrl) {
   const [pathname = "/"] = rawUrl.split("?");
   const parts = pathname.split("/").filter(Boolean);
-  if (parts[0] === "tasks" && parts[1]) {
-    return { kind: "task", taskId: decodeURIComponent(parts[1]) };
+  if (parts[0] === "babas" && parts[1]) {
+    return { kind: "baba", babaId: decodeURIComponent(parts[1]) };
   }
   if (parts[0] === "skills") {
     const skillSlug = parts[1] ? decodeURIComponent(parts[1]) : undefined;
@@ -54854,10 +54854,10 @@ function routeKind(rawUrl) {
 }
 function Studio({
   bootstrap,
-  initialWorkspace
+  initialHome
 }) {
-  const slug = initialWorkspace.slug;
-  const [workspace, setWorkspace] = import_react40.useState(initialWorkspace);
+  const slug = initialHome.slug;
+  const [home, setHome] = import_react40.useState(initialHome);
   const [address, setAddress] = import_react40.useState(() => placeOf(slug, location.pathname));
   const settingsScope = settingsScopeOf(address);
   const settingsOpen = settingsScope !== null;
@@ -54867,8 +54867,8 @@ function Studio({
   }
   const [skills, setSkills] = import_react40.useState(() => bootstrap.initial?.skills ?? []);
   const [promptware, setPromptware] = import_react40.useState(() => bootstrap.initial?.promptware ?? null);
-  const [tasks, setTasks] = import_react40.useState(() => bootstrap.initial?.tasks ?? []);
-  const [tasksLoaded, setTasksLoaded] = import_react40.useState(() => Boolean(bootstrap.initial?.tasks));
+  const [babas, setBabas] = import_react40.useState(() => bootstrap.initial?.babas ?? []);
+  const [babasLoaded, setBabasLoaded] = import_react40.useState(() => Boolean(bootstrap.initial?.babas));
   const [status, setStatus] = import_react40.useState(() => bootstrap.initial?.status ?? null);
   const [held, setHeld] = import_react40.useState(() => ({
     calls: bootstrap.initial?.heldCalls ?? [],
@@ -54877,36 +54877,36 @@ function Studio({
   const heldCalls = held.calls;
   const [settings, setSettings] = import_react40.useState(() => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings);
   const [layeredSettings, setLayeredSettings] = import_react40.useState(() => bootstrap.initial?.layeredSettings ?? null);
-  const [warmTaskIds, setWarmTaskIds] = import_react40.useState(() => {
-    const saved = loadWarmTaskIds(slug);
+  const [warmBabaIds, setWarmBabaIds] = import_react40.useState(() => {
+    const saved = loadWarmBabaIds(slug);
     const initial = routeKind(route);
-    return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved;
+    return initial.kind === "baba" && !saved.includes(initial.babaId) ? [...saved, initial.babaId] : saved;
   });
-  const lastActiveTaskIdRef = import_react40.useRef(loadLastTaskId(slug));
-  const [readyTaskIds, setReadyTaskIds] = import_react40.useState(() => new Set);
+  const lastActiveBabaIdRef = import_react40.useRef(loadLastBabaId(slug));
+  const [readyBabaIds, setReadyBabaIds] = import_react40.useState(() => new Set);
   const [pendingTabIds, setPendingTabIds] = import_react40.useState(() => new Set);
   const [closingTabIds, setClosingTabIds] = import_react40.useState(() => new Set);
   const [openingSkills, setOpeningSkills] = import_react40.useState(() => new Set);
-  const [loadingTasks, setLoadingTasks] = import_react40.useState(() => new Set);
-  const [openingTasks, setOpeningTasks] = import_react40.useState(() => new Set);
-  const [unreadTasks, setUnreadTasks] = import_react40.useState(() => new Set);
+  const [loadingBabas, setLoadingBabas] = import_react40.useState(() => new Set);
+  const [openingBabas, setOpeningBabas] = import_react40.useState(() => new Set);
+  const [unreadBabas, setUnreadBabas] = import_react40.useState(() => new Set);
   const [leaving, setLeaving] = import_react40.useState(null);
   const [toasts, setToasts] = import_react40.useState([]);
-  const rewarmedTasksRef = import_react40.useRef(new Set);
-  const warmTaskIdsRef = import_react40.useRef(warmTaskIds);
-  warmTaskIdsRef.current = warmTaskIds;
-  const readyTaskIdsRef = import_react40.useRef(readyTaskIds);
-  readyTaskIdsRef.current = readyTaskIds;
+  const rewarmedBabasRef = import_react40.useRef(new Set);
+  const warmBabaIdsRef = import_react40.useRef(warmBabaIds);
+  warmBabaIdsRef.current = warmBabaIds;
+  const readyBabaIdsRef = import_react40.useRef(readyBabaIds);
+  readyBabaIdsRef.current = readyBabaIds;
   const closingTabIdsRef = import_react40.useRef(closingTabIds);
   closingTabIdsRef.current = closingTabIds;
   const readyWaitersRef = import_react40.useRef(new Map);
   const loadFallbackTimersRef = import_react40.useRef(new Map);
-  const taskGensRef = import_react40.useRef(new Map);
-  const taskGensSeededRef = import_react40.useRef(false);
-  if (!taskGensSeededRef.current) {
-    taskGensSeededRef.current = true;
-    for (const p of bootstrap.initial?.tasks ?? []) {
-      taskGensRef.current.set(p.taskId, p.gen);
+  const babaGensRef = import_react40.useRef(new Map);
+  const babaGensSeededRef = import_react40.useRef(false);
+  if (!babaGensSeededRef.current) {
+    babaGensSeededRef.current = true;
+    for (const p of bootstrap.initial?.babas ?? []) {
+      babaGensRef.current.set(p.babaId, p.gen);
     }
   }
   const routeRef = import_react40.useRef(route);
@@ -54927,28 +54927,28 @@ function Studio({
   const onHostEventRef = import_react40.useRef(() => {});
   const { api, lostConnection, recoverFromHostRestart } = useHostConnection(bootstrap, {
     onOpen: () => {
-      api(`/__api/calls?project=${encodeURIComponent(slug)}`).then((res) => res.calls && setHeld(res), () => {});
+      api(`/__api/calls?home=${encodeURIComponent(slug)}`).then((res) => res.calls && setHeld(res), () => {});
     },
     onEvent: (event) => onHostEventRef.current(event)
   }, slug);
   const navigate = import_react40.useCallback((rawTo, { replace = false } = {}) => {
     const to = rawTo || "/";
-    const url = workspacePath(slug, to);
+    const url = homePath(slug, to);
     if (location.pathname !== url) {
       history[replace ? "replaceState" : "pushState"](null, "", url);
     }
     setAddress(to);
     const parsed = routeKind(to);
-    if (parsed.kind === "task") {
-      setUnreadTasks((cur) => {
-        if (!cur.has(parsed.taskId)) {
+    if (parsed.kind === "baba") {
+      setUnreadBabas((cur) => {
+        if (!cur.has(parsed.babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(parsed.taskId);
+        next.delete(parsed.babaId);
         return next;
       });
-      setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
+      setWarmBabaIds((cur) => cur.includes(parsed.babaId) ? cur : [...cur, parsed.babaId]);
     }
   }, [slug]);
   import_react40.useEffect(() => {
@@ -54956,8 +54956,8 @@ function Studio({
       const next = placeOf(slug, location.pathname);
       setAddress(next);
       const parsed = routeKind(next);
-      if (parsed.kind === "task") {
-        setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
+      if (parsed.kind === "baba") {
+        setWarmBabaIds((cur) => cur.includes(parsed.babaId) ? cur : [...cur, parsed.babaId]);
       }
     };
     window.addEventListener("popstate", onPop);
@@ -55024,29 +55024,29 @@ function Studio({
   layeredSettingsRef.current = layeredSettings;
   const refreshCore = import_react40.useCallback(async () => {
     try {
-      const project = `project=${encodeURIComponent(slug)}`;
-      const [projectsRes, skillsRes, pwRes, tasksRes, statusRes, layeredRes] = await Promise.all([
-        api(`/__api/projects?${project}`),
-        api(`/__api/skills?${project}&scope=project`),
-        api(`/__api/promptware?${project}&scope=project`),
-        api(`/__api/tasks?all=1&peek=1&${project}`),
+      const home = `home=${encodeURIComponent(slug)}`;
+      const [homesRes, skillsRes, pwRes, babasRes, statusRes, layeredRes] = await Promise.all([
+        api(`/__api/homes?${home}`),
+        api(`/__api/skills?${home}&scope=home`),
+        api(`/__api/promptware?${home}&scope=home`),
+        api(`/__api/babas?all=1&peek=1&${home}`),
         api("/__api/status"),
-        api(`/__api/settings?${project}&layered=1`)
+        api(`/__api/settings?${home}&layered=1`)
       ]);
-      if (!projectsRes?.projects?.[0]) {
+      if (!homesRes?.homes?.[0]) {
         location.reload();
         return;
       }
-      setWorkspace(projectsRes.projects[0]);
-      const nextTasks = tasksRes.tasks ?? [];
+      setHome(homesRes.homes[0]);
+      const nextBabas = babasRes.babas ?? [];
       const parsed = routeKind(routeRef.current);
-      const focusedId = parsed.kind === "task" ? parsed.taskId : null;
-      for (const p of nextTasks) {
-        const prev = taskGensRef.current.get(p.taskId);
-        if (prev !== undefined && p.gen > prev && p.runtime !== "closed" && p.taskId !== focusedId) {
-          setUnreadTasks((cur) => new Set(cur).add(p.taskId));
+      const focusedId = parsed.kind === "baba" ? parsed.babaId : null;
+      for (const p of nextBabas) {
+        const prev = babaGensRef.current.get(p.babaId);
+        if (prev !== undefined && p.gen > prev && p.runtime !== "closed" && p.babaId !== focusedId) {
+          setUnreadBabas((cur) => new Set(cur).add(p.babaId));
         }
-        taskGensRef.current.set(p.taskId, p.gen);
+        babaGensRef.current.set(p.babaId, p.gen);
       }
       if (Array.isArray(skillsRes?.skills)) {
         setSkills(skillsRes.skills);
@@ -55054,9 +55054,9 @@ function Studio({
       if (pwRes && typeof pwRes === "object" && !("error" in pwRes) && Array.isArray(pwRes.skills)) {
         setPromptware(pwRes);
       }
-      if (Array.isArray(tasksRes?.tasks)) {
-        setTasks(nextTasks);
-        setTasksLoaded(true);
+      if (Array.isArray(babasRes?.babas)) {
+        setBabas(nextBabas);
+        setBabasLoaded(true);
       }
       if (statusRes && typeof statusRes === "object" && !("error" in statusRes) && statusRes.service && statusRes.health) {
         setStatus(statusRes);
@@ -55080,7 +55080,7 @@ function Studio({
       localSettingsGuardUntilRef.current = Date.now() + 450;
       api("/__api/settings/preview", {
         method: "POST",
-        body: JSON.stringify({ ...patch, project: slug })
+        body: JSON.stringify({ ...patch, home: slug })
       }).catch(() => {});
     }, 40);
   }, [api]);
@@ -55096,9 +55096,9 @@ function Studio({
       const snap = layeredSettingsRef.current;
       const unshadowed = {};
       for (const [k, v] of Object.entries(patch)) {
-        const projHas = snap?.layers.project && Object.prototype.hasOwnProperty.call(snap.layers.project, k);
+        const projHas = snap?.layers.home && Object.prototype.hasOwnProperty.call(snap.layers.home, k);
         const localHas = snap?.layers.local && Object.prototype.hasOwnProperty.call(snap.layers.local, k);
-        const shadowed = layer === "user" && (projHas || localHas) || layer === "project" && localHas;
+        const shadowed = layer === "user" && (projHas || localHas) || layer === "home" && localHas;
         if (!shadowed) {
           unshadowed[k] = v;
         }
@@ -55112,7 +55112,7 @@ function Studio({
       body: JSON.stringify({
         ...patch,
         layer,
-        project: slug,
+        home: slug,
         ...opts.resetKeys !== undefined ? { resetKeys: opts.resetKeys } : {},
         layered: true
       })
@@ -55122,45 +55122,45 @@ function Studio({
       setSettings(saved.effective);
     }
   }, [api]);
-  const clearFallbackTimer = import_react40.useCallback((taskId) => {
-    const timer = loadFallbackTimersRef.current.get(taskId);
+  const clearFallbackTimer = import_react40.useCallback((babaId) => {
+    const timer = loadFallbackTimersRef.current.get(babaId);
     if (timer !== undefined) {
       clearTimeout(timer);
-      loadFallbackTimersRef.current.delete(taskId);
+      loadFallbackTimersRef.current.delete(babaId);
     }
   }, []);
-  const resolveReadyWaiters = import_react40.useCallback((taskId) => {
-    const waiters = readyWaitersRef.current.get(taskId);
+  const resolveReadyWaiters = import_react40.useCallback((babaId) => {
+    const waiters = readyWaitersRef.current.get(babaId);
     if (!waiters) {
       return;
     }
-    readyWaitersRef.current.delete(taskId);
+    readyWaitersRef.current.delete(babaId);
     for (const done of waiters) {
       done();
     }
   }, []);
-  const markTaskReady = import_react40.useCallback((taskId) => {
-    clearFallbackTimer(taskId);
-    setReadyTaskIds((cur) => {
-      if (cur.has(taskId)) {
+  const markBabaReady = import_react40.useCallback((babaId) => {
+    clearFallbackTimer(babaId);
+    setReadyBabaIds((cur) => {
+      if (cur.has(babaId)) {
         return cur;
       }
       const next = new Set(cur);
-      next.add(taskId);
+      next.add(babaId);
       return next;
     });
-    setLoadingTasks((cur) => {
-      if (!cur.has(taskId)) {
+    setLoadingBabas((cur) => {
+      if (!cur.has(babaId)) {
         return cur;
       }
       const next = new Set(cur);
-      next.delete(taskId);
+      next.delete(babaId);
       return next;
     });
-    resolveReadyWaiters(taskId);
+    resolveReadyWaiters(babaId);
   }, [clearFallbackTimer, resolveReadyWaiters]);
-  const waitForTaskReady = import_react40.useCallback((taskId, timeoutMs = 2500) => {
-    if (readyTaskIdsRef.current.has(taskId)) {
+  const waitForBabaReady = import_react40.useCallback((babaId, timeoutMs = 2500) => {
+    if (readyBabaIdsRef.current.has(babaId)) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -55174,14 +55174,14 @@ function Studio({
         resolve();
       };
       const timer = setTimeout(() => {
-        markTaskReady(taskId);
+        markBabaReady(babaId);
         finish();
       }, timeoutMs);
-      const list = readyWaitersRef.current.get(taskId) ?? [];
+      const list = readyWaitersRef.current.get(babaId) ?? [];
       list.push(finish);
-      readyWaitersRef.current.set(taskId, list);
+      readyWaitersRef.current.set(babaId, list);
     });
-  }, [markTaskReady]);
+  }, [markBabaReady]);
   import_react40.useEffect(() => {
     const onMessage = (ev) => {
       const originAllowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${bootstrap.port}`);
@@ -55189,9 +55189,9 @@ function Studio({
         return;
       }
       const msg = ev.data;
-      const readyId = msg.type === "baba:task:ready" ? msg.taskId : msg.type === "baba:page:ready" ? msg.pageId : undefined;
+      const readyId = msg.type === "baba:ready" ? msg.babaId : msg.type === "baba:task:ready" ? msg.taskId : msg.type === "baba:page:ready" ? msg.pageId : undefined;
       if (typeof readyId === "string" && readyId.length > 0) {
-        markTaskReady(readyId);
+        markBabaReady(readyId);
       }
     };
     window.addEventListener("message", onMessage);
@@ -55202,68 +55202,68 @@ function Studio({
       }
       loadFallbackTimersRef.current.clear();
     };
-  }, [bootstrap.port, markTaskReady]);
-  const prewarmAndFocus = import_react40.useCallback(async (taskId) => {
-    if (warmTaskIdsRef.current.includes(taskId) && readyTaskIdsRef.current.has(taskId)) {
-      setUnreadTasks((cur) => {
-        if (!cur.has(taskId)) {
+  }, [bootstrap.port, markBabaReady]);
+  const prewarmAndFocus = import_react40.useCallback(async (babaId) => {
+    if (warmBabaIdsRef.current.includes(babaId) && readyBabaIdsRef.current.has(babaId)) {
+      setUnreadBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
-      navigate(`/tasks/${encodeURIComponent(taskId)}`);
+      navigate(`/babas/${encodeURIComponent(babaId)}`);
       return;
     }
-    setPendingTabIds((cur) => new Set(cur).add(taskId));
-    setWarmTaskIds((cur) => cur.includes(taskId) ? cur : [...cur, taskId]);
+    setPendingTabIds((cur) => new Set(cur).add(babaId));
+    setWarmBabaIds((cur) => cur.includes(babaId) ? cur : [...cur, babaId]);
     try {
-      await waitForTaskReady(taskId);
+      await waitForBabaReady(babaId);
     } finally {
       setPendingTabIds((cur) => {
-        if (!cur.has(taskId)) {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
     }
-    setUnreadTasks((cur) => {
-      if (!cur.has(taskId)) {
+    setUnreadBabas((cur) => {
+      if (!cur.has(babaId)) {
         return cur;
       }
       const next = new Set(cur);
-      next.delete(taskId);
+      next.delete(babaId);
       return next;
     });
-    navigate(`/tasks/${encodeURIComponent(taskId)}`);
-  }, [navigate, waitForTaskReady]);
-  const openSkillTask = import_react40.useCallback(async (skill, opts = {}) => {
-    if (!opts.headless && opts.taskId) {
-      const existingLive = tasks.find((p) => p.taskId === opts.taskId && (p.runtime !== "closed" || p.open));
+    navigate(`/babas/${encodeURIComponent(babaId)}`);
+  }, [navigate, waitForBabaReady]);
+  const openSkillBaba = import_react40.useCallback(async (skill, opts = {}) => {
+    if (!opts.headless && opts.babaId) {
+      const existingLive = babas.find((p) => p.babaId === opts.babaId && (p.runtime !== "closed" || p.open));
       if (existingLive) {
-        await prewarmAndFocus(existingLive.taskId);
+        await prewarmAndFocus(existingLive.babaId);
         return;
       }
     }
     if (!opts.headless) {
-      if (opts.taskId) {
-        setPendingTabIds((cur) => new Set(cur).add(opts.taskId));
+      if (opts.babaId) {
+        setPendingTabIds((cur) => new Set(cur).add(opts.babaId));
       } else {
         setOpeningSkills((cur) => new Set(cur).add(skill));
       }
     }
-    let openedTaskId = null;
+    let openedBabaId = null;
     try {
       const res = await api("/__api/open", {
         method: "POST",
         body: JSON.stringify({
           skill,
-          ...opts.taskId ? { taskId: opts.taskId } : {},
+          ...opts.babaId ? { babaId: opts.babaId } : {},
           ...opts.headless ? { headless: true } : {},
-          project: slug
+          home: slug
         })
       });
       if (res.error) {
@@ -55272,15 +55272,15 @@ function Studio({
       }
       if (opts.headless) {
         await refreshCore();
-        notify(`Opened headless ${res.taskId} (${res.skill})`);
+        notify(`Opened headless ${res.babaId} (${res.skill})`);
         return;
       }
-      openedTaskId = res.taskId;
+      openedBabaId = res.babaId;
       const nowIso = new Date().toISOString();
-      setTasks((cur) => {
-        const existing = cur.find((p) => p.taskId === res.taskId);
+      setBabas((cur) => {
+        const existing = cur.find((p) => p.babaId === res.babaId);
         if (existing) {
-          return cur.map((p) => p.taskId === res.taskId ? {
+          return cur.map((p) => p.babaId === res.babaId ? {
             ...p,
             runtime: "browser",
             gen: res.gen,
@@ -55292,9 +55292,9 @@ function Studio({
         return [
           ...cur,
           {
-            taskId: res.taskId,
+            babaId: res.babaId,
             skill: res.skill,
-            projectDir: workspace.path,
+            homeDir: home.path,
             runtime: "browser",
             gen: res.gen,
             route: "/",
@@ -55305,39 +55305,39 @@ function Studio({
           }
         ];
       });
-      setOpeningTasks((cur) => new Set(cur).add(res.taskId));
-      setWarmTaskIds((cur) => cur.includes(res.taskId) ? cur : [...cur, res.taskId]);
-      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
+      setOpeningBabas((cur) => new Set(cur).add(res.babaId));
+      setWarmBabaIds((cur) => cur.includes(res.babaId) ? cur : [...cur, res.babaId]);
+      setLoadingBabas((cur) => new Set(cur).add(res.babaId));
       refreshCore();
       window.setTimeout(() => {
-        setOpeningTasks((cur) => {
-          if (!cur.has(res.taskId)) {
+        setOpeningBabas((cur) => {
+          if (!cur.has(res.babaId)) {
             return cur;
           }
           const next = new Set(cur);
-          next.delete(res.taskId);
+          next.delete(res.babaId);
           return next;
         });
       }, 4000);
-      await waitForTaskReady(res.taskId);
-      setUnreadTasks((cur) => {
-        if (!cur.has(res.taskId)) {
+      await waitForBabaReady(res.babaId);
+      setUnreadBabas((cur) => {
+        if (!cur.has(res.babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(res.taskId);
+        next.delete(res.babaId);
         return next;
       });
-      navigate(`/tasks/${encodeURIComponent(res.taskId)}`);
+      navigate(`/babas/${encodeURIComponent(res.babaId)}`);
     } finally {
       if (!opts.headless) {
-        if (opts.taskId) {
+        if (opts.babaId) {
           setPendingTabIds((cur) => {
-            if (!cur.has(opts.taskId)) {
+            if (!cur.has(opts.babaId)) {
               return cur;
             }
             const next = new Set(cur);
-            next.delete(opts.taskId);
+            next.delete(opts.babaId);
             return next;
           });
         } else {
@@ -55351,195 +55351,195 @@ function Studio({
           });
         }
       }
-      if (openedTaskId && !opts.headless) {
+      if (openedBabaId && !opts.headless) {
         setPendingTabIds((cur) => {
-          if (!cur.has(openedTaskId)) {
+          if (!cur.has(openedBabaId)) {
             return cur;
           }
           const next = new Set(cur);
-          next.delete(openedTaskId);
+          next.delete(openedBabaId);
           return next;
         });
       }
     }
-  }, [api, navigate, notify, tasks, prewarmAndFocus, refreshCore, slug, waitForTaskReady, workspace.path]);
-  const resetTask = import_react40.useCallback(async (taskId) => {
-    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/reset`, {
+  }, [api, navigate, notify, babas, prewarmAndFocus, refreshCore, slug, waitForBabaReady, home.path]);
+  const resetBaba = import_react40.useCallback(async (babaId) => {
+    const res = await api(`/__api/babas/${encodeURIComponent(babaId)}/reset`, {
       method: "POST",
-      body: JSON.stringify({ project: slug })
+      body: JSON.stringify({ home: slug })
     });
     if (res?.error) {
       notify(res.error.message);
       return;
     }
-    notify(res.canUndo ? `Reset ${res.taskId}. Undo is in its menu` : `Reset ${res.taskId}`);
+    notify(res.canUndo ? `Reset ${res.babaId}. Undo is in its menu` : `Reset ${res.babaId}`);
     await refreshCore();
     const parsed = routeKind(routeRef.current);
-    if (parsed.kind === "task" && parsed.taskId === res.taskId) {
-      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
+    if (parsed.kind === "baba" && parsed.babaId === res.babaId) {
+      setLoadingBabas((cur) => new Set(cur).add(res.babaId));
     }
   }, [api, notify, refreshCore]);
-  const undoReset = import_react40.useCallback(async (taskId) => {
-    const res = await api(`/__api/tasks/${encodeURIComponent(taskId)}/undo`, {
+  const undoReset = import_react40.useCallback(async (babaId) => {
+    const res = await api(`/__api/babas/${encodeURIComponent(babaId)}/undo`, {
       method: "POST",
-      body: JSON.stringify({ project: slug })
+      body: JSON.stringify({ home: slug })
     });
     if (res?.error) {
       notify(res.error.message);
       return;
     }
-    notify(res.canUndo ? `Undid the reset of ${res.taskId}. Undo again returns to the newer work` : `Undid the reset of ${res.taskId}`);
+    notify(res.canUndo ? `Undid the reset of ${res.babaId}. Undo again returns to the newer work` : `Undid the reset of ${res.babaId}`);
     await refreshCore();
     const parsed = routeKind(routeRef.current);
-    if (parsed.kind === "task" && parsed.taskId === res.taskId) {
-      setLoadingTasks((cur) => new Set(cur).add(res.taskId));
+    if (parsed.kind === "baba" && parsed.babaId === res.babaId) {
+      setLoadingBabas((cur) => new Set(cur).add(res.babaId));
     }
   }, [api, notify, refreshCore]);
-  const closeTask = import_react40.useCallback(async (taskId) => {
-    if (closingTabIdsRef.current.has(taskId)) {
+  const closeBaba = import_react40.useCallback(async (babaId) => {
+    if (closingTabIdsRef.current.has(babaId)) {
       return;
     }
-    setClosingTabIds((cur) => new Set(cur).add(taskId));
-    const closing = tasks.find((p) => p.taskId === taskId);
+    setClosingTabIds((cur) => new Set(cur).add(babaId));
+    const closing = babas.find((p) => p.babaId === babaId);
     const currentRoute = routeKind(routeRef.current);
-    const isViewingClosed = currentRoute.kind === "task" && currentRoute.taskId === taskId;
-    const candidates = isViewingClosed && closing ? tasks.filter((p) => p.taskId !== taskId && p.skill === closing.skill && (p.runtime !== "closed" || p.open) && !closingTabIdsRef.current.has(p.taskId)) : [];
-    const sibling = candidates.find((p) => warmTaskIdsRef.current.includes(p.taskId) && readyTaskIdsRef.current.has(p.taskId)) ?? candidates[0];
+    const isViewingClosed = currentRoute.kind === "baba" && currentRoute.babaId === babaId;
+    const candidates = isViewingClosed && closing ? babas.filter((p) => p.babaId !== babaId && p.skill === closing.skill && (p.runtime !== "closed" || p.open) && !closingTabIdsRef.current.has(p.babaId)) : [];
+    const sibling = candidates.find((p) => warmBabaIdsRef.current.includes(p.babaId) && readyBabaIdsRef.current.has(p.babaId)) ?? candidates[0];
     try {
-      const siblingWarm = sibling && !readyTaskIdsRef.current.has(sibling.taskId) ? (() => {
-        setWarmTaskIds((cur) => cur.includes(sibling.taskId) ? cur : [...cur, sibling.taskId]);
-        return waitForTaskReady(sibling.taskId);
+      const siblingWarm = sibling && !readyBabaIdsRef.current.has(sibling.babaId) ? (() => {
+        setWarmBabaIds((cur) => cur.includes(sibling.babaId) ? cur : [...cur, sibling.babaId]);
+        return waitForBabaReady(sibling.babaId);
       })() : Promise.resolve();
       const [closeRes] = await Promise.all([
         api("/__api/close", {
           method: "POST",
-          body: JSON.stringify({ taskId })
+          body: JSON.stringify({ babaId })
         }),
         siblingWarm
       ]);
       const nowRoute = routeKind(routeRef.current);
-      if (nowRoute.kind === "task" && nowRoute.taskId === taskId) {
-        navigate(sibling ? `/tasks/${encodeURIComponent(sibling.taskId)}` : "/");
+      if (nowRoute.kind === "baba" && nowRoute.babaId === babaId) {
+        navigate(sibling ? `/babas/${encodeURIComponent(sibling.babaId)}` : "/");
       }
-      clearFallbackTimer(taskId);
-      resolveReadyWaiters(taskId);
-      setTasks((cur) => closeRes.saved ? cur.map((p) => p.taskId === taskId ? { ...p, runtime: "closed", open: false, hasSave: true } : p) : cur.filter((p) => p.taskId !== taskId));
-      setWarmTaskIds((cur) => cur.filter((id) => id !== taskId));
-      setReadyTaskIds((cur) => {
-        if (!cur.has(taskId)) {
+      clearFallbackTimer(babaId);
+      resolveReadyWaiters(babaId);
+      setBabas((cur) => closeRes.saved ? cur.map((p) => p.babaId === babaId ? { ...p, runtime: "closed", open: false, hasSave: true } : p) : cur.filter((p) => p.babaId !== babaId));
+      setWarmBabaIds((cur) => cur.filter((id) => id !== babaId));
+      setReadyBabaIds((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
-      setOpeningTasks((cur) => {
-        if (!cur.has(taskId)) {
+      setOpeningBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
-      setLoadingTasks((cur) => {
-        if (!cur.has(taskId)) {
+      setLoadingBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
       refreshCore();
     } finally {
       setClosingTabIds((cur) => {
-        if (!cur.has(taskId)) {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
     }
-  }, [api, clearFallbackTimer, navigate, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
-  const deleteTask = import_react40.useCallback(async (taskId) => {
-    if (closingTabIdsRef.current.has(taskId)) {
+  }, [api, clearFallbackTimer, navigate, babas, refreshCore, resolveReadyWaiters, waitForBabaReady]);
+  const deleteBaba = import_react40.useCallback(async (babaId) => {
+    if (closingTabIdsRef.current.has(babaId)) {
       return;
     }
-    setClosingTabIds((cur) => new Set(cur).add(taskId));
-    const deleting = tasks.find((p) => p.taskId === taskId);
+    setClosingTabIds((cur) => new Set(cur).add(babaId));
+    const deleting = babas.find((p) => p.babaId === babaId);
     const currentRoute = routeKind(routeRef.current);
-    const isViewingDeleted = currentRoute.kind === "task" && currentRoute.taskId === taskId;
-    const candidates = isViewingDeleted && deleting ? tasks.filter((p) => p.taskId !== taskId && p.skill === deleting.skill && (p.runtime !== "closed" || p.open) && !closingTabIdsRef.current.has(p.taskId)) : [];
-    const sibling = candidates.find((p) => warmTaskIdsRef.current.includes(p.taskId) && readyTaskIdsRef.current.has(p.taskId)) ?? candidates[0];
+    const isViewingDeleted = currentRoute.kind === "baba" && currentRoute.babaId === babaId;
+    const candidates = isViewingDeleted && deleting ? babas.filter((p) => p.babaId !== babaId && p.skill === deleting.skill && (p.runtime !== "closed" || p.open) && !closingTabIdsRef.current.has(p.babaId)) : [];
+    const sibling = candidates.find((p) => warmBabaIdsRef.current.includes(p.babaId) && readyBabaIdsRef.current.has(p.babaId)) ?? candidates[0];
     try {
-      const siblingWarm = sibling && !readyTaskIdsRef.current.has(sibling.taskId) ? (() => {
-        setWarmTaskIds((cur) => cur.includes(sibling.taskId) ? cur : [...cur, sibling.taskId]);
-        return waitForTaskReady(sibling.taskId);
+      const siblingWarm = sibling && !readyBabaIdsRef.current.has(sibling.babaId) ? (() => {
+        setWarmBabaIds((cur) => cur.includes(sibling.babaId) ? cur : [...cur, sibling.babaId]);
+        return waitForBabaReady(sibling.babaId);
       })() : Promise.resolve();
       await Promise.all([
-        api(`/__api/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" }),
+        api(`/__api/babas/${encodeURIComponent(babaId)}`, { method: "DELETE" }),
         siblingWarm
       ]);
       const nowRoute = routeKind(routeRef.current);
-      if (nowRoute.kind === "task" && nowRoute.taskId === taskId) {
-        navigate(sibling ? `/tasks/${encodeURIComponent(sibling.taskId)}` : "/");
+      if (nowRoute.kind === "baba" && nowRoute.babaId === babaId) {
+        navigate(sibling ? `/babas/${encodeURIComponent(sibling.babaId)}` : "/");
       }
-      clearFallbackTimer(taskId);
-      resolveReadyWaiters(taskId);
-      setTasks((cur) => cur.filter((p) => p.taskId !== taskId));
-      setWarmTaskIds((cur) => cur.filter((id) => id !== taskId));
-      setReadyTaskIds((cur) => {
-        if (!cur.has(taskId)) {
+      clearFallbackTimer(babaId);
+      resolveReadyWaiters(babaId);
+      setBabas((cur) => cur.filter((p) => p.babaId !== babaId));
+      setWarmBabaIds((cur) => cur.filter((id) => id !== babaId));
+      setReadyBabaIds((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
-      setOpeningTasks((cur) => {
-        if (!cur.has(taskId)) {
+      setOpeningBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
-      setLoadingTasks((cur) => {
-        if (!cur.has(taskId)) {
+      setLoadingBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
-      notify(`Deleted saved task ${taskId}`);
+      notify(`Deleted saved baba ${babaId}`);
       refreshCore();
     } finally {
       setClosingTabIds((cur) => {
-        if (!cur.has(taskId)) {
+        if (!cur.has(babaId)) {
           return cur;
         }
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
     }
-  }, [api, clearFallbackTimer, navigate, notify, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady]);
-  const reloadTask = import_react40.useCallback(async (taskId) => {
-    setLoadingTasks((cur) => new Set(cur).add(taskId));
+  }, [api, clearFallbackTimer, navigate, notify, babas, refreshCore, resolveReadyWaiters, waitForBabaReady]);
+  const reloadBaba = import_react40.useCallback(async (babaId) => {
+    setLoadingBabas((cur) => new Set(cur).add(babaId));
     const res = await api("/__api/reload", {
       method: "POST",
-      body: JSON.stringify({ taskId })
+      body: JSON.stringify({ babaId })
     });
     if (res.error) {
-      setLoadingTasks((cur) => {
+      setLoadingBabas((cur) => {
         const next = new Set(cur);
-        next.delete(taskId);
+        next.delete(babaId);
         return next;
       });
       notify(res.error.message);
     } else {
-      notify(`Reloaded ${res.skill ?? taskId}`);
+      notify(`Reloaded ${res.skill ?? babaId}`);
     }
   }, [api, notify]);
   onHostEventRef.current = (msg) => {
@@ -55549,39 +55549,39 @@ function Studio({
       }
     } else if (msg.type === "calls_changed" && msg.payload) {
       setHeld(msg.payload);
-    } else if (msg.type === "task_reloaded" && msg.payload) {
+    } else if (msg.type === "baba_reloaded" && msg.payload) {
       const info = msg.payload;
-      setLoadingTasks((cur) => {
+      setLoadingBabas((cur) => {
         const next = new Set(cur);
-        next.delete(info.taskId);
+        next.delete(info.babaId);
         return next;
       });
-      notify(`Live reloaded ${info.skill} (${info.taskId})`);
+      notify(`Live reloaded ${info.skill} (${info.babaId})`);
       refreshCore();
     } else if (msg.type !== "audit_event") {
       refreshCore();
     }
   };
-  const leaveWorkspace = import_react40.useCallback(async () => {
+  const leaveHome = import_react40.useCallback(async () => {
     setLeaving("saving");
     await api("/__api/suspend", {
       method: "POST",
-      body: JSON.stringify({ project: slug })
+      body: JSON.stringify({ home: slug })
     }).catch(() => null);
     location.assign("/");
   }, [api, slug]);
-  const callsLostOnLeave = heldCalls.filter((call) => tasks.some((task) => task.taskId === call.taskId && task.runtime === "browser")).length;
+  const callsLostOnLeave = heldCalls.filter((call) => babas.some((baba) => baba.babaId === call.babaId && baba.runtime === "browser")).length;
   const requestLeave = () => {
     if (callsLostOnLeave > 0) {
       setLeaving("asking");
     } else {
-      leaveWorkspace();
+      leaveHome();
     }
   };
   import_react40.useEffect(() => {
     const parsed = routeKind(route);
-    if (parsed.kind === "task") {
-      setWarmTaskIds((cur) => cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]);
+    if (parsed.kind === "baba") {
+      setWarmBabaIds((cur) => cur.includes(parsed.babaId) ? cur : [...cur, parsed.babaId]);
     }
   }, [route]);
   import_react40.useEffect(() => {
@@ -55590,10 +55590,10 @@ function Studio({
     }
   }, [bootstrap.initial, refreshCore]);
   import_react40.useEffect(() => {
-    const scopeName = placeLabel(workspace);
-    if (parsedRoute.kind === "task") {
-      const p = tasks.find((x) => x.taskId === parsedRoute.taskId);
-      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.taskId} · ${scopeName}`;
+    const scopeName = placeLabel(home);
+    if (parsedRoute.kind === "baba") {
+      const p = babas.find((x) => x.babaId === parsedRoute.babaId);
+      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.babaId} · ${scopeName}`;
     } else if (parsedRoute.kind === "skill-audit") {
       document.title = `${parsedRoute.skillSlug} audit · ${scopeName}`;
     } else if (parsedRoute.kind === "skills") {
@@ -55603,15 +55603,15 @@ function Studio({
     } else {
       document.title = scopeName;
     }
-  }, [parsedRoute, tasks, workspace]);
+  }, [parsedRoute, babas, home]);
   const skillEntries = import_react40.useMemo(() => {
     const skillMap = new Map(skills.map((s) => [s.name, s]));
     const pwMap = new Map((promptware?.skills ?? []).map((s) => [s.slug, s]));
-    const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]));
+    const warmIndex = new Map(warmBabaIds.map((id, i) => [id, i]));
     const openBySkill = new Map;
     const savedBySkill = new Map;
-    for (const p of tasks) {
-      if (p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)) {
+    for (const p of babas) {
+      if (p.runtime !== "closed" || p.open || openingBabas.has(p.babaId) || warmIndex.has(p.babaId)) {
         const list = openBySkill.get(p.skill) ?? [];
         list.push(p);
         openBySkill.set(p.skill, list);
@@ -55623,9 +55623,9 @@ function Studio({
     }
     for (const list of openBySkill.values()) {
       list.sort((a, b) => {
-        const ia = warmIndex.has(a.taskId) ? warmIndex.get(a.taskId) : 1e4;
-        const ib = warmIndex.has(b.taskId) ? warmIndex.get(b.taskId) : 1e4;
-        return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId);
+        const ia = warmIndex.has(a.babaId) ? warmIndex.get(a.babaId) : 1e4;
+        const ib = warmIndex.has(b.babaId) ? warmIndex.get(b.babaId) : 1e4;
+        return ia !== ib ? ia - ib : a.babaId.localeCompare(b.babaId);
       });
     }
     for (const list of savedBySkill.values()) {
@@ -55662,93 +55662,93 @@ function Studio({
     const tierOf = (entry) => entry.hasUi ? 0 : entry.hasBaba ? 1 : 2;
     entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill));
     return entries;
-  }, [tasks, skills, promptware, warmTaskIds, openingTasks]);
+  }, [babas, skills, promptware, warmBabaIds, openingBabas]);
   import_react40.useEffect(() => {
     try {
-      sessionStorage.setItem(warmTasksKey(slug), JSON.stringify(warmTaskIds));
+      sessionStorage.setItem(warmBabasKey(slug), JSON.stringify(warmBabaIds));
     } catch {}
-  }, [slug, warmTaskIds]);
+  }, [slug, warmBabaIds]);
   import_react40.useEffect(() => {
-    if (!tasksLoaded) {
+    if (!babasLoaded) {
       return;
     }
-    const openIds = new Set(tasks.filter((p) => p.runtime !== "closed" || p.open).map((p) => p.taskId));
-    setOpeningTasks((cur) => {
+    const openIds = new Set(babas.filter((p) => p.runtime !== "closed" || p.open).map((p) => p.babaId));
+    setOpeningBabas((cur) => {
       let changed = false;
       const next = new Set(cur);
       for (const id of cur) {
-        if (openIds.has(id) && readyTaskIds.has(id)) {
+        if (openIds.has(id) && readyBabaIds.has(id)) {
           next.delete(id);
           changed = true;
         }
       }
       return changed ? next : cur;
     });
-    setWarmTaskIds((cur) => {
-      const next = cur.filter((id) => openIds.has(id) || openingTasks.has(id) || pendingTabIds.has(id) || closingTabIds.has(id));
+    setWarmBabaIds((cur) => {
+      const next = cur.filter((id) => openIds.has(id) || openingBabas.has(id) || pendingTabIds.has(id) || closingTabIds.has(id));
       return next.length === cur.length ? cur : next;
     });
-  }, [tasksLoaded, tasks, openingTasks, pendingTabIds, closingTabIds, readyTaskIds]);
+  }, [babasLoaded, babas, openingBabas, pendingTabIds, closingTabIds, readyBabaIds]);
   import_react40.useEffect(() => {
-    if (!tasksLoaded || parsedRoute.kind !== "task" || openingTasks.has(parsedRoute.taskId) || closingTabIds.has(parsedRoute.taskId)) {
+    if (!babasLoaded || parsedRoute.kind !== "baba" || openingBabas.has(parsedRoute.babaId) || closingTabIds.has(parsedRoute.babaId)) {
       return;
     }
-    const matched = tasks.find((p) => p.taskId === parsedRoute.taskId);
+    const matched = babas.find((p) => p.babaId === parsedRoute.babaId);
     if (matched) {
-      if (matched.runtime === "closed" && !rewarmedTasksRef.current.has(matched.taskId)) {
-        rewarmedTasksRef.current.add(matched.taskId);
-        openSkillTask(matched.skill, { taskId: matched.taskId });
+      if (matched.runtime === "closed" && !rewarmedBabasRef.current.has(matched.babaId)) {
+        rewarmedBabasRef.current.add(matched.babaId);
+        openSkillBaba(matched.skill, { babaId: matched.babaId });
       }
       return;
     }
     navigate("/");
-  }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, openSkillTask, navigate]);
-  const activeTask = parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null;
+  }, [babasLoaded, parsedRoute, babas, openingBabas, closingTabIds, openSkillBaba, navigate]);
+  const activeBaba = parsedRoute.kind === "baba" ? babas.find((p) => p.babaId === parsedRoute.babaId) ?? null : null;
   const stripTabs = import_react40.useMemo(() => {
-    const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]));
+    const warmIndex = new Map(warmBabaIds.map((id, i) => [id, i]));
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]));
-    return tasks.filter((p) => p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)).sort((a, b) => {
-      const ia = warmIndex.get(a.taskId) ?? 1e4;
-      const ib = warmIndex.get(b.taskId) ?? 1e4;
-      return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId);
-    }).map((task) => ({ task, title: titleBySkill.get(task.skill) || task.skill }));
-  }, [tasks, promptware, openingTasks, warmTaskIds]);
+    return babas.filter((p) => p.runtime !== "closed" || p.open || openingBabas.has(p.babaId) || warmIndex.has(p.babaId)).sort((a, b) => {
+      const ia = warmIndex.get(a.babaId) ?? 1e4;
+      const ib = warmIndex.get(b.babaId) ?? 1e4;
+      return ia !== ib ? ia - ib : a.babaId.localeCompare(b.babaId);
+    }).map((baba) => ({ baba, title: titleBySkill.get(baba.skill) || baba.skill }));
+  }, [babas, promptware, openingBabas, warmBabaIds]);
   const pageScope = import_react40.useMemo(() => {
     switch (parsedRoute.kind) {
-      case "task":
+      case "baba":
         return null;
       case "audit":
-        return { kind: "workspace", view: "audit" };
+        return { kind: "home", view: "audit" };
       case "skill-audit":
         return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" };
       case "skills":
         return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" };
       default:
-        return { kind: "workspace", view: "skills" };
+        return { kind: "home", view: "skills" };
     }
   }, [parsedRoute]);
   import_react40.useEffect(() => {
-    if (parsedRoute.kind === "task") {
-      lastActiveTaskIdRef.current = parsedRoute.taskId;
+    if (parsedRoute.kind === "baba") {
+      lastActiveBabaIdRef.current = parsedRoute.babaId;
       try {
-        sessionStorage.setItem(lastTaskKey(slug), parsedRoute.taskId);
+        sessionStorage.setItem(lastBabaKey(slug), parsedRoute.babaId);
       } catch {}
     }
   }, [parsedRoute, slug]);
   const continueSkill = import_react40.useCallback((entry) => {
     const latest = [...entry.openTabs, ...entry.savedTabs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-    openSkillTask(entry.skill, latest ? { taskId: latest.taskId } : {});
-  }, [openSkillTask]);
+    openSkillBaba(entry.skill, latest ? { babaId: latest.babaId } : {});
+  }, [openSkillBaba]);
   const toggleHome = import_react40.useCallback(() => {
     if (settingsOpen || routeKind(routeRef.current).kind !== "home") {
       navigate("/");
       return;
     }
-    const prevId = lastActiveTaskIdRef.current;
-    if (prevId && tasks.some((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))) {
+    const prevId = lastActiveBabaIdRef.current;
+    if (prevId && babas.some((t) => t.babaId === prevId && (t.runtime !== "closed" || t.open))) {
       prewarmAndFocus(prevId);
     }
-  }, [navigate, prewarmAndFocus, settingsOpen, tasks]);
+  }, [navigate, prewarmAndFocus, settingsOpen, babas]);
   import_react40.useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
@@ -55761,18 +55761,18 @@ function Studio({
   }, [toggleHome]);
   const settingsSkill = settingsScope?.skill ? skills.find((s) => s.name === settingsScope.skill) : undefined;
   const settingsEntry = settingsScope?.skill ? skillEntries.find((e) => e.skill === settingsScope.skill) : undefined;
-  const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : null;
-  const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId);
+  const visibleBabaId = parsedRoute.kind === "baba" ? parsedRoute.babaId : null;
+  const showLoadingLine = parsedRoute.kind === "baba" && loadingBabas.has(parsedRoute.babaId);
   const ctxValue = import_react40.useMemo(() => ({
     bootstrap,
     route,
     navigate,
-    workspace,
+    home,
     skills,
     promptware,
     skillEntries,
-    tasks,
-    unreadTasks,
+    babas,
+    unreadBabas,
     pendingTabIds,
     closingTabIds,
     openingSkills,
@@ -55784,13 +55784,13 @@ function Studio({
     api,
     previewSettings,
     updateSettings,
-    openSkillTask,
+    openSkillBaba,
     continueSkill,
-    resetTask,
+    resetBaba,
     undoReset,
-    closeTask,
-    deleteTask,
-    reloadTask,
+    closeBaba,
+    deleteBaba,
+    reloadBaba,
     refreshStatus,
     installHostService,
     removeHostService,
@@ -55801,12 +55801,12 @@ function Studio({
     bootstrap,
     route,
     navigate,
-    workspace,
+    home,
     skills,
     promptware,
     skillEntries,
-    tasks,
-    unreadTasks,
+    babas,
+    unreadBabas,
     pendingTabIds,
     closingTabIds,
     openingSkills,
@@ -55818,13 +55818,13 @@ function Studio({
     api,
     previewSettings,
     updateSettings,
-    openSkillTask,
+    openSkillBaba,
     continueSkill,
-    resetTask,
+    resetBaba,
     undoReset,
-    closeTask,
-    deleteTask,
-    reloadTask,
+    closeBaba,
+    deleteBaba,
+    reloadBaba,
     refreshStatus,
     installHostService,
     removeHostService,
@@ -55880,18 +55880,18 @@ function Studio({
                     }, pageScope.kind, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(SkillsMicroscope, {}, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
-                parsedRoute.kind === "task" && !readyTaskIds.has(parsedRoute.taskId) && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+                parsedRoute.kind === "baba" && !readyBabaIds.has(parsedRoute.babaId) && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
                   "aria-busy": "true",
                   className: "absolute inset-0 z-[15] flex items-center justify-center bg-background",
                   children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
                     className: "baba-shimmer h-1.5 w-32 rounded-full bg-foreground/[0.06]"
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
-                warmTaskIds.map((pid) => {
-                  const task = tasks.find((p) => p.taskId === pid);
-                  const isTarget = visibleTaskId === pid;
-                  const visible = isTarget && readyTaskIds.has(pid);
-                  if (!task) {
+                warmBabaIds.map((pid) => {
+                  const baba = babas.find((p) => p.babaId === pid);
+                  const isTarget = visibleBabaId === pid;
+                  const visible = isTarget && readyBabaIds.has(pid);
+                  if (!baba) {
                     return null;
                   }
                   return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("section", {
@@ -55900,16 +55900,16 @@ function Studio({
                     inert: !visible || undefined,
                     className: cn("absolute inset-0 flex min-h-0 flex-col bg-background", visible ? "z-20 opacity-100" : "pointer-events-none z-0 opacity-0"),
                     children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("iframe", {
-                      title: `${task.skill} (${task.taskId})`,
-                      "data-task-frame": pid,
-                      src: task.url,
+                      title: `${baba.skill} (${baba.babaId})`,
+                      "data-baba-frame": pid,
+                      src: baba.url,
                       style: { colorScheme: resolvedDark ? "dark" : "light" },
                       onLoad: () => {
-                        if (readyTaskIdsRef.current.has(pid)) {
+                        if (readyBabaIdsRef.current.has(pid)) {
                           return;
                         }
                         clearFallbackTimer(pid);
-                        loadFallbackTimersRef.current.set(pid, setTimeout(() => markTaskReady(pid), 180));
+                        loadFallbackTimersRef.current.set(pid, setTimeout(() => markBabaReady(pid), 180));
                       },
                       className: "block h-full w-full flex-1 border-0 bg-background"
                     }, undefined, false, undefined, this)
@@ -55917,21 +55917,21 @@ function Studio({
                 })
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(TaskBar, {
+            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(BabaBar, {
               homeActive: parsedRoute.kind === "home",
               tabs: stripTabs,
-              activeTaskId: activeTask?.taskId ?? null,
-              workspace,
+              activeBabaId: activeBaba?.babaId ?? null,
+              home,
               callsElsewhere: held.elsewhere ?? 0,
               onSelectHome: () => navigate("/"),
-              onSelectTab: (taskId) => {
-                if (parsedRoute.kind === "task" && parsedRoute.taskId === taskId) {
+              onSelectTab: (babaId) => {
+                if (parsedRoute.kind === "baba" && parsedRoute.babaId === babaId) {
                   navigate("/");
                   return;
                 }
-                prewarmAndFocus(taskId);
+                prewarmAndFocus(babaId);
               },
-              onNewTab: (skillName) => void openSkillTask(skillName),
+              onNewTab: (skillName) => void openSkillBaba(skillName),
               onShowSkill: (skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`),
               onExit: requestLeave
             }, undefined, false, undefined, this)
@@ -55957,7 +55957,7 @@ function Studio({
                 apiSkill: settingsSkill,
                 hasSettings: Boolean(settingsSkill?.hasSettings),
                 port: bootstrap.port,
-                projectSlug: slug,
+                homeSlug: slug,
                 resolvedDark
               }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(SettingsPage, {}, undefined, false, undefined, this)
             ]
@@ -55979,8 +55979,8 @@ function Studio({
                   /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(DialogDescription2, {
                     children: [
                       "Leaving ",
-                      placeLabel(workspace),
-                      " unloads its tasks, and a call waiting in one of them fails."
+                      placeLabel(home),
+                      " unloads its babas, and a call waiting in one of them fails."
                     ]
                   }, undefined, true, undefined, this)
                 ]
@@ -55995,7 +55995,7 @@ function Studio({
                   }, undefined, false, undefined, this),
                   /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
                     size: "sm",
-                    onClick: () => void leaveWorkspace(),
+                    onClick: () => void leaveHome(),
                     children: "Leave anyway"
                   }, undefined, false, undefined, this)
                 ]
@@ -56015,11 +56015,11 @@ function Studio({
   }, undefined, false, undefined, this);
 }
 
-// frontend/workspace-picker.tsx
+// frontend/home-picker.tsx
 var import_react41 = __toESM(require_react(), 1);
 var jsx_dev_runtime40 = __toESM(require_jsx_dev_runtime(), 1);
-function openWorkspace(project) {
-  location.assign(workspacePath(project.slug));
+function openHome(home) {
+  location.assign(homePath(home.slug));
 }
 function PlaceName({ place, nested }) {
   const { name, branch } = placeParts(place);
@@ -56040,7 +56040,7 @@ function PlaceName({ place, nested }) {
 function placeIcon(place, nested, listed) {
   return nested ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(GitBranch, {
     className: "opacity-60"
-  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(WorkspaceAvatar, {
+  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(HomeAvatar, {
     name: placeParts(place).name,
     className: cn("size-4.5 rounded-[4px] text-[8.5px]", !listed && "bg-transparent text-muted-foreground ring-1 ring-border ring-inset")
   }, undefined, false, undefined, this);
@@ -56053,7 +56053,7 @@ function useFound(api) {
   const [found, setFound] = import_react41.useState(null);
   import_react41.useEffect(() => {
     let gone = false;
-    api("/__api/fs/discover").then((res) => !gone && setFound(res), () => !gone && setFound({ homeDir: "", nativePickerSupported: false, projects: [] }));
+    api("/__api/fs/discover").then((res) => !gone && setFound(res), () => !gone && setFound({ userHomeDir: "", nativePickerSupported: false, homes: [] }));
     return () => {
       gone = true;
     };
@@ -56087,7 +56087,7 @@ function PanelRow({
   onHighlight,
   onRemove
 }) {
-  const { project } = row;
+  const { home } = row;
   const className = cn(ROW, row.quiet ? "text-muted-foreground" : "text-foreground");
   const content = /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(jsx_dev_runtime40.Fragment, {
     children: [
@@ -56099,7 +56099,7 @@ function PanelRow({
         }, undefined, false, undefined, this) : row.icon
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("span", {
-        className: cn("min-w-0 flex-1 truncate", project && !project.exists && "line-through opacity-60"),
+        className: cn("min-w-0 flex-1 truncate", home && !home.exists && "line-through opacity-60"),
         children: row.label
       }, undefined, false, undefined, this),
       row.note && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("span", {
@@ -56109,16 +56109,16 @@ function PanelRow({
     ]
   }, undefined, true, undefined, this);
   const body = /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
-    id: `workspace-row-${index}`,
+    id: `home-row-${index}`,
     role: "option",
     "aria-selected": highlighted,
-    "data-slot": "workspace-row",
+    "data-slot": "home-row",
     "data-row": row.key,
     onPointerMove: onHighlight,
     className: cn("flex items-center rounded-[5px]", highlighted && "bg-foreground/[0.07]"),
     children: [
-      project ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("a", {
-        href: workspacePath(project.slug),
+      home ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("a", {
+        href: homePath(home.slug),
         tabIndex: -1,
         className,
         children: content
@@ -56143,7 +56143,7 @@ function PanelRow({
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  return project ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(ContextMenu2, {
+  return home ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(ContextMenu2, {
     children: [
       /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(ContextMenuTrigger2, {
         asChild: true,
@@ -56153,7 +56153,7 @@ function PanelRow({
         className: "min-w-44",
         children: [
           /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(ContextMenuItem2, {
-            onSelect: () => void navigator.clipboard?.writeText(project.path),
+            onSelect: () => void navigator.clipboard?.writeText(home.path),
             children: [
               /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Copy, {
                 "aria-hidden": true
@@ -56163,7 +56163,7 @@ function PanelRow({
           }, undefined, true, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(ContextMenuItem2, {
             variant: "destructive",
-            onSelect: () => onRemove(project),
+            onSelect: () => onRemove(home),
             children: [
               /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Trash, {
                 "aria-hidden": true
@@ -56176,8 +56176,8 @@ function PanelRow({
     ]
   }, undefined, true, undefined, this) : body;
 }
-function WorkspacePicker({ bootstrap }) {
-  const [projects, setProjects] = import_react41.useState(() => bootstrap.initial?.projects ?? []);
+function HomePicker({ bootstrap }) {
+  const [homes, setHomes] = import_react41.useState(() => bootstrap.initial?.homes ?? []);
   const [calls, setCalls] = import_react41.useState(() => bootstrap.initial?.heldCalls ?? []);
   const [query, setQuery] = import_react41.useState("");
   const [addingAsked, setAddingAsked] = import_react41.useState(false);
@@ -56191,26 +56191,26 @@ function WorkspacePicker({ bootstrap }) {
   const refresh = async () => {
     try {
       const [listed, held] = await Promise.all([
-        api("/__api/projects"),
+        api("/__api/homes"),
         api("/__api/calls")
       ]);
-      setProjects(listed.projects ?? []);
+      setHomes(listed.homes ?? []);
       setCalls(held.calls ?? []);
     } catch {}
   };
   const { api, lostConnection } = useHostConnection(bootstrap, {
     onOpen: () => void refresh(),
     onEvent: ({ type }) => {
-      if (type === "projects_changed" || type === "calls_changed") {
+      if (type === "homes_changed" || type === "calls_changed") {
         refresh();
       }
     }
   });
   const browsing = isPathQuery(query);
-  const adding = addingAsked || projects.length === 0;
+  const adding = addingAsked || homes.length === 0;
   const found = useFound(api);
   const { folder, stale } = useFolder(api, browsing ? query.trim() : null);
-  const listed = new Map(projects.map((p) => [p.path, p]));
+  const listed = new Map(homes.map((p) => [p.path, p]));
   const type = (text) => {
     setQuery(text);
     setHighlight(null);
@@ -56221,13 +56221,13 @@ function WorkspacePicker({ bootstrap }) {
   const add = async (key, path, name) => {
     const known = listed.get(path);
     if (known) {
-      openWorkspace(known);
+      openHome(known);
       return;
     }
     setBusyKey(key);
     setError(null);
     try {
-      openWorkspace(await api("/__api/projects", {
+      openHome(await api("/__api/homes", {
         method: "POST",
         body: JSON.stringify({ path, ...name ? { name } : {} })
       }));
@@ -56256,12 +56256,12 @@ function WorkspacePicker({ bootstrap }) {
       setBusyKey(null);
     }
   };
-  const waitingIn = (project) => calls.filter((call) => new URL(call.studioUrl).pathname.startsWith(`${workspacePath(project.slug)}/`)).length;
-  const workspaceNote = (project) => {
-    const waiting = waitingIn(project);
+  const waitingIn = (home) => calls.filter((call) => new URL(call.studioUrl).pathname.startsWith(`${homePath(home.slug)}/`)).length;
+  const homeNote = (home) => {
+    const waiting = waitingIn(home);
     if (waiting > 0) {
       return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("span", {
-        "data-slot": "workspace-waiting",
+        "data-slot": "home-waiting",
         className: "flex items-center gap-1.5 text-foreground",
         children: [
           /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("span", {
@@ -56273,21 +56273,21 @@ function WorkspacePicker({ bootstrap }) {
         ]
       }, undefined, true, undefined, this);
     }
-    return project.openTasks > 0 ? plural(project.openTasks, "task") : undefined;
+    return home.openBabas > 0 ? plural(home.openBabas, "baba") : undefined;
   };
-  const workspaceRows = () => placeRows(projects, query).map(({ place, nested }) => ({
+  const homeRows = () => placeRows(homes, query).map(({ place, nested }) => ({
     key: place.path,
     icon: placeIcon(place, nested, true),
     label: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(PlaceName, {
       place,
       nested
     }, undefined, false, undefined, this),
-    note: workspaceNote(place),
+    note: homeNote(place),
     detail: place.exists ? place.displayPath ?? place.path : "This folder is missing",
-    project: place,
-    run: () => openWorkspace(place)
+    home: place,
+    run: () => openHome(place)
   }));
-  const missing = (found?.projects ?? []).filter((entry) => !listed.has(entry.path));
+  const missing = (found?.homes ?? []).filter((entry) => !listed.has(entry.path));
   const foundRows = () => placeRows(missing, query).map(({ place, nested }) => ({
     key: place.path,
     icon: placeIcon(place, nested, false),
@@ -56298,13 +56298,13 @@ function WorkspacePicker({ bootstrap }) {
     note: adding ? undefined : "add",
     detail: foundDetail(place),
     run: () => void add(place.path, place.path, place.name),
-    enter: () => type(folderQuery(place.path, found?.homeDir ?? ""))
+    enter: () => type(folderQuery(place.path, found?.userHomeDir ?? ""))
   }));
   const folderRows = () => {
     if (!folder) {
       return [];
     }
-    const { current, entries, homeDir, parentDir, prefix } = folder;
+    const { current, entries, userHomeDir, parentDir, prefix } = folder;
     return [
       ...current && !prefix ? [
         {
@@ -56320,25 +56320,25 @@ function WorkspacePicker({ bootstrap }) {
           key: "up",
           icon: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(CornerLeftUp, {}, undefined, false, undefined, this),
           label: "Up",
-          detail: folderQuery(parentDir, homeDir),
+          detail: folderQuery(parentDir, userHomeDir),
           quiet: true,
-          run: () => type(folderQuery(parentDir, homeDir))
+          run: () => type(folderQuery(parentDir, userHomeDir))
         }
       ] : [],
       ...entries.map((entry) => {
-        const enter = () => type(folderQuery(entry.path, homeDir));
-        const isProject = entry.isGit || entry.babaCount > 0 || entry.skillCount > 0;
+        const enter = () => type(folderQuery(entry.path, userHomeDir));
+        const isHome = entry.isGit || entry.babaCount > 0 || entry.skillCount > 0;
         const known = listed.has(entry.path);
         return {
           key: entry.path,
-          icon: isProject ? placeIcon(entry, false, known) : /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Folder, {}, undefined, false, undefined, this),
-          label: isProject ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(PlaceName, {
+          icon: isHome ? placeIcon(entry, false, known) : /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Folder, {}, undefined, false, undefined, this),
+          label: isHome ? /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(PlaceName, {
             place: entry,
             nested: false
           }, undefined, false, undefined, this) : entry.name,
-          note: isProject ? known ? "open" : "add" : undefined,
+          note: isHome ? known ? "open" : "add" : undefined,
           detail: foundDetail(entry),
-          run: isProject ? () => void add(entry.path, entry.path, entry.name) : enter,
+          run: isHome ? () => void add(entry.path, entry.path, entry.name) : enter,
           enter
         };
       })
@@ -56363,9 +56363,9 @@ function WorkspacePicker({ bootstrap }) {
   const addRow = {
     key: "add",
     icon: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Plus, {}, undefined, false, undefined, this),
-    label: "Add workspace",
+    label: "Add home",
     note: missing.length > 0 ? `${missing.length} found` : undefined,
-    detail: "Projects on this computer that are not in the list yet",
+    detail: "Homes on this computer that are not in the list yet",
     quiet: true,
     run: () => {
       setAddingAsked(true);
@@ -56373,8 +56373,8 @@ function WorkspacePicker({ bootstrap }) {
     }
   };
   const byHand = [browseRow, ...found?.nativePickerSupported ? [systemRow] : []];
-  const rows = browsing ? folderRows() : adding ? [...foundRows(), ...byHand] : query.trim() ? [...workspaceRows(), ...foundRows(), browseRow] : [...workspaceRows(), addRow];
-  const lastUsed = projects.reduce((last, p) => !last || p.lastSeenAt > last.lastSeenAt ? p : last, undefined);
+  const rows = browsing ? folderRows() : adding ? [...foundRows(), ...byHand] : query.trim() ? [...homeRows(), ...foundRows(), browseRow] : [...homeRows(), addRow];
+  const lastUsed = homes.reduce((last, p) => !last || p.lastSeenAt > last.lastSeenAt ? p : last, undefined);
   const proposed = adding || query.trim() ? 0 : Math.max(0, rows.findIndex((row) => row.key === lastUsed?.path));
   const highlighted = Math.min(highlight ?? proposed, Math.max(0, rows.length - 1));
   const current = rows[highlighted];
@@ -56424,11 +56424,11 @@ function WorkspacePicker({ bootstrap }) {
       back();
     }
   };
-  const unknown = bootstrap.initial?.unknownWorkspace;
-  const title = adding ? "Add a workspace" : "Open a workspace";
-  const status = lostConnection ? "Reconnecting" : browsing ? !folder ? "" : folder.exists ? rows.length === 0 && "No folder starts with that" : "There is no such folder" : adding && !found ? "Looking for projects" : query.trim() && rows.length === (adding ? byHand.length : 1) && "Nothing matches";
+  const unknown = bootstrap.initial?.unknownHome;
+  const title = adding ? "Add a home" : "Open a home";
+  const status = lostConnection ? "Reconnecting" : browsing ? !folder ? "" : folder.exists ? rows.length === 0 && "No folder starts with that" : "There is no such folder" : adding && !found ? "Looking for homes" : query.trim() && rows.length === (adding ? byHand.length : 1) && "Nothing matches";
   return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("main", {
-    "data-slot": "workspace-picker",
+    "data-slot": "home-picker",
     className: "flex h-dvh min-h-64 justify-center bg-well px-6 pt-[12vh] pb-12 text-body text-foreground",
     children: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
       className: "flex max-h-full w-full max-w-lg flex-col self-start overflow-hidden rounded-lg border border-border bg-background",
@@ -56452,9 +56452,9 @@ function WorkspacePicker({ bootstrap }) {
               role: "combobox",
               "aria-label": title,
               "aria-expanded": true,
-              "aria-controls": "workspace-rows",
-              "aria-activedescendant": current ? `workspace-row-${highlighted}` : undefined,
-              "data-slot": "workspace-search",
+              "aria-controls": "home-rows",
+              "aria-activedescendant": current ? `home-row-${highlighted}` : undefined,
+              "data-slot": "home-search",
               placeholder: title,
               autoComplete: "off",
               spellCheck: false,
@@ -56463,7 +56463,7 @@ function WorkspacePicker({ bootstrap }) {
               onKeyDown,
               className: "h-full min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-subtle-foreground"
             }, undefined, false, undefined, this),
-            (query || addingAsked && projects.length > 0) && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("button", {
+            (query || addingAsked && homes.length > 0) && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("button", {
               type: "button",
               onClick: back,
               className: "cursor-pointer rounded-[4px] px-1 text-meta text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
@@ -56473,7 +56473,7 @@ function WorkspacePicker({ bootstrap }) {
         }, undefined, true, undefined, this),
         /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
           ref: listRef,
-          id: "workspace-rows",
+          id: "home-rows",
           role: "listbox",
           "aria-label": title,
           className: "min-h-0 overflow-y-auto p-1",
@@ -56489,16 +56489,16 @@ function WorkspacePicker({ bootstrap }) {
               highlighted: i === highlighted,
               busy: busyKey === row.key,
               onHighlight: () => setHighlight(i),
-              onRemove: (project) => void api(`/__api/projects/${encodeURIComponent(project.slug)}`, { method: "DELETE" }).then(refresh, (err) => setError(err instanceof Error ? err.message : String(err)))
+              onRemove: (home) => void api(`/__api/homes/${encodeURIComponent(home.slug)}`, { method: "DELETE" }).then(refresh, (err) => setError(err instanceof Error ? err.message : String(err)))
             }, row.key, false, undefined, this))
           ]
         }, undefined, true, undefined, this),
         /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("p", {
-          "data-slot": "workspace-detail",
+          "data-slot": "home-detail",
           className: cn("flex h-7 shrink-0 items-center border-t border-border-subtle px-3 text-meta", error ? "text-destructive" : "text-muted-foreground"),
           children: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("span", {
             className: "truncate",
-            children: error ?? (unknown && highlight === null && !query ? `No workspace named ${unknown}` : current?.detail ?? "Type a path, like ~/Work")
+            children: error ?? (unknown && highlight === null && !query ? `No home named ${unknown}` : current?.detail ?? "Type a path, like ~/Work")
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       ]
@@ -56553,13 +56553,13 @@ window.addEventListener("pageshow", (e) => {
   }
 });
 if (root4 && bootstrap) {
-  const workspace = bootstrap.initial?.projectSlug ? bootstrap.initial.projects?.[0] : undefined;
+  const home = bootstrap.initial?.homeSlug ? bootstrap.initial.homes?.[0] : undefined;
   import_client3.createRoot(root4).render(/* @__PURE__ */ jsx_dev_runtime41.jsxDEV(StudioErrorBoundary, {
     children: /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(TooltipProvider2, {
-      children: workspace ? /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(Studio, {
+      children: home ? /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(Studio, {
         bootstrap,
-        initialWorkspace: workspace
-      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(WorkspacePicker, {
+        initialHome: home
+      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(HomePicker, {
         bootstrap
       }, undefined, false, undefined, this)
     }, undefined, false, undefined, this)

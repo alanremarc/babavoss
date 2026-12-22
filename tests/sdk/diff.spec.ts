@@ -8,7 +8,7 @@ const VIEW_A: ViewSnapshot = {
   route: "/",
   title: "Notes",
   facts: { count: 1, items: ["first"] },
-  handles: [{ name: "add", description: "Add a note" }],
+  actions: [{ name: "add", description: "Add a note" }],
   links: ["/archive"],
 }
 
@@ -16,7 +16,7 @@ const VIEW_B: ViewSnapshot = {
   route: "/",
   title: "Notes (2)",
   facts: { count: 2, items: ["first", "second"], dirty: true },
-  handles: [
+  actions: [
     { name: "add", description: "Add a note" },
     { name: "clear", description: "Clear all notes" },
   ],
@@ -24,7 +24,7 @@ const VIEW_B: ViewSnapshot = {
 }
 
 describe("diff & concurrency guard", () => {
-  it("computes structured diffs for title, facts, handles, and links", () => {
+  it("computes structured diffs for title, facts, actions, and links", () => {
     const diff = computeViewDiff(VIEW_A, VIEW_B)
     expect(diff.empty).toBe(false)
     expect(diff.titleChanged).toEqual({ before: "Notes", after: "Notes (2)" })
@@ -33,8 +33,8 @@ describe("diff & concurrency guard", () => {
       { key: "dirty", kind: "added", after: true },
       { key: "items", kind: "changed", before: ["first"], after: ["first", "second"] },
     ])
-    expect(diff.handles.added.map((h) => h.name)).toEqual(["clear"])
-    expect(diff.handles.removed).toEqual([])
+    expect(diff.actions.added.map((h) => h.name)).toEqual(["clear"])
+    expect(diff.actions.removed).toEqual([])
     expect(diff.links.added).toEqual(["/export"])
   })
 
@@ -51,7 +51,7 @@ describe("diff & concurrency guard", () => {
     const third = cursors.read("p-1", VIEW_B, 1)
     expect(third.kind).toBe("diff")
     const formatted = formatViewRead("notes (p-1)", third, [
-      { kind: "opened_by_person", skill: "board", taskId: "p-2", at: "2026-12-17T20:00:00Z" },
+      { kind: "opened_by_person", skill: "board", babaId: "p-2", at: "2026-12-17T20:00:00Z" },
     ])
     expect(formatted).toContain("notice: opened by person: board (p-2)")
     expect(formatted).toContain("diff gen 0 -> 1")
@@ -70,7 +70,7 @@ describe("diff & concurrency guard", () => {
   it("formats required params first, expands structured facts, and keeps large diffs compact", () => {
     const view: ViewSnapshot = {
       route: "/1",
-      title: "Task",
+      title: "Baba",
       facts: {
         count: 2,
         items: [
@@ -82,7 +82,7 @@ describe("diff & concurrency guard", () => {
           alpha: "a".repeat(40),
         },
       },
-      handles: [
+      actions: [
         {
           name: "record",
           description: "Record item",
@@ -103,12 +103,12 @@ describe("diff & concurrency guard", () => {
     expect(snap).toContain("  - record(severity:blocker|should, summary:string, by?:string, note?:string) — Record item")
 
     const diff = computeViewDiff(
-      { route: "/1", title: "Task", facts: { blob: "x".repeat(80) }, handles: [] },
+      { route: "/1", title: "Baba", facts: { blob: "x".repeat(80) }, actions: [] },
       {
         route: "/1",
-        title: "Task",
+        title: "Baba",
         facts: { blob: "y".repeat(80) },
-        handles: [
+        actions: [
           {
             name: "sign",
             description: "Sign it",

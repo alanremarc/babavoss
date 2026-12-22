@@ -19,7 +19,7 @@ export const TROUBLE_LABEL: Readonly<Record<TroubleKind, string>> = {
   refused: "Refused",
   slow: "Slow",
   heavy: "Heavy view",
-  surface: "Surface quality",
+  program: "Program quality",
 }
 
 export const VERDICT: Readonly<Record<Exclude<AuditVerdict, "idle">, { readonly label: string; readonly dot: string }>> = {
@@ -447,7 +447,7 @@ export function AuditPulse({
   )
 }
 
-/** Quiet baseline pulse rendered when a workspace or window has zero operations recorded yet. */
+/** Quiet baseline pulse rendered when a home or window has zero operations recorded yet. */
 export function IdlePulse({ note }: { readonly note: string }) {
   return (
     <figure aria-label={note} className="m-0 flex flex-col select-none">

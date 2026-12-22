@@ -24,12 +24,12 @@ type callBench struct {
 }
 
 func newCallBench(t *testing.T, declared *contracts.CapabilityDeclarations, gate contracts.CallGate) *callBench {
-	workspace := canonicalizeWorkspace(t.TempDir())
+	home := canonicalizeHome(t.TempDir())
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(audit, gate)
 	t.Cleanup(func() { _ = caps.Close() })
 	return &callBench{t: t, caps: caps, audit: audit, sctx: contracts.HostSyscallContext{
-		TaskID: "p-1", Skill: makeTestSkill(workspace, declared), WorkspaceRoot: workspace,
+		BabaID: "p-1", Skill: makeTestSkill(home, declared), HomeRoot: home,
 	}}
 }
 
@@ -49,7 +49,7 @@ func (b *callBench) run(method contracts.CapabilityName, params any) (contracts.
 
 func TestLabelledCallRecordsWhatHappened(t *testing.T) {
 	b := newCallBench(t, nil, nil)
-	b.sctx.Cause = contracts.CallCause{ID: "rpc-1", Actor: contracts.AuditActorAgent, Handle: "publish", Route: "/draft"}
+	b.sctx.Cause = contracts.CallCause{ID: "rpc-1", Actor: contracts.AuditActorAgent, Action: "publish", Route: "/draft"}
 
 	event, raw, err := b.run(contracts.CapExec, map[string]any{
 		"command": "sh", "args": []string{"-c", "echo OUTPUT; exit 3"}, "stdin": "INPUT",
@@ -62,7 +62,7 @@ func TestLabelledCallRecordsWhatHappened(t *testing.T) {
 		event.Outcome != contracts.CallFailed || event.ExitCode == nil || *event.ExitCode != 3 || event.ResultBytes != len("OUTPUT\n") {
 		t.Fatalf("unexpected event: %s", raw)
 	}
-	if event.Actor != contracts.AuditActorAgent || event.Handle != "publish" || event.Route != "/draft" {
+	if event.Actor != contracts.AuditActorAgent || event.Action != "publish" || event.Route != "/draft" {
 		t.Fatalf("the cause was not recorded: %s", raw)
 	}
 	if strings.Contains(raw, "INPUT") {
@@ -143,14 +143,14 @@ func TestGateRefusalsNeverRunTheCall(t *testing.T) {
 		contracts.E_DECLINED: contracts.CallDeclined,
 		contracts.E_OFF:      contracts.CallOff,
 	} {
-		refuse = NewCapabilityDeniedError(contracts.SurfaceErrorShape{Code: code, Message: "no"})
+		refuse = NewCapabilityDeniedError(contracts.HostErrorShape{Code: code, Message: "no"})
 		event, raw, err := b.run(contracts.CapExec, touch)
-		var shape contracts.SurfaceErrorShape
+		var shape contracts.HostErrorShape
 		if !errors.As(err, &shape) || shape.Code != code || event.Outcome != outcome || event.Code != code {
 			t.Fatalf("%s: got error %v, event %s", code, err, raw)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(b.sctx.WorkspaceRoot, "ran")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(b.sctx.HomeRoot, "ran")); !os.IsNotExist(err) {
 		t.Fatalf("a refused call ran")
 	}
 

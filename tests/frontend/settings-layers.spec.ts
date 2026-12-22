@@ -23,10 +23,10 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
   },
   origins: {
     mode: "local",
-    theme: "project",
-    hue: "project",
-    tint: "project",
-    vivid: "project",
+    theme: "home",
+    hue: "home",
+    tint: "home",
+    vivid: "home",
     side: "default",
     motion: "default",
     scale: "user",
@@ -34,12 +34,12 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
   },
   layers: {
     user: { mode: "dark", scale: 1.1 },
-    project: { theme: "ocean", hue: 200, tint: 20, vivid: 65 },
+    home: { theme: "ocean", hue: 200, tint: 20, vivid: 65 },
     local: { mode: "light" },
   },
   files: {
     user: "/home/dev/.babavoss/config/settings.json",
-    project: "/home/dev/app/.baba/settings.json",
+    home: "/home/dev/app/.baba/settings.json",
     local: "/home/dev/app/.baba/settings.local.json",
   },
 }
@@ -51,10 +51,10 @@ describe("settings-layers", () => {
     expect(atUser.theme).toBe("neutral")
     expect(atUser.scale).toBe(1.1)
 
-    const atProject = resolveSettingsAtLayer(SNAPSHOT, "project", DEFAULT_STUDIO_SETTINGS)
-    expect(atProject.mode).toBe("dark")
-    expect(atProject.theme).toBe("ocean")
-    expect(atProject.scale).toBe(1.1)
+    const atHome = resolveSettingsAtLayer(SNAPSHOT, "home", DEFAULT_STUDIO_SETTINGS)
+    expect(atHome.mode).toBe("dark")
+    expect(atHome.theme).toBe("ocean")
+    expect(atHome.scale).toBe(1.1)
 
     const atLocal = resolveSettingsAtLayer(SNAPSHOT, "local", DEFAULT_STUDIO_SETTINGS)
     expect(atLocal.mode).toBe("light")
@@ -74,7 +74,7 @@ describe("settings-layers", () => {
     expect(modeAtUser.chain.map((c) => [c.origin, c.defined, c.isEffective, c.isSuperseded])).toEqual([
       ["default", true, false, true],
       ["user", true, false, true],
-      ["project", false, false, false],
+      ["home", false, false, false],
       ["local", true, true, false],
     ])
 
@@ -94,12 +94,12 @@ describe("settings-layers", () => {
 
   it("counts overrides by logical group rather than raw JSON keys", () => {
     expect(countLayerGroups(SNAPSHOT, "user")).toBe(2) // mode + scale
-    expect(countLayerGroups(SNAPSHOT, "project")).toBe(1) // theme (4 keys)
+    expect(countLayerGroups(SNAPSHOT, "home")).toBe(1) // theme (4 keys)
     expect(countLayerGroups(SNAPSHOT, "local")).toBe(1) // mode
   })
 
   it("extracts coupled patches for moving settings across layers", () => {
-    expect(extractGroupPatch(SNAPSHOT, "project", "theme")).toEqual({
+    expect(extractGroupPatch(SNAPSHOT, "home", "theme")).toEqual({
       theme: "ocean",
       hue: 200,
       tint: 20,

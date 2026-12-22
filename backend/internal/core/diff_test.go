@@ -13,7 +13,7 @@ var (
 		Route: "/",
 		Title: "Notes",
 		Facts: map[string]any{"count": 1, "items": []string{"first"}},
-		Handles: []contracts.HandleDescriptor{
+		Actions: []contracts.ActionDescriptor{
 			{Name: "add", Description: "Add a note"},
 		},
 		Links: []string{"/archive"},
@@ -23,7 +23,7 @@ var (
 		Route: "/",
 		Title: "Notes (2)",
 		Facts: map[string]any{"count": 2, "items": []string{"first", "second"}, "dirty": true},
-		Handles: []contracts.HandleDescriptor{
+		Actions: []contracts.ActionDescriptor{
 			{Name: "add", Description: "Add a note"},
 			{Name: "clear", Description: "Clear all notes"},
 		},
@@ -47,11 +47,11 @@ func TestComputeViewDiff(t *testing.T) {
 	if !reflect.DeepEqual(diff.Facts, wantFacts) {
 		t.Fatalf("diff.Facts = %#v, want %#v", diff.Facts, wantFacts)
 	}
-	if len(diff.Handles.Added) != 1 || diff.Handles.Added[0].Name != "clear" {
-		t.Fatalf("unexpected handles.added: %+v", diff.Handles.Added)
+	if len(diff.Actions.Added) != 1 || diff.Actions.Added[0].Name != "clear" {
+		t.Fatalf("unexpected actions.added: %+v", diff.Actions.Added)
 	}
-	if len(diff.Handles.Removed) != 0 || diff.Handles.Removed == nil {
-		t.Fatalf("expected non-nil empty handles.removed, got %#v", diff.Handles.Removed)
+	if len(diff.Actions.Removed) != 0 || diff.Actions.Removed == nil {
+		t.Fatalf("expected non-nil empty actions.removed, got %#v", diff.Actions.Removed)
 	}
 	if !reflect.DeepEqual(diff.Links.Added, []string{"/export"}) {
 		t.Fatalf("unexpected links.added: %+v", diff.Links.Added)
@@ -87,8 +87,8 @@ func TestRouteCursorStoreAndFormatting(t *testing.T) {
 		t.Fatalf("expected fromGen=0, got %v", third.FromGen)
 	}
 
-	formatted := FormatViewRead("notes (p-1)", third, []contracts.TaskNotice{
-		{Kind: contracts.TaskNoticeOpenedByPerson, Skill: "board", TaskID: "p-2", At: "2026-12-17T20:00:00Z"},
+	formatted := FormatViewRead("notes (p-1)", third, []contracts.BabaNotice{
+		{Kind: contracts.BabaNoticeOpenedByPerson, Skill: "board", BabaID: "p-2", At: "2026-12-17T20:00:00Z"},
 	})
 	for _, substr := range []string{
 		"notice: opened by person: board (p-2)",
@@ -110,7 +110,7 @@ func TestRouteCursorStoreAndFormatting(t *testing.T) {
 		t.Fatalf("expected non-empty DiffAgainstCursor, got ok=%v diff=%+v", ok, d)
 	}
 
-	cursors.ClearTask("p-1")
+	cursors.ClearBaba("p-1")
 	if _, ok := cursors.Get("p-1", "/"); ok {
 		t.Fatalf("expected cursor cleared for p-1")
 	}
@@ -141,7 +141,7 @@ func TestDeepEqualNumericParity(t *testing.T) {
 func TestOpinionatedAgentFormatting(t *testing.T) {
 	view := contracts.ViewSnapshot{
 		Route: "/1",
-		Title: "Task",
+		Title: "Baba",
 		Facts: map[string]any{
 			"count": 2,
 			"items": []map[string]any{
@@ -153,11 +153,11 @@ func TestOpinionatedAgentFormatting(t *testing.T) {
 				"beta":  strings.Repeat("b", 40),
 			},
 		},
-		Handles: []contracts.HandleDescriptor{
+		Actions: []contracts.ActionDescriptor{
 			{
 				Name:        "record",
 				Description: "Record item",
-				Params: map[string]contracts.HandleParamHint{
+				Params: map[string]contracts.ActionParam{
 					"by":       {Type: "string", Required: false},
 					"summary":  {Type: "string", Required: true},
 					"severity": {Type: "blocker|should", Required: true},
@@ -183,21 +183,21 @@ func TestOpinionatedAgentFormatting(t *testing.T) {
 		}
 	}
 
-	// Large changed fact omits old value in diff; added handle includes full signature.
+	// Large changed fact omits old value in diff; added action includes full signature.
 	prev := contracts.ViewSnapshot{
 		Route: "/1",
-		Title: "Task",
+		Title: "Baba",
 		Facts: map[string]any{"blob": strings.Repeat("x", 80)},
 	}
 	next := contracts.ViewSnapshot{
 		Route: "/1",
-		Title: "Task",
+		Title: "Baba",
 		Facts: map[string]any{"blob": strings.Repeat("y", 80)},
-		Handles: []contracts.HandleDescriptor{
+		Actions: []contracts.ActionDescriptor{
 			{
 				Name:        "sign",
 				Description: "Sign it",
-				Params: map[string]contracts.HandleParamHint{
+				Params: map[string]contracts.ActionParam{
 					"by":   {Type: "string", Required: false},
 					"note": {Type: "string", Required: true},
 				},
@@ -212,6 +212,6 @@ func TestOpinionatedAgentFormatting(t *testing.T) {
 		t.Fatalf("expected large changed fact diff to show new value:\n%s", diffText)
 	}
 	if !strings.Contains(diffText, "  + sign(note:string, by?:string) — Sign it") {
-		t.Fatalf("expected added handle diff to include signature:\n%s", diffText)
+		t.Fatalf("expected added action diff to include signature:\n%s", diffText)
 	}
 }

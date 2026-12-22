@@ -1,4 +1,4 @@
-// Manifest schema and discovered skill metadata types for surface.json
+// Manifest schema and discovered skill metadata types for blueprint.json
 
 export const CAPABILITY_NAMES = [
   "host.fs.read",
@@ -14,7 +14,7 @@ export interface FsCapabilityScope {
   readonly paths: readonly string[]
 }
 
-// The file paths a task may reach. host.exec and host.net need no declaration: they are labelled, recorded, and
+// The file paths a baba may reach. host.exec and host.net need no declaration: they are labelled, recorded, and
 // controlled instead.
 export interface CapabilityDeclarations {
   readonly "host.fs.read"?: FsCapabilityScope
@@ -22,7 +22,7 @@ export interface CapabilityDeclarations {
   readonly "host.fs.watch"?: FsCapabilityScope
 }
 
-export interface SurfaceManifest {
+export interface BlueprintManifest {
   readonly schemaVersion: 1
   readonly name: string
   readonly version: string
@@ -35,7 +35,7 @@ export interface SurfaceManifest {
   readonly capabilities?: CapabilityDeclarations
 }
 
-export type SkillSourceKind = "project" | "global"
+export type SkillSourceKind = "home" | "global"
 
 export type SkillBundleMode = "packed" | "dev"
 
@@ -45,7 +45,7 @@ export interface DiscoveredSkill {
   readonly distDir: string
   readonly entryPath: string
   readonly uiPath?: string
-  readonly manifest: SurfaceManifest
+  readonly manifest: BlueprintManifest
   readonly source: SkillSourceKind
   readonly mode: SkillBundleMode
   readonly bundleSha256: string

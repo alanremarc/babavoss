@@ -54,9 +54,9 @@ func TestCallControlLayers(t *testing.T) {
 		return &contracts.CallControls{Labels: map[string]contracts.CallRule{"Post": {Person: person, Agent: agent}}}
 	}
 	merged := MergeSettingsLayers(SettingsLayerInputs{
-		User:    &contracts.StudioSettingsPatch{Calls: rule("ask", "off")},
-		Project: &contracts.StudioSettingsPatch{Calls: rule("", "ask")},
-		Local:   &contracts.StudioSettingsPatch{Calls: rule("off", "")},
+		User:  &contracts.StudioSettingsPatch{Calls: rule("ask", "off")},
+		Home:  &contracts.StudioSettingsPatch{Calls: rule("", "ask")},
+		Local: &contracts.StudioSettingsPatch{Calls: rule("off", "")},
 	}, contracts.LayerFiles{})
 	if got := merged.Effective.Calls.Labels["Post"]; got != (contracts.CallRule{Person: "off", Agent: "ask"}) {
 		t.Fatalf("each value must come from its nearest layer, got %+v", got)

@@ -63,7 +63,7 @@ func TestSkillWatcherDistDebounceAndPromptware(t *testing.T) {
 	}
 
 	// 1. Rapid writes across dist/ artifacts should debounce (~150ms) into a single onDistChange call.
-	for _, name := range []string{"surface.js", "ui.js", "styles.css", "index.html"} {
+	for _, name := range []string{"blueprint.js", "ui.js", "styles.css", "index.html"} {
 		if err := os.WriteFile(filepath.Join(distDir, name), []byte("v1-"+name), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -84,11 +84,11 @@ func TestSkillWatcherDistDebounceAndPromptware(t *testing.T) {
 	}
 	assertNoSignal(t, distCh, 200*time.Millisecond, "unexpected dist on SKILL.md edit")
 
-	// 3. Editing surface.json triggers onPromptwareChange.
-	if err := os.WriteFile(filepath.Join(skillDir, "surface.json"), []byte(`{"name":"notes"}`), 0o600); err != nil {
+	// 3. Editing blueprint.json triggers onPromptwareChange.
+	if err := os.WriteFile(filepath.Join(skillDir, "blueprint.json"), []byte(`{"name":"notes"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := waitForSignal(t, promptCh, 2*time.Second, "surface.json promptware"); got != "notes" {
+	if got := waitForSignal(t, promptCh, 2*time.Second, "blueprint.json promptware"); got != "notes" {
 		t.Fatalf("expected notes, got %q", got)
 	}
 
@@ -105,11 +105,11 @@ func TestSkillWatcherDistDebounceAndPromptware(t *testing.T) {
 		t.Fatalf("expected notes, got %q", got)
 	}
 
-	// 5. Unconventional files inside skillDir (e.g. surface.ts, temp files) are ignored.
-	if err := os.WriteFile(filepath.Join(skillDir, "surface.ts"), []byte("export {}"), 0o600); err != nil {
+	// 5. Unconventional files inside skillDir (e.g. blueprint.ts, temp files) are ignored.
+	if err := os.WriteFile(filepath.Join(skillDir, "blueprint.ts"), []byte("export {}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js.tmp.123"), []byte("tmp"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js.tmp.123"), []byte("tmp"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	assertNoSignal(t, distCh, 250*time.Millisecond, "ignored files dist")
@@ -143,12 +143,12 @@ func TestSkillWatcherDynamicDistAndReferencesCreation(t *testing.T) {
 		t.Fatalf("WatchSkill failed: %v", err)
 	}
 
-	// Create dist/ dynamically and write surface.js.
+	// Create dist/ dynamically and write blueprint.js.
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	// Small pause isn't needed if we write a file after creation; Wait until watcher attaches or write triggers either initial scan or event.
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte("console.log(1)"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte("console.log(1)"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := waitForSignal(t, distCh, 2*time.Second, "dynamic dist create"); got != "fresh" {
@@ -165,7 +165,7 @@ func TestSkillWatcherDynamicDistAndReferencesCreation(t *testing.T) {
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte("console.log(2)"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte("console.log(2)"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := waitForSignal(t, distCh, 2*time.Second, "recreated dist build"); got != "fresh" {
@@ -239,12 +239,12 @@ func TestSkillWatcherUnwatchSyncAndConcurrentClose(t *testing.T) {
 	}
 
 	// Writing to unwatched alpha must not trigger; beta must trigger.
-	if err := os.WriteFile(filepath.Join(skillA, "dist", "surface.js"), []byte("a"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(skillA, "dist", "blueprint.js"), []byte("a"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	assertNoSignal(t, distCh, 160*time.Millisecond, "unwatched alpha")
 
-	if err := os.WriteFile(filepath.Join(skillB, "dist", "surface.js"), []byte("b"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(skillB, "dist", "blueprint.js"), []byte("b"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := waitForSignal(t, distCh, 2*time.Second, "beta dist"); got != "beta" {

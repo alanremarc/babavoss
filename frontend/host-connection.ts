@@ -22,7 +22,7 @@ export interface HostListeners {
   readonly onEvent: (event: HostEvent) => void
 }
 
-/** With a workspace slug the event stream carries only that workspace. */
+/** With a home slug the event stream carries only that home. */
 export function useHostConnection(
   bootstrap: StudioBootstrap,
   listeners: HostListeners,
@@ -109,8 +109,8 @@ export function useHostConnection(
   )
 
   useEffect(() => {
-    const project = slug ? `&project=${encodeURIComponent(slug)}` : ""
-    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}${project}`)
+    const home = slug ? `&home=${encodeURIComponent(slug)}` : ""
+    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}${home}`)
     let lostTimer: ReturnType<typeof setTimeout> | undefined
     let wasUp = false
 

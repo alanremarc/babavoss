@@ -17,7 +17,7 @@ export interface GoDaemonHandle {
 export async function runGoBaba(
   args: readonly string[],
   env: {
-    readonly home: string
+    readonly dataDir: string
     readonly cwd: string
     readonly extraEnv?: Readonly<Record<string, string>>
   },
@@ -30,11 +30,11 @@ export async function runGoBaba(
     cwd: env.cwd,
     env: {
       ...process.env,
-      HOME: env.home,
-      XDG_CONFIG_HOME: join(env.home, ".config"),
-      SURFACE_HOME: env.home,
-      SURFACE_PORT: "0",
-      SURFACE_HEADLESS: "qjs",
+      HOME: env.dataDir,
+      XDG_CONFIG_HOME: join(env.dataDir, ".config"),
+      BABAVOSS_DATA: env.dataDir,
+      BABAVOSS_PORT: "0",
+      BABAVOSS_HEADLESS: "qjs",
       ...(env.extraEnv ?? {}),
     },
     stdout: "pipe",
@@ -51,15 +51,15 @@ export async function runGoBaba(
 }
 
 export async function startGoDaemon(opts: {
+  readonly dataDir: string
   readonly home: string
-  readonly project: string
   readonly extraEnv?: Readonly<Record<string, string>>
 }): Promise<GoDaemonHandle> {
   if (!existsSync(BABA_BIN)) {
     throw new Error(`Missing Go binary at ${BABA_BIN}; run "bun run build:go" first`)
   }
 
-  await mkdir(opts.home, { recursive: true })
+  await mkdir(opts.dataDir, { recursive: true })
 
   const proc = Bun.spawn(
     [
@@ -68,21 +68,21 @@ export async function startGoDaemon(opts: {
       "start",
       "--foreground",
       "--home",
-      opts.home,
+      opts.dataDir,
       "--port",
       "0",
-      "--project",
-      opts.project,
+      "--home",
+      opts.home,
     ],
     {
-      cwd: opts.project,
+      cwd: opts.home,
       env: {
         ...process.env,
-        HOME: opts.home,
-        XDG_CONFIG_HOME: join(opts.home, ".config"),
-        SURFACE_HOME: opts.home,
-        SURFACE_PORT: "0",
-        SURFACE_HEADLESS: "qjs",
+        HOME: opts.dataDir,
+        XDG_CONFIG_HOME: join(opts.dataDir, ".config"),
+        BABAVOSS_DATA: opts.dataDir,
+        BABAVOSS_PORT: "0",
+        BABAVOSS_HEADLESS: "qjs",
         BABAVOSS_HOST_MODE: "ephemeral",
         ...(opts.extraEnv ?? {}),
       },
@@ -91,7 +91,7 @@ export async function startGoDaemon(opts: {
     },
   )
 
-  const daemonFile = join(opts.home, "runtime", "daemon.json")
+  const daemonFile = join(opts.dataDir, "runtime", "daemon.json")
   const deadline = Date.now() + 10_000
   let info: DaemonInfo | null = null
 

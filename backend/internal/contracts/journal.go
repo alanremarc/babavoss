@@ -23,9 +23,9 @@ type JournalEntry struct {
 	Skill  string     `json:"skill"`
 	Text   string     `json:"text"`
 	Actor  AuditActor `json:"actor"`
-	TaskID string     `json:"taskId,omitempty"`
-	// ProjectDir is the checkout the author worked in. One journal serves every worktree of a repository.
-	ProjectDir string `json:"projectDir,omitempty"`
+	BabaID string     `json:"babaId,omitempty"`
+	// HomeDir is the checkout the author worked in. One journal serves every worktree of a repository.
+	HomeDir string `json:"homeDir,omitempty"`
 	// Session names the agent session that wrote the entry, as "<harness>:<id>", so a reader can open its transcript.
 	Session      string         `json:"session,omitempty"`
 	Gen          int            `json:"gen,omitempty"`
@@ -41,12 +41,12 @@ type JournalFile struct {
 	Entries       []JournalEntry `json:"entries"`
 }
 
-// ApiJournalWriteRequest is sent to POST /__api/journal. Target is a taskId or a skill name.
+// ApiJournalWriteRequest is sent to POST /__api/journal. Target is a babaId or a skill name.
 type ApiJournalWriteRequest struct {
-	Target     string `json:"target"`
-	Text       string `json:"text"`
-	ProjectDir string `json:"projectDir,omitempty"`
-	Session    string `json:"session,omitempty"`
+	Target  string `json:"target"`
+	Text    string `json:"text"`
+	HomeDir string `json:"homeDir,omitempty"`
+	Session string `json:"session,omitempty"`
 }
 
 // ApiJournalWriteResponse is returned by POST /__api/journal.

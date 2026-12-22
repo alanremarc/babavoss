@@ -20,16 +20,20 @@ var (
 	reExportDecl    = regexp.MustCompile(`(?m)^\s*export\s+((?:async\s+)?(?:function|const|let|var|class)\b)`)
 )
 
-// LoadHeadlessBundleFromDir reads dist/surface.js and recursively inlines local relative ESM chunk imports.
+// LoadHeadlessBundleFromDir reads dist/blueprint.js and recursively inlines local relative ESM chunk imports.
 func LoadHeadlessBundleFromDir(dir string) (string, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
 		return "", fmt.Errorf("resolve bundle directory %q: %w", dir, err)
 	}
 
-	entryBytes, err := os.ReadFile(filepath.Join(absDir, "surface.js"))
+	entryFile := contracts.BlueprintBundleFile(absDir)
+	if entryFile == "" {
+		entryFile = filepath.Join(absDir, "blueprint.js")
+	}
+	entryBytes, err := os.ReadFile(entryFile)
 	if err != nil {
-		return "", fmt.Errorf("read headless surface.js in %q: %w", dir, err)
+		return "", fmt.Errorf("read headless blueprint.js in %q: %w", dir, err)
 	}
 	entry := string(entryBytes)
 
@@ -78,8 +82,8 @@ func LoadHeadlessBundleFromDir(dir string) (string, error) {
 
 // PrepareModuleForSandbox converts a packed ESM bundle into a script executable inside the QuickJS global sandbox.
 func PrepareModuleForSandbox(code string) string {
-	out := reImportMetaURL.ReplaceAllString(code, `"http://surface.local/surface.js"`)
-	out = reImportMeta.ReplaceAllString(out, `({ url: "http://surface.local/surface.js" })`)
+	out := reImportMetaURL.ReplaceAllString(code, `"http://program.local/blueprint.js"`)
+	out = reImportMeta.ReplaceAllString(out, `({ url: "http://program.local/blueprint.js" })`)
 	out = reExportBraces.ReplaceAllString(out, "")
 	out = reExportDefault.ReplaceAllString(out, "")
 	out = reExportDecl.ReplaceAllString(out, "$1")
@@ -102,7 +106,7 @@ func resolveEntryCode(spec contracts.HeadlessLaunchSpec) (string, error) {
 	if spec.Skill.EntryPath != "" {
 		ext := strings.ToLower(filepath.Ext(spec.Skill.EntryPath))
 		if ext == ".ts" || ext == ".tsx" {
-			return "", fmt.Errorf(`skill %q has not built dist/surface.js yet (found TypeScript entry %q); build dist/ with your skill toolchain first`, spec.Skill.Name, spec.Skill.EntryPath)
+			return "", fmt.Errorf(`skill %q has not built dist/blueprint.js yet (found TypeScript entry %q); build dist/ with your skill toolchain first`, spec.Skill.Name, spec.Skill.EntryPath)
 		}
 		raw, err := os.ReadFile(spec.Skill.EntryPath)
 		if err != nil {

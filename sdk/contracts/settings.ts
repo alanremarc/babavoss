@@ -1,4 +1,4 @@
-// Studio appearance, theme numbers, and layout convention settings across user, project (git-tracked), and local override layers
+// Studio appearance, theme numbers, and layout convention settings across user, home (git-tracked), and local override layers
 
 import type { CallControls } from "./calls.ts"
 import type { ConfigLayer } from "./scope.ts"
@@ -35,12 +35,12 @@ export interface LayeredSettingsSnapshot {
   readonly origins: Readonly<Record<StudioSettingKey, SettingsLayerOrigin>>
   readonly layers: {
     readonly user: StudioSettingsPatch
-    readonly project?: StudioSettingsPatch
+    readonly home?: StudioSettingsPatch
     readonly local?: StudioSettingsPatch
   }
   readonly files: {
     readonly user: string
-    readonly project?: string
+    readonly home?: string
     readonly local?: string
   }
 }
@@ -49,7 +49,7 @@ export type SkillSettingsValues = Readonly<Record<string, unknown>>
 
 export interface SkillSettingsLayers {
   readonly user: SkillSettingsValues
-  readonly project?: SkillSettingsValues
+  readonly home?: SkillSettingsValues
   readonly local?: SkillSettingsValues
 }
 
@@ -60,15 +60,15 @@ export interface LayeredSkillSettingsSnapshot {
   readonly layers: SkillSettingsLayers
   readonly files: {
     readonly user: string
-    readonly project?: string
+    readonly home?: string
     readonly local?: string
   }
 }
 
 export interface ApiSkillSettingsPatchRequest {
   readonly layer?: ConfigLayer
-  readonly project?: string
-  readonly projectDir?: string
+  readonly home?: string
+  readonly homeDir?: string
   readonly values?: SkillSettingsValues
   readonly reset?: boolean
   readonly keys?: readonly string[]

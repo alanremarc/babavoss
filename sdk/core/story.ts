@@ -1,4 +1,4 @@
-// Pure defineSurface authoring helper and black-box story() test harness
+// Pure defineBlueprint authoring helper and black-box story() test harness
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
@@ -17,8 +17,8 @@ import type {
   HostCapabilityClient,
   NetParams,
   NetResult,
-  SurfaceErrorShape,
-  SurfaceGlobal,
+  HostErrorShape,
+  BabaProgram,
   ViewDiff,
   ViewReadResult,
   ViewSnapshot,
@@ -26,24 +26,24 @@ import type {
 import { checkGen, RouteCursorStore } from "./diff.ts"
 import { evaluateCapability } from "./policy.ts"
 
-export interface DefineSurfaceSpec<TState> {
+export interface BlueprintSpec<TState> {
   readonly initial: () => TState
   readonly view: (state: Readonly<TState>, route: string) => ViewSnapshot | Promise<ViewSnapshot>
   readonly act: (
     state: TState,
-    handle: string,
+    action: string,
     payload: unknown,
     context?: ActContext,
   ) => ActResult | Promise<ActResult>
   readonly load?: (snapshot: unknown) => TState
-  readonly enforceOfferedHandles?: boolean
+  readonly enforceOfferedActions?: boolean
 }
 
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-export function defineSurface<TState>(spec: DefineSurfaceSpec<TState>): SurfaceGlobal {
+export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgram {
   let state = spec.initial()
 
   return {
@@ -53,18 +53,18 @@ export function defineSurface<TState>(spec: DefineSurfaceSpec<TState>): SurfaceG
       return spec.view(state, normalizedRoute)
     },
 
-    async act(handle: string, payload?: unknown, context?: ActContext): Promise<ActResult> {
-      if (spec.enforceOfferedHandles) {
+    async act(action: string, payload?: unknown, context?: ActContext): Promise<ActResult> {
+      if (spec.enforceOfferedActions) {
         const currentView = await spec.view(state, context?.route ?? "/")
-        const offered = currentView.handles.some((h) => h.name === handle)
+        const offered = currentView.actions.some((h) => h.name === action)
 
         if (!offered) {
-          return { ok: false, status: 422, reason: `handle "${handle}" is not offered in current state` }
+          return { ok: false, status: 422, reason: `action "${action}" is not offered in current state` }
         }
       }
 
       const backup = cloneJson(state)
-      const result = await spec.act(state, handle, payload, context)
+      const result = await spec.act(state, action, payload, context)
 
       if (!result.ok) {
         state = backup
@@ -107,9 +107,9 @@ export interface RecordedSyscall {
 
 export interface StoryOptions {
   readonly skill?: string
-  readonly workspaceRoot?: string
+  readonly homeRoot?: string
   readonly declaredCapabilities?: CapabilityDeclarations
-  readonly create: (host: HostCapabilityClient) => SurfaceGlobal | Promise<SurfaceGlobal>
+  readonly create: (host: HostCapabilityClient) => BabaProgram | Promise<BabaProgram>
   readonly host?: MockHostHandlers
   readonly initialSnapshot?: unknown
 }
@@ -123,7 +123,7 @@ export interface StoryActor {
   readonly name: "agent" | "person"
   readonly gen: number
   view(route?: string, opts?: { full?: boolean }): Promise<{ readonly gen: number; readonly snapshot: ViewSnapshot; readonly read: ViewReadResult }>
-  act(handle: string, payload?: unknown, opts?: { gen?: number; route?: string }): Promise<StoryActOutcome>
+  act(action: string, payload?: unknown, opts?: { gen?: number; route?: string }): Promise<StoryActOutcome>
 }
 
 export interface StoryHarness {
@@ -138,9 +138,9 @@ export interface StoryHarness {
 }
 
 export class MockHostError extends Error {
-  readonly shape: SurfaceErrorShape
+  readonly shape: HostErrorShape
 
-  constructor(shape: SurfaceErrorShape) {
+  constructor(shape: HostErrorShape) {
     super(shape.message)
     this.name = "MockHostError"
     this.shape = shape
@@ -152,7 +152,7 @@ function createMockHost(
   syscalls: RecordedSyscall[],
 ): HostCapabilityClient {
   const skill = options.skill ?? "story-skill"
-  const workspaceRoot = options.workspaceRoot ?? "/workspace"
+  const homeRoot = options.homeRoot ?? "/home"
   const declared = options.declaredCapabilities
   const handlers = options.host ?? {}
   let watchSeq = 0
@@ -165,7 +165,7 @@ function createMockHost(
     const decision = evaluateCapability({
       skill,
       capability,
-      workspaceRoot,
+      homeRoot,
       declared,
       ...(extra.targetPath !== undefined ? { targetPath: extra.targetPath, canonicalTargetPath: extra.targetPath } : {}),
       ...(extra.command !== undefined ? { command: extra.command } : {}),
@@ -240,12 +240,12 @@ function createMockHost(
 export async function story(options: StoryOptions): Promise<StoryHarness> {
   const syscalls: RecordedSyscall[] = []
   const host = createMockHost(options, syscalls)
-  let surface = await options.create(host)
+  let program = await options.create(host)
   let currentGen = 0
   let checkpoint: unknown = undefined
 
   if (options.initialSnapshot !== undefined) {
-    await surface.load(options.initialSnapshot)
+    await program.load(options.initialSnapshot)
     checkpoint = cloneJson(options.initialSnapshot)
   }
 
@@ -260,18 +260,18 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
       },
 
       async view(route = "/", opts?: { full?: boolean }) {
-        const snapshot = await surface.view(route)
+        const snapshot = await program.view(route)
         const read = cursors.read(`${name}:${skillName}`, snapshot, currentGen, opts?.full ?? false)
 
         return { gen: currentGen, snapshot, read }
       },
 
-      async act(handle: string, payload?: unknown, opts?: { gen?: number; route?: string }): Promise<StoryActOutcome> {
+      async act(action: string, payload?: unknown, opts?: { gen?: number; route?: string }): Promise<StoryActOutcome> {
         if (opts?.gen !== undefined) {
           const check = checkGen(opts.gen, currentGen)
 
           if (!check.ok) {
-            const latestView = await surface.view(opts.route ?? "/")
+            const latestView = await program.view(opts.route ?? "/")
             const diff = cursors.diffAgainstCursor(`${name}:${skillName}`, latestView)
 
             return {
@@ -284,7 +284,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
           }
         }
 
-        const result = await surface.act(handle, payload, opts?.route ? { route: opts.route } : undefined)
+        const result = await program.act(action, payload, opts?.route ? { route: opts.route } : undefined)
 
         if (!result.ok) {
           return {
@@ -299,7 +299,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
 
         if (!quiet) {
           currentGen += 1
-          checkpoint = cloneJson(await surface.dump())
+          checkpoint = cloneJson(await program.dump())
         }
 
         return {
@@ -328,18 +328,18 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
       return checkpoint
     },
     async dump(): Promise<unknown> {
-      return cloneJson(await surface.dump())
+      return cloneJson(await program.dump())
     },
     async load(snapshot: unknown): Promise<void> {
-      await surface.load(cloneJson(snapshot))
+      await program.load(cloneJson(snapshot))
     },
     async roundTrip(route = "/"): Promise<{ readonly before: ViewSnapshot; readonly after: ViewSnapshot; readonly identical: boolean }> {
-      const before = await surface.view(route)
-      const dumped = cloneJson(await surface.dump())
-      const freshSurface = await options.create(host)
-      await freshSurface.load(dumped)
-      surface = freshSurface
-      const after = await surface.view(route)
+      const before = await program.view(route)
+      const dumped = cloneJson(await program.dump())
+      const freshProgram = await options.create(host)
+      await freshProgram.load(dumped)
+      program = freshProgram
+      const after = await program.view(route)
       const identical = JSON.stringify(before) === JSON.stringify(after)
 
       return { before, after, identical }

@@ -1,6 +1,6 @@
 // Per-route net-diff and optimistic concurrency view/response contracts
 
-import type { HandleDescriptor, ViewSnapshot } from "./surface.ts"
+import type { ActionDescriptor, ViewSnapshot } from "./program.ts"
 
 export type FactChangeKind = "added" | "changed" | "removed"
 
@@ -11,10 +11,10 @@ export interface FactChange {
   readonly after?: unknown
 }
 
-export interface HandleDiff {
-  readonly added: readonly HandleDescriptor[]
+export interface ActionDiff {
+  readonly added: readonly ActionDescriptor[]
   readonly removed: readonly string[]
-  readonly changed: readonly HandleDescriptor[]
+  readonly changed: readonly ActionDescriptor[]
 }
 
 export interface LinkDiff {
@@ -26,7 +26,7 @@ export interface ViewDiff {
   readonly route: string
   readonly titleChanged?: { readonly before: string; readonly after: string }
   readonly facts: readonly FactChange[]
-  readonly handles: HandleDiff
+  readonly actions: ActionDiff
   readonly links: LinkDiff
   readonly empty: boolean
 }

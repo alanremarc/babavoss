@@ -12,27 +12,27 @@ import {
 
 const base = (i: number, skill = "explorer", ts?: string) => ({
   ts: ts ?? new Date(Date.UTC(2026, 11, 19, 12, 0, i)).toISOString(),
-  taskId: `${skill}-1111`,
+  babaId: `${skill}-1111`,
   skill,
   actor: "agent" as const,
-  scope: "project" as const,
+  scope: "home" as const,
 })
 
 describe("audit-analytics", () => {
   it("reads a noisy start that settles after a reload as improving", () => {
     const events: AuditEvent[] = [
       // Early noisy half: refusals, conflict, slow act, denial
-      { ...base(1), kind: "act", handle: "keep_piece", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 620 },
-      { ...base(2), kind: "act", handle: "keep_piece", genBefore: 1, genAfter: 1, status: 409, quiet: false, latencyMs: 580 },
-      { ...base(3), kind: "act", handle: "explore", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 540 },
+      { ...base(1), kind: "act", action: "keep_piece", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 620 },
+      { ...base(2), kind: "act", action: "keep_piece", genBefore: 1, genAfter: 1, status: 409, quiet: false, latencyMs: 580 },
+      { ...base(3), kind: "act", action: "explore", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 540 },
       { ...base(4), kind: "syscall", capability: "host.exec", target: "git", outcome: "failed", code: "E_CAPABILITY_DENIED", resultBytes: 0, latencyMs: 120 },
       // Reload boundary
-      { ...base(5), kind: "task", actor: "system", from: "BROWSER", to: "BROWSER", reason: "reload" },
+      { ...base(5), kind: "baba", actor: "system", from: "BROWSER", to: "BROWSER", reason: "reload" },
       // Post-reload clean half
-      { ...base(6), kind: "act", handle: "keep_piece", genBefore: 2, genAfter: 3, status: 200, quiet: false, latencyMs: 42 },
-      { ...base(7), kind: "act", handle: "explore", genBefore: 3, genAfter: 4, status: 200, quiet: false, latencyMs: 38 },
+      { ...base(6), kind: "act", action: "keep_piece", genBefore: 2, genAfter: 3, status: 200, quiet: false, latencyMs: 42 },
+      { ...base(7), kind: "act", action: "explore", genBefore: 3, genAfter: 4, status: 200, quiet: false, latencyMs: 38 },
       { ...base(8), kind: "view", route: "/", gen: 4, viewBytes: 4000, diffBytes: 600, latencyMs: 25 },
-      { ...base(9), kind: "act", handle: "verify_pieces", genBefore: 4, genAfter: 5, status: 200, quiet: false, latencyMs: 55 },
+      { ...base(9), kind: "act", action: "verify_pieces", genBefore: 4, genAfter: 5, status: 200, quiet: false, latencyMs: 55 },
     ]
 
     const out = computeAuditAnalytics(events, DEFAULT_THRESHOLDS)
@@ -44,7 +44,7 @@ describe("audit-analytics", () => {
     expect(out.verdict).toBe("improving")
     expect(out.latencyDeltaMs!).toBeLessThan(0)
     expect(out.diffSavingsPct).toBe(85)
-    expect(out.trouble).toEqual({ conflict: 1, denied: 1, refused: 2, slow: 3, heavy: 0, surface: 0 })
+    expect(out.trouble).toEqual({ conflict: 1, denied: 1, refused: 2, slow: 3, heavy: 0, program: 0 })
 
     // One column per operation, and the reload lands on the first operation that followed it.
     expect(out.columns.length).toBe(8)
@@ -58,7 +58,7 @@ describe("audit-analytics", () => {
     const events: AuditEvent[] = Array.from({ length: 10 }, (_, i) => ({
       ...base(i, "review", "2026-12-19T12:00:00.000Z"),
       kind: "act",
-      handle: `sign_${i}`,
+      action: `sign_${i}`,
       genBefore: i,
       genAfter: i + 1,
       status: 200,
@@ -77,7 +77,7 @@ describe("audit-analytics", () => {
     const events: AuditEvent[] = Array.from({ length: 400 }, (_, i) => ({
       ...base(i),
       kind: "act",
-      handle: "tick",
+      action: "tick",
       genBefore: i,
       genAfter: i + 1,
       status: i === 399 ? 422 : 200,
@@ -92,11 +92,11 @@ describe("audit-analytics", () => {
     expect(out.verdict).toBe("smooth")
   })
 
-  it("ranks rows by skill in workspace mode and by handle/capability in skill mode", () => {
+  it("ranks rows by skill in home mode and by action/capability in skill mode", () => {
     const events: AuditEvent[] = [
-      { ...base(1, "alpha"), kind: "act", handle: "bad_op", genBefore: 0, genAfter: 0, status: 422, quiet: false, latencyMs: 40 },
-      { ...base(2, "alpha"), kind: "act", handle: "bad_op", genBefore: 0, genAfter: 0, status: 409, quiet: false, latencyMs: 40 },
-      { ...base(3, "beta"), kind: "act", handle: "ok_op", genBefore: 0, genAfter: 1, status: 200, quiet: false, latencyMs: 40 },
+      { ...base(1, "alpha"), kind: "act", action: "bad_op", genBefore: 0, genAfter: 0, status: 422, quiet: false, latencyMs: 40 },
+      { ...base(2, "alpha"), kind: "act", action: "bad_op", genBefore: 0, genAfter: 0, status: 409, quiet: false, latencyMs: 40 },
+      { ...base(3, "beta"), kind: "act", action: "ok_op", genBefore: 0, genAfter: 1, status: 200, quiet: false, latencyMs: 40 },
       { ...base(4, "alpha"), kind: "syscall", capability: "host.exec", target: "git", outcome: "failed", code: "E_CAPABILITY_DENIED", resultBytes: 0, latencyMs: 20 },
     ]
 
@@ -118,13 +118,13 @@ describe("audit-analytics", () => {
   })
 
   it("flags trouble accurately across 422, 409, deny, slow, and heavy", () => {
-    const refused: AuditEvent = { ...base(1), kind: "act", handle: "a", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 10 }
-    const conflict: AuditEvent = { ...base(2), kind: "act", handle: "a", genBefore: 1, genAfter: 1, status: 409, quiet: false, latencyMs: 10 }
+    const refused: AuditEvent = { ...base(1), kind: "act", action: "a", genBefore: 1, genAfter: 1, status: 422, quiet: false, latencyMs: 10 }
+    const conflict: AuditEvent = { ...base(2), kind: "act", action: "a", genBefore: 1, genAfter: 1, status: 409, quiet: false, latencyMs: 10 }
     const denied: AuditEvent = { ...base(3), kind: "syscall", capability: "host.net", target: "x", outcome: "failed", code: "E_CAPABILITY_DENIED", resultBytes: 0, latencyMs: 10 }
     const heavy: AuditEvent = { ...base(4), kind: "view", route: "/", gen: 1, viewBytes: 9000, diffBytes: 200, latencyMs: 10 }
     const slow: AuditEvent = { ...base(5), kind: "view", route: "/", gen: 1, viewBytes: 500, diffBytes: 100, latencyMs: 300 }
-    const clean: AuditEvent = { ...base(6), kind: "act", handle: "a", genBefore: 1, genAfter: 2, status: 200, quiet: false, latencyMs: 50 }
-    const task: AuditEvent = { ...base(7), kind: "task", from: "CLOSED", to: "BROWSER", reason: "open_browser" }
+    const clean: AuditEvent = { ...base(6), kind: "act", action: "a", genBefore: 1, genAfter: 2, status: 200, quiet: false, latencyMs: 50 }
+    const baba: AuditEvent = { ...base(7), kind: "baba", from: "CLOSED", to: "BROWSER", reason: "open_browser" }
 
     expect(eventTroubles(refused)).toEqual(["refused"])
     expect(eventTroubles(conflict)).toEqual(["conflict"])
@@ -132,7 +132,7 @@ describe("audit-analytics", () => {
     expect(eventTroubles(heavy)).toEqual(["heavy"])
     expect(eventTroubles(slow)).toEqual(["slow"])
     expect(isBadEvent(clean)).toBe(false)
-    expect(isBadEvent(task)).toBe(false)
+    expect(isBadEvent(baba)).toBe(false)
 
     expect(badEventSeverity(refused)).toBe("warn")
     expect(badEventSeverity(conflict)).toBe("error")
@@ -140,7 +140,7 @@ describe("audit-analytics", () => {
     expect(badEventSeverity(clean)).toBeNull()
   })
 
-  it("flags surface-output quality defects without false-firing on /ui routes", () => {
+  it("flags baba-output quality defects without false-firing on /ui routes", () => {
     const deepView: AuditEvent = {
       ...base(1),
       kind: "view",
@@ -159,7 +159,7 @@ describe("audit-analytics", () => {
     const offeredRefused: AuditEvent = {
       ...base(2),
       kind: "act",
-      handle: "publish",
+      action: "publish",
       genBefore: 1,
       genAfter: 1,
       status: 422,
@@ -171,7 +171,7 @@ describe("audit-analytics", () => {
     const noisyChurn: AuditEvent = {
       ...base(3),
       kind: "act",
-      handle: "select",
+      action: "select",
       genBefore: 1,
       genAfter: 2,
       status: 200,
@@ -180,17 +180,17 @@ describe("audit-analytics", () => {
       latencyMs: 8,
     }
 
-    expect(eventTroubles(deepView)).toEqual(["surface"])
+    expect(eventTroubles(deepView)).toEqual(["program"])
     expect(eventTroubles(uiView)).toEqual([])
-    expect(eventTroubles(offeredRefused)).toEqual(["refused", "surface"])
-    expect(eventTroubles(noisyChurn)).toEqual(["surface"])
+    expect(eventTroubles(offeredRefused)).toEqual(["refused", "program"])
+    expect(eventTroubles(noisyChurn)).toEqual(["program"])
   })
 
   it("places journal entries on the column of the operation they followed", () => {
     const ops: AuditEvent[] = Array.from({ length: 4 }, (_, i) => ({
       ...base(i * 10),
       kind: "act",
-      handle: "tick",
+      action: "tick",
       genBefore: i,
       genAfter: i + 1,
       status: 200,
@@ -217,7 +217,7 @@ describe("audit-analytics", () => {
 
   it("stays idle and empty with no operations", () => {
     const out = computeAuditAnalytics(
-      [{ ...base(1), kind: "task", from: "CLOSED", to: "BROWSER", reason: "reload" }],
+      [{ ...base(1), kind: "baba", from: "CLOSED", to: "BROWSER", reason: "reload" }],
       DEFAULT_THRESHOLDS,
     )
     expect(out.verdict).toBe("idle")

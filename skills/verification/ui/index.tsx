@@ -29,10 +29,10 @@ import {
   Input,
   mountBabaUi,
   Textarea,
-  useSurface,
+  useBaba,
 } from "babavoss/ui"
 import type { BrokenCase } from "../cases.ts"
-import type { RunCaseRecord, StepOutcome } from "../surface.ts"
+import type { RunCaseRecord, StepOutcome } from "../blueprint.ts"
 
 interface CaseSummary {
   readonly id: string
@@ -92,7 +92,7 @@ function outcomeTextTone(outcome: StepOutcome): string {
 }
 
 function VerificationApp() {
-  const { view, role, offered, error, act, stealLease } = useSurface("/")
+  const { view, role, offered, error, act, stealLease } = useBaba("/")
   const [creatingRun, setCreatingRun] = useState(false)
   const [runLabel, setRunLabel] = useState("")
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null)
@@ -531,6 +531,6 @@ export function mountVerificationUi(): void {
   mountBabaUi(VerificationApp)
 }
 
-if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
   mountVerificationUi()
 }

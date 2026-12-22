@@ -3,12 +3,12 @@
 import type { ErrorCode } from "./errors.ts"
 import type { CapabilityDeclarations, CapabilityName } from "./manifest.ts"
 
-export type ConfigLayer = "user" | "project" | "local"
+export type ConfigLayer = "user" | "home" | "local"
 
 export interface CapabilityEvalRequest {
   readonly skill: string
   readonly capability: CapabilityName
-  readonly workspaceRoot: string
+  readonly homeRoot: string
   readonly declared: CapabilityDeclarations | undefined
   readonly targetPath?: string
   readonly canonicalTargetPath?: string

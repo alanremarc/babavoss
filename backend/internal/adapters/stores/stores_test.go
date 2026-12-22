@@ -1,4 +1,4 @@
-// Unit tests for FileSaveStore, FileSettingsStore, FileAuditSettingsStore, FileProjectStore, FileAuditLog, and DaemonInfo.
+// Unit tests for FileSaveStore, FileSettingsStore, FileAuditSettingsStore, FileHomeStore, FileAuditLog, and DaemonInfo.
 package stores
 
 import (
@@ -19,7 +19,7 @@ func boolPtr(v bool) *bool      { return &v }
 
 func TestSaveAndAuditStores(t *testing.T) {
 	ctx := context.Background()
-	paths := ResolveSurfaceHome(t.TempDir())
+	paths := ResolveDataDir(t.TempDir())
 	saves := NewFileSaveStore(paths)
 	audit := NewFileAuditLog(paths)
 
@@ -32,9 +32,9 @@ func TestSaveAndAuditStores(t *testing.T) {
 	// Save & Load checkpoint
 	err = saves.Save(ctx, contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		TaskID:        "p-alpha",
+		BabaID:        "p-alpha",
 		Skill:         "notes",
-		ProjectDir:    "/work",
+		HomeDir:       "/work",
 		Gen:           3,
 		SavedAt:       "2026-12-17T20:00:00Z",
 		State:         map[string]any{"items": []any{"one"}},
@@ -47,7 +47,7 @@ func TestSaveAndAuditStores(t *testing.T) {
 	if err != nil || loaded == nil {
 		t.Fatalf("saves.Load failed: (%v, %v)", loaded, err)
 	}
-	if loaded.Gen != 3 || loaded.TaskID != "p-alpha" || loaded.Skill != "notes" {
+	if loaded.Gen != 3 || loaded.BabaID != "p-alpha" || loaded.Skill != "notes" {
 		t.Fatalf("unexpected loaded save: %+v", loaded)
 	}
 	if !reflect.DeepEqual(loaded.State, map[string]any{"items": []any{"one"}}) {
@@ -57,9 +57,9 @@ func TestSaveAndAuditStores(t *testing.T) {
 	// Gen=0 checkpoint is valid and listed in descending savedAt order
 	if err := saves.Save(ctx, contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		TaskID:        "p-beta",
+		BabaID:        "p-beta",
 		Skill:         "notes",
-		ProjectDir:    "/work",
+		HomeDir:       "/work",
 		Gen:           0,
 		SavedAt:       "2026-12-17T21:00:00Z",
 		State:         map[string]any{},
@@ -71,7 +71,7 @@ func TestSaveAndAuditStores(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-bad.save.json"), []byte("{not-json"), 0o600); err != nil {
 		t.Fatalf("write corrupt save failed: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-v2.save.json"), []byte(`{"schemaVersion":2,"taskId":"p-v2","gen":1}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-v2.save.json"), []byte(`{"schemaVersion":2,"babaId":"p-v2","gen":1}`), 0o600); err != nil {
 		t.Fatalf("write v2 save failed: %v", err)
 	}
 
@@ -79,7 +79,7 @@ func TestSaveAndAuditStores(t *testing.T) {
 	if err != nil {
 		t.Fatalf("saves.List failed: %v", err)
 	}
-	if len(listed) != 2 || listed[0].TaskID != "p-beta" || listed[1].TaskID != "p-alpha" {
+	if len(listed) != 2 || listed[0].BabaID != "p-beta" || listed[1].BabaID != "p-alpha" {
 		t.Fatalf("unexpected saves.List order: %+v", listed)
 	}
 
@@ -90,14 +90,14 @@ func TestSaveAndAuditStores(t *testing.T) {
 		t.Fatalf("saves.Remove nonexistent should not error: %v", err)
 	}
 	listedAfter, err := saves.List(ctx)
-	if err != nil || len(listedAfter) != 1 || listedAfter[0].TaskID != "p-alpha" {
+	if err != nil || len(listedAfter) != 1 || listedAfter[0].BabaID != "p-alpha" {
 		t.Fatalf("unexpected saves.List after remove: (%+v, %v)", listedAfter, err)
 	}
 
-	// AuditLog append & read (single task + all tasks + crash-tolerant partial line)
+	// AuditLog append & read (single baba + all babas + crash-tolerant partial line)
 	if err := audit.Append(ctx, contracts.AuditEvent{
 		TS:        "2026-12-17T20:00:00Z",
-		TaskID:    "p-alpha",
+		BabaID:    "p-alpha",
 		Skill:     "notes",
 		Actor:     contracts.AuditActorAgent,
 		Kind:      contracts.AuditKindView,
@@ -111,11 +111,11 @@ func TestSaveAndAuditStores(t *testing.T) {
 	}
 	if err := audit.Append(ctx, contracts.AuditEvent{
 		TS:        "2026-12-17T19:59:00Z",
-		TaskID:    "p-other",
+		BabaID:    "p-other",
 		Skill:     "notes",
 		Actor:     contracts.AuditActorPerson,
 		Kind:      contracts.AuditKindAct,
-		Handle:    "add",
+		Action:    "add",
 		GenBefore: 0,
 		GenAfter:  1,
 		Status:    200,
@@ -129,7 +129,7 @@ func TestSaveAndAuditStores(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open audit file failed: %v", err)
 	}
-	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","taskId":"p-alpha"`)
+	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","babaId":"p-alpha"`)
 	_ = f.Close()
 
 	alphaEvents, err := audit.Read(ctx, "p-alpha")
@@ -141,14 +141,14 @@ func TestSaveAndAuditStores(t *testing.T) {
 	if err != nil || len(allEvents) != 2 {
 		t.Fatalf("audit.Read(\"\") = (%+v, %v), want 2 events", allEvents, err)
 	}
-	if allEvents[0].TaskID != "p-other" || allEvents[1].TaskID != "p-alpha" {
+	if allEvents[0].BabaID != "p-other" || allEvents[1].BabaID != "p-alpha" {
 		t.Fatalf("audit.Read(\"\") not sorted by ts ascending: %+v", allEvents)
 	}
 }
 
 func TestSettingsStoreClampingAndPersistence(t *testing.T) {
 	ctx := context.Background()
-	paths := ResolveSurfaceHome(t.TempDir())
+	paths := ResolveDataDir(t.TempDir())
 	settings := NewFileSettingsStore(paths)
 
 	initial, err := settings.Load(ctx)
@@ -195,9 +195,9 @@ func TestSettingsStoreClampingAndPersistence(t *testing.T) {
 
 func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 	ctx := context.Background()
+	dataDir := t.TempDir()
 	home := t.TempDir()
-	project := t.TempDir()
-	paths := ResolveSurfaceHome(home)
+	paths := ResolveDataDir(dataDir)
 
 	settings := NewFileSettingsStore(paths)
 	auditSettings := NewFileAuditSettingsStore(paths)
@@ -212,50 +212,50 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 	}, ""); err != nil {
 		t.Fatalf("settings.PatchLayer user failed: %v", err)
 	}
-	if _, err := settings.PatchLayer(ctx, contracts.LayerProject, contracts.StudioSettingsPatch{
+	if _, err := settings.PatchLayer(ctx, contracts.LayerHome, contracts.StudioSettingsPatch{
 		Theme: &absolutely,
-	}, project); err != nil {
-		t.Fatalf("settings.PatchLayer project failed: %v", err)
+	}, home); err != nil {
+		t.Fatalf("settings.PatchLayer home failed: %v", err)
 	}
 	if _, err := settings.PatchLayer(ctx, contracts.LayerLocal, contracts.StudioSettingsPatch{
 		Scale: f64Ptr(1.15),
-	}, project); err != nil {
+	}, home); err != nil {
 		t.Fatalf("settings.PatchLayer local failed: %v", err)
 	}
 
 	userSettingsLayer, _ := settings.LoadLayer(ctx, contracts.LayerUser, "")
-	projSettingsLayer, _ := settings.LoadLayer(ctx, contracts.LayerProject, project)
-	localSettingsLayer, _ := settings.LoadLayer(ctx, contracts.LayerLocal, project)
+	projSettingsLayer, _ := settings.LoadLayer(ctx, contracts.LayerHome, home)
+	localSettingsLayer, _ := settings.LoadLayer(ctx, contracts.LayerLocal, home)
 
 	merged := core.MergeSettingsLayers(core.SettingsLayerInputs{
-		User:    &userSettingsLayer,
-		Project: &projSettingsLayer,
-		Local:   &localSettingsLayer,
-	}, settings.LayerFiles(project))
+		User:  &userSettingsLayer,
+		Home:  &projSettingsLayer,
+		Local: &localSettingsLayer,
+	}, settings.LayerFiles(home))
 
 	if merged.Effective.Mode != contracts.AppearanceDark || merged.Origins[contracts.SettingKeyMode] != contracts.OriginUser {
 		t.Fatalf("mode mismatch: effective=%q origin=%q", merged.Effective.Mode, merged.Origins[contracts.SettingKeyMode])
 	}
-	if merged.Effective.Theme != contracts.ThemeAbsolutely || merged.Origins[contracts.SettingKeyTheme] != contracts.OriginProject {
+	if merged.Effective.Theme != contracts.ThemeAbsolutely || merged.Origins[contracts.SettingKeyTheme] != contracts.OriginHome {
 		t.Fatalf("theme mismatch: effective=%q origin=%q", merged.Effective.Theme, merged.Origins[contracts.SettingKeyTheme])
 	}
 	if merged.Effective.Scale != 1.15 || merged.Origins[contracts.SettingKeyScale] != contracts.OriginLocal {
 		t.Fatalf("scale mismatch: effective=%v origin=%q", merged.Effective.Scale, merged.Origins[contracts.SettingKeyScale])
 	}
 
-	// Reset local layer -> removes .baba/settings.local.json, scale falls back to default (1), theme stays project
-	if _, err := settings.ResetLayer(ctx, contracts.LayerLocal, nil, project); err != nil {
+	// Reset local layer -> removes .baba/settings.local.json, scale falls back to default (1), theme stays home
+	if _, err := settings.ResetLayer(ctx, contracts.LayerLocal, nil, home); err != nil {
 		t.Fatalf("settings.ResetLayer local failed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(project, ".baba", "settings.local.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".baba", "settings.local.json")); !os.IsNotExist(err) {
 		t.Fatalf("expected .baba/settings.local.json to be removed after reset")
 	}
-	localAfterSettingsReset, _ := settings.LoadLayer(ctx, contracts.LayerLocal, project)
+	localAfterSettingsReset, _ := settings.LoadLayer(ctx, contracts.LayerLocal, home)
 	mergedAfterReset := core.MergeSettingsLayers(core.SettingsLayerInputs{
-		User:    &userSettingsLayer,
-		Project: &projSettingsLayer,
-		Local:   &localAfterSettingsReset,
-	}, settings.LayerFiles(project))
+		User:  &userSettingsLayer,
+		Home:  &projSettingsLayer,
+		Local: &localAfterSettingsReset,
+	}, settings.LayerFiles(home))
 	if mergedAfterReset.Effective.Scale != 1 || mergedAfterReset.Origins[contracts.SettingKeyScale] != contracts.OriginDefault {
 		t.Fatalf("scale after reset mismatch: effective=%v origin=%q", mergedAfterReset.Effective.Scale, mergedAfterReset.Origins[contracts.SettingKeyScale])
 	}
@@ -263,11 +263,11 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("theme after local reset = %q, want absolutely", mergedAfterReset.Effective.Theme)
 	}
 
-	// Partial key reset on project layer removes file once empty
-	if _, err := settings.ResetLayer(ctx, contracts.LayerProject, []contracts.StudioSettingKey{contracts.SettingKeyTheme}, project); err != nil {
-		t.Fatalf("settings.ResetLayer partial project failed: %v", err)
+	// Partial key reset on home layer removes file once empty
+	if _, err := settings.ResetLayer(ctx, contracts.LayerHome, []contracts.StudioSettingKey{contracts.SettingKeyTheme}, home); err != nil {
+		t.Fatalf("settings.ResetLayer partial home failed: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(project, ".baba", "settings.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".baba", "settings.json")); !os.IsNotExist(err) {
 		t.Fatalf("expected empty .baba/settings.json to be removed")
 	}
 
@@ -294,7 +294,7 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected DefaultStudioSettings after full user reset, got %+v", userAfterFull)
 	}
 
-	// 2b. Per-skill settings coexist with Studio settings and follow user -> project -> local layering
+	// 2b. Per-skill settings coexist with Studio settings and follow user -> home -> local layering
 	if _, err := settings.PatchLayer(ctx, contracts.LayerUser, contracts.StudioSettingsPatch{Theme: &ocean}, ""); err != nil {
 		t.Fatalf("PatchLayer user theme: %v", err)
 	}
@@ -304,14 +304,14 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 	}, ""); err != nil {
 		t.Fatalf("PatchSkillLayer user: %v", err)
 	}
-	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerProject, map[string]any{
+	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerHome, map[string]any{
 		"defaultBase": "develop",
-	}, project); err != nil {
-		t.Fatalf("PatchSkillLayer project: %v", err)
+	}, home); err != nil {
+		t.Fatalf("PatchSkillLayer home: %v", err)
 	}
 	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerLocal, map[string]any{
 		"expandTrace": true,
-	}, project); err != nil {
+	}, home); err != nil {
 		t.Fatalf("PatchSkillLayer local: %v", err)
 	}
 
@@ -327,16 +327,16 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected user skill setting preserved, got (%v, %v)", loadedSkillUser, err)
 	}
 	// Null value removes key; full reset removes file when empty
-	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerLocal, map[string]any{"expandTrace": nil}, project); err != nil {
+	if _, err := settings.PatchSkillLayer(ctx, "explorer", contracts.LayerLocal, map[string]any{"expandTrace": nil}, home); err != nil {
 		t.Fatalf("PatchSkillLayer nil delete: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(project, ".baba", "settings.local.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".baba", "settings.local.json")); !os.IsNotExist(err) {
 		t.Fatalf("expected empty .baba/settings.local.json to be removed after deleting last skill key")
 	}
-	if _, err := settings.ResetSkillLayer(ctx, "explorer", contracts.LayerProject, nil, project); err != nil {
-		t.Fatalf("ResetSkillLayer project: %v", err)
+	if _, err := settings.ResetSkillLayer(ctx, "explorer", contracts.LayerHome, nil, home); err != nil {
+		t.Fatalf("ResetSkillLayer home: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(project, ".baba", "settings.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".baba", "settings.json")); !os.IsNotExist(err) {
 		t.Fatalf("expected empty .baba/settings.json to be removed")
 	}
 	if _, err := settings.ResetSkillLayer(ctx, "explorer", contracts.LayerUser, nil, ""); err != nil {
@@ -346,43 +346,43 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("expected empty user settings.json to be removed")
 	}
 
-	// 2. Layered audit settings: user (config/audit.json), project (.baba/audit.json), local (.baba/audit.local.json)
-	auditFiles := auditSettings.LayerFiles(project)
-	if auditFiles.User != filepath.Join(home, "config", "audit.json") ||
-		auditFiles.Project != filepath.Join(project, ".baba", "audit.json") ||
-		auditFiles.Local != filepath.Join(project, ".baba", "audit.local.json") {
+	// 2. Layered audit settings: user (config/audit.json), home (.baba/audit.json), local (.baba/audit.local.json)
+	auditFiles := auditSettings.LayerFiles(home)
+	if auditFiles.User != filepath.Join(dataDir, "config", "audit.json") ||
+		auditFiles.Home != filepath.Join(home, ".baba", "audit.json") ||
+		auditFiles.Local != filepath.Join(home, ".baba", "audit.local.json") {
 		t.Fatalf("unexpected audit LayerFiles: %+v", auditFiles)
 	}
 
-	if _, err := auditSettings.PatchLayer(ctx, contracts.LayerProject, contracts.AuditSettingsPatch{
+	if _, err := auditSettings.PatchLayer(ctx, contracts.LayerHome, contracts.AuditSettingsPatch{
 		Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: f64Ptr(5000)},
-	}, project); err != nil {
-		t.Fatalf("auditSettings.PatchLayer project failed: %v", err)
+	}, home); err != nil {
+		t.Fatalf("auditSettings.PatchLayer home failed: %v", err)
 	}
 	if _, err := auditSettings.PatchLayer(ctx, contracts.LayerLocal, contracts.AuditSettingsPatch{
 		Enabled:    boolPtr(true),
 		Thresholds: &contracts.DiagnosticThresholdsPatch{SlowViewMs: f64Ptr(120)},
-	}, project); err != nil {
+	}, home); err != nil {
 		t.Fatalf("auditSettings.PatchLayer local failed: %v", err)
 	}
 	// Second patch to local preserves SlowViewMs while adding SlowActMs
 	if _, err := auditSettings.PatchLayer(ctx, contracts.LayerLocal, contracts.AuditSettingsPatch{
 		Thresholds: &contracts.DiagnosticThresholdsPatch{SlowActMs: f64Ptr(250)},
-	}, project); err != nil {
+	}, home); err != nil {
 		t.Fatalf("auditSettings.PatchLayer local second failed: %v", err)
 	}
 
 	userAudit, _ := auditSettings.LoadLayer(ctx, contracts.LayerUser, "")
-	projAudit, _ := auditSettings.LoadLayer(ctx, contracts.LayerProject, project)
-	localAudit, _ := auditSettings.LoadLayer(ctx, contracts.LayerLocal, project)
+	projAudit, _ := auditSettings.LoadLayer(ctx, contracts.LayerHome, home)
+	localAudit, _ := auditSettings.LoadLayer(ctx, contracts.LayerLocal, home)
 
 	mergedAudit := core.MergeAuditSettingsLayers(core.AuditSettingsLayerInputs{
-		User:    &userAudit,
-		Project: &projAudit,
-		Local:   &localAudit,
+		User:  &userAudit,
+		Home:  &projAudit,
+		Local: &localAudit,
 	}, auditFiles)
 
-	if mergedAudit.Effective.Thresholds.MaxViewBytes != 5000 || mergedAudit.Origins.Thresholds["maxViewBytes"] != contracts.OriginProject {
+	if mergedAudit.Effective.Thresholds.MaxViewBytes != 5000 || mergedAudit.Origins.Thresholds["maxViewBytes"] != contracts.OriginHome {
 		t.Fatalf("maxViewBytes mismatch: %+v / %+v", mergedAudit.Effective.Thresholds, mergedAudit.Origins.Thresholds)
 	}
 	if mergedAudit.Effective.Thresholds.SlowViewMs != 120 || mergedAudit.Origins.Thresholds["slowViewMs"] != contracts.OriginLocal {
@@ -392,19 +392,19 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 		t.Fatalf("slowActMs mismatch: %+v / %+v", mergedAudit.Effective.Thresholds, mergedAudit.Origins.Thresholds)
 	}
 
-	if _, err := auditSettings.ResetLayer(ctx, contracts.LayerLocal, project); err != nil {
+	if _, err := auditSettings.ResetLayer(ctx, contracts.LayerLocal, home); err != nil {
 		t.Fatalf("auditSettings.ResetLayer local failed: %v", err)
 	}
-	localAuditAfterReset, _ := auditSettings.LoadLayer(ctx, contracts.LayerLocal, project)
+	localAuditAfterReset, _ := auditSettings.LoadLayer(ctx, contracts.LayerLocal, home)
 	if localAuditAfterReset.Enabled != nil || localAuditAfterReset.Thresholds != nil {
 		t.Fatalf("expected empty local audit patch after reset, got %+v", localAuditAfterReset)
 	}
 }
 
-func TestProjectStoreCollisionSafeSlugs(t *testing.T) {
+func TestHomeStoreCollisionSafeSlugs(t *testing.T) {
 	ctx := context.Background()
-	paths := ResolveSurfaceHome(t.TempDir())
-	store := NewFileProjectStore(paths)
+	paths := ResolveDataDir(t.TempDir())
+	store := NewFileHomeStore(paths)
 
 	a, err := store.Touch(ctx, "/tmp/alpha/app", "")
 	if err != nil {
@@ -459,7 +459,7 @@ func TestProjectStoreCollisionSafeSlugs(t *testing.T) {
 }
 
 func TestDaemonInfoLifecycle(t *testing.T) {
-	paths := ResolveSurfaceHome(t.TempDir())
+	paths := ResolveDataDir(t.TempDir())
 
 	absent, err := ReadDaemonInfo(paths)
 	if err != nil || absent != nil {
@@ -472,7 +472,7 @@ func TestDaemonInfoLifecycle(t *testing.T) {
 		Version:   "0.5.0",
 		Token:     "secret-token",
 		StartedAt: "2026-12-17T20:00:00Z",
-		Home:      paths.Root,
+		DataDir:   paths.Root,
 	}
 	if err := WriteDaemonInfo(paths, info); err != nil {
 		t.Fatalf("WriteDaemonInfo failed: %v", err)
@@ -497,22 +497,22 @@ func TestDaemonInfoLifecycle(t *testing.T) {
 
 func TestConcurrentStoreAccess(t *testing.T) {
 	ctx := context.Background()
-	paths := ResolveSurfaceHome(t.TempDir())
+	paths := ResolveDataDir(t.TempDir())
 	saves := NewFileSaveStore(paths)
 	audit := NewFileAuditLog(paths)
-	projects := NewFileProjectStore(paths)
+	homes := NewFileHomeStore(paths)
 
 	var wg sync.WaitGroup
 	for i := range 10 {
 		wg.Add(1)
 		go func(n int) {
 			defer wg.Done()
-			taskID := fmt.Sprintf("p-%d", n)
+			babaID := fmt.Sprintf("p-%d", n)
 			if err := saves.Save(ctx, contracts.SaveEnvelope{
 				SchemaVersion: 1,
-				TaskID:        taskID,
+				BabaID:        babaID,
 				Skill:         "demo",
-				ProjectDir:    "/work",
+				HomeDir:       "/work",
 				Gen:           n,
 				SavedAt:       "2026-12-17T20:00:00Z",
 				State:         map[string]any{"n": n},
@@ -521,7 +521,7 @@ func TestConcurrentStoreAccess(t *testing.T) {
 			}
 			if err := audit.Append(ctx, contracts.AuditEvent{
 				TS:     "2026-12-17T20:00:00Z",
-				TaskID: "p-shared",
+				BabaID: "p-shared",
 				Skill:  "demo",
 				Actor:  contracts.AuditActorAgent,
 				Kind:   contracts.AuditKindView,
@@ -530,8 +530,8 @@ func TestConcurrentStoreAccess(t *testing.T) {
 			}); err != nil {
 				t.Errorf("concurrent audit %d failed: %v", n, err)
 			}
-			if _, err := projects.Touch(ctx, fmt.Sprintf("/tmp/proj-%d/app", n), ""); err != nil {
-				t.Errorf("concurrent project touch %d failed: %v", n, err)
+			if _, err := homes.Touch(ctx, fmt.Sprintf("/tmp/proj-%d/app", n), ""); err != nil {
+				t.Errorf("concurrent home touch %d failed: %v", n, err)
 			}
 		}(i)
 	}
@@ -545,18 +545,18 @@ func TestConcurrentStoreAccess(t *testing.T) {
 	if err != nil || len(events) != 10 {
 		t.Fatalf("expected 10 audit events, got (%d, %v)", len(events), err)
 	}
-	projList, err := projects.List(ctx)
+	projList, err := homes.List(ctx)
 	if err != nil || len(projList) != 10 {
-		t.Fatalf("expected 10 projects, got (%d, %v)", len(projList), err)
+		t.Fatalf("expected 10 homes, got (%d, %v)", len(projList), err)
 	}
 }
 
 func TestFileSaveStoreReadsCheckpointWrittenAsPage(t *testing.T) {
-	paths := ResolveSurfaceHome(t.TempDir())
+	paths := ResolveDataDir(t.TempDir())
 	if err := os.MkdirAll(paths.SavesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	legacy := `{"schemaVersion":1,"pageId":"review-1","skill":"review","projectDir":"/p","gen":4,"savedAt":"2026-01-01T00:00:00Z","state":{"n":1}}`
+	legacy := `{"schemaVersion":1,"pageId":"review-1","skill":"review","homeDir":"/p","gen":4,"savedAt":"2026-01-01T00:00:00Z","state":{"n":1}}`
 	if err := os.WriteFile(filepath.Join(paths.SavesDir, "review-1.save.json"), []byte(legacy), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -566,20 +566,20 @@ func TestFileSaveStoreReadsCheckpointWrittenAsPage(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("legacy checkpoint did not load: %v %v", got, err)
 	}
-	if got.TaskID != "review-1" || got.Gen != 4 {
+	if got.BabaID != "review-1" || got.Gen != 4 {
 		t.Fatalf("legacy checkpoint read as %+v", got)
 	}
 	listed, err := store.List(context.Background())
-	if err != nil || len(listed) != 1 || listed[0].TaskID != "review-1" {
+	if err != nil || len(listed) != 1 || listed[0].BabaID != "review-1" {
 		t.Fatalf("legacy checkpoint not listed: %+v %v", listed, err)
 	}
 }
 
 func TestCallControlsPersistAndOldGuardrailsAreIgnored(t *testing.T) {
 	ctx := context.Background()
-	project := t.TempDir()
-	settings := NewFileSettingsStore(ResolveSurfaceHome(t.TempDir()))
-	file := filepath.Join(project, ".baba", "settings.json")
+	home := t.TempDir()
+	settings := NewFileSettingsStore(ResolveDataDir(t.TempDir()))
+	file := filepath.Join(home, ".baba", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +587,7 @@ func TestCallControlsPersistAndOldGuardrailsAreIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	old, err := settings.LoadLayer(ctx, contracts.LayerProject, project)
+	old, err := settings.LoadLayer(ctx, contracts.LayerHome, home)
 	if err != nil || old.Mode == nil || *old.Mode != contracts.AppearanceDark {
 		t.Fatalf("settings with guardrails must still load: %+v, %v", old, err)
 	}
@@ -596,18 +596,18 @@ func TestCallControlsPersistAndOldGuardrailsAreIgnored(t *testing.T) {
 		return contracts.StudioSettingsPatch{Calls: &contracts.CallControls{Labels: map[string]contracts.CallRule{label: {Agent: control}}}}
 	}
 	for label, control := range map[string]contracts.CallControl{"Post": contracts.CallControlOff, "Build": contracts.CallAsk} {
-		if _, err := settings.PatchLayer(ctx, contracts.LayerLocal, rule(label, control), project); err != nil {
+		if _, err := settings.PatchLayer(ctx, contracts.LayerLocal, rule(label, control), home); err != nil {
 			t.Fatal(err)
 		}
 	}
-	local, _ := settings.LoadLayer(ctx, contracts.LayerLocal, project)
+	local, _ := settings.LoadLayer(ctx, contracts.LayerLocal, home)
 	if local.Calls == nil || local.Calls.Labels["Post"].Agent != contracts.CallControlOff || local.Calls.Labels["Build"].Agent != contracts.CallAsk {
 		t.Fatalf("one rule must not replace another: %+v", local.Calls)
 	}
-	if _, err := settings.ResetLayer(ctx, contracts.LayerLocal, []contracts.StudioSettingKey{contracts.SettingKeyCalls}, project); err != nil {
+	if _, err := settings.ResetLayer(ctx, contracts.LayerLocal, []contracts.StudioSettingKey{contracts.SettingKeyCalls}, home); err != nil {
 		t.Fatal(err)
 	}
-	if local, _ = settings.LoadLayer(ctx, contracts.LayerLocal, project); local.Calls != nil {
+	if local, _ = settings.LoadLayer(ctx, contracts.LayerLocal, home); local.Calls != nil {
 		t.Fatalf("reset left %+v", local.Calls)
 	}
 }

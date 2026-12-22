@@ -11,7 +11,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 	events := []contracts.AuditEvent{
 		{
 			TS:        "2026-12-17T20:00:00Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindView,
@@ -23,11 +23,11 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:01Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
-			Handle:    "move",
+			Action:    "move",
 			GenBefore: 0,
 			GenAfter:  0,
 			Status:    422,
@@ -37,11 +37,11 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:02Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
-			Handle:    "move",
+			Action:    "move",
 			GenBefore: 0,
 			GenAfter:  0,
 			Status:    422,
@@ -51,11 +51,11 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:03Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
-			Handle:    "move",
+			Action:    "move",
 			GenBefore: 0,
 			GenAfter:  0,
 			Status:    422,
@@ -65,11 +65,11 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:04Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
-			Handle:    "add",
+			Action:    "add",
 			GenBefore: 0,
 			GenAfter:  1,
 			Status:    409,
@@ -78,11 +78,11 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:05Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
-			Handle:    "add",
+			Action:    "add",
 			GenBefore: 1,
 			GenAfter:  2,
 			Status:    409,
@@ -91,11 +91,11 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:        "2026-12-17T20:00:06Z",
-			TaskID:    "p-1",
+			BabaID:    "p-1",
 			Skill:     "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
-			Handle:    "add",
+			Action:    "add",
 			GenBefore: 2,
 			GenAfter:  3,
 			Status:    409,
@@ -104,7 +104,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		},
 		{
 			TS:         "2026-12-17T20:00:07Z",
-			TaskID:     "p-1",
+			BabaID:     "p-1",
 			Skill:      "board",
 			Actor:      contracts.AuditActorSystem,
 			Kind:       contracts.AuditKindSyscall,
@@ -153,7 +153,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 	}
 }
 
-func TestInspectViewMetricsAndSurfaceQualityDiagnostics(t *testing.T) {
+func TestInspectViewMetricsAndViewQualityDiagnostics(t *testing.T) {
 	metrics := InspectViewMetrics(contracts.ViewSnapshot{
 		Route: "/",
 		Title: "Heavy",
@@ -161,7 +161,7 @@ func TestInspectViewMetricsAndSurfaceQualityDiagnostics(t *testing.T) {
 			"blob": strings.Repeat("x", 1200),
 			"deep": map[string]any{"a": map[string]any{"b": map[string]any{"c": map[string]any{"d": 1}}}},
 		},
-		Handles: []contracts.HandleDescriptor{
+		Actions: []contracts.ActionDescriptor{
 			{Name: "good", Description: "Well described"},
 			{Name: "mystery", Description: "   "},
 		},
@@ -175,58 +175,58 @@ func TestInspectViewMetricsAndSurfaceQualityDiagnostics(t *testing.T) {
 	if len(metrics.FactsHash) != 12 {
 		t.Fatalf("expected 12-char FactsHash, got %q", metrics.FactsHash)
 	}
-	if metrics.UndocumentedHandles != 1 {
-		t.Fatalf("expected UndocumentedHandles=1, got %d", metrics.UndocumentedHandles)
+	if metrics.UndocumentedActions != 1 {
+		t.Fatalf("expected UndocumentedActions=1, got %d", metrics.UndocumentedActions)
 	}
 
 	yes := true
 	no := false
 	events := []contracts.AuditEvent{
-		// Unstructured fact + undocumented handle + identical factsHash across / and /1 (unscoped_route) + read storm
+		// Unstructured fact + undocumented action + identical factsHash across / and /1 (unscoped_route) + read storm
 		{
-			TS: "2026-12-19T10:00:00Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:00Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/", Gen: 0, ViewBytes: 2200, DiffBytes: 2200,
-			MaxFactBytes: 1500, MaxFactDepth: 4, FactsHash: "aabbccddeeff", UndocumentedHandles: 1, FullRead: true,
+			MaxFactBytes: 1500, MaxFactDepth: 4, FactsHash: "aabbccddeeff", UndocumentedActions: 1, FullRead: true,
 		},
 		{
-			TS: "2026-12-19T10:00:01Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:01Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/1", Gen: 0, ViewBytes: 2200, DiffBytes: 2200,
 			FactsHash: "aabbccddeeff",
 		},
 		{
-			TS: "2026-12-19T10:00:02Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:02Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/", Gen: 0, ViewBytes: 2200, DiffBytes: 2200, FullRead: true,
 		},
 		{
-			TS: "2026-12-19T10:00:03Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:03Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/", Gen: 1, ViewBytes: 2200, DiffBytes: 2200, FullRead: true,
 		},
 		// Dedicated /ui route must NOT trigger unstructured_fact
 		{
-			TS: "2026-12-19T10:00:03Z", TaskID: "t-1", Skill: "cleanui", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:03Z", BabaID: "t-1", Skill: "cleanui", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/ui", Gen: 0, ViewBytes: 4000, DiffBytes: 4000,
 			MaxFactBytes: 3000, MaxFactDepth: 5,
 		},
-		// Offered handle refused with no params schema + vague reason
+		// Offered action refused with no params schema + vague reason
 		{
-			TS: "2026-12-19T10:00:04Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
-			Kind: contracts.AuditKindAct, Handle: "publish", GenBefore: 1, GenAfter: 1, Status: 422,
-			Offered: &yes, HandleHasParams: &no, Reason: "bad",
+			TS: "2026-12-19T10:00:04Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			Kind: contracts.AuditKindAct, Action: "publish", GenBefore: 1, GenAfter: 1, Status: 422,
+			Offered: &yes, ActionHasParams: &no, Reason: "bad",
 		},
 		// Non-quiet empty-diff gen churn (x2) + empty summary (x2) + diff amplification
 		{
-			TS: "2026-12-19T10:00:05Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
-			Kind: contracts.AuditKindAct, Handle: "select", GenBefore: 1, GenAfter: 2, Status: 200,
+			TS: "2026-12-19T10:00:05Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			Kind: contracts.AuditKindAct, Action: "select", GenBefore: 1, GenAfter: 2, Status: 200,
 			Quiet: false, EmptySummary: true, EmptyDiff: true,
 		},
 		{
-			TS: "2026-12-19T10:00:06Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
-			Kind: contracts.AuditKindAct, Handle: "select", GenBefore: 2, GenAfter: 3, Status: 200,
+			TS: "2026-12-19T10:00:06Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			Kind: contracts.AuditKindAct, Action: "select", GenBefore: 2, GenAfter: 3, Status: 200,
 			Quiet: false, EmptySummary: true, EmptyDiff: true,
 		},
 		{
-			TS: "2026-12-19T10:00:07Z", TaskID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
-			Kind: contracts.AuditKindAct, Handle: "edit", GenBefore: 3, GenAfter: 4, Status: 200,
+			TS: "2026-12-19T10:00:07Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			Kind: contracts.AuditKindAct, Action: "edit", GenBefore: 3, GenAfter: 4, Status: 200,
 			ViewBytes: 3000, DiffBytes: 2600,
 		},
 	}
@@ -244,14 +244,14 @@ func TestInspectViewMetricsAndSurfaceQualityDiagnostics(t *testing.T) {
 		contracts.DiagnosticUnstructuredFact,
 		contracts.DiagnosticUnscopedRoute,
 		contracts.DiagnosticDiffAmplification,
-		contracts.DiagnosticOfferedHandleRefused,
-		contracts.DiagnosticUndocumentedHandle,
+		contracts.DiagnosticOfferedActionRefused,
+		contracts.DiagnosticUndocumentedAction,
 		contracts.DiagnosticVagueAnswer,
 		contracts.DiagnosticNoisyGenChurn,
 		contracts.DiagnosticReadStorm,
 	} {
 		if !kinds[want] {
-			t.Fatalf("expected surface-quality diagnostic %q in %+v", want, report.Findings)
+			t.Fatalf("expected view-quality diagnostic %q in %+v", want, report.Findings)
 		}
 	}
 }

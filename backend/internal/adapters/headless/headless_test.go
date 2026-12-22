@@ -21,7 +21,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// mockRPCServer is an in-process httptest WebSocket server speaking the exact /__surface/rpc protocol.
+// mockRPCServer is an in-process httptest WebSocket server speaking the exact /__baba/rpc protocol.
 type mockRPCServer struct {
 	t      *testing.T
 	server *httptest.Server
@@ -32,7 +32,7 @@ type mockRPCServer struct {
 	readyReceived  chan struct{}
 	readyOnce      sync.Once
 	pendingReplies map[string]chan rpcReplyFrame
-	syscallHandler func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.SurfaceErrorShape)
+	syscallHandler func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.HostErrorShape)
 	onHello        func(conn *websocket.Conn)
 	seq            int
 	disconnected   chan struct{}
@@ -44,7 +44,7 @@ type mockRPCServer struct {
 type rpcReplyFrame struct {
 	OK     bool
 	Result json.RawMessage
-	Error  *contracts.SurfaceErrorShape
+	Error  *contracts.HostErrorShape
 }
 
 func newMockRPCServer(t *testing.T) *mockRPCServer {
@@ -59,7 +59,7 @@ func newMockRPCServer(t *testing.T) *mockRPCServer {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/__surface/rpc", m.handleWS)
+	mux.HandleFunc("/__baba/rpc", m.handleWS)
 	m.server = httptest.NewServer(mux)
 	t.Cleanup(func() {
 		m.server.Close()
@@ -68,7 +68,7 @@ func newMockRPCServer(t *testing.T) *mockRPCServer {
 }
 
 func (m *mockRPCServer) wsURL() string {
-	return "ws" + strings.TrimPrefix(m.server.URL, "http") + "/__surface/rpc"
+	return "ws" + strings.TrimPrefix(m.server.URL, "http") + "/__baba/rpc"
 }
 
 func (m *mockRPCServer) handleWS(w http.ResponseWriter, r *http.Request) {
@@ -95,14 +95,14 @@ func (m *mockRPCServer) handleWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var frame struct {
-			Type   string                       `json:"type"`
-			Role   contracts.ClientRole         `json:"role"`
-			ID     string                       `json:"id"`
-			OK     bool                         `json:"ok"`
-			Result json.RawMessage              `json:"result"`
-			Error  *contracts.SurfaceErrorShape `json:"error"`
-			Method contracts.CapabilityName     `json:"method"`
-			Params json.RawMessage              `json:"params"`
+			Type   string                    `json:"type"`
+			Role   contracts.ClientRole      `json:"role"`
+			ID     string                    `json:"id"`
+			OK     bool                      `json:"ok"`
+			Result json.RawMessage           `json:"result"`
+			Error  *contracts.HostErrorShape `json:"error"`
+			Method contracts.CapabilityName  `json:"method"`
+			Params json.RawMessage           `json:"params"`
 		}
 		if err := json.Unmarshal(data, &frame); err != nil {
 			continue
@@ -143,7 +143,7 @@ func (m *mockRPCServer) handleWS(w http.ResponseWriter, r *http.Request) {
 					Type: "syscall_result",
 					ID:   frame.ID,
 					OK:   false,
-					Error: &contracts.SurfaceErrorShape{
+					Error: &contracts.HostErrorShape{
 						Code:    contracts.E_CAPABILITY_DENIED,
 						Message: "no syscall handler configured",
 					},
@@ -241,11 +241,11 @@ func (m *mockRPCServer) vmView(t *testing.T, route string) contracts.ViewSnapsho
 	return snap
 }
 
-func (m *mockRPCServer) vmAct(t *testing.T, handle string, payload any) contracts.ActResult {
+func (m *mockRPCServer) vmAct(t *testing.T, action string, payload any) contracts.ActResult {
 	t.Helper()
-	reply := m.callVM(t, contracts.RpcDaemonToClient{Type: "vm_act", Handle: handle, Payload: payload})
+	reply := m.callVM(t, contracts.RpcDaemonToClient{Type: "vm_act", Action: action, Payload: payload})
 	if !reply.OK {
-		t.Fatalf("vm_act(%q) failed: %+v", handle, reply.Error)
+		t.Fatalf("vm_act(%q) failed: %+v", action, reply.Error)
 	}
 	var res contracts.ActResult
 	if err := json.Unmarshal(reply.Result, &res); err != nil {
@@ -287,7 +287,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 	type skillCase struct {
 		name      string
 		distDir   string
-		actHandle string
+		actAction string
 		actArgs   map[string]any
 		verifyAct func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot)
 	}
@@ -296,7 +296,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 		{
 			name:      "explorer",
 			distDir:   filepath.Join("..", "..", "..", "..", "skills", "explorer", "dist"),
-			actHandle: "explore",
+			actAction: "explore",
 			actArgs:   map[string]any{"question": "Where is headless runtime implemented?"},
 			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot) {
 				if !res.OK {
@@ -305,7 +305,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 				if !strings.Contains(res.Summary, "#1") {
 					t.Fatalf("unexpected explorer summary: %q", res.Summary)
 				}
-				if view.Route == "" || len(view.Handles) == 0 {
+				if view.Route == "" || len(view.Actions) == 0 {
 					t.Fatalf("unexpected explorer view: %+v", view)
 				}
 			},
@@ -313,7 +313,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 		{
 			name:      "imagine",
 			distDir:   filepath.Join("..", "..", "..", "..", "skills", "imagine", "dist"),
-			actHandle: "create_board",
+			actAction: "create_board",
 			actArgs: map[string]any{
 				"source":   "local",
 				"name":     "qjs-arch",
@@ -327,7 +327,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 				if !strings.Contains(res.Summary, "local/qjs-arch") {
 					t.Fatalf("unexpected imagine summary: %q", res.Summary)
 				}
-				if view.Title == "" || len(view.Handles) == 0 {
+				if view.Title == "" || len(view.Actions) == 0 {
 					t.Fatalf("unexpected imagine view: %+v", view)
 				}
 			},
@@ -335,7 +335,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 		{
 			name:      "review",
 			distDir:   filepath.Join("..", "..", "..", "..", "skills", "review", "dist"),
-			actHandle: "open_review",
+			actAction: "open_review",
 			actArgs: map[string]any{
 				"title":        "Wave 2C headless runtime",
 				"base":         "main",
@@ -349,7 +349,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 				if !strings.Contains(res.Summary, "review #1") {
 					t.Fatalf("unexpected review summary: %q", res.Summary)
 				}
-				if view.Title == "" || len(view.Handles) == 0 {
+				if view.Title == "" || len(view.Actions) == 0 {
 					t.Fatalf("unexpected review view: %+v", view)
 				}
 			},
@@ -357,13 +357,13 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 		{
 			name:      "verification",
 			distDir:   filepath.Join("..", "..", "..", "..", "skills", "verification", "dist"),
-			actHandle: "add_case",
+			actAction: "add_case",
 			actArgs: map[string]any{
 				"path": ".local/verification/qjs-smoke.md",
 				"markdown": "---\nid: qjs-smoke\n---\n\n" +
 					"# QJS Smoke Check\n\n" +
 					"## Steps\n\n" +
-					"1. Boot skill bundle inside QuickJS. **Expect:** window.__surface is registered.\n" +
+					"1. Boot skill bundle inside QuickJS. **Expect:** window.__baba is registered.\n" +
 					"2. Round-trip dump and load snapshot. **Expect:** view matches identically.\n",
 			},
 			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.ViewSnapshot) {
@@ -373,7 +373,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 				if !strings.Contains(res.Summary, "added case") {
 					t.Fatalf("unexpected verification summary: %q", res.Summary)
 				}
-				if view.Title == "" || len(view.Handles) == 0 {
+				if view.Title == "" || len(view.Actions) == 0 {
 					t.Fatalf("unexpected verification view: %+v", view)
 				}
 			},
@@ -382,10 +382,10 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			// Phase 1: launch first instance from real dist/surface.js, view, act, view, dump.
+			// Phase 1: launch first instance from real dist/blueprint.js, view, act, view, dump.
 			srv1 := newMockRPCServer(t)
 			spec1 := contracts.HeadlessLaunchSpec{
-				TaskID:      "task-" + tc.name + "-1",
+				BabaID:      "baba-" + tc.name + "-1",
 				RPCURL:      srv1.wsURL(),
 				LaunchToken: "tok-1",
 				Skill: contracts.DiscoveredSkill{
@@ -406,7 +406,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 				t.Fatalf("%s initial view missing title: %+v", tc.name, initialView)
 			}
 
-			actRes := srv1.vmAct(t, tc.actHandle, tc.actArgs)
+			actRes := srv1.vmAct(t, tc.actAction, tc.actArgs)
 			afterActView := srv1.vmView(t, "/")
 			tc.verifyAct(t, actRes, afterActView)
 
@@ -436,7 +436,7 @@ func TestQjsRuntime_AllFourRealSkillsRoundTrip(t *testing.T) {
 			}
 
 			spec2 := contracts.HeadlessLaunchSpec{
-				TaskID:      "task-" + tc.name + "-2",
+				BabaID:      "baba-" + tc.name + "-2",
 				RPCURL:      srv2.wsURL(),
 				LaunchToken: "tok-2",
 				Skill: contracts.DiscoveredSkill{
@@ -488,11 +488,11 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 			typeofBjson: typeof bjson,
 			typeofFetch: typeof fetch,
 			typeofWebSocket: typeof WebSocket,
-			headless: window.__SURFACE_HEADLESS,
-			skill: window.__SURFACE_SKILL,
-			taskId: window.__SURFACE_TASK_ID,
-			launchToken: window.__SURFACE_LAUNCH_TOKEN,
-			rpcUrlSet: typeof window.__SURFACE_RPC_URL === "string" && window.__SURFACE_RPC_URL.length > 0,
+			headless: window.__BABA_HEADLESS,
+			skill: window.__BABA_SKILL,
+			babaId: window.__BABA_ID,
+			launchToken: window.__BABA_LAUNCH_TOKEN,
+			rpcUrlSet: typeof window.__BABA_RPC_URL === "string" && window.__BABA_RPC_URL.length > 0,
 			windowIsGlobal: window === globalThis && self === globalThis,
 			uuid1: crypto.randomUUID(),
 			uuid2: crypto.randomUUID(),
@@ -502,12 +502,12 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 		};
 		console.log("isolated log should not break anything", probe.skill);
 
-		window.__surface = {
+		window.__baba = {
 			view(route) {
-				return { route, title: "Probe", facts: probe, handles: [] };
+				return { route, title: "Probe", facts: probe, actions: [] };
 			},
-			async act(handle) {
-				if (handle === "wait_timer") {
+			async act(action) {
+				if (action === "wait_timer") {
 					const fired = await new Promise((resolve) => setTimeout(() => resolve("tick"), 15));
 					return { ok: true, summary: fired };
 				}
@@ -519,7 +519,7 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 	`
 
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:          "pg-iso-1",
+		BabaID:          "pg-iso-1",
 		RPCURL:          srv.wsURL(),
 		LaunchToken:     "secret-tok",
 		EntryBundleCode: bundle,
@@ -558,7 +558,7 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 	assertFact("typeofWebSocket", "undefined")
 	assertFact("headless", true)
 	assertFact("skill", "iso-probe")
-	assertFact("taskId", "pg-iso-1")
+	assertFact("babaId", "pg-iso-1")
 	assertFact("launchToken", "secret-tok")
 	assertFact("rpcUrlSet", true)
 	assertFact("windowIsGlobal", true)
@@ -580,13 +580,13 @@ func TestQjsRuntime_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 	srv := newMockRPCServer(t)
 
-	srv.syscallHandler = func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.SurfaceErrorShape) {
+	srv.syscallHandler = func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.HostErrorShape) {
 		switch method {
 		case contracts.CapFsRead:
 			var p contracts.FsReadParams
 			_ = json.Unmarshal(params, &p)
 			if p.Path == "secret.env" {
-				return nil, &contracts.SurfaceErrorShape{
+				return nil, &contracts.HostErrorShape{
 					Code:    contracts.E_CAPABILITY_DENIED,
 					Message: "path secret.env is denied by policy",
 					Details: map[string]any{"path": p.Path},
@@ -599,7 +599,7 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 		case contracts.CapFsWatch:
 			return map[string]any{"watchId": "watch-42"}, nil
 		default:
-			return nil, &contracts.SurfaceErrorShape{
+			return nil, &contracts.HostErrorShape{
 				Code:    contracts.E_CAPABILITY_DENIED,
 				Message: "unsupported capability " + string(method),
 			}
@@ -608,22 +608,22 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 
 	bundle := `
 		let lastWatchEvent = null;
-		window.__surface = {
+		window.__baba = {
 			view(route) {
-				return { route, title: "SyscallTest", facts: { lastWatchEvent }, handles: [] };
+				return { route, title: "SyscallTest", facts: { lastWatchEvent }, actions: [] };
 			},
-			async act(handle, payload) {
-				if (handle === "read_multi") {
+			async act(action, payload) {
+				if (action === "read_multi") {
 					const [a, b] = await Promise.all([
-						window.__surfaceHost.fs.read({ path: "a.txt" }),
-						window.__surfaceHost.fs.read({ path: "b.txt" }),
+						window.__babaHost.fs.read({ path: "a.txt" }),
+						window.__babaHost.fs.read({ path: "b.txt" }),
 					]);
-					const git = await window.__surfaceHost.exec({ command: "git", args: ["rev-parse", "HEAD"] });
+					const git = await window.__babaHost.exec({ command: "git", args: ["rev-parse", "HEAD"] });
 					return { ok: true, summary: a.content + "|" + b.content + "|" + git.stdout.trim() };
 				}
-				if (handle === "read_denied_caught") {
+				if (action === "read_denied_caught") {
 					try {
-						await window.__surfaceHost.fs.read({ path: "secret.env" });
+						await window.__babaHost.fs.read({ path: "secret.env" });
 						return { ok: true, summary: "unexpectedly allowed" };
 					} catch (err) {
 						return {
@@ -633,15 +633,15 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 						};
 					}
 				}
-				if (handle === "read_denied_uncaught") {
-					await window.__surfaceHost.fs.read({ path: "secret.env" });
+				if (action === "read_denied_uncaught") {
+					await window.__babaHost.fs.read({ path: "secret.env" });
 					return { ok: true };
 				}
-				if (handle === "start_watch") {
-					const handleObj = await window.__surfaceHost.fs.watch({ path: "." }, (ev) => {
+				if (action === "start_watch") {
+					const actionObj = await window.__babaHost.fs.watch({ path: "." }, (ev) => {
 						lastWatchEvent = ev;
 					});
-					return { ok: true, summary: handleObj.watchId };
+					return { ok: true, summary: actionObj.watchId };
 				}
 				return { ok: false, status: 422, reason: "unknown" };
 			},
@@ -652,7 +652,7 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 
 	rt := NewQjsRuntime()
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:          "pg-sys-1",
+		BabaID:          "pg-sys-1",
 		RPCURL:          srv.wsURL(),
 		LaunchToken:     "tok-sys",
 		EntryBundleCode: bundle,
@@ -683,10 +683,10 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 		t.Fatalf("read_denied_caught: got %+v, want reason %q", caughtRes, wantReason)
 	}
 
-	// 3. Uncaught denied syscall propagates exact SurfaceErrorShape in RPC reply.
+	// 3. Uncaught denied syscall propagates exact HostErrorShape in RPC reply.
 	uncaughtReply := srv.callVM(t, contracts.RpcDaemonToClient{
 		Type:   "vm_act",
-		Handle: "read_denied_uncaught",
+		Action: "read_denied_uncaught",
 	})
 	if uncaughtReply.OK || uncaughtReply.Error == nil {
 		t.Fatalf("expected error reply for uncaught denied syscall, got %+v", uncaughtReply)
@@ -722,9 +722,9 @@ func TestQjsRuntime_AsyncSyscallsAndErrorShapePropagation(t *testing.T) {
 
 func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
 	srv := newMockRPCServer(t)
-	srv.syscallHandler = func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.SurfaceErrorShape) {
+	srv.syscallHandler = func(method contracts.CapabilityName, params json.RawMessage) (any, *contracts.HostErrorShape) {
 		if method != contracts.CapExec {
-			return nil, &contracts.SurfaceErrorShape{Code: contracts.E_CAPABILITY_DENIED, Message: "only exec allowed"}
+			return nil, &contracts.HostErrorShape{Code: contracts.E_CAPABILITY_DENIED, Message: "only exec allowed"}
 		}
 		var p contracts.ExecParams
 		_ = json.Unmarshal(params, &p)
@@ -743,7 +743,7 @@ func TestQjsRuntime_RealReviewSkillMultiSyscallSyncGit(t *testing.T) {
 
 	rt := NewQjsRuntime()
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:      "pg-review-git",
+		BabaID:      "pg-review-git",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-git",
 		Skill: contracts.DiscoveredSkill{
@@ -784,13 +784,13 @@ func TestQjsRuntime_StopCleanTeardownAndConcurrency(t *testing.T) {
 			defer wg.Done()
 			srv := newMockRPCServer(t)
 			inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-				TaskID:      fmt.Sprintf("pg-race-%d", idx),
+				BabaID:      fmt.Sprintf("pg-race-%d", idx),
 				RPCURL:      srv.wsURL(),
 				LaunchToken: fmt.Sprintf("tok-%d", idx),
 				EntryBundleCode: `
 					let count = 0;
-					window.__surface = {
-						view(route) { return { route, title: "Counter", facts: { count }, handles: [] }; },
+					window.__baba = {
+						view(route) { return { route, title: "Counter", facts: { count }, actions: [] }; },
 						act(h) { count += 1; return { ok: true, summary: String(count) }; },
 						dump() { return { count }; },
 						load(s) { count = s.count || 0; },
@@ -843,12 +843,12 @@ func TestQjsRuntime_StopCleanTeardownAndConcurrency(t *testing.T) {
 func TestBundleLoader_InlinesLocalChunksAndGuardsTraversal(t *testing.T) {
 	dir := t.TempDir()
 	chunk := "export const greeting = \"hello chunk\";\n"
-	entry := "import { greeting } from \"./chunk-a.js\";\nwindow.__surface = { view() { return greeting; } };\nexport { greeting };\n"
+	entry := "import { greeting } from \"./chunk-a.js\";\nwindow.__baba = { view() { return greeting; } };\nexport { greeting };\n"
 
 	if err := os.WriteFile(filepath.Join(dir, "chunk-a.js"), []byte(chunk), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "surface.js"), []byte(entry), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "blueprint.js"), []byte(entry), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -866,7 +866,7 @@ func TestBundleLoader_InlinesLocalChunksAndGuardsTraversal(t *testing.T) {
 
 	// Traversal outside dist dir must be rejected.
 	badDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(badDir, "surface.js"), []byte(`import { x } from "./../outside.js";`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(badDir, "blueprint.js"), []byte(`import { x } from "./../outside.js";`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := LoadHeadlessBundleFromDir(badDir); err == nil {
@@ -881,21 +881,21 @@ func TestQjsInfiniteLoopAbort(t *testing.T) {
 		t.Fatalf("mkdir dist: %v", err)
 	}
 	bundle := `
-window.__surface = {
-  view() { return { title: "Loop", facts: {}, handles: [{ name: "spin", description: "spin" }] }; },
+window.__baba = {
+  view() { return { title: "Loop", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
   load() {}
 };
 `
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte(bundle), 0o644); err != nil {
-		t.Fatalf("write surface.js: %v", err)
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write blueprint.js: %v", err)
 	}
 
 	rt := NewQjsRuntime(WithExecTimeout(350 * time.Millisecond))
 	srv := newMockRPCServer(t)
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:      "p-loop",
+		BabaID:      "p-loop",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-loop",
 		Skill: contracts.DiscoveredSkill{
@@ -915,7 +915,7 @@ window.__surface = {
 	if err := srv.sendFrame(ctx, contracts.RpcDaemonToClient{
 		Type:   "vm_act",
 		ID:     "spin-1",
-		Handle: "spin",
+		Action: "spin",
 	}); err != nil {
 		t.Fatalf("send vm_act spin: %v", err)
 	}
@@ -935,7 +935,7 @@ window.__surface = {
 	// Verify a fresh QJS instance still launches cleanly after the previous context cancellation.
 	srv2 := newMockRPCServer(t)
 	inst2, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:      "p-loop-ok",
+		BabaID:      "p-loop-ok",
 		RPCURL:      srv2.wsURL(),
 		LaunchToken: "tok-loop-ok",
 		Skill: contracts.DiscoveredSkill{
@@ -967,8 +967,8 @@ func TestQjsMemoryBombAbort(t *testing.T) {
 	}
 	// Allocate until stopped (capped at 1M strings of 1KB so test can never OOM the host).
 	bundle := `
-window.__surface = {
-  view() { return { title: "Mem", facts: {}, handles: [{ name: "alloc", description: "alloc" }] }; },
+window.__baba = {
+  view() { return { title: "Mem", facts: {}, actions: [{ name: "alloc", description: "alloc" }] }; },
   act(h) {
     if (h === "alloc") {
       const a = [];
@@ -983,8 +983,8 @@ window.__surface = {
   load() {}
 };
 `
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte(bundle), 0o644); err != nil {
-		t.Fatalf("write surface.js: %v", err)
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write blueprint.js: %v", err)
 	}
 
 	rt := NewQjsRuntime(
@@ -993,7 +993,7 @@ window.__surface = {
 	)
 	srv := newMockRPCServer(t)
 	inst, err := rt.Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:      "p-membomb",
+		BabaID:      "p-membomb",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-membomb",
 		Skill: contracts.DiscoveredSkill{
@@ -1012,7 +1012,7 @@ window.__surface = {
 	if err := srv.sendFrame(ctx, contracts.RpcDaemonToClient{
 		Type:   "vm_act",
 		ID:     "alloc-1",
-		Handle: "alloc",
+		Action: "alloc",
 	}); err != nil {
 		t.Fatalf("send vm_act alloc: %v", err)
 	}
@@ -1030,7 +1030,7 @@ window.__surface = {
 	}
 }
 
-// A task that stores nothing must not grow with the traffic through it, in any direction: act payloads in, results out,
+// A baba that stores nothing must not grow with the traffic through it, in any direction: act payloads in, results out,
 // host call params out, and host call results in.
 func TestQjsRuntime_TrafficDoesNotGrowMemory(t *testing.T) {
 	distDir := filepath.Join(t.TempDir(), "dist")
@@ -1038,28 +1038,28 @@ func TestQjsRuntime_TrafficDoesNotGrowMemory(t *testing.T) {
 		t.Fatalf("mkdir dist: %v", err)
 	}
 	bundle := `
-window.__surface = {
-  view() { return { title: "Echo", facts: {}, handles: [{ name: "echo", description: "echo" }] }; },
+window.__baba = {
+  view() { return { title: "Echo", facts: {}, actions: [{ name: "echo", description: "echo" }] }; },
   async act(h, p, ctx) {
-    const res = await window.__surfaceHost.exec({ command: "echo", args: [p.text] });
+    const res = await window.__babaHost.exec({ command: "echo", args: [p.text] });
     return { ok: true, summary: res.stdout };
   },
   dump() { return {}; },
   load() {}
 };
 `
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte(bundle), 0o644); err != nil {
-		t.Fatalf("write surface.js: %v", err)
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write blueprint.js: %v", err)
 	}
 	srv := newMockRPCServer(t)
-	srv.syscallHandler = func(_ contracts.CapabilityName, params json.RawMessage) (any, *contracts.SurfaceErrorShape) {
+	srv.syscallHandler = func(_ contracts.CapabilityName, params json.RawMessage) (any, *contracts.HostErrorShape) {
 		var p contracts.ExecParams
 		_ = json.Unmarshal(params, &p)
 		return contracts.ExecResult{Stdout: p.Args[0]}, nil
 	}
 	// The VM is aborted past twice this limit. The traffic below is several times that.
 	inst, err := NewQjsRuntime(WithMemoryLimit(16*1024*1024)).Launch(context.Background(), contracts.HeadlessLaunchSpec{
-		TaskID:      "p-traffic",
+		BabaID:      "p-traffic",
 		RPCURL:      srv.wsURL(),
 		LaunchToken: "tok-traffic",
 		Skill:       contracts.DiscoveredSkill{Name: "traffic", DistDir: distDir, Mode: contracts.SkillBundlePacked},
@@ -1086,9 +1086,9 @@ window.__surface = {
 
 func TestResolveEntryCodeRejectsRawTS(t *testing.T) {
 	dir := t.TempDir()
-	tsEntry := filepath.Join(dir, "surface.ts")
+	tsEntry := filepath.Join(dir, "blueprint.ts")
 	if err := os.WriteFile(tsEntry, []byte("const x: number = 1;\n"), 0o644); err != nil {
-		t.Fatalf("write surface.ts: %v", err)
+		t.Fatalf("write blueprint.ts: %v", err)
 	}
 
 	_, err := resolveEntryCode(contracts.HeadlessLaunchSpec{
@@ -1102,7 +1102,7 @@ func TestResolveEntryCodeRejectsRawTS(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected resolveEntryCode to reject raw .ts entry")
 	}
-	if !strings.Contains(err.Error(), "has not built dist/surface.js yet") {
+	if !strings.Contains(err.Error(), "has not built dist/blueprint.js yet") {
 		t.Fatalf("unexpected error message: %v", err)
 	}
 }

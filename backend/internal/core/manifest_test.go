@@ -8,12 +8,12 @@ func TestValidateManifest(t *testing.T) {
 		"name":          "notes",
 		"version":       "0.1.0",
 		"description":   "Stateful notes",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 		"coopCoep":      true,
 		"capabilities": map[string]any{
-			"host.fs.write": map[string]any{"paths": []any{"$WORKSPACE/notes/**"}},
-			"host.exec":     map[string]any{"commands": []any{"git"}, "cwd": []any{"$WORKSPACE"}},
+			"host.fs.write": map[string]any{"paths": []any{"$BABA_HOME/notes/**"}},
+			"host.exec":     map[string]any{"commands": []any{"git"}, "cwd": []any{"$BABA_HOME"}},
 			"host.net":      map[string]any{"hosts": []any{"api.github.com"}},
 		},
 	})
@@ -29,7 +29,7 @@ func TestValidateManifest(t *testing.T) {
 	if valid.Manifest.Capabilities == nil || valid.Manifest.Capabilities.FsWrite == nil {
 		t.Fatalf("expected host.fs.write capability")
 	}
-	if len(valid.Manifest.Capabilities.FsWrite.Paths) != 1 || valid.Manifest.Capabilities.FsWrite.Paths[0] != "$WORKSPACE/notes/**" {
+	if len(valid.Manifest.Capabilities.FsWrite.Paths) != 1 || valid.Manifest.Capabilities.FsWrite.Paths[0] != "$BABA_HOME/notes/**" {
 		t.Fatalf("unexpected FsWrite paths: %v", valid.Manifest.Capabilities.FsWrite.Paths)
 	}
 
@@ -38,7 +38,7 @@ func TestValidateManifest(t *testing.T) {
 		"name":          "Bad_Name",
 		"version":       "",
 		"description":   "",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 		"capabilities": map[string]any{
 			"host.magic": map[string]any{},
@@ -63,12 +63,12 @@ func TestValidateManifestJSON(t *testing.T) {
 		"name": "board",
 		"version": "1.0.0",
 		"description": "Kanban board",
-		"entry": "./surface.ts",
+		"entry": "./blueprint.ts",
 		"ui": "./ui/app.tsx",
 		"settings": true,
 		"dist": "./dist",
 		"capabilities": {
-			"host.fs.read": { "paths": ["$WORKSPACE/**"] }
+			"host.fs.read": { "paths": ["$BABA_HOME/**"] }
 		}
 	}`)
 	res := ValidateManifestJSON(raw)
@@ -86,7 +86,7 @@ func TestValidateManifestJSON(t *testing.T) {
 		"name": "board",
 		"version": "1.0.0",
 		"description": "Kanban board",
-		"entry": "./surface.ts",
+		"entry": "./blueprint.ts",
 		"settings": "yes",
 		"dist": "./dist"
 	}`))
@@ -111,8 +111,8 @@ func TestParseHostHeaderAndSlug(t *testing.T) {
 		{"localhost:7777", ParsedHostRoute{Kind: HostRouteStudio}},
 		{"127.0.0.1:7777", ParsedHostRoute{Kind: HostRouteStudio}},
 		{"[::1]:7777", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRouteTask, Skill: "board", TaskID: "p-a1b2"}},
-		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRouteTask, Skill: "board", TaskID: "p-a1b2"}},
+		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRouteBaba, Skill: "board", BabaID: "p-a1b2"}},
+		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRouteBaba, Skill: "board", BabaID: "p-a1b2"}},
 		{"a.b.c.localhost:7777", ParsedHostRoute{Kind: HostRouteInvalid, Host: "a.b.c.localhost"}},
 		{"example.com:80", ParsedHostRoute{Kind: HostRouteInvalid, Host: "example.com"}},
 	}

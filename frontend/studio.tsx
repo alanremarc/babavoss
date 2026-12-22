@@ -1,4 +1,4 @@
-// The shell of one workspace: its pages, warm GPU-stacked cross-origin task iframes, and the task bar
+// The shell of one home: its pages, warm GPU-stacked cross-origin baba iframes, and the baba bar
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CircleAlertIcon } from "lucide-react"
@@ -15,20 +15,20 @@ import {
   DialogTitle,
 } from "babavoss/ui"
 import type {
-  ApiOpenTaskResponse,
-  ApiTasksResponse,
+  ApiOpenBabaResponse,
+  ApiBabasResponse,
   ApiUndoResetResponse,
-  ApiTaskSummary,
+  ApiBabaSummary,
   ApiHeldCallsResponse,
-  ApiProjectsResponse,
-  ApiProjectSummary,
-  ApiResetTaskResponse,
+  ApiHomesResponse,
+  ApiHomeSummary,
+  ApiResetBabaResponse,
   ApiRestartResponse,
   ApiServiceActionResponse,
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
-  ApiSuspendWorkspaceResponse,
+  ApiSuspendHomeResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
   StudioSettings,
@@ -43,16 +43,16 @@ import { SettingsPage } from "./settings.tsx"
 import type { SkillEntry } from "./skill-entry.ts"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
 import type { SkillsView, SkillSummary } from "./skills/salience/index.ts"
-import { TaskBar, type StripTab } from "./task-bar.tsx"
+import { BabaBar, type StripTab } from "./baba-bar.tsx"
 import { StudioPage, type PageScope } from "./studio-page.tsx"
-import { placeLabel, placeOf, workspacePath } from "./workspaces.ts"
+import { placeLabel, placeOf, homePath } from "./homes.ts"
 
-const warmTasksKey = (slug: string): string => `babastudio.warmTasks.v2.${slug}`
-const lastTaskKey = (slug: string): string => `babastudio.lastTask.v1.${slug}`
+const warmBabasKey = (slug: string): string => `babastudio.warmBabas.v2.${slug}`
+const lastBabaKey = (slug: string): string => `babastudio.lastBaba.v1.${slug}`
 
-function loadWarmTaskIds(slug: string): string[] {
+function loadWarmBabaIds(slug: string): string[] {
   try {
-    const raw = sessionStorage.getItem(warmTasksKey(slug))
+    const raw = sessionStorage.getItem(warmBabasKey(slug))
     const parsed = raw ? (JSON.parse(raw) as unknown) : null
 
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string" && id.length > 0) : []
@@ -61,27 +61,27 @@ function loadWarmTaskIds(slug: string): string[] {
   }
 }
 
-function loadLastTaskId(slug: string): string | null {
+function loadLastBabaId(slug: string): string | null {
   try {
-    return sessionStorage.getItem(lastTaskKey(slug))
+    return sessionStorage.getItem(lastBabaKey(slug))
   } catch {
     return null
   }
 }
 
-/** Every place below is written without the workspace segment: the shell adds and removes it at the address bar. */
+/** Every place below is written without the home segment: the shell adds and removes it at the address bar. */
 type ParsedStudioRoute =
   | { readonly kind: "home" }
   | { readonly kind: "audit" }
   | { readonly kind: "skills"; readonly skillSlug: string }
   | { readonly kind: "skill-audit"; readonly skillSlug: string }
-  | { readonly kind: "task"; readonly taskId: string }
+  | { readonly kind: "baba"; readonly babaId: string }
 
-function settingsHostIdFor(projectSlug?: string): string {
-  if (!projectSlug) {
+function settingsHostIdFor(homeSlug?: string): string {
+  if (!homeSlug) {
     return "baba-settings"
   }
-  const clean = projectSlug
+  const clean = homeSlug
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "")
@@ -126,7 +126,7 @@ function SkillSettingsPanel({
   apiSkill,
   hasSettings,
   port,
-  projectSlug,
+  homeSlug,
   resolvedDark,
 }: {
   readonly skill: string
@@ -134,18 +134,18 @@ function SkillSettingsPanel({
   readonly apiSkill?: ApiSkillSummary
   readonly hasSettings: boolean
   readonly port: number
-  readonly projectSlug?: string
+  readonly homeSlug?: string
   readonly resolvedDark: boolean
 }) {
-  const hostId = settingsHostIdFor(projectSlug)
-  const query = projectSlug ? `&__project=${encodeURIComponent(projectSlug)}` : ""
+  const hostId = settingsHostIdFor(homeSlug)
+  const query = homeSlug ? `&__home=${encodeURIComponent(homeSlug)}` : ""
   const src = `http://${encodeURIComponent(skill)}.${hostId}.localhost:${port}/?__view=settings${query}`
 
   if (hasSettings) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
         <iframe
-          key={`${skill}:${projectSlug ?? "user"}`}
+          key={`${skill}:${homeSlug ?? "user"}`}
           title={`${skill} settings`}
           data-skill-settings-frame={skill}
           src={src}
@@ -161,11 +161,11 @@ function SkillSettingsPanel({
   const summary = apiSkill?.description || pw?.thesis || pw?.posture || entry?.description || ""
   const runtimeLabel = apiSkill
     ? apiSkill.hasUi
-      ? `Task with UI (${apiSkill.mode})`
-      : `Headless task (${apiSkill.mode})`
+      ? `Baba with UI (${apiSkill.mode})`
+      : `Headless baba (${apiSkill.mode})`
     : "Promptware only"
   const sourceLabel =
-    apiSkill?.source === "global" || pw?.home ? "User (~)" : "Workspace"
+    apiSkill?.source === "global" || pw?.userHome ? "User (~)" : "Home"
   const caps = listSkillCapabilities(apiSkill)
 
   return (
@@ -214,7 +214,7 @@ function SkillSettingsPanel({
   )
 }
 
-/** Whose settings an address asks for: the workspace's (`null` skill), one skill's, or none. */
+/** Whose settings an address asks for: the home's (`null` skill), one skill's, or none. */
 function settingsScopeOf(address: string): { readonly skill: string | null } | null {
   const parts = address.split("?")[0]!.split("/").filter(Boolean)
   if (parts.length === 1 && parts[0] === "settings") {
@@ -228,8 +228,8 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
   const [pathname = "/"] = rawUrl.split("?")
   const parts = pathname.split("/").filter(Boolean)
 
-  if (parts[0] === "tasks" && parts[1]) {
-    return { kind: "task", taskId: decodeURIComponent(parts[1]) }
+  if (parts[0] === "babas" && parts[1]) {
+    return { kind: "baba", babaId: decodeURIComponent(parts[1]) }
   }
   if (parts[0] === "skills") {
     const skillSlug = parts[1] ? decodeURIComponent(parts[1]) : undefined
@@ -248,14 +248,14 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
 
 export function Studio({
   bootstrap,
-  initialWorkspace,
+  initialHome,
 }: {
   readonly bootstrap: StudioBootstrap
-  readonly initialWorkspace: ApiProjectSummary
+  readonly initialHome: ApiHomeSummary
 }) {
-  // One browser tab hosts one workspace. Moving to another one loads a new document, so the slug never changes here.
-  const slug = initialWorkspace.slug
-  const [workspace, setWorkspace] = useState(initialWorkspace)
+  // One browser tab hosts one home. Moving to another one loads a new document, so the slug never changes here.
+  const slug = initialHome.slug
+  const [home, setHome] = useState(initialHome)
   const [address, setAddress] = useState<string>(() => placeOf(slug, location.pathname))
   const settingsScope = settingsScopeOf(address)
   const settingsOpen = settingsScope !== null
@@ -266,8 +266,8 @@ export function Studio({
   }
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
   const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial?.promptware ?? null)
-  const [tasks, setTasks] = useState<readonly ApiTaskSummary[]>(() => bootstrap.initial?.tasks ?? [])
-  const [tasksLoaded, setTasksLoaded] = useState<boolean>(() => Boolean(bootstrap.initial?.tasks))
+  const [babas, setBabas] = useState<readonly ApiBabaSummary[]>(() => bootstrap.initial?.babas ?? [])
+  const [babasLoaded, setBabasLoaded] = useState<boolean>(() => Boolean(bootstrap.initial?.babas))
   const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
   const [held, setHeld] = useState<ApiHeldCallsResponse>(() => ({
     calls: bootstrap.initial?.heldCalls ?? [],
@@ -280,39 +280,39 @@ export function Studio({
   const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(
     () => bootstrap.initial?.layeredSettings ?? null,
   )
-  const [warmTaskIds, setWarmTaskIds] = useState<string[]>(() => {
-    const saved = loadWarmTaskIds(slug)
+  const [warmBabaIds, setWarmBabaIds] = useState<string[]>(() => {
+    const saved = loadWarmBabaIds(slug)
     const initial = routeKind(route)
 
-    return initial.kind === "task" && !saved.includes(initial.taskId) ? [...saved, initial.taskId] : saved
+    return initial.kind === "baba" && !saved.includes(initial.babaId) ? [...saved, initial.babaId] : saved
   })
-  const lastActiveTaskIdRef = useRef<string | null>(loadLastTaskId(slug))
-  const [readyTaskIds, setReadyTaskIds] = useState<ReadonlySet<string>>(() => new Set())
+  const lastActiveBabaIdRef = useRef<string | null>(loadLastBabaId(slug))
+  const [readyBabaIds, setReadyBabaIds] = useState<ReadonlySet<string>>(() => new Set())
   const [pendingTabIds, setPendingTabIds] = useState<ReadonlySet<string>>(() => new Set())
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set())
   const [openingSkills, setOpeningSkills] = useState<ReadonlySet<string>>(() => new Set())
-  const [loadingTasks, setLoadingTasks] = useState<ReadonlySet<string>>(() => new Set())
-  const [openingTasks, setOpeningTasks] = useState<ReadonlySet<string>>(() => new Set())
-  const [unreadTasks, setUnreadTasks] = useState<ReadonlySet<string>>(() => new Set())
+  const [loadingBabas, setLoadingBabas] = useState<ReadonlySet<string>>(() => new Set())
+  const [openingBabas, setOpeningBabas] = useState<ReadonlySet<string>>(() => new Set())
+  const [unreadBabas, setUnreadBabas] = useState<ReadonlySet<string>>(() => new Set())
   const [leaving, setLeaving] = useState<"asking" | "saving" | null>(null)
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
 
-  const rewarmedTasksRef = useRef<Set<string>>(new Set())
-  const warmTaskIdsRef = useRef(warmTaskIds)
-  warmTaskIdsRef.current = warmTaskIds
-  const readyTaskIdsRef = useRef(readyTaskIds)
-  readyTaskIdsRef.current = readyTaskIds
+  const rewarmedBabasRef = useRef<Set<string>>(new Set())
+  const warmBabaIdsRef = useRef(warmBabaIds)
+  warmBabaIdsRef.current = warmBabaIds
+  const readyBabaIdsRef = useRef(readyBabaIds)
+  readyBabaIdsRef.current = readyBabaIds
   const closingTabIdsRef = useRef(closingTabIds)
   closingTabIdsRef.current = closingTabIds
   const readyWaitersRef = useRef<Map<string, Array<() => void>>>(new Map())
   const loadFallbackTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
 
-  const taskGensRef = useRef<Map<string, number>>(new Map())
-  const taskGensSeededRef = useRef(false)
-  if (!taskGensSeededRef.current) {
-    taskGensSeededRef.current = true
-    for (const p of bootstrap.initial?.tasks ?? []) {
-      taskGensRef.current.set(p.taskId, p.gen)
+  const babaGensRef = useRef<Map<string, number>>(new Map())
+  const babaGensSeededRef = useRef(false)
+  if (!babaGensSeededRef.current) {
+    babaGensSeededRef.current = true
+    for (const p of bootstrap.initial?.babas ?? []) {
+      babaGensRef.current.set(p.babaId, p.gen)
     }
   }
   const routeRef = useRef(route)
@@ -338,7 +338,7 @@ export function Studio({
     bootstrap,
     {
       onOpen: () => {
-        void api<ApiHeldCallsResponse>(`/__api/calls?project=${encodeURIComponent(slug)}`).then(
+        void api<ApiHeldCallsResponse>(`/__api/calls?home=${encodeURIComponent(slug)}`).then(
           (res) => res.calls && setHeld(res),
           () => {},
         )
@@ -348,27 +348,27 @@ export function Studio({
     slug,
   )
 
-  /** `rawTo` is a place inside this workspace, such as "/skills/review". */
+  /** `rawTo` is a place inside this home, such as "/skills/review". */
   const navigate = useCallback((rawTo: string, { replace = false }: { readonly replace?: boolean } = {}) => {
     const to = rawTo || "/"
-    const url = workspacePath(slug, to)
+    const url = homePath(slug, to)
 
     if (location.pathname !== url) {
       history[replace ? "replaceState" : "pushState"](null, "", url)
     }
     setAddress(to)
     const parsed = routeKind(to)
-    if (parsed.kind === "task") {
-      setUnreadTasks((cur) => {
-        if (!cur.has(parsed.taskId)) {
+    if (parsed.kind === "baba") {
+      setUnreadBabas((cur) => {
+        if (!cur.has(parsed.babaId)) {
           return cur
         }
         const next = new Set(cur)
-        next.delete(parsed.taskId)
+        next.delete(parsed.babaId)
 
         return next
       })
-      setWarmTaskIds((cur) => (cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]))
+      setWarmBabaIds((cur) => (cur.includes(parsed.babaId) ? cur : [...cur, parsed.babaId]))
     }
   }, [slug])
 
@@ -377,8 +377,8 @@ export function Studio({
       const next = placeOf(slug, location.pathname)
       setAddress(next)
       const parsed = routeKind(next)
-      if (parsed.kind === "task") {
-        setWarmTaskIds((cur) => (cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]))
+      if (parsed.kind === "baba") {
+        setWarmBabaIds((cur) => (cur.includes(parsed.babaId) ? cur : [...cur, parsed.babaId]))
       }
     }
     window.addEventListener("popstate", onPop)
@@ -464,33 +464,33 @@ export function Studio({
 
   const refreshCore = useCallback(async () => {
     try {
-      const project = `project=${encodeURIComponent(slug)}`
-      const [projectsRes, skillsRes, pwRes, tasksRes, statusRes, layeredRes] = await Promise.all([
-        api<ApiProjectsResponse>(`/__api/projects?${project}`),
-        api<ApiSkillsResponse>(`/__api/skills?${project}&scope=project`),
-        api<SkillsView & { error?: unknown }>(`/__api/promptware?${project}&scope=project`),
-        api<ApiTasksResponse>(`/__api/tasks?all=1&peek=1&${project}`),
+      const home = `home=${encodeURIComponent(slug)}`
+      const [homesRes, skillsRes, pwRes, babasRes, statusRes, layeredRes] = await Promise.all([
+        api<ApiHomesResponse>(`/__api/homes?${home}`),
+        api<ApiSkillsResponse>(`/__api/skills?${home}&scope=home`),
+        api<SkillsView & { error?: unknown }>(`/__api/promptware?${home}&scope=home`),
+        api<ApiBabasResponse>(`/__api/babas?all=1&peek=1&${home}`),
         api<ApiStatusResponse>("/__api/status"),
-        api<LayeredSettingsSnapshot>(`/__api/settings?${project}&layered=1`),
+        api<LayeredSettingsSnapshot>(`/__api/settings?${home}&layered=1`),
       ])
-      if (!projectsRes?.projects?.[0]) {
-        // This workspace was removed, so the same address now shows the picker.
+      if (!homesRes?.homes?.[0]) {
+        // This home was removed, so the same address now shows the picker.
         location.reload()
 
         return
       }
-      setWorkspace(projectsRes.projects[0])
-      const nextTasks = tasksRes.tasks ?? []
+      setHome(homesRes.homes[0])
+      const nextBabas = babasRes.babas ?? []
       const parsed = routeKind(routeRef.current)
-      const focusedId = parsed.kind === "task" ? parsed.taskId : null
+      const focusedId = parsed.kind === "baba" ? parsed.babaId : null
 
-      for (const p of nextTasks) {
-        const prev = taskGensRef.current.get(p.taskId)
+      for (const p of nextBabas) {
+        const prev = babaGensRef.current.get(p.babaId)
 
-        if (prev !== undefined && p.gen > prev && p.runtime !== "closed" && p.taskId !== focusedId) {
-          setUnreadTasks((cur) => new Set(cur).add(p.taskId))
+        if (prev !== undefined && p.gen > prev && p.runtime !== "closed" && p.babaId !== focusedId) {
+          setUnreadBabas((cur) => new Set(cur).add(p.babaId))
         }
-        taskGensRef.current.set(p.taskId, p.gen)
+        babaGensRef.current.set(p.babaId, p.gen)
       }
 
       if (Array.isArray(skillsRes?.skills)) {
@@ -499,9 +499,9 @@ export function Studio({
       if (pwRes && typeof pwRes === "object" && !("error" in pwRes) && Array.isArray(pwRes.skills)) {
         setPromptware(pwRes)
       }
-      if (Array.isArray(tasksRes?.tasks)) {
-        setTasks(nextTasks)
-        setTasksLoaded(true)
+      if (Array.isArray(babasRes?.babas)) {
+        setBabas(nextBabas)
+        setBabasLoaded(true)
       }
       if (statusRes && typeof statusRes === "object" && !("error" in statusRes) && statusRes.service && statusRes.health) {
         setStatus(statusRes)
@@ -529,7 +529,7 @@ export function Studio({
         localSettingsGuardUntilRef.current = Date.now() + 450
         void api<StudioSettings>("/__api/settings/preview", {
           method: "POST",
-          body: JSON.stringify({ ...patch, project: slug }),
+          body: JSON.stringify({ ...patch, home: slug }),
         }).catch(() => {})
       }, 40)
     },
@@ -552,11 +552,11 @@ export function Studio({
         const snap = layeredSettingsRef.current
         const unshadowed: Record<string, unknown> = {}
         for (const [k, v] of Object.entries(patch)) {
-          const projHas = snap?.layers.project && Object.prototype.hasOwnProperty.call(snap.layers.project, k)
+          const projHas = snap?.layers.home && Object.prototype.hasOwnProperty.call(snap.layers.home, k)
           const localHas = snap?.layers.local && Object.prototype.hasOwnProperty.call(snap.layers.local, k)
           const shadowed =
             (layer === "user" && (projHas || localHas)) ||
-            (layer === "project" && localHas)
+            (layer === "home" && localHas)
           if (!shadowed) {
             unshadowed[k] = v
           }
@@ -570,7 +570,7 @@ export function Studio({
         body: JSON.stringify({
           ...patch,
           layer,
-          project: slug,
+          home: slug,
           ...(opts.resetKeys !== undefined ? { resetKeys: opts.resetKeys } : {}),
           layered: true,
         }),
@@ -583,54 +583,54 @@ export function Studio({
     [api],
   )
 
-  const clearFallbackTimer = useCallback((taskId: string) => {
-    const timer = loadFallbackTimersRef.current.get(taskId)
+  const clearFallbackTimer = useCallback((babaId: string) => {
+    const timer = loadFallbackTimersRef.current.get(babaId)
     if (timer !== undefined) {
       clearTimeout(timer)
-      loadFallbackTimersRef.current.delete(taskId)
+      loadFallbackTimersRef.current.delete(babaId)
     }
   }, [])
 
-  const resolveReadyWaiters = useCallback((taskId: string) => {
-    const waiters = readyWaitersRef.current.get(taskId)
+  const resolveReadyWaiters = useCallback((babaId: string) => {
+    const waiters = readyWaitersRef.current.get(babaId)
     if (!waiters) {
       return
     }
-    readyWaitersRef.current.delete(taskId)
+    readyWaitersRef.current.delete(babaId)
     for (const done of waiters) {
       done()
     }
   }, [])
 
-  const markTaskReady = useCallback(
-    (taskId: string) => {
-      clearFallbackTimer(taskId)
-      setReadyTaskIds((cur) => {
-        if (cur.has(taskId)) {
+  const markBabaReady = useCallback(
+    (babaId: string) => {
+      clearFallbackTimer(babaId)
+      setReadyBabaIds((cur) => {
+        if (cur.has(babaId)) {
           return cur
         }
         const next = new Set(cur)
-        next.add(taskId)
+        next.add(babaId)
 
         return next
       })
-      setLoadingTasks((cur) => {
-        if (!cur.has(taskId)) {
+      setLoadingBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur
         }
         const next = new Set(cur)
-        next.delete(taskId)
+        next.delete(babaId)
 
         return next
       })
-      resolveReadyWaiters(taskId)
+      resolveReadyWaiters(babaId)
     },
     [clearFallbackTimer, resolveReadyWaiters],
   )
 
-  const waitForTaskReady = useCallback(
-    (taskId: string, timeoutMs = 2_500): Promise<void> => {
-      if (readyTaskIdsRef.current.has(taskId)) {
+  const waitForBabaReady = useCallback(
+    (babaId: string, timeoutMs = 2_500): Promise<void> => {
+      if (readyBabaIdsRef.current.has(babaId)) {
         return Promise.resolve()
       }
 
@@ -645,15 +645,15 @@ export function Studio({
           resolve()
         }
         const timer = setTimeout(() => {
-          markTaskReady(taskId)
+          markBabaReady(babaId)
           finish()
         }, timeoutMs)
-        const list = readyWaitersRef.current.get(taskId) ?? []
+        const list = readyWaitersRef.current.get(babaId) ?? []
         list.push(finish)
-        readyWaitersRef.current.set(taskId, list)
+        readyWaitersRef.current.set(babaId, list)
       })
     },
-    [markTaskReady],
+    [markBabaReady],
   )
 
   useEffect(() => {
@@ -663,11 +663,11 @@ export function Studio({
       if (!originAllowed || !ev.data || typeof ev.data !== "object") {
         return
       }
-      // Bundles built before pages were renamed to tasks announce themselves as `baba:page:ready` with a `pageId`.
-      const msg = ev.data as { type?: unknown; taskId?: unknown; pageId?: unknown }
-      const readyId = msg.type === "baba:task:ready" ? msg.taskId : msg.type === "baba:page:ready" ? msg.pageId : undefined
+      // Older bundles announce themselves as `baba:task:ready` or `baba:page:ready`.
+      const msg = ev.data as { type?: unknown; babaId?: unknown; taskId?: unknown; pageId?: unknown }
+      const readyId = msg.type === "baba:ready" ? msg.babaId : msg.type === "baba:task:ready" ? msg.taskId : msg.type === "baba:page:ready" ? msg.pageId : undefined
       if (typeof readyId === "string" && readyId.length > 0) {
-        markTaskReady(readyId)
+        markBabaReady(readyId)
       }
     }
     window.addEventListener("message", onMessage)
@@ -679,82 +679,82 @@ export function Studio({
       }
       loadFallbackTimersRef.current.clear()
     }
-  }, [bootstrap.port, markTaskReady])
+  }, [bootstrap.port, markBabaReady])
 
   const prewarmAndFocus = useCallback(
-    async (taskId: string) => {
-      if (warmTaskIdsRef.current.includes(taskId) && readyTaskIdsRef.current.has(taskId)) {
-        setUnreadTasks((cur) => {
-          if (!cur.has(taskId)) {
+    async (babaId: string) => {
+      if (warmBabaIdsRef.current.includes(babaId) && readyBabaIdsRef.current.has(babaId)) {
+        setUnreadBabas((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
-        navigate(`/tasks/${encodeURIComponent(taskId)}`)
+        navigate(`/babas/${encodeURIComponent(babaId)}`)
 
         return
       }
 
-      setPendingTabIds((cur) => new Set(cur).add(taskId))
-      setWarmTaskIds((cur) => (cur.includes(taskId) ? cur : [...cur, taskId]))
+      setPendingTabIds((cur) => new Set(cur).add(babaId))
+      setWarmBabaIds((cur) => (cur.includes(babaId) ? cur : [...cur, babaId]))
       try {
-        await waitForTaskReady(taskId)
+        await waitForBabaReady(babaId)
       } finally {
         setPendingTabIds((cur) => {
-          if (!cur.has(taskId)) {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
       }
-      setUnreadTasks((cur) => {
-        if (!cur.has(taskId)) {
+      setUnreadBabas((cur) => {
+        if (!cur.has(babaId)) {
           return cur
         }
         const next = new Set(cur)
-        next.delete(taskId)
+        next.delete(babaId)
 
         return next
       })
-      navigate(`/tasks/${encodeURIComponent(taskId)}`)
+      navigate(`/babas/${encodeURIComponent(babaId)}`)
     },
-    [navigate, waitForTaskReady],
+    [navigate, waitForBabaReady],
   )
 
-  const openSkillTask = useCallback(
-    async (skill: string, opts: { taskId?: string; headless?: boolean } = {}) => {
-      if (!opts.headless && opts.taskId) {
-        const existingLive = tasks.find((p) => p.taskId === opts.taskId && (p.runtime !== "closed" || p.open))
+  const openSkillBaba = useCallback(
+    async (skill: string, opts: { babaId?: string; headless?: boolean } = {}) => {
+      if (!opts.headless && opts.babaId) {
+        const existingLive = babas.find((p) => p.babaId === opts.babaId && (p.runtime !== "closed" || p.open))
         if (existingLive) {
-          await prewarmAndFocus(existingLive.taskId)
+          await prewarmAndFocus(existingLive.babaId)
 
           return
         }
       }
 
       if (!opts.headless) {
-        if (opts.taskId) {
-          setPendingTabIds((cur) => new Set(cur).add(opts.taskId!))
+        if (opts.babaId) {
+          setPendingTabIds((cur) => new Set(cur).add(opts.babaId!))
         } else {
           setOpeningSkills((cur) => new Set(cur).add(skill))
         }
       }
 
-      let openedTaskId: string | null = null
+      let openedBabaId: string | null = null
       try {
-        const res = await api<ApiOpenTaskResponse & { error?: { message: string } }>("/__api/open", {
+        const res = await api<ApiOpenBabaResponse & { error?: { message: string } }>("/__api/open", {
           method: "POST",
           body: JSON.stringify({
             skill,
-            ...(opts.taskId ? { taskId: opts.taskId } : {}),
+            ...(opts.babaId ? { babaId: opts.babaId } : {}),
             ...(opts.headless ? { headless: true } : {}),
-            project: slug,
+            home: slug,
           }),
         })
         if (res.error) {
@@ -765,19 +765,19 @@ export function Studio({
 
         if (opts.headless) {
           await refreshCore()
-          notify(`Opened headless ${res.taskId} (${res.skill})`)
+          notify(`Opened headless ${res.babaId} (${res.skill})`)
 
           return
         }
 
-        openedTaskId = res.taskId
+        openedBabaId = res.babaId
         const nowIso = new Date().toISOString()
 
-        setTasks((cur) => {
-          const existing = cur.find((p) => p.taskId === res.taskId)
+        setBabas((cur) => {
+          const existing = cur.find((p) => p.babaId === res.babaId)
           if (existing) {
             return cur.map((p) =>
-              p.taskId === res.taskId
+              p.babaId === res.babaId
                 ? {
                     ...p,
                     runtime: "browser",
@@ -793,9 +793,9 @@ export function Studio({
           return [
             ...cur,
             {
-              taskId: res.taskId,
+              babaId: res.babaId,
               skill: res.skill,
-              projectDir: workspace.path,
+              homeDir: home.path,
               runtime: "browser",
               gen: res.gen,
               route: "/",
@@ -806,43 +806,43 @@ export function Studio({
             },
           ]
         })
-        setOpeningTasks((cur) => new Set(cur).add(res.taskId))
-        setWarmTaskIds((cur) => (cur.includes(res.taskId) ? cur : [...cur, res.taskId]))
-        setLoadingTasks((cur) => new Set(cur).add(res.taskId))
+        setOpeningBabas((cur) => new Set(cur).add(res.babaId))
+        setWarmBabaIds((cur) => (cur.includes(res.babaId) ? cur : [...cur, res.babaId]))
+        setLoadingBabas((cur) => new Set(cur).add(res.babaId))
         void refreshCore()
 
         window.setTimeout(() => {
-          setOpeningTasks((cur) => {
-            if (!cur.has(res.taskId)) {
+          setOpeningBabas((cur) => {
+            if (!cur.has(res.babaId)) {
               return cur
             }
             const next = new Set(cur)
-            next.delete(res.taskId)
+            next.delete(res.babaId)
 
             return next
           })
         }, 4_000)
 
-        await waitForTaskReady(res.taskId)
-        setUnreadTasks((cur) => {
-          if (!cur.has(res.taskId)) {
+        await waitForBabaReady(res.babaId)
+        setUnreadBabas((cur) => {
+          if (!cur.has(res.babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(res.taskId)
+          next.delete(res.babaId)
 
           return next
         })
-        navigate(`/tasks/${encodeURIComponent(res.taskId)}`)
+        navigate(`/babas/${encodeURIComponent(res.babaId)}`)
       } finally {
         if (!opts.headless) {
-          if (opts.taskId) {
+          if (opts.babaId) {
             setPendingTabIds((cur) => {
-              if (!cur.has(opts.taskId!)) {
+              if (!cur.has(opts.babaId!)) {
                 return cur
               }
               const next = new Set(cur)
-              next.delete(opts.taskId!)
+              next.delete(opts.babaId!)
 
               return next
             })
@@ -858,29 +858,29 @@ export function Studio({
             })
           }
         }
-        if (openedTaskId && !opts.headless) {
+        if (openedBabaId && !opts.headless) {
           setPendingTabIds((cur) => {
-            if (!cur.has(openedTaskId!)) {
+            if (!cur.has(openedBabaId!)) {
               return cur
             }
             const next = new Set(cur)
-            next.delete(openedTaskId!)
+            next.delete(openedBabaId!)
 
             return next
           })
         }
       }
     },
-    [api, navigate, notify, tasks, prewarmAndFocus, refreshCore, slug, waitForTaskReady, workspace.path],
+    [api, navigate, notify, babas, prewarmAndFocus, refreshCore, slug, waitForBabaReady, home.path],
   )
 
-  const resetTask = useCallback(
-    async (taskId: string) => {
-      const res = await api<ApiResetTaskResponse & { error?: { message: string } }>(
-        `/__api/tasks/${encodeURIComponent(taskId)}/reset`,
+  const resetBaba = useCallback(
+    async (babaId: string) => {
+      const res = await api<ApiResetBabaResponse & { error?: { message: string } }>(
+        `/__api/babas/${encodeURIComponent(babaId)}/reset`,
         {
           method: "POST",
-          body: JSON.stringify({ project: slug }),
+          body: JSON.stringify({ home: slug }),
         },
       )
       if (res?.error) {
@@ -888,23 +888,23 @@ export function Studio({
 
         return
       }
-      notify(res.canUndo ? `Reset ${res.taskId}. Undo is in its menu` : `Reset ${res.taskId}`)
+      notify(res.canUndo ? `Reset ${res.babaId}. Undo is in its menu` : `Reset ${res.babaId}`)
       await refreshCore()
       const parsed = routeKind(routeRef.current)
-      if (parsed.kind === "task" && parsed.taskId === res.taskId) {
-        setLoadingTasks((cur) => new Set(cur).add(res.taskId))
+      if (parsed.kind === "baba" && parsed.babaId === res.babaId) {
+        setLoadingBabas((cur) => new Set(cur).add(res.babaId))
       }
     },
     [api, notify, refreshCore],
   )
 
   const undoReset = useCallback(
-    async (taskId: string) => {
+    async (babaId: string) => {
       const res = await api<ApiUndoResetResponse & { error?: { message: string } }>(
-        `/__api/tasks/${encodeURIComponent(taskId)}/undo`,
+        `/__api/babas/${encodeURIComponent(babaId)}/undo`,
         {
           method: "POST",
-          body: JSON.stringify({ project: slug }),
+          body: JSON.stringify({ home: slug }),
         },
       )
       if (res?.error) {
@@ -912,221 +912,221 @@ export function Studio({
 
         return
       }
-      notify(res.canUndo ? `Undid the reset of ${res.taskId}. Undo again returns to the newer work` : `Undid the reset of ${res.taskId}`)
+      notify(res.canUndo ? `Undid the reset of ${res.babaId}. Undo again returns to the newer work` : `Undid the reset of ${res.babaId}`)
       await refreshCore()
       const parsed = routeKind(routeRef.current)
-      if (parsed.kind === "task" && parsed.taskId === res.taskId) {
-        setLoadingTasks((cur) => new Set(cur).add(res.taskId))
+      if (parsed.kind === "baba" && parsed.babaId === res.babaId) {
+        setLoadingBabas((cur) => new Set(cur).add(res.babaId))
       }
     },
     [api, notify, refreshCore],
   )
 
-  const closeTask = useCallback(
-    async (taskId: string) => {
-      if (closingTabIdsRef.current.has(taskId)) {
+  const closeBaba = useCallback(
+    async (babaId: string) => {
+      if (closingTabIdsRef.current.has(babaId)) {
         return
       }
-      setClosingTabIds((cur) => new Set(cur).add(taskId))
+      setClosingTabIds((cur) => new Set(cur).add(babaId))
 
-      const closing = tasks.find((p) => p.taskId === taskId)
+      const closing = babas.find((p) => p.babaId === babaId)
       const currentRoute = routeKind(routeRef.current)
-      const isViewingClosed = currentRoute.kind === "task" && currentRoute.taskId === taskId
+      const isViewingClosed = currentRoute.kind === "baba" && currentRoute.babaId === babaId
       const candidates =
         isViewingClosed && closing
-          ? tasks.filter(
+          ? babas.filter(
               (p) =>
-                p.taskId !== taskId &&
+                p.babaId !== babaId &&
                 p.skill === closing.skill &&
                 (p.runtime !== "closed" || p.open) &&
-                !closingTabIdsRef.current.has(p.taskId),
+                !closingTabIdsRef.current.has(p.babaId),
             )
           : []
       const sibling =
-        candidates.find((p) => warmTaskIdsRef.current.includes(p.taskId) && readyTaskIdsRef.current.has(p.taskId)) ??
+        candidates.find((p) => warmBabaIdsRef.current.includes(p.babaId) && readyBabaIdsRef.current.has(p.babaId)) ??
         candidates[0]
 
       try {
         const siblingWarm =
-          sibling && !readyTaskIdsRef.current.has(sibling.taskId)
+          sibling && !readyBabaIdsRef.current.has(sibling.babaId)
             ? (() => {
-                setWarmTaskIds((cur) => (cur.includes(sibling.taskId) ? cur : [...cur, sibling.taskId]))
+                setWarmBabaIds((cur) => (cur.includes(sibling.babaId) ? cur : [...cur, sibling.babaId]))
 
-                return waitForTaskReady(sibling.taskId)
+                return waitForBabaReady(sibling.babaId)
               })()
             : Promise.resolve()
 
         const [closeRes] = await Promise.all([
           api<{ ok?: boolean; saved?: boolean }>("/__api/close", {
             method: "POST",
-            body: JSON.stringify({ taskId }),
+            body: JSON.stringify({ babaId }),
           }),
           siblingWarm,
         ])
 
         const nowRoute = routeKind(routeRef.current)
-        if (nowRoute.kind === "task" && nowRoute.taskId === taskId) {
-          navigate(sibling ? `/tasks/${encodeURIComponent(sibling.taskId)}` : "/")
+        if (nowRoute.kind === "baba" && nowRoute.babaId === babaId) {
+          navigate(sibling ? `/babas/${encodeURIComponent(sibling.babaId)}` : "/")
         }
-        clearFallbackTimer(taskId)
-        resolveReadyWaiters(taskId)
-        setTasks((cur) =>
+        clearFallbackTimer(babaId)
+        resolveReadyWaiters(babaId)
+        setBabas((cur) =>
           closeRes.saved
-            ? cur.map((p) => (p.taskId === taskId ? { ...p, runtime: "closed", open: false, hasSave: true } : p))
-            : cur.filter((p) => p.taskId !== taskId),
+            ? cur.map((p) => (p.babaId === babaId ? { ...p, runtime: "closed", open: false, hasSave: true } : p))
+            : cur.filter((p) => p.babaId !== babaId),
         )
-        setWarmTaskIds((cur) => cur.filter((id) => id !== taskId))
-        setReadyTaskIds((cur) => {
-          if (!cur.has(taskId)) {
+        setWarmBabaIds((cur) => cur.filter((id) => id !== babaId))
+        setReadyBabaIds((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
-        setOpeningTasks((cur) => {
-          if (!cur.has(taskId)) {
+        setOpeningBabas((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
-        setLoadingTasks((cur) => {
-          if (!cur.has(taskId)) {
+        setLoadingBabas((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
         void refreshCore()
       } finally {
         setClosingTabIds((cur) => {
-          if (!cur.has(taskId)) {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
       }
     },
-    [api, clearFallbackTimer, navigate, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady],
+    [api, clearFallbackTimer, navigate, babas, refreshCore, resolveReadyWaiters, waitForBabaReady],
   )
 
-  const deleteTask = useCallback(
-    async (taskId: string) => {
-      if (closingTabIdsRef.current.has(taskId)) {
+  const deleteBaba = useCallback(
+    async (babaId: string) => {
+      if (closingTabIdsRef.current.has(babaId)) {
         return
       }
-      setClosingTabIds((cur) => new Set(cur).add(taskId))
+      setClosingTabIds((cur) => new Set(cur).add(babaId))
 
-      const deleting = tasks.find((p) => p.taskId === taskId)
+      const deleting = babas.find((p) => p.babaId === babaId)
       const currentRoute = routeKind(routeRef.current)
-      const isViewingDeleted = currentRoute.kind === "task" && currentRoute.taskId === taskId
+      const isViewingDeleted = currentRoute.kind === "baba" && currentRoute.babaId === babaId
       const candidates =
         isViewingDeleted && deleting
-          ? tasks.filter(
+          ? babas.filter(
               (p) =>
-                p.taskId !== taskId &&
+                p.babaId !== babaId &&
                 p.skill === deleting.skill &&
                 (p.runtime !== "closed" || p.open) &&
-                !closingTabIdsRef.current.has(p.taskId),
+                !closingTabIdsRef.current.has(p.babaId),
             )
           : []
       const sibling =
-        candidates.find((p) => warmTaskIdsRef.current.includes(p.taskId) && readyTaskIdsRef.current.has(p.taskId)) ??
+        candidates.find((p) => warmBabaIdsRef.current.includes(p.babaId) && readyBabaIdsRef.current.has(p.babaId)) ??
         candidates[0]
 
       try {
         const siblingWarm =
-          sibling && !readyTaskIdsRef.current.has(sibling.taskId)
+          sibling && !readyBabaIdsRef.current.has(sibling.babaId)
             ? (() => {
-                setWarmTaskIds((cur) => (cur.includes(sibling.taskId) ? cur : [...cur, sibling.taskId]))
+                setWarmBabaIds((cur) => (cur.includes(sibling.babaId) ? cur : [...cur, sibling.babaId]))
 
-                return waitForTaskReady(sibling.taskId)
+                return waitForBabaReady(sibling.babaId)
               })()
             : Promise.resolve()
 
         await Promise.all([
-          api(`/__api/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" }),
+          api(`/__api/babas/${encodeURIComponent(babaId)}`, { method: "DELETE" }),
           siblingWarm,
         ])
 
         const nowRoute = routeKind(routeRef.current)
-        if (nowRoute.kind === "task" && nowRoute.taskId === taskId) {
-          navigate(sibling ? `/tasks/${encodeURIComponent(sibling.taskId)}` : "/")
+        if (nowRoute.kind === "baba" && nowRoute.babaId === babaId) {
+          navigate(sibling ? `/babas/${encodeURIComponent(sibling.babaId)}` : "/")
         }
-        clearFallbackTimer(taskId)
-        resolveReadyWaiters(taskId)
-        setTasks((cur) => cur.filter((p) => p.taskId !== taskId))
-        setWarmTaskIds((cur) => cur.filter((id) => id !== taskId))
-        setReadyTaskIds((cur) => {
-          if (!cur.has(taskId)) {
+        clearFallbackTimer(babaId)
+        resolveReadyWaiters(babaId)
+        setBabas((cur) => cur.filter((p) => p.babaId !== babaId))
+        setWarmBabaIds((cur) => cur.filter((id) => id !== babaId))
+        setReadyBabaIds((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
-        setOpeningTasks((cur) => {
-          if (!cur.has(taskId)) {
+        setOpeningBabas((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
-        setLoadingTasks((cur) => {
-          if (!cur.has(taskId)) {
+        setLoadingBabas((cur) => {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
-        notify(`Deleted saved task ${taskId}`)
+        notify(`Deleted saved baba ${babaId}`)
         void refreshCore()
       } finally {
         setClosingTabIds((cur) => {
-          if (!cur.has(taskId)) {
+          if (!cur.has(babaId)) {
             return cur
           }
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
       }
     },
-    [api, clearFallbackTimer, navigate, notify, tasks, refreshCore, resolveReadyWaiters, waitForTaskReady],
+    [api, clearFallbackTimer, navigate, notify, babas, refreshCore, resolveReadyWaiters, waitForBabaReady],
   )
 
-  const reloadTask = useCallback(
-    async (taskId: string) => {
-      setLoadingTasks((cur) => new Set(cur).add(taskId))
+  const reloadBaba = useCallback(
+    async (babaId: string) => {
+      setLoadingBabas((cur) => new Set(cur).add(babaId))
       const res = await api<{ ok?: boolean; skill?: string; error?: { message: string } }>("/__api/reload", {
         method: "POST",
-        body: JSON.stringify({ taskId }),
+        body: JSON.stringify({ babaId }),
       })
       if (res.error) {
-        setLoadingTasks((cur) => {
+        setLoadingBabas((cur) => {
           const next = new Set(cur)
-          next.delete(taskId)
+          next.delete(babaId)
 
           return next
         })
         notify(res.error.message)
       } else {
-        notify(`Reloaded ${res.skill ?? taskId}`)
+        notify(`Reloaded ${res.skill ?? babaId}`)
       }
     },
     [api, notify],
@@ -1139,66 +1139,66 @@ export function Studio({
       }
     } else if (msg.type === "calls_changed" && msg.payload) {
       setHeld(msg.payload as ApiHeldCallsResponse)
-    } else if (msg.type === "task_reloaded" && msg.payload) {
-      const info = msg.payload as { taskId: string; skill: string }
-      setLoadingTasks((cur) => {
+    } else if (msg.type === "baba_reloaded" && msg.payload) {
+      const info = msg.payload as { babaId: string; skill: string }
+      setLoadingBabas((cur) => {
         const next = new Set(cur)
-        next.delete(info.taskId)
+        next.delete(info.babaId)
 
         return next
       })
-      notify(`Live reloaded ${info.skill} (${info.taskId})`)
+      notify(`Live reloaded ${info.skill} (${info.babaId})`)
       void refreshCore()
     } else if (msg.type !== "audit_event") {
       void refreshCore()
     }
   }
 
-  /** Saves every live task, then loads the picker in this tab. The tasks stay open for the next visit. */
-  const leaveWorkspace = useCallback(async () => {
+  /** Saves every live baba, then loads the picker in this tab. The babas stay open for the next visit. */
+  const leaveHome = useCallback(async () => {
     setLeaving("saving")
-    // If the host cannot save now, each task keeps its last save, which holds every acknowledged change.
-    await api<ApiSuspendWorkspaceResponse>("/__api/suspend", {
+    // If the host cannot save now, each baba keeps its last save, which holds every acknowledged change.
+    await api<ApiSuspendHomeResponse>("/__api/suspend", {
       method: "POST",
-      body: JSON.stringify({ project: slug }),
+      body: JSON.stringify({ home: slug }),
     }).catch(() => null)
     location.assign("/")
   }, [api, slug])
 
-  // Unloading a task drops the host call it is waiting on; a headless task is not in this tab, so its call keeps waiting.
+  // Unloading a baba drops the host call it is waiting on; a headless baba is not in this tab, so its call keeps waiting.
   const callsLostOnLeave = heldCalls.filter((call) =>
-    tasks.some((task) => task.taskId === call.taskId && task.runtime === "browser"),
+    babas.some((baba) => baba.babaId === call.babaId && baba.runtime === "browser"),
   ).length
 
   const requestLeave = () => {
     if (callsLostOnLeave > 0) {
       setLeaving("asking")
     } else {
-      void leaveWorkspace()
+      void leaveHome()
     }
   }
 
-  // Ensure initial /tasks/<id> route mounts warm frame
+  // Ensure initial /babas/<id> route mounts warm frame
   useEffect(() => {
     const parsed = routeKind(route)
-    if (parsed.kind === "task") {
-      setWarmTaskIds((cur) => (cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]))
+    if (parsed.kind === "baba") {
+      setWarmBabaIds((cur) => (cur.includes(parsed.babaId) ? cur : [...cur, parsed.babaId]))
     }
   }, [route])
 
   useEffect(() => {
-    // The page arrives with this workspace's state, so the first read is only needed without it.
+    // The page arrives with this home's state, so the first read is only needed without it.
     if (!bootstrap.initial) {
       void refreshCore()
     }
   }, [bootstrap.initial, refreshCore])
 
   useEffect(() => {
-    const scopeName = placeLabel(workspace)
+    const scopeName = placeLabel(home)
 
-    if (parsedRoute.kind === "task") {
-      const p = tasks.find((x) => x.taskId === parsedRoute.taskId)
-      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.taskId} · ${scopeName}`
+    if (parsedRoute.kind === "baba") {
+      const p = babas.find((x) => x.babaId === parsedRoute.babaId)
+      document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.babaId} · ${scopeName}`
     } else if (parsedRoute.kind === "skill-audit") {
       document.title = `${parsedRoute.skillSlug} audit · ${scopeName}`
     } else if (parsedRoute.kind === "skills") {
@@ -1208,18 +1208,18 @@ export function Studio({
     } else {
       document.title = scopeName
     }
-  }, [parsedRoute, tasks, workspace])
+  }, [parsedRoute, babas, home])
 
-  // One entry per workspace skill for the babavoss skill list: promptware, runtime facets, open and saved tabs
+  // One entry per home skill for the babavoss skill list: promptware, runtime facets, open and saved tabs
   const skillEntries = useMemo<SkillEntry[]>(() => {
     const skillMap = new Map(skills.map((s) => [s.name, s]))
     const pwMap = new Map<string, SkillSummary>((promptware?.skills ?? []).map((s) => [s.slug, s]))
 
-    const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]))
-    const openBySkill = new Map<string, ApiTaskSummary[]>()
-    const savedBySkill = new Map<string, ApiTaskSummary[]>()
-    for (const p of tasks) {
-      if (p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId)) {
+    const warmIndex = new Map(warmBabaIds.map((id, i) => [id, i]))
+    const openBySkill = new Map<string, ApiBabaSummary[]>()
+    const savedBySkill = new Map<string, ApiBabaSummary[]>()
+    for (const p of babas) {
+      if (p.runtime !== "closed" || p.open || openingBabas.has(p.babaId) || warmIndex.has(p.babaId)) {
         const list = openBySkill.get(p.skill) ?? []
         list.push(p)
         openBySkill.set(p.skill, list)
@@ -1231,9 +1231,9 @@ export function Studio({
     }
     for (const list of openBySkill.values()) {
       list.sort((a, b) => {
-        const ia = warmIndex.has(a.taskId) ? warmIndex.get(a.taskId)! : 10_000
-        const ib = warmIndex.has(b.taskId) ? warmIndex.get(b.taskId)! : 10_000
-        return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId)
+        const ia = warmIndex.has(a.babaId) ? warmIndex.get(a.babaId)! : 10_000
+        const ib = warmIndex.has(b.babaId) ? warmIndex.get(b.babaId)! : 10_000
+        return ia !== ib ? ia - ib : a.babaId.localeCompare(b.babaId)
       })
     }
     for (const list of savedBySkill.values()) {
@@ -1276,28 +1276,28 @@ export function Studio({
     entries.sort((a, b) => tierOf(a) - tierOf(b) || a.skill.localeCompare(b.skill))
 
     return entries
-  }, [tasks, skills, promptware, warmTaskIds, openingTasks])
+  }, [babas, skills, promptware, warmBabaIds, openingBabas])
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(warmTasksKey(slug), JSON.stringify(warmTaskIds))
+      sessionStorage.setItem(warmBabasKey(slug), JSON.stringify(warmBabaIds))
     } catch {
       // Ignore storage errors
     }
-  }, [slug, warmTaskIds])
+  }, [slug, warmBabaIds])
 
   useEffect(() => {
-    if (!tasksLoaded) {
+    if (!babasLoaded) {
       return
     }
-    const openIds = new Set(tasks.filter((p) => p.runtime !== "closed" || p.open).map((p) => p.taskId))
-    // Clear the opening guard once the frame has loaded and the daemon reports the task as live. The optimistic
-    // "browser" runtime set on open is not proof: a refresh racing the open can still report the task closed.
-    setOpeningTasks((cur) => {
+    const openIds = new Set(babas.filter((p) => p.runtime !== "closed" || p.open).map((p) => p.babaId))
+    // Clear the opening guard once the frame has loaded and the daemon reports the baba as live. The optimistic
+    // "browser" runtime set on open is not proof: a refresh racing the open can still report the baba closed.
+    setOpeningBabas((cur) => {
       let changed = false
       const next = new Set(cur)
       for (const id of cur) {
-        if (openIds.has(id) && readyTaskIds.has(id)) {
+        if (openIds.has(id) && readyBabaIds.has(id)) {
           next.delete(id)
           changed = true
         }
@@ -1305,103 +1305,103 @@ export function Studio({
 
       return changed ? next : cur
     })
-    setWarmTaskIds((cur) => {
+    setWarmBabaIds((cur) => {
       const next = cur.filter(
         (id) =>
           openIds.has(id) ||
-          openingTasks.has(id) ||
+          openingBabas.has(id) ||
           pendingTabIds.has(id) ||
           closingTabIds.has(id),
       )
 
       return next.length === cur.length ? cur : next
     })
-  }, [tasksLoaded, tasks, openingTasks, pendingTabIds, closingTabIds, readyTaskIds])
+  }, [babasLoaded, babas, openingBabas, pendingTabIds, closingTabIds, readyBabaIds])
 
   useEffect(() => {
-    if (!tasksLoaded || parsedRoute.kind !== "task" || openingTasks.has(parsedRoute.taskId) || closingTabIds.has(parsedRoute.taskId)) {
+    if (!babasLoaded || parsedRoute.kind !== "baba" || openingBabas.has(parsedRoute.babaId) || closingTabIds.has(parsedRoute.babaId)) {
       return
     }
-    const matched = tasks.find((p) => p.taskId === parsedRoute.taskId)
+    const matched = babas.find((p) => p.babaId === parsedRoute.babaId)
     if (matched) {
-      if (matched.runtime === "closed" && !rewarmedTasksRef.current.has(matched.taskId)) {
-        rewarmedTasksRef.current.add(matched.taskId)
-        void openSkillTask(matched.skill, { taskId: matched.taskId })
+      if (matched.runtime === "closed" && !rewarmedBabasRef.current.has(matched.babaId)) {
+        rewarmedBabasRef.current.add(matched.babaId)
+        void openSkillBaba(matched.skill, { babaId: matched.babaId })
       }
 
       return
     }
     navigate("/")
-  }, [tasksLoaded, parsedRoute, tasks, openingTasks, closingTabIds, openSkillTask, navigate])
+  }, [babasLoaded, parsedRoute, babas, openingBabas, closingTabIds, openSkillBaba, navigate])
 
-  const activeTask =
-    parsedRoute.kind === "task" ? tasks.find((p) => p.taskId === parsedRoute.taskId) ?? null : null
+  const activeBaba =
+    parsedRoute.kind === "baba" ? babas.find((p) => p.babaId === parsedRoute.babaId) ?? null : null
 
-  // The task bar: every open task of this workspace, in the order they were opened here.
+  // The baba bar: every open baba of this home, in the order they were opened here.
   const stripTabs = useMemo<readonly StripTab[]>(() => {
-    const warmIndex = new Map(warmTaskIds.map((id, i) => [id, i]))
+    const warmIndex = new Map(warmBabaIds.map((id, i) => [id, i]))
     const titleBySkill = new Map((promptware?.skills ?? []).map((pw) => [pw.slug, pw.title]))
 
-    return tasks
-      .filter((p) => p.runtime !== "closed" || p.open || openingTasks.has(p.taskId) || warmIndex.has(p.taskId))
+    return babas
+      .filter((p) => p.runtime !== "closed" || p.open || openingBabas.has(p.babaId) || warmIndex.has(p.babaId))
       .sort((a, b) => {
-        const ia = warmIndex.get(a.taskId) ?? 10_000
-        const ib = warmIndex.get(b.taskId) ?? 10_000
+        const ia = warmIndex.get(a.babaId) ?? 10_000
+        const ib = warmIndex.get(b.babaId) ?? 10_000
 
-        return ia !== ib ? ia - ib : a.taskId.localeCompare(b.taskId)
+        return ia !== ib ? ia - ib : a.babaId.localeCompare(b.babaId)
       })
-      .map((task) => ({ task, title: titleBySkill.get(task.skill) || task.skill }))
-  }, [tasks, promptware, openingTasks, warmTaskIds])
+      .map((baba) => ({ baba, title: titleBySkill.get(baba.skill) || baba.skill }))
+  }, [babas, promptware, openingBabas, warmBabaIds])
 
-  // The shell page in view; null while a task is.
+  // The shell page in view; null while a baba is.
   const pageScope = useMemo<PageScope | null>(() => {
     switch (parsedRoute.kind) {
-      case "task":
+      case "baba":
         return null
       case "audit":
-        return { kind: "workspace", view: "audit" }
+        return { kind: "home", view: "audit" }
       case "skill-audit":
         return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" }
       case "skills":
         return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" }
       default:
-        return { kind: "workspace", view: "skills" }
+        return { kind: "home", view: "skills" }
     }
   }, [parsedRoute])
 
-  // Remember the task last in view, for toggling back to it from home.
+  // Remember the baba last in view, for toggling back to it from home.
   useEffect(() => {
-    if (parsedRoute.kind === "task") {
-      lastActiveTaskIdRef.current = parsedRoute.taskId
+    if (parsedRoute.kind === "baba") {
+      lastActiveBabaIdRef.current = parsedRoute.babaId
       try {
-        sessionStorage.setItem(lastTaskKey(slug), parsedRoute.taskId)
+        sessionStorage.setItem(lastBabaKey(slug), parsedRoute.babaId)
       } catch {
         // Ignore storage errors
       }
     }
   }, [parsedRoute, slug])
 
-  /** Goes on with the skill's task that changed last, or starts its first one. */
+  /** Goes on with the skill's baba that changed last, or starts its first one. */
   const continueSkill = useCallback(
     (entry: SkillEntry) => {
       const latest = [...entry.openTabs, ...entry.savedTabs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
-      void openSkillTask(entry.skill, latest ? { taskId: latest.taskId } : {})
+      void openSkillBaba(entry.skill, latest ? { babaId: latest.babaId } : {})
     },
-    [openSkillTask],
+    [openSkillBaba],
   )
 
-  // Home and back: from home it returns to the task last in view, from anywhere else it goes home.
+  // Home and back: from home it returns to the baba last in view, from anywhere else it goes home.
   const toggleHome = useCallback(() => {
     if (settingsOpen || routeKind(routeRef.current).kind !== "home") {
       navigate("/")
 
       return
     }
-    const prevId = lastActiveTaskIdRef.current
-    if (prevId && tasks.some((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))) {
+    const prevId = lastActiveBabaIdRef.current
+    if (prevId && babas.some((t) => t.babaId === prevId && (t.runtime !== "closed" || t.open))) {
       void prewarmAndFocus(prevId)
     }
-  }, [navigate, prewarmAndFocus, settingsOpen, tasks])
+  }, [navigate, prewarmAndFocus, settingsOpen, babas])
 
   // Global Cmd/Ctrl+K toggles home.
   useEffect(() => {
@@ -1419,21 +1419,21 @@ export function Studio({
   const settingsSkill = settingsScope?.skill ? skills.find((s) => s.name === settingsScope.skill) : undefined
   const settingsEntry = settingsScope?.skill ? skillEntries.find((e) => e.skill === settingsScope.skill) : undefined
 
-  const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : null
+  const visibleBabaId = parsedRoute.kind === "baba" ? parsedRoute.babaId : null
 
-  const showLoadingLine = parsedRoute.kind === "task" && loadingTasks.has(parsedRoute.taskId)
+  const showLoadingLine = parsedRoute.kind === "baba" && loadingBabas.has(parsedRoute.babaId)
 
   const ctxValue = useMemo(
     () => ({
       bootstrap,
       route,
       navigate,
-      workspace,
+      home,
       skills,
       promptware,
       skillEntries,
-      tasks,
-      unreadTasks,
+      babas,
+      unreadBabas,
       pendingTabIds,
       closingTabIds,
       openingSkills,
@@ -1445,13 +1445,13 @@ export function Studio({
       api,
       previewSettings,
       updateSettings,
-      openSkillTask,
+      openSkillBaba,
       continueSkill,
-      resetTask,
+      resetBaba,
       undoReset,
-      closeTask,
-      deleteTask,
-      reloadTask,
+      closeBaba,
+      deleteBaba,
+      reloadBaba,
       refreshStatus,
       installHostService,
       removeHostService,
@@ -1463,12 +1463,12 @@ export function Studio({
       bootstrap,
       route,
       navigate,
-      workspace,
+      home,
       skills,
       promptware,
       skillEntries,
-      tasks,
-      unreadTasks,
+      babas,
+      unreadBabas,
       pendingTabIds,
       closingTabIds,
       openingSkills,
@@ -1480,13 +1480,13 @@ export function Studio({
       api,
       previewSettings,
       updateSettings,
-      openSkillTask,
+      openSkillBaba,
       continueSkill,
-      resetTask,
+      resetBaba,
       undoReset,
-      closeTask,
-      deleteTask,
-      reloadTask,
+      closeBaba,
+      deleteBaba,
+      reloadBaba,
       refreshStatus,
       installHostService,
       removeHostService,
@@ -1537,8 +1537,8 @@ export function Studio({
                 </section>
               )}
 
-              {/* Cold-load placeholder only when directly navigating/refreshing onto an unready task URL */}
-              {parsedRoute.kind === "task" && !readyTaskIds.has(parsedRoute.taskId) && (
+              {/* Cold-load placeholder only when directly navigating/refreshing onto an unready baba URL */}
+              {parsedRoute.kind === "baba" && !readyBabaIds.has(parsedRoute.babaId) && (
                 <div
                   aria-busy="true"
                   className="absolute inset-0 z-[15] flex items-center justify-center bg-background"
@@ -1548,12 +1548,12 @@ export function Studio({
               )}
 
               {/* Warm GPU-stacked cross-origin iframe panels for open tabs */}
-              {warmTaskIds.map((pid) => {
-                const task = tasks.find((p) => p.taskId === pid)
-                const isTarget = visibleTaskId === pid
-                const visible = isTarget && readyTaskIds.has(pid)
+              {warmBabaIds.map((pid) => {
+                const baba = babas.find((p) => p.babaId === pid)
+                const isTarget = visibleBabaId === pid
+                const visible = isTarget && readyBabaIds.has(pid)
 
-                if (!task) {
+                if (!baba) {
                   return null
                 }
 
@@ -1569,18 +1569,18 @@ export function Studio({
                     )}
                   >
                     <iframe
-                      title={`${task.skill} (${task.taskId})`}
-                      data-task-frame={pid}
-                      src={task.url}
+                      title={`${baba.skill} (${baba.babaId})`}
+                      data-baba-frame={pid}
+                      src={baba.url}
                       style={{ colorScheme: resolvedDark ? "dark" : "light" }}
                       onLoad={() => {
-                        if (readyTaskIdsRef.current.has(pid)) {
+                        if (readyBabaIdsRef.current.has(pid)) {
                           return
                         }
                         clearFallbackTimer(pid)
                         loadFallbackTimersRef.current.set(
                           pid,
-                          setTimeout(() => markTaskReady(pid), 180),
+                          setTimeout(() => markBabaReady(pid), 180),
                         )
                       }}
                       className="block h-full w-full flex-1 border-0 bg-background"
@@ -1590,22 +1590,22 @@ export function Studio({
               })}
             </div>
 
-          <TaskBar
+          <BabaBar
             homeActive={parsedRoute.kind === "home"}
             tabs={stripTabs}
-            activeTaskId={activeTask?.taskId ?? null}
-            workspace={workspace}
+            activeBabaId={activeBaba?.babaId ?? null}
+            home={home}
             callsElsewhere={held.elsewhere ?? 0}
             onSelectHome={() => navigate("/")}
-            onSelectTab={(taskId) => {
-              if (parsedRoute.kind === "task" && parsedRoute.taskId === taskId) {
+            onSelectTab={(babaId) => {
+              if (parsedRoute.kind === "baba" && parsedRoute.babaId === babaId) {
                 navigate("/")
 
                 return
               }
-              void prewarmAndFocus(taskId)
+              void prewarmAndFocus(babaId)
             }}
-            onNewTab={(skillName) => void openSkillTask(skillName)}
+            onNewTab={(skillName) => void openSkillBaba(skillName)}
             onShowSkill={(skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)}
             onExit={requestLeave}
           />
@@ -1628,7 +1628,7 @@ export function Studio({
                   apiSkill={settingsSkill}
                   hasSettings={Boolean(settingsSkill?.hasSettings)}
                   port={bootstrap.port}
-                  projectSlug={slug}
+                  homeSlug={slug}
                   resolvedDark={resolvedDark}
                 />
               ) : (
@@ -1645,14 +1645,14 @@ export function Studio({
                 {callsLostOnLeave === 1 ? "A call is waiting for you" : `${callsLostOnLeave} calls are waiting for you`}
               </DialogTitle>
               <DialogDescription>
-                Leaving {placeLabel(workspace)} unloads its tasks, and a call waiting in one of them fails.
+                Leaving {placeLabel(home)} unloads its babas, and a call waiting in one of them fails.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button size="sm" variant="ghost" onClick={() => setLeaving(null)}>
                 Stay
               </Button>
-              <Button size="sm" onClick={() => void leaveWorkspace()}>
+              <Button size="sm" onClick={() => void leaveHome()}>
                 Leave anyway
               </Button>
             </DialogFooter>

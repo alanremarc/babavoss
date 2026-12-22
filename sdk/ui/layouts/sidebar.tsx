@@ -62,7 +62,7 @@ export function SidebarTree({ label, className, children }: { label?: string; cl
   )
 }
 
-/** A collapsible folder/section node in a Sidebar.Tree, persisted in canonical project prefs when `storageKey` is set. */
+/** A collapsible folder/section node in a Sidebar.Tree, persisted in canonical home prefs when `storageKey` is set. */
 export function SidebarGroup({
   label,
   depth = 0,

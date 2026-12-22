@@ -19,7 +19,7 @@ const (
 // CallKinds lists the four kinds in display order.
 var CallKinds = []CallKind{CallKindRead, CallKindChange, CallKindSend, CallKindRun}
 
-// CallLabel is the optional part of every host.* params object that a task author writes for the person.
+// CallLabel is the optional part of every host.* params object that a baba author writes for the person.
 type CallLabel struct {
 	Label     string   `json:"label,omitempty"`
 	Kind      CallKind `json:"kind,omitempty"`
@@ -63,15 +63,15 @@ type CallControls struct {
 type CallCause struct {
 	ID     string     `json:"id,omitempty"`
 	Actor  AuditActor `json:"actor"`
-	Handle string     `json:"handle,omitempty"`
+	Action string     `json:"action,omitempty"`
 	Route  string     `json:"route,omitempty"`
 }
 
 // HostCall is one host.* call as the person sees it.
 type HostCall struct {
-	TaskID     string         `json:"taskId"`
+	BabaID     string         `json:"babaId"`
 	Skill      string         `json:"skill"`
-	ProjectDir string         `json:"projectDir,omitempty"`
+	HomeDir    string         `json:"homeDir,omitempty"`
 	Capability CapabilityName `json:"capability"`
 	Label      string         `json:"label,omitempty"`
 	Kind       CallKind       `json:"kind,omitempty"`
@@ -92,7 +92,7 @@ type HeldCall struct {
 type CallGate func(ctx context.Context, call HostCall) (time.Duration, error)
 
 // ApiHeldCallsResponse is returned by GET /__api/calls and carried by the calls_changed event.
-// For one workspace, Elsewhere counts the calls waiting in every other one.
+// For one home, Elsewhere counts the calls waiting in every other one.
 type ApiHeldCallsResponse struct {
 	Calls     []HeldCall `json:"calls"`
 	Elsewhere int        `json:"elsewhere,omitempty"`

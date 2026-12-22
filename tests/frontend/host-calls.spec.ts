@@ -8,7 +8,7 @@ function call(over: Partial<AuditSyscallEvent>): AuditSyscallEvent {
   return {
     kind: "syscall",
     ts: "2026-12-21T10:00:00.000Z",
-    taskId: "im-1",
+    babaId: "im-1",
     skill: "imagine",
     actor: "agent",
     capability: "host.exec",

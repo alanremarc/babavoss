@@ -10,12 +10,12 @@ import (
 
 const sampleSkillMD = `---
 name: sample-craft
-description: Design interactive surfaces with taste and zero drift.
+description: Design interactive programs with taste and zero drift.
 ---
 
 # Sample Craft
 
-> Every surface is a shared state machine rendered cleanly.
+> Every program is a shared state machine rendered cleanly.
 
 ## Situations
 
@@ -27,7 +27,7 @@ description: Design interactive surfaces with taste and zero drift.
 
 - **Attend — explicit contracts:** single source of truth.
 - **Mute — speculative abstractions:** extra wrappers blur ownership.
-- ~~Disabling a button~~ -> **Omit its handle:** only offer legal actions.
+- ~~Disabling a button~~ -> **Omit its action:** only offer legal actions.
 - **Restraint > ornament:** every pixel earns its place.
   - **Reject:** chrome
   - **Prefer:** clarity
@@ -39,7 +39,7 @@ description: Design interactive surfaces with taste and zero drift.
 
 const sampleRefMD = `# UI Reference
 
-> Theme tokens flow from Baba Studio into every skill task.
+> Theme tokens flow from Baba Studio into every skill baba.
 
 - **Attend — babavoss/styles.css tokens:** zero hardcoded hex.
 - ~~Polling settings~~ -> **Subscribe to live appearance_push:** instant theme sync.
@@ -102,12 +102,12 @@ func TestParseAndAnalyzeSampleSkill(t *testing.T) {
 	}
 
 	analyzed := AnalyzePromptSkill(AnalyzeSkillInput{
-		Slug:    "sample-craft",
-		Title:   "Sample Craft",
-		Path:    "/tmp/sample-craft",
-		Home:    false,
-		HasBaba: true,
-		Files:   files,
+		Slug:     "sample-craft",
+		Title:    "Sample Craft",
+		Path:     "/tmp/sample-craft",
+		UserHome: false,
+		HasBaba:  true,
+		Files:    files,
 	})
 
 	if !analyzed.Summary.HasBaba {
@@ -171,9 +171,9 @@ description: 'Covers every parser construct.'
 
 - **Editing state** -> [b.md](references/b.md)
 - **Debugging live** -> (coroutine) **Inspector:** attach read-only
-  without mutating task state.
+  without mutating baba state.
 - **Reviewing PR** -> (member) **Critic:** check invariants
-- **Opening UI** -> (surface) **Canvas:** render spatial view
+- **Opening UI** -> (program) **Canvas:** render spatial view
 
 ` + "```markdown\n" + `
 > Ignored framing inside fence.
@@ -226,7 +226,7 @@ description: 'Covers every parser construct.'
 	}
 
 	// Verify framings: Chief Architect (always), Inspector (lens from coroutine), Critic (member),
-	// Canvas (surface), Alpha Ref (synthesized reference from b.md), Beta Ref (reference from SKILL.md).
+	// Canvas (program), Alpha Ref (synthesized reference from b.md), Beta Ref (reference from SKILL.md).
 	byName := make(map[string]Framing)
 	for _, f := range parsed.Framings {
 		byName[f.Name] = f
@@ -240,7 +240,7 @@ description: 'Covers every parser construct.'
 	if f, ok := byName["Critic"]; !ok || f.Gate != GateMember {
 		t.Fatalf("missing or wrong Critic framing: %+v", byName["Critic"])
 	}
-	if f, ok := byName["Canvas"]; !ok || f.Gate != GateSurface {
+	if f, ok := byName["Canvas"]; !ok || f.Gate != GateProgram {
 		t.Fatalf("missing or wrong Canvas framing: %+v", byName["Canvas"])
 	}
 	if f, ok := byName["Alpha Ref"]; !ok || f.Gate != GateReference || f.When != "When alpha applies" || f.Stance != "" {
@@ -396,7 +396,7 @@ func TestJSONParityNoNullArraysAndExactFields(t *testing.T) {
 		t.Fatalf("expected summary.gates to serialize as JSON array []")
 	}
 	// Verify required booleans/numbers are never omitted even when zero/false.
-	for _, k := range []string{"home", "hasBaba", "mapped", "draft", "thesis", "posture"} {
+	for _, k := range []string{"userHome", "hasBaba", "mapped", "draft", "thesis", "posture"} {
 		if _, ok := summaryMap[k]; !ok {
 			t.Fatalf("missing required summary key %q", k)
 		}

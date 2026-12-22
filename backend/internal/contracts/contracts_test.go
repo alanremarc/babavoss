@@ -41,8 +41,8 @@ func TestErrorCodesAndCapabilities(t *testing.T) {
 		t.Fatalf("expected host.magic to be invalid")
 	}
 
-	errShape := SurfaceErrorShape{Code: E_NOT_FOUND, Message: "missing task"}
-	if errShape.Error() != "E_NOT_FOUND: missing task" {
+	errShape := HostErrorShape{Code: E_NOT_FOUND, Message: "missing baba"}
+	if errShape.Error() != "E_NOT_FOUND: missing baba" {
 		t.Fatalf("unexpected Error(): %q", errShape.Error())
 	}
 }
@@ -87,7 +87,7 @@ func TestViewReadResultJSONZeroFromGen(t *testing.T) {
 		Diff: &ViewDiff{
 			Route:   "/",
 			Facts:   []FactChange{},
-			Handles: HandleDiff{Added: []HandleDescriptor{}, Removed: []string{}, Changed: []HandleDescriptor{}},
+			Actions: ActionDiff{Added: []ActionDescriptor{}, Removed: []string{}, Changed: []ActionDescriptor{}},
 			Links:   LinkDiff{Added: []string{}, Removed: []string{}},
 			Empty:   false,
 		},
@@ -111,7 +111,7 @@ func TestViewReadResultJSONZeroFromGen(t *testing.T) {
 func TestAuditEventJSONKindParity(t *testing.T) {
 	viewEv := AuditEvent{
 		TS:        "2026-12-17T20:00:00Z",
-		TaskID:    "p-1",
+		BabaID:    "p-1",
 		Skill:     "board",
 		Actor:     AuditActorAgent,
 		Kind:      AuditKindView,
@@ -129,7 +129,7 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
-	for _, required := range []string{"ts", "taskId", "skill", "actor", "kind", "route", "gen", "viewBytes", "diffBytes", "latencyMs"} {
+	for _, required := range []string{"ts", "babaId", "skill", "actor", "kind", "route", "gen", "viewBytes", "diffBytes", "latencyMs"} {
 		if _, ok := m[required]; !ok {
 			t.Fatalf("missing required field %q in %s", required, string(b))
 		}
@@ -140,11 +140,11 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 
 	actEv := AuditEvent{
 		TS:        "2026-12-17T20:00:01Z",
-		TaskID:    "p-1",
+		BabaID:    "p-1",
 		Skill:     "board",
 		Actor:     AuditActorAgent,
 		Kind:      AuditKindAct,
-		Handle:    "move",
+		Action:    "move",
 		GenBefore: 0,
 		GenAfter:  0,
 		Status:    422,
@@ -191,7 +191,7 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 	conflict := ApiActResponse{
 		OK:          false,
 		Status:      409,
-		TaskID:      "p-1",
+		BabaID:      "p-1",
 		Skill:       "notes",
 		ExpectedGen: 0,
 		CurrentGen:  2,
@@ -216,12 +216,12 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 		t.Fatalf("expected non-null empty notices array in %s", string(b))
 	}
 
-	taskSnap := TaskSnapshot{
-		TaskID:            "p-1",
+	babaSnap := BabaSnapshot{
+		BabaID:            "p-1",
 		Skill:             "notes",
-		ProjectDir:        "/work",
-		State:             TaskStateClosed,
-		Runtime:           TaskRuntimeClosed,
+		HomeDir:           "/work",
+		State:             BabaStateClosed,
+		Runtime:           BabaRuntimeClosed,
 		LeaderClientID:    nil,
 		FollowerClientIDs: []string{},
 		Gen:               0,
@@ -229,13 +229,13 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 		CreatedAt:         "2026-12-17T20:00:00Z",
 		UpdatedAt:         "2026-12-17T20:00:00Z",
 	}
-	b, err = json.Marshal(taskSnap)
+	b, err = json.Marshal(babaSnap)
 	if err != nil {
-		t.Fatalf("marshal TaskSnapshot failed: %v", err)
+		t.Fatalf("marshal BabaSnapshot failed: %v", err)
 	}
 	m = nil
 	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("unmarshal TaskSnapshot failed: %v", err)
+		t.Fatalf("unmarshal BabaSnapshot failed: %v", err)
 	}
 	v, hasLeader := m["leaderClientId"]
 	if !hasLeader || v != nil {
@@ -243,12 +243,12 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 	}
 }
 
-func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
+func TestLegacyPageRecordsReadAsBabas(t *testing.T) {
 	var save SaveEnvelope
 	if err := json.Unmarshal([]byte(`{"schemaVersion":1,"pageId":"review-1","skill":"review","gen":3}`), &save); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	if save.TaskID != "review-1" || save.Gen != 3 {
+	if save.BabaID != "review-1" || save.Gen != 3 {
 		t.Fatalf("legacy save read as %+v", save)
 	}
 
@@ -256,7 +256,7 @@ func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"ts":"t","skill":"review","text":"x","pageId":"review-1"}`), &entry); err != nil {
 		t.Fatalf("journal: %v", err)
 	}
-	if entry.TaskID != "review-1" {
+	if entry.BabaID != "review-1" {
 		t.Fatalf("legacy journal entry read as %+v", entry)
 	}
 
@@ -264,7 +264,7 @@ func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"ts":"t","pageId":"review-1","skill":"review","kind":"page","from":"CLOSED","to":"BROWSER"}`), &ev); err != nil {
 		t.Fatalf("audit: %v", err)
 	}
-	if ev.TaskID != "review-1" || ev.Kind != AuditKindTask || ev.To != TaskStateBrowser {
+	if ev.BabaID != "review-1" || ev.Kind != AuditKindBaba || ev.To != BabaStateBrowser {
 		t.Fatalf("legacy audit event read as %+v", ev)
 	}
 
@@ -273,7 +273,7 @@ func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
 		`"decision":"deny"`:  {Outcome: CallFailed, Code: E_CAPABILITY_DENIED},
 	} {
 		var call AuditEvent
-		if err := json.Unmarshal([]byte(`{"ts":"t","taskId":"r","skill":"review","actor":"system","kind":"syscall","capability":"host.exec","target":"git",`+old+`,"latencyMs":3}`), &call); err != nil {
+		if err := json.Unmarshal([]byte(`{"ts":"t","babaId":"r","skill":"review","actor":"system","kind":"syscall","capability":"host.exec","target":"git",`+old+`,"latencyMs":3}`), &call); err != nil {
 			t.Fatalf("host call: %v", err)
 		}
 		if call.Outcome != want.Outcome || call.Code != want.Code || call.Target != "git" || call.LatencyMs != 3 {
@@ -282,10 +282,10 @@ func TestLegacyPageRecordsReadAsTasks(t *testing.T) {
 	}
 
 	var current AuditEvent
-	if err := json.Unmarshal([]byte(`{"ts":"t","taskId":"review-2","skill":"review","kind":"view","gen":4}`), &current); err != nil {
+	if err := json.Unmarshal([]byte(`{"ts":"t","babaId":"review-2","skill":"review","kind":"view","gen":4}`), &current); err != nil {
 		t.Fatalf("current audit: %v", err)
 	}
-	if current.TaskID != "review-2" || current.Kind != AuditKindView || current.Gen != 4 {
+	if current.BabaID != "review-2" || current.Kind != AuditKindView || current.Gen != 4 {
 		t.Fatalf("current audit event read as %+v", current)
 	}
 }

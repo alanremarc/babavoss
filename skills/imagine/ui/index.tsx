@@ -47,7 +47,7 @@ import {
   SelectValue,
   Textarea,
   Toolbar,
-  useSurface,
+  useBaba,
 } from "babavoss/ui"
 import type { BoardSource, EdgeLink, LayoutAudit, PlacementSide, Salience, WidgetKind, WidgetNode } from "../spatial.ts"
 
@@ -92,7 +92,7 @@ function edgeStroke(tone: EdgeLink["tone"]): string {
 }
 
 function ImagineApp() {
-  const { view, role, offered, error, act, stealLease } = useSurface("/")
+  const { view, role, offered, error, act, stealLease } = useBaba("/")
   const [pan, setPan] = useState({ x: 40, y: 40 })
   const [zoom, setZoom] = useState(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -743,6 +743,6 @@ export function mountImagineUi(): void {
   mountBabaUi(ImagineApp)
 }
 
-if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
   mountImagineUi()
 }

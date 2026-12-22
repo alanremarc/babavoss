@@ -1,4 +1,4 @@
-// Package fspicker provides local project discovery, path browsing/autocomplete, and opt-in native OS folder picking.
+// Package fspicker provides local home discovery, path browsing/autocomplete, and opt-in native OS folder picking.
 package fspicker
 
 import (
@@ -13,12 +13,14 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 const (
-	maxDiscoveredProjects = 80
-	maxBrowseEntries      = 60
-	isoTimestampLayout    = "2006-01-02T15:04:05.000Z"
+	maxDiscoveredHomes = 80
+	maxBrowseEntries   = 60
+	isoTimestampLayout = "2006-01-02T15:04:05.000Z"
 )
 
 var defaultScanRoots = []string{
@@ -80,21 +82,21 @@ type DirectoryEntry struct {
 
 // DiscoverResponse mirrors sdk/contracts/rpc.ts ApiFsDiscoverResponse JSON layout.
 type DiscoverResponse struct {
-	HomeDir               string           `json:"homeDir"`
+	UserHomeDir           string           `json:"userHomeDir"`
 	NativePickerSupported bool             `json:"nativePickerSupported"`
-	Projects              []DirectoryEntry `json:"projects"`
+	Homes                 []DirectoryEntry `json:"homes"`
 }
 
 // BrowseResponse mirrors sdk/contracts/rpc.ts ApiFsBrowseResponse JSON layout.
 type BrowseResponse struct {
-	HomeDir    string           `json:"homeDir"`
-	Dir        string           `json:"dir"`
-	DisplayDir string           `json:"displayDir"`
-	ParentDir  *string          `json:"parentDir"`
-	Prefix     string           `json:"prefix"`
-	Exists     bool             `json:"exists"`
-	Current    *DirectoryEntry  `json:"current,omitempty"`
-	Entries    []DirectoryEntry `json:"entries"`
+	UserHomeDir string           `json:"userHomeDir"`
+	Dir         string           `json:"dir"`
+	DisplayDir  string           `json:"displayDir"`
+	ParentDir   *string          `json:"parentDir"`
+	Prefix      string           `json:"prefix"`
+	Exists      bool             `json:"exists"`
+	Current     *DirectoryEntry  `json:"current,omitempty"`
+	Entries     []DirectoryEntry `json:"entries"`
 }
 
 // PickResponse mirrors sdk/contracts/rpc.ts ApiFsPickResponse JSON layout.
@@ -116,14 +118,14 @@ type NativeCommandResult struct {
 // NativeCommandRunner executes a native OS folder picker CLI command.
 type NativeCommandRunner func(ctx context.Context, cmd []string) (NativeCommandResult, error)
 
-// Options configures discovery roots, home directory, platform, and native picker hooks.
+// Options configures discovery roots, userHome directory, platform, and native picker hooks.
 type Options struct {
-	HomeDir    string
-	ScanRoots  []string
-	ExtraRoots []string
-	Platform   string
-	RunNative  NativeCommandRunner
-	HasBinary  func(name string) bool
+	UserHomeDir string
+	ScanRoots   []string
+	ExtraRoots  []string
+	Platform    string
+	RunNative   NativeCommandRunner
+	HasBinary   func(name string) bool
 }
 
 func defaultRunNative(ctx context.Context, cmd []string) (NativeCommandResult, error) {
@@ -172,9 +174,9 @@ func resolveAbs(p string) string {
 	return filepath.Clean(p)
 }
 
-func resolveHomeDir(homeDir string) string {
-	if homeDir != "" {
-		return resolveAbs(homeDir)
+func resolveUserHomeDir(userHomeDir string) string {
+	if userHomeDir != "" {
+		return resolveAbs(userHomeDir)
 	}
 	if h, err := os.UserHomeDir(); err == nil && h != "" {
 		return resolveAbs(h)
@@ -182,10 +184,10 @@ func resolveHomeDir(homeDir string) string {
 	return "/"
 }
 
-// ShortenHomePath replaces a leading homeDir prefix with "~".
-func ShortenHomePath(absPath, homeDir string) string {
+// ShortenHomePath replaces a leading userHomeDir prefix with "~".
+func ShortenHomePath(absPath, userHomeDir string) string {
 	sep := string(filepath.Separator)
-	cleanHome := homeDir
+	cleanHome := userHomeDir
 	if len(cleanHome) > 1 && strings.HasSuffix(cleanHome, sep) {
 		cleanHome = strings.TrimRight(cleanHome, sep)
 	}
@@ -200,16 +202,16 @@ func ShortenHomePath(absPath, homeDir string) string {
 	return absPath
 }
 
-// ExpandUserPath expands leading "~" or "~/" against homeDir and resolves to an absolute path.
-func ExpandUserPath(raw, homeDir string) string {
+// ExpandUserPath expands leading "~" or "~/" against userHomeDir and resolves to an absolute path.
+func ExpandUserPath(raw, userHomeDir string) string {
 	trimmed := strings.TrimSpace(raw)
 	sep := string(filepath.Separator)
 
 	if trimmed == "" || trimmed == "~" {
-		return resolveAbs(homeDir)
+		return resolveAbs(userHomeDir)
 	}
 	if strings.HasPrefix(trimmed, "~/") || strings.HasPrefix(trimmed, "~"+sep) {
-		return resolveAbs(filepath.Join(homeDir, trimmed[2:]))
+		return resolveAbs(filepath.Join(userHomeDir, trimmed[2:]))
 	}
 
 	return resolveAbs(trimmed)
@@ -372,7 +374,7 @@ func countDirSkills(dir string) (skillCount int, babaCount int) {
 			if isRegularFile(filepath.Join(skillDir, "SKILL.md")) {
 				seenSkills[name] = struct{}{}
 			}
-			if isRegularFile(filepath.Join(skillDir, "surface.json")) {
+			if contracts.BlueprintManifestFile(skillDir) != "" {
 				seenBabas[name] = struct{}{}
 			}
 		}
@@ -382,7 +384,7 @@ func countDirSkills(dir string) (skillCount int, babaCount int) {
 }
 
 // InspectDirectoryEntry inspects a directory for git status, worktree metadata, and skill/baba counts.
-func InspectDirectoryEntry(dir, homeDir string) DirectoryEntry {
+func InspectDirectoryEntry(dir, userHomeDir string) DirectoryEntry {
 	abs := resolveAbs(dir)
 	git := readGitInfo(abs)
 	skillCount, babaCount := countDirSkills(abs)
@@ -401,7 +403,7 @@ func InspectDirectoryEntry(dir, homeDir string) DirectoryEntry {
 	entry := DirectoryEntry{
 		Name:        name,
 		Path:        abs,
-		DisplayPath: ShortenHomePath(abs, homeDir),
+		DisplayPath: ShortenHomePath(abs, userHomeDir),
 		IsGit:       git.isGit,
 		IsWorktree:  git.isWorktree,
 		Branch:      git.branch,
@@ -459,9 +461,9 @@ func IsNativeFolderPickerSupported(opts Options) bool {
 	}
 }
 
-// DiscoverLocalProjects scans standard project roots (plus any extra roots) for git repos, worktrees, and skill projects.
-func DiscoverLocalProjects(opts Options) DiscoverResponse {
-	homeDir := resolveHomeDir(opts.HomeDir)
+// DiscoverLocalHomes scans standard home roots (plus any extra roots) for git repos, worktrees, and skill homes.
+func DiscoverLocalHomes(opts Options) DiscoverResponse {
+	userHomeDir := resolveUserHomeDir(opts.UserHomeDir)
 
 	var roots []string
 	seenRoots := make(map[string]struct{})
@@ -482,7 +484,7 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 		}
 	} else {
 		for _, rel := range defaultScanRoots {
-			addRoot(filepath.Join(homeDir, rel))
+			addRoot(filepath.Join(userHomeDir, rel))
 		}
 	}
 
@@ -496,7 +498,7 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 
 	var scanDir func(dir string, depth int)
 	scanDir = func(dir string, depth int) {
-		if len(found) >= maxDiscoveredProjects {
+		if len(found) >= maxDiscoveredHomes {
 			return
 		}
 		children, err := os.ReadDir(dir)
@@ -505,7 +507,7 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 		}
 
 		for _, child := range children {
-			if len(found) >= maxDiscoveredProjects {
+			if len(found) >= maxDiscoveredHomes {
 				break
 			}
 			name := child.Name()
@@ -521,10 +523,10 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 				continue
 			}
 
-			entry := InspectDirectoryEntry(full, homeDir)
+			entry := InspectDirectoryEntry(full, userHomeDir)
 			if entry.IsGit || entry.BabaCount > 0 || entry.SkillCount > 0 {
 				found[full] = entry
-				// Do not descend into nested repos once a project root is found.
+				// Do not descend into nested repos once a home root is found.
 				continue
 			}
 
@@ -539,8 +541,8 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 		if err != nil || !info.IsDir() {
 			continue
 		}
-		// Check if the root itself is a project, otherwise scan 2 levels deep (handles ~/.t3/worktrees/<repo>/<wt>).
-		rootEntry := InspectDirectoryEntry(root, homeDir)
+		// Check if the root itself is a home, otherwise scan 2 levels deep (actions ~/.t3/worktrees/<repo>/<wt>).
+		rootEntry := InspectDirectoryEntry(root, userHomeDir)
 		if rootEntry.IsGit || rootEntry.BabaCount > 0 || rootEntry.SkillCount > 0 {
 			found[root] = rootEntry
 		} else {
@@ -548,13 +550,13 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 		}
 	}
 
-	projects := make([]DirectoryEntry, 0, len(found))
+	homes := make([]DirectoryEntry, 0, len(found))
 	for _, entry := range found {
-		projects = append(projects, entry)
+		homes = append(homes, entry)
 	}
 
-	sort.Slice(projects, func(i, j int) bool {
-		a, b := projects[i], projects[j]
+	sort.Slice(homes, func(i, j int) bool {
+		a, b := homes[i], homes[j]
 		aScore, bScore := entryScore(a), entryScore(b)
 		if aScore != bScore {
 			return aScore > bScore
@@ -566,29 +568,29 @@ func DiscoverLocalProjects(opts Options) DiscoverResponse {
 	})
 
 	return DiscoverResponse{
-		HomeDir:               homeDir,
+		UserHomeDir:           userHomeDir,
 		NativePickerSupported: IsNativeFolderPickerSupported(opts),
-		Projects:              projects,
+		Homes:                 homes,
 	}
 }
 
-// looksLikeProject tells a folder worth adding from one that is only on the way.
-func looksLikeProject(entry DirectoryEntry) bool {
+// looksLikeHome tells a folder worth adding from one that is only on the way.
+func looksLikeHome(entry DirectoryEntry) bool {
 	return entry.IsGit || entry.BabaCount > 0 || entry.SkillCount > 0
 }
 
-// BrowseDirectory lists subdirectories for path browsing and prefix completion: projects first, each group by name.
+// BrowseDirectory lists subdirectories for path browsing and prefix completion: homes first, each group by name.
 func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
-	homeDir := resolveHomeDir(opts.HomeDir)
+	userHomeDir := resolveUserHomeDir(opts.UserHomeDir)
 	input := strings.TrimSpace(rawPath)
 
 	var targetDir string
 	prefix := ""
 
 	if input == "" || input == "~" || input == "~/" {
-		targetDir = homeDir
+		targetDir = userHomeDir
 	} else {
-		expanded := ExpandUserPath(input, homeDir)
+		expanded := ExpandUserPath(input, userHomeDir)
 		if st, err := os.Stat(expanded); err == nil && st.IsDir() {
 			targetDir = expanded
 		} else {
@@ -610,13 +612,13 @@ func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
 
 	if !exists {
 		return BrowseResponse{
-			HomeDir:    homeDir,
-			Dir:        targetDir,
-			DisplayDir: ShortenHomePath(targetDir, homeDir),
-			ParentDir:  parentDir,
-			Prefix:     prefix,
-			Exists:     false,
-			Entries:    []DirectoryEntry{},
+			UserHomeDir: userHomeDir,
+			Dir:         targetDir,
+			DisplayDir:  ShortenHomePath(targetDir, userHomeDir),
+			ParentDir:   parentDir,
+			Prefix:      prefix,
+			Exists:      false,
+			Entries:     []DirectoryEntry{},
 		}
 	}
 
@@ -648,29 +650,29 @@ func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
 		matchingDirs = matchingDirs[:maxBrowseEntries]
 	}
 
-	current := InspectDirectoryEntry(targetDir, homeDir)
+	current := InspectDirectoryEntry(targetDir, userHomeDir)
 	entries := make([]DirectoryEntry, 0, len(matchingDirs))
 	for _, d := range matchingDirs {
-		entries = append(entries, InspectDirectoryEntry(d, homeDir))
+		entries = append(entries, InspectDirectoryEntry(d, userHomeDir))
 	}
 
 	sort.Slice(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
-		if aProject, bProject := looksLikeProject(a), looksLikeProject(b); aProject != bProject {
-			return aProject
+		if aHome, bHome := looksLikeHome(a), looksLikeHome(b); aHome != bHome {
+			return aHome
 		}
 		return compareNames(a.Name, b.Name) < 0
 	})
 
 	return BrowseResponse{
-		HomeDir:    homeDir,
-		Dir:        targetDir,
-		DisplayDir: ShortenHomePath(targetDir, homeDir),
-		ParentDir:  parentDir,
-		Prefix:     prefix,
-		Exists:     true,
-		Current:    &current,
-		Entries:    entries,
+		UserHomeDir: userHomeDir,
+		Dir:         targetDir,
+		DisplayDir:  ShortenHomePath(targetDir, userHomeDir),
+		ParentDir:   parentDir,
+		Prefix:      prefix,
+		Exists:      true,
+		Current:     &current,
+		Entries:     entries,
 	}
 }
 
@@ -688,16 +690,16 @@ func PickNativeFolderContext(ctx context.Context, startDir string, opts Options)
 	if runNative == nil {
 		runNative = defaultRunNative
 	}
-	homeDir := resolveHomeDir(opts.HomeDir)
+	userHomeDir := resolveUserHomeDir(opts.UserHomeDir)
 
-	initial := homeDir
+	initial := userHomeDir
 	if strings.TrimSpace(startDir) != "" {
-		initial = ExpandUserPath(startDir, homeDir)
+		initial = ExpandUserPath(startDir, userHomeDir)
 	}
 
 	if platform == "darwin" && hasBinary("osascript") {
 		escaped := strings.ReplaceAll(initial, `"`, `\"`)
-		script := fmt.Sprintf(`POSIX path of (choose folder with prompt "Select project folder" default location POSIX file "%s")`, escaped)
+		script := fmt.Sprintf(`POSIX path of (choose folder with prompt "Choose a home folder" default location POSIX file "%s")`, escaped)
 		res, err := runNative(ctx, []string{"osascript", "-e", script})
 		if err != nil || res.ExitCode != 0 {
 			return PickResponse{OK: true, Supported: true, Cancelled: true}
@@ -718,7 +720,7 @@ func PickNativeFolderContext(ctx context.Context, startDir string, opts Options)
 			"zenity",
 			"--file-selection",
 			"--directory",
-			"--title=Select project folder",
+			"--title=Choose a home folder",
 			"--filename=" + filename,
 		})
 		if err != nil || res.ExitCode != 0 {
@@ -737,7 +739,7 @@ func PickNativeFolderContext(ctx context.Context, startDir string, opts Options)
 			"--getexistingdirectory",
 			initial,
 			"--title",
-			"Select project folder",
+			"Choose a home folder",
 		})
 		if err != nil || res.ExitCode != 0 {
 			return PickResponse{OK: true, Supported: true, Cancelled: true}

@@ -1,8 +1,8 @@
-// Builds bundled skills into split Phase 1 (dist/surface.js) and Phase 2 (dist/ui.js + styles.css) bundles
+// Builds bundled skills into split Phase 1 (dist/blueprint.js) and Phase 2 (dist/ui.js + styles.css) bundles
 
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
-import type { SurfaceManifest } from "../sdk/contracts/index.ts"
+import type { BlueprintManifest } from "../sdk/contracts/index.ts"
 import {
   collectTailwindScanFiles,
   compileTailwindSheet,
@@ -13,10 +13,10 @@ import {
   type ImportedCssSheet,
 } from "./build-utils.ts"
 
-function buildSplitSkillHtml(manifest: SurfaceManifest, cssFiles: readonly string[], hasUiScript: boolean): string {
+function buildSplitSkillHtml(manifest: BlueprintManifest, cssFiles: readonly string[], hasUiScript: boolean): string {
   const links = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />`).join("\n")
   const scripts = [
-    `  <script type="module" src="/surface.js"></script>`,
+    `  <script type="module" src="/blueprint.js"></script>`,
     ...(hasUiScript ? [`  <script type="module" src="/ui.js"></script>`] : []),
   ].join("\n")
 
@@ -38,9 +38,9 @@ ${scripts}
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 
-function parseSkillManifest(raw: unknown, skillDir: string): SurfaceManifest {
+function parseSkillManifest(raw: unknown, skillDir: string): BlueprintManifest {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error(`Invalid surface.json in ${skillDir}: expected JSON object`)
+    throw new Error(`Invalid blueprint.json in ${skillDir}: expected JSON object`)
   }
   const rec = raw as Record<string, unknown>
   const errors: string[] = []
@@ -56,13 +56,13 @@ function parseSkillManifest(raw: unknown, skillDir: string): SurfaceManifest {
     errors.push("settings must be a boolean when provided")
   }
   if (errors.length > 0) {
-    throw new Error(`Invalid surface.json in ${skillDir}: ${errors.join("; ")}`)
+    throw new Error(`Invalid blueprint.json in ${skillDir}: ${errors.join("; ")}`)
   }
-  return rec as unknown as SurfaceManifest
+  return rec as unknown as BlueprintManifest
 }
 
 export async function buildSplitSkill(skillDir: string): Promise<{ name: string; files: string[] }> {
-  const manifestRaw = JSON.parse(await readFile(join(skillDir, "surface.json"), "utf8")) as unknown
+  const manifestRaw = JSON.parse(await readFile(join(skillDir, "blueprint.json"), "utf8")) as unknown
   const manifest = parseSkillManifest(manifestRaw, skillDir)
   const entryPath = resolve(skillDir, manifest.entry)
   const distDir = resolve(skillDir, manifest.dist)
@@ -70,7 +70,7 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
   await rm(distDir, { recursive: true, force: true })
   await mkdir(distDir, { recursive: true })
 
-  // Phase 1: self-contained surface.js with zero UI or chunk dependencies (safe for QuickJS-wazero & browsers)
+  // Phase 1: self-contained blueprint.js with zero UI or chunk dependencies (safe for QuickJS-wazero & browsers)
   const phase1Result = await Bun.build({
     entrypoints: [entryPath],
     outdir: distDir,
@@ -78,7 +78,7 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
     format: "esm",
     splitting: false,
     naming: {
-      entry: "surface.js",
+      entry: "blueprint.js",
     },
     plugins: [createBabavossBuildPlugin("babavoss-phase1", skillDir)],
   })
@@ -183,7 +183,7 @@ export async function buildAllBundledSkills(): Promise<void> {
     }
     const skillDir = join(skillsRoot, entry.name)
 
-    if (!(await pathExists(join(skillDir, "surface.json")))) {
+    if (!(await pathExists(join(skillDir, "blueprint.json")))) {
       continue
     }
     const result = await buildSplitSkill(skillDir)

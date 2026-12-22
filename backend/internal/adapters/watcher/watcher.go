@@ -1,4 +1,4 @@
-// Conventional fsnotify skill watcher for dist/ live-reload (debounced) and SKILL.md/surface.json/references promptware changes.
+// Conventional fsnotify skill watcher for dist/ live-reload (debounced) and SKILL.md/blueprint.json/references promptware changes.
 package watcher
 
 import (
@@ -18,7 +18,7 @@ import (
 const (
 	// DefaultDebounce is the default debounce window for dist/ build artifact updates.
 	DefaultDebounce = 150 * time.Millisecond
-	// defaultPromptwareDebounce coalesces OS create+write bursts on SKILL.md, surface.json, and references/*.md.
+	// defaultPromptwareDebounce coalesces OS create+write bursts on SKILL.md, blueprint.json, and references/*.md.
 	defaultPromptwareDebounce = 40 * time.Millisecond
 )
 
@@ -46,15 +46,15 @@ type dirBinding struct {
 }
 
 type watchedSkill struct {
-	name            string
-	skillDir        string
-	refsDir         string
-	distDir         string
-	watchedDirs     map[string]dirRole
-	distTimer       *time.Timer
-	distSeq         uint64
-	promptTimer     *time.Timer
-	promptSeq       uint64
+	name        string
+	skillDir    string
+	refsDir     string
+	distDir     string
+	watchedDirs map[string]dirRole
+	distTimer   *time.Timer
+	distSeq     uint64
+	promptTimer *time.Timer
+	promptSeq   uint64
 }
 
 type fireEvent struct {
@@ -382,7 +382,7 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 				continue
 			}
 
-			if base == "SKILL.md" || base == "surface.json" {
+			if base == "SKILL.md" || base == "blueprint.json" || base == "surface.json" {
 				w.scheduleLocked(skill, changePromptware)
 			}
 

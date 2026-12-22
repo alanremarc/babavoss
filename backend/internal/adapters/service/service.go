@@ -90,13 +90,13 @@ type UnitSpec struct {
 // Options configures service unit generation and OsHostServiceManager execution.
 type Options struct {
 	Platform    string
-	Home        string
+	UserHome    string
 	UID         int
 	Executable  string
 	Args        []string
-	SurfaceHome string
+	DataDir     string
 	Port        int
-	ProjectDir  string
+	HomeDir     string
 	Env         map[string]string
 	Run         CommandRunner
 	BeforeStart func() error
@@ -169,14 +169,11 @@ func resolveAbsPath(p string) string {
 	return filepath.Clean(p)
 }
 
-func serviceEnvPairs(opts Options, absSurfaceHome string) []envPair {
+func serviceEnvPairs(opts Options, absDataDir string) []envPair {
 	pairs := []envPair{
-		{key: "SURFACE_SERVICE", value: "1"},
 		{key: "BABAVOSS_HOST_MODE", value: string(RunModeService)},
-		{key: "BABAVOSS_HOME", value: absSurfaceHome},
+		{key: "BABAVOSS_DATA", value: absDataDir},
 		{key: "BABAVOSS_PORT", value: strconv.Itoa(opts.Port)},
-		{key: "SURFACE_HOME", value: absSurfaceHome},
-		{key: "SURFACE_PORT", value: strconv.Itoa(opts.Port)},
 	}
 	if pathVal := envLookup(opts.Env, "PATH"); pathVal != "" {
 		pairs = append(pairs, envPair{key: "PATH", value: pathVal})
@@ -192,10 +189,10 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 		platform = runtime.GOOS
 	}
 
-	home := opts.Home
-	if home == "" {
+	userHome := opts.UserHome
+	if userHome == "" {
 		if h, err := os.UserHomeDir(); err == nil {
-			home = h
+			userHome = h
 		}
 	}
 
@@ -208,26 +205,26 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 		}
 	}
 
-	absSurfaceHome := resolveAbsPath(opts.SurfaceHome)
-	logFile := filepath.Join(absSurfaceHome, "runtime", "logs", "daemon.log")
+	absDataDir := resolveAbsPath(opts.DataDir)
+	logFile := filepath.Join(absDataDir, "runtime", "logs", "daemon.log")
 
 	argv := make([]string, 0, 1+len(opts.Args)+4)
 	argv = append(argv, executable)
 	argv = append(argv, opts.Args...)
-	argv = append(argv, "--home", absSurfaceHome, "--port", strconv.Itoa(opts.Port))
+	argv = append(argv, "--data", absDataDir, "--port", strconv.Itoa(opts.Port))
 
-	vars := serviceEnvPairs(opts, absSurfaceHome)
+	vars := serviceEnvPairs(opts, absDataDir)
 
 	switch platform {
 	case "linux":
 		var xdgConfig string
 		if opts.Env != nil {
 			xdgConfig = opts.Env["XDG_CONFIG_HOME"]
-		} else if opts.Home == "" {
+		} else if opts.UserHome == "" {
 			xdgConfig = os.Getenv("XDG_CONFIG_HOME")
 		}
 		if xdgConfig == "" {
-			xdgConfig = filepath.Join(home, ".config")
+			xdgConfig = filepath.Join(userHome, ".config")
 		}
 		file := filepath.Join(xdgConfig, "systemd", "user", ServiceUnitName)
 
@@ -238,7 +235,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 
 		lines := []string{
 			"[Unit]",
-			"Description=Baba Studio host daemon for Agent Skill tasks",
+			"Description=Baba Studio host daemon for Agent Skill babas",
 			"After=network.target",
 			"",
 			"[Service]",
@@ -252,7 +249,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 			"StandardError=append:"+logFile,
 			"Restart=on-failure",
 			"RestartSec=1",
-			// Only the daemon stops with the service. What a task started, like a dev server, goes on.
+			// Only the daemon stops with the service. What a baba started, like a dev server, goes on.
 			"KillMode=process",
 			"",
 			"[Install]",
@@ -280,7 +277,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 		}
 
 	case "darwin":
-		file := filepath.Join(home, "Library", "LaunchAgents", ServiceLaunchdLabel+".plist")
+		file := filepath.Join(userHome, "Library", "LaunchAgents", ServiceLaunchdLabel+".plist")
 		uid := opts.UID
 		if uid <= 0 {
 			uid = os.Getuid()
@@ -451,7 +448,7 @@ func (m *OsHostServiceManager) Install() (ActionResult, error) {
 	if err := os.MkdirAll(filepath.Dir(spec.File), 0o755); err != nil {
 		return ActionResult{}, err
 	}
-	if absHome := resolveAbsPath(m.opts.SurfaceHome); absHome != "" {
+	if absHome := resolveAbsPath(m.opts.DataDir); absHome != "" {
 		if err := os.MkdirAll(filepath.Join(absHome, "runtime", "logs"), 0o755); err != nil {
 			return ActionResult{}, err
 		}

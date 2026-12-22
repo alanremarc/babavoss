@@ -1,4 +1,4 @@
-// Canonical protocol error codes and error shapes for Surface OS
+// Canonical protocol error codes and error shapes for Program OS
 
 export const ERROR_CODES = {
   E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
@@ -22,7 +22,7 @@ export const ERROR_CODES = {
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
 
-export interface SurfaceErrorShape {
+export interface HostErrorShape {
   readonly code: ErrorCode
   readonly message: string
   readonly details?: Readonly<Record<string, unknown>>

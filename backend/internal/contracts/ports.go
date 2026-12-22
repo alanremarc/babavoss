@@ -3,65 +3,65 @@ package contracts
 
 import "context"
 
-// HeadlessLaunchSpec contains everything a HeadlessRuntime adapter needs to boot a skill task.
+// HeadlessLaunchSpec contains everything a HeadlessRuntime adapter needs to boot a skill baba.
 type HeadlessLaunchSpec struct {
-	TaskID          string
+	BabaID          string
 	Skill           DiscoveredSkill
-	TaskURL         string
+	BabaURL         string
 	RPCURL          string
 	LaunchToken     string
 	EntryBundleCode string
 }
 
-// HeadlessInstance represents a running headless task VM.
+// HeadlessInstance represents a running headless baba VM.
 type HeadlessInstance interface {
 	ID() string
 	Backend() string
 	Stop(ctx context.Context) error
 }
 
-// HeadlessRuntime launches headless skill tasks (embedded QuickJS, or a stub in tests).
+// HeadlessRuntime launches headless skill babas (embedded QuickJS, or a stub in tests).
 type HeadlessRuntime interface {
 	Name() string
 	IsAvailable(ctx context.Context) bool
 	Launch(ctx context.Context, spec HeadlessLaunchSpec) (HeadlessInstance, error)
 }
 
-// HostSyscallContext identifies the calling task, skill, and workspace for capability execution.
+// HostSyscallContext identifies the calling baba, skill, and home for capability execution.
 type HostSyscallContext struct {
-	TaskID         string
+	BabaID         string
 	Skill          DiscoveredSkill
-	WorkspaceRoot  string
+	HomeRoot       string
 	Cause          CallCause
 	EmitWatchEvent func(event FsWatchEvent)
 }
 
-// HostCapabilities checks, runs, and records host.* calls on behalf of a task VM.
+// HostCapabilities checks, runs, and records host.* calls on behalf of a baba VM.
 type HostCapabilities interface {
 	Execute(ctx context.Context, method CapabilityName, params any, syscallCtx HostSyscallContext) (any, error)
-	CloseWatches(ctx context.Context, taskID string) error
+	CloseWatches(ctx context.Context, babaID string) error
 }
 
-// SaveStore persists per-task auto-checkpoints at saves/<taskId>.save.json.
+// SaveStore persists per-baba auto-checkpoints at saves/<babaId>.save.json.
 type SaveStore interface {
-	Load(ctx context.Context, taskID string) (*SaveEnvelope, error)
+	Load(ctx context.Context, babaID string) (*SaveEnvelope, error)
 	Save(ctx context.Context, envelope SaveEnvelope) error
 	List(ctx context.Context) ([]SaveEnvelope, error)
-	Remove(ctx context.Context, taskID string) error
+	Remove(ctx context.Context, babaID string) error
 }
 
-// AuditLog appends and reads per-task JSONL audit events.
+// AuditLog appends and reads per-baba JSONL audit events.
 type AuditLog interface {
 	Append(ctx context.Context, event AuditEvent) error
-	Read(ctx context.Context, taskID string) ([]AuditEvent, error)
+	Read(ctx context.Context, babaID string) ([]AuditEvent, error)
 }
 
-// JournalStore persists agent journals in the runtime home, one per project directory. An empty projectDir selects
+// JournalStore persists agent journals in the runtime dataDir, one per home directory. An empty homeDir selects
 // the user-level journal.
 type JournalStore interface {
-	Append(ctx context.Context, projectDir string, entry JournalEntry) error
-	Read(ctx context.Context, projectDir string) ([]JournalEntry, error)
-	File(projectDir string) string
+	Append(ctx context.Context, homeDir string, entry JournalEntry) error
+	Read(ctx context.Context, homeDir string) ([]JournalEntry, error)
+	File(homeDir string) string
 }
 
 // SettingsStore reads and writes Studio appearance and layout settings across layers.
@@ -69,27 +69,27 @@ type SettingsStore interface {
 	Load(ctx context.Context) (StudioSettings, error)
 	Save(ctx context.Context, settings StudioSettings) error
 	Patch(ctx context.Context, patch StudioSettingsPatch) (StudioSettings, error)
-	LoadLayer(ctx context.Context, layer ConfigLayer, projectDir string) (StudioSettingsPatch, error)
-	PatchLayer(ctx context.Context, layer ConfigLayer, patch StudioSettingsPatch, projectDir string) (StudioSettingsPatch, error)
-	ResetLayer(ctx context.Context, layer ConfigLayer, keys []StudioSettingKey, projectDir string) (StudioSettingsPatch, error)
-	LoadSkillLayer(ctx context.Context, skill string, layer ConfigLayer, projectDir string) (map[string]any, error)
-	PatchSkillLayer(ctx context.Context, skill string, layer ConfigLayer, values map[string]any, projectDir string) (map[string]any, error)
-	ResetSkillLayer(ctx context.Context, skill string, layer ConfigLayer, keys []string, projectDir string) (map[string]any, error)
-	LayerFiles(projectDir string) LayerFiles
+	LoadLayer(ctx context.Context, layer ConfigLayer, homeDir string) (StudioSettingsPatch, error)
+	PatchLayer(ctx context.Context, layer ConfigLayer, patch StudioSettingsPatch, homeDir string) (StudioSettingsPatch, error)
+	ResetLayer(ctx context.Context, layer ConfigLayer, keys []StudioSettingKey, homeDir string) (StudioSettingsPatch, error)
+	LoadSkillLayer(ctx context.Context, skill string, layer ConfigLayer, homeDir string) (map[string]any, error)
+	PatchSkillLayer(ctx context.Context, skill string, layer ConfigLayer, values map[string]any, homeDir string) (map[string]any, error)
+	ResetSkillLayer(ctx context.Context, skill string, layer ConfigLayer, keys []string, homeDir string) (map[string]any, error)
+	LayerFiles(homeDir string) LayerFiles
 }
 
-// SkillRegistry discovers skills in a project directory and global user skills directory.
+// SkillRegistry discovers skills in a home directory and global user skills directory.
 type SkillRegistry interface {
-	Discover(ctx context.Context, projectDir string) ([]DiscoveredSkill, error)
-	Find(ctx context.Context, projectDir string, skillName string) (*DiscoveredSkill, error)
+	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
+	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
 }
 
-// ProjectStore persists the registry of known project workspaces.
-type ProjectStore interface {
-	List(ctx context.Context) ([]ProjectRecord, error)
-	GetBySlug(ctx context.Context, slug string) (*ProjectRecord, error)
-	GetByPath(ctx context.Context, projectDir string) (*ProjectRecord, error)
-	Touch(ctx context.Context, projectDir string, name string) (ProjectRecord, error)
+// HomeStore persists the registry of known home homes.
+type HomeStore interface {
+	List(ctx context.Context) ([]HomeRecord, error)
+	GetBySlug(ctx context.Context, slug string) (*HomeRecord, error)
+	GetByPath(ctx context.Context, homeDir string) (*HomeRecord, error)
+	Touch(ctx context.Context, homeDir string, name string) (HomeRecord, error)
 	Remove(ctx context.Context, slug string) (bool, error)
 }
 

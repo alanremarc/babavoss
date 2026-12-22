@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 const maxDocBytes = 256 * 1024
@@ -14,9 +16,9 @@ const maxDocBytes = 256 * 1024
 type PromptwareScope string
 
 const (
-	ScopeAll     PromptwareScope = "all"
-	ScopeProject PromptwareScope = "project"
-	ScopeHome    PromptwareScope = "home"
+	ScopeAll  PromptwareScope = "all"
+	ScopeHome PromptwareScope = "home"
+	ScopeUser PromptwareScope = "user"
 )
 
 func isInside(root, target string) bool {
@@ -110,39 +112,39 @@ func firstHeading(text string) string {
 }
 
 type scanRoot struct {
-	dir  string
-	home bool
+	dir      string
+	userHome bool
 }
 
-// ScanPromptwareSkills scans project and/or home skill roots in precedence order,
+// ScanPromptwareSkills scans home and/or userHome skill roots in precedence order,
 // returning a map keyed by normalized skill slug.
-func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope) map[string]AnalyzedSkill {
+func ScanPromptwareSkills(homeDir, extraUserHomeDir string, scope PromptwareScope) map[string]AnalyzedSkill {
 	if scope == "" {
 		scope = ScopeAll
 	}
-	absProject, err := filepath.Abs(projectDir)
+	absHome, err := filepath.Abs(homeDir)
 	if err != nil {
-		absProject = filepath.Clean(projectDir)
+		absHome = filepath.Clean(homeDir)
 	}
 
 	roots := []scanRoot{}
-	if scope == ScopeAll || scope == ScopeProject {
+	if scope == ScopeAll || scope == ScopeHome {
 		roots = append(roots,
-			scanRoot{dir: filepath.Join(absProject, ".agents", "skills"), home: false},
-			scanRoot{dir: filepath.Join(absProject, ".claude", "skills"), home: false},
-			scanRoot{dir: filepath.Join(absProject, "skills"), home: false},
+			scanRoot{dir: filepath.Join(absHome, ".agents", "skills"), userHome: false},
+			scanRoot{dir: filepath.Join(absHome, ".claude", "skills"), userHome: false},
+			scanRoot{dir: filepath.Join(absHome, "skills"), userHome: false},
 		)
 	}
 
-	homeDir, _ := os.UserHomeDir()
-	if scope == ScopeAll || scope == ScopeHome {
-		if extraHomeDir != "" {
-			roots = append(roots, scanRoot{dir: extraHomeDir, home: true})
+	userHomeDir, _ := os.UserHomeDir()
+	if scope == ScopeAll || scope == ScopeUser {
+		if extraUserHomeDir != "" {
+			roots = append(roots, scanRoot{dir: extraUserHomeDir, userHome: true})
 		}
-		if homeDir != "" {
+		if userHomeDir != "" {
 			roots = append(roots,
-				scanRoot{dir: filepath.Join(homeDir, ".agents", "skills"), home: true},
-				scanRoot{dir: filepath.Join(homeDir, ".claude", "skills"), home: true},
+				scanRoot{dir: filepath.Join(userHomeDir, ".agents", "skills"), userHome: true},
+				scanRoot{dir: filepath.Join(userHomeDir, ".claude", "skills"), userHome: true},
 			)
 		}
 	}
@@ -208,18 +210,17 @@ func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope
 			if title == "" {
 				title = DisplayTitle(slug)
 			}
-			_, babaErr := os.Stat(filepath.Join(candidateDir, "surface.json"))
-			hasBaba := babaErr == nil
+			hasBaba := contracts.BlueprintManifestFile(candidateDir) != ""
 
 			var relPath string
-			if root.home {
-				if homeDir != "" {
-					relPath = strings.Replace(candidateDir, homeDir, "~", 1)
+			if root.userHome {
+				if userHomeDir != "" {
+					relPath = strings.Replace(candidateDir, userHomeDir, "~", 1)
 				} else {
 					relPath = candidateDir
 				}
 			} else {
-				rel, relErr := filepath.Rel(absProject, candidateDir)
+				rel, relErr := filepath.Rel(absHome, candidateDir)
 				if relErr != nil || rel == "" {
 					relPath = "."
 				} else {
@@ -228,12 +229,12 @@ func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope
 			}
 
 			analyzed := AnalyzePromptSkill(AnalyzeSkillInput{
-				Slug:    slug,
-				Title:   title,
-				Path:    relPath,
-				Home:    root.home,
-				HasBaba: hasBaba,
-				Files:   docs,
+				Slug:     slug,
+				Title:    title,
+				Path:     relPath,
+				UserHome: root.userHome,
+				HasBaba:  hasBaba,
+				Files:    docs,
 			})
 			found[slug] = analyzed
 		}
@@ -242,57 +243,57 @@ func ScanPromptwareSkills(projectDir, extraHomeDir string, scope PromptwareScope
 	return found
 }
 
-// ListPromptwareWorkspace builds the Level 1 workspace payload for GET /__api/promptware.
-func ListPromptwareWorkspace(projectDir, extraHomeDir string, scope PromptwareScope) SkillsView {
+// ListPromptwareHome builds the Level 1 home payload for GET /__api/promptware.
+func ListPromptwareHome(homeDir, extraUserHomeDir string, scope PromptwareScope) SkillsView {
 	if scope == "" {
 		scope = ScopeAll
 	}
-	scanned := ScanPromptwareSkills(projectDir, extraHomeDir, scope)
+	scanned := ScanPromptwareSkills(homeDir, extraUserHomeDir, scope)
 	skills := make([]SkillSummary, 0, len(scanned))
 	for _, a := range scanned {
 		skills = append(skills, a.Summary)
 	}
 	sort.Slice(skills, func(i, j int) bool {
-		if skills[i].Home != skills[j].Home {
-			return !skills[i].Home
+		if skills[i].UserHome != skills[j].UserHome {
+			return !skills[i].UserHome
 		}
 		return compareNames(skills[i].Slug, skills[j].Slug) < 0
 	})
 
 	title := "Skills"
-	project := "workspace"
-	if scope == ScopeHome {
+	home := "home"
+	if scope == ScopeUser {
 		title = "User skills"
-		project = "~"
+		home = "~"
 	} else {
-		absProject, err := filepath.Abs(projectDir)
+		absHome, err := filepath.Abs(homeDir)
 		if err != nil {
-			absProject = filepath.Clean(projectDir)
+			absHome = filepath.Clean(homeDir)
 		}
-		base := filepath.Base(absProject)
+		base := filepath.Base(absHome)
 		if base != "" && base != "." && base != string(filepath.Separator) {
-			project = base
+			home = base
 		}
 	}
 
 	return SkillsView{
-		Title:   title,
-		How:     "Zoom into any skill to inspect its Salience GFM framings, cues, leaps, taste axes, and source.",
-		Project: project,
-		Skills:  skills,
+		Title:  title,
+		How:    "Zoom into any skill to inspect its Salience GFM framings, cues, leaps, taste axes, and source.",
+		Home:   home,
+		Skills: skills,
 	}
 }
 
 // GetPromptwareSkillDetail returns the Level 2+ detail payload for GET /__api/promptware/:slug,
 // or nil if the skill does not exist in scope.
-func GetPromptwareSkillDetail(projectDir, slug, extraHomeDir string, scope PromptwareScope) *SkillDetailView {
+func GetPromptwareSkillDetail(homeDir, slug, extraUserHomeDir string, scope PromptwareScope) *SkillDetailView {
 	if scope == "" {
 		scope = ScopeAll
 	}
-	scanned := ScanPromptwareSkills(projectDir, extraHomeDir, scope)
+	scanned := ScanPromptwareSkills(homeDir, extraUserHomeDir, scope)
 	analyzed, ok := scanned[slug]
-	if !ok && slug == "babavoss" && scope == ScopeProject {
-		homeScanned := ScanPromptwareSkills(projectDir, extraHomeDir, ScopeHome)
+	if !ok && slug == "babavoss" && scope == ScopeHome {
+		homeScanned := ScanPromptwareSkills(homeDir, extraUserHomeDir, ScopeUser)
 		analyzed, ok = homeScanned[slug]
 	}
 	if !ok {

@@ -21,14 +21,14 @@ const (
 	E_INTERNAL          ErrorCode = "E_INTERNAL"
 )
 
-// SurfaceErrorShape is the serialized error payload returned across RPC and HTTP APIs.
-type SurfaceErrorShape struct {
+// HostErrorShape is the serialized error payload returned across RPC and HTTP APIs.
+type HostErrorShape struct {
 	Code    ErrorCode      `json:"code"`
 	Message string         `json:"message"`
 	Details map[string]any `json:"details,omitempty"`
 }
 
 // Error implements the standard Go error interface.
-func (e SurfaceErrorShape) Error() string {
+func (e HostErrorShape) Error() string {
 	return string(e.Code) + ": " + e.Message
 }

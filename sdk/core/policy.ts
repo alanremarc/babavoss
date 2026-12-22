@@ -35,14 +35,14 @@ export function normalizePosixPath(input: string): string {
   return isAbsolute ? `/${joined}` : joined
 }
 
-function resolvePattern(pattern: string, workspaceRoot: string): string {
-  const cleanRoot = normalizePosixPath(workspaceRoot).replace(/\/+$/, "")
+function resolvePattern(pattern: string, homeRoot: string): string {
+  const cleanRoot = normalizePosixPath(homeRoot).replace(/\/+$/, "")
 
-  if (pattern === "$WORKSPACE") {
+  if (pattern === "$BABA_HOME") {
     return cleanRoot
   }
-  if (pattern.startsWith("$WORKSPACE/")) {
-    return normalizePosixPath(`${cleanRoot}/${pattern.slice("$WORKSPACE/".length)}`)
+  if (pattern.startsWith("$BABA_HOME/")) {
+    return normalizePosixPath(`${cleanRoot}/${pattern.slice("$BABA_HOME/".length)}`)
   }
   if (pattern.startsWith("/")) {
     return normalizePosixPath(pattern)
@@ -88,9 +88,9 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(out)
 }
 
-export function matchesPathPattern(candidatePath: string, pattern: string, workspaceRoot: string): boolean {
+export function matchesPathPattern(candidatePath: string, pattern: string, homeRoot: string): boolean {
   const normalizedCandidate = normalizePosixPath(candidatePath).replace(/\/+$/, "") || "/"
-  const resolvedPattern = resolvePattern(pattern, workspaceRoot).replace(/\/+$/, "") || "/"
+  const resolvedPattern = resolvePattern(pattern, homeRoot).replace(/\/+$/, "") || "/"
 
   if (!resolvedPattern.includes("*") && !resolvedPattern.includes("?")) {
     return normalizedCandidate === resolvedPattern || normalizedCandidate.startsWith(`${resolvedPattern}/`)
@@ -107,8 +107,8 @@ export function matchesPathPattern(candidatePath: string, pattern: string, works
   return globToRegExp(resolvedPattern).test(normalizedCandidate)
 }
 
-function matchesAnyPath(candidatePath: string, patterns: readonly string[], workspaceRoot: string): boolean {
-  return patterns.some((pattern) => matchesPathPattern(candidatePath, pattern, workspaceRoot))
+function matchesAnyPath(candidatePath: string, patterns: readonly string[], homeRoot: string): boolean {
+  return patterns.some((pattern) => matchesPathPattern(candidatePath, pattern, homeRoot))
 }
 
 function checkFsScope(
@@ -119,7 +119,7 @@ function checkFsScope(
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `skill "${req.skill}" did not declare ${req.capability} in surface.json`,
+      reason: `skill "${req.skill}" did not declare ${req.capability} in blueprint.json`,
     }
   }
 
@@ -135,20 +135,20 @@ function checkFsScope(
   }
 
   const resolvedRaw = rawTarget
-    ? (rawTarget.startsWith("/") ? normalizePosixPath(rawTarget) : normalizePosixPath(`${req.workspaceRoot}/${rawTarget}`))
+    ? (rawTarget.startsWith("/") ? normalizePosixPath(rawTarget) : normalizePosixPath(`${req.homeRoot}/${rawTarget}`))
     : canonicalTarget
   const resolvedCanonical = canonicalTarget.startsWith("/")
     ? normalizePosixPath(canonicalTarget)
-    : normalizePosixPath(`${req.workspaceRoot}/${canonicalTarget}`)
+    : normalizePosixPath(`${req.homeRoot}/${canonicalTarget}`)
 
-  if (!matchesAnyPath(resolvedRaw, declaredScope.paths, req.workspaceRoot)) {
+  if (!matchesAnyPath(resolvedRaw, declaredScope.paths, req.homeRoot)) {
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
       reason: `path "${resolvedRaw}" is outside declared ${req.capability} scope`,
     }
   }
-  if (!matchesAnyPath(resolvedCanonical, declaredScope.paths, req.workspaceRoot)) {
+  if (!matchesAnyPath(resolvedCanonical, declaredScope.paths, req.homeRoot)) {
     return {
       allowed: false,
       code: ERROR_CODES.E_CAPABILITY_DENIED,
@@ -179,7 +179,7 @@ function checkNet(rawUrl = ""): CapabilityDecision {
     : invalid(`invalid URL "${rawUrl}": host.net takes an absolute http or https URL`)
 }
 
-// Checks that a host call is well formed and that a file path stays inside its surface.json scope.
+// Checks that a host call is well formed and that a file path stays inside its blueprint.json scope.
 export function evaluateCapability(req: CapabilityEvalRequest): CapabilityDecision {
   if (req.capability === "host.exec") {
     return checkExec(req.command)

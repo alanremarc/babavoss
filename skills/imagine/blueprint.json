@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "imagine",
+  "version": "0.1.0",
+  "description": "Spatial diagrammer for architecture and causal explanations: relative topology placement, zero-collision checks, figure-ground salience, and nested linked boards",
+  "entry": "./blueprint.ts",
+  "ui": "./ui/index.tsx",
+  "dist": "./dist",
+  "capabilities": {
+    "host.fs.read": {
+      "paths": ["$BABA_HOME/canvases/**", "$BABA_HOME/.local/canvases/**"]
+    },
+    "host.fs.write": {
+      "paths": ["$BABA_HOME/canvases/**", "$BABA_HOME/.local/canvases/**"]
+    }
+  }
+}

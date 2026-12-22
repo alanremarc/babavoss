@@ -1,4 +1,4 @@
-// Unit tests for FileJournalStore: project vs user files, append order, the entry cap, and corrupt-file safety.
+// Unit tests for FileJournalStore: home vs user files, append order, the entry cap, and corrupt-file safety.
 package stores
 
 import (
@@ -15,43 +15,43 @@ import (
 
 func TestFileJournalStore(t *testing.T) {
 	ctx := context.Background()
-	paths := ResolveSurfaceHome(t.TempDir())
-	project := t.TempDir()
+	paths := ResolveDataDir(t.TempDir())
+	home := t.TempDir()
 	store := NewFileJournalStore(paths)
 
-	wantProjectFile := store.File(project)
-	if filepath.Dir(wantProjectFile) != filepath.Join(paths.Root, "state", "journals") {
-		t.Fatalf("project journal must live in the runtime home, got %q", wantProjectFile)
+	wantHomeFile := store.File(home)
+	if filepath.Dir(wantHomeFile) != filepath.Join(paths.Root, "state", "journals") {
+		t.Fatalf("home journal must live in the runtime dataDir, got %q", wantHomeFile)
 	}
-	if sibling := store.File(filepath.Join(t.TempDir(), filepath.Base(project))); sibling == wantProjectFile {
-		t.Fatal("two projects with the same folder name must not share a journal")
+	if sibling := store.File(filepath.Join(t.TempDir(), filepath.Base(home))); sibling == wantHomeFile {
+		t.Fatal("two homes with the same folder name must not share a journal")
 	}
 	if got := store.File(""); got != filepath.Join(paths.Root, "state", "journal.json") {
 		t.Fatalf("user journal = %q", got)
 	}
 
-	if entries, err := store.Read(ctx, project); err != nil || len(entries) != 0 {
+	if entries, err := store.Read(ctx, home); err != nil || len(entries) != 0 {
 		t.Fatalf("missing journal = (%v, %v), want empty", entries, err)
 	}
 
 	first := contracts.JournalEntry{
 		TS: "2026-12-19T12:00:00.000Z", Skill: "review", Text: "refused thrice", Actor: contracts.AuditActorAgent,
-		TaskID: "review-1", Gen: 4, BundleSha256: "abc", Stale: true,
+		BabaID: "review-1", Gen: 4, BundleSha256: "abc", Stale: true,
 		After: &contracts.JournalAnchor{TS: "2026-12-19T11:59:00.000Z", Kind: contracts.AuditKindAct, Target: "sign", Outcome: "422"},
 	}
-	if err := store.Append(ctx, project, first); err != nil {
+	if err := store.Append(ctx, home, first); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Append(ctx, project, contracts.JournalEntry{TS: "2026-12-19T12:01:00.000Z", Skill: "explorer", Text: "second"}); err != nil {
+	if err := store.Append(ctx, home, contracts.JournalEntry{TS: "2026-12-19T12:01:00.000Z", Skill: "explorer", Text: "second"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Append(ctx, "", contracts.JournalEntry{TS: "2026-12-19T12:02:00.000Z", Skill: "notes", Text: "user level"}); err != nil {
 		t.Fatal(err)
 	}
 
-	entries, err := store.Read(ctx, project)
+	entries, err := store.Read(ctx, home)
 	if err != nil || len(entries) != 2 {
-		t.Fatalf("project entries = (%v, %v)", entries, err)
+		t.Fatalf("home entries = (%v, %v)", entries, err)
 	}
 	if entries[0].Text != "refused thrice" || entries[1].Text != "second" {
 		t.Fatalf("entries out of order: %+v", entries)
@@ -67,7 +67,7 @@ func TestFileJournalStore(t *testing.T) {
 		t.Fatalf("user entries = (%v, %v)", userEntries, err)
 	}
 
-	raw, err := os.ReadFile(wantProjectFile)
+	raw, err := os.ReadFile(wantHomeFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,15 +82,15 @@ func TestFileJournalStore(t *testing.T) {
 
 func TestFileJournalStoreCapAndCorruptFile(t *testing.T) {
 	ctx := context.Background()
-	store := NewFileJournalStore(ResolveSurfaceHome(t.TempDir()))
-	project := t.TempDir()
+	store := NewFileJournalStore(ResolveDataDir(t.TempDir()))
+	home := t.TempDir()
 
 	for i := 0; i < contracts.MaxJournalEntries+3; i++ {
-		if err := store.Append(ctx, project, contracts.JournalEntry{Skill: "s", Text: fmt.Sprintf("n%d", i)}); err != nil {
+		if err := store.Append(ctx, home, contracts.JournalEntry{Skill: "s", Text: fmt.Sprintf("n%d", i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	entries, err := store.Read(ctx, project)
+	entries, err := store.Read(ctx, home)
 	if err != nil || len(entries) != contracts.MaxJournalEntries {
 		t.Fatalf("capped entries = (%d, %v)", len(entries), err)
 	}

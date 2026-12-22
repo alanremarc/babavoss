@@ -1,4 +1,4 @@
-// Integration tests for held host calls and cause links, against a real headless task.
+// Integration tests for held host calls and cause links, against a real headless baba.
 package daemon
 
 import (
@@ -19,7 +19,7 @@ import (
 )
 
 const mailSource = `let log = [];
-const sh = (script, meta) => window.__surfaceHost.exec({ command: "sh", args: ["-c", script], ...meta });
+const sh = (script, meta) => window.__babaHost.exec({ command: "sh", args: ["-c", script], ...meta });
 const post = { label: "Post comment", kind: "send" };
 const tick = (ms) => new Promise((r) => setTimeout(r, ms));
 const acts = {
@@ -27,11 +27,11 @@ const acts = {
   slow_send: async () => { await tick(5); return sh("echo sent >> sent.txt", post); },
   chain: async () => { await sh("true", { label: "First", kind: "read" }); return sh("true", { label: "Second", kind: "read" }); },
   background: () => { setTimeout(() => { void sh("true", { label: "Timer", kind: "read" }); }, 1); return tick(40).then(() => sh("true", { label: "After sleep", kind: "read" })); },
-  old: () => window.__surfaceHost.exec({ command: "sh", args: ["-c", "true"] }),
+  old: () => window.__babaHost.exec({ command: "sh", args: ["-c", "true"] }),
   note: () => { log.push("note"); },
 };
-window.__surface = {
-  view: (route) => ({ route, title: "Mail", facts: { log }, handles: Object.keys(acts).map((name) => ({ name, description: name })) }),
+window.__baba = {
+  view: (route) => ({ route, title: "Mail", facts: { log }, actions: Object.keys(acts).map((name) => ({ name, description: name })) }),
   act: async (h) => {
     try { await acts[h](); } catch (err) { log.push(err.shape.code); return { ok: false, status: 422, reason: err.shape.code + ": " + err.message }; }
     log.push(h);
@@ -42,38 +42,38 @@ window.__surface = {
 };`
 
 type mailBench struct {
-	t       *testing.T
-	d       *Daemon
-	project string
-	taskID  string
-	auth    map[string]string
-	port    int
+	t      *testing.T
+	d      *Daemon
+	home   string
+	babaID string
+	auth   map[string]string
+	port   int
 }
 
-func newMailBench(t *testing.T, home string) *mailBench {
+func newMailBench(t *testing.T, dataDir string) *mailBench {
 	t.Helper()
-	project := t.TempDir()
-	makePackedSkill(t, project, "mail", map[string]any{
+	home := t.TempDir()
+	makePackedSkill(t, home, "mail", map[string]any{
 		"schemaVersion": 1, "name": "mail", "version": "0.1.0", "description": "Mail",
-		"entry": "./surface.ts", "dist": "./dist",
+		"entry": "./blueprint.ts", "dist": "./dist",
 		"capabilities": map[string]any{"host.exec": map[string]any{"commands": []string{"sh"}}},
 	}, mailSource)
-	d, info := startTestDaemon(t, Options{Home: home, DefaultProjectDir: project, WatchSkills: boolPtr(false)})
-	opened, err := d.OpenTask(context.Background(), contracts.ApiOpenTaskRequest{Skill: "mail", Headless: true, ProjectDir: project})
+	d, info := startTestDaemon(t, Options{DataDir: dataDir, DefaultHomeDir: home, WatchSkills: boolPtr(false)})
+	opened, err := d.OpenBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "mail", Headless: true, HomeDir: home})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &mailBench{
-		t: t, d: d, project: project, taskID: opened.TaskID, port: info.Port,
+		t: t, d: d, home: home, babaID: opened.BabaID, port: info.Port,
 		auth: map[string]string{"Authorization": "Bearer " + info.Token},
 	}
 }
 
-func (b *mailBench) act(handle string, gen int) contracts.ApiActResponse {
+func (b *mailBench) act(action string, gen int) contracts.ApiActResponse {
 	b.t.Helper()
-	res, err := b.d.PerformAct(context.Background(), contracts.ApiActRequest{TaskID: b.taskID, Handle: handle, Gen: gen})
+	res, err := b.d.PerformAct(context.Background(), contracts.ApiActRequest{BabaID: b.babaID, Action: action, Gen: gen})
 	if err != nil {
-		b.t.Fatalf("act %s: %v", handle, err)
+		b.t.Fatalf("act %s: %v", action, err)
 	}
 	return res
 }
@@ -89,12 +89,12 @@ func (b *mailBench) answer(id string, approve bool) int {
 }
 
 func (b *mailBench) sent() string {
-	raw, _ := os.ReadFile(filepath.Join(b.project, "sent.txt"))
+	raw, _ := os.ReadFile(filepath.Join(b.home, "sent.txt"))
 	return string(raw)
 }
 
 func (b *mailBench) calls() []contracts.AuditEvent {
-	events, err := b.d.audit.Read(context.Background(), b.taskID)
+	events, err := b.d.audit.Read(context.Background(), b.babaID)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -123,8 +123,8 @@ func (b *mailBench) notice() string {
 	b.t.Helper()
 	var text string
 	pollUntil(b.t, 5*time.Second, 5*time.Millisecond, "the answered notice", func() bool {
-		for _, n := range b.d.tasks.DrainNotices() {
-			if n.Kind == contracts.TaskNoticeAnswered {
+		for _, n := range b.d.babas.DrainNotices() {
+			if n.Kind == contracts.BabaNoticeAnswered {
 				text = n.Text
 			}
 		}
@@ -139,8 +139,8 @@ func TestHeldCallApprove(t *testing.T) {
 
 	res := b.act("send", 0)
 	if res.OK || res.Status != 202 || res.Waiting == nil || res.Waiting.Label != "Post comment" ||
-		res.Waiting.Cause.Actor != contracts.AuditActorAgent || res.Waiting.Cause.Handle != "send" ||
-		res.Waiting.StudioURL != fmt.Sprintf("http://localhost:%d/%s/audit", b.port, filepath.Base(b.project)) {
+		res.Waiting.Cause.Actor != contracts.AuditActorAgent || res.Waiting.Cause.Action != "send" ||
+		res.Waiting.StudioURL != fmt.Sprintf("http://localhost:%d/%s/audit", b.port, filepath.Base(b.home)) {
 		t.Fatalf("expected a plain waiting answer, got %+v", res)
 	}
 	held := b.held()
@@ -148,15 +148,15 @@ func TestHeldCallApprove(t *testing.T) {
 		t.Fatalf("unexpected held calls: %+v", held)
 	}
 	ctx := context.Background()
-	if own := b.d.heldCallsIn(ctx, absCleanPath(b.project)); len(own.Calls) != 1 || own.Elsewhere != 0 {
-		t.Fatalf("the task's own workspace does not show its call: %+v", own)
+	if own := b.d.heldCallsIn(ctx, absCleanPath(b.home)); len(own.Calls) != 1 || own.Elsewhere != 0 {
+		t.Fatalf("the baba's own home does not show its call: %+v", own)
 	}
 	if other := b.d.heldCallsIn(ctx, t.TempDir()); len(other.Calls) != 0 || other.Elsewhere != 1 {
-		t.Fatalf("another workspace should only count the call: %+v", other)
+		t.Fatalf("another home should only count the call: %+v", other)
 	}
 
-	// The task stays usable, and says what still waits.
-	view, err := b.d.PerformView(context.Background(), contracts.ApiViewRequest{TaskID: b.taskID})
+	// The baba stays usable, and says what still waits.
+	view, err := b.d.PerformView(context.Background(), contracts.ApiViewRequest{BabaID: b.babaID})
 	if err != nil || len(view.Waiting) != 1 {
 		t.Fatalf("view while a call waits: %+v, %v", view, err)
 	}
@@ -184,7 +184,7 @@ func TestHeldCallApprove(t *testing.T) {
 	}
 
 	event := b.call("Post comment")
-	if event.Outcome != contracts.CallOK || event.Actor != contracts.AuditActorAgent || event.Handle != "send" ||
+	if event.Outcome != contracts.CallOK || event.Actor != contracts.AuditActorAgent || event.Action != "send" ||
 		event.WaitMs < 600 || event.LatencyMs >= event.WaitMs {
 		t.Fatalf("unexpected event: %+v", event)
 	}
@@ -203,7 +203,7 @@ func TestHeldCallDeclineAndOff(t *testing.T) {
 
 	off := contracts.CallControls{Labels: map[string]contracts.CallRule{"Post comment": {Agent: contracts.CallControlOff}}}
 	if _, err := b.d.UpdateSettings(context.Background(), SettingsUpdateRequest{
-		Layer: contracts.LayerLocal, ProjectDir: b.project, StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
+		Layer: contracts.LayerLocal, HomeDir: b.home, StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -215,10 +215,10 @@ func TestHeldCallDeclineAndOff(t *testing.T) {
 	}
 }
 
-func TestHeldCallDroppedWhenTaskCloses(t *testing.T) {
+func TestHeldCallDroppedWhenBabaCloses(t *testing.T) {
 	b := newMailBench(t, "")
 	res := b.act("send", 0)
-	if _, err := b.d.CloseTask(context.Background(), contracts.ApiCloseTaskRequest{TaskID: b.taskID}); err != nil {
+	if _, err := b.d.CloseBaba(context.Background(), contracts.ApiCloseBabaRequest{BabaID: b.babaID}); err != nil {
 		t.Fatal(err)
 	}
 	pollUntil(t, 5*time.Second, 5*time.Millisecond, "the held call to go", func() bool { return len(b.held()) == 0 })
@@ -235,19 +235,19 @@ func TestHeldCallDroppedWhenTaskCloses(t *testing.T) {
 }
 
 func TestHeldCallDroppedOnRestart(t *testing.T) {
-	home := t.TempDir()
-	b := newMailBench(t, home)
+	dataDir := t.TempDir()
+	b := newMailBench(t, dataDir)
 	id := b.act("send", 0).Waiting.ID
 	if err := b.d.Stop(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 
-	next, info := startTestDaemon(t, Options{Home: home, DefaultProjectDir: b.project, WatchSkills: boolPtr(false)})
+	next, info := startTestDaemon(t, Options{DataDir: dataDir, DefaultHomeDir: b.home, WatchSkills: boolPtr(false)})
 	b.d, b.auth = next, map[string]string{"Authorization": "Bearer " + info.Token}
 	if len(b.held()) != 0 || b.answer(id, true) != http.StatusNotFound {
 		t.Fatalf("a held call survived the restart")
 	}
-	if _, err := next.PerformView(context.Background(), contracts.ApiViewRequest{TaskID: b.taskID}); err != nil {
+	if _, err := next.PerformView(context.Background(), contracts.ApiViewRequest{BabaID: b.babaID}); err != nil {
 		t.Fatal(err)
 	}
 	if b.sent() != "" {
@@ -263,13 +263,13 @@ func TestCauseLinks(t *testing.T) {
 	pollUntil(t, 5*time.Second, 5*time.Millisecond, "all five calls", func() bool { return len(b.calls()) == 5 })
 
 	for _, label := range []string{"First", "Second", ""} {
-		if ev := b.call(label); ev.Actor != contracts.AuditActorAgent || ev.Handle == "" {
+		if ev := b.call(label); ev.Actor != contracts.AuditActorAgent || ev.Action == "" {
 			t.Errorf("%q must link to its act: %+v", label, ev)
 		}
 	}
 	// A timer fires while the agent's act is still running, and a sleep loses the link. Neither may be guessed.
 	for _, label := range []string{"Timer", "After sleep"} {
-		if ev := b.call(label); ev.Actor != contracts.AuditActorSystem || ev.Handle != "" {
+		if ev := b.call(label); ev.Actor != contracts.AuditActorSystem || ev.Action != "" {
 			t.Errorf("%q must stay unknown: %+v", label, ev)
 		}
 	}
@@ -287,17 +287,17 @@ func TestOpeningATabWaitsForHeldCall(t *testing.T) {
 	b := newMailBench(t, "")
 	res := b.act("send", 0)
 
-	page := doReq(t, http.MethodGet, b.d.BaseURL()+"/", fmt.Sprintf("mail.%s.localhost:%d", b.taskID, b.port), nil, nil)
+	page := doReq(t, http.MethodGet, b.d.BaseURL()+"/", fmt.Sprintf("mail.%s.localhost:%d", b.babaID, b.port), nil, nil)
 	_ = page.Body.Close()
 	csp := page.Header.Get("Content-Security-Policy")
-	if !strings.Contains(csp, fmt.Sprintf("connect-src 'self' ws://mail.%s.localhost:%d", b.taskID, b.port)) || !strings.Contains(csp, "frame-ancestors") {
+	if !strings.Contains(csp, fmt.Sprintf("connect-src 'self' ws://mail.%s.localhost:%d", b.babaID, b.port)) || !strings.Contains(csp, "frame-ancestors") {
 		t.Fatalf("unexpected CSP: %q", csp)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://127.0.0.1:%d/__surface/rpc?token=%s&skill=mail&taskId=%s",
-		b.port, url.QueryEscape(page.Header.Get("X-Surface-Launch-Token")), b.taskID), nil)
+	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=mail&babaId=%s",
+		b.port, url.QueryEscape(page.Header.Get("X-Baba-Launch-Token")), b.babaID), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

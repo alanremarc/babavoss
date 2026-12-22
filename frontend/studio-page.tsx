@@ -1,4 +1,4 @@
-// Shell page of one workspace: a top bar with breadcrumbs, the page's own tools, Settings, and Exit, then the page
+// Shell page of one home: a top bar with breadcrumbs, the page's own tools, Settings, and Exit, then the page
 
 import { createContext, useContext, useState, type MouseEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
@@ -8,10 +8,10 @@ import { useStudio } from "./context.tsx"
 import { BranchName } from "./icons.tsx"
 import { RING } from "./skills/parts.tsx"
 import { parseZoom } from "./skills/salience/index.ts"
-import { placeParts } from "./workspaces.ts"
+import { placeParts } from "./homes.ts"
 
 export type PageScope =
-  | { readonly kind: "workspace"; readonly view: "skills" | "audit" }
+  | { readonly kind: "home"; readonly view: "skills" | "audit" }
   | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" }
 
 const PageBarContext = createContext<{ readonly nav: HTMLElement | null; readonly tools: HTMLElement | null }>({
@@ -106,7 +106,7 @@ function IconButton({
   )
 }
 
-/** Leads back to the workspace picker. A modified click opens the picker in another browser tab, and this one stays. */
+/** Leads back to the home picker. A modified click opens the picker in another browser tab, and this one stays. */
 function ExitButton({
   exiting,
   callsElsewhere,
@@ -117,14 +117,14 @@ function ExitButton({
   readonly onExit: () => void
 }) {
   const waiting =
-    callsElsewhere > 0 ? `${callsElsewhere} ${callsElsewhere === 1 ? "call waits" : "calls wait"} in another workspace` : ""
+    callsElsewhere > 0 ? `${callsElsewhere} ${callsElsewhere === 1 ? "call waits" : "calls wait"} in another home` : ""
 
   return (
     <a
       href="/"
       data-slot="exit"
       aria-disabled={exiting || undefined}
-      title={waiting ? `Exit to workspaces · ${waiting}` : "Exit to workspaces"}
+      title={waiting ? `Exit to homes · ${waiting}` : "Exit to homes"}
       onClick={(e: MouseEvent<HTMLAnchorElement>) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
           return
@@ -161,16 +161,16 @@ export function StudioPage({
 }: {
   readonly scope: PageScope
   readonly exiting: boolean
-  /** Host calls waiting for the person in other workspaces. */
+  /** Host calls waiting for the person in other homes. */
   readonly callsElsewhere: number
   readonly onExit: () => void
   readonly children: ReactNode
 }) {
-  const { workspace, skillEntries, route, navigate } = useStudio()
+  const { home, skillEntries, route, navigate } = useStudio()
   const [nav, setNav] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
-  const place = placeParts(workspace)
-  const atHome = scope.kind === "workspace" && scope.view === "skills"
+  const place = placeParts(home)
+  const atHome = scope.kind === "home" && scope.view === "skills"
   const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined
   const skill = skillEntries.find((e) => e.skill === skillSlug)
   const skillBase = skillSlug ? `/skills/${encodeURIComponent(skillSlug)}` : ""

@@ -64,24 +64,24 @@ func DefaultStudioSettings() StudioSettings {
 
 // RenderOptions configures the bootstrap JSON injected into the Studio HTML shell.
 type RenderOptions struct {
-	Port       int
-	Token      string
-	BootID     string
-	ProjectDir string
-	Version    string
-	Settings   *StudioSettings
-	Initial    any
+	Port     int
+	Token    string
+	BootID   string
+	HomeDir  string
+	Version  string
+	Settings *StudioSettings
+	Initial  any
 }
 
 type studioBootstrap struct {
-	Port        int            `json:"port"`
-	Token       string         `json:"token"`
-	BootID      string         `json:"bootId"`
-	ProjectDir  string         `json:"projectDir"`
-	ProjectName string         `json:"projectName"`
-	Version     string         `json:"version"`
-	Settings    StudioSettings `json:"settings"`
-	Initial     any            `json:"initial,omitempty"`
+	Port     int            `json:"port"`
+	Token    string         `json:"token"`
+	BootID   string         `json:"bootId"`
+	HomeDir  string         `json:"homeDir"`
+	HomeName string         `json:"homeName"`
+	Version  string         `json:"version"`
+	Settings StudioSettings `json:"settings"`
+	Initial  any            `json:"initial,omitempty"`
 }
 
 // ServeAsset reads an embedded asset under assets/ by filename, rejecting path traversal.
@@ -114,14 +114,14 @@ func ServeAsset(rel string) ([]byte, string, string, bool) {
 	return data, contentType, cacheControl, true
 }
 
-func projectBaseName(dir string) string {
+func homeBaseName(dir string) string {
 	trimmed := strings.TrimRight(dir, "/\\")
 	if trimmed == "" {
-		return "workspace"
+		return "home"
 	}
 	base := filepath.Base(trimmed)
 	if base == "" || base == "/" || base == "\\" {
-		return "workspace"
+		return "home"
 	}
 	return base
 }
@@ -191,14 +191,14 @@ func RenderStudioHTML(opts RenderOptions) string {
 	}
 
 	payload := studioBootstrap{
-		Port:        opts.Port,
-		Token:       opts.Token,
-		BootID:      opts.BootID,
-		ProjectDir:  opts.ProjectDir,
-		ProjectName: projectBaseName(opts.ProjectDir),
-		Version:     version,
-		Settings:    settings,
-		Initial:     opts.Initial,
+		Port:     opts.Port,
+		Token:    opts.Token,
+		BootID:   opts.BootID,
+		HomeDir:  opts.HomeDir,
+		HomeName: homeBaseName(opts.HomeDir),
+		Version:  version,
+		Settings: settings,
+		Initial:  opts.Initial,
 	}
 
 	raw, err := json.Marshal(payload)

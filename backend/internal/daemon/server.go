@@ -1,4 +1,4 @@
-// Package daemon implements the Baba Studio Host Daemon: multi-route Studio viewer, *.localhost task hosting, WS RPC, live reload, host call controls, and audit.
+// Package daemon implements the Baba Studio Host Daemon: multi-route Studio viewer, *.localhost baba hosting, WS RPC, live reload, host call controls, and audit.
 package daemon
 
 import (
@@ -59,23 +59,23 @@ var mimeTypes = map[string]string{
 
 type launchTokenRecord struct {
 	Token        string
-	TaskID       string
+	BabaID       string
 	Skill        string
-	ProjectDir   string
+	HomeDir      string
 	Headless     bool
 	SettingsView bool
 	CreatedAt    time.Time
 }
 
 type settingsSocketClient struct {
-	clientID   string
-	skill      string
-	projectDir string
-	conn       *websocket.Conn
-	ctx        context.Context
-	cancel     context.CancelFunc
-	writeMu    sync.Mutex
-	closeOnce  sync.Once
+	clientID  string
+	skill     string
+	homeDir   string
+	conn      *websocket.Conn
+	ctx       context.Context
+	cancel    context.CancelFunc
+	writeMu   sync.Mutex
+	closeOnce sync.Once
 }
 
 func (c *settingsSocketClient) send(msg contracts.RpcDaemonToClient) {
@@ -97,19 +97,19 @@ func (c *settingsSocketClient) close(code websocket.StatusCode, reason string) {
 	})
 }
 
-func isSettingsTaskID(taskID string) bool {
-	return taskID == "baba-settings" || strings.HasPrefix(taskID, "baba-settings-")
+func isSettingsBabaID(babaID string) bool {
+	return babaID == "baba-settings" || strings.HasPrefix(babaID, "baba-settings-")
 }
 
-type taskRuntimeSlot struct {
-	taskID string
+type babaRuntimeSlot struct {
+	babaID string
 	skill  string
 
-	// opSem serializes high-level task operations (view, act, reload, browser connect/disconnect) without holding a mutex across I/O.
+	// opSem serializes high-level baba operations (view, act, reload, browser connect/disconnect) without holding a mutex across I/O.
 	opSem chan struct{}
 
 	mu               sync.Mutex
-	projectDir       string
+	homeDir          string
 	title            string
 	skillSource      contracts.SkillSourceKind
 	clients          map[string]*connectedClient
@@ -118,10 +118,10 @@ type taskRuntimeSlot struct {
 	waitingLeaders   []chan struct{}
 	reloading        bool
 	disconnectTimer  *time.Timer
-	ops              []*taskOp
+	ops              []*babaOp
 }
 
-func (s *taskRuntimeSlot) cancelDisconnectTimer() {
+func (s *babaRuntimeSlot) cancelDisconnectTimer() {
 	s.mu.Lock()
 	if s.disconnectTimer != nil {
 		s.disconnectTimer.Stop()
@@ -130,29 +130,29 @@ func (s *taskRuntimeSlot) cancelDisconnectTimer() {
 	s.mu.Unlock()
 }
 
-func newTaskRuntimeSlot(taskID, skill, projectDir string) *taskRuntimeSlot {
-	return &taskRuntimeSlot{
-		taskID:     taskID,
-		skill:      skill,
-		projectDir: projectDir,
-		opSem:      make(chan struct{}, 1),
-		clients:    make(map[string]*connectedClient),
+func newBabaRuntimeSlot(babaID, skill, homeDir string) *babaRuntimeSlot {
+	return &babaRuntimeSlot{
+		babaID:  babaID,
+		skill:   skill,
+		homeDir: homeDir,
+		opSem:   make(chan struct{}, 1),
+		clients: make(map[string]*connectedClient),
 	}
 }
 
-func (s *taskRuntimeSlot) getProjectDir() string {
+func (s *babaRuntimeSlot) getHomeDir() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.projectDir
+	return s.homeDir
 }
 
-func (s *taskRuntimeSlot) getTitle() string {
+func (s *babaRuntimeSlot) getTitle() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.title
 }
 
-func (s *taskRuntimeSlot) setTitle(t string) {
+func (s *babaRuntimeSlot) setTitle(t string) {
 	trimmed := strings.TrimSpace(t)
 	if trimmed == "" {
 		return
@@ -162,34 +162,34 @@ func (s *taskRuntimeSlot) setTitle(t string) {
 	s.mu.Unlock()
 }
 
-func (s *taskRuntimeSlot) clearTitle() {
+func (s *babaRuntimeSlot) clearTitle() {
 	s.mu.Lock()
 	s.title = ""
 	s.mu.Unlock()
 }
 
-func (s *taskRuntimeSlot) isReloading() bool {
+func (s *babaRuntimeSlot) isReloading() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.reloading
 }
 
-func (s *taskRuntimeSlot) setProjectDir(dir string) {
+func (s *babaRuntimeSlot) setHomeDir(dir string) {
 	if dir == "" {
 		return
 	}
 	s.mu.Lock()
-	s.projectDir = dir
+	s.homeDir = dir
 	s.mu.Unlock()
 }
 
-func (s *taskRuntimeSlot) getSkillSource() contracts.SkillSourceKind {
+func (s *babaRuntimeSlot) getSkillSource() contracts.SkillSourceKind {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.skillSource
 }
 
-func (s *taskRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
+func (s *babaRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
 	if src == "" {
 		return
 	}
@@ -198,7 +198,7 @@ func (s *taskRuntimeSlot) setSkillSource(src contracts.SkillSourceKind) {
 	s.mu.Unlock()
 }
 
-func (s *taskRuntimeSlot) acquire(ctx context.Context) error {
+func (s *babaRuntimeSlot) acquire(ctx context.Context) error {
 	if ctx == nil {
 		s.opSem <- struct{}{}
 		return nil
@@ -211,7 +211,7 @@ func (s *taskRuntimeSlot) acquire(ctx context.Context) error {
 	}
 }
 
-func (s *taskRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
+func (s *babaRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
 	if timeout <= 0 {
 		select {
 		case s.opSem <- struct{}{}:
@@ -230,28 +230,28 @@ func (s *taskRuntimeSlot) acquireWithTimeout(timeout time.Duration) bool {
 	}
 }
 
-func (s *taskRuntimeSlot) release() {
+func (s *babaRuntimeSlot) release() {
 	<-s.opSem
 }
 
 // Options configures a Baba Studio Host Daemon instance.
 type Options struct {
-	Home              string
-	Port              *int
-	DefaultProjectDir string
-	WatchSkills       *bool
-	RunMode           contracts.HostRunMode
-	ServiceManager    contracts.HostServiceManager
-	HeadlessRuntime   contracts.HeadlessRuntime
-	SkillRegistry     contracts.SkillRegistry
-	SaveStore         contracts.SaveStore
-	SettingsStore     contracts.SettingsStore
-	ProjectStore      contracts.ProjectStore
-	AuditLog          contracts.AuditLog
-	JournalStore      contracts.JournalStore
-	HostCapabilities  contracts.HostCapabilities
-	LogWriter         io.Writer
-	OnRestart         func()
+	DataDir          string
+	Port             *int
+	DefaultHomeDir   string
+	WatchSkills      *bool
+	RunMode          contracts.HostRunMode
+	ServiceManager   contracts.HostServiceManager
+	HeadlessRuntime  contracts.HeadlessRuntime
+	SkillRegistry    contracts.SkillRegistry
+	SaveStore        contracts.SaveStore
+	SettingsStore    contracts.SettingsStore
+	HomeStore        contracts.HomeStore
+	AuditLog         contracts.AuditLog
+	JournalStore     contracts.JournalStore
+	HostCapabilities contracts.HostCapabilities
+	LogWriter        io.Writer
+	OnRestart        func()
 }
 
 type daemonAuditAdapter struct {
@@ -262,29 +262,29 @@ func (a *daemonAuditAdapter) Append(ctx context.Context, event contracts.AuditEv
 	return a.d.appendAudit(ctx, event)
 }
 
-func (a *daemonAuditAdapter) Read(ctx context.Context, taskID string) ([]contracts.AuditEvent, error) {
-	return a.d.audit.Read(ctx, taskID)
+func (a *daemonAuditAdapter) Read(ctx context.Context, babaID string) ([]contracts.AuditEvent, error) {
+	return a.d.audit.Read(ctx, babaID)
 }
 
-// Daemon is the Baba Studio Host Daemon serving Studio UI, *.localhost task origins, WS RPC, and /__api/* endpoints.
+// Daemon is the Baba Studio Host Daemon serving Studio UI, *.localhost baba origins, WS RPC, and /__api/* endpoints.
 type Daemon struct {
-	paths                stores.SurfaceHomePaths
+	paths                stores.DataPaths
 	token                string
 	bootID               string
 	requestedPort        int
-	defaultProjectDir    string
+	defaultHomeDir       string
 	watchEnabled         bool
 	mode                 contracts.HostRunMode
 	customServiceManager contracts.HostServiceManager
 	onRestart            func()
 
-	tasks   *core.TaskRegistry
+	babas   *core.BabaRegistry
 	cursors *core.RouteCursorStore
 	saves   contracts.SaveStore
-	// resets holds the state the last reset of a task cleared, for one undo.
+	// resets holds the state the last reset of a baba cleared, for one undo.
 	resets        contracts.SaveStore
 	settings      contracts.SettingsStore
-	projects      contracts.ProjectStore
+	homes         contracts.HomeStore
 	audit         contracts.AuditLog
 	journal       contracts.JournalStore
 	friction      *core.FrictionStreaks
@@ -300,11 +300,11 @@ type Daemon struct {
 	launchTokens map[string]launchTokenRecord
 
 	slotsMu sync.RWMutex
-	slots   map[string]*taskRuntimeSlot
+	slots   map[string]*babaRuntimeSlot
 
-	openTasksMu   sync.RWMutex
-	openTasks     map[string]contracts.OpenTaskRecord
-	openTaskOrder []string
+	openBabasMu   sync.RWMutex
+	openBabas     map[string]contracts.OpenBabaRecord
+	openBabaOrder []string
 
 	settingsClientsMu sync.Mutex
 	settingsClients   map[string]*settingsSocketClient
@@ -347,18 +347,18 @@ type Daemon struct {
 
 // New constructs a Daemon configured from opts without binding a port yet.
 func New(opts Options) *Daemon {
-	paths := stores.ResolveSurfaceHome(opts.Home)
+	paths := stores.ResolveDataDir(opts.DataDir)
 	requestedPort := stores.ResolveDaemonPort(opts.Port)
 
-	defaultProjectDir := opts.DefaultProjectDir
-	if strings.TrimSpace(defaultProjectDir) == "" {
+	defaultHomeDir := opts.DefaultHomeDir
+	if strings.TrimSpace(defaultHomeDir) == "" {
 		if cwd, err := os.Getwd(); err == nil {
-			defaultProjectDir = cwd
+			defaultHomeDir = cwd
 		}
 	}
-	if defaultProjectDir != "" {
-		if abs, err := filepath.Abs(defaultProjectDir); err == nil {
-			defaultProjectDir = abs
+	if defaultHomeDir != "" {
+		if abs, err := filepath.Abs(defaultHomeDir); err == nil {
+			defaultHomeDir = abs
 		}
 	}
 
@@ -377,19 +377,19 @@ func New(opts Options) *Daemon {
 		token:                randomHex(32),
 		bootID:               randomHex(6),
 		requestedPort:        requestedPort,
-		defaultProjectDir:    defaultProjectDir,
+		defaultHomeDir:       defaultHomeDir,
 		watchEnabled:         watchEnabled,
 		mode:                 mode,
 		customServiceManager: opts.ServiceManager,
 		logWriter:            opts.LogWriter,
 		onRestart:            opts.OnRestart,
-		tasks:                core.NewTaskRegistry(nowISO),
+		babas:                core.NewBabaRegistry(nowISO),
 		cursors:              core.NewRouteCursorStore(),
 		auditSettings:        stores.NewFileAuditSettingsStore(paths),
 		launchTokens:         make(map[string]launchTokenRecord),
-		slots:                make(map[string]*taskRuntimeSlot),
-		openTasks:            make(map[string]contracts.OpenTaskRecord),
-		openTaskOrder:        make([]string, 0),
+		slots:                make(map[string]*babaRuntimeSlot),
+		openBabas:            make(map[string]contracts.OpenBabaRecord),
+		openBabaOrder:        make([]string, 0),
 		settingsClients:      make(map[string]*settingsSocketClient),
 		settingsOriginDir:    make(map[string]string),
 		sseListeners:         make(map[chan scopedEvent]string),
@@ -415,10 +415,10 @@ func New(opts Options) *Daemon {
 	} else {
 		d.settings = stores.NewFileSettingsStore(paths)
 	}
-	if opts.ProjectStore != nil {
-		d.projects = opts.ProjectStore
+	if opts.HomeStore != nil {
+		d.homes = opts.HomeStore
 	} else {
-		d.projects = stores.NewFileProjectStore(paths)
+		d.homes = stores.NewFileHomeStore(paths)
 	}
 	if opts.AuditLog != nil {
 		d.audit = opts.AuditLog
@@ -431,10 +431,10 @@ func New(opts Options) *Daemon {
 		d.journal = stores.NewFileJournalStore(paths)
 	}
 	d.friction = core.NewFrictionStreaks()
-	if restored, err := stores.ReadOpenTasks(paths); err == nil {
+	if restored, err := stores.ReadOpenBabas(paths); err == nil {
 		for _, rec := range restored {
-			d.openTasks[rec.TaskID] = rec
-			d.openTaskOrder = append(d.openTaskOrder, rec.TaskID)
+			d.openBabas[rec.BabaID] = rec
+			d.openBabaOrder = append(d.openBabaOrder, rec.BabaID)
 		}
 	}
 	if opts.SkillRegistry != nil {
@@ -460,8 +460,8 @@ func New(opts Options) *Daemon {
 	return d
 }
 
-// Paths returns the resolved SURFACE_HOME directory layout.
-func (d *Daemon) Paths() stores.SurfaceHomePaths {
+// Paths returns the resolved BABAVOSS_DATA directory layout.
+func (d *Daemon) Paths() stores.DataPaths {
 	return d.paths
 }
 
@@ -495,11 +495,11 @@ func (d *Daemon) Done() <-chan struct{} {
 	return d.doneCh
 }
 
-// GetTaskRuntime reports the live runtime kind for taskID ("closed", "headless", or "browser").
-func (d *Daemon) GetTaskRuntime(taskID string) contracts.TaskRuntimeKind {
-	snap, ok := d.tasks.Get(taskID)
+// GetBabaRuntime reports the live runtime kind for babaID ("closed", "headless", or "browser").
+func (d *Daemon) GetBabaRuntime(babaID string) contracts.BabaRuntimeKind {
+	snap, ok := d.babas.Get(babaID)
 	if !ok {
-		return contracts.TaskRuntimeClosed
+		return contracts.BabaRuntimeClosed
 	}
 	return snap.Runtime
 }
@@ -570,7 +570,7 @@ func (d *Daemon) Start(ctx context.Context) (contracts.DaemonInfo, error) {
 		Version:   DaemonVersion,
 		Token:     d.token,
 		StartedAt: startedAt.Format(isoMillisFormat),
-		Home:      d.paths.Root,
+		DataDir:   d.paths.Root,
 	}
 
 	if err := stores.WriteDaemonInfo(d.paths, info); err != nil {
@@ -578,16 +578,16 @@ func (d *Daemon) Start(ctx context.Context) (contracts.DaemonInfo, error) {
 		return contracts.DaemonInfo{}, fmt.Errorf("write daemon info: %w", err)
 	}
 
-	// Seed project registry from existing saves and (for ephemeral runs) defaultProjectDir.
+	// Seed home registry from existing saves and (for ephemeral runs) defaultHomeDir.
 	if saved, listErr := d.saves.List(ctx); listErr == nil {
 		for _, s := range saved {
-			if s.ProjectDir != "" {
-				d.touchProjectIfDir(ctx, s.ProjectDir, "")
+			if s.HomeDir != "" {
+				d.touchHomeIfDir(ctx, s.HomeDir, "")
 			}
 		}
 	}
-	if d.mode == contracts.HostRunModeEphemeral && d.defaultProjectDir != "" {
-		d.touchProjectIfDir(ctx, d.defaultProjectDir, "")
+	if d.mode == contracts.HostRunModeEphemeral && d.defaultHomeDir != "" {
+		d.touchHomeIfDir(ctx, d.defaultHomeDir, "")
 	}
 
 	return info, nil
@@ -624,11 +624,11 @@ func (d *Daemon) Stop(ctx context.Context) error {
 
 		// Snapshot and drain all slots.
 		d.slotsMu.Lock()
-		slots := make([]*taskRuntimeSlot, 0, len(d.slots))
+		slots := make([]*babaRuntimeSlot, 0, len(d.slots))
 		for _, s := range d.slots {
 			slots = append(slots, s)
 		}
-		d.slots = make(map[string]*taskRuntimeSlot)
+		d.slots = make(map[string]*babaRuntimeSlot)
 		d.slotsMu.Unlock()
 
 		stopTimeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -657,7 +657,7 @@ func (d *Daemon) Stop(ctx context.Context) error {
 				c.close(1001, "daemon shutdown")
 			}
 			if d.capabilities != nil {
-				_ = d.capabilities.CloseWatches(stopTimeoutCtx, slot.taskID)
+				_ = d.capabilities.CloseWatches(stopTimeoutCtx, slot.babaID)
 			}
 		}
 
@@ -681,27 +681,27 @@ func (d *Daemon) Stop(ctx context.Context) error {
 
 // --- Studio Event SSE ---
 
-// scopedEvent is a Studio event with the workspace it concerns, or "" when it concerns all of them.
+// scopedEvent is a Studio event with the home it concerns, or "" when it concerns all of them.
 type scopedEvent struct {
 	contracts.StudioEvent
-	projectDir string
+	homeDir string
 }
 
 func (d *Daemon) emitStudioEvent(kind contracts.StudioEventKind, payload any) {
 	ev := scopedEvent{StudioEvent: contracts.StudioEvent{Type: kind, At: nowISO(), Payload: payload}}
 	switch p := payload.(type) {
 	case map[string]any:
-		if taskID, ok := p["taskId"].(string); ok {
-			ev.projectDir = d.taskProjectDir(context.Background(), taskID)
+		if babaID, ok := p["babaId"].(string); ok {
+			ev.homeDir = d.babaHomeDir(context.Background(), babaID)
 		}
 	case contracts.AuditEvent:
-		ev.projectDir = p.ProjectDir
+		ev.homeDir = p.HomeDir
 	}
 
 	d.sseMu.RLock()
 	defer d.sseMu.RUnlock()
 	for ch, scopeDir := range d.sseListeners {
-		if scopeDir != "" && ev.projectDir != "" && scopeDir != ev.projectDir {
+		if scopeDir != "" && ev.homeDir != "" && scopeDir != ev.homeDir {
 			continue
 		}
 		select {
@@ -712,11 +712,11 @@ func (d *Daemon) emitStudioEvent(kind contracts.StudioEventKind, payload any) {
 	}
 }
 
-// addSSEListener subscribes to the events of one workspace, or of all when projectDir is empty.
-func (d *Daemon) addSSEListener(projectDir string) chan scopedEvent {
+// addSSEListener subscribes to the events of one home, or of all when homeDir is empty.
+func (d *Daemon) addSSEListener(homeDir string) chan scopedEvent {
 	ch := make(chan scopedEvent, 64)
 	d.sseMu.Lock()
-	d.sseListeners[ch] = projectDir
+	d.sseListeners[ch] = homeDir
 	d.sseMu.Unlock()
 	return ch
 }
@@ -803,7 +803,7 @@ func (d *Daemon) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	parsedHost := core.ParseHostHeader(r.Host)
 
-	if r.URL.Path == "/__surface/rpc" {
+	if r.URL.Path == "/__baba/rpc" {
 		d.handleWS(w, r, parsedHost)
 		return
 	}
@@ -813,8 +813,8 @@ func (d *Daemon) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if parsedHost.Kind == core.HostRouteTask {
-		d.serveTaskAsset(w, r, parsedHost.Skill, parsedHost.TaskID)
+	if parsedHost.Kind == core.HostRouteBaba {
+		d.serveBabaAsset(w, r, parsedHost.Skill, parsedHost.BabaID)
 		return
 	}
 
@@ -830,20 +830,20 @@ func (d *Daemon) serveOpenRedirect(w http.ResponseWriter, r *http.Request) {
 			parts = append(parts, p)
 		}
 	}
-	var taskID, skill string
+	var babaID, skill string
 	if len(parts) > 0 {
-		taskID = parts[0]
+		babaID = parts[0]
 	}
 	if len(parts) > 1 {
 		skill = parts[1]
 	}
 
-	if !core.IsValidSlug(taskID) || !core.IsValidSlug(skill) {
-		http.Error(w, "Invalid taskId or skill name", http.StatusBadRequest)
+	if !core.IsValidSlug(babaID) || !core.IsValidSlug(skill) {
+		http.Error(w, "Invalid babaId or skill name", http.StatusBadRequest)
 		return
 	}
 
-	target := fmt.Sprintf("http://%s.%s.localhost:%d/", skill, taskID, d.Port())
+	target := fmt.Sprintf("http://%s.%s.localhost:%d/", skill, babaID, d.Port())
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
@@ -861,31 +861,31 @@ func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 	}
 }
 
-// studioInitialState hydrates one browser tab: the shell of one workspace when ProjectSlug is set, the picker otherwise.
+// studioInitialState hydrates one browser tab: the shell of one home when HomeSlug is set, the picker otherwise.
 type studioInitialState struct {
-	ProjectSlug      string                             `json:"projectSlug,omitempty"`
-	UnknownWorkspace string                             `json:"unknownWorkspace,omitempty"`
-	Projects         []contracts.ApiProjectSummary      `json:"projects"`
-	Skills           []contracts.ApiSkillSummary        `json:"skills"`
-	Tasks            []contracts.ApiTaskSummary         `json:"tasks"`
-	HeldCalls        []contracts.HeldCall               `json:"heldCalls"`
-	CallsElsewhere   int                                `json:"callsElsewhere,omitempty"`
-	Status           *contracts.ApiStatusResponse       `json:"status,omitempty"`
-	LayeredSettings  *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
-	Promptware       *salience.SkillsView               `json:"promptware,omitempty"`
+	HomeSlug        string                             `json:"homeSlug,omitempty"`
+	UnknownHome     string                             `json:"unknownHome,omitempty"`
+	Homes           []contracts.ApiHomeSummary         `json:"homes"`
+	Skills          []contracts.ApiSkillSummary        `json:"skills"`
+	Babas           []contracts.ApiBabaSummary         `json:"babas"`
+	HeldCalls       []contracts.HeldCall               `json:"heldCalls"`
+	CallsElsewhere  int                                `json:"callsElsewhere,omitempty"`
+	Status          *contracts.ApiStatusResponse       `json:"status,omitempty"`
+	LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
+	Promptware      *salience.SkillsView               `json:"promptware,omitempty"`
 }
 
-func findProjectBySlug(projects []contracts.ApiProjectSummary, slug string) *contracts.ApiProjectSummary {
-	for i := range projects {
-		if projects[i].Slug == slug {
-			return &projects[i]
+func findHomeBySlug(homes []contracts.ApiHomeSummary, slug string) *contracts.ApiHomeSummary {
+	for i := range homes {
+		if homes[i].Slug == slug {
+			return &homes[i]
 		}
 	}
 	return nil
 }
 
-// workspaceSlug reads the workspace from the first segment of a Studio path. Only the URL decides which workspace a tab hosts.
-func workspaceSlug(urlPath string) string {
+// homeSlug reads the home from the first segment of a Studio path. Only the URL decides which home a tab hosts.
+func homeSlug(urlPath string) string {
 	first, _, _ := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
 	return first
 }
@@ -906,53 +906,52 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	projectsRes, _ := d.ListProjects(ctx)
-	slug := workspaceSlug(r.URL.Path)
-	workspace := findProjectBySlug(projectsRes.Projects, slug)
+	homesRes, _ := d.ListHomes(ctx)
+	slug := homeSlug(r.URL.Path)
+	home := findHomeBySlug(homesRes.Homes, slug)
 
 	initial := &studioInitialState{}
-	workspaceDir := ""
-	if workspace == nil {
-		// The picker: every workspace, and nothing from inside any of them.
-		initial.UnknownWorkspace = slug
-		initial.Projects = projectsRes.Projects
-		initial.Tasks = []contracts.ApiTaskSummary{}
+	homeDir := ""
+	if home == nil {
+		// The picker: every home, and nothing from inside any of them.
+		initial.UnknownHome = slug
+		initial.Homes = homesRes.Homes
+		initial.Babas = []contracts.ApiBabaSummary{}
 		initial.Skills = []contracts.ApiSkillSummary{}
 	} else {
-		workspaceDir = absCleanPath(workspace.Path)
-		initial.ProjectSlug = workspace.Slug
-		initial.Projects = []contracts.ApiProjectSummary{*workspace}
-		tasksRes, _ := d.ListTasks(ctx, true, false)
-		initial.Tasks = tasksIn(tasksRes.Tasks, workspaceDir)
-		skillsRes, _ := d.ListSkills(ctx, workspaceDir, "project")
+		homeDir = absCleanPath(home.Path)
+		initial.HomeSlug = home.Slug
+		initial.Homes = []contracts.ApiHomeSummary{*home}
+		babasRes, _ := d.ListBabas(ctx, true, false)
+		initial.Babas = babasIn(babasRes.Babas, homeDir)
+		skillsRes, _ := d.ListSkills(ctx, homeDir, "home")
 		initial.Skills = skillsRes.Skills
 		if statusRes, statusErr := d.GetStatus(ctx); statusErr == nil {
 			initial.Status = &statusRes
 		}
-		pw := salience.ListPromptwareWorkspace(workspaceDir, d.promptwareExtraHomeDir(), salience.ScopeProject)
+		pw := salience.ListPromptwareHome(homeDir, d.promptwareExtraUserHomeDir(), salience.ScopeHome)
 		initial.Promptware = &pw
 	}
-	held := d.heldCallsIn(ctx, workspaceDir)
+	held := d.heldCallsIn(ctx, homeDir)
 	initial.HeldCalls, initial.CallsElsewhere = held.Calls, held.Elsewhere
 
 	settings := contracts.DefaultStudioSettings
-	if layered, err := d.GetLayeredSettings(ctx, workspaceDir); err == nil {
+	if layered, err := d.GetLayeredSettings(ctx, homeDir); err == nil {
 		settings = layered.Effective
 		initial.LayeredSettings = &layered
 	}
 
-	projectDir := workspaceDir
-	if projectDir == "" {
-		projectDir = d.defaultProjectDir
+	if homeDir == "" {
+		homeDir = d.defaultHomeDir
 	}
 	html := studioembed.RenderStudioHTML(studioembed.RenderOptions{
-		Port:       d.Port(),
-		Token:      d.token,
-		BootID:     d.bootID,
-		ProjectDir: projectDir,
-		Version:    DaemonVersion,
-		Settings:   toEmbedSettings(settings),
-		Initial:    initial,
+		Port:     d.Port(),
+		Token:    d.token,
+		BootID:   d.bootID,
+		HomeDir:  homeDir,
+		Version:  DaemonVersion,
+		Settings: toEmbedSettings(settings),
+		Initial:  initial,
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -960,46 +959,46 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(html))
 }
 
-func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillName, taskID string) {
+func (d *Daemon) serveBabaAsset(w http.ResponseWriter, r *http.Request, skillName, babaID string) {
 	ctx := r.Context()
 
-	isSettingsRoute := r.URL.Query().Get("__view") == "settings" || isSettingsTaskID(taskID)
-	originKey := skillName + ":" + taskID
+	isSettingsRoute := r.URL.Query().Get("__view") == "settings" || isSettingsBabaID(babaID)
+	originKey := skillName + ":" + babaID
 
-	projectDir := d.defaultProjectDir
+	homeDir := d.defaultHomeDir
 	if isSettingsRoute {
-		if r.URL.Query().Has("__view") || r.URL.Query().Has("__project") || r.URL.Query().Has("__projectDir") {
-			projectDir = d.resolveProjectDirFromParams(ctx, r.URL.Query().Get("__project"), r.URL.Query().Get("__projectDir"))
+		if r.URL.Query().Has("__view") || r.URL.Query().Has("__home") || r.URL.Query().Has("__homeDir") {
+			homeDir = d.resolveHomeDirFromParams(ctx, r.URL.Query().Get("__home"), r.URL.Query().Get("__homeDir"))
 			d.settingsOriginMu.Lock()
-			d.settingsOriginDir[originKey] = projectDir
+			d.settingsOriginDir[originKey] = homeDir
 			d.settingsOriginMu.Unlock()
 		} else {
 			d.settingsOriginMu.RLock()
 			if stored, ok := d.settingsOriginDir[originKey]; ok {
-				projectDir = stored
+				homeDir = stored
 			} else {
-				projectDir = ""
+				homeDir = ""
 			}
 			d.settingsOriginMu.RUnlock()
 		}
-	} else if existing := d.getSlot(taskID); existing != nil {
-		if pd := existing.getProjectDir(); pd != "" {
-			projectDir = pd
+	} else if existing := d.getSlot(babaID); existing != nil {
+		if pd := existing.getHomeDir(); pd != "" {
+			homeDir = pd
 		}
-	} else if saved, err := d.saves.Load(ctx, taskID); err == nil && saved != nil && saved.ProjectDir != "" {
-		projectDir = saved.ProjectDir
-	} else if openRec, ok := d.getOpenTask(taskID); ok && openRec.ProjectDir != "" {
-		projectDir = openRec.ProjectDir
+	} else if saved, err := d.saves.Load(ctx, babaID); err == nil && saved != nil && saved.HomeDir != "" {
+		homeDir = saved.HomeDir
+	} else if openRec, ok := d.getOpenBaba(babaID); ok && openRec.HomeDir != "" {
+		homeDir = openRec.HomeDir
 	}
 
-	skill, err := d.resolveSkillForRuntime(ctx, projectDir, skillName)
+	skill, err := d.resolveSkillForRuntime(ctx, homeDir, skillName)
 	if err != nil || skill == nil {
 		http.Error(w, fmt.Sprintf(`Skill "%s" not found`, skillName), http.StatusNotFound)
 		return
 	}
 
 	if !isSettingsRoute {
-		d.getOrCreateSlot(taskID, skillName, projectDir)
+		d.getOrCreateSlot(babaID, skillName, homeDir)
 	}
 
 	serveDir, err := filepath.Abs(skill.DistDir)
@@ -1026,7 +1025,7 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 		if (rawPath == "/" || rawPath == "") && skill.Mode == contracts.SkillBundleDev {
 			http.Error(
 				w,
-				fmt.Sprintf(`Skill "%s" has not built dist/ yet — build dist/surface.js and dist/index.html with your skill toolchain first.`, skillName),
+				fmt.Sprintf(`Skill "%s" has not built dist/ yet — build dist/blueprint.js and dist/index.html with your skill toolchain first.`, skillName),
 				http.StatusServiceUnavailable,
 			)
 			return
@@ -1073,25 +1072,25 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 		if isHeadless && providedToken != "" && d.hasLaunchToken(providedToken) {
 			launchToken = providedToken
 		} else {
-			launchToken = d.mintLaunchToken(taskID, skillName, projectDir, isHeadless, isSettingsRoute)
+			launchToken = d.mintLaunchToken(babaID, skillName, homeDir, isHeadless, isSettingsRoute)
 		}
 
 		hostHeader := r.Host
 		if hostHeader == "" {
-			hostHeader = fmt.Sprintf("%s.%s.localhost:%d", skillName, taskID, d.Port())
+			hostHeader = fmt.Sprintf("%s.%s.localhost:%d", skillName, babaID, d.Port())
 		}
 		// connect-src keeps every outside connection on host.*, where it is measured. data: and blob: never leave the page.
 		w.Header().Set("Content-Security-Policy", fmt.Sprintf(
 			"frame-ancestors http://localhost:%d http://127.0.0.1:%d; connect-src 'self' ws://%s data: blob:",
 			d.Port(), d.Port(), hostHeader,
 		))
-		rpcURL := fmt.Sprintf("ws://%s/__surface/rpc?token=%s", hostHeader, url.QueryEscape(launchToken))
-		settings, err := d.GetSettings(ctx, projectDir)
+		rpcURL := fmt.Sprintf("ws://%s/__baba/rpc?token=%s", hostHeader, url.QueryEscape(launchToken))
+		settings, err := d.GetSettings(ctx, homeDir)
 		if err != nil {
 			settings = contracts.DefaultStudioSettings
 		}
 		var skillSettingsPtr *contracts.LayeredSkillSettingsSnapshot
-		if skillSnap, ssErr := d.GetLayeredSkillSettings(ctx, skillName, projectDir); ssErr == nil {
+		if skillSnap, ssErr := d.GetLayeredSkillSettings(ctx, skillName, homeDir); ssErr == nil {
 			skillSnapCopy := skillSnap
 			skillSettingsPtr = &skillSnapCopy
 		}
@@ -1106,12 +1105,12 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 			RPCURL:        rpcURL,
 			LaunchToken:   launchToken,
 			Skill:         skillName,
-			TaskID:        taskID,
+			BabaID:        babaID,
 			Settings:      &settings,
 			SkillSettings: skillSettingsPtr,
 		})
 
-		w.Header().Set("X-Surface-Launch-Token", launchToken)
+		w.Header().Set("X-Baba-Launch-Token", launchToken)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(injected))
 		return
@@ -1128,14 +1127,14 @@ func (d *Daemon) serveTaskAsset(w http.ResponseWriter, r *http.Request, skillNam
 
 // --- Tokens & Helpers ---
 
-func (d *Daemon) mintLaunchToken(taskID, skill, projectDir string, isHeadless, settingsView bool) string {
+func (d *Daemon) mintLaunchToken(babaID, skill, homeDir string, isHeadless, settingsView bool) string {
 	token := randomHex(16)
 	d.tokensMu.Lock()
 	d.launchTokens[token] = launchTokenRecord{
 		Token:        token,
-		TaskID:       taskID,
+		BabaID:       babaID,
 		Skill:        skill,
-		ProjectDir:   projectDir,
+		HomeDir:      homeDir,
 		Headless:     isHeadless,
 		SettingsView: settingsView,
 		CreatedAt:    time.Now(),
@@ -1160,27 +1159,27 @@ func (d *Daemon) nextRPCID(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, d.rpcSeq.Add(1))
 }
 
-func (d *Daemon) getSlot(taskID string) *taskRuntimeSlot {
+func (d *Daemon) getSlot(babaID string) *babaRuntimeSlot {
 	d.slotsMu.RLock()
-	slot := d.slots[taskID]
+	slot := d.slots[babaID]
 	d.slotsMu.RUnlock()
 	return slot
 }
 
-func (d *Daemon) getOrCreateSlot(taskID, skill, projectDir string) *taskRuntimeSlot {
+func (d *Daemon) getOrCreateSlot(babaID, skill, homeDir string) *babaRuntimeSlot {
 	d.slotsMu.Lock()
-	if existing, ok := d.slots[taskID]; ok {
+	if existing, ok := d.slots[babaID]; ok {
 		d.slotsMu.Unlock()
-		if projectDir != "" {
-			existing.setProjectDir(projectDir)
+		if homeDir != "" {
+			existing.setHomeDir(homeDir)
 		}
-		d.tasks.Register(taskID, skill, existing.getProjectDir(), 0)
+		d.babas.Register(babaID, skill, existing.getHomeDir(), 0)
 		return existing
 	}
 
-	d.tasks.Register(taskID, skill, projectDir, 0)
-	slot := newTaskRuntimeSlot(taskID, skill, projectDir)
-	d.slots[taskID] = slot
+	d.babas.Register(babaID, skill, homeDir, 0)
+	slot := newBabaRuntimeSlot(babaID, skill, homeDir)
+	d.slots[babaID] = slot
 	d.slotsMu.Unlock()
 	return slot
 }

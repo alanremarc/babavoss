@@ -1,4 +1,4 @@
-// Host health sampling (RSS, heap, CPU, task counts) and OS service manager adapter.
+// Host health sampling (RSS, heap, CPU, baba counts) and OS service manager adapter.
 package daemon
 
 import (
@@ -69,15 +69,15 @@ func (d *Daemon) sampleHealth() contracts.HostHealth {
 	}
 	rssBytes := readRSSBytes(&mem)
 
-	snapshots := d.tasks.List(false)
-	browserTasks := 0
-	headlessTasks := 0
+	snapshots := d.babas.List(false)
+	browserBabas := 0
+	headlessBabas := 0
 	for _, snap := range snapshots {
 		switch snap.Runtime {
-		case contracts.TaskRuntimeBrowser:
-			browserTasks++
-		case contracts.TaskRuntimeHeadless:
-			headlessTasks++
+		case contracts.BabaRuntimeBrowser:
+			browserBabas++
+		case contracts.BabaRuntimeHeadless:
+			headlessBabas++
 		}
 	}
 
@@ -98,9 +98,9 @@ func (d *Daemon) sampleHealth() contracts.HostHealth {
 		HeapUsedBytes:  heapUsed,
 		HeapTotalBytes: heapTotal,
 		CPUPercent:     cpuPercent,
-		OpenTasks:      browserTasks + headlessTasks,
-		BrowserTasks:   browserTasks,
-		HeadlessTasks:  headlessTasks,
+		OpenBabas:      browserBabas + headlessBabas,
+		BrowserBabas:   browserBabas,
+		HeadlessBabas:  headlessBabas,
 		SSEClients:     sseCount,
 		HeldCalls:      len(d.held.list()),
 	}
@@ -163,9 +163,9 @@ func (d *Daemon) createOsServiceManager(beforeStart func() error) *osServiceMana
 	mgr := service.NewManager(service.Options{
 		Executable:  exe,
 		Args:        []string{"daemon", "start", "--foreground"},
-		SurfaceHome: d.paths.Root,
+		DataDir:     d.paths.Root,
 		Port:        d.Port(),
-		ProjectDir:  d.defaultProjectDir,
+		HomeDir:     d.defaultHomeDir,
 		BeforeStart: beforeStart,
 	})
 	return &osServiceManagerAdapter{mgr: mgr}

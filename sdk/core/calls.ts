@@ -1,7 +1,7 @@
 // Pure host call rules: control resolution (mirrored from the Go host) and telling a refused call from a failed one
 
 import { ERROR_CODES } from "../contracts/index.ts"
-import type { CallControl, CallControls, CallKind, CallRule, ErrorCode, SurfaceErrorShape } from "../contracts/index.ts"
+import type { CallControl, CallControls, CallKind, CallRule, ErrorCode, HostErrorShape } from "../contracts/index.ts"
 
 // The label's rule wins, then the kind's rule, then the default: only an agent's send asks.
 export function resolveCallControl(
@@ -22,7 +22,7 @@ export function hostRefusal(err: unknown): string | null {
   if (!(err instanceof Error) || !("shape" in err)) {
     return null
   }
-  const shape = err.shape as SurfaceErrorShape | undefined
+  const shape = err.shape as HostErrorShape | undefined
 
   return shape && REFUSAL_CODES.includes(shape.code) ? shape.message : null
 }

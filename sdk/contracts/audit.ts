@@ -3,18 +3,18 @@
 import type { CallKind, CallOutcome } from "./calls.ts"
 import type { ErrorCode } from "./errors.ts"
 import type { CapabilityName } from "./manifest.ts"
-import type { TaskState, TaskTransitionReason } from "./task.ts"
+import type { BabaState, BabaTransitionReason } from "./baba.ts"
 import type { ConfigLayer } from "./scope.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 
 export interface AuditEventBase {
   readonly ts: string
-  readonly taskId: string
+  readonly babaId: string
   readonly skill: string
   readonly actor: AuditActor
-  readonly projectDir?: string
-  readonly scope?: "user" | "project"
+  readonly homeDir?: string
+  readonly scope?: "user" | "home"
   readonly bundleSha256?: string
 }
 
@@ -27,21 +27,21 @@ export interface AuditViewEvent extends AuditEventBase {
   readonly maxFactBytes?: number
   readonly maxFactDepth?: number
   readonly factsHash?: string
-  readonly undocumentedHandles?: number
+  readonly undocumentedActions?: number
   readonly fullRead?: boolean
   readonly latencyMs: number
 }
 
 export interface AuditActEvent extends AuditEventBase {
   readonly kind: "act"
-  readonly handle: string
+  readonly action: string
   readonly route?: string
   readonly genBefore: number
   readonly genAfter: number
   readonly status: 200 | 422 | 409
   readonly quiet: boolean
   readonly offered?: boolean
-  readonly handleHasParams?: boolean
+  readonly actionHasParams?: boolean
   readonly emptySummary?: boolean
   readonly emptyDiff?: boolean
   readonly viewBytes?: number
@@ -57,7 +57,7 @@ export interface AuditSyscallEvent extends AuditEventBase {
   readonly callKind?: CallKind
   readonly target: string
   // The act or view that caused the call. Absent when the cause is unknown.
-  readonly handle?: string
+  readonly action?: string
   readonly route?: string
   readonly outcome: CallOutcome
   readonly code?: ErrorCode
@@ -70,18 +70,18 @@ export interface AuditSyscallEvent extends AuditEventBase {
   readonly latencyMs: number
 }
 
-export interface AuditTaskEvent extends AuditEventBase {
-  readonly kind: "task"
-  readonly from: TaskState
-  readonly to: TaskState
-  readonly reason: TaskTransitionReason
+export interface AuditBabaEvent extends AuditEventBase {
+  readonly kind: "baba"
+  readonly from: BabaState
+  readonly to: BabaState
+  readonly reason: BabaTransitionReason
 }
 
 export type AuditEvent =
   | AuditViewEvent
   | AuditActEvent
   | AuditSyscallEvent
-  | AuditTaskEvent
+  | AuditBabaEvent
 
 // The audited trouble a journal entry was written after.
 export interface JournalAnchor {
@@ -98,9 +98,9 @@ export interface JournalEntry {
   readonly skill: string
   readonly text: string
   readonly actor: AuditActor
-  readonly taskId?: string
+  readonly babaId?: string
   // The checkout the author worked in: one journal serves every worktree of a repository.
-  readonly projectDir?: string
+  readonly homeDir?: string
   // The agent session that wrote the entry, as "<harness>:<id>".
   readonly session?: string
   readonly gen?: number
@@ -119,8 +119,8 @@ export type DiagnosticKind =
   | "unstructured_fact"
   | "unscoped_route"
   | "diff_amplification"
-  | "offered_handle_refused"
-  | "undocumented_handle"
+  | "offered_action_refused"
+  | "undocumented_action"
   | "vague_answer"
   | "noisy_gen_churn"
   | "read_storm"
@@ -168,12 +168,12 @@ export interface LayeredAuditSettings {
   readonly effective: AuditSettings
   readonly layers: {
     readonly user: AuditSettingsPatch
-    readonly project?: AuditSettingsPatch
+    readonly home?: AuditSettingsPatch
     readonly local?: AuditSettingsPatch
   }
   readonly files: {
     readonly user: string
-    readonly project?: string
+    readonly home?: string
     readonly local?: string
   }
   readonly origins: {

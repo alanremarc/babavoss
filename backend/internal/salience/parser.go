@@ -36,7 +36,7 @@ var (
 	boundaryBulletRE  = regexp.MustCompile(`(?i)^\s*[-*]\s+\*\*Boundary:?\*\*\s*:?\s*(.+)$`)
 	boundaryQuoteRE   = regexp.MustCompile(`(?i)^\s*>\s*\*\*Boundary:?\*\*\s*:?\s*(.+)$`)
 	refGateRE         = regexp.MustCompile(`^\s*[-*]\s+\*\*(.+?):?\*\*\s*(?:→|->)\s*(?:[^\[\n]*)\[([^\]]+)\]\(((?:\./)?(?:references/)?[a-zA-Z0-9._-]+\.md)\)(.*)$`)
-	inlineGateRE      = regexp.MustCompile(`^\s*[-*]\s+\*\*(.+?):?\*\*\s*(?:→|->)\s*\((lens|coroutine|member|surface)\)\s*(?:\*\*(.+?):?\*\*\s*:?\s*)?(.+)$`)
+	inlineGateRE      = regexp.MustCompile(`^\s*[-*]\s+\*\*(.+?):?\*\*\s*(?:→|->)\s*\((lens|coroutine|member|program)\)\s*(?:\*\*(.+?):?\*\*\s*:?\s*)?(.+)$`)
 	blockquoteRE      = regexp.MustCompile(`^\s*>\s?(.*)$`)
 	boldPrefixRE      = regexp.MustCompile(`(?s)^\*\*(.+?):?\*\*\s*:?\s*(.+)$`)
 	cueRE             = regexp.MustCompile(`(?i)^\s?[-*]\s+\*\*(Attend|Mute)\s*(?:—|--|-|:)\s*(.+?):?\*\*\s*:?\s*(.*)$`)
@@ -611,7 +611,7 @@ func ParseSkillDocs(slug, fallbackTitle string, files []PromptDoc) ParsedSkill {
 				continue
 			}
 
-			// 2b. Inline Role / State Gate bullet (lens, coroutine, member, or surface).
+			// 2b. Inline Role / State Gate bullet (lens, coroutine, member, or program).
 			if inlineGate := inlineGateRE.FindStringSubmatch(raw); inlineGate != nil {
 				when := stripColon(inlineGate[1])
 				rawGate := strings.ToLower(inlineGate[2])

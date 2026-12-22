@@ -1,4 +1,4 @@
-// Press-and-drag scrubbable 5-bar magnification zoom ladder (1 · Workspace through 5 · Source)
+// Press-and-drag scrubbable 5-bar magnification zoom ladder (1 · Home through 5 · Source)
 
 import { useEffect, useRef, useState } from "react"
 import { cn } from "babavoss/ui"

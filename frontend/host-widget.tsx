@@ -259,12 +259,12 @@ export function HostStatusWidget({
                 <span className="text-foreground">{formatUptime(status.uptimeMs)}</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-muted-foreground">tasks</span>
+                <span className="text-muted-foreground">babas</span>
                 <span
                   className="text-foreground"
-                  title={`${status.health.browserTasks} tab · ${status.health.headlessTasks} headless`}
+                  title={`${status.health.browserBabas} tab · ${status.health.headlessBabas} headless`}
                 >
-                  {status.health.openTasks} open
+                  {status.health.openBabas} open
                 </span>
               </div>
               <div className="flex flex-col">
@@ -279,9 +279,9 @@ export function HostStatusWidget({
 
             <div
               className="truncate font-mono text-badge text-muted-foreground/80"
-              title={status.service.unitFile ?? status.home}
+              title={status.service.unitFile ?? status.dataDir}
             >
-              {status.service.unitFile ?? status.home}
+              {status.service.unitFile ?? status.dataDir}
             </div>
 
             {actionError && <p className="text-badge text-destructive">{actionError}</p>}

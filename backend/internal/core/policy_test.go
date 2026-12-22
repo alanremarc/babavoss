@@ -8,47 +8,47 @@ import (
 
 var (
 	policyDeclared = &contracts.CapabilityDeclarations{
-		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/notes/**"}},
+		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/**"}},
+		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/notes/**"}},
 	}
 )
 
 func TestMatchesPathPattern(t *testing.T) {
-	if !MatchesPathPattern("/work/notes/today.md", "$WORKSPACE/notes/**", "/work") {
+	if !MatchesPathPattern("/work/notes/today.md", "$BABA_HOME/notes/**", "/work") {
 		t.Fatalf("expected nested note path to match")
 	}
-	if !MatchesPathPattern("/work/notes", "$WORKSPACE/notes/**", "/work") {
+	if !MatchesPathPattern("/work/notes", "$BABA_HOME/notes/**", "/work") {
 		t.Fatalf("expected directory root itself to match /** pattern")
 	}
-	if MatchesPathPattern("/work/secret.env", "$WORKSPACE/notes/**", "/work") {
+	if MatchesPathPattern("/work/secret.env", "$BABA_HOME/notes/**", "/work") {
 		t.Fatalf("expected secret.env outside notes/ not to match")
 	}
-	if !MatchesPathPattern("/work/notes/2026/a.md", "$WORKSPACE/**/*.md", "/work") {
+	if !MatchesPathPattern("/work/notes/2026/a.md", "$BABA_HOME/**/*.md", "/work") {
 		t.Fatalf("expected doublestar **/*.md pattern to match")
 	}
-	if MatchesPathPattern("/work/notes/2026/a.txt", "$WORKSPACE/**/*.md", "/work") {
+	if MatchesPathPattern("/work/notes/2026/a.txt", "$BABA_HOME/**/*.md", "/work") {
 		t.Fatalf("expected non-.md file not to match **/*.md")
 	}
 }
 
 func TestEvaluateCapabilityDeclaredOnly(t *testing.T) {
 	undeclared := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "notes",
-		Capability:    contracts.CapFsWatch,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		TargetPath:    "/work/notes/a.md",
+		Skill:      "notes",
+		Capability: contracts.CapFsWatch,
+		HomeRoot:   "/work",
+		Declared:   policyDeclared,
+		TargetPath: "/work/notes/a.md",
 	})
 	if undeclared.Allowed || undeclared.Code != contracts.E_CAPABILITY_DENIED {
 		t.Fatalf("expected undeclared capability denied, got %+v", undeclared)
 	}
 
 	declared := EvaluateCapability(contracts.CapabilityEvalRequest{
-		Skill:         "other",
-		Capability:    contracts.CapFsRead,
-		WorkspaceRoot: "/work",
-		Declared:      policyDeclared,
-		TargetPath:    "/work/README.md",
+		Skill:      "other",
+		Capability: contracts.CapFsRead,
+		HomeRoot:   "/work",
+		Declared:   policyDeclared,
+		TargetPath: "/work/README.md",
 	})
 	if !declared.Allowed {
 		t.Fatalf("expected declared capability allowed, got %+v", declared)
@@ -60,7 +60,7 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 	allowed := EvaluateCapability(contracts.CapabilityEvalRequest{
 		Skill:               "notes",
 		Capability:          contracts.CapFsWrite,
-		WorkspaceRoot:       "/work",
+		HomeRoot:            "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/item.md",
 		CanonicalTargetPath: "/work/notes/item.md",
@@ -72,7 +72,7 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 	symlinkEscape := EvaluateCapability(contracts.CapabilityEvalRequest{
 		Skill:               "notes",
 		Capability:          contracts.CapFsWrite,
-		WorkspaceRoot:       "/work",
+		HomeRoot:            "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/link.md",
 		CanonicalTargetPath: "/etc/passwd",
@@ -84,7 +84,7 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 	traversal := EvaluateCapability(contracts.CapabilityEvalRequest{
 		Skill:               "notes",
 		Capability:          contracts.CapFsWrite,
-		WorkspaceRoot:       "/work",
+		HomeRoot:            "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/../../etc/hosts",
 		CanonicalTargetPath: "/etc/hosts",

@@ -14,9 +14,9 @@ export const DEFAULT_THRESHOLDS: DiagnosticThresholds = {
   capabilityDenyCount: 1,
 }
 
-export type TroubleKind = "conflict" | "denied" | "refused" | "slow" | "heavy" | "surface"
+export type TroubleKind = "conflict" | "denied" | "refused" | "slow" | "heavy" | "program"
 
-export const TROUBLE_KINDS: readonly TroubleKind[] = ["conflict", "denied", "refused", "slow", "heavy", "surface"]
+export const TROUBLE_KINDS: readonly TroubleKind[] = ["conflict", "denied", "refused", "slow", "heavy", "program"]
 
 export type TroubleCounts = Readonly<Record<TroubleKind, number>>
 
@@ -75,10 +75,10 @@ const MAX_COLUMNS = 36
 const MAX_ROWS = 8
 const MIN_TREND_SAMPLE = 6
 
-type Operation = Exclude<AuditEvent, { readonly kind: "task" }>
+type Operation = Exclude<AuditEvent, { readonly kind: "baba" }>
 
 function isOperation(ev: AuditEvent): ev is Operation {
-  return ev.kind !== "task"
+  return ev.kind !== "baba"
 }
 
 function isUiRoute(route: string): boolean {
@@ -96,7 +96,7 @@ export function eventTroubles(
     } else if (ev.status === 422) {
       out.push("refused")
       if (ev.actor === "agent" && (ev.offered === true || (ev.reason !== undefined && ev.reason.trim().length < 12))) {
-        out.push("surface")
+        out.push("program")
       }
     } else if (ev.status === 200 && ev.actor === "agent") {
       const diffAmp =
@@ -104,7 +104,7 @@ export function eventTroubles(
         (ev.diffBytes ?? 0) > 0 &&
         (ev.diffBytes ?? 0) / (ev.viewBytes ?? 1) >= 0.75
       if (ev.emptyDiff || diffAmp) {
-        out.push("surface")
+        out.push("program")
       }
     }
     if (ev.latencyMs > t.slowActMs) {
@@ -127,9 +127,9 @@ export function eventTroubles(
     if (
       ev.actor === "agent" &&
       !isUiRoute(ev.route) &&
-      ((ev.maxFactBytes ?? 0) > 1024 || (ev.maxFactDepth ?? 0) > 3 || (ev.undocumentedHandles ?? 0) > 0)
+      ((ev.maxFactBytes ?? 0) > 1024 || (ev.maxFactDepth ?? 0) > 3 || (ev.undocumentedActions ?? 0) > 0)
     ) {
-      out.push("surface")
+      out.push("program")
     }
   }
 
@@ -181,7 +181,7 @@ interface Acc {
 }
 
 function newAcc(): Acc {
-  return { total: 0, bad: 0, error: false, trouble: { conflict: 0, denied: 0, refused: 0, slow: 0, heavy: 0, surface: 0 } }
+  return { total: 0, bad: 0, error: false, trouble: { conflict: 0, denied: 0, refused: 0, slow: 0, heavy: 0, program: 0 } }
 }
 
 function addTo(acc: Acc, troubles: readonly TroubleKind[]): void {
@@ -246,7 +246,7 @@ function rowKey(op: Operation, skillScoped: boolean): string {
     return op.skill
   }
   if (op.kind === "act") {
-    return op.handle
+    return op.action
   }
   if (op.kind === "syscall") {
     return op.capability.replace(/^host\./, "")

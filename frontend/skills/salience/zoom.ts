@@ -6,13 +6,13 @@ export type Section = "cue" | "leap" | "taste"
 export type Level = 1 | 2 | 3 | 4 | 5
 
 /** The ladder, from the least magnification to the most: each level shows one grain and nothing finer. */
-export const LEVEL_NAMES = ["Workspace", "Skill", "Framing", "Primitive", "Source"] as const
+export const LEVEL_NAMES = ["Home", "Skill", "Framing", "Primitive", "Source"] as const
 
 /** The framing id that addresses primitives scoped to no framing. */
 export const UNSCOPED = "unscoped"
 
 export type Zoom =
-  | { kind: "workspace"; level: 1 }
+  | { kind: "home"; level: 1 }
   | { kind: "skill"; level: 2; slug: string }
   | { kind: "framing"; level: 3; slug: string; framing: string }
   | { kind: "rethink"; level: 3; slug: string }
@@ -47,7 +47,7 @@ export function docKey(file: string): string {
 export const docOf = <D extends Pick<PromptDoc, "file">>(files: readonly D[], key: string): D | undefined => files.find((doc) => docKey(doc.file) === key)
 
 export const paths = {
-  workspace: (): string => "/",
+  home: (): string => "/",
   skill: (slug: string): string => `/skills/${slug}`,
   framing: (slug: string, id: string): string => `/skills/${slug}/framings/${id}`,
   rethink: (slug: string): string => `/skills/${slug}/rethink`,
@@ -67,7 +67,7 @@ const decoded = (segment: string): string => {
 export function parseZoom(route: string): Zoom | undefined {
   const parts = route.split("/").filter(Boolean).map(decoded)
 
-  if (parts.length === 0 || (parts.length === 1 && parts[0] === "skills")) return { kind: "workspace", level: 1 }
+  if (parts.length === 0 || (parts.length === 1 && parts[0] === "skills")) return { kind: "home", level: 1 }
   if (parts[0] !== "skills" || parts.length > 5) return undefined
 
   const slug = parts[1]!
@@ -88,7 +88,7 @@ export function parseZoom(route: string): Zoom | undefined {
 
 /** The route of a lens: `parseZoom` read back. */
 export function pathOf(zoom: Zoom): string {
-  if (zoom.kind === "workspace") return paths.workspace()
+  if (zoom.kind === "home") return paths.home()
   if (zoom.kind === "skill") return paths.skill(zoom.slug)
   if (zoom.kind === "framing") return paths.framing(zoom.slug, zoom.framing)
   if (zoom.kind === "rethink") return paths.rethink(zoom.slug)
@@ -247,13 +247,13 @@ export function flaggedOf(skill: Mapped): { section: "framing" | Section; id: st
 }
 
 /**
- * The lenses a zoom-out passes, from the workspace down to the lens itself. A primitive stands under its framing, and a
+ * The lenses a zoom-out passes, from the home down to the lens itself. A primitive stands under its framing, and a
  * source line under what it grounds; both are read from the skill, and stand under the skill alone where it is not known.
  */
 export function trailOf(zoom: Zoom, skill?: Mapped & { files: readonly Pick<PromptDoc, "file">[] }): Zoom[] {
-  const root: Zoom = { kind: "workspace", level: 1 }
+  const root: Zoom = { kind: "home", level: 1 }
 
-  if (zoom.kind === "workspace") return [root]
+  if (zoom.kind === "home") return [root]
 
   const top: Zoom = { kind: "skill", level: 2, slug: zoom.slug }
 

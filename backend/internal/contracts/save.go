@@ -1,13 +1,13 @@
-// Per-task auto-checkpoint save envelope and daemon runtime metadata contracts.
+// Per-baba auto-checkpoint save envelope and daemon runtime metadata contracts.
 package contracts
 
-// SaveEnvelope is the on-disk JSON checkpoint stored at saves/<taskId>.save.json.
+// SaveEnvelope is the on-disk JSON checkpoint stored at saves/<babaId>.save.json.
 type SaveEnvelope struct {
 	SchemaVersion int    `json:"schemaVersion"`
-	TaskID        string `json:"taskId"`
+	BabaID        string `json:"babaId"`
 	Skill         string `json:"skill"`
 	Title         string `json:"title,omitempty"`
-	ProjectDir    string `json:"projectDir"`
+	HomeDir       string `json:"homeDir"`
 	Gen           int    `json:"gen"`
 	SavedAt       string `json:"savedAt"`
 	State         any    `json:"state"`
@@ -20,5 +20,5 @@ type DaemonInfo struct {
 	Version   string `json:"version"`
 	Token     string `json:"token"`
 	StartedAt string `json:"startedAt"`
-	Home      string `json:"home"`
+	DataDir   string `json:"dataDir"`
 }

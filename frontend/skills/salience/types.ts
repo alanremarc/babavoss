@@ -19,7 +19,7 @@ export type SourceAnchor = {
   readonly quote?: string
 }
 
-export type GateKind = "always" | "reference" | "lens" | "member" | "surface"
+export type GateKind = "always" | "reference" | "lens" | "member" | "program"
 
 export type CueKind = "attend" | "mute"
 
@@ -155,7 +155,7 @@ export type SkillSummary = {
   readonly slug: string
   readonly title: string
   readonly path: string
-  readonly home: boolean
+  readonly userHome: boolean
   readonly hasBaba: boolean
   readonly thesis: string
   readonly posture: string
@@ -170,7 +170,7 @@ export type SkillSummary = {
 export type SkillsView = {
   readonly title: string
   readonly how: string
-  readonly project: string
+  readonly home: string
   readonly skills: SkillSummary[]
 }
 

@@ -1,4 +1,4 @@
-// WebSocket /__surface/rpc endpoint, leader/follower lease lifecycle, syscall dispatch, and VM RPC calls.
+// WebSocket /__baba/rpc endpoint, leader/follower lease lifecycle, syscall dispatch, and VM RPC calls.
 package daemon
 
 import (
@@ -23,9 +23,9 @@ const (
 
 type wsSocketData struct {
 	ClientID    string
-	TaskID      string
+	BabaID      string
 	Skill       string
-	ProjectDir  string
+	HomeDir     string
 	LaunchToken string
 	Headless    bool
 }
@@ -36,7 +36,7 @@ type rpcReplyResult struct {
 }
 
 type rpcRemoteError struct {
-	shape contracts.SurfaceErrorShape
+	shape contracts.HostErrorShape
 }
 
 func (e *rpcRemoteError) Error() string {
@@ -44,24 +44,24 @@ func (e *rpcRemoteError) Error() string {
 }
 
 type inboundClientFrame struct {
-	Type    string                       `json:"type"`
-	Role    contracts.ClientRole         `json:"role,omitempty"`
-	Steal   bool                         `json:"steal,omitempty"`
-	ID      string                       `json:"id,omitempty"`
-	OK      bool                         `json:"ok,omitempty"`
-	Result  json.RawMessage              `json:"result,omitempty"`
-	Error   *contracts.SurfaceErrorShape `json:"error,omitempty"`
-	Method  contracts.CapabilityName     `json:"method,omitempty"`
-	Params  json.RawMessage              `json:"params,omitempty"`
-	Handle  string                       `json:"handle,omitempty"`
-	Payload json.RawMessage              `json:"payload,omitempty"`
-	Route   string                       `json:"route,omitempty"`
-	Cause   *contracts.CallCause         `json:"cause,omitempty"`
-	State   json.RawMessage              `json:"state,omitempty"`
-	Layer   contracts.ConfigLayer        `json:"layer,omitempty"`
-	Values  map[string]any               `json:"values,omitempty"`
-	Reset   bool                         `json:"reset,omitempty"`
-	Keys    []string                     `json:"keys,omitempty"`
+	Type    string                    `json:"type"`
+	Role    contracts.ClientRole      `json:"role,omitempty"`
+	Steal   bool                      `json:"steal,omitempty"`
+	ID      string                    `json:"id,omitempty"`
+	OK      bool                      `json:"ok,omitempty"`
+	Result  json.RawMessage           `json:"result,omitempty"`
+	Error   *contracts.HostErrorShape `json:"error,omitempty"`
+	Method  contracts.CapabilityName  `json:"method,omitempty"`
+	Params  json.RawMessage           `json:"params,omitempty"`
+	Action  string                    `json:"action,omitempty"`
+	Payload json.RawMessage           `json:"payload,omitempty"`
+	Route   string                    `json:"route,omitempty"`
+	Cause   *contracts.CallCause      `json:"cause,omitempty"`
+	State   json.RawMessage           `json:"state,omitempty"`
+	Layer   contracts.ConfigLayer     `json:"layer,omitempty"`
+	Values  map[string]any            `json:"values,omitempty"`
+	Reset   bool                      `json:"reset,omitempty"`
+	Keys    []string                  `json:"keys,omitempty"`
 }
 
 type connectedClient struct {
@@ -149,7 +149,7 @@ func (d *Daemon) callClientRaw(
 	client *connectedClient,
 	buildFrame func(id string) contracts.RpcDaemonToClient,
 	timeout time.Duration,
-	op *taskOp,
+	op *babaOp,
 ) (json.RawMessage, error) {
 	if timeout <= 0 {
 		timeout = defaultRPCTimeout
@@ -214,7 +214,7 @@ func callClient[T any](
 func callClientFor[T any](
 	ctx context.Context,
 	d *Daemon,
-	op *taskOp,
+	op *babaOp,
 	client *connectedClient,
 	buildFrame func(id string) contracts.RpcDaemonToClient,
 ) (T, error) {
@@ -222,7 +222,7 @@ func callClientFor[T any](
 	raw, err := d.callClientRaw(ctx, client, func(id string) contracts.RpcDaemonToClient {
 		frame := buildFrame(id)
 		if op != nil {
-			frame.Cause = &contracts.CallCause{ID: id, Actor: op.actor, Handle: frame.Handle, Route: frame.Route}
+			frame.Cause = &contracts.CallCause{ID: id, Actor: op.actor, Action: frame.Action, Route: frame.Route}
 		}
 		return frame
 	}, d.rpcTimeout, op)
@@ -247,15 +247,15 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 		return
 	}
 
-	if parsedHost.Kind == core.HostRouteTask {
-		if parsedHost.Skill != record.Skill || parsedHost.TaskID != record.TaskID {
+	if parsedHost.Kind == core.HostRouteBaba {
+		if parsedHost.Skill != record.Skill || parsedHost.BabaID != record.BabaID {
 			http.Error(w, "Launch token origin mismatch", http.StatusForbidden)
 			return
 		}
 	} else {
 		qSkill := r.URL.Query().Get("skill")
-		qTaskID := r.URL.Query().Get("taskId")
-		if qSkill != record.Skill || qTaskID != record.TaskID {
+		qBabaID := r.URL.Query().Get("babaId")
+		if qSkill != record.Skill || qBabaID != record.BabaID {
 			http.Error(w, "Launch token scope mismatch", http.StatusForbidden)
 			return
 		}
@@ -287,14 +287,14 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 
 	data := wsSocketData{
 		ClientID:    clientID,
-		TaskID:      record.TaskID,
+		BabaID:      record.BabaID,
 		Skill:       record.Skill,
-		ProjectDir:  record.ProjectDir,
+		HomeDir:     record.HomeDir,
 		LaunchToken: token,
 		Headless:    record.Headless,
 	}
 
-	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.BabaID, data.Skill, data.HomeDir)
 	client := newConnectedClient(clientID, role, conn)
 
 	slot.mu.Lock()
@@ -322,9 +322,9 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 				case "state_flush":
 					d.handleStateFlush(data, msg.State)
 				case "skill_settings_get":
-					d.handleSkillSettingsGet(client.send, data.Skill, data.ProjectDir, msg.ID)
+					d.handleSkillSettingsGet(client.send, data.Skill, data.HomeDir, msg.ID)
 				case "skill_settings_patch":
-					d.handleSkillSettingsPatch(client.send, data.Skill, data.ProjectDir, msg)
+					d.handleSkillSettingsPatch(client.send, data.Skill, data.HomeDir, msg)
 				}
 			}
 		}
@@ -359,7 +359,7 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 			if msg.OK {
 				ch <- rpcReplyResult{raw: msg.Result}
 			} else {
-				shape := contracts.SurfaceErrorShape{
+				shape := contracts.HostErrorShape{
 					Code:    contracts.E_RUNTIME_FAILED,
 					Message: "client RPC error",
 				}
@@ -386,8 +386,8 @@ func (d *Daemon) handleWS(w http.ResponseWriter, r *http.Request, parsedHost cor
 	d.handleWsDisconnect(client, data)
 }
 
-func (d *Daemon) getLeaderClient(slot *taskRuntimeSlot) *connectedClient {
-	snap, ok := d.tasks.Get(slot.taskID)
+func (d *Daemon) getLeaderClient(slot *babaRuntimeSlot) *connectedClient {
+	snap, ok := d.babas.Get(slot.babaID)
 	if !ok || snap.LeaderClientID == nil {
 		return nil
 	}
@@ -397,7 +397,7 @@ func (d *Daemon) getLeaderClient(slot *taskRuntimeSlot) *connectedClient {
 	return c
 }
 
-func (d *Daemon) pushViewToFollowers(slot *taskRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
+func (d *Daemon) pushViewToFollowers(slot *babaRuntimeSlot, gen int, view contracts.ViewSnapshot, excludeClientID string) {
 	slot.mu.Lock()
 	targets := make([]*connectedClient, 0, len(slot.clients))
 	for _, c := range slot.clients {
@@ -419,29 +419,29 @@ func (d *Daemon) pushViewToFollowers(slot *taskRuntimeSlot, gen int, view contra
 
 func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal bool) {
 	ctx := context.Background()
-	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.BabaID, data.Skill, data.HomeDir)
 
 	if client.role == contracts.ClientRoleHeadless {
 		saved, _ := d.hydrateGenFromDisk(ctx, slot)
-		currentSnap, ok := d.tasks.Get(slot.taskID)
+		currentSnap, ok := d.babas.Get(slot.babaID)
 
-		if ok && currentSnap.State == contracts.TaskStateClosed {
-			woke, err := d.tasks.WakeHeadless(slot.taskID, client.clientID)
+		if ok && currentSnap.State == contracts.BabaStateClosed {
+			woke, err := d.babas.WakeHeadless(slot.babaID, client.clientID)
 			if err != nil {
 				return
 			}
 			if woke.Effect != nil {
 				_ = d.appendAudit(ctx, contracts.AuditEvent{
 					TS:     nowISO(),
-					TaskID: slot.taskID,
+					BabaID: slot.babaID,
 					Skill:  slot.skill,
 					Actor:  contracts.AuditActorSystem,
-					Kind:   contracts.AuditKindTask,
+					Kind:   contracts.AuditKindBaba,
 					From:   woke.Effect.From,
 					To:     woke.Effect.To,
 					Reason: string(woke.Effect.Reason),
 				})
-				d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
+				d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 			}
 
 			frame := contracts.RpcDaemonToClient{
@@ -466,13 +466,13 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 		} else {
 			client.send(contracts.RpcDaemonToClient{
 				Type:   "lease_demoted",
-				Reason: "browser holds task",
+				Reason: "browser holds baba",
 			})
 		}
 		return
 	}
 
-	if snap, ok := d.tasks.Get(slot.taskID); ok && snap.State == contracts.TaskStateHeadless {
+	if snap, ok := d.babas.Get(slot.babaID); ok && snap.State == contracts.BabaStateHeadless {
 		d.waitUntilAnswered(client.ctx, slot)
 	}
 	if err := slot.acquire(client.ctx); err != nil {
@@ -483,11 +483,11 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	slot.cancelDisconnectTimer()
 
 	saved, _ := d.hydrateGenFromDisk(ctx, slot)
-	currentSnap, hasSnap := d.tasks.Get(slot.taskID)
+	currentSnap, hasSnap := d.babas.Get(slot.babaID)
 	latestSnapshot := saved
 	staleLeaderReplaced := false
 
-	if hasSnap && currentSnap.State == contracts.TaskStateBrowser && currentSnap.LeaderClientID != nil {
+	if hasSnap && currentSnap.State == contracts.BabaStateBrowser && currentSnap.LeaderClientID != nil {
 		priorID := *currentSnap.LeaderClientID
 		if priorID != client.clientID {
 			slot.mu.Lock()
@@ -495,19 +495,19 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 			slot.mu.Unlock()
 			if !priorAlive {
 				// Prior browser WS dropped during a reload grace window; clean it up silently so the reloaded tab takes leadership cleanly.
-				d.tasks.DisconnectClient(slot.taskID, priorID, contracts.TaskTransitionReload, false)
-				currentSnap, hasSnap = d.tasks.Get(slot.taskID)
+				d.babas.DisconnectClient(slot.babaID, priorID, contracts.BabaTransitionReload, false)
+				currentSnap, hasSnap = d.babas.Get(slot.babaID)
 				staleLeaderReplaced = true
 			}
 		}
 	}
 
-	if hasSnap && currentSnap.State == contracts.TaskStateHeadless {
+	if hasSnap && currentSnap.State == contracts.BabaStateHeadless {
 		headlessClient := d.getLeaderClient(slot)
 		if headlessClient != nil {
 			if waitErr := headlessClient.waitReady(ctx); waitErr == nil {
 				if err := d.persistCheckpoint(ctx, slot, headlessClient, currentSnap.Gen); err == nil {
-					if reloaded, loadErr := d.saves.Load(ctx, slot.taskID); loadErr == nil && reloaded != nil {
+					if reloaded, loadErr := d.saves.Load(ctx, slot.babaID); loadErr == nil && reloaded != nil {
 						latestSnapshot = reloaded
 					}
 				}
@@ -527,11 +527,11 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 			_ = toStop.Stop(stopCtx)
 			cancel()
 		}
-	} else if hasSnap && currentSnap.State == contracts.TaskStateBrowser && steal {
+	} else if hasSnap && currentSnap.State == contracts.BabaStateBrowser && steal {
 		priorLeader := d.getLeaderClient(slot)
 		if priorLeader != nil && priorLeader.clientID != client.clientID {
 			if err := d.persistCheckpoint(ctx, slot, priorLeader, currentSnap.Gen); err == nil {
-				if reloaded, loadErr := d.saves.Load(ctx, slot.taskID); loadErr == nil && reloaded != nil {
+				if reloaded, loadErr := d.saves.Load(ctx, slot.babaID); loadErr == nil && reloaded != nil {
 					latestSnapshot = reloaded
 				}
 			}
@@ -547,24 +547,24 @@ func (d *Daemon) handleWsHello(client *connectedClient, data wsSocketData, steal
 	slot.reloading = false
 	slot.mu.Unlock()
 
-	connected, err := d.tasks.ConnectBrowser(slot.taskID, client.clientID, steal, !isReloadReconnect)
+	connected, err := d.babas.ConnectBrowser(slot.babaID, client.clientID, steal, !isReloadReconnect)
 	if err != nil {
 		return
 	}
-	d.recordOpenTask(slot.taskID, slot.skill, slot.getProjectDir(), slot.getTitle())
+	d.recordOpenBaba(slot.babaID, slot.skill, slot.getHomeDir(), slot.getTitle())
 
 	if connected.Effect != nil {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:     nowISO(),
-			TaskID: slot.taskID,
+			BabaID: slot.babaID,
 			Skill:  slot.skill,
 			Actor:  contracts.AuditActorPerson,
-			Kind:   contracts.AuditKindTask,
+			Kind:   contracts.AuditKindBaba,
 			From:   connected.Effect.From,
 			To:     connected.Effect.To,
 			Reason: string(connected.Effect.Reason),
 		})
-		d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
+		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 	}
 
 	assignFrame := contracts.RpcDaemonToClient{
@@ -604,7 +604,7 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 		return
 	}
 
-	slot := d.getSlot(data.TaskID)
+	slot := d.getSlot(data.BabaID)
 	if slot == nil {
 		return
 	}
@@ -629,7 +629,7 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 	slot.mu.Unlock()
 
 	if client.role == contracts.ClientRoleBrowser && !reloading && remainingClients == 0 {
-		// Give Studio a brief reload grace window before marking the task closed so F5 reloads keep open tabs alive.
+		// Give Studio a brief reload grace window before marking the baba closed so F5 reloads keep open tabs alive.
 		const browserReloadGrace = 1500 * time.Millisecond
 		slot.mu.Lock()
 		if slot.disconnectTimer != nil {
@@ -657,28 +657,28 @@ func (d *Daemon) handleWsDisconnect(client *connectedClient, data wsSocketData) 
 			slot.reloading = false
 			slot.mu.Unlock()
 
-			d.finalizeWsDisconnect(bgCtx, slot, client, contracts.TaskTransitionTabClose, true)
+			d.finalizeWsDisconnect(bgCtx, slot, client, contracts.BabaTransitionTabClose, true)
 		})
 		slot.disconnectTimer = timerRef
 		slot.mu.Unlock()
 		return
 	}
 
-	reason := contracts.TaskTransitionTabClose
+	reason := contracts.BabaTransitionTabClose
 	if reloading {
-		reason = contracts.TaskTransitionReload
+		reason = contracts.BabaTransitionReload
 	}
 	d.finalizeWsDisconnect(ctx, slot, client, reason, !reloading)
 }
 
 func (d *Daemon) finalizeWsDisconnect(
 	ctx context.Context,
-	slot *taskRuntimeSlot,
+	slot *babaRuntimeSlot,
 	client *connectedClient,
-	reason contracts.TaskTransitionReason,
+	reason contracts.BabaTransitionReason,
 	emitNotice bool,
 ) {
-	disconnected := d.tasks.DisconnectClient(slot.taskID, client.clientID, reason, emitNotice)
+	disconnected := d.babas.DisconnectClient(slot.babaID, client.clientID, reason, emitNotice)
 
 	if disconnected.Effect != nil {
 		actor := contracts.AuditActorSystem
@@ -687,22 +687,22 @@ func (d *Daemon) finalizeWsDisconnect(
 		}
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:     nowISO(),
-			TaskID: slot.taskID,
+			BabaID: slot.babaID,
 			Skill:  slot.skill,
 			Actor:  actor,
-			Kind:   contracts.AuditKindTask,
+			Kind:   contracts.AuditKindBaba,
 			From:   disconnected.Effect.From,
 			To:     disconnected.Effect.To,
 			Reason: string(disconnected.Effect.Reason),
 		})
-		d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
+		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 
 		if disconnected.Effect.PromoteClientID != "" && disconnected.Snapshot != nil {
 			slot.mu.Lock()
 			promoted := slot.clients[disconnected.Effect.PromoteClientID]
 			slot.mu.Unlock()
 			if promoted != nil {
-				saved, _ := d.saves.Load(ctx, slot.taskID)
+				saved, _ := d.saves.Load(ctx, slot.babaID)
 				frame := contracts.RpcDaemonToClient{
 					Type:        "lease_promoted",
 					Gen:         disconnected.Snapshot.Gen,
@@ -720,19 +720,19 @@ func (d *Daemon) finalizeWsDisconnect(
 	remaining := len(slot.clients)
 	slot.mu.Unlock()
 	if remaining == 0 && d.capabilities != nil {
-		_ = d.capabilities.CloseWatches(ctx, slot.taskID)
+		_ = d.capabilities.CloseWatches(ctx, slot.babaID)
 	}
 }
 
 func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg inboundClientFrame) {
 	ctx := client.ctx
-	skill, err := d.resolveSkillForRuntime(ctx, data.ProjectDir, data.Skill)
+	skill, err := d.resolveSkillForRuntime(ctx, data.HomeDir, data.Skill)
 	if err != nil || skill == nil {
 		client.send(contracts.RpcDaemonToClient{
 			Type: "syscall_result",
 			ID:   msg.ID,
 			OK:   false,
-			Error: &contracts.SurfaceErrorShape{
+			Error: &contracts.HostErrorShape{
 				Code:    contracts.E_NOT_FOUND,
 				Message: fmt.Sprintf(`skill "%s" not found`, data.Skill),
 			},
@@ -751,10 +751,10 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 	}
 
 	result, execErr := d.capabilities.Execute(ctx, msg.Method, params, contracts.HostSyscallContext{
-		TaskID:        data.TaskID,
-		Skill:         *skill,
-		WorkspaceRoot: data.ProjectDir,
-		Cause:         cause,
+		BabaID:   data.BabaID,
+		Skill:    *skill,
+		HomeRoot: data.HomeDir,
+		Cause:    cause,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
 			evCopy := ev
 			client.send(contracts.RpcDaemonToClient{
@@ -766,7 +766,7 @@ func (d *Daemon) handleSyscall(client *connectedClient, data wsSocketData, msg i
 	if execErr != nil {
 		shape, ok := capabilities.ExtractErrorShape(execErr)
 		if !ok {
-			shape = contracts.SurfaceErrorShape{
+			shape = contracts.HostErrorShape{
 				Code:    contracts.E_INTERNAL,
 				Message: execErr.Error(),
 			}
@@ -794,21 +794,21 @@ func (d *Daemon) runPersonOp(
 	client *connectedClient,
 	data wsSocketData,
 	msg inboundClientFrame,
-	handle func(*taskOp, *connectedClient, inboundClientFrame),
+	action func(*babaOp, *connectedClient, inboundClientFrame),
 ) {
-	slot := d.getOrCreateSlot(data.TaskID, data.Skill, data.ProjectDir)
+	slot := d.getOrCreateSlot(data.BabaID, data.Skill, data.HomeDir)
 	_, _, _ = untilHeld(client.ctx, func(ctx context.Context, onHold func(contracts.HeldCall)) (struct{}, error) {
 		op, err := slot.beginOp(ctx, contracts.AuditActorPerson, onHold)
 		if err != nil {
 			return struct{}{}, err
 		}
 		defer op.end()
-		handle(op, client, msg)
+		action(op, client, msg)
 		return struct{}{}, nil
 	}, func(struct{}, error) {})
 }
 
-func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboundClientFrame) {
+func (d *Daemon) handlePersonAct(op *babaOp, client *connectedClient, msg inboundClientFrame) {
 	ctx := context.Background()
 	slot := op.slot
 
@@ -817,9 +817,9 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 	if leader == nil {
 		client.send(contracts.RpcDaemonToClient{
 			Type: "error",
-			Error: &contracts.SurfaceErrorShape{
+			Error: &contracts.HostErrorShape{
 				Code:    contracts.E_LEASE_LOST,
-				Message: "no active leader for task",
+				Message: "no active leader for baba",
 			},
 		})
 		return
@@ -828,7 +828,7 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 	if err := leader.waitReady(ctx); err != nil {
 		client.send(contracts.RpcDaemonToClient{
 			Type: "error",
-			Error: &contracts.SurfaceErrorShape{
+			Error: &contracts.HostErrorShape{
 				Code:    contracts.E_RUNTIME_FAILED,
 				Message: err.Error(),
 			},
@@ -842,7 +842,7 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 	}
 
 	genBefore := 0
-	if snap, ok := d.tasks.Get(slot.taskID); ok {
+	if snap, ok := d.babas.Get(slot.babaID); ok {
 		genBefore = snap.Gen
 	}
 
@@ -850,16 +850,16 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 		return contracts.RpcDaemonToClient{
 			Type:    "vm_act",
 			ID:      id,
-			Handle:  msg.Handle,
+			Action:  msg.Action,
 			Payload: payload,
 			Route:   msg.Route,
 		}
 	})
 	if err != nil {
-		d.logf("person_act error on %s (%s): %v", slot.taskID, msg.Handle, err)
+		d.logf("person_act error on %s (%s): %v", slot.babaID, msg.Action, err)
 		client.send(contracts.RpcDaemonToClient{
 			Type: "error",
-			Error: &contracts.SurfaceErrorShape{
+			Error: &contracts.HostErrorShape{
 				Code:    contracts.E_RUNTIME_FAILED,
 				Message: err.Error(),
 			},
@@ -867,8 +867,8 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 		return
 	}
 
-	if op.held() { // the task may have moved on while the person decided
-		if snap, ok := d.tasks.Get(slot.taskID); ok {
+	if op.held() { // the baba may have moved on while the person decided
+		if snap, ok := d.babas.Get(slot.babaID); ok {
 			genBefore = snap.Gen
 		}
 	}
@@ -876,11 +876,11 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 	if !result.OK {
 		_ = d.appendAudit(ctx, contracts.AuditEvent{
 			TS:        nowISO(),
-			TaskID:    slot.taskID,
+			BabaID:    slot.babaID,
 			Skill:     slot.skill,
 			Actor:     contracts.AuditActorPerson,
 			Kind:      contracts.AuditKindAct,
-			Handle:    msg.Handle,
+			Action:    msg.Action,
 			GenBefore: genBefore,
 			GenAfter:  genBefore,
 			Status:    422,
@@ -900,11 +900,11 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 
 	genAfter := genBefore
 	if !result.Quiet {
-		if nextGen, advErr := d.tasks.AdvanceGen(slot.taskID); advErr == nil {
+		if nextGen, advErr := d.babas.AdvanceGen(slot.babaID); advErr == nil {
 			genAfter = nextGen
 		}
 		_ = d.persistCheckpoint(ctx, slot, leader, genAfter)
-		d.emitStudioEvent(contracts.StudioEventTasksChanged, map[string]any{"taskId": slot.taskID})
+		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 	}
 
 	route := result.Route
@@ -914,7 +914,7 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 	if route == "" {
 		route = "/"
 	}
-	d.tasks.SetRoute(slot.taskID, route)
+	d.babas.SetRoute(slot.babaID, route)
 
 	view, viewErr := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
@@ -931,11 +931,11 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 
 	_ = d.appendAudit(ctx, contracts.AuditEvent{
 		TS:        nowISO(),
-		TaskID:    slot.taskID,
+		BabaID:    slot.babaID,
 		Skill:     slot.skill,
 		Actor:     contracts.AuditActorPerson,
 		Kind:      contracts.AuditKindAct,
-		Handle:    msg.Handle,
+		Action:    msg.Action,
 		GenBefore: genBefore,
 		GenAfter:  genAfter,
 		Status:    200,
@@ -956,7 +956,7 @@ func (d *Daemon) handlePersonAct(op *taskOp, client *connectedClient, msg inboun
 	d.pushViewToFollowers(slot, genAfter, view, client.clientID)
 }
 
-func (d *Daemon) handlePersonView(op *taskOp, client *connectedClient, msg inboundClientFrame) {
+func (d *Daemon) handlePersonView(op *babaOp, client *connectedClient, msg inboundClientFrame) {
 	ctx := context.Background()
 	slot := op.slot
 
@@ -969,14 +969,14 @@ func (d *Daemon) handlePersonView(op *taskOp, client *connectedClient, msg inbou
 	}
 
 	gen := 0
-	if snap, ok := d.tasks.Get(slot.taskID); ok {
+	if snap, ok := d.babas.Get(slot.babaID); ok {
 		gen = snap.Gen
 	}
 	route := msg.Route
 	if route == "" {
 		route = "/"
 	}
-	d.tasks.SetRoute(slot.taskID, route)
+	d.babas.SetRoute(slot.babaID, route)
 
 	view, err := callClientFor[contracts.ViewSnapshot](ctx, d, op, leader, func(id string) contracts.RpcDaemonToClient {
 		return contracts.RpcDaemonToClient{
@@ -986,7 +986,7 @@ func (d *Daemon) handlePersonView(op *taskOp, client *connectedClient, msg inbou
 		}
 	})
 	if err != nil {
-		d.logf("person_view error on %s: %v", slot.taskID, err)
+		d.logf("person_view error on %s: %v", slot.babaID, err)
 		return
 	}
 	normalizeViewSnapshot(&view)
@@ -1001,7 +1001,7 @@ func (d *Daemon) handlePersonView(op *taskOp, client *connectedClient, msg inbou
 }
 
 func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
-	slot := d.getSlot(data.TaskID)
+	slot := d.getSlot(data.BabaID)
 	if slot != nil && slot.isReloading() {
 		return
 	}
@@ -1010,7 +1010,7 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 		_ = json.Unmarshal(rawState, &state)
 	}
 	gen := 0
-	if snap, ok := d.tasks.Get(data.TaskID); ok {
+	if snap, ok := d.babas.Get(data.BabaID); ok {
 		gen = snap.Gen
 	}
 	title := ""
@@ -1019,10 +1019,10 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 	}
 	_ = d.saves.Save(context.Background(), contracts.SaveEnvelope{
 		SchemaVersion: 1,
-		TaskID:        data.TaskID,
+		BabaID:        data.BabaID,
 		Skill:         data.Skill,
 		Title:         title,
-		ProjectDir:    data.ProjectDir,
+		HomeDir:       data.HomeDir,
 		Gen:           gen,
 		SavedAt:       nowISO(),
 		State:         state,
@@ -1032,12 +1032,12 @@ func (d *Daemon) handleStateFlush(data wsSocketData, rawState json.RawMessage) {
 func (d *Daemon) serveSettingsWS(conn *websocket.Conn, clientID string, record launchTokenRecord) {
 	ctx, cancel := context.WithCancel(context.Background())
 	client := &settingsSocketClient{
-		clientID:   clientID,
-		skill:      record.Skill,
-		projectDir: record.ProjectDir,
-		conn:       conn,
-		ctx:        ctx,
-		cancel:     cancel,
+		clientID: clientID,
+		skill:    record.Skill,
+		homeDir:  record.HomeDir,
+		conn:     conn,
+		ctx:      ctx,
+		cancel:   cancel,
 	}
 
 	d.settingsClientsMu.Lock()
@@ -1062,21 +1062,21 @@ func (d *Daemon) serveSettingsWS(conn *websocket.Conn, clientID string, record l
 		}
 		switch msg.Type {
 		case "skill_settings_get":
-			d.handleSkillSettingsGet(client.send, record.Skill, record.ProjectDir, msg.ID)
+			d.handleSkillSettingsGet(client.send, record.Skill, record.HomeDir, msg.ID)
 		case "skill_settings_patch":
-			d.handleSkillSettingsPatch(client.send, record.Skill, record.ProjectDir, msg)
+			d.handleSkillSettingsPatch(client.send, record.Skill, record.HomeDir, msg)
 		}
 	}
 }
 
-func (d *Daemon) handleSkillSettingsGet(sendFn func(contracts.RpcDaemonToClient), skill, projectDir, id string) {
-	snap, err := d.GetLayeredSkillSettings(context.Background(), skill, projectDir)
+func (d *Daemon) handleSkillSettingsGet(sendFn func(contracts.RpcDaemonToClient), skill, homeDir, id string) {
+	snap, err := d.GetLayeredSkillSettings(context.Background(), skill, homeDir)
 	if err != nil {
 		sendFn(contracts.RpcDaemonToClient{
 			Type:  "skill_settings_result",
 			ID:    id,
 			OK:    false,
-			Error: &contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()},
+			Error: &contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()},
 		})
 		return
 	}
@@ -1089,20 +1089,20 @@ func (d *Daemon) handleSkillSettingsGet(sendFn func(contracts.RpcDaemonToClient)
 	})
 }
 
-func (d *Daemon) handleSkillSettingsPatch(sendFn func(contracts.RpcDaemonToClient), skill, projectDir string, msg inboundClientFrame) {
+func (d *Daemon) handleSkillSettingsPatch(sendFn func(contracts.RpcDaemonToClient), skill, homeDir string, msg inboundClientFrame) {
 	snap, err := d.UpdateSkillSettings(context.Background(), skill, contracts.ApiSkillSettingsPatchRequest{
-		Layer:      msg.Layer,
-		ProjectDir: projectDir,
-		Values:     msg.Values,
-		Reset:      msg.Reset,
-		Keys:       msg.Keys,
+		Layer:   msg.Layer,
+		HomeDir: homeDir,
+		Values:  msg.Values,
+		Reset:   msg.Reset,
+		Keys:    msg.Keys,
 	})
 	if err != nil {
 		sendFn(contracts.RpcDaemonToClient{
 			Type:  "skill_settings_result",
 			ID:    msg.ID,
 			OK:    false,
-			Error: &contracts.SurfaceErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()},
+			Error: &contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()},
 		})
 		return
 	}
@@ -1122,7 +1122,7 @@ func normalizeViewSnapshot(v *contracts.ViewSnapshot) {
 	if v.Facts == nil {
 		v.Facts = map[string]any{}
 	}
-	if v.Handles == nil {
-		v.Handles = []contracts.HandleDescriptor{}
+	if v.Actions == nil {
+		v.Actions = []contracts.ActionDescriptor{}
 	}
 }

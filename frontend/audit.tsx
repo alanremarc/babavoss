@@ -58,8 +58,8 @@ const FINDING_LABEL: Readonly<Record<DiagnosticKind, string>> = {
   unstructured_fact: "Unstructured fact",
   unscoped_route: "Unscoped route",
   diff_amplification: "Diff amplification",
-  offered_handle_refused: "Offered handle refused",
-  undocumented_handle: "Undocumented handle",
+  offered_action_refused: "Offered action refused",
+  undocumented_action: "Undocumented action",
   vague_answer: "Vague answer",
   noisy_gen_churn: "Noisy gen churn",
   read_storm: "Read storm",
@@ -140,7 +140,7 @@ function JournalSection({ entries, showSkill }: { readonly entries: readonly Jou
       </h2>
       <div className="flex flex-col gap-3.5">
         {shown.map((entry) => {
-          const where = [showSkill ? entry.skill : null, entry.taskId].filter(Boolean).join(" · ")
+          const where = [showSkill ? entry.skill : null, entry.babaId].filter(Boolean).join(" · ")
 
           return (
             <div key={entry.ts + entry.text} className={cn("flex items-start gap-2.5", entry.stale && "opacity-55")}>
@@ -187,8 +187,8 @@ function describeEvent(ev: AuditEvent): string {
     if ((ev.maxFactDepth ?? 0) > 3) {
       flags.push(`depth ${ev.maxFactDepth}`)
     }
-    if ((ev.undocumentedHandles ?? 0) > 0) {
-      flags.push(`${ev.undocumentedHandles} undoc`)
+    if ((ev.undocumentedActions ?? 0) > 0) {
+      flags.push(`${ev.undocumentedActions} undoc`)
     }
     const tail = flags.length > 0 ? ` · ${flags.join(", ")}` : ""
 
@@ -207,12 +207,12 @@ function describeEvent(ev: AuditEvent): string {
     }
     const tail = flags.length > 0 ? ` · ${flags.join(", ")}` : ""
 
-    return `${ev.handle} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`
+    return `${ev.action} → ${ev.status} (g${ev.genBefore}→${ev.genAfter}) · ${Math.round(ev.latencyMs)}ms${tail}`
   }
   if (ev.kind === "syscall") {
     const name = ev.label ? `${ev.label} (${ev.capability.replace(/^host\./, "")})` : ev.capability.replace(/^host\./, "")
     const code = ev.exitCode ? ` exit ${ev.exitCode}` : ev.httpStatus ? ` ${ev.httpStatus}` : ""
-    const cause = ev.actor === "system" ? "" : ` · by ${ev.actor}${ev.handle ? ` ${ev.handle}` : ""}`
+    const cause = ev.actor === "system" ? "" : ` · by ${ev.actor}${ev.action ? ` ${ev.action}` : ""}`
     const waited = ev.waitMs ? ` · waited ${(ev.waitMs / 1000).toFixed(1)}s` : ""
 
     return `${name} [${ev.outcome}${code}] ${ev.target} · ${Math.round(ev.latencyMs)}ms${cause}${waited}`
@@ -321,7 +321,7 @@ function ActorSplit({ actors }: { readonly actors: Readonly<Record<AuditEvent["a
 
 function AuditConfigPopover({
   cfg,
-  isProject,
+  isHome,
   activeLayer,
   editLayer,
   saving,
@@ -329,11 +329,11 @@ function AuditConfigPopover({
   onPatch,
 }: {
   readonly cfg: LayeredAuditSettings
-  readonly isProject: boolean
+  readonly isHome: boolean
   readonly activeLayer: ConfigLayer
-  readonly editLayer: "project" | "local"
+  readonly editLayer: "home" | "local"
   readonly saving: boolean
-  readonly onEditLayer: (layer: "project" | "local") => void
+  readonly onEditLayer: (layer: "home" | "local") => void
   readonly onPatch: (patch: AuditConfigPatch) => void
 }) {
   const layerPatch = cfg.layers[activeLayer]
@@ -354,14 +354,14 @@ function AuditConfigPopover({
           <div className="flex items-center justify-between gap-2">
             <span className="text-meta font-semibold text-foreground">Audit config</span>
             <div className="flex items-center gap-1">
-              {isProject && (
+              {isHome && (
                 <Segmented
                   label="Audit config layer"
                   size="xs"
                   value={editLayer}
                   options={[
                     { value: "local", label: "Local", icon: <LaptopIcon aria-hidden /> },
-                    { value: "project", label: "Git", icon: <GitBranchIcon aria-hidden /> },
+                    { value: "home", label: "Git", icon: <GitBranchIcon aria-hidden /> },
                   ]}
                   onChange={onEditLayer}
                 />
@@ -430,21 +430,21 @@ function AuditConfigPopover({
 }
 
 export function AuditPage({ skill }: { readonly skill?: string } = {}) {
-  const { api, workspace, layeredSettings, navigate, notify, updateSettings } = useStudio()
+  const { api, home, layeredSettings, navigate, notify, updateSettings } = useStudio()
   const [filter, setFilter] = useState("")
   const [appliedFilter, setAppliedFilter] = useState("")
   const [userScopeMode, setUserScopeMode] = useState<"user" | "all">("all")
   const [windowKind, setWindowKind] = useState<AuditWindowKind>("all")
-  const [editLayer, setEditLayer] = useState<"project" | "local">("local")
+  const [editLayer, setEditLayer] = useState<"home" | "local">("local")
   const [traceOpen, setTraceOpen] = useState(false)
   const [flaggedOnly, setFlaggedOnly] = useState(false)
   const [data, setData] = useState<ApiAuditResponse | null>(null)
   const [savingConfig, setSavingConfig] = useState(false)
 
-  const projectSlug = workspace.slug
-  // The home folder is where user-wide settings live, so its audit can also cover every workspace.
-  const isHomeWorkspace = workspace.displayPath === "~"
-  const isGlobalView = isHomeWorkspace && userScopeMode === "all"
+  const homeSlug = home.slug
+  // The home folder is where user-wide settings live, so its audit can also cover every home.
+  const isHomeHome = home.displayPath === "~"
+  const isGlobalView = isHomeHome && userScopeMode === "all"
   const activeLayer: ConfigLayer = isGlobalView ? "user" : editLayer
 
   const load = useCallback(
@@ -456,13 +456,13 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
           params.set("skill", skill)
         }
         if (appliedFilter) {
-          params.set("taskId", appliedFilter)
+          params.set("babaId", appliedFilter)
         }
         if (isGlobalView) {
           params.set("scope", "all")
         } else {
-          params.set("project", projectSlug)
-          params.set("scope", "project")
+          params.set("home", homeSlug)
+          params.set("scope", "home")
         }
         const res = await api<ApiAuditResponse & { error?: unknown }>(`/__api/audit?${params.toString()}`)
 
@@ -473,7 +473,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         // Ignore transient load errors (e.g. during host restart)
       }
     },
-    [api, appliedFilter, isGlobalView, projectSlug, skill],
+    [api, appliedFilter, isGlobalView, homeSlug, skill],
   )
 
   useEffect(() => {
@@ -488,7 +488,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
         body: JSON.stringify({
           ...patch,
           layer: activeLayer,
-          project: projectSlug,
+          home: homeSlug,
         }),
       })
       notify(patch.reset ? `Reset ${activeLayer} audit overrides` : `Saved audit config (${activeLayer})`)
@@ -603,13 +603,13 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {isHomeWorkspace && (
+            {isHomeHome && (
               <Segmented
                 label="Audit scope"
                 size="xs"
                 value={userScopeMode}
                 options={[
-                  { value: "all", label: "All workspaces" },
+                  { value: "all", label: "All homes" },
                   { value: "user", label: "This folder" },
                 ]}
                 onChange={setUserScopeMode}
@@ -629,7 +629,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
             {!skill && cfg && (
               <AuditConfigPopover
                 cfg={cfg}
-                isProject={!isGlobalView}
+                isHome={!isGlobalView}
                 activeLayer={activeLayer}
                 editLayer={editLayer}
                 saving={savingConfig}
@@ -689,7 +689,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                 note={
                   recording
                     ? windowKind === "all"
-                      ? "The pulse appears as soon as a task is viewed or acted on."
+                      ? "The pulse appears as soon as a baba is viewed or acted on."
                       : "No operations recorded in this window."
                     : "Recording is paused."
                 }
@@ -804,7 +804,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && setAppliedFilter(filter.trim())}
-                    placeholder="Filter taskId…"
+                    placeholder="Filter babaId…"
                     className="ml-2 h-6 w-36 font-mono text-meta"
                   />
                 </div>
@@ -830,7 +830,7 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
                         </span>
                         <span className="w-12 shrink-0 text-badge text-subtle-foreground">{ev.kind}</span>
                         <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                          <span className="text-foreground">{ev.taskId}</span> {describeEvent(ev)}
+                          <span className="text-foreground">{ev.babaId}</span> {describeEvent(ev)}
                         </span>
                       </div>
                     )

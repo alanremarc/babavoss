@@ -1,9 +1,9 @@
-// WebSocket RPC frames between Baba Studio Host and Task VMs plus CLI/Studio control API envelopes.
+// WebSocket RPC frames between Baba Studio Host and Baba VMs plus CLI/Studio control API envelopes.
 package contracts
 
 import "encoding/json"
 
-// ClientRole identifies whether a Task VM WebSocket client is a browser tab or headless runtime.
+// ClientRole identifies whether a Baba VM WebSocket client is a browser tab or headless runtime.
 type ClientRole string
 
 const (
@@ -11,26 +11,26 @@ const (
 	ClientRoleHeadless ClientRole = "headless"
 )
 
-// RpcClientToDaemon is a WebSocket RPC message sent from a Task VM client to the daemon.
+// RpcClientToDaemon is a WebSocket RPC message sent from a Baba VM client to the daemon.
 type RpcClientToDaemon struct {
-	Type    string             `json:"type"`
-	Role    ClientRole         `json:"role,omitempty"`
-	Steal   bool               `json:"steal,omitempty"`
-	ID      string             `json:"id,omitempty"`
-	OK      bool               `json:"ok,omitempty"`
-	Result  any                `json:"result,omitempty"`
-	Error   *SurfaceErrorShape `json:"error,omitempty"`
-	Method  CapabilityName     `json:"method,omitempty"`
-	Params  any                `json:"params,omitempty"`
-	Handle  string             `json:"handle,omitempty"`
-	Payload any                `json:"payload,omitempty"`
-	Route   string             `json:"route,omitempty"`
-	State   any                `json:"state,omitempty"`
-	Layer   ConfigLayer        `json:"layer,omitempty"`
-	Values  map[string]any     `json:"values,omitempty"`
-	Reset   bool               `json:"reset,omitempty"`
-	Keys    []string           `json:"keys,omitempty"`
-	Cause   *CallCause         `json:"cause,omitempty"`
+	Type    string          `json:"type"`
+	Role    ClientRole      `json:"role,omitempty"`
+	Steal   bool            `json:"steal,omitempty"`
+	ID      string          `json:"id,omitempty"`
+	OK      bool            `json:"ok,omitempty"`
+	Result  any             `json:"result,omitempty"`
+	Error   *HostErrorShape `json:"error,omitempty"`
+	Method  CapabilityName  `json:"method,omitempty"`
+	Params  any             `json:"params,omitempty"`
+	Action  string          `json:"action,omitempty"`
+	Payload any             `json:"payload,omitempty"`
+	Route   string          `json:"route,omitempty"`
+	State   any             `json:"state,omitempty"`
+	Layer   ConfigLayer     `json:"layer,omitempty"`
+	Values  map[string]any  `json:"values,omitempty"`
+	Reset   bool            `json:"reset,omitempty"`
+	Keys    []string        `json:"keys,omitempty"`
+	Cause   *CallCause      `json:"cause,omitempty"`
 }
 
 // MarshalJSON emits exact discriminated frame fields matching the TypeScript RPC protocol.
@@ -56,10 +56,10 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 			}{Type: m.Type, ID: m.ID, OK: true, Result: m.Result})
 		}
 		return json.Marshal(struct {
-			Type  string             `json:"type"`
-			ID    string             `json:"id"`
-			OK    bool               `json:"ok"`
-			Error *SurfaceErrorShape `json:"error"`
+			Type  string          `json:"type"`
+			ID    string          `json:"id"`
+			OK    bool            `json:"ok"`
+			Error *HostErrorShape `json:"error"`
 		}{Type: m.Type, ID: m.ID, OK: false, Error: m.Error})
 	case "syscall":
 		return json.Marshal(struct {
@@ -73,11 +73,11 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 		return json.Marshal(struct {
 			Type    string     `json:"type"`
 			ID      string     `json:"id"`
-			Handle  string     `json:"handle"`
+			Action  string     `json:"action"`
 			Payload any        `json:"payload,omitempty"`
 			Route   string     `json:"route,omitempty"`
 			Cause   *CallCause `json:"cause,omitempty"`
-		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route, Cause: m.Cause})
+		}{Type: m.Type, ID: m.ID, Action: m.Action, Payload: m.Payload, Route: m.Route, Cause: m.Cause})
 	case "person_view":
 		return json.Marshal(struct {
 			Type  string     `json:"type"`
@@ -110,7 +110,7 @@ func (m RpcClientToDaemon) MarshalJSON() ([]byte, error) {
 	}
 }
 
-// RpcDaemonToClient is a WebSocket RPC message sent from the daemon to a Task VM client.
+// RpcDaemonToClient is a WebSocket RPC message sent from the daemon to a Baba VM client.
 type RpcDaemonToClient struct {
 	Type          string                        `json:"type"`
 	Role          LeaseRole                     `json:"role,omitempty"`
@@ -124,14 +124,14 @@ type RpcDaemonToClient struct {
 	SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
 	ID            string                        `json:"id,omitempty"`
 	Route         string                        `json:"route,omitempty"`
-	Handle        string                        `json:"handle,omitempty"`
+	Action        string                        `json:"action,omitempty"`
 	Payload       any                           `json:"payload,omitempty"`
 	OK            bool                          `json:"ok,omitempty"`
 	Result        any                           `json:"result,omitempty"`
 	ActResult     *ActResult                    `json:"-"`
 	View          *ViewSnapshot                 `json:"view,omitempty"`
 	Event         *FsWatchEvent                 `json:"event,omitempty"`
-	Error         *SurfaceErrorShape            `json:"error,omitempty"`
+	Error         *HostErrorShape               `json:"error,omitempty"`
 	Cause         *CallCause                    `json:"cause,omitempty"`
 }
 
@@ -201,10 +201,10 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			}{Type: m.Type, ID: m.ID, OK: true, SkillSettings: m.SkillSettings})
 		}
 		return json.Marshal(struct {
-			Type  string             `json:"type"`
-			ID    string             `json:"id"`
-			OK    bool               `json:"ok"`
-			Error *SurfaceErrorShape `json:"error"`
+			Type  string          `json:"type"`
+			ID    string          `json:"id"`
+			OK    bool            `json:"ok"`
+			Error *HostErrorShape `json:"error"`
 		}{Type: m.Type, ID: m.ID, OK: false, Error: m.Error})
 	case "vm_view":
 		return json.Marshal(struct {
@@ -216,11 +216,11 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 		return json.Marshal(struct {
 			Type    string     `json:"type"`
 			ID      string     `json:"id"`
-			Handle  string     `json:"handle"`
+			Action  string     `json:"action"`
 			Payload any        `json:"payload,omitempty"`
 			Route   string     `json:"route,omitempty"`
 			Cause   *CallCause `json:"cause,omitempty"`
-		}{Type: m.Type, ID: m.ID, Handle: m.Handle, Payload: m.Payload, Route: m.Route, Cause: m.Cause})
+		}{Type: m.Type, ID: m.ID, Action: m.Action, Payload: m.Payload, Route: m.Route, Cause: m.Cause})
 	case "vm_dump":
 		return json.Marshal(struct {
 			Type string `json:"type"`
@@ -242,10 +242,10 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 			}{Type: m.Type, ID: m.ID, OK: true, Result: m.Result})
 		}
 		return json.Marshal(struct {
-			Type  string             `json:"type"`
-			ID    string             `json:"id"`
-			OK    bool               `json:"ok"`
-			Error *SurfaceErrorShape `json:"error"`
+			Type  string          `json:"type"`
+			ID    string          `json:"id"`
+			OK    bool            `json:"ok"`
+			Error *HostErrorShape `json:"error"`
 		}{Type: m.Type, ID: m.ID, OK: false, Error: m.Error})
 	case "person_act_result":
 		res := m.Result
@@ -279,8 +279,8 @@ func (m RpcDaemonToClient) MarshalJSON() ([]byte, error) {
 		}{Type: m.Type, Event: m.Event})
 	case "error":
 		return json.Marshal(struct {
-			Type  string             `json:"type"`
-			Error *SurfaceErrorShape `json:"error"`
+			Type  string          `json:"type"`
+			Error *HostErrorShape `json:"error"`
 		}{Type: m.Type, Error: m.Error})
 	default:
 		type alias RpcDaemonToClient
@@ -301,8 +301,8 @@ type ApiSkillSummary struct {
 	Capabilities CapabilityDeclarations `json:"capabilities"`
 }
 
-// ProjectRecord is a registered project workspace entry persisted by Baba Studio.
-type ProjectRecord struct {
+// HomeRecord is a registered home home entry persisted by Baba Studio.
+type HomeRecord struct {
 	Slug       string `json:"slug"`
 	Name       string `json:"name"`
 	Path       string `json:"path"`
@@ -310,9 +310,9 @@ type ProjectRecord struct {
 	LastSeenAt string `json:"lastSeenAt"`
 }
 
-// ApiProjectSummary enriches ProjectRecord with live counts for /__api/projects.
-type ApiProjectSummary struct {
-	ProjectRecord
+// ApiHomeSummary enriches HomeRecord with live counts for /__api/homes.
+type ApiHomeSummary struct {
+	HomeRecord
 	DisplayPath string `json:"displayPath,omitempty"`
 	IsGit       bool   `json:"isGit,omitempty"`
 	IsWorktree  bool   `json:"isWorktree,omitempty"`
@@ -320,18 +320,18 @@ type ApiProjectSummary struct {
 	RepoRoot    string `json:"repoRoot,omitempty"`
 	Exists      bool   `json:"exists"`
 	SkillCount  int    `json:"skillCount"`
-	OpenTasks   int    `json:"openTasks"`
-	SavedTasks  int    `json:"savedTasks"`
+	OpenBabas   int    `json:"openBabas"`
+	SavedBabas  int    `json:"savedBabas"`
 }
 
-// ApiProjectsResponse is returned by GET /__api/projects.
-type ApiProjectsResponse struct {
-	Projects           []ApiProjectSummary `json:"projects"`
-	DefaultProjectSlug string              `json:"defaultProjectSlug,omitempty"`
+// ApiHomesResponse is returned by GET /__api/homes.
+type ApiHomesResponse struct {
+	Homes           []ApiHomeSummary `json:"homes"`
+	DefaultHomeSlug string           `json:"defaultHomeSlug,omitempty"`
 }
 
-// ApiAddProjectRequest is sent to POST /__api/projects.
-type ApiAddProjectRequest struct {
+// ApiAddHomeRequest is sent to POST /__api/homes.
+type ApiAddHomeRequest struct {
 	Path string `json:"path"`
 	Name string `json:"name,omitempty"`
 }
@@ -341,123 +341,123 @@ type ApiSkillsResponse struct {
 	Skills []ApiSkillSummary `json:"skills"`
 }
 
-// OpenTaskRecord persists a task that belongs in its workspace's open tab strip across daemon restarts.
-type OpenTaskRecord struct {
-	TaskID     string `json:"taskId"`
-	Skill      string `json:"skill"`
-	ProjectDir string `json:"projectDir"`
-	Title      string `json:"title,omitempty"`
-	OpenedAt   string `json:"openedAt"`
+// OpenBabaRecord persists a baba that belongs in its home's open tab strip across daemon restarts.
+type OpenBabaRecord struct {
+	BabaID   string `json:"babaId"`
+	Skill    string `json:"skill"`
+	HomeDir  string `json:"homeDir"`
+	Title    string `json:"title,omitempty"`
+	OpenedAt string `json:"openedAt"`
 }
 
-// ApiTaskSummary is a task row returned by GET /__api/tasks.
-type ApiTaskSummary struct {
-	TaskID     string          `json:"taskId"`
-	Skill      string          `json:"skill"`
-	Title      string          `json:"title,omitempty"`
-	ProjectDir string          `json:"projectDir"`
-	Runtime    TaskRuntimeKind `json:"runtime"`
-	Open       bool            `json:"open,omitempty"`
-	Gen        int             `json:"gen"`
-	Route      string          `json:"route"`
-	URL        string          `json:"url"`
-	StudioURL  string          `json:"studioUrl"`
-	UpdatedAt  string          `json:"updatedAt"`
-	HasSave    bool            `json:"hasSave"`
+// ApiBabaSummary is a baba row returned by GET /__api/babas.
+type ApiBabaSummary struct {
+	BabaID    string          `json:"babaId"`
+	Skill     string          `json:"skill"`
+	Title     string          `json:"title,omitempty"`
+	HomeDir   string          `json:"homeDir"`
+	Runtime   BabaRuntimeKind `json:"runtime"`
+	Open      bool            `json:"open,omitempty"`
+	Gen       int             `json:"gen"`
+	Route     string          `json:"route"`
+	URL       string          `json:"url"`
+	StudioURL string          `json:"studioUrl"`
+	UpdatedAt string          `json:"updatedAt"`
+	HasSave   bool            `json:"hasSave"`
 	// CanUndo says the state cleared by the last reset is still kept.
 	CanUndo bool `json:"canUndo,omitempty"`
 }
 
-// ApiTasksResponse is returned by GET /__api/tasks.
-type ApiTasksResponse struct {
-	Notices []TaskNotice     `json:"notices"`
-	Tasks   []ApiTaskSummary `json:"tasks"`
+// ApiBabasResponse is returned by GET /__api/babas.
+type ApiBabasResponse struct {
+	Notices []BabaNotice     `json:"notices"`
+	Babas   []ApiBabaSummary `json:"babas"`
 }
 
-// ApiSuspendWorkspaceRequest is sent to POST /__api/suspend when a browser tab leaves its workspace.
-type ApiSuspendWorkspaceRequest struct {
-	Project string `json:"project"`
+// ApiSuspendHomeRequest is sent to POST /__api/suspend when a browser tab leaves its home.
+type ApiSuspendHomeRequest struct {
+	Home string `json:"home"`
 }
 
-// ApiSuspendWorkspaceResponse reports how many live tasks were checkpointed. The tasks stay open.
-type ApiSuspendWorkspaceResponse struct {
+// ApiSuspendHomeResponse reports how many live babas were checkpointed. The babas stay open.
+type ApiSuspendHomeResponse struct {
 	OK    bool `json:"ok"`
 	Saved int  `json:"saved"`
 }
 
-// ApiOpenTaskRequest is sent to POST /__api/tasks/open.
-type ApiOpenTaskRequest struct {
-	Skill      string `json:"skill"`
-	TaskID     string `json:"taskId,omitempty"`
-	Headless   bool   `json:"headless,omitempty"`
-	ProjectDir string `json:"projectDir,omitempty"`
+// ApiOpenBabaRequest is sent to POST /__api/babas/open.
+type ApiOpenBabaRequest struct {
+	Skill    string `json:"skill"`
+	BabaID   string `json:"babaId,omitempty"`
+	Headless bool   `json:"headless,omitempty"`
+	HomeDir  string `json:"homeDir,omitempty"`
 }
 
-// ApiOpenTaskResponse is returned by POST /__api/tasks/open.
-type ApiOpenTaskResponse struct {
-	TaskID    string          `json:"taskId"`
+// ApiOpenBabaResponse is returned by POST /__api/babas/open.
+type ApiOpenBabaResponse struct {
+	BabaID    string          `json:"babaId"`
 	Skill     string          `json:"skill"`
-	Runtime   TaskRuntimeKind `json:"runtime"`
+	Runtime   BabaRuntimeKind `json:"runtime"`
 	Gen       int             `json:"gen"`
 	URL       string          `json:"url"`
 	StudioURL string          `json:"studioUrl"`
 	Resumed   bool            `json:"resumed"`
 }
 
-// ApiCloseTaskRequest is sent to POST /__api/tasks/close.
-type ApiCloseTaskRequest struct {
-	TaskID     string `json:"taskId"`
-	ProjectDir string `json:"projectDir,omitempty"`
+// ApiCloseBabaRequest is sent to POST /__api/babas/close.
+type ApiCloseBabaRequest struct {
+	BabaID  string `json:"babaId"`
+	HomeDir string `json:"homeDir,omitempty"`
 }
 
-// ApiCloseTaskResponse is returned by POST /__api/tasks/close.
-type ApiCloseTaskResponse struct {
+// ApiCloseBabaResponse is returned by POST /__api/babas/close.
+type ApiCloseBabaResponse struct {
 	OK     bool   `json:"ok"`
-	TaskID string `json:"taskId"`
+	BabaID string `json:"babaId"`
 	Gen    int    `json:"gen"`
 	Saved  bool   `json:"saved"`
 }
 
-// ApiReloadTaskRequest is sent to POST /__api/tasks/reload.
-type ApiReloadTaskRequest struct {
-	TaskID     string `json:"taskId"`
-	ProjectDir string `json:"projectDir,omitempty"`
+// ApiReloadBabaRequest is sent to POST /__api/babas/reload.
+type ApiReloadBabaRequest struct {
+	BabaID  string `json:"babaId"`
+	HomeDir string `json:"homeDir,omitempty"`
 }
 
-// ApiReloadTaskResponse is returned by POST /__api/tasks/reload.
-type ApiReloadTaskResponse struct {
+// ApiReloadBabaResponse is returned by POST /__api/babas/reload.
+type ApiReloadBabaResponse struct {
 	OK           bool   `json:"ok"`
-	TaskID       string `json:"taskId"`
+	BabaID       string `json:"babaId"`
 	Skill        string `json:"skill"`
 	Gen          int    `json:"gen"`
 	BundleSha256 string `json:"bundleSha256"`
 }
 
-// ApiResetTaskRequest is sent to POST /__api/tasks/<target>/reset.
-type ApiResetTaskRequest struct {
-	ProjectDir string `json:"projectDir,omitempty"`
-	Project    string `json:"project,omitempty"`
+// ApiResetBabaRequest is sent to POST /__api/babas/<target>/reset.
+type ApiResetBabaRequest struct {
+	HomeDir string `json:"homeDir,omitempty"`
+	Home    string `json:"home,omitempty"`
 }
 
-// ApiResetTaskResponse is returned by POST /__api/tasks/<target>/reset.
-type ApiResetTaskResponse struct {
+// ApiResetBabaResponse is returned by POST /__api/babas/<target>/reset.
+type ApiResetBabaResponse struct {
 	OK      bool   `json:"ok"`
-	TaskID  string `json:"taskId"`
+	BabaID  string `json:"babaId"`
 	Skill   string `json:"skill"`
 	Gen     int    `json:"gen"`
 	CanUndo bool   `json:"canUndo"`
 }
 
-// ApiUndoResetRequest is sent to POST /__api/tasks/<target>/undo.
+// ApiUndoResetRequest is sent to POST /__api/babas/<target>/undo.
 type ApiUndoResetRequest struct {
-	ProjectDir string `json:"projectDir,omitempty"`
-	Project    string `json:"project,omitempty"`
+	HomeDir string `json:"homeDir,omitempty"`
+	Home    string `json:"home,omitempty"`
 }
 
-// ApiUndoResetResponse is returned by POST /__api/tasks/<target>/undo.
+// ApiUndoResetResponse is returned by POST /__api/babas/<target>/undo.
 type ApiUndoResetResponse struct {
 	OK     bool   `json:"ok"`
-	TaskID string `json:"taskId"`
+	BabaID string `json:"babaId"`
 	Skill  string `json:"skill"`
 	Gen    int    `json:"gen"`
 	// CanUndo says the undo replaced newer work, which another undo brings back.
@@ -466,37 +466,37 @@ type ApiUndoResetResponse struct {
 
 // ApiViewRequest is sent to POST /__api/view.
 type ApiViewRequest struct {
-	TaskID     string `json:"taskId"`
-	Route      string `json:"route"`
-	Full       bool   `json:"full,omitempty"`
-	ProjectDir string `json:"projectDir,omitempty"`
+	BabaID  string `json:"babaId"`
+	Route   string `json:"route"`
+	Full    bool   `json:"full,omitempty"`
+	HomeDir string `json:"homeDir,omitempty"`
 }
 
 // ApiViewResponse is returned by POST /__api/view.
 type ApiViewResponse struct {
-	TaskID  string         `json:"taskId"`
+	BabaID  string         `json:"babaId"`
 	Skill   string         `json:"skill"`
-	Notices []TaskNotice   `json:"notices"`
+	Notices []BabaNotice   `json:"notices"`
 	Result  ViewReadResult `json:"result"`
-	// Waiting lists this task's host calls that still need the person's answer.
+	// Waiting lists this baba's host calls that still need the person's answer.
 	Waiting []HeldCall `json:"waiting,omitempty"`
 }
 
 // ApiActRequest is sent to POST /__api/act.
 type ApiActRequest struct {
-	TaskID     string `json:"taskId"`
-	Handle     string `json:"handle"`
-	Payload    any    `json:"payload,omitempty"`
-	Gen        int    `json:"gen"`
-	Route      string `json:"route,omitempty"`
-	ProjectDir string `json:"projectDir,omitempty"`
+	BabaID  string `json:"babaId"`
+	Action  string `json:"action"`
+	Payload any    `json:"payload,omitempty"`
+	Gen     int    `json:"gen"`
+	Route   string `json:"route,omitempty"`
+	HomeDir string `json:"homeDir,omitempty"`
 }
 
 // ApiActResponse represents 200 OK, 202 Waiting (a host call needs the person's answer), 422 Refusal, or 409 Conflict responses from POST /__api/act.
 type ApiActResponse struct {
 	OK          bool            `json:"ok"`
 	Status      int             `json:"status"`
-	TaskID      string          `json:"taskId"`
+	BabaID      string          `json:"babaId"`
 	Skill       string          `json:"skill"`
 	Gen         int             `json:"gen,omitempty"`
 	Quiet       bool            `json:"quiet,omitempty"`
@@ -508,7 +508,7 @@ type ApiActResponse struct {
 	Diff        *ViewDiff       `json:"diff,omitempty"`
 	View        *ViewReadResult `json:"view,omitempty"`
 	ViewSnap    *ViewSnapshot   `json:"-"`
-	Notices     []TaskNotice    `json:"notices"`
+	Notices     []BabaNotice    `json:"notices"`
 	// JournalInvite is set on the refusal or conflict that completes a friction streak: the moment to ask why.
 	JournalInvite bool `json:"journalInvite,omitempty"`
 	// Waiting is set on 202: the act has not finished, and continues once the person answers this call.
@@ -519,23 +519,23 @@ type ApiActResponse struct {
 func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 	notices := r.Notices
 	if notices == nil {
-		notices = []TaskNotice{}
+		notices = []BabaNotice{}
 	}
 	switch r.Status {
 	case 200:
 		return json.Marshal(struct {
 			OK      bool            `json:"ok"`
 			Status  int             `json:"status"`
-			TaskID  string          `json:"taskId"`
+			BabaID  string          `json:"babaId"`
 			Skill   string          `json:"skill"`
 			Gen     int             `json:"gen"`
 			Quiet   bool            `json:"quiet"`
 			Route   string          `json:"route,omitempty"`
 			Summary string          `json:"summary,omitempty"`
-			Notices []TaskNotice    `json:"notices"`
+			Notices []BabaNotice    `json:"notices"`
 			View    *ViewReadResult `json:"view,omitempty"`
 		}{
-			OK: true, Status: 200, TaskID: r.TaskID, Skill: r.Skill,
+			OK: true, Status: 200, BabaID: r.BabaID, Skill: r.Skill,
 			Gen: r.Gen, Quiet: r.Quiet, Route: r.Route, Summary: r.Summary,
 			Notices: notices, View: r.View,
 		})
@@ -543,43 +543,43 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 		return json.Marshal(struct {
 			OK      bool         `json:"ok"`
 			Status  int          `json:"status"`
-			TaskID  string       `json:"taskId"`
+			BabaID  string       `json:"babaId"`
 			Skill   string       `json:"skill"`
 			Gen     int          `json:"gen"`
 			Waiting *HeldCall    `json:"waiting"`
-			Notices []TaskNotice `json:"notices"`
+			Notices []BabaNotice `json:"notices"`
 		}{
-			OK: false, Status: 202, TaskID: r.TaskID, Skill: r.Skill,
+			OK: false, Status: 202, BabaID: r.BabaID, Skill: r.Skill,
 			Gen: r.Gen, Waiting: r.Waiting, Notices: notices,
 		})
 	case 422:
 		return json.Marshal(struct {
 			OK      bool         `json:"ok"`
 			Status  int          `json:"status"`
-			TaskID  string       `json:"taskId"`
+			BabaID  string       `json:"babaId"`
 			Skill   string       `json:"skill"`
 			Gen     int          `json:"gen"`
 			Reason  string       `json:"reason"`
-			Notices []TaskNotice `json:"notices"`
+			Notices []BabaNotice `json:"notices"`
 			Invite  bool         `json:"journalInvite,omitempty"`
 		}{
-			OK: false, Status: 422, TaskID: r.TaskID, Skill: r.Skill,
+			OK: false, Status: 422, BabaID: r.BabaID, Skill: r.Skill,
 			Gen: r.Gen, Reason: r.Reason, Notices: notices, Invite: r.JournalInvite,
 		})
 	case 409:
 		return json.Marshal(struct {
 			OK          bool          `json:"ok"`
 			Status      int           `json:"status"`
-			TaskID      string        `json:"taskId"`
+			BabaID      string        `json:"babaId"`
 			Skill       string        `json:"skill"`
 			ExpectedGen int           `json:"expectedGen"`
 			CurrentGen  int           `json:"currentGen"`
 			Diff        *ViewDiff     `json:"diff,omitempty"`
 			View        *ViewSnapshot `json:"view,omitempty"`
-			Notices     []TaskNotice  `json:"notices"`
+			Notices     []BabaNotice  `json:"notices"`
 			Invite      bool          `json:"journalInvite,omitempty"`
 		}{
-			OK: false, Status: 409, TaskID: r.TaskID, Skill: r.Skill,
+			OK: false, Status: 409, BabaID: r.BabaID, Skill: r.Skill,
 			ExpectedGen: r.ExpectedGen, CurrentGen: r.CurrentGen,
 			Diff: r.Diff, View: r.ViewSnap, Notices: notices, Invite: r.JournalInvite,
 		})
@@ -594,63 +594,63 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 // ApiBatchStep is a single view or act step inside ApiBatchRequest.
 type ApiBatchStep struct {
 	Kind    string `json:"kind"`
-	TaskID  string `json:"taskId"`
+	BabaID  string `json:"babaId"`
 	Route   string `json:"route,omitempty"`
 	Full    bool   `json:"full,omitempty"`
-	Handle  string `json:"handle,omitempty"`
+	Action  string `json:"action,omitempty"`
 	Payload any    `json:"payload,omitempty"`
 }
 
 // ApiBatchRequest is sent to POST /__api/batch.
 type ApiBatchRequest struct {
-	StartGen   *int           `json:"startGen,omitempty"`
-	ProjectDir string         `json:"projectDir,omitempty"`
-	Steps      []ApiBatchStep `json:"steps"`
+	StartGen *int           `json:"startGen,omitempty"`
+	HomeDir  string         `json:"homeDir,omitempty"`
+	Steps    []ApiBatchStep `json:"steps"`
 }
 
 // ApiBatchStepResult is the outcome of one step in ApiBatchResponse.
 type ApiBatchStepResult struct {
-	Index  int                `json:"index"`
-	Step   ApiBatchStep       `json:"step"`
-	OK     bool               `json:"ok"`
-	Status int                `json:"status"`
-	Gen    *int               `json:"gen,omitempty"`
-	View   *ViewReadResult    `json:"view,omitempty"`
-	Act    *ApiActResponse    `json:"act,omitempty"`
-	Error  *SurfaceErrorShape `json:"error,omitempty"`
+	Index  int             `json:"index"`
+	Step   ApiBatchStep    `json:"step"`
+	OK     bool            `json:"ok"`
+	Status int             `json:"status"`
+	Gen    *int            `json:"gen,omitempty"`
+	View   *ViewReadResult `json:"view,omitempty"`
+	Act    *ApiActResponse `json:"act,omitempty"`
+	Error  *HostErrorShape `json:"error,omitempty"`
 }
 
 // ApiBatchResponse is returned by POST /__api/batch.
 type ApiBatchResponse struct {
 	OK      bool                 `json:"ok"`
-	Notices []TaskNotice         `json:"notices"`
+	Notices []BabaNotice         `json:"notices"`
 	Results []ApiBatchStepResult `json:"results"`
 }
 
 // ApiAuditResponse is returned by GET /__api/audit.
 type ApiAuditResponse struct {
-	TaskID      string                `json:"taskId,omitempty"`
-	Skill       string                `json:"skill,omitempty"`
-	Scope       string                `json:"scope,omitempty"`
-	ProjectSlug string                `json:"projectSlug,omitempty"`
-	Events      []AuditEvent          `json:"events"`
-	Journal     []JournalEntry        `json:"journal"`
-	Report      DiagnosticReport      `json:"report"`
-	Settings    *LayeredAuditSettings `json:"settings,omitempty"`
+	BabaID   string                `json:"babaId,omitempty"`
+	Skill    string                `json:"skill,omitempty"`
+	Scope    string                `json:"scope,omitempty"`
+	HomeSlug string                `json:"homeSlug,omitempty"`
+	Events   []AuditEvent          `json:"events"`
+	Journal  []JournalEntry        `json:"journal"`
+	Report   DiagnosticReport      `json:"report"`
+	Settings *LayeredAuditSettings `json:"settings,omitempty"`
 }
 
 // ApiAuditSettingsPatchRequest is sent to PATCH /__api/audit/settings.
 type ApiAuditSettingsPatchRequest struct {
 	AuditSettingsPatch
-	Layer      ConfigLayer `json:"layer,omitempty"`
-	Project    string      `json:"project,omitempty"`
-	ProjectDir string      `json:"projectDir,omitempty"`
-	Reset      bool        `json:"reset,omitempty"`
+	Layer   ConfigLayer `json:"layer,omitempty"`
+	Home    string      `json:"home,omitempty"`
+	HomeDir string      `json:"homeDir,omitempty"`
+	Reset   bool        `json:"reset,omitempty"`
 }
 
 // ApiDiagnoseResponse is returned by GET /__api/diagnose.
 type ApiDiagnoseResponse struct {
-	TaskID string           `json:"taskId,omitempty"`
+	BabaID string           `json:"babaId,omitempty"`
 	Report DiagnosticReport `json:"report"`
 }
 
@@ -683,16 +683,16 @@ type ServiceStatus struct {
 	RemoveCommand  string             `json:"removeCommand"`
 }
 
-// HostHealth reports live daemon memory, CPU, task, and SSE health metrics.
+// HostHealth reports live daemon memory, CPU, baba, and SSE health metrics.
 type HostHealth struct {
 	Status         string  `json:"status"`
 	RSSBytes       int64   `json:"rssBytes"`
 	HeapUsedBytes  int64   `json:"heapUsedBytes"`
 	HeapTotalBytes int64   `json:"heapTotalBytes"`
 	CPUPercent     float64 `json:"cpuPercent"`
-	OpenTasks      int     `json:"openTasks"`
-	BrowserTasks   int     `json:"browserTasks"`
-	HeadlessTasks  int     `json:"headlessTasks"`
+	OpenBabas      int     `json:"openBabas"`
+	BrowserBabas   int     `json:"browserBabas"`
+	HeadlessBabas  int     `json:"headlessBabas"`
 	SSEClients     int     `json:"sseClients"`
 	HeldCalls      int     `json:"heldCalls"`
 }
@@ -702,7 +702,7 @@ type ApiStatusResponse struct {
 	PID             int           `json:"pid"`
 	Port            int           `json:"port"`
 	Version         string        `json:"version"`
-	Home            string        `json:"home"`
+	DataDir         string        `json:"dataDir"`
 	UptimeMs        int64         `json:"uptimeMs"`
 	HeadlessBackend string        `json:"headlessBackend"`
 	Mode            HostRunMode   `json:"mode"`
@@ -731,12 +731,12 @@ type ApiRestartResponse struct {
 type StudioEventKind string
 
 const (
-	StudioEventTasksChanged    StudioEventKind = "tasks_changed"
-	StudioEventProjectsChanged StudioEventKind = "projects_changed"
+	StudioEventBabasChanged    StudioEventKind = "babas_changed"
+	StudioEventHomesChanged    StudioEventKind = "homes_changed"
 	StudioEventSkillsChanged   StudioEventKind = "skills_changed"
 	StudioEventSettingsChanged StudioEventKind = "settings_changed"
 	StudioEventAuditEvent      StudioEventKind = "audit_event"
-	StudioEventTaskReloaded    StudioEventKind = "task_reloaded"
+	StudioEventBabaReloaded    StudioEventKind = "baba_reloaded"
 	StudioEventCallsChanged    StudioEventKind = "calls_changed"
 )
 
@@ -747,7 +747,7 @@ type StudioEvent struct {
 	Payload any             `json:"payload,omitempty"`
 }
 
-// FsDirectoryEntry describes a candidate project directory shown in the Studio picker.
+// FsDirectoryEntry describes a candidate home directory shown in the Studio picker.
 type FsDirectoryEntry struct {
 	Name        string `json:"name"`
 	Path        string `json:"path"`
@@ -763,21 +763,21 @@ type FsDirectoryEntry struct {
 
 // ApiFsDiscoverResponse is returned by GET /__api/fs/discover.
 type ApiFsDiscoverResponse struct {
-	HomeDir               string             `json:"homeDir"`
+	UserHomeDir           string             `json:"userHomeDir"`
 	NativePickerSupported bool               `json:"nativePickerSupported"`
-	Projects              []FsDirectoryEntry `json:"projects"`
+	Homes                 []FsDirectoryEntry `json:"homes"`
 }
 
 // ApiFsBrowseResponse is returned by GET /__api/fs/browse.
 type ApiFsBrowseResponse struct {
-	HomeDir    string             `json:"homeDir"`
-	Dir        string             `json:"dir"`
-	DisplayDir string             `json:"displayDir"`
-	ParentDir  *string            `json:"parentDir"`
-	Prefix     string             `json:"prefix"`
-	Exists     bool               `json:"exists"`
-	Current    *FsDirectoryEntry  `json:"current,omitempty"`
-	Entries    []FsDirectoryEntry `json:"entries"`
+	UserHomeDir string             `json:"userHomeDir"`
+	Dir         string             `json:"dir"`
+	DisplayDir  string             `json:"displayDir"`
+	ParentDir   *string            `json:"parentDir"`
+	Prefix      string             `json:"prefix"`
+	Exists      bool               `json:"exists"`
+	Current     *FsDirectoryEntry  `json:"current,omitempty"`
+	Entries     []FsDirectoryEntry `json:"entries"`
 }
 
 // ApiFsPickResponse is returned by POST /__api/fs/pick.

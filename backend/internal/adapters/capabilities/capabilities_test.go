@@ -29,14 +29,14 @@ func newMemAuditLog() *memAuditLog {
 func (m *memAuditLog) Append(_ context.Context, event contracts.AuditEvent) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.events[event.TaskID] = append(m.events[event.TaskID], event)
+	m.events[event.BabaID] = append(m.events[event.BabaID], event)
 	return nil
 }
 
-func (m *memAuditLog) Read(_ context.Context, taskID string) ([]contracts.AuditEvent, error) {
+func (m *memAuditLog) Read(_ context.Context, babaID string) ([]contracts.AuditEvent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	list := m.events[taskID]
+	list := m.events[babaID]
 	out := make([]contracts.AuditEvent, len(list))
 	copy(out, list)
 	return out, nil
@@ -44,21 +44,21 @@ func (m *memAuditLog) Read(_ context.Context, taskID string) ([]contracts.AuditE
 
 func strPtr(s string) *string { return &s }
 
-func makeTestSkill(workspace string, caps *contracts.CapabilityDeclarations) contracts.DiscoveredSkill {
+func makeTestSkill(home string, caps *contracts.CapabilityDeclarations) contracts.DiscoveredSkill {
 	return contracts.DiscoveredSkill{
 		Name:         "notes",
-		Dir:          filepath.Join(workspace, "skills", "notes"),
-		DistDir:      filepath.Join(workspace, "skills", "notes", "dist"),
-		EntryPath:    filepath.Join(workspace, "skills", "notes", "surface.ts"),
-		Source:       contracts.SkillSourceProject,
+		Dir:          filepath.Join(home, "skills", "notes"),
+		DistDir:      filepath.Join(home, "skills", "notes", "dist"),
+		EntryPath:    filepath.Join(home, "skills", "notes", "blueprint.ts"),
+		Source:       contracts.SkillSourceHome,
 		Mode:         contracts.SkillBundlePacked,
 		BundleSha256: "sha-v1",
-		Manifest: contracts.SurfaceManifest{
+		Manifest: contracts.BlueprintManifest{
 			SchemaVersion: 1,
 			Name:          "notes",
 			Version:       "0.1.0",
 			Description:   "Notes",
-			Entry:         "./surface.ts",
+			Entry:         "./blueprint.ts",
 			Dist:          "./dist",
 			Capabilities:  caps,
 		},
@@ -66,7 +66,7 @@ func makeTestSkill(workspace string, caps *contracts.CapabilityDeclarations) con
 }
 
 func TestCapabilityDeniedErrorShapeAndUnwrap(t *testing.T) {
-	err := NewCapabilityDeniedError(contracts.SurfaceErrorShape{
+	err := NewCapabilityDeniedError(contracts.HostErrorShape{
 		Message: "access denied",
 	})
 	if err.Shape.Code != contracts.E_CAPABILITY_DENIED {
@@ -80,9 +80,9 @@ func TestCapabilityDeniedErrorShapeAndUnwrap(t *testing.T) {
 	if !errors.As(err, &denied) {
 		t.Fatalf("errors.As(*CapabilityDeniedError) failed")
 	}
-	var unwrapped contracts.SurfaceErrorShape
+	var unwrapped contracts.HostErrorShape
 	if !errors.As(err, &unwrapped) {
-		t.Fatalf("errors.As(contracts.SurfaceErrorShape) failed")
+		t.Fatalf("errors.As(contracts.HostErrorShape) failed")
 	}
 	if unwrapped.Code != contracts.E_CAPABILITY_DENIED || unwrapped.Message != "access denied" {
 		t.Fatalf("unexpected unwrapped shape: %+v", unwrapped)
@@ -99,20 +99,20 @@ func TestCapabilityDeniedErrorShapeAndUnwrap(t *testing.T) {
 
 func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
-	outside := canonicalizeWorkspace(t.TempDir())
+	home := canonicalizeHome(t.TempDir())
+	outside := canonicalizeHome(t.TempDir())
 
-	if err := os.MkdirAll(filepath.Join(workspace, "notes"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "notes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("top-secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(workspace, "notes", "escape.txt")); err != nil {
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(home, "notes", "escape.txt")); err != nil {
 		t.Fatal(err)
 	}
-	// Dangling symlink pointing to non-existent file outside workspace.
-	if err := os.Symlink(filepath.Join(outside, "future-escape.txt"), filepath.Join(workspace, "notes", "dangling.txt")); err != nil {
+	// Dangling symlink pointing to non-existent file outside home.
+	if err := os.Symlink(filepath.Join(outside, "future-escape.txt"), filepath.Join(home, "notes", "dangling.txt")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -121,14 +121,14 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
-		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/notes/**"}},
-		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/notes/**"}},
+		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/notes/**"}},
+		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/notes/**"}},
 	}
-	skill := makeTestSkill(workspace, declared)
+	skill := makeTestSkill(home, declared)
 	sctx := contracts.HostSyscallContext{
-		TaskID:        "p-cap1",
-		Skill:         skill,
-		WorkspaceRoot: workspace,
+		BabaID:   "p-cap1",
+		Skill:    skill,
+		HomeRoot: home,
 	}
 
 	var denied *CapabilityDeniedError
@@ -136,13 +136,13 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	// 1. Allowed atomic write + read.
 	writeRes, err := caps.Execute(ctx, contracts.CapFsWrite, contracts.FsWriteParams{
 		Path:    "notes/nested/hello.md",
-		Content: strPtr("hello surface"),
+		Content: strPtr("hello program"),
 	}, sctx)
 	if err != nil {
 		t.Fatalf("expected write allowed, got %v", err)
 	}
 	wr := writeRes.(contracts.FsWriteResult)
-	if wr.BytesWritten == nil || *wr.BytesWritten != len("hello surface") {
+	if wr.BytesWritten == nil || *wr.BytesWritten != len("hello program") {
 		t.Fatalf("unexpected write result: %+v", wr)
 	}
 
@@ -153,7 +153,7 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("expected read allowed, got %v", err)
 	}
 	rr := readRes.(contracts.FsReadResult)
-	if rr.Content == nil || *rr.Content != "hello surface" {
+	if rr.Content == nil || *rr.Content != "hello program" {
 		t.Fatalf("unexpected read content: %+v", rr)
 	}
 
@@ -174,7 +174,7 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("expected dangling symlink write blocked, got %v", err)
 	}
 	if _, statErr := os.Stat(filepath.Join(outside, "future-escape.txt")); !os.IsNotExist(statErr) {
-		t.Fatalf("dangling symlink target should not have been created outside workspace")
+		t.Fatalf("dangling symlink target should not have been created outside home")
 	}
 
 	// 4. Exec needs no declaration.
@@ -214,17 +214,17 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 
 func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
+	home := canonicalizeHome(t.TempDir())
 	audit := newMemAuditLog()
 	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
-		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
-		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/**"}},
+		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/**"}},
+		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/**"}},
 	}
-	skill := makeTestSkill(workspace, declared)
-	sctx := contracts.HostSyscallContext{TaskID: "p-fs", Skill: skill, WorkspaceRoot: workspace}
+	skill := makeTestSkill(home, declared)
+	sctx := contracts.HostSyscallContext{BabaID: "p-fs", Skill: skill, HomeRoot: home}
 
 	rawBytes := []byte{0x00, 0x01, 0xfe, 0xff, 'o', 'k'}
 	b64 := base64.StdEncoding.EncodeToString(rawBytes)
@@ -282,7 +282,7 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	if !delRes.(contracts.FsWriteResult).Removed {
 		t.Fatalf("expected Removed=true")
 	}
-	if _, statErr := os.Stat(filepath.Join(workspace, "bin", "alpha.txt")); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(home, "bin", "alpha.txt")); !os.IsNotExist(statErr) {
 		t.Fatalf("expected alpha.txt removed")
 	}
 
@@ -301,8 +301,8 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 
 func TestFsWatchAndCloseWatches(t *testing.T) {
 	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
-	watchDir := filepath.Join(workspace, "watched")
+	home := canonicalizeHome(t.TempDir())
+	watchDir := filepath.Join(home, "watched")
 	if err := os.MkdirAll(watchDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -312,15 +312,15 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 	defer caps.Close()
 
 	declared := &contracts.CapabilityDeclarations{
-		FsWatch: &contracts.FsCapabilityScope{Paths: []string{"$WORKSPACE/watched/**"}},
+		FsWatch: &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/watched/**"}},
 	}
-	skill := makeTestSkill(workspace, declared)
+	skill := makeTestSkill(home, declared)
 
 	eventCh := make(chan contracts.FsWatchEvent, 16)
 	sctx := contracts.HostSyscallContext{
-		TaskID:        "p-watch",
-		Skill:         skill,
-		WorkspaceRoot: workspace,
+		BabaID:   "p-watch",
+		Skill:    skill,
+		HomeRoot: home,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
 			select {
 			case eventCh <- ev:
@@ -377,9 +377,9 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 
 func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
-	outside := canonicalizeWorkspace(t.TempDir())
-	if err := os.Symlink(outside, filepath.Join(workspace, "out-link")); err != nil {
+	home := canonicalizeHome(t.TempDir())
+	outside := canonicalizeHome(t.TempDir())
+	if err := os.Symlink(outside, filepath.Join(home, "out-link")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -387,8 +387,8 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
-	skill := makeTestSkill(workspace, nil)
-	sctx := contracts.HostSyscallContext{TaskID: "p-exec", Skill: skill, WorkspaceRoot: workspace}
+	skill := makeTestSkill(home, nil)
+	sctx := contracts.HostSyscallContext{BabaID: "p-exec", Skill: skill, HomeRoot: home}
 
 	// Non-zero exit code returns ExecResult cleanly (not an error).
 	res, err := caps.Execute(ctx, contracts.CapExec, contracts.ExecParams{
@@ -415,7 +415,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 
 func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 	ctx := context.Background()
-	workspace := canonicalizeWorkspace(t.TempDir())
+	home := canonicalizeHome(t.TempDir())
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -435,8 +435,8 @@ func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 	caps := NewDaemonHostCapabilities(audit, nil)
 	defer caps.Close()
 
-	skill := makeTestSkill(workspace, nil)
-	sctx := contracts.HostSyscallContext{TaskID: "p-net", Skill: skill, WorkspaceRoot: workspace}
+	skill := makeTestSkill(home, nil)
+	sctx := contracts.HostSyscallContext{BabaID: "p-net", Skill: skill, HomeRoot: home}
 
 	// Allowed POST with headers, body, and secret query param (stripped in audit).
 	res, err := caps.Execute(ctx, contracts.CapNet, contracts.NetParams{

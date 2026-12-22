@@ -1,32 +1,32 @@
-// Ambient browser global declarations for Baba Studio Task VMs
+// Ambient browser global declarations for Baba Studio Baba VMs
 
 import type { LayeredSkillSettingsSnapshot } from "./contracts/settings.ts"
-import type { HostCapabilityClient, SkillSettingsBridge, SurfaceGlobal } from "./contracts/surface.ts"
+import type { HostCapabilityClient, SkillSettingsBridge, BabaProgram } from "./contracts/blueprint.ts"
 
 declare global {
   interface Window {
-    __SURFACE_HEADLESS?: boolean
-    __SURFACE_VIEW?: "ui" | "settings"
-    __SURFACE_RPC_URL?: string
-    __SURFACE_LAUNCH_TOKEN?: string
-    __SURFACE_SKILL?: string
-    __SURFACE_TASK_ID?: string
-    __SURFACE_SKILL_SETTINGS?: LayeredSkillSettingsSnapshot | null
-    __surface?: SurfaceGlobal
-    __surfaceHost?: HostCapabilityClient
-    __surfaceSkillSettings?: SkillSettingsBridge
+    __BABA_HEADLESS?: boolean
+    __BABA_VIEW?: "ui" | "settings"
+    __BABA_RPC_URL?: string
+    __BABA_LAUNCH_TOKEN?: string
+    __BABA_SKILL?: string
+    __BABA_ID?: string
+    __BABA_SKILL_SETTINGS?: LayeredSkillSettingsSnapshot | null
+    __baba?: BabaProgram
+    __babaHost?: HostCapabilityClient
+    __babaSkillSettings?: SkillSettingsBridge
   }
 
-  var __SURFACE_HEADLESS: boolean | undefined
-  var __SURFACE_VIEW: "ui" | "settings" | undefined
-  var __SURFACE_RPC_URL: string | undefined
-  var __SURFACE_LAUNCH_TOKEN: string | undefined
-  var __SURFACE_SKILL: string | undefined
-  var __SURFACE_TASK_ID: string | undefined
-  var __SURFACE_SKILL_SETTINGS: LayeredSkillSettingsSnapshot | null | undefined
-  var __surface: SurfaceGlobal | undefined
-  var __surfaceHost: HostCapabilityClient | undefined
-  var __surfaceSkillSettings: SkillSettingsBridge | undefined
+  var __BABA_HEADLESS: boolean | undefined
+  var __BABA_VIEW: "ui" | "settings" | undefined
+  var __BABA_RPC_URL: string | undefined
+  var __BABA_LAUNCH_TOKEN: string | undefined
+  var __BABA_SKILL: string | undefined
+  var __BABA_ID: string | undefined
+  var __BABA_SKILL_SETTINGS: LayeredSkillSettingsSnapshot | null | undefined
+  var __baba: BabaProgram | undefined
+  var __babaHost: HostCapabilityClient | undefined
+  var __babaSkillSettings: SkillSettingsBridge | undefined
 }
 
 export {}

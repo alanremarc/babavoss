@@ -22,7 +22,7 @@ const (
 	CommandService  CommandKind = "service"
 	CommandDaemon   CommandKind = "daemon"
 	CommandSkills   CommandKind = "skills"
-	CommandTasks    CommandKind = "tasks"
+	CommandList     CommandKind = "list"
 	CommandOpen     CommandKind = "open"
 	CommandClose    CommandKind = "close"
 	CommandReload   CommandKind = "reload"
@@ -37,15 +37,15 @@ const (
 
 // CommonCliFlags holds global and command-shared CLI flags.
 type CommonCliFlags struct {
-	JSON       bool
-	Full       bool
-	All        bool
-	Headless   bool
-	ID         string
-	Gen        *int
-	Home       string
-	Port       *int
-	ProjectDir string
+	JSON     bool
+	Full     bool
+	All      bool
+	Headless bool
+	ID       string
+	Gen      *int
+	DataDir  string
+	Port     *int
+	HomeDir  string
 }
 
 // ParsedCliCommand is the structured result of parsing CLI arguments.
@@ -54,10 +54,10 @@ type ParsedCliCommand struct {
 	Subcommand string
 	Foreground bool
 	Skill      string
-	TaskID     string
+	BabaID     string
 	Text       string
 	Route      string
-	Handle     string
+	Action     string
 	Payload    any
 	Steps      []contracts.ApiBatchStep
 	Flags      CommonCliFlags
@@ -178,17 +178,17 @@ func ParsePayloadTokens(tokens []string) (any, error) {
 	return nil, nil
 }
 
-// ParseTaskInvocation parses a single task view or act invocation into an ApiBatchStep.
-func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, error) {
+// ParseBabaInvocation parses a single baba view or act invocation into an ApiBatchStep.
+func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, error) {
 	if len(tokens) == 0 || tokens[0] == "" {
-		return contracts.ApiBatchStep{}, errors.New("Missing taskId in expression")
+		return contracts.ApiBatchStep{}, errors.New("Missing babaId in expression")
 	}
 
-	taskID := tokens[0]
+	babaID := tokens[0]
 	if len(tokens) == 1 {
 		return contracts.ApiBatchStep{
 			Kind:   "view",
-			TaskID: taskID,
+			BabaID: babaID,
 			Route:  "/",
 			Full:   full,
 		}, nil
@@ -197,7 +197,7 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 	second := tokens[1]
 	if second == "act" {
 		if len(tokens) < 3 || tokens[2] == "" {
-			return contracts.ApiBatchStep{}, fmt.Errorf("Missing handle after %q", taskID+" act")
+			return contracts.ApiBatchStep{}, fmt.Errorf("Missing action after %q", babaID+" act")
 		}
 		payload, err := ParsePayloadTokens(tokens[3:])
 		if err != nil {
@@ -205,8 +205,8 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		}
 		return contracts.ApiBatchStep{
 			Kind:    "act",
-			TaskID:  taskID,
-			Handle:  tokens[2],
+			BabaID:  babaID,
+			Action:  tokens[2],
 			Payload: payload,
 		}, nil
 	}
@@ -215,7 +215,7 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		if len(tokens) == 2 {
 			return contracts.ApiBatchStep{
 				Kind:   "view",
-				TaskID: taskID,
+				BabaID: babaID,
 				Route:  second,
 				Full:   full,
 			}, nil
@@ -224,7 +224,7 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		third := tokens[2]
 		if third == "act" {
 			if len(tokens) < 4 || tokens[3] == "" {
-				return contracts.ApiBatchStep{}, fmt.Errorf("Missing handle after %q", taskID+" "+second+" act")
+				return contracts.ApiBatchStep{}, fmt.Errorf("Missing action after %q", babaID+" "+second+" act")
 			}
 			payload, err := ParsePayloadTokens(tokens[4:])
 			if err != nil {
@@ -232,8 +232,8 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 			}
 			return contracts.ApiBatchStep{
 				Kind:    "act",
-				TaskID:  taskID,
-				Handle:  tokens[3],
+				BabaID:  babaID,
+				Action:  tokens[3],
 				Route:   second,
 				Payload: payload,
 			}, nil
@@ -245,8 +245,8 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		}
 		return contracts.ApiBatchStep{
 			Kind:    "act",
-			TaskID:  taskID,
-			Handle:  third,
+			BabaID:  babaID,
+			Action:  third,
 			Route:   second,
 			Payload: payload,
 		}, nil
@@ -258,8 +258,8 @@ func ParseTaskInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 	}
 	return contracts.ApiBatchStep{
 		Kind:    "act",
-		TaskID:  taskID,
-		Handle:  second,
+		BabaID:  babaID,
+		Action:  second,
 		Payload: payload,
 	}, nil
 }
@@ -314,11 +314,11 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			}
 			flags.Gen = &parsed
 			i++
-		case "--home":
+		case "--data":
 			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --home")
+				return ParsedCliCommand{}, errors.New("Missing value for --data")
 			}
-			flags.Home = argv[i+1]
+			flags.DataDir = argv[i+1]
 			i++
 		case "--port":
 			if i+1 >= len(argv) || argv[i+1] == "" {
@@ -330,11 +330,11 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			}
 			flags.Port = &parsed
 			i++
-		case "--project":
+		case "--home", "--project":
 			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --project")
+				return ParsedCliCommand{}, errors.New("Missing value for --home")
 			}
-			flags.ProjectDir = argv[i+1]
+			flags.HomeDir = argv[i+1]
 			i++
 		case "-e":
 			if i+1 >= len(argv) || argv[i+1] == "" {
@@ -384,7 +384,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 				filtered = append(filtered, tok)
 			}
 
-			step, err := ParseTaskInvocation(filtered, stepFull)
+			step, err := ParseBabaInvocation(filtered, stepFull)
 			if err != nil {
 				return ParsedCliCommand{}, err
 			}
@@ -404,8 +404,8 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	head := positional[0]
 	switch head {
-	case "tasks", "ls", "/":
-		return ParsedCliCommand{Kind: CommandTasks, Flags: flags}, nil
+	case "list", "ls", "tasks", "/":
+		return ParsedCliCommand{Kind: CommandList, Flags: flags}, nil
 
 	case "skills":
 		return ParsedCliCommand{Kind: CommandSkills, Flags: flags}, nil
@@ -455,41 +455,41 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	case "close":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba close <taskId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba close <babaId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandClose,
-			TaskID: positional[1],
+			BabaID: positional[1],
 			Flags:  flags,
 		}, nil
 
 	case "reload":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reload <taskId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reload <babaId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReload,
-			TaskID: positional[1],
+			BabaID: positional[1],
 			Flags:  flags,
 		}, nil
 
 	case "undo":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba undo <taskId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba undo <babaId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandUndo,
-			TaskID: positional[1],
+			BabaID: positional[1],
 			Flags:  flags,
 		}, nil
 
 	case "reset":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reset <taskId>")
+			return ParsedCliCommand{}, errors.New("Usage: baba reset <babaId>")
 		}
 		return ParsedCliCommand{
 			Kind:   CommandReset,
-			TaskID: positional[1],
+			BabaID: positional[1],
 			Flags:  flags,
 		}, nil
 
@@ -497,31 +497,31 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		return ParsedCliCommand{}, errors.New("`baba pack` is not built into the Go host binary; build skill dist/ bundles with your skill toolchain")
 
 	case "diagnose":
-		taskID := ""
+		babaID := ""
 		if len(positional) > 1 {
-			taskID = positional[1]
+			babaID = positional[1]
 		}
 		return ParsedCliCommand{
 			Kind:   CommandDiagnose,
-			TaskID: taskID,
+			BabaID: babaID,
 			Flags:  flags,
 		}, nil
 	}
 
-	// `baba journal` reads the project journal; `baba <taskId|skill> journal [text...]` reads or appends.
+	// `baba journal` reads the home journal; `baba <babaId|skill> journal [text...]` reads or appends.
 	if head == "journal" && len(positional) == 1 {
 		return ParsedCliCommand{Kind: CommandJournal, Flags: flags}, nil
 	}
 	if len(positional) >= 2 && positional[1] == "journal" {
 		return ParsedCliCommand{
 			Kind:   CommandJournal,
-			TaskID: head,
+			BabaID: head,
 			Text:   strings.Join(positional[2:], " "),
 			Flags:  flags,
 		}, nil
 	}
 
-	step, err := ParseTaskInvocation(positional, flags.Full)
+	step, err := ParseBabaInvocation(positional, flags.Full)
 	if err != nil {
 		return ParsedCliCommand{}, err
 	}
@@ -529,7 +529,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 	if step.Kind == "view" {
 		return ParsedCliCommand{
 			Kind:   CommandView,
-			TaskID: step.TaskID,
+			BabaID: step.BabaID,
 			Route:  step.Route,
 			Flags:  flags,
 		}, nil
@@ -537,8 +537,8 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	return ParsedCliCommand{
 		Kind:    CommandAct,
-		TaskID:  step.TaskID,
-		Handle:  step.Handle,
+		BabaID:  step.BabaID,
+		Action:  step.Action,
 		Route:   step.Route,
 		Payload: step.Payload,
 		Flags:   flags,

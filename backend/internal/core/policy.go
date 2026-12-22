@@ -1,4 +1,4 @@
-// Pure check of host calls: file paths against their surface.json scope, and well-formed commands and URLs.
+// Pure check of host calls: file paths against their blueprint.json scope, and well-formed commands and URLs.
 package core
 
 import (
@@ -43,14 +43,18 @@ func NormalizePosixPath(input string) string {
 	return joined
 }
 
-func resolvePattern(pattern, workspaceRoot string) string {
-	cleanRoot := strings.TrimRight(NormalizePosixPath(workspaceRoot), "/")
+func resolvePattern(pattern, homeRoot string) string {
+	cleanRoot := strings.TrimRight(NormalizePosixPath(homeRoot), "/")
 
-	if pattern == "$WORKSPACE" {
+	// Manifests written before homes call the same folder $WORKSPACE.
+	if rest, ok := strings.CutPrefix(pattern, "$WORKSPACE"); ok {
+		pattern = "$BABA_HOME" + rest
+	}
+	if pattern == "$BABA_HOME" {
 		return cleanRoot
 	}
-	if strings.HasPrefix(pattern, "$WORKSPACE/") {
-		return NormalizePosixPath(cleanRoot + "/" + strings.TrimPrefix(pattern, "$WORKSPACE/"))
+	if strings.HasPrefix(pattern, "$BABA_HOME/") {
+		return NormalizePosixPath(cleanRoot + "/" + strings.TrimPrefix(pattern, "$BABA_HOME/"))
 	}
 	if strings.HasPrefix(pattern, "/") {
 		return NormalizePosixPath(pattern)
@@ -58,13 +62,13 @@ func resolvePattern(pattern, workspaceRoot string) string {
 	return NormalizePosixPath(cleanRoot + "/" + pattern)
 }
 
-// MatchesPathPattern checks whether candidatePath matches a workspace glob pattern.
-func MatchesPathPattern(candidatePath, pattern, workspaceRoot string) bool {
+// MatchesPathPattern checks whether candidatePath matches a home glob pattern.
+func MatchesPathPattern(candidatePath, pattern, homeRoot string) bool {
 	normalizedCandidate := strings.TrimRight(NormalizePosixPath(candidatePath), "/")
 	if normalizedCandidate == "" {
 		normalizedCandidate = "/"
 	}
-	resolvedPattern := strings.TrimRight(resolvePattern(pattern, workspaceRoot), "/")
+	resolvedPattern := strings.TrimRight(resolvePattern(pattern, homeRoot), "/")
 	if resolvedPattern == "" {
 		resolvedPattern = "/"
 	}
@@ -90,9 +94,9 @@ func MatchesPathPattern(candidatePath, pattern, workspaceRoot string) bool {
 	return err == nil && matched
 }
 
-func matchesAnyPath(candidatePath string, patterns []string, workspaceRoot string) bool {
+func matchesAnyPath(candidatePath string, patterns []string, homeRoot string) bool {
 	for _, pattern := range patterns {
-		if MatchesPathPattern(candidatePath, pattern, workspaceRoot) {
+		if MatchesPathPattern(candidatePath, pattern, homeRoot) {
 			return true
 		}
 	}
@@ -126,7 +130,7 @@ func checkFsScope(
 		if strings.HasPrefix(rawTarget, "/") {
 			resolvedRaw = NormalizePosixPath(rawTarget)
 		} else {
-			resolvedRaw = NormalizePosixPath(req.WorkspaceRoot + "/" + rawTarget)
+			resolvedRaw = NormalizePosixPath(req.HomeRoot + "/" + rawTarget)
 		}
 	} else {
 		resolvedRaw = canonicalTarget
@@ -136,13 +140,13 @@ func checkFsScope(
 	if strings.HasPrefix(canonicalTarget, "/") {
 		resolvedCanonical = NormalizePosixPath(canonicalTarget)
 	} else {
-		resolvedCanonical = NormalizePosixPath(req.WorkspaceRoot + "/" + canonicalTarget)
+		resolvedCanonical = NormalizePosixPath(req.HomeRoot + "/" + canonicalTarget)
 	}
 
-	if !matchesAnyPath(resolvedRaw, declaredScope.Paths, req.WorkspaceRoot) {
+	if !matchesAnyPath(resolvedRaw, declaredScope.Paths, req.HomeRoot) {
 		return denyCapability(fmt.Sprintf(`path "%s" is outside declared %s scope`, resolvedRaw, req.Capability))
 	}
-	if !matchesAnyPath(resolvedCanonical, declaredScope.Paths, req.WorkspaceRoot) {
+	if !matchesAnyPath(resolvedCanonical, declaredScope.Paths, req.HomeRoot) {
 		return denyCapability(fmt.Sprintf(`canonical path "%s" escapes declared %s scope`, resolvedCanonical, req.Capability))
 	}
 
@@ -171,7 +175,7 @@ func checkNet(rawURL string) contracts.CapabilityDecision {
 	return contracts.CapabilityDecision{Allowed: true}
 }
 
-// EvaluateCapability checks that a host call is well formed and that a file path stays inside its surface.json scope.
+// EvaluateCapability checks that a host call is well formed and that a file path stays inside its blueprint.json scope.
 func EvaluateCapability(req contracts.CapabilityEvalRequest) contracts.CapabilityDecision {
 	switch req.Capability {
 	case contracts.CapExec:
@@ -181,7 +185,7 @@ func EvaluateCapability(req contracts.CapabilityEvalRequest) contracts.Capabilit
 	}
 	scope := req.Declared.FsScope(req.Capability)
 	if scope == nil {
-		return denyCapability(fmt.Sprintf(`skill "%s" did not declare %s in surface.json`, req.Skill, req.Capability))
+		return denyCapability(fmt.Sprintf(`skill "%s" did not declare %s in blueprint.json`, req.Skill, req.Capability))
 	}
 	return checkFsScope(req, scope)
 }

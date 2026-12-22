@@ -38,10 +38,10 @@ import {
   Segmented,
   Textarea,
   useSkillSettings,
-  useSurface,
+  useBaba,
 } from "babavoss/ui"
 import type { PieceStatus } from "../pieces.ts"
-import type { Exploration, OpenFileState, Stroke } from "../surface.ts"
+import type { Exploration, OpenFileState, Stroke } from "../blueprint.ts"
 import {
   EXPLORER_SETTINGS_DEFAULTS,
   ExplorerSettings,
@@ -79,7 +79,7 @@ function pieceTextTone(status: PieceStatus): string {
 }
 
 function ExplorerApp() {
-  const { view, role, offered, error, act, stealLease } = useSurface("/")
+  const { view, role, offered, error, act, stealLease } = useBaba("/")
   const { effective: explorerSettings } = useSkillSettings<ExplorerSettingsValues>({
     ...EXPLORER_SETTINGS_DEFAULTS,
   })
@@ -469,7 +469,7 @@ function ExplorerApp() {
           !openFile ? (
             <div className="mx-auto my-auto flex max-w-sm flex-col items-center gap-3 text-center">
               <FileTextIcon className="size-6 text-subtle-foreground" aria-hidden />
-              <p className="text-meta text-muted-foreground">Browse workspace files to inspect lines here.</p>
+              <p className="text-meta text-muted-foreground">Browse home files to inspect lines here.</p>
               <Button
                 size="xs"
                 variant="outline"
@@ -762,6 +762,6 @@ export function mountExplorerUi(): void {
   mountBabaUi(ExplorerApp, { settings: ExplorerSettings })
 }
 
-if (typeof window !== "undefined" && !window.__SURFACE_HEADLESS) {
+if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
   mountExplorerUi()
 }

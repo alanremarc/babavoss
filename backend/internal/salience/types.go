@@ -40,7 +40,7 @@ const (
 	GateReference GateKind = "reference"
 	GateLens      GateKind = "lens"
 	GateMember    GateKind = "member"
-	GateSurface   GateKind = "surface"
+	GateProgram   GateKind = "program"
 )
 
 // CueKind distinguishes foregrounding ("attend") and disarming ("mute") cues.
@@ -207,7 +207,7 @@ const (
 	StatusDraft SkillStatus = "draft"
 )
 
-// SkillCounts aggregates primitive and issue counts for workspace rows.
+// SkillCounts aggregates primitive and issue counts for home rows.
 type SkillCounts struct {
 	Framings   int `json:"framings"`
 	Attend     int `json:"attend"`
@@ -225,30 +225,30 @@ type SkillSummaryBudget struct {
 	GatedLines int `json:"gatedLines"`
 }
 
-// SkillSummary is the Level 1 workspace row for a skill.
+// SkillSummary is the Level 1 home row for a skill.
 type SkillSummary struct {
-	At      string             `json:"at"`
-	Slug    string             `json:"slug"`
-	Title   string             `json:"title"`
-	Path    string             `json:"path"`
-	Home    bool               `json:"home"`
-	HasBaba bool               `json:"hasBaba"`
-	Thesis  string             `json:"thesis"`
-	Posture string             `json:"posture"`
-	Gates   []GateKind         `json:"gates"`
-	Mapped  bool               `json:"mapped"`
-	Draft   bool               `json:"draft"`
-	Status  SkillStatus        `json:"status"`
-	Counts  SkillCounts        `json:"counts"`
-	Budget  SkillSummaryBudget `json:"budget"`
+	At       string             `json:"at"`
+	Slug     string             `json:"slug"`
+	Title    string             `json:"title"`
+	Path     string             `json:"path"`
+	UserHome bool               `json:"userHome"`
+	HasBaba  bool               `json:"hasBaba"`
+	Thesis   string             `json:"thesis"`
+	Posture  string             `json:"posture"`
+	Gates    []GateKind         `json:"gates"`
+	Mapped   bool               `json:"mapped"`
+	Draft    bool               `json:"draft"`
+	Status   SkillStatus        `json:"status"`
+	Counts   SkillCounts        `json:"counts"`
+	Budget   SkillSummaryBudget `json:"budget"`
 }
 
 // SkillsView is the response payload for GET /__api/promptware.
 type SkillsView struct {
-	Title   string         `json:"title"`
-	How     string         `json:"how"`
-	Project string         `json:"project"`
-	Skills  []SkillSummary `json:"skills"`
+	Title  string         `json:"title"`
+	How    string         `json:"how"`
+	Home   string         `json:"home"`
+	Skills []SkillSummary `json:"skills"`
 }
 
 // SkillDetailView is the response payload for GET /__api/promptware/:slug.

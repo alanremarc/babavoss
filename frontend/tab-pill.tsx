@@ -1,4 +1,4 @@
-// One task as a tab: a pill in the task bar or a row in the skills list. A click selects it, a right click opens its menu
+// One baba as a tab: a pill in the baba bar or a row in the skills list. A click selects it, a right click opens its menu
 
 import type { ReactNode } from "react"
 import {
@@ -15,15 +15,15 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "babavoss/ui"
-import type { ApiTaskSummary } from "../sdk/contracts/index.ts"
+import type { ApiBabaSummary } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
 import { RightClickMenu } from "./right-click-menu.tsx"
-import { TaskAvatar } from "./task-avatar.tsx"
+import { BabaAvatar } from "./baba-avatar.tsx"
 
-export function cleanTabTitle(tab: ApiTaskSummary): string {
+export function cleanTabTitle(tab: ApiBabaSummary): string {
   const raw = tab.title?.trim()
   if (!raw) {
-    return tab.taskId
+    return tab.babaId
   }
   const escaped = tab.skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   const stripped = raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim()
@@ -56,11 +56,11 @@ export function TabPill({
   onMenuOpenChange,
   onSelect,
 }: {
-  readonly tab: ApiTaskSummary
+  readonly tab: ApiBabaSummary
   readonly active?: boolean
-  /** `bar`: task-bar pill. `row`: full-width flat row. */
+  /** `bar`: baba-bar pill. `row`: full-width flat row. */
   readonly variant: "bar" | "row"
-  /** Replaces the task title, e.g. with the skill name in the task bar. */
+  /** Replaces the baba title, e.g. with the skill name in the baba bar. */
   readonly label?: string
   /** Optional muted right-side metadata shown on `row` tabs (e.g. gen or age). */
   readonly meta?: string
@@ -69,34 +69,34 @@ export function TabPill({
   /** Shows a `bar` tab as its avatar alone. */
   readonly folded?: boolean
   readonly onMenuOpenChange?: (open: boolean) => void
-  readonly onSelect: (taskId: string) => void
+  readonly onSelect: (babaId: string) => void
 }) {
   const {
-    unreadTasks,
+    unreadBabas,
     pendingTabIds,
     closingTabIds,
-    resetTask,
+    resetBaba,
     undoReset,
-    reloadTask,
-    closeTask,
-    deleteTask,
+    reloadBaba,
+    closeBaba,
+    deleteBaba,
     notify,
   } = useStudio()
 
   const isClosed = tab.runtime === "closed" && !tab.open
-  const isPending = pendingTabIds.has(tab.taskId)
-  const isClosing = closingTabIds.has(tab.taskId)
+  const isPending = pendingTabIds.has(tab.babaId)
+  const isClosing = closingTabIds.has(tab.babaId)
   const isBusy = isPending || isClosing
-  const isUnread = unreadTasks.has(tab.taskId)
-  const taskTitle = cleanTabTitle(tab)
-  const label = labelOverride ?? taskTitle
+  const isUnread = unreadBabas.has(tab.babaId)
+  const babaTitle = cleanTabTitle(tab)
+  const label = labelOverride ?? babaTitle
   const bar = variant === "bar"
 
   const handleDismiss = () => {
     if (isClosed) {
-      void deleteTask(tab.taskId)
+      void deleteBaba(tab.babaId)
     } else {
-      void closeTask(tab.taskId)
+      void closeBaba(tab.babaId)
     }
   }
 
@@ -116,19 +116,19 @@ export function TabPill({
     <>
       {menuItems}
       {menuItems && <DropdownMenuSeparator />}
-      <DropdownMenuItem onSelect={() => void resetTask(tab.taskId)}>
+      <DropdownMenuItem onSelect={() => void resetBaba(tab.babaId)}>
         <RotateCcwIcon aria-hidden />
         Reset (clean)
       </DropdownMenuItem>
       {tab.canUndo && (
-        <DropdownMenuItem onSelect={() => void undoReset(tab.taskId)}>
+        <DropdownMenuItem onSelect={() => void undoReset(tab.babaId)}>
           <Undo2Icon aria-hidden />
           Undo reset
         </DropdownMenuItem>
       )}
       <DropdownMenuSeparator />
       {!isClosed && (
-        <DropdownMenuItem onSelect={() => void reloadTask(tab.taskId)}>
+        <DropdownMenuItem onSelect={() => void reloadBaba(tab.babaId)}>
           <RefreshCwIcon aria-hidden />
           Reload tab
         </DropdownMenuItem>
@@ -139,15 +139,15 @@ export function TabPill({
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => {
-          void navigator.clipboard?.writeText(tab.taskId)
-          notify(`Copied ${tab.taskId}`)
+          void navigator.clipboard?.writeText(tab.babaId)
+          notify(`Copied ${tab.babaId}`)
         }}
       >
         <CopyIcon aria-hidden />
-        Copy taskId
+        Copy babaId
       </DropdownMenuItem>
       {!isClosed && (
-        <DropdownMenuItem onSelect={() => void closeTask(tab.taskId)}>
+        <DropdownMenuItem onSelect={() => void closeBaba(tab.babaId)}>
           <XIcon aria-hidden />
           Close tab
         </DropdownMenuItem>
@@ -155,7 +155,7 @@ export function TabPill({
       <DropdownMenuSeparator />
       <DropdownMenuItem
         variant="destructive"
-        onSelect={() => void deleteTask(tab.taskId)}
+        onSelect={() => void deleteBaba(tab.babaId)}
       >
         <Trash2Icon aria-hidden />
         Delete saved state
@@ -171,7 +171,7 @@ export function TabPill({
       disabled={isBusy}
       onOpenChange={onMenuOpenChange}
       data-slot="tab-pill"
-      data-task-id={tab.taskId}
+      data-baba-id={tab.babaId}
       data-state={isClosing ? "closing" : isPending ? "opening" : isClosed ? "saved" : active ? "active" : "open"}
       aria-busy={isBusy || undefined}
       className={cn(
@@ -192,8 +192,8 @@ export function TabPill({
         aria-label={label}
         aria-selected={bar ? active : undefined}
         aria-keyshortcuts="Shift+F10"
-        title={labelOverride && taskTitle !== tab.taskId ? `${label} · ${taskTitle} (${tab.taskId})` : `${label} (${tab.taskId})`}
-        onClick={() => onSelect(tab.taskId)}
+        title={labelOverride && babaTitle !== tab.babaId ? `${label} · ${babaTitle} (${tab.babaId})` : `${label} (${tab.babaId})`}
+        onClick={() => onSelect(tab.babaId)}
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
         onAuxClick={(e) => {
           if (e.button === 1) {
@@ -207,7 +207,7 @@ export function TabPill({
         )}
       >
         <span className="relative shrink-0">
-          <TaskAvatar taskId={tab.taskId} muted={isClosed || isBusy} className={bar ? "size-6" : "size-4"} />
+          <BabaAvatar babaId={tab.babaId} muted={isClosed || isBusy} className={bar ? "size-6" : "size-4"} />
           {bar && dot}
         </span>
         {bar ? (

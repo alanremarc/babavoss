@@ -120,20 +120,20 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("skills, tasks, open, close, reload, diagnose", func(t *testing.T) {
+	t.Run("skills, babas, open, close, reload, diagnose", func(t *testing.T) {
 		cmd, err := ParseCliArgs([]string{"skills"})
 		if err != nil || cmd.Kind != CommandSkills {
 			t.Fatalf("unexpected skills: %#v, err=%v", cmd, err)
 		}
 
-		cmd, err = ParseCliArgs([]string{"tasks", "--all"})
-		if err != nil || cmd.Kind != CommandTasks || !cmd.Flags.All {
-			t.Fatalf("unexpected tasks --all: %#v, err=%v", cmd, err)
+		cmd, err = ParseCliArgs([]string{"list", "--all"})
+		if err != nil || cmd.Kind != CommandList || !cmd.Flags.All {
+			t.Fatalf("unexpected babas --all: %#v, err=%v", cmd, err)
 		}
 
 		for _, alias := range []string{"ls", "/"} {
 			cmd, err = ParseCliArgs([]string{alias})
-			if err != nil || cmd.Kind != CommandTasks {
+			if err != nil || cmd.Kind != CommandList {
 				t.Fatalf("unexpected alias %q: %#v, err=%v", alias, cmd, err)
 			}
 		}
@@ -152,40 +152,40 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 			t.Fatalf("unexpected open with --id: %#v, err=%v", openCustom, err)
 		}
 		undoCmd, err := ParseCliArgs([]string{"undo", "review"})
-		if err != nil || undoCmd.Kind != CommandUndo || undoCmd.TaskID != "review" {
+		if err != nil || undoCmd.Kind != CommandUndo || undoCmd.BabaID != "review" {
 			t.Fatalf("unexpected undo cmd: %#v, err=%v", undoCmd, err)
 		}
 		resetCmd, err := ParseCliArgs([]string{"reset", "review"})
-		if err != nil || resetCmd.Kind != CommandReset || resetCmd.TaskID != "review" {
+		if err != nil || resetCmd.Kind != CommandReset || resetCmd.BabaID != "review" {
 			t.Fatalf("unexpected reset cmd: %#v, err=%v", resetCmd, err)
 		}
 
 		cmd, err = ParseCliArgs([]string{"close", "p-a1"})
-		if err != nil || cmd.Kind != CommandClose || cmd.TaskID != "p-a1" {
+		if err != nil || cmd.Kind != CommandClose || cmd.BabaID != "p-a1" {
 			t.Fatalf("unexpected close: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"reload", "p-a1"})
-		if err != nil || cmd.Kind != CommandReload || cmd.TaskID != "p-a1" {
+		if err != nil || cmd.Kind != CommandReload || cmd.BabaID != "p-a1" {
 			t.Fatalf("unexpected reload: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"diagnose", "p-a1"})
-		if err != nil || cmd.Kind != CommandDiagnose || cmd.TaskID != "p-a1" {
+		if err != nil || cmd.Kind != CommandDiagnose || cmd.BabaID != "p-a1" {
 			t.Fatalf("unexpected diagnose p-a1: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"diagnose"})
-		if err != nil || cmd.Kind != CommandDiagnose || cmd.TaskID != "" {
+		if err != nil || cmd.Kind != CommandDiagnose || cmd.BabaID != "" {
 			t.Fatalf("unexpected diagnose all: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"journal"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.TaskID != "" || cmd.Text != "" {
+		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "" || cmd.Text != "" {
 			t.Fatalf("unexpected journal read-all: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"notes", "journal"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.TaskID != "notes" || cmd.Text != "" {
+		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "notes" || cmd.Text != "" {
 			t.Fatalf("unexpected journal read: %#v, err=%v", cmd, err)
 		}
 		cmd, err = ParseCliArgs([]string{"p-a1", "journal", "add refused me", "twice", "--json"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.TaskID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
+		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
 			t.Fatalf("unexpected journal write: %#v, err=%v", cmd, err)
 		}
 		if _, err := ParseCliArgs([]string{"pack", "notes"}); err == nil {
@@ -198,7 +198,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil {
 			t.Fatalf("view parse error: %v", err)
 		}
-		if viewCmd.Kind != CommandView || viewCmd.TaskID != "p-a1" || viewCmd.Route != "/archive" || !viewCmd.Flags.Full {
+		if viewCmd.Kind != CommandView || viewCmd.BabaID != "p-a1" || viewCmd.Route != "/archive" || !viewCmd.Flags.Full {
 			t.Fatalf("unexpected view: %#v", viewCmd)
 		}
 
@@ -206,7 +206,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil {
 			t.Fatalf("act JSON parse error: %v", err)
 		}
-		if actJSON.Kind != CommandAct || actJSON.TaskID != "p-a1" || actJSON.Handle != "add" ||
+		if actJSON.Kind != CommandAct || actJSON.BabaID != "p-a1" || actJSON.Action != "add" ||
 			actJSON.Flags.Gen == nil || *actJSON.Flags.Gen != 2 ||
 			!reflect.DeepEqual(actJSON.Payload, map[string]any{"text": "hi"}) {
 			t.Fatalf("unexpected act JSON: %#v", actJSON)
@@ -216,8 +216,8 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil {
 			t.Fatalf("act route k=v parse error: %v", err)
 		}
-		if actRouteKV.Kind != CommandAct || actRouteKV.TaskID != "p-b2" || actRouteKV.Route != "/" ||
-			actRouteKV.Handle != "add_card" || actRouteKV.Flags.Gen == nil || *actRouteKV.Flags.Gen != 4 ||
+		if actRouteKV.Kind != CommandAct || actRouteKV.BabaID != "p-b2" || actRouteKV.Route != "/" ||
+			actRouteKV.Action != "add_card" || actRouteKV.Flags.Gen == nil || *actRouteKV.Flags.Gen != 4 ||
 			!reflect.DeepEqual(actRouteKV.Payload, map[string]any{"title": "Ship it", "col": "todo"}) {
 			t.Fatalf("unexpected act route k=v: %#v", actRouteKV)
 		}
@@ -262,9 +262,9 @@ func TestParseCliArgsBatchExpressions(t *testing.T) {
 		t.Fatalf("expected gen=0, got %v", parsed.Flags.Gen)
 	}
 	wantSteps := []contracts.ApiBatchStep{
-		{Kind: "act", TaskID: "p-a1", Handle: "add", Payload: map[string]any{"text": "first note"}},
-		{Kind: "act", TaskID: "p-a1", Handle: "add", Payload: map[string]any{"text": "second note"}},
-		{Kind: "view", TaskID: "p-a1", Route: "/"},
+		{Kind: "act", BabaID: "p-a1", Action: "add", Payload: map[string]any{"text": "first note"}},
+		{Kind: "act", BabaID: "p-a1", Action: "add", Payload: map[string]any{"text": "second note"}},
+		{Kind: "view", BabaID: "p-a1", Route: "/"},
 	}
 	if !reflect.DeepEqual(parsed.Steps, wantSteps) {
 		t.Fatalf("batch steps mismatch:\ngot:  %#v\nwant: %#v", parsed.Steps, wantSteps)
@@ -289,17 +289,17 @@ func TestParseCliArgsBatchExpressions(t *testing.T) {
 // --- Mock daemon test harness ---
 
 type testDaemonEnv struct {
-	homeDir    string
-	projectDir string
-	port       int
-	token      string
-	server     *httptest.Server
+	dataDir string
+	homeDir string
+	port    int
+	token   string
+	server  *httptest.Server
 }
 
 func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 	t.Helper()
-	homeDir := t.TempDir()
-	projectDir := filepath.Join(t.TempDir(), "my-project")
+	dataDir := t.TempDir()
+	homeDir := filepath.Join(t.TempDir(), "my-home")
 	token := "test-secret-token"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -319,37 +319,37 @@ func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 		t.Fatalf("expected TCP listener, got %T", srv.Listener.Addr())
 	}
 
-	paths := stores.ResolveSurfaceHome(homeDir)
+	paths := stores.ResolveDataDir(dataDir)
 	err := stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
 		PID:       99999999,
 		Port:      tcpAddr.Port,
 		Version:   DefaultVersion,
 		Token:     token,
 		StartedAt: "2026-01-01T00:00:00.000Z",
-		Home:      homeDir,
+		DataDir:   dataDir,
 	})
 	if err != nil {
 		t.Fatalf("WriteDaemonInfo failed: %v", err)
 	}
 
 	return &testDaemonEnv{
-		homeDir:    homeDir,
-		projectDir: projectDir,
-		port:       tcpAddr.Port,
-		token:      token,
-		server:     srv,
+		dataDir: dataDir,
+		homeDir: homeDir,
+		port:    tcpAddr.Port,
+		token:   token,
+		server:  srv,
 	}
 }
 
 func (e *testDaemonEnv) runCLI(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	fullArgs := append([]string{"--home", e.homeDir}, args...)
+	fullArgs := append([]string{"--data", e.dataDir}, args...)
 	code := Run(context.Background(), fullArgs, Deps{
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 		Version: "0.93.1",
 		WorkingDir: func() (string, error) {
-			return e.projectDir, nil
+			return e.homeDir, nil
 		},
 	})
 	return code, stdout.String(), stderr.String()
@@ -366,7 +366,7 @@ func sampleStatus(port int, mode contracts.HostRunMode, installed bool) contract
 		PID:             4242,
 		Port:            port,
 		Version:         "0.93.1",
-		Home:            "/tmp/home",
+		DataDir:         "/tmp/home",
 		UptimeMs:        1234,
 		HeadlessBackend: "qjs",
 		Mode:            mode,
@@ -400,13 +400,13 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, mode, installed))
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/projects":
-			var req contracts.ApiAddProjectRequest
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/homes":
+			var req contracts.ApiAddHomeRequest
 			_ = json.NewDecoder(r.Body).Decode(&req)
-			writeJSONResp(w, http.StatusOK, contracts.ApiProjectSummary{
-				ProjectRecord: contracts.ProjectRecord{
-					Slug:       "my-project",
-					Name:       "my-project",
+			writeJSONResp(w, http.StatusOK, contracts.ApiHomeSummary{
+				HomeRecord: contracts.HomeRecord{
+					Slug:       "my-home",
+					Name:       "my-home",
 					Path:       req.Path,
 					AddedAt:    "2026-01-01T00:00:00.000Z",
 					LastSeenAt: "2026-01-01T00:00:00.000Z",
@@ -425,11 +425,11 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 	for _, want := range []string{
 		"studio:  http://localhost:",
-		"/my-project\nproject:",
-		"project: my-project (" + env.projectDir + ")",
+		"/my-home\nhome:",
+		"home:    my-home (" + env.homeDir + ")",
 		"daemon:  temporary (auto-start service not installed)",
-		"home:    http://localhost:",
-		"tip:     install the auto-start daemon from Home",
+		"homes:   http://localhost:",
+		"tip:     install the auto-start daemon from Settings",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("open temporary text missing %q:\n%s", want, out)
@@ -448,9 +448,9 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	if parsed["daemonInstalled"] != false || parsed["serviceSupported"] != true || parsed["mode"] != "ephemeral" {
 		t.Fatalf("unexpected open temporary JSON: %#v", parsed)
 	}
-	projObj, _ := parsed["project"].(map[string]any)
-	if projObj["slug"] != "my-project" || projObj["path"] != env.projectDir {
-		t.Fatalf("unexpected project object in JSON: %#v", projObj)
+	projObj, _ := parsed["home"].(map[string]any)
+	if projObj["slug"] != "my-home" || projObj["path"] != env.homeDir {
+		t.Fatalf("unexpected home object in JSON: %#v", projObj)
 	}
 
 	// Installed daemon (text + json)
@@ -463,7 +463,7 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	if !strings.Contains(out, "daemon:  installed (systemd)") {
 		t.Fatalf("expected installed daemon line:\n%s", out)
 	}
-	if strings.Contains(out, "home:") || strings.Contains(out, "tip:") {
+	if strings.Contains(out, "homes:") || strings.Contains(out, "tip:") {
 		t.Fatalf("installed daemon output should omit home/tip:\n%s", out)
 	}
 
@@ -480,10 +480,10 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 }
 
-func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
+func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	var env *testDaemonEnv
-	var lastOpenReq contracts.ApiOpenTaskRequest
-	var lastTasksQuery string
+	var lastOpenReq contracts.ApiOpenBabaRequest
+	var lastBabasQuery string
 
 	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -493,25 +493,25 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/open":
 			_ = json.NewDecoder(r.Body).Decode(&lastOpenReq)
-			writeJSONResp(w, http.StatusOK, contracts.ApiOpenTaskResponse{
-				TaskID:    "p-custom",
+			writeJSONResp(w, http.StatusOK, contracts.ApiOpenBabaResponse{
+				BabaID:    "p-custom",
 				Skill:     lastOpenReq.Skill,
-				Runtime:   contracts.TaskRuntimeHeadless,
+				Runtime:   contracts.BabaRuntimeHeadless,
 				Gen:       0,
 				URL:       "http://board.p-custom.localhost:7777/",
 				StudioURL: "http://localhost:7777/p/p-custom",
 			})
-		case r.Method == http.MethodGet && r.URL.Path == "/__api/tasks":
-			lastTasksQuery = r.URL.RawQuery
-			writeJSONResp(w, http.StatusOK, contracts.ApiTasksResponse{
-				Notices: []contracts.TaskNotice{
-					{Kind: contracts.TaskNoticeOpenedByPerson, TaskID: "p-1", Skill: "imagine", At: "2026-01-01T00:00:00Z"},
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/babas":
+			lastBabasQuery = r.URL.RawQuery
+			writeJSONResp(w, http.StatusOK, contracts.ApiBabasResponse{
+				Notices: []contracts.BabaNotice{
+					{Kind: contracts.BabaNoticeOpenedByPerson, BabaID: "p-1", Skill: "imagine", At: "2026-01-01T00:00:00Z"},
 				},
-				Tasks: []contracts.ApiTaskSummary{
+				Babas: []contracts.ApiBabaSummary{
 					{
-						TaskID:    "p-1",
+						BabaID:    "p-1",
 						Skill:     "imagine",
-						Runtime:   contracts.TaskRuntimeBrowser,
+						Runtime:   contracts.BabaRuntimeBrowser,
 						Gen:       3,
 						Route:     "/",
 						StudioURL: "http://localhost:7777/p/p-1",
@@ -531,17 +531,17 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 					},
 				},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/undo":
-			writeJSONResp(w, http.StatusOK, contracts.ApiUndoResetResponse{OK: true, TaskID: "review-abc", Skill: "review", Gen: 6, CanUndo: true})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/tasks/review/reset":
-			writeJSONResp(w, http.StatusOK, contracts.ApiResetTaskResponse{
-				OK: true, TaskID: "review-abc", Skill: "review", Gen: 4,
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/undo":
+			writeJSONResp(w, http.StatusOK, contracts.ApiUndoResetResponse{OK: true, BabaID: "review-abc", Skill: "review", Gen: 6, CanUndo: true})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/reset":
+			writeJSONResp(w, http.StatusOK, contracts.ApiResetBabaResponse{
+				OK: true, BabaID: "review-abc", Skill: "review", Gen: 4,
 				CanUndo: true,
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/close":
-			writeJSONResp(w, http.StatusOK, contracts.ApiCloseTaskResponse{OK: true, TaskID: "p-1", Gen: 3, Saved: true})
+			writeJSONResp(w, http.StatusOK, contracts.ApiCloseBabaResponse{OK: true, BabaID: "p-1", Gen: 3, Saved: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/reload":
-			writeJSONResp(w, http.StatusOK, contracts.ApiReloadTaskResponse{OK: true, TaskID: "p-1", Skill: "imagine", Gen: 3, BundleSha256: "abc123"})
+			writeJSONResp(w, http.StatusOK, contracts.ApiReloadBabaResponse{OK: true, BabaID: "p-1", Skill: "imagine", Gen: 3, BundleSha256: "abc123"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -552,7 +552,7 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("open skill failed: code=%d stderr=%q", code, errOut)
 	}
-	if lastOpenReq.Skill != "board" || !lastOpenReq.Headless || lastOpenReq.ProjectDir != env.projectDir {
+	if lastOpenReq.Skill != "board" || !lastOpenReq.Headless || lastOpenReq.HomeDir != env.homeDir {
 		t.Fatalf("unexpected open request body: %#v", lastOpenReq)
 	}
 	if strings.TrimSpace(out) != "p-custom  board  [headless]  gen=0  http://localhost:7777/p/p-custom" {
@@ -567,14 +567,14 @@ func TestOpenSkillTasksSkillsCloseReload(t *testing.T) {
 		t.Fatalf("reset failed: code=%d out=%q", c, o)
 	}
 
-	// tasks --all
-	code, out, _ = env.runCLI("tasks", "--all")
-	if code != 0 || lastTasksQuery != "all=1" {
-		t.Fatalf("tasks --all failed: code=%d query=%q", code, lastTasksQuery)
+	// babas --all
+	code, out, _ = env.runCLI("list", "--all")
+	if code != 0 || lastBabasQuery != "all=1" {
+		t.Fatalf("babas --all failed: code=%d query=%q", code, lastBabasQuery)
 	}
 	if !strings.Contains(out, "notice: opened by person: imagine (p-1)") ||
 		!strings.Contains(out, "  p-1  imagine  [browser]  gen=3  /  http://localhost:7777/p/p-1") {
-		t.Fatalf("unexpected tasks output:\n%s", out)
+		t.Fatalf("unexpected babas output:\n%s", out)
 	}
 
 	// skills
@@ -609,7 +609,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/view":
 			writeJSONResp(w, http.StatusOK, contracts.ApiViewResponse{
-				TaskID: "p-a1",
+				BabaID: "p-a1",
 				Skill:  "notes",
 				Result: contracts.ViewReadResult{
 					Kind: contracts.ViewReadKindFull,
@@ -618,7 +618,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 						Route: "/",
 						Title: "Notes",
 						Facts: map[string]any{"count": 2},
-						Handles: []contracts.HandleDescriptor{
+						Actions: []contracts.ActionDescriptor{
 							{Name: "add", Description: "Add a note"},
 						},
 					},
@@ -630,7 +630,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusOK, contracts.ApiActResponse{
 					OK:      true,
 					Status:  200,
-					TaskID:  "p-a1",
+					BabaID:  "p-a1",
 					Skill:   "notes",
 					Gen:     3,
 					Summary: "added note",
@@ -648,7 +648,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				})
 			case "202":
 				writeJSONResp(w, http.StatusAccepted, contracts.ApiActResponse{
-					Status: 202, TaskID: "p-a1", Skill: "notes", Gen: 1,
+					Status: 202, BabaID: "p-a1", Skill: "notes", Gen: 1,
 					Waiting: &contracts.HeldCall{
 						ID:        "call-1",
 						HostCall:  contracts.HostCall{Capability: contracts.CapExec, Label: "Post comment", Target: "glab mr note 7"},
@@ -659,7 +659,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusUnprocessableEntity, contracts.ApiActResponse{
 					OK:     false,
 					Status: 422,
-					TaskID: "p-a1",
+					BabaID: "p-a1",
 					Skill:  "notes",
 					Gen:    2,
 					Reason: "title is required",
@@ -668,7 +668,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusConflict, contracts.ApiActResponse{
 					OK:          false,
 					Status:      409,
-					TaskID:      "p-a1",
+					BabaID:      "p-a1",
 					Skill:       "notes",
 					ExpectedGen: 1,
 					CurrentGen:  2,
@@ -684,7 +684,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				writeJSONResp(w, http.StatusConflict, contracts.ApiActResponse{
 					OK:          false,
 					Status:      409,
-					TaskID:      "p-a1",
+					BabaID:      "p-a1",
 					Skill:       "notes",
 					ExpectedGen: 1,
 					CurrentGen:  2,
@@ -783,13 +783,13 @@ func TestBatchDiagnose(t *testing.T) {
 					Results: []contracts.ApiBatchStepResult{
 						{
 							Index:  0,
-							Step:   contracts.ApiBatchStep{Kind: "act", TaskID: "p-a1", Handle: "add"},
+							Step:   contracts.ApiBatchStep{Kind: "act", BabaID: "p-a1", Action: "add"},
 							OK:     true,
 							Status: 200,
 							Act: &contracts.ApiActResponse{
 								OK:      true,
 								Status:  200,
-								TaskID:  "p-a1",
+								BabaID:  "p-a1",
 								Skill:   "notes",
 								Gen:     1,
 								Summary: "added",
@@ -797,7 +797,7 @@ func TestBatchDiagnose(t *testing.T) {
 						},
 						{
 							Index:  1,
-							Step:   contracts.ApiBatchStep{Kind: "view", TaskID: "p-a1", Route: "/"},
+							Step:   contracts.ApiBatchStep{Kind: "view", BabaID: "p-a1", Route: "/"},
 							OK:     true,
 							Status: 200,
 							View: &contracts.ViewReadResult{
@@ -814,13 +814,13 @@ func TestBatchDiagnose(t *testing.T) {
 					Results: []contracts.ApiBatchStepResult{
 						{
 							Index:  0,
-							Step:   contracts.ApiBatchStep{Kind: "act", TaskID: "p-a1", Handle: "add"},
+							Step:   contracts.ApiBatchStep{Kind: "act", BabaID: "p-a1", Action: "add"},
 							OK:     false,
 							Status: 422,
 							Act: &contracts.ApiActResponse{
 								OK:     false,
 								Status: 422,
-								TaskID: "p-a1",
+								BabaID: "p-a1",
 								Skill:  "notes",
 								Gen:    0,
 								Reason: "bad input",
@@ -834,13 +834,13 @@ func TestBatchDiagnose(t *testing.T) {
 					Results: []contracts.ApiBatchStepResult{
 						{
 							Index:  0,
-							Step:   contracts.ApiBatchStep{Kind: "act", TaskID: "p-a1", Handle: "add"},
+							Step:   contracts.ApiBatchStep{Kind: "act", BabaID: "p-a1", Action: "add"},
 							OK:     false,
 							Status: 409,
 							Act: &contracts.ApiActResponse{
 								OK:          false,
 								Status:      409,
-								TaskID:      "p-a1",
+								BabaID:      "p-a1",
 								Skill:       "notes",
 								ExpectedGen: 0,
 								CurrentGen:  2,
@@ -856,7 +856,7 @@ func TestBatchDiagnose(t *testing.T) {
 			}
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/diagnose":
 			writeJSONResp(w, http.StatusOK, contracts.ApiDiagnoseResponse{
-				TaskID: r.URL.Query().Get("taskId"),
+				BabaID: r.URL.Query().Get("babaId"),
 				Report: contracts.DiagnosticReport{
 					TotalEvents: 4,
 					ByKind: map[contracts.AuditEventKind]int{
@@ -897,13 +897,13 @@ func TestBatchDiagnose(t *testing.T) {
 		t.Fatalf("unexpected batch 409: code=%d out=%q", code, out)
 	}
 
-	// diagnose specific task & all tasks
+	// diagnose specific baba & all babas
 	code, out, _ = env.runCLI("diagnose", "p-a1")
 	if code != 0 || !strings.Contains(out, "scope: p-a1") || !strings.Contains(out, "health: clean") {
 		t.Fatalf("unexpected diagnose p-a1: code=%d out=%q", code, out)
 	}
 	code, out, _ = env.runCLI("diagnose")
-	if code != 0 || !strings.Contains(out, "scope: all tasks") {
+	if code != 0 || !strings.Contains(out, "scope: all babas") {
 		t.Fatalf("unexpected diagnose all: code=%d out=%q", code, out)
 	}
 }
@@ -912,7 +912,7 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 	// Stopped daemon status -> exit 1
 	emptyHome := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"daemon", "status", "--home", emptyHome}, Deps{
+	code := Run(context.Background(), []string{"daemon", "status", "--data", emptyHome}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -921,7 +921,7 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 	}
 
 	stdout.Reset()
-	code = Run(context.Background(), []string{"daemon", "status", "--home", emptyHome, "--json"}, Deps{
+	code = Run(context.Background(), []string{"daemon", "status", "--data", emptyHome, "--json"}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -957,21 +957,21 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 	}
 
 	// Foreground daemon wiring via Deps.RunForegroundDaemon
-	var gotHome, gotProject string
+	var gotData, gotHome string
 	var gotPort *int
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(context.Background(), []string{
 		"daemon", "start", "--foreground",
-		"--home", emptyHome,
-		"--project", "/tmp/work-proj",
+		"--data", emptyHome,
+		"--home", "/tmp/work-proj",
 		"--port", "8899",
 	}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-		RunForegroundDaemon: func(_ context.Context, homeDir, projectDir string, port *int) error {
+		RunForegroundDaemon: func(_ context.Context, dataDir, homeDir string, port *int) error {
+			gotData = dataDir
 			gotHome = homeDir
-			gotProject = projectDir
 			gotPort = port
 			return nil
 		},
@@ -979,13 +979,13 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 	if code != 0 || stderr.String() != "" {
 		t.Fatalf("daemon start --foreground failed: code=%d stderr=%q", code, stderr.String())
 	}
-	if gotHome != emptyHome || gotProject != "/tmp/work-proj" || gotPort == nil || *gotPort != 8899 {
-		t.Fatalf("unexpected RunForegroundDaemon args: home=%q project=%q port=%v", gotHome, gotProject, gotPort)
+	if gotData != emptyHome || gotHome != "/tmp/work-proj" || gotPort == nil || *gotPort != 8899 {
+		t.Fatalf("unexpected RunForegroundDaemon args: dataDir=%q home=%q port=%v", gotData, gotHome, gotPort)
 	}
 
 	// Foreground daemon error propagation -> exit 1
 	stderr.Reset()
-	code = Run(context.Background(), []string{"daemon", "start", "--foreground", "--home", emptyHome}, Deps{
+	code = Run(context.Background(), []string{"daemon", "start", "--foreground", "--data", emptyHome}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 		RunForegroundDaemon: func(_ context.Context, _, _ string, _ *int) error {
@@ -1001,7 +1001,7 @@ func TestDaemonStopAndRestart(t *testing.T) {
 	// Already stopped
 	emptyHome := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"daemon", "stop", "--home", emptyHome}, Deps{
+	code := Run(context.Background(), []string{"daemon", "stop", "--data", emptyHome}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -1022,14 +1022,14 @@ func TestDaemonStopAndRestart(t *testing.T) {
 			shutdownCalled = true
 			writeJSONResp(w, http.StatusOK, map[string]bool{"ok": true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/restart":
-			paths := stores.ResolveSurfaceHome(env.homeDir)
+			paths := stores.ResolveDataDir(env.dataDir)
 			_ = stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
 				PID:       99999998,
 				Port:      env.port,
 				Version:   DefaultVersion,
 				Token:     env.token,
 				StartedAt: "2026-01-01T00:00:01.000Z",
-				Home:      env.homeDir,
+				DataDir:   env.dataDir,
 			})
 			writeJSONResp(w, http.StatusOK, contracts.ApiRestartResponse{OK: true, Mode: contracts.HostRunModeEphemeral})
 		default:
@@ -1071,21 +1071,21 @@ func TestDaemonStopFallbackKillsWedgedProcess(t *testing.T) {
 	deadPort := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
 
-	homeDir := t.TempDir()
-	paths := stores.ResolveSurfaceHome(homeDir)
+	dataDir := t.TempDir()
+	paths := stores.ResolveDataDir(dataDir)
 	if err := stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
 		PID:       cmd.Process.Pid,
 		Port:      deadPort,
 		Version:   DefaultVersion,
 		Token:     "tok-dead",
 		StartedAt: "2026-01-01T00:00:00.000Z",
-		Home:      homeDir,
+		DataDir:   dataDir,
 	}); err != nil {
 		t.Fatalf("write daemon.json: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"daemon", "stop", "--home", homeDir}, Deps{
+	code := Run(context.Background(), []string{"daemon", "stop", "--data", dataDir}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
@@ -1160,14 +1160,14 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/journal":
 			_ = json.NewDecoder(r.Body).Decode(&posted)
 			if posted.Target == "ghost" {
-				writeJSONResp(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "E_INVALID_REQUEST", "message": "\"ghost\" is not an open or saved taskId, nor a skill"}})
+				writeJSONResp(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "E_INVALID_REQUEST", "message": "\"ghost\" is not an open or saved babaId, nor a skill"}})
 				return
 			}
 			writeJSONResp(w, http.StatusOK, contracts.ApiJournalWriteResponse{
 				OK:   true,
 				File: "/home/state/journals/work.json",
 				Entry: contracts.JournalEntry{
-					TS: "2026-12-19T12:00:00.000Z", Skill: "notes", TaskID: "p-a1", Text: posted.Text,
+					TS: "2026-12-19T12:00:00.000Z", Skill: "notes", BabaID: "p-a1", Text: posted.Text,
 					After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "add", Outcome: "422"},
 				},
 			})
@@ -1176,12 +1176,12 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, contracts.ApiJournalResponse{
 				File: "/home/state/journals/work.json",
 				Entries: []contracts.JournalEntry{
-					{TS: "x", Skill: "notes", TaskID: "p-a1", Gen: 2, Text: "add refused me twice", Stale: true},
+					{TS: "x", Skill: "notes", BabaID: "p-a1", Gen: 2, Text: "add refused me twice", Stale: true},
 				},
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/act":
 			writeJSONResp(w, http.StatusUnprocessableEntity, map[string]any{
-				"ok": false, "status": 422, "taskId": "p-a1", "skill": "notes", "gen": 0,
+				"ok": false, "status": 422, "babaId": "p-a1", "skill": "notes", "gen": 0,
 				"reason": "bad input", "notices": []any{}, "journalInvite": true,
 			})
 		default:
@@ -1194,7 +1194,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("journal write failed: code=%d stderr=%q", code, errOut)
 	}
-	if posted.Target != "p-a1" || posted.Text != "add refused me twice" || posted.ProjectDir == "" || posted.Session != "claude:s-1" {
+	if posted.Target != "p-a1" || posted.Text != "add refused me twice" || posted.HomeDir == "" || posted.Session != "claude:s-1" {
 		t.Fatalf("unexpected journal request: %+v", posted)
 	}
 	if strings.TrimSpace(out) != "journaled for notes (after act add 422) -> /home/state/journals/work.json" {
@@ -1215,10 +1215,10 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 	}
 	code, _, _ = env.runCLI("journal")
 	if code != 0 || strings.Contains(readQuery, "target=") {
-		t.Fatalf("bare journal must read the whole workspace: code=%d query=%q", code, readQuery)
+		t.Fatalf("bare journal must read the whole home: code=%d query=%q", code, readQuery)
 	}
 
-	// The invite appears under the refusal that completed the streak, addressed to the same task.
+	// The invite appears under the refusal that completed the streak, addressed to the same baba.
 	code, out, _ = env.runCLI("p-a1", "add", "--gen", "0")
 	if code != 2 ||
 		!strings.Contains(out, "422 Refused notes (p-a1) (gen 0): bad input\n") ||

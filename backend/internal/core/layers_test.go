@@ -17,14 +17,14 @@ func TestMergeSettingsLayers(t *testing.T) {
 
 	merged := MergeSettingsLayers(
 		SettingsLayerInputs{
-			User:    &contracts.StudioSettingsPatch{Mode: &modeDark, Theme: &themeOcean, Scale: &scale105},
-			Project: &contracts.StudioSettingsPatch{Theme: &themeAbs, Hue: &hue210},
-			Local:   &contracts.StudioSettingsPatch{Scale: &scale115},
+			User:  &contracts.StudioSettingsPatch{Mode: &modeDark, Theme: &themeOcean, Scale: &scale105},
+			Home:  &contracts.StudioSettingsPatch{Theme: &themeAbs, Hue: &hue210},
+			Local: &contracts.StudioSettingsPatch{Scale: &scale115},
 		},
 		contracts.LayerFiles{
-			User:    "/home/u/.surface/settings.json",
-			Project: "/repo/.baba/settings.json",
-			Local:   "/repo/.baba/settings.local.json",
+			User:  "/home/u/.program/settings.json",
+			Home:  "/repo/.baba/settings.json",
+			Local: "/repo/.baba/settings.local.json",
 		},
 	)
 
@@ -45,8 +45,8 @@ func TestMergeSettingsLayers(t *testing.T) {
 	}
 
 	if merged.Origins[contracts.SettingKeyMode] != contracts.OriginUser ||
-		merged.Origins[contracts.SettingKeyTheme] != contracts.OriginProject ||
-		merged.Origins[contracts.SettingKeyHue] != contracts.OriginProject ||
+		merged.Origins[contracts.SettingKeyTheme] != contracts.OriginHome ||
+		merged.Origins[contracts.SettingKeyHue] != contracts.OriginHome ||
 		merged.Origins[contracts.SettingKeyScale] != contracts.OriginLocal ||
 		merged.Origins[contracts.SettingKeySide] != contracts.OriginDefault {
 		t.Fatalf("unexpected origins: %+v", merged.Origins)
@@ -92,24 +92,24 @@ func TestMergeAuditSettingsLayers(t *testing.T) {
 
 	merged := MergeAuditSettingsLayers(
 		AuditSettingsLayerInputs{
-			User:    &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxUser}},
-			Project: &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxProj, SlowViewMs: &slowProj}},
-			Local:   &contracts.AuditSettingsPatch{Enabled: &disabled},
+			User:  &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxUser}},
+			Home:  &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxProj, SlowViewMs: &slowProj}},
+			Local: &contracts.AuditSettingsPatch{Enabled: &disabled},
 		},
 		contracts.LayerFiles{
-			User:    "/home/u/.surface/audit.json",
-			Project: "/repo/.baba/audit.json",
-			Local:   "/repo/.baba/audit.local.json",
+			User:  "/home/u/.program/audit.json",
+			Home:  "/repo/.baba/audit.json",
+			Local: "/repo/.baba/audit.local.json",
 		},
 	)
 
 	if merged.Effective.Enabled != false || merged.Origins.Enabled != contracts.OriginLocal {
 		t.Fatalf("unexpected enabled=%v origin=%q", merged.Effective.Enabled, merged.Origins.Enabled)
 	}
-	if merged.Effective.Thresholds.MaxViewBytes != 6000 || merged.Origins.Thresholds["maxViewBytes"] != contracts.OriginProject {
+	if merged.Effective.Thresholds.MaxViewBytes != 6000 || merged.Origins.Thresholds["maxViewBytes"] != contracts.OriginHome {
 		t.Fatalf("unexpected maxViewBytes=%d origin=%q", merged.Effective.Thresholds.MaxViewBytes, merged.Origins.Thresholds["maxViewBytes"])
 	}
-	if merged.Effective.Thresholds.SlowViewMs != 180 || merged.Origins.Thresholds["slowViewMs"] != contracts.OriginProject {
+	if merged.Effective.Thresholds.SlowViewMs != 180 || merged.Origins.Thresholds["slowViewMs"] != contracts.OriginHome {
 		t.Fatalf("unexpected slowViewMs=%d origin=%q", merged.Effective.Thresholds.SlowViewMs, merged.Origins.Thresholds["slowViewMs"])
 	}
 	if merged.Origins.Thresholds["refusalLoopCount"] != contracts.OriginDefault {
@@ -124,7 +124,7 @@ func TestMergeSkillSettingsLayers(t *testing.T) {
 		"tags":        []string{"a"},
 		"dropped":     nil,
 	}
-	project := map[string]any{
+	home := map[string]any{
 		"defaultBase":       "develop",
 		"readerLineNumbers": false,
 	}
@@ -134,24 +134,24 @@ func TestMergeSkillSettingsLayers(t *testing.T) {
 
 	merged := MergeSkillSettingsLayers(
 		"explorer",
-		SkillSettingsLayerInputs{User: user, Project: project, Local: local},
+		SkillSettingsLayerInputs{User: user, Home: home, Local: local},
 		contracts.LayerFiles{
-			User:    "/home/u/.surface/settings.json",
-			Project: "/repo/.baba/settings.json",
-			Local:   "/repo/.baba/settings.local.json",
+			User:  "/home/u/.program/settings.json",
+			Home:  "/repo/.baba/settings.json",
+			Local: "/repo/.baba/settings.local.json",
 		},
 	)
 
 	if merged.Skill != "explorer" {
 		t.Fatalf("unexpected skill %q", merged.Skill)
 	}
-	if merged.Effective["defaultBase"] != "develop" || merged.Origins["defaultBase"] != contracts.OriginProject {
+	if merged.Effective["defaultBase"] != "develop" || merged.Origins["defaultBase"] != contracts.OriginHome {
 		t.Fatalf("unexpected defaultBase=%v origin=%q", merged.Effective["defaultBase"], merged.Origins["defaultBase"])
 	}
 	if merged.Effective["expandTrace"] != true || merged.Origins["expandTrace"] != contracts.OriginLocal {
 		t.Fatalf("unexpected expandTrace=%v origin=%q", merged.Effective["expandTrace"], merged.Origins["expandTrace"])
 	}
-	if merged.Effective["readerLineNumbers"] != false || merged.Origins["readerLineNumbers"] != contracts.OriginProject {
+	if merged.Effective["readerLineNumbers"] != false || merged.Origins["readerLineNumbers"] != contracts.OriginHome {
 		t.Fatalf("unexpected readerLineNumbers=%v origin=%q", merged.Effective["readerLineNumbers"], merged.Origins["readerLineNumbers"])
 	}
 	if _, exists := merged.Effective["dropped"]; exists {

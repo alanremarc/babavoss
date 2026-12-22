@@ -1,4 +1,4 @@
-// Unit tests for local project discovery, directory browsing/completion, and native OS folder picker.
+// Unit tests for local home discovery, directory browsing/completion, and native OS folder picker.
 package fspicker
 
 import (
@@ -26,7 +26,7 @@ func mustWriteFile(t *testing.T, p, content string) {
 	}
 }
 
-func TestDiscoverLocalProjects(t *testing.T) {
+func TestDiscoverLocalHomes(t *testing.T) {
 	fakeHome := t.TempDir()
 	workDir := filepath.Join(fakeHome, "Work")
 	repoA := filepath.Join(workDir, "alpha")
@@ -41,7 +41,7 @@ func TestDiscoverLocalProjects(t *testing.T) {
 
 	mustWriteFile(t, filepath.Join(repoB, ".git", "HEAD"), "ref: refs/heads/develop\n")
 	mustWriteFile(t, filepath.Join(repoB, ".agents", "skills", "imagine", "SKILL.md"), "# Imagine\n")
-	mustWriteFile(t, filepath.Join(repoB, ".agents", "skills", "imagine", "surface.json"), "{}\n")
+	mustWriteFile(t, filepath.Join(repoB, ".agents", "skills", "imagine", "blueprint.json"), "{}\n")
 
 	mustWriteFile(t, filepath.Join(fakeGitDir, "HEAD"), "ref: refs/heads/t3/feat-ui\n")
 	mustWriteFile(t, filepath.Join(wtDir, ".git"), "gitdir: "+fakeGitDir+"\n")
@@ -53,26 +53,26 @@ func TestDiscoverLocalProjects(t *testing.T) {
 	// Ignored directory inside node_modules.
 	mustMkdirAll(t, filepath.Join(workDir, "node_modules", "ignored-repo", ".git"))
 
-	res := DiscoverLocalProjects(Options{
-		HomeDir:   fakeHome,
-		Platform:  "linux",
-		HasBinary: func(b string) bool { return b == "zenity" },
+	res := DiscoverLocalHomes(Options{
+		UserHomeDir: fakeHome,
+		Platform:    "linux",
+		HasBinary:   func(b string) bool { return b == "zenity" },
 	})
 
-	if res.HomeDir != fakeHome {
-		t.Fatalf("expected homeDir %q, got %q", fakeHome, res.HomeDir)
+	if res.UserHomeDir != fakeHome {
+		t.Fatalf("expected userHomeDir %q, got %q", fakeHome, res.UserHomeDir)
 	}
 	if !res.NativePickerSupported {
 		t.Fatal("expected nativePickerSupported true")
 	}
 
-	names := make([]string, len(res.Projects))
-	for i, p := range res.Projects {
+	names := make([]string, len(res.Homes))
+	for i, p := range res.Homes {
 		names[i] = p.Name
 	}
 	for _, want := range []string{"beta-baba", "alpha", "feat-ui", "alpha (worktree)"} {
 		if !slices.Contains(names, want) {
-			t.Errorf("expected discovered projects %v to contain %q", names, want)
+			t.Errorf("expected discovered homes %v to contain %q", names, want)
 		}
 	}
 	if slices.Contains(names, "ignored-repo") {
@@ -80,21 +80,21 @@ func TestDiscoverLocalProjects(t *testing.T) {
 	}
 
 	// Repo with babas ranks first.
-	if len(res.Projects) == 0 || res.Projects[0].Name != "beta-baba" {
-		t.Fatalf("expected beta-baba first, got %+v", res.Projects)
+	if len(res.Homes) == 0 || res.Homes[0].Name != "beta-baba" {
+		t.Fatalf("expected beta-baba first, got %+v", res.Homes)
 	}
-	top := res.Projects[0]
+	top := res.Homes[0]
 	if top.BabaCount != 1 || top.SkillCount != 1 || top.Branch != "develop" || top.DisplayPath != "~/Work/beta-baba" {
-		t.Fatalf("unexpected top project metadata: %+v", top)
+		t.Fatalf("unexpected top home metadata: %+v", top)
 	}
 
 	var wt, hashedWt *DirectoryEntry
-	for i := range res.Projects {
-		if res.Projects[i].Name == "feat-ui" {
-			wt = &res.Projects[i]
+	for i := range res.Homes {
+		if res.Homes[i].Name == "feat-ui" {
+			wt = &res.Homes[i]
 		}
-		if res.Projects[i].Name == "alpha (worktree)" {
-			hashedWt = &res.Projects[i]
+		if res.Homes[i].Name == "alpha (worktree)" {
+			hashedWt = &res.Homes[i]
 		}
 	}
 	if wt == nil || !wt.IsGit || !wt.IsWorktree || wt.Branch != "t3/feat-ui" {
@@ -104,18 +104,18 @@ func TestDiscoverLocalProjects(t *testing.T) {
 		t.Fatalf("unexpected hashed worktree entry: %+v", hashedWt)
 	}
 
-	// Empty discovery must serialize projects as [] rather than null.
-	emptyRes := DiscoverLocalProjects(Options{
-		HomeDir:   t.TempDir(),
-		ScanRoots: []string{},
-		Platform:  "windows",
+	// Empty discovery must serialize homes as [] rather than null.
+	emptyRes := DiscoverLocalHomes(Options{
+		UserHomeDir: t.TempDir(),
+		ScanRoots:   []string{},
+		Platform:    "windows",
 	})
 	raw, err := json.Marshal(emptyRes)
 	if err != nil {
 		t.Fatalf("marshal empty DiscoverResponse: %v", err)
 	}
-	if !strings.Contains(string(raw), `"projects":[]`) {
-		t.Fatalf("expected non-nil empty projects slice in JSON, got %s", string(raw))
+	if !strings.Contains(string(raw), `"homes":[]`) {
+		t.Fatalf("expected non-nil empty homes slice in JSON, got %s", string(raw))
 	}
 }
 
@@ -137,11 +137,11 @@ func TestBrowseDirectory(t *testing.T) {
 		t.Fatalf("ShortenHomePath = %q, want ~/Work", got)
 	}
 	if got := ShortenHomePath(fakeHome, fakeHome); got != "~" {
-		t.Fatalf("ShortenHomePath(home) = %q, want ~", got)
+		t.Fatalf("ShortenHomePath(userHome) = %q, want ~", got)
 	}
 
 	// Full directory listing: git repo sorts ahead of plain folder despite alphabetical name.
-	full := BrowseDirectory("~/Work", Options{HomeDir: fakeHome})
+	full := BrowseDirectory("~/Work", Options{UserHomeDir: fakeHome})
 	if !full.Exists || full.DisplayDir != "~/Work" {
 		t.Fatalf("unexpected full browse result: %+v", full)
 	}
@@ -158,7 +158,7 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Prefix completion on partial folder name.
-	partial := BrowseDirectory("~/Work/ba", Options{HomeDir: fakeHome})
+	partial := BrowseDirectory("~/Work/ba", Options{UserHomeDir: fakeHome})
 	if !partial.Exists || partial.Prefix != "ba" {
 		t.Fatalf("unexpected partial browse result: %+v", partial)
 	}
@@ -167,13 +167,13 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Leading dot prefix reveals hidden dirs.
-	hidden := BrowseDirectory("~/Work/.hi", Options{HomeDir: fakeHome})
+	hidden := BrowseDirectory("~/Work/.hi", Options{UserHomeDir: fakeHome})
 	if len(hidden.Entries) != 1 || hidden.Entries[0].Name != ".hidden-dir" {
 		t.Fatalf("expected .hidden-dir for dot prefix, got %+v", hidden.Entries)
 	}
 
 	// Non-existent ancestor serializes entries as [] (never null).
-	missing := BrowseDirectory("~/DoesNotExist/sub", Options{HomeDir: fakeHome})
+	missing := BrowseDirectory("~/DoesNotExist/sub", Options{UserHomeDir: fakeHome})
 	if missing.Exists || len(missing.Entries) != 0 {
 		t.Fatalf("unexpected missing browse result: %+v", missing)
 	}
@@ -186,7 +186,7 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Root directory serializes parentDir: null.
-	rootBrowse := BrowseDirectory("/", Options{HomeDir: fakeHome})
+	rootBrowse := BrowseDirectory("/", Options{UserHomeDir: fakeHome})
 	if rootBrowse.ParentDir != nil {
 		t.Fatalf("expected nil parentDir for /, got %v", *rootBrowse.ParentDir)
 	}

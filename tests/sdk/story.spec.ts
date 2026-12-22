@@ -1,24 +1,24 @@
-// Unit specs for defineSurface authoring helper and black-box story() harness
+// Unit specs for defineBlueprint authoring helper and black-box story() harness
 
 import { describe, expect, it } from "bun:test"
 import type { HostCapabilityClient } from "../../sdk/contracts/index.ts"
-import { defineSurface, story } from "../../sdk/core/index.ts"
+import { defineBlueprint, story } from "../../sdk/core/index.ts"
 
-function createCounterSurface(host: HostCapabilityClient) {
-  return defineSurface<{ count: number; lastExport?: string }>({
+function createCounterBlueprint(host: HostCapabilityClient) {
+  return defineBlueprint<{ count: number; lastExport?: string }>({
     initial: () => ({ count: 0 }),
-    enforceOfferedHandles: true,
+    enforceOfferedActions: true,
     view: (state, route) => ({
       route,
       title: "Counter",
       facts: { count: state.count, ...(state.lastExport ? { lastExport: state.lastExport } : {}) },
-      handles: [
+      actions: [
         { name: "inc", description: "Increment counter" },
         ...(state.count > 0 ? [{ name: "export", description: "Export count to disk" }] : []),
       ],
     }),
-    act: async (state, handle, payload) => {
-      if (handle === "inc") {
+    act: async (state, action, payload) => {
+      if (action === "inc") {
         const by = typeof (payload as { by?: number } | undefined)?.by === "number"
           ? (payload as { by: number }).by
           : 1
@@ -29,26 +29,26 @@ function createCounterSurface(host: HostCapabilityClient) {
 
         return { ok: true, summary: `count=${state.count}` }
       }
-      if (handle === "export") {
-        await host.fs.write({ path: "/workspace/count.txt", content: String(state.count) })
-        state.lastExport = "/workspace/count.txt"
+      if (action === "export") {
+        await host.fs.write({ path: "/home/count.txt", content: String(state.count) })
+        state.lastExport = "/home/count.txt"
 
         return { ok: true, summary: "exported" }
       }
 
-      return { ok: false, status: 422, reason: `unknown handle ${handle}` }
+      return { ok: false, status: 422, reason: `unknown action ${action}` }
     },
   })
 }
 
-describe("defineSurface + story()", () => {
+describe("defineBlueprint + story()", () => {
   it("runs black-box agent/person flows, 422 refusals, 409 conflicts, round-trips, and capability gating", async () => {
     const writes: Array<{ path: string; content?: string }> = []
     const s = await story({
       skill: "counter",
-      workspaceRoot: "/workspace",
-      declaredCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/**"] } },
-      create: createCounterSurface,
+      homeRoot: "/home",
+      declaredCapabilities: { "host.fs.write": { paths: ["$BABA_HOME/**"] } },
+      create: createCounterBlueprint,
       host: {
         fsWrite: (params) => {
           writes.push({ path: params.path, content: params.content })
@@ -60,7 +60,7 @@ describe("defineSurface + story()", () => {
 
     const v0 = await s.agent.view("/")
     expect(v0.gen).toBe(0)
-    expect(v0.snapshot.handles.map((h) => h.name)).toEqual(["inc"])
+    expect(v0.snapshot.actions.map((h) => h.name)).toEqual(["inc"])
 
     const refusedUnoffered = await s.agent.act("export", undefined, { gen: 0 })
     expect(refusedUnoffered).toMatchObject({ ok: false, status: 422, gen: 0 })
@@ -78,7 +78,7 @@ describe("defineSurface + story()", () => {
 
     const exported = await s.agent.act("export", undefined, { gen: 1 })
     expect(exported).toMatchObject({ ok: true, status: 200, gen: 2 })
-    expect(writes).toEqual([{ path: "/workspace/count.txt", content: "2" }])
+    expect(writes).toEqual([{ path: "/home/count.txt", content: "2" }])
     expect(s.syscalls).toHaveLength(1)
     expect(s.syscalls[0]?.allowed).toBe(true)
 
@@ -90,9 +90,9 @@ describe("defineSurface + story()", () => {
   it("refuses host.* calls outside the declared scope", async () => {
     const s = await story({
       skill: "counter",
-      workspaceRoot: "/workspace",
-      declaredCapabilities: { "host.fs.write": { paths: ["$WORKSPACE/out/**"] } },
-      create: createCounterSurface,
+      homeRoot: "/home",
+      declaredCapabilities: { "host.fs.write": { paths: ["$BABA_HOME/out/**"] } },
+      create: createCounterBlueprint,
     })
 
     await s.agent.act("inc", { by: 1 }, { gen: 0 })

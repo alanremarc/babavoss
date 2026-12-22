@@ -51,11 +51,11 @@ type TitleChange struct {
 	After  string `json:"after"`
 }
 
-// HandleDiff summarizes added, removed, and changed handles.
-type HandleDiff struct {
-	Added   []HandleDescriptor `json:"added"`
+// ActionDiff summarizes added, removed, and changed actions.
+type ActionDiff struct {
+	Added   []ActionDescriptor `json:"added"`
 	Removed []string           `json:"removed"`
-	Changed []HandleDescriptor `json:"changed"`
+	Changed []ActionDescriptor `json:"changed"`
 }
 
 // LinkDiff summarizes added and removed route links.
@@ -69,12 +69,12 @@ type ViewDiff struct {
 	Route        string       `json:"route"`
 	TitleChanged *TitleChange `json:"titleChanged,omitempty"`
 	Facts        []FactChange `json:"facts"`
-	Handles      HandleDiff   `json:"handles"`
+	Actions      ActionDiff   `json:"actions"`
 	Links        LinkDiff     `json:"links"`
 	Empty        bool         `json:"empty"`
 }
 
-// RouteCursor stores the last observed view and generation for a task route.
+// RouteCursor stores the last observed view and generation for a baba route.
 type RouteCursor struct {
 	Route    string       `json:"route"`
 	LastGen  int          `json:"lastGen"`

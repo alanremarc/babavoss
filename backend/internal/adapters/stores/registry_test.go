@@ -25,7 +25,7 @@ func writeStubSkill(t *testing.T, dir, name string, ui string) {
 		"name":          name,
 		"version":       "0.1.0",
 		"description":   name + " skill",
-		"entry":         "./surface.ts",
+		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 	}
 	if ui != "" {
@@ -35,28 +35,28 @@ func writeStubSkill(t *testing.T, dir, name string, ui string) {
 	if err != nil {
 		t.Fatalf("marshal manifest failed: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "surface.json"), raw, 0o600); err != nil {
-		t.Fatalf("write surface.json failed: %v", err)
+	if err := os.WriteFile(filepath.Join(dir, "blueprint.json"), raw, 0o600); err != nil {
+		t.Fatalf("write blueprint.json failed: %v", err)
 	}
 	if err := os.WriteFile(
-		filepath.Join(dir, "surface.ts"),
-		[]byte("window.__surface = { view: () => ({}), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n"),
+		filepath.Join(dir, "blueprint.ts"),
+		[]byte("window.__baba = { view: () => ({}), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n"),
 		0o600,
 	); err != nil {
-		t.Fatalf("write surface.ts failed: %v", err)
+		t.Fatalf("write blueprint.ts failed: %v", err)
 	}
 }
 
 func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 	ctx := context.Background()
-	projectDir := t.TempDir()
-	skillDir := filepath.Join(projectDir, "skills", "demo")
+	homeDir := t.TempDir()
+	skillDir := filepath.Join(homeDir, "skills", "demo")
 	writeStubSkill(t, skillDir, "demo", "./ui/App.tsx")
 
 	registry := NewFileSkillRegistry()
 
-	// Before dist/surface.js exists -> dev mode
-	beforePack, err := registry.Find(ctx, projectDir, "demo")
+	// Before dist/blueprint.js exists -> dev mode
+	beforePack, err := registry.Find(ctx, homeDir, "demo")
 	if err != nil || beforePack == nil {
 		t.Fatalf("Find(demo) before pack = (%+v, %v)", beforePack, err)
 	}
@@ -77,7 +77,7 @@ func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 		t.Fatalf("UIPath = %q, want %q", beforePack.UIPath, filepath.Join(skillDir, "ui", "App.tsx"))
 	}
 
-	// Non-surface.js file in dist/ does not mark skill as packed or alter dev source hash
+	// Non-blueprint.js file in dist/ does not mark skill as packed or alter dev source hash
 	distDir := filepath.Join(skillDir, "dist")
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		t.Fatalf("mkdir dist failed: %v", err)
@@ -85,23 +85,23 @@ func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(distDir, "README.txt"), []byte("scratch"), 0o600); err != nil {
 		t.Fatalf("write scratch file failed: %v", err)
 	}
-	stillDev, err := registry.Find(ctx, projectDir, "demo")
+	stillDev, err := registry.Find(ctx, homeDir, "demo")
 	if err != nil || stillDev == nil {
 		t.Fatalf("Find(demo) with partial dist failed: (%+v, %v)", stillDev, err)
 	}
 	if stillDev.Mode != contracts.SkillBundleDev || stillDev.BundleSha256 != beforePack.BundleSha256 {
-		t.Fatalf("expected unchanged dev hash when dist/ lacks surface.js, got %+v", stillDev)
+		t.Fatalf("expected unchanged dev hash when dist/ lacks blueprint.js, got %+v", stillDev)
 	}
 
-	// Once dist/surface.js exists -> packed mode with hashDirectorySkipping(distDir, packedSkipDirs)
-	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte("export {}\n"), 0o600); err != nil {
-		t.Fatalf("write dist/surface.js failed: %v", err)
+	// Once dist/blueprint.js exists -> packed mode with hashDirectorySkipping(distDir, packedSkipDirs)
+	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte("export {}\n"), 0o600); err != nil {
+		t.Fatalf("write dist/blueprint.js failed: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(distDir, "index.html"), []byte("<!doctype html>\n"), 0o600); err != nil {
 		t.Fatalf("write dist/index.html failed: %v", err)
 	}
 
-	afterPack, err := registry.Find(ctx, projectDir, "demo")
+	afterPack, err := registry.Find(ctx, homeDir, "demo")
 	if err != nil || afterPack == nil {
 		t.Fatalf("Find(demo) after pack = (%+v, %v)", afterPack, err)
 	}
@@ -119,34 +119,34 @@ func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 
 func TestSkillRegistryMultiRootPrecedenceAndSymlinks(t *testing.T) {
 	ctx := context.Background()
-	projectDir := t.TempDir()
+	homeDir := t.TempDir()
 	globalAgents := t.TempDir()
 	globalClaude := t.TempDir()
 	externalTarget := filepath.Join(t.TempDir(), "linked-skill")
 
-	writeStubSkill(t, filepath.Join(projectDir, ".claude", "skills", "local-only"), "local-only", "")
-	writeStubSkill(t, filepath.Join(projectDir, ".agents", "skills", "shared"), "shared", "")
+	writeStubSkill(t, filepath.Join(homeDir, ".claude", "skills", "local-only"), "local-only", "")
+	writeStubSkill(t, filepath.Join(homeDir, ".agents", "skills", "shared"), "shared", "")
 	writeStubSkill(t, filepath.Join(globalAgents, "shared"), "shared", "")
 	writeStubSkill(t, filepath.Join(globalAgents, "global-a"), "global-a", "")
 	writeStubSkill(t, filepath.Join(globalClaude, "global-c"), "global-c", "")
 	writeStubSkill(t, externalTarget, "linked-skill", "")
 
 	// Invalid manifest directory should be skipped silently
-	invalidDir := filepath.Join(projectDir, "skills", "broken")
+	invalidDir := filepath.Join(homeDir, "skills", "broken")
 	if err := os.MkdirAll(invalidDir, 0o755); err != nil {
 		t.Fatalf("mkdir broken failed: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(invalidDir, "surface.json"), []byte(`{"schemaVersion":2}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(invalidDir, "blueprint.json"), []byte(`{"schemaVersion":2}`), 0o600); err != nil {
 		t.Fatalf("write broken manifest failed: %v", err)
 	}
 
-	// Symlinked skill in project skills/
-	if err := os.Symlink(externalTarget, filepath.Join(projectDir, "skills", "linked-skill")); err != nil {
+	// Symlinked skill in home skills/
+	if err := os.Symlink(externalTarget, filepath.Join(homeDir, "skills", "linked-skill")); err != nil {
 		t.Fatalf("symlink failed: %v", err)
 	}
 
 	registry := NewFileSkillRegistry(globalAgents, globalClaude)
-	found, err := registry.Discover(ctx, projectDir)
+	found, err := registry.Discover(ctx, homeDir)
 	if err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
@@ -162,14 +162,14 @@ func TestSkillRegistryMultiRootPrecedenceAndSymlinks(t *testing.T) {
 	if strings.Join(names, ",") != strings.Join(wantOrder, ",") {
 		t.Fatalf("discovered order = %v, want %v", names, wantOrder)
 	}
-	if byName["local-only"].Source != contracts.SkillSourceProject {
-		t.Fatalf("local-only source = %q, want project", byName["local-only"].Source)
+	if byName["local-only"].Source != contracts.SkillSourceHome {
+		t.Fatalf("local-only source = %q, want home", byName["local-only"].Source)
 	}
-	if byName["shared"].Source != contracts.SkillSourceProject {
-		t.Fatalf("shared source = %q, want project (project precedence)", byName["shared"].Source)
+	if byName["shared"].Source != contracts.SkillSourceHome {
+		t.Fatalf("shared source = %q, want home (home precedence)", byName["shared"].Source)
 	}
-	if byName["linked-skill"].Source != contracts.SkillSourceProject {
-		t.Fatalf("linked-skill source = %q, want project", byName["linked-skill"].Source)
+	if byName["linked-skill"].Source != contracts.SkillSourceHome {
+		t.Fatalf("linked-skill source = %q, want home", byName["linked-skill"].Source)
 	}
 	if byName["global-a"].Source != contracts.SkillSourceGlobal {
 		t.Fatalf("global-a source = %q, want global", byName["global-a"].Source)
@@ -233,8 +233,8 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "dist"), 0o755); err != nil {
 		t.Fatalf("mkdir dist failed: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "dist", "surface.js"), []byte("bundle"), 0o600); err != nil {
-		t.Fatalf("write dist/surface.js failed: %v", err)
+	if err := os.WriteFile(filepath.Join(dir, "dist", "blueprint.js"), []byte("bundle"), 0o600); err != nil {
+		t.Fatalf("write dist/blueprint.js failed: %v", err)
 	}
 	srcHash, err := hashDirectorySkipping(dir, sourceSkipDirs)
 	if err != nil {
@@ -247,20 +247,20 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 
 func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 	ctx := context.Background()
-	projectDir := t.TempDir()
+	homeDir := t.TempDir()
 
 	// Canonical skill under skills/alpha plus symlink in .agents/skills/alpha
-	alphaDir := filepath.Join(projectDir, "skills", "alpha")
+	alphaDir := filepath.Join(homeDir, "skills", "alpha")
 	writeStubSkill(t, alphaDir, "alpha", "")
 	alphaDist := filepath.Join(alphaDir, "dist")
 	if err := os.MkdirAll(alphaDist, 0o755); err != nil {
 		t.Fatalf("mkdir dist: %v", err)
 	}
-	surfaceJS := filepath.Join(alphaDist, "surface.js")
-	if err := os.WriteFile(surfaceJS, []byte("export const v = 1;\n"), 0o600); err != nil {
-		t.Fatalf("write dist/surface.js: %v", err)
+	programJS := filepath.Join(alphaDist, "blueprint.js")
+	if err := os.WriteFile(programJS, []byte("export const v = 1;\n"), 0o600); err != nil {
+		t.Fatalf("write dist/blueprint.js: %v", err)
 	}
-	agentsDir := filepath.Join(projectDir, ".agents", "skills")
+	agentsDir := filepath.Join(homeDir, ".agents", "skills")
 	if err := os.MkdirAll(agentsDir, 0o755); err != nil {
 		t.Fatalf("mkdir .agents/skills: %v", err)
 	}
@@ -269,14 +269,14 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 	}
 
 	// Second skill beta to ensure targeted Find works alongside Discover
-	writeStubSkill(t, filepath.Join(projectDir, "skills", "beta"), "beta", "")
+	writeStubSkill(t, filepath.Join(homeDir, "skills", "beta"), "beta", "")
 
 	// Broken manifest triggers OnManifestWarning
-	brokenDir := filepath.Join(projectDir, "skills", "broken")
+	brokenDir := filepath.Join(homeDir, "skills", "broken")
 	if err := os.MkdirAll(brokenDir, 0o755); err != nil {
 		t.Fatalf("mkdir broken: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(brokenDir, "surface.json"), []byte(`{"schemaVersion":2}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(brokenDir, "blueprint.json"), []byte(`{"schemaVersion":2}`), 0o600); err != nil {
 		t.Fatalf("write broken manifest: %v", err)
 	}
 
@@ -286,32 +286,32 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 		warnings = append(warnings, manifestPath+":"+strings.Join(errs, ";"))
 	}
 
-	found, err := registry.Discover(ctx, projectDir)
+	found, err := registry.Discover(ctx, homeDir)
 	if err != nil {
 		t.Fatalf("Discover failed: %v", err)
 	}
 	if len(found) != 2 {
 		t.Fatalf("expected 2 deduplicated skills, got %d (%+v)", len(found), found)
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], filepath.Join(brokenDir, "surface.json")) {
+	if len(warnings) != 1 || !strings.Contains(warnings[0], filepath.Join(brokenDir, "blueprint.json")) {
 		t.Fatalf("expected 1 manifest warning for broken skill, got %v", warnings)
 	}
 
-	first, err := registry.Find(ctx, projectDir, "alpha")
+	first, err := registry.Find(ctx, homeDir, "alpha")
 	if err != nil || first == nil {
 		t.Fatalf("Find(alpha) #1 failed: %+v %v", first, err)
 	}
 
-	// Replace dist/surface.js with SAME length content + bump mtime -> cache invalidates automatically.
-	if err := os.WriteFile(surfaceJS, []byte("export const v = 2;\n"), 0o600); err != nil {
-		t.Fatalf("rewrite surface.js: %v", err)
+	// Replace dist/blueprint.js with SAME length content + bump mtime -> cache invalidates automatically.
+	if err := os.WriteFile(programJS, []byte("export const v = 2;\n"), 0o600); err != nil {
+		t.Fatalf("rewrite blueprint.js: %v", err)
 	}
 	future := time.Now().Add(2 * time.Second)
-	if err := os.Chtimes(surfaceJS, future, future); err != nil {
-		t.Fatalf("chtimes surface.js: %v", err)
+	if err := os.Chtimes(programJS, future, future); err != nil {
+		t.Fatalf("chtimes blueprint.js: %v", err)
 	}
 
-	second, err := registry.Find(ctx, projectDir, "alpha")
+	second, err := registry.Find(ctx, homeDir, "alpha")
 	if err != nil || second == nil {
 		t.Fatalf("Find(alpha) #2 failed: %+v %v", second, err)
 	}
@@ -321,24 +321,24 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 
 	// Same-mtime overwrite caught by explicit InvalidateDir / InvalidateAll.
 	origTime := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
-	if err := os.WriteFile(surfaceJS, []byte("export const v = 3;\n"), 0o600); err != nil {
-		t.Fatalf("rewrite surface.js v3: %v", err)
+	if err := os.WriteFile(programJS, []byte("export const v = 3;\n"), 0o600); err != nil {
+		t.Fatalf("rewrite blueprint.js v3: %v", err)
 	}
-	if err := os.Chtimes(surfaceJS, origTime, origTime); err != nil {
+	if err := os.Chtimes(programJS, origTime, origTime); err != nil {
 		t.Fatalf("set fixed chtimes v3: %v", err)
 	}
-	third, err := registry.Find(ctx, projectDir, "alpha")
+	third, err := registry.Find(ctx, homeDir, "alpha")
 	if err != nil || third == nil {
 		t.Fatalf("Find(alpha) #3 failed: %+v %v", third, err)
 	}
-	if err := os.WriteFile(surfaceJS, []byte("export const v = 4;\n"), 0o600); err != nil {
-		t.Fatalf("rewrite surface.js v4: %v", err)
+	if err := os.WriteFile(programJS, []byte("export const v = 4;\n"), 0o600); err != nil {
+		t.Fatalf("rewrite blueprint.js v4: %v", err)
 	}
-	if err := os.Chtimes(surfaceJS, origTime, origTime); err != nil {
+	if err := os.Chtimes(programJS, origTime, origTime); err != nil {
 		t.Fatalf("set fixed chtimes v4: %v", err)
 	}
 	registry.InvalidateDir(alphaDist)
-	fourth, err := registry.Find(ctx, projectDir, "alpha")
+	fourth, err := registry.Find(ctx, homeDir, "alpha")
 	if err != nil || fourth == nil {
 		t.Fatalf("Find(alpha) #4 failed: %+v %v", fourth, err)
 	}

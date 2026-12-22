@@ -87,10 +87,10 @@ func TestServeAssetRejectsTraversalAndMissing(t *testing.T) {
 
 func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	html := RenderStudioHTML(RenderOptions{
-		Port:       7777,
-		Token:      "tok-</script><img onerror=alert(1)>",
-		BootID:     "boot-123",
-		ProjectDir: "/home/alice/Work/babavoss",
+		Port:    7777,
+		Token:   "tok-</script><img onerror=alert(1)>",
+		BootID:  "boot-123",
+		HomeDir: "/home/alice/Work/babavoss",
 	})
 
 	if !strings.HasPrefix(html, "<!doctype html>\n") {
@@ -149,11 +149,11 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	if parsed["bootId"] != "boot-123" {
 		t.Fatalf("unexpected bootId: %v", parsed["bootId"])
 	}
-	if parsed["projectDir"] != "/home/alice/Work/babavoss" {
-		t.Fatalf("unexpected projectDir: %v", parsed["projectDir"])
+	if parsed["homeDir"] != "/home/alice/Work/babavoss" {
+		t.Fatalf("unexpected homeDir: %v", parsed["homeDir"])
 	}
-	if parsed["projectName"] != "babavoss" {
-		t.Fatalf("unexpected projectName: %v", parsed["projectName"])
+	if parsed["homeName"] != "babavoss" {
+		t.Fatalf("unexpected homeName: %v", parsed["homeName"])
 	}
 	if parsed["version"] != "0.93.1" {
 		t.Fatalf("unexpected default version: %v", parsed["version"])
@@ -168,7 +168,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	}
 }
 
-func TestRenderStudioHTMLCustomSettingsAndWorkspaceFallback(t *testing.T) {
+func TestRenderStudioHTMLCustomSettingsAndHomeFallback(t *testing.T) {
 	custom := StudioSettings{
 		SchemaVersion: 1,
 		Mode:          "dark",
@@ -182,15 +182,15 @@ func TestRenderStudioHTMLCustomSettingsAndWorkspaceFallback(t *testing.T) {
 	}
 
 	html := RenderStudioHTML(RenderOptions{
-		Port:       8888,
-		Token:      "secret",
-		ProjectDir: "/",
-		Version:    "1.0.0",
-		Settings:   &custom,
+		Port:     8888,
+		Token:    "secret",
+		HomeDir:  "/",
+		Version:  "1.0.0",
+		Settings: &custom,
 	})
 
-	if !strings.Contains(html, `"projectName":"workspace"`) {
-		t.Fatalf("expected root projectDir to fall back to projectName workspace")
+	if !strings.Contains(html, `"homeName":"home"`) {
+		t.Fatalf("expected root homeDir to fall back to homeName home")
 	}
 	if !strings.Contains(html, `"version":"1.0.0"`) {
 		t.Fatalf("expected custom version 1.0.0")

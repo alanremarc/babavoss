@@ -1,4 +1,4 @@
-// Entrypoint: mounts the shell of the workspace the address names, or the workspace picker
+// Entrypoint: mounts the shell of the home the address names, or the home picker
 
 import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"
@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client"
 import { Button, TooltipProvider } from "babavoss/ui"
 import type { StudioBootstrap } from "./context.tsx"
 import { Studio } from "./studio.tsx"
-import { WorkspacePicker } from "./workspace-picker.tsx"
+import { HomePicker } from "./home-picker.tsx"
 
 declare global {
   interface Window {
@@ -55,7 +55,7 @@ class StudioErrorBoundary extends Component<{ readonly children: ReactNode }, Bo
 const root = document.getElementById("root")
 const bootstrap = window.__BABASTUDIO__
 
-// Going back to a workspace this tab left would revive frames whose sockets are gone, so load it fresh.
+// Going back to a home this tab left would revive frames whose sockets are gone, so load it fresh.
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) {
     location.reload()
@@ -63,14 +63,14 @@ window.addEventListener("pageshow", (e) => {
 })
 
 if (root && bootstrap) {
-  const workspace = bootstrap.initial?.projectSlug ? bootstrap.initial.projects?.[0] : undefined
+  const home = bootstrap.initial?.homeSlug ? bootstrap.initial.homes?.[0] : undefined
   createRoot(root).render(
     <StudioErrorBoundary>
       <TooltipProvider>
-        {workspace ? (
-          <Studio bootstrap={bootstrap} initialWorkspace={workspace} />
+        {home ? (
+          <Studio bootstrap={bootstrap} initialHome={home} />
         ) : (
-          <WorkspacePicker bootstrap={bootstrap} />
+          <HomePicker bootstrap={bootstrap} />
         )}
       </TooltipProvider>
     </StudioErrorBoundary>,

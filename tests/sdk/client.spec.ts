@@ -1,11 +1,11 @@
-// Integration specs for browser client helper SDK against the Go host daemon (two-phase boot guard, connectSurface, follower bridge)
+// Integration specs for browser client helper SDK against the Go host daemon (two-phase boot guard, connectBaba, follower bridge)
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { connectSurface, createFollowerBridge, isHeadless, mountWhenInteractive } from "../../sdk/client/index.ts"
-import { defineSurface } from "../../sdk/core/index.ts"
+import { connectBaba, createFollowerBridge, isHeadless, mountWhenInteractive } from "../../sdk/client/index.ts"
+import { defineBlueprint } from "../../sdk/core/index.ts"
 import { startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
 
 const tempDirs: string[] = []
@@ -24,8 +24,8 @@ async function pollUntil(predicate: () => boolean, timeoutMs = 4_000): Promise<v
 }
 
 afterEach(async () => {
-  globalThis.__SURFACE_HEADLESS = undefined
-  globalThis.__surface = undefined
+  globalThis.__BABA_HEADLESS = undefined
+  globalThis.__baba = undefined
   while (daemons.length > 0) {
     await daemons.pop()!.stop()
   }
@@ -35,63 +35,63 @@ afterEach(async () => {
 })
 
 describe("sdk/client helper SDK", () => {
-  it("guards Phase 2 UI behind !window.__SURFACE_HEADLESS", async () => {
+  it("guards Phase 2 UI behind !window.__BABA_HEADLESS", async () => {
     let mounted = false
-    globalThis.__SURFACE_HEADLESS = true
+    globalThis.__BABA_HEADLESS = true
     expect(isHeadless()).toBe(true)
     expect(await mountWhenInteractive(() => { mounted = true })).toBe(false)
     expect(mounted).toBe(false)
 
-    globalThis.__SURFACE_HEADLESS = false
+    globalThis.__BABA_HEADLESS = false
     expect(isHeadless()).toBe(false)
     expect(await mountWhenInteractive(() => { mounted = true })).toBe(true)
     expect(mounted).toBe(true)
   })
 
   it("connects browser leader + follower over Go daemon WS RPC and syncs live view updates", async () => {
-    const home = await mkdtemp(join(tmpdir(), "surface-cli-home-"))
-    const project = await mkdtemp(join(tmpdir(), "surface-cli-proj-"))
-    tempDirs.push(home, project)
+    const dataDir = await mkdtemp(join(tmpdir(), "baba-cli-home-"))
+    const home = await mkdtemp(join(tmpdir(), "baba-cli-proj-"))
+    tempDirs.push(dataDir, home)
 
-    const skillDir = join(project, "skills", "counter")
+    const skillDir = join(home, "skills", "counter")
     const distDir = join(skillDir, "dist")
     await mkdir(distDir, { recursive: true })
     await writeFile(
-      join(skillDir, "surface.json"),
+      join(skillDir, "blueprint.json"),
       JSON.stringify({
         schemaVersion: 1,
         name: "counter",
         version: "0.1.0",
         description: "Counter",
-        entry: "./surface.ts",
+        entry: "./blueprint.ts",
         dist: "./dist",
       }),
       "utf8",
     )
-    const surfaceJs = `window.__surface = { view: (r) => ({ route: r, title: "C", facts: { n: 0 }, handles: [] }), act: () => ({ ok: true }), dump: () => ({ n: 0 }), load: () => {} }\n`
-    await writeFile(join(skillDir, "surface.ts"), surfaceJs, "utf8")
-    await writeFile(join(distDir, "surface.js"), surfaceJs, "utf8")
+    const programJs = `window.__baba = { view: (r) => ({ route: r, title: "C", facts: { n: 0 }, actions: [] }), act: () => ({ ok: true }), dump: () => ({ n: 0 }), load: () => {} }\n`
+    await writeFile(join(skillDir, "blueprint.ts"), programJs, "utf8")
+    await writeFile(join(distDir, "blueprint.js"), programJs, "utf8")
     await writeFile(
       join(distDir, "index.html"),
-      `<!doctype html><html><head><title>counter</title></head><body><div id="app"></div><script type="module" src="/surface.js"></script></body></html>\n`,
+      `<!doctype html><html><head><title>counter</title></head><body><div id="app"></div><script type="module" src="/blueprint.js"></script></body></html>\n`,
       "utf8",
     )
 
-    const daemon = await startGoDaemon({ home, project })
+    const daemon = await startGoDaemon({ dataDir, home })
     daemons.push(daemon)
     const { info } = daemon
 
-    const makeSurface = () =>
-      defineSurface<{ n: number }>({
+    const makeProgram = () =>
+      defineBlueprint<{ n: number }>({
         initial: () => ({ n: 0 }),
         view: (s, route) => ({
           route,
           title: "Counter",
           facts: { n: s.n },
-          handles: [{ name: "inc", description: "Increment" }],
+          actions: [{ name: "inc", description: "Increment" }],
         }),
-        act: (s, handle) => {
-          if (handle !== "inc") {
+        act: (s, action) => {
+          if (action !== "inc") {
             return { ok: false, status: 422, reason: "unknown" }
           }
           s.n += 1
@@ -105,23 +105,23 @@ describe("sdk/client helper SDK", () => {
         headers: { host: `counter.p-cnt1.localhost:${info.port}` },
       })
 
-      return res.headers.get("x-surface-launch-token")!
+      return res.headers.get("x-baba-launch-token")!
     }
 
     const tok1 = await getToken()
-    const tab1 = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok1)}&skill=counter&taskId=p-cnt1`,
+    const tab1 = connectBaba({
+      url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(tok1)}&skill=counter&babaId=p-cnt1`,
       role: "browser",
-      surface: makeSurface(),
+      program: makeProgram(),
     })
 
     await pollUntil(() => tab1.role === "leader")
 
     const tok2 = await getToken()
-    const tab2 = connectSurface({
-      url: `ws://127.0.0.1:${info.port}/__surface/rpc?token=${encodeURIComponent(tok2)}&skill=counter&taskId=p-cnt1`,
+    const tab2 = connectBaba({
+      url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(tok2)}&skill=counter&babaId=p-cnt1`,
       role: "browser",
-      surface: makeSurface(),
+      program: makeProgram(),
     })
     const follower = createFollowerBridge(tab2)
     const pushedGens: number[] = []

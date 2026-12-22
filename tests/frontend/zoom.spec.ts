@@ -45,32 +45,32 @@ const SAMPLE_DETAIL: SkillDetailView = {
 
 describe("frontend Salience zoom grammar", () => {
   it("parses all 5 zoom levels cleanly", () => {
-    expect(parseZoom("/skills")).toEqual({ level: 1, kind: "workspace" })
-    expect(parseZoom("/skills/surface")).toEqual({ level: 2, kind: "skill", slug: "surface" })
-    expect(parseZoom("/skills/surface/framings/f-1")).toEqual({
+    expect(parseZoom("/skills")).toEqual({ level: 1, kind: "home" })
+    expect(parseZoom("/skills/program")).toEqual({ level: 2, kind: "skill", slug: "program" })
+    expect(parseZoom("/skills/program/framings/f-1")).toEqual({
       level: 3,
       kind: "framing",
-      slug: "surface",
+      slug: "program",
       framing: "f-1",
     })
-    expect(parseZoom("/skills/surface/leaps/l-2")).toEqual({
+    expect(parseZoom("/skills/program/leaps/l-2")).toEqual({
       level: 4,
       kind: "primitive",
-      slug: "surface",
+      slug: "program",
       section: "leap",
       id: "l-2",
     })
-    expect(parseZoom("/skills/surface/source/ui/14")).toEqual({
+    expect(parseZoom("/skills/program/source/ui/14")).toEqual({
       level: 5,
       kind: "source",
-      slug: "surface",
+      slug: "program",
       doc: "ui",
       line: 14,
     })
-    expect(parseZoom("/skills/surface/rethink")).toEqual({
+    expect(parseZoom("/skills/program/rethink")).toEqual({
       level: 3,
       kind: "rethink",
-      slug: "surface",
+      slug: "program",
     })
   })
 

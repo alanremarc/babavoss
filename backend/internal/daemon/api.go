@@ -18,12 +18,12 @@ import (
 )
 
 type apiErrorEnvelope struct {
-	Error contracts.SurfaceErrorShape `json:"error"`
+	Error contracts.HostErrorShape `json:"error"`
 }
 
 func apiErrorBody(code contracts.ErrorCode, message string) apiErrorEnvelope {
 	return apiErrorEnvelope{
-		Error: contracts.SurfaceErrorShape{
+		Error: contracts.HostErrorShape{
 			Code:    code,
 			Message: message,
 		},
@@ -73,7 +73,7 @@ func (d *Daemon) isAuthorizedAPI(r *http.Request) bool {
 	return false
 }
 
-func (d *Daemon) promptwareExtraHomeDir() string {
+func (d *Daemon) promptwareExtraUserHomeDir() string {
 	if slices.Contains(d.paths.GlobalSkillDirs, d.paths.GlobalSkillsDir) {
 		return d.paths.GlobalSkillsDir
 	}
@@ -82,25 +82,25 @@ func (d *Daemon) promptwareExtraHomeDir() string {
 
 func parsePromptwareScope(raw string) salience.PromptwareScope {
 	switch raw {
-	case "project":
-		return salience.ScopeProject
 	case "home":
 		return salience.ScopeHome
+	case "user":
+		return salience.ScopeUser
 	default:
 		return salience.ScopeAll
 	}
 }
 
-// requestScope reads the ?project= a browser tab is limited to. Without one the request covers every workspace.
-// An unknown workspace is answered with 404, never with another workspace's data.
+// requestScope reads the ?home= a browser tab is limited to. Without one the request covers every home.
+// An unknown home is answered with 404, never with another home's data.
 func (d *Daemon) requestScope(w http.ResponseWriter, r *http.Request) (string, bool) {
-	slug := strings.TrimSpace(r.URL.Query().Get("project"))
+	slug := strings.TrimSpace(r.URL.Query().Get("home"))
 	if slug == "" {
 		return "", true
 	}
-	dir := d.resolveProjectDirFromParams(r.Context(), slug, "")
+	dir := d.resolveHomeDirFromParams(r.Context(), slug, "")
 	if dir == "" {
-		writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`project "%s" not found`, slug)))
+		writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`home "%s" not found`, slug)))
 		return "", false
 	}
 	return absCleanPath(dir), true
@@ -143,55 +143,55 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, res)
 
-	case r.Method == http.MethodGet && path == "/__api/projects":
+	case r.Method == http.MethodGet && path == "/__api/homes":
 		scopeDir, ok := d.requestScope(w, r)
 		if !ok {
 			return
 		}
-		res, err := d.listProjectsIn(ctx, scopeDir)
+		res, err := d.listHomesIn(ctx, scopeDir)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
 
-	case r.Method == http.MethodPost && path == "/__api/projects":
-		var body contracts.ApiAddProjectRequest
+	case r.Method == http.MethodPost && path == "/__api/homes":
+		var body contracts.ApiAddHomeRequest
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res, err := d.AddProject(ctx, body)
+		res, err := d.AddHome(ctx, body)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, res)
 
-	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/projects/"):
-		slug := strings.TrimPrefix(path, "/__api/projects/")
-		removed, err := d.projects.Remove(ctx, slug)
+	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/homes/"):
+		slug := strings.TrimPrefix(path, "/__api/homes/")
+		removed, err := d.homes.Remove(ctx, slug)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
 		if !removed {
-			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`project "%s" not found`, slug)))
+			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`home "%s" not found`, slug)))
 			return
 		}
-		d.emitStudioEvent(contracts.StudioEventProjectsChanged, map[string]any{"slug": slug})
+		d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"slug": slug})
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "slug": slug})
 
 	case r.Method == http.MethodGet && path == "/__api/fs/discover":
-		existing, _ := d.projects.List(ctx)
+		existing, _ := d.homes.List(ctx)
 		extraRoots := make([]string, 0, 1+len(existing))
-		if d.defaultProjectDir != "" {
-			extraRoots = append(extraRoots, d.defaultProjectDir)
+		if d.defaultHomeDir != "" {
+			extraRoots = append(extraRoots, d.defaultHomeDir)
 		}
 		for _, p := range existing {
 			extraRoots = append(extraRoots, dirOf(p.Path))
 		}
-		writeJSON(w, http.StatusOK, fspicker.DiscoverLocalProjects(fspicker.Options{
+		writeJSON(w, http.StatusOK, fspicker.DiscoverLocalHomes(fspicker.Options{
 			ExtraRoots: extraRoots,
 		}))
 
@@ -214,13 +214,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, fspicker.PickNativeFolderContext(ctx, body.StartDir, fspicker.Options{}))
 
 	case r.Method == http.MethodGet && path == "/__api/skills":
-		projectDir := d.resolveRequestProjectDir(ctx, r.URL)
+		homeDir := d.resolveRequestHomeDir(ctx, r.URL)
 		rawScope := r.URL.Query().Get("scope")
 		scope := ""
-		if rawScope == "user" || rawScope == "project" {
+		if rawScope == "user" || rawScope == "home" {
 			scope = rawScope
 		}
-		res, err := d.ListSkills(ctx, projectDir, scope)
+		res, err := d.ListSkills(ctx, homeDir, scope)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -228,53 +228,53 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodGet && path == "/__api/promptware":
-		projectDir := d.resolveRequestProjectDir(ctx, r.URL)
+		homeDir := d.resolveRequestHomeDir(ctx, r.URL)
 		scope := parsePromptwareScope(r.URL.Query().Get("scope"))
-		writeJSON(w, http.StatusOK, salience.ListPromptwareWorkspace(projectDir, d.promptwareExtraHomeDir(), scope))
+		writeJSON(w, http.StatusOK, salience.ListPromptwareHome(homeDir, d.promptwareExtraUserHomeDir(), scope))
 
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/__api/promptware/"):
 		slug := strings.TrimPrefix(path, "/__api/promptware/")
-		projectDir := d.resolveRequestProjectDir(ctx, r.URL)
+		homeDir := d.resolveRequestHomeDir(ctx, r.URL)
 		scope := parsePromptwareScope(r.URL.Query().Get("scope"))
-		detail := salience.GetPromptwareSkillDetail(projectDir, slug, d.promptwareExtraHomeDir(), scope)
+		detail := salience.GetPromptwareSkillDetail(homeDir, slug, d.promptwareExtraUserHomeDir(), scope)
 		if detail == nil {
 			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`skill "%s" not found`, slug)))
 			return
 		}
 		writeJSON(w, http.StatusOK, detail)
 
-	case r.Method == http.MethodGet && path == "/__api/tasks":
+	case r.Method == http.MethodGet && path == "/__api/babas":
 		includeClosed := r.URL.Query().Get("all") == "1"
 		drain := r.URL.Query().Get("peek") != "1"
 		scopeDir, ok := d.requestScope(w, r)
 		if !ok {
 			return
 		}
-		res, err := d.ListTasks(ctx, includeClosed, drain)
+		res, err := d.ListBabas(ctx, includeClosed, drain)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		res.Tasks = tasksIn(res.Tasks, scopeDir)
+		res.Babas = babasIn(res.Babas, scopeDir)
 		writeJSON(w, http.StatusOK, res)
 
-	case strings.HasPrefix(path, "/__api/tasks/") && len(strings.Split(strings.TrimPrefix(path, "/__api/tasks/"), "/")) >= 2:
-		rest := strings.TrimPrefix(path, "/__api/tasks/")
+	case strings.HasPrefix(path, "/__api/babas/") && len(strings.Split(strings.TrimPrefix(path, "/__api/babas/"), "/")) >= 2:
+		rest := strings.TrimPrefix(path, "/__api/babas/")
 		segs := strings.Split(rest, "/")
 		target := segs[0]
 		if target == "" {
-			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, "missing task or skill target"))
+			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, "missing baba or skill target"))
 			return
 		}
 		switch {
 		case len(segs) == 2 && segs[1] == "reset" && r.Method == http.MethodPost:
-			var body contracts.ApiResetTaskRequest
+			var body contracts.ApiResetBabaRequest
 			if err := decodeJSONBody(r, &body); err != nil {
 				d.writeInternalError(w, r, err)
 				return
 			}
-			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-			res, err := d.ResetTask(ctx, target, body)
+			body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
+			res, err := d.ResetBaba(ctx, target, body)
 			if err != nil {
 				d.writeInternalError(w, r, err)
 				return
@@ -287,7 +287,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 				d.writeInternalError(w, r, err)
 				return
 			}
-			body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+			body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 			res, err := d.UndoReset(ctx, target, body)
 			if err != nil {
 				d.writeInternalError(w, r, err)
@@ -299,9 +299,9 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf("unknown api route %s", path)))
 		}
 
-	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/tasks/"):
-		taskID := strings.TrimPrefix(path, "/__api/tasks/")
-		res, err := d.DeleteTask(ctx, taskID)
+	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/__api/babas/"):
+		babaID := strings.TrimPrefix(path, "/__api/babas/")
+		res, err := d.DeleteBaba(ctx, babaID)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -310,24 +310,24 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodPost && path == "/__api/open":
 		var body struct {
-			contracts.ApiOpenTaskRequest
-			Project string `json:"project,omitempty"`
+			contracts.ApiOpenBabaRequest
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		resolvedDir := body.ProjectDir
-		if resolvedDir == "" && body.Project != "" {
-			if found, err := d.projects.GetBySlug(ctx, body.Project); err == nil && found != nil {
+		resolvedDir := body.HomeDir
+		if resolvedDir == "" && body.Home != "" {
+			if found, err := d.homes.GetBySlug(ctx, body.Home); err == nil && found != nil {
 				resolvedDir = found.Path
 			}
 		}
 		if resolvedDir != "" {
-			d.touchProjectIfDir(ctx, resolvedDir, "")
-			body.ApiOpenTaskRequest.ProjectDir = resolvedDir
+			d.touchHomeIfDir(ctx, resolvedDir, "")
+			body.ApiOpenBabaRequest.HomeDir = resolvedDir
 		}
-		res, err := d.OpenTask(ctx, body.ApiOpenTaskRequest)
+		res, err := d.OpenBaba(ctx, body.ApiOpenBabaRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -335,29 +335,29 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodPost && path == "/__api/suspend":
-		var body contracts.ApiSuspendWorkspaceRequest
+		var body contracts.ApiSuspendHomeRequest
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		dir := d.resolveProjectDirFromParams(ctx, body.Project, "")
+		dir := d.resolveHomeDirFromParams(ctx, body.Home, "")
 		if dir == "" {
-			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`project "%s" not found`, body.Project)))
+			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`home "%s" not found`, body.Home)))
 			return
 		}
-		writeJSON(w, http.StatusOK, d.SuspendWorkspace(ctx, dir))
+		writeJSON(w, http.StatusOK, d.SuspendHome(ctx, dir))
 
 	case r.Method == http.MethodPost && path == "/__api/close":
 		var body struct {
-			contracts.ApiCloseTaskRequest
-			Project string `json:"project,omitempty"`
+			contracts.ApiCloseBabaRequest
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-		res, err := d.CloseTask(ctx, body.ApiCloseTaskRequest)
+		body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
+		res, err := d.CloseBaba(ctx, body.ApiCloseBabaRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -366,15 +366,15 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodPost && path == "/__api/reload":
 		var body struct {
-			contracts.ApiReloadTaskRequest
-			Project string `json:"project,omitempty"`
+			contracts.ApiReloadBabaRequest
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
-		res, err := d.ReloadTask(ctx, body.ApiReloadTaskRequest)
+		body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
+		res, err := d.ReloadBaba(ctx, body.ApiReloadBabaRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return
@@ -384,13 +384,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/view":
 		var body struct {
 			contracts.ApiViewRequest
-			Project string `json:"project,omitempty"`
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 		res, err := d.PerformView(ctx, body.ApiViewRequest)
 		if err != nil {
 			if shape := errorShape(err); shape.Code == contracts.E_WAITING {
@@ -405,13 +405,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/act":
 		var body struct {
 			contracts.ApiActRequest
-			Project string `json:"project,omitempty"`
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 		res, err := d.PerformAct(ctx, body.ApiActRequest)
 		if err != nil {
 			d.writeInternalError(w, r, err)
@@ -426,13 +426,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/batch":
 		var body struct {
 			contracts.ApiBatchRequest
-			Project string `json:"project,omitempty"`
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body.ApiBatchRequest))
 
 	case r.Method == http.MethodGet && path == "/__api/calls":
@@ -453,9 +453,9 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, contracts.ApiHeldCallsResponse{Calls: d.held.list()})
 
 	case r.Method == http.MethodGet && path == "/__api/settings":
-		projectSlug := r.URL.Query().Get("project")
-		projectDirParam := r.URL.Query().Get("projectDir")
-		resolvedDir := d.resolveProjectDirFromParams(ctx, projectSlug, projectDirParam)
+		homeSlug := r.URL.Query().Get("home")
+		homeDirParam := r.URL.Query().Get("homeDir")
+		resolvedDir := d.resolveHomeDirFromParams(ctx, homeSlug, homeDirParam)
 		if r.URL.Query().Get("layered") == "1" {
 			res, err := d.GetLayeredSettings(ctx, resolvedDir)
 			if err != nil {
@@ -484,7 +484,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.URL.Query().Get("layered") == "1" || body.Layered {
-			resolvedDir := d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+			resolvedDir := d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 			layered, lErr := d.GetLayeredSettings(ctx, resolvedDir)
 			if lErr != nil {
 				d.writeInternalError(w, r, lErr)
@@ -498,14 +498,14 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/settings/preview":
 		var body struct {
 			contracts.StudioSettingsPatch
-			Project    string `json:"project,omitempty"`
-			ProjectDir string `json:"projectDir,omitempty"`
+			Home    string `json:"home,omitempty"`
+			HomeDir string `json:"homeDir,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		resolvedDir := d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		resolvedDir := d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 		res, err := d.PreviewSettings(ctx, body.StudioSettingsPatch, resolvedDir)
 		if err != nil {
 			d.writeInternalError(w, r, err)
@@ -633,9 +633,9 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/__api/skills/") && strings.HasSuffix(path, "/settings"):
 		skillName := strings.TrimSuffix(strings.TrimPrefix(path, "/__api/skills/"), "/settings")
-		projectSlug := r.URL.Query().Get("project")
-		projectDirParam := r.URL.Query().Get("projectDir")
-		resolvedDir := d.resolveProjectDirFromParams(ctx, projectSlug, projectDirParam)
+		homeSlug := r.URL.Query().Get("home")
+		homeDirParam := r.URL.Query().Get("homeDir")
+		resolvedDir := d.resolveHomeDirFromParams(ctx, homeSlug, homeDirParam)
 		res, err := d.GetLayeredSkillSettings(ctx, skillName, resolvedDir)
 		if err != nil {
 			d.writeInternalError(w, r, err)
@@ -658,22 +658,22 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodGet && path == "/__api/audit":
-		taskID := r.URL.Query().Get("taskId")
+		babaID := r.URL.Query().Get("babaId")
 		skill := r.URL.Query().Get("skill")
-		projectSlug := r.URL.Query().Get("project")
-		projectDirParam := r.URL.Query().Get("projectDir")
+		homeSlug := r.URL.Query().Get("home")
+		homeDirParam := r.URL.Query().Get("homeDir")
 		rawScope := r.URL.Query().Get("scope")
 		scope := ""
-		if rawScope == "user" || rawScope == "project" || rawScope == "all" {
+		if rawScope == "user" || rawScope == "home" || rawScope == "all" {
 			scope = rawScope
 		}
-		resolvedDir := d.resolveProjectDirFromParams(ctx, projectSlug, projectDirParam)
+		resolvedDir := d.resolveHomeDirFromParams(ctx, homeSlug, homeDirParam)
 		res, err := d.ReadAudit(ctx, ReadAuditOptions{
-			TaskID:      taskID,
-			Skill:       skill,
-			ProjectDir:  resolvedDir,
-			ProjectSlug: projectSlug,
-			Scope:       scope,
+			BabaID:   babaID,
+			Skill:    skill,
+			HomeDir:  resolvedDir,
+			HomeSlug: homeSlug,
+			Scope:    scope,
 		})
 		if err != nil {
 			d.writeInternalError(w, r, err)
@@ -697,13 +697,13 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && path == "/__api/journal":
 		var body struct {
 			contracts.ApiJournalWriteRequest
-			Project string `json:"project,omitempty"`
+			Home string `json:"home,omitempty"`
 		}
 		if err := decodeJSONBody(r, &body); err != nil {
 			d.writeInternalError(w, r, err)
 			return
 		}
-		body.ProjectDir = d.resolveProjectDirFromParams(ctx, body.Project, body.ProjectDir)
+		body.HomeDir = d.resolveHomeDirFromParams(ctx, body.Home, body.HomeDir)
 		res, err := d.WriteJournal(ctx, body.ApiJournalWriteRequest)
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, err.Error()))
@@ -713,7 +713,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodGet && path == "/__api/journal":
 		q := r.URL.Query()
-		res, err := d.ReadJournal(ctx, q.Get("target"), d.resolveProjectDirFromParams(ctx, q.Get("project"), q.Get("projectDir")))
+		res, err := d.ReadJournal(ctx, q.Get("target"), d.resolveHomeDirFromParams(ctx, q.Get("home"), q.Get("homeDir")))
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, apiErrorBody(contracts.E_INVALID_REQUEST, err.Error()))
 			return
@@ -721,8 +721,8 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 
 	case r.Method == http.MethodGet && path == "/__api/diagnose":
-		taskID := r.URL.Query().Get("taskId")
-		res, err := d.Diagnose(ctx, taskID)
+		babaID := r.URL.Query().Get("babaId")
+		res, err := d.Diagnose(ctx, babaID)
 		if err != nil {
 			d.writeInternalError(w, r, err)
 			return

@@ -19,16 +19,16 @@ const (
 	AuditKindView    AuditEventKind = "view"
 	AuditKindAct     AuditEventKind = "act"
 	AuditKindSyscall AuditEventKind = "syscall"
-	AuditKindTask    AuditEventKind = "task"
+	AuditKindBaba    AuditEventKind = "baba"
 )
 
-// AuditEvent is the tagged union of view, act, syscall, and task audit events.
+// AuditEvent is the tagged union of view, act, syscall, and baba audit events.
 type AuditEvent struct {
 	TS           string         `json:"ts"`
-	TaskID       string         `json:"taskId"`
+	BabaID       string         `json:"babaId"`
 	Skill        string         `json:"skill"`
 	Actor        AuditActor     `json:"actor"`
-	ProjectDir   string         `json:"projectDir,omitempty"`
+	HomeDir      string         `json:"homeDir,omitempty"`
 	Scope        string         `json:"scope,omitempty"`
 	BundleSha256 string         `json:"bundleSha256,omitempty"`
 	Kind         AuditEventKind `json:"kind"`
@@ -41,21 +41,21 @@ type AuditEvent struct {
 	MaxFactBytes        int    `json:"maxFactBytes,omitempty"`
 	MaxFactDepth        int    `json:"maxFactDepth,omitempty"`
 	FactsHash           string `json:"factsHash,omitempty"`
-	UndocumentedHandles int    `json:"undocumentedHandles,omitempty"`
+	UndocumentedActions int    `json:"undocumentedActions,omitempty"`
 	FullRead            bool   `json:"fullRead,omitempty"`
 
 	// Act fields (Kind == AuditKindAct)
-	Handle          string `json:"handle,omitempty"`
+	Action          string `json:"action,omitempty"`
 	GenBefore       int    `json:"genBefore,omitempty"`
 	GenAfter        int    `json:"genAfter,omitempty"`
 	Status          int    `json:"status,omitempty"`
 	Quiet           bool   `json:"quiet,omitempty"`
 	Offered         *bool  `json:"offered,omitempty"`
-	HandleHasParams *bool  `json:"handleHasParams,omitempty"`
+	ActionHasParams *bool  `json:"actionHasParams,omitempty"`
 	EmptySummary    bool   `json:"emptySummary,omitempty"`
 	EmptyDiff       bool   `json:"emptyDiff,omitempty"`
 
-	// Host call fields (Kind == AuditKindSyscall). Handle and Route name the act or view that caused the call.
+	// Host call fields (Kind == AuditKindSyscall). Action and Route name the act or view that caused the call.
 	Capability  CapabilityName `json:"capability,omitempty"`
 	Label       string         `json:"label,omitempty"`
 	CallKind    CallKind       `json:"callKind,omitempty"`
@@ -67,11 +67,11 @@ type AuditEvent struct {
 	ResultBytes int            `json:"resultBytes,omitempty"`
 	WaitMs      float64        `json:"waitMs,omitempty"`
 
-	// Task fields (Kind == AuditKindTask)
-	From TaskState `json:"from,omitempty"`
-	To   TaskState `json:"to,omitempty"`
+	// Baba fields (Kind == AuditKindBaba)
+	From BabaState `json:"from,omitempty"`
+	To   BabaState `json:"to,omitempty"`
 
-	// Shared fields (act/syscall/task reason; view/act/syscall latencyMs)
+	// Shared fields (act/syscall/baba reason; view/act/syscall latencyMs)
 	Reason    string  `json:"reason,omitempty"`
 	LatencyMs float64 `json:"latencyMs,omitempty"`
 }
@@ -82,10 +82,10 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	case AuditKindView:
 		return json.Marshal(struct {
 			TS                  string         `json:"ts"`
-			TaskID              string         `json:"taskId"`
+			BabaID              string         `json:"babaId"`
 			Skill               string         `json:"skill"`
 			Actor               AuditActor     `json:"actor"`
-			ProjectDir          string         `json:"projectDir,omitempty"`
+			HomeDir             string         `json:"homeDir,omitempty"`
 			Scope               string         `json:"scope,omitempty"`
 			BundleSha256        string         `json:"bundleSha256,omitempty"`
 			Kind                AuditEventKind `json:"kind"`
@@ -96,34 +96,34 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			MaxFactBytes        int            `json:"maxFactBytes,omitempty"`
 			MaxFactDepth        int            `json:"maxFactDepth,omitempty"`
 			FactsHash           string         `json:"factsHash,omitempty"`
-			UndocumentedHandles int            `json:"undocumentedHandles,omitempty"`
+			UndocumentedActions int            `json:"undocumentedActions,omitempty"`
 			FullRead            bool           `json:"fullRead,omitempty"`
 			LatencyMs           float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
-			ProjectDir: e.ProjectDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
+			TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
+			HomeDir: e.HomeDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
 			Route: e.Route, Gen: e.Gen, ViewBytes: e.ViewBytes, DiffBytes: e.DiffBytes,
 			MaxFactBytes: e.MaxFactBytes, MaxFactDepth: e.MaxFactDepth, FactsHash: e.FactsHash,
-			UndocumentedHandles: e.UndocumentedHandles, FullRead: e.FullRead, LatencyMs: e.LatencyMs,
+			UndocumentedActions: e.UndocumentedActions, FullRead: e.FullRead, LatencyMs: e.LatencyMs,
 		})
 	case AuditKindAct:
 		return json.Marshal(struct {
 			TS              string         `json:"ts"`
-			TaskID          string         `json:"taskId"`
+			BabaID          string         `json:"babaId"`
 			Skill           string         `json:"skill"`
 			Actor           AuditActor     `json:"actor"`
-			ProjectDir      string         `json:"projectDir,omitempty"`
+			HomeDir         string         `json:"homeDir,omitempty"`
 			Scope           string         `json:"scope,omitempty"`
 			BundleSha256    string         `json:"bundleSha256,omitempty"`
 			Kind            AuditEventKind `json:"kind"`
-			Handle          string         `json:"handle"`
+			Action          string         `json:"action"`
 			Route           string         `json:"route,omitempty"`
 			GenBefore       int            `json:"genBefore"`
 			GenAfter        int            `json:"genAfter"`
 			Status          int            `json:"status"`
 			Quiet           bool           `json:"quiet"`
 			Offered         *bool          `json:"offered,omitempty"`
-			HandleHasParams *bool          `json:"handleHasParams,omitempty"`
+			ActionHasParams *bool          `json:"actionHasParams,omitempty"`
 			EmptySummary    bool           `json:"emptySummary,omitempty"`
 			EmptyDiff       bool           `json:"emptyDiff,omitempty"`
 			ViewBytes       int            `json:"viewBytes,omitempty"`
@@ -131,20 +131,20 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Reason          string         `json:"reason,omitempty"`
 			LatencyMs       float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
-			ProjectDir: e.ProjectDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
-			Handle: e.Handle, Route: e.Route, GenBefore: e.GenBefore, GenAfter: e.GenAfter,
-			Status: e.Status, Quiet: e.Quiet, Offered: e.Offered, HandleHasParams: e.HandleHasParams,
+			TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
+			HomeDir: e.HomeDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
+			Action: e.Action, Route: e.Route, GenBefore: e.GenBefore, GenAfter: e.GenAfter,
+			Status: e.Status, Quiet: e.Quiet, Offered: e.Offered, ActionHasParams: e.ActionHasParams,
 			EmptySummary: e.EmptySummary, EmptyDiff: e.EmptyDiff, ViewBytes: e.ViewBytes, DiffBytes: e.DiffBytes,
 			Reason: e.Reason, LatencyMs: e.LatencyMs,
 		})
 	case AuditKindSyscall:
 		return json.Marshal(struct {
 			TS           string         `json:"ts"`
-			TaskID       string         `json:"taskId"`
+			BabaID       string         `json:"babaId"`
 			Skill        string         `json:"skill"`
 			Actor        AuditActor     `json:"actor"`
-			ProjectDir   string         `json:"projectDir,omitempty"`
+			HomeDir      string         `json:"homeDir,omitempty"`
 			Scope        string         `json:"scope,omitempty"`
 			BundleSha256 string         `json:"bundleSha256,omitempty"`
 			Kind         AuditEventKind `json:"kind"`
@@ -152,7 +152,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Label        string         `json:"label,omitempty"`
 			CallKind     CallKind       `json:"callKind,omitempty"`
 			Target       string         `json:"target"`
-			Handle       string         `json:"handle,omitempty"`
+			Action       string         `json:"action,omitempty"`
 			Route        string         `json:"route,omitempty"`
 			Outcome      CallOutcome    `json:"outcome"`
 			Code         ErrorCode      `json:"code,omitempty"`
@@ -163,29 +163,29 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			WaitMs       float64        `json:"waitMs,omitempty"`
 			LatencyMs    float64        `json:"latencyMs"`
 		}{
-			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
-			ProjectDir: e.ProjectDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
+			TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
+			HomeDir: e.HomeDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
 			Capability: e.Capability, Label: e.Label, CallKind: e.CallKind, Target: e.Target,
-			Handle: e.Handle, Route: e.Route, Outcome: e.Outcome, Code: e.Code, ExitCode: e.ExitCode,
+			Action: e.Action, Route: e.Route, Outcome: e.Outcome, Code: e.Code, ExitCode: e.ExitCode,
 			HTTPStatus: e.HTTPStatus, ResultBytes: e.ResultBytes, Reason: e.Reason,
 			WaitMs: e.WaitMs, LatencyMs: e.LatencyMs,
 		})
-	case AuditKindTask:
+	case AuditKindBaba:
 		return json.Marshal(struct {
 			TS           string         `json:"ts"`
-			TaskID       string         `json:"taskId"`
+			BabaID       string         `json:"babaId"`
 			Skill        string         `json:"skill"`
 			Actor        AuditActor     `json:"actor"`
-			ProjectDir   string         `json:"projectDir,omitempty"`
+			HomeDir      string         `json:"homeDir,omitempty"`
 			Scope        string         `json:"scope,omitempty"`
 			BundleSha256 string         `json:"bundleSha256,omitempty"`
 			Kind         AuditEventKind `json:"kind"`
-			From         TaskState      `json:"from"`
-			To           TaskState      `json:"to"`
+			From         BabaState      `json:"from"`
+			To           BabaState      `json:"to"`
 			Reason       string         `json:"reason"`
 		}{
-			TS: e.TS, TaskID: e.TaskID, Skill: e.Skill, Actor: e.Actor,
-			ProjectDir: e.ProjectDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
+			TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
+			HomeDir: e.HomeDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
 			From: e.From, To: e.To, Reason: e.Reason,
 		})
 	default:
@@ -206,8 +206,8 @@ const (
 	DiagnosticUnstructuredFact     DiagnosticKind = "unstructured_fact"
 	DiagnosticUnscopedRoute        DiagnosticKind = "unscoped_route"
 	DiagnosticDiffAmplification    DiagnosticKind = "diff_amplification"
-	DiagnosticOfferedHandleRefused DiagnosticKind = "offered_handle_refused"
-	DiagnosticUndocumentedHandle   DiagnosticKind = "undocumented_handle"
+	DiagnosticOfferedActionRefused DiagnosticKind = "offered_action_refused"
+	DiagnosticUndocumentedAction   DiagnosticKind = "undocumented_action"
 	DiagnosticVagueAnswer          DiagnosticKind = "vague_answer"
 	DiagnosticNoisyGenChurn        DiagnosticKind = "noisy_gen_churn"
 	DiagnosticReadStorm            DiagnosticKind = "read_storm"
@@ -277,9 +277,9 @@ type AuditSettingsPatch struct {
 
 // AuditSettingsLayers holds sanitized per-layer patches for audit settings.
 type AuditSettingsLayers struct {
-	User    AuditSettingsPatch  `json:"user"`
-	Project *AuditSettingsPatch `json:"project,omitempty"`
-	Local   *AuditSettingsPatch `json:"local,omitempty"`
+	User  AuditSettingsPatch  `json:"user"`
+	Home  *AuditSettingsPatch `json:"home,omitempty"`
+	Local *AuditSettingsPatch `json:"local,omitempty"`
 }
 
 // AuditSettingsOrigins tracks provenance of enabled and each threshold key.

@@ -1,4 +1,4 @@
-// Manifest schema and discovered skill metadata types for surface.json.
+// Manifest schema and discovered skill metadata types for blueprint.json.
 package contracts
 
 // CapabilityName identifies a host capability.
@@ -36,7 +36,7 @@ type FsCapabilityScope struct {
 	Paths []string `json:"paths"`
 }
 
-// CapabilityDeclarations holds the file paths a task may reach, declared in surface.json. host.exec and host.net need
+// CapabilityDeclarations holds the file paths a baba may reach, declared in blueprint.json. host.exec and host.net need
 // no declaration: they are labelled, recorded, and controlled instead.
 type CapabilityDeclarations struct {
 	FsRead  *FsCapabilityScope `json:"host.fs.read,omitempty"`
@@ -75,8 +75,8 @@ func (c *CapabilityDeclarations) DeclaredNames() []CapabilityName {
 	return out
 }
 
-// SurfaceManifest is the validated surface.json manifest for a skill.
-type SurfaceManifest struct {
+// BlueprintManifest is the validated blueprint.json manifest for a skill.
+type BlueprintManifest struct {
 	SchemaVersion int                     `json:"schemaVersion"`
 	Name          string                  `json:"name"`
 	Version       string                  `json:"version"`
@@ -93,8 +93,8 @@ type SurfaceManifest struct {
 type SkillSourceKind string
 
 const (
-	SkillSourceProject SkillSourceKind = "project"
-	SkillSourceGlobal  SkillSourceKind = "global"
+	SkillSourceHome   SkillSourceKind = "home"
+	SkillSourceGlobal SkillSourceKind = "global"
 )
 
 // SkillBundleMode distinguishes packed dist/ bundles from live dev builds.
@@ -107,13 +107,13 @@ const (
 
 // DiscoveredSkill is a skill located on disk with its manifest and bundle hash.
 type DiscoveredSkill struct {
-	Name         string          `json:"name"`
-	Dir          string          `json:"dir"`
-	DistDir      string          `json:"distDir"`
-	EntryPath    string          `json:"entryPath"`
-	UIPath       string          `json:"uiPath,omitempty"`
-	Manifest     SurfaceManifest `json:"manifest"`
-	Source       SkillSourceKind `json:"source"`
-	Mode         SkillBundleMode `json:"mode"`
-	BundleSha256 string          `json:"bundleSha256"`
+	Name         string            `json:"name"`
+	Dir          string            `json:"dir"`
+	DistDir      string            `json:"distDir"`
+	EntryPath    string            `json:"entryPath"`
+	UIPath       string            `json:"uiPath,omitempty"`
+	Manifest     BlueprintManifest `json:"manifest"`
+	Source       SkillSourceKind   `json:"source"`
+	Mode         SkillBundleMode   `json:"mode"`
+	BundleSha256 string            `json:"bundleSha256"`
 }
