@@ -891,7 +891,7 @@ func (d *Daemon) handleEventsStream(w http.ResponseWriter, r *http.Request, scop
 			return
 		case ev := <-ch:
 			if ev.Type == contracts.StudioEventCallsChanged {
-				ev.Payload = d.heldCallsIn(ctx, scopeDir)
+				ev.Payload = d.waitingCalls()
 			}
 			raw, err := json.Marshal(ev.StudioEvent)
 			if err != nil {
@@ -992,7 +992,7 @@ func toEmbedSettings(s contracts.StudioSettings) *studioembed.StudioSettings {
 	}
 }
 
-// studioInitialState hydrates one browser tab: the shell of one home when HomeSlug is set, the picker otherwise.
+// studioInitialState hydrates one browser tab: one home when HomeSlug is set, the voss's own page otherwise.
 type studioInitialState struct {
 	HomeSlug        string                             `json:"homeSlug,omitempty"`
 	UnknownHome     string                             `json:"unknownHome,omitempty"`
@@ -1000,7 +1000,6 @@ type studioInitialState struct {
 	Skills          []contracts.ApiSkillSummary        `json:"skills"`
 	Babas           []contracts.ApiBabaSummary         `json:"babas"`
 	HeldCalls       []contracts.HeldCall               `json:"heldCalls"`
-	CallsElsewhere  int                                `json:"callsElsewhere,omitempty"`
 	Status          *contracts.ApiStatusResponse       `json:"status,omitempty"`
 	LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
 	Promptware      *salience.SkillsView               `json:"promptware,omitempty"`
@@ -1019,6 +1018,15 @@ func findHomeBySlug(homes []contracts.ApiHomeSummary, slug string) *contracts.Ap
 func homeSlug(urlPath string) string {
 	first, _, _ := strings.Cut(strings.TrimPrefix(urlPath, "/"), "/")
 	return first
+}
+
+// vossName is what the person calls this voss: the machine's name, without its domain.
+func vossName() string {
+	name, _ := os.Hostname()
+	if short, _, _ := strings.Cut(name, "."); short != "" {
+		return short
+	}
+	return "This computer"
 }
 
 func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
@@ -1044,10 +1052,14 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 	initial := &studioInitialState{}
 	homeDir := ""
 	if home == nil {
-		// The picker: every home, and nothing from inside any of them.
+		// The voss's own page: every home, and the babas awake in each.
 		initial.UnknownHome = slug
 		initial.Homes = homesRes.Homes
-		initial.Babas = []contracts.ApiBabaSummary{}
+		awake, _ := d.ListBabas(ctx, false, false)
+		initial.Babas = awake.Babas
+		if initial.Babas == nil {
+			initial.Babas = []contracts.ApiBabaSummary{}
+		}
 		initial.Skills = []contracts.ApiSkillSummary{}
 	} else {
 		homeDir = absCleanPath(home.Path)
@@ -1063,8 +1075,7 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		pw := salience.ListPromptwareHome(homeDir, d.promptwareExtraUserHomeDir(), salience.ScopeHome)
 		initial.Promptware = &pw
 	}
-	held := d.heldCallsIn(ctx, homeDir)
-	initial.HeldCalls, initial.CallsElsewhere = held.Calls, held.Elsewhere
+	initial.HeldCalls = d.waitingCalls().Calls
 
 	settings := contracts.DefaultStudioSettings
 	if layered, err := d.GetLayeredSettings(ctx, homeDir); err == nil {
@@ -1080,6 +1091,7 @@ func (d *Daemon) serveStudio(w http.ResponseWriter, r *http.Request) {
 		Token:    d.token,
 		BootID:   d.bootID,
 		HomeDir:  homeDir,
+		VossName: vossName(),
 		Version:  DaemonVersion,
 		Settings: toEmbedSettings(settings),
 		Initial:  initial,

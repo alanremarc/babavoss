@@ -1,4 +1,4 @@
-// Connection to the host daemon shared by the picker and the shell: authorized API calls, the event stream, and restart recovery
+// Connection to the voss shared by its own page and the tab of a home: authorized API calls, the event stream, and restart recovery
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { StudioBootstrap } from "./context.tsx"

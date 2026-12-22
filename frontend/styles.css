@@ -67,7 +67,7 @@
   }
 }
 
-/* Room below a scrolled page, so the floating baba bar never covers its last rows. */
+/* Room below a scrolled page, so the HUD never covers its last rows. */
 [data-slot="studio-page"] .overflow-y-auto > :last-child {
   margin-bottom: 3.5rem;
 }

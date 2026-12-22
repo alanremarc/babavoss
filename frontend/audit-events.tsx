@@ -14,7 +14,7 @@ const PAGE = 80
 
 export const SEVERITY_TEXT: Readonly<Record<Severity, string>> = { error: "text-destructive", warn: "text-warning" }
 
-/** The columns of the baba list on the home page. */
+/** The columns of the list of events. */
 const GRID =
   "grid min-h-7 w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body max-sm:py-1.5 sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,3fr)_auto]"
 

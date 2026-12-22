@@ -74,19 +74,9 @@ func (d *Daemon) emitHeldCalls() {
 	d.emitStudioEvent(contracts.StudioEventCallsChanged, nil)
 }
 
-// heldCallsIn splits the waiting calls into those of one home and a count of the rest. An empty dir means all of them.
-func (d *Daemon) heldCallsIn(ctx context.Context, homeDir string) contracts.ApiHeldCallsResponse {
-	all := d.held.list()
-	if homeDir == "" {
-		return contracts.ApiHeldCallsResponse{Calls: all}
-	}
-	own := make([]contracts.HeldCall, 0, len(all))
-	for _, call := range all {
-		if d.babaHomeDir(ctx, call.BabaID) == homeDir {
-			own = append(own, call)
-		}
-	}
-	return contracts.ApiHeldCallsResponse{Calls: own, Elsewhere: len(all) - len(own)}
+// waitingCalls lists every held call. A tab shows them all, whichever home it is in.
+func (d *Daemon) waitingCalls() contracts.ApiHeldCallsResponse {
+	return contracts.ApiHeldCallsResponse{Calls: d.held.list()}
 }
 
 func callRefused(code contracts.ErrorCode, format string, args ...any) error {

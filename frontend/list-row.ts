@@ -1,8 +1,5 @@
-// The shared look and keyboard steps of Studio's lists: the home picker and the home page
+// The highlight and keyboard steps the lists of the HUD's sheets share
 
-/** One dense row: an icon column, then text. */
-export const ROW = "flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[5px] px-2 text-left text-body outline-none"
-export const ROW_ICON = "grid size-4.5 shrink-0 place-items-center text-muted-foreground [&_svg]:size-3.5"
 export const HIGHLIGHT = "bg-foreground/[0.07]"
 
 /** Where an option stands on the page. */

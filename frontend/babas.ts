@@ -35,7 +35,7 @@ export function isAwake(baba: ApiBabaSummary): boolean {
   return baba.runtime !== "closed"
 }
 
-/** In the baba bar: awake, or asleep only because its home was left or the host restarted. */
+/** Still open for the person: awake, or asleep only because the voss restarted. */
 export function isOpen(baba: ApiBabaSummary): boolean {
   return isAwake(baba) || Boolean(baba.open)
 }

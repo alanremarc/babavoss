@@ -1,4 +1,4 @@
-// Entrypoint: mounts the shell of the home the address names, or the home picker
+// Entrypoint: mounts the home the address names, or the sheet of the voss when it names none
 
 import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"
@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client"
 import { Button, TooltipProvider } from "babavoss/ui"
 import type { StudioBootstrap } from "./context.tsx"
 import { Studio } from "./studio.tsx"
-import { HomePicker } from "./home-picker.tsx"
+import { VossPage } from "./hud/voss-page.tsx"
 
 declare global {
   interface Window {
@@ -70,7 +70,7 @@ if (root && bootstrap) {
         {home ? (
           <Studio bootstrap={bootstrap} initialHome={home} />
         ) : (
-          <HomePicker bootstrap={bootstrap} />
+          <VossPage bootstrap={bootstrap} />
         )}
       </TooltipProvider>
     </StudioErrorBoundary>,

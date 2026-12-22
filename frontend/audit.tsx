@@ -16,7 +16,6 @@ import { type AuditWindow, DEFAULT_THRESHOLDS, formatKB, formatMs, withinWindow 
 import { type AuditConfigPatch, AuditSettings } from "./audit-settings.tsx"
 import { babaName, timeAgo } from "./babas.ts"
 import { useStudio } from "./context.tsx"
-import { HeldCalls } from "./held-calls.tsx"
 import { HostCallsTable } from "./host-calls-table.tsx"
 import { Heading } from "./section.tsx"
 import { RING } from "./skills/parts.tsx"
@@ -155,17 +154,21 @@ function Findings({ findings, onOpenSkill }: { readonly findings: readonly Diagn
   )
 }
 
-export function AuditPage({ skill }: { readonly skill?: string } = {}) {
-  const { api, heldCalls, home, layeredSettings, navigate, notify, updateSettings } = useStudio()
-  const [everyHome, setEveryHome] = useState(true)
+export function AuditPage({
+  skill,
+  voss = false,
+}: {
+  readonly skill?: string
+  /** Every home at once, with the settings every home starts from. */
+  readonly voss?: boolean
+} = {}) {
+  const { api, home, layeredSettings, navigate, notify, updateSettings } = useStudio()
   const [window, setWindow] = useState<AuditWindow>("all")
   const [editLayer, setEditLayer] = useState<"home" | "local">("local")
   const [data, setData] = useState<ApiAuditResponse | null>(null)
   const [saving, setSaving] = useState(false)
 
-  // The user's own folder is where user-wide settings live, so its audit can also cover every home.
-  const isUserHome = home.displayPath === "~"
-  const showsAll = isUserHome && everyHome
+  const showsAll = voss
   const layer: ConfigLayer = showsAll ? "user" : editLayer
 
   const load = useCallback(async () => {
@@ -240,19 +243,6 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
       />
       {data && (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5">
-          {isUserHome && (
-            <Segmented
-              label="Homes"
-              size="xs"
-              value={everyHome ? "all" : "this"}
-              options={[
-                { value: "all", label: "Every home" },
-                { value: "this", label: "Only this one" },
-              ]}
-              onChange={(next) => setEveryHome(next === "all")}
-              className="mx-2"
-            />
-          )}
           {!recording && (
             <p className="flex items-center gap-2 px-2 text-body text-muted-foreground">
               Recording is paused
@@ -264,7 +254,6 @@ export function AuditPage({ skill }: { readonly skill?: string } = {}) {
             </p>
           )}
 
-          <HeldCalls calls={heldCalls} />
           <HostCallsTable
             events={events}
             controls={layer === "user" ? layerControls : layeredSettings?.effective.calls}

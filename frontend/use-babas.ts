@@ -380,7 +380,7 @@ export function useBabas({
       if (!res) {
         return
       }
-      notify(`Reset ${nameOf(babaId)}${res.canUndo ? ". Undo is in its menu" : ""}`)
+      notify(`Reset ${nameOf(babaId)}${res.canUndo ? ". Undo is in its sheet" : ""}`)
       if (activeRef.current === babaId) {
         addLoading(babaId)
       }

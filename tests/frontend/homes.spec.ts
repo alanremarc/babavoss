@@ -1,8 +1,8 @@
-// Unit tests for home addresses and the picker's rows
+// Unit tests for home addresses and the rows of homes
 
 import { describe, expect, it } from "bun:test"
 import type { ApiHomeSummary } from "../../sdk/contracts/index.ts"
-import { folderQuery, isPathQuery, placeOf, placeParts, placeRows, homePath } from "../../frontend/homes.ts"
+import { folderQuery, homeOfUrl, isPathQuery, placeOf, placeParts, placeRows, homePath } from "../../frontend/homes.ts"
 
 function home(name: string, more: Partial<ApiHomeSummary> = {}): ApiHomeSummary {
   return {
@@ -42,9 +42,15 @@ describe("home addresses", () => {
     expect(placeOf("shop", "/shop/")).toBe("/")
     expect(placeOf("shop", "/shop-two/audit")).toBe("/")
   })
+
+  it("names the home an address leads into", () => {
+    expect(homeOfUrl("http://localhost:7777/shop/babas/notes-1")).toBe("shop")
+    expect(homeOfUrl("/my%20shop/audit")).toBe("my shop")
+    expect(homeOfUrl("http://localhost:7777/")).toBeNull()
+  })
 })
 
-describe("picker rows", () => {
+describe("rows of homes", () => {
   const PROJECTS = [
     worktree("t3-1", "shop", "fix-cart"),
     home("money"),

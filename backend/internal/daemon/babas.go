@@ -219,7 +219,7 @@ func (d *Daemon) babaURL(skill, babaID string) string {
 	return fmt.Sprintf("http://%s.%s.localhost:%d/", skill, babaID, d.Port())
 }
 
-// studioURL links to a place inside a home. A folder that is not registered has no address, so it links to the picker.
+// studioURL links to a place inside a home. A folder that is not registered has no address, so it links to the voss's own page.
 func (d *Daemon) studioURL(ctx context.Context, homeDir, place string) string {
 	base := fmt.Sprintf("http://localhost:%d/", d.Port())
 	if strings.TrimSpace(homeDir) == "" {

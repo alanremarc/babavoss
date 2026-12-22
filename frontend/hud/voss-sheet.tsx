@@ -1,56 +1,67 @@
-// The page at "/": one panel to open a home, add one found on this computer, or browse to a folder
+// The sheet of the voss: every home with the babas awake in it, and the way to add a home or browse to a folder
 
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import {
   ChevronRightIcon,
-  CopyIcon,
   CornerLeftUpIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderSearchIcon,
-  GitBranchIcon,
   Loader2Icon,
   PlusIcon,
   SearchIcon,
-  Trash2Icon,
 } from "lucide-react"
-import { cn, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "babavoss/ui"
-import {
-  type ApiFsBrowseResponse,
-  type ApiFsDiscoverResponse,
-  type ApiFsPickResponse,
-  type ApiHeldCallsResponse,
-  type ApiHomesResponse,
-  type ApiHomeSummary,
-  DEFAULT_STUDIO_SETTINGS,
-  type FsDirectoryEntry,
-} from "../sdk/contracts/index.ts"
-import { useAppearance } from "./appearance.ts"
-import type { StudioBootstrap } from "./context.tsx"
-import { type HostApi, useHostConnection } from "./host-connection.ts"
-import { BranchName, HomeAvatar } from "./icons.tsx"
-import { HIGHLIGHT, ROW, ROW_ICON } from "./list-row.ts"
-import { plural } from "./skills/parts.tsx"
-import { folderQuery, isPathQuery, type Place, placeParts, placeRows, homePath } from "./homes.ts"
+import { cn } from "babavoss/ui"
+import type {
+  ApiBabaSummary,
+  ApiFsBrowseResponse,
+  ApiFsDiscoverResponse,
+  ApiFsPickResponse,
+  ApiHomeSummary,
+  FsDirectoryEntry,
+} from "../../sdk/contracts/index.ts"
+import { BabaAvatar } from "../baba-avatar.tsx"
+import { babaLabel } from "../babas.ts"
+import type { StudioBootstrap } from "../context.tsx"
+import { folderQuery, homePath, isPathQuery, type Place, placeParts, placeRows } from "../homes.ts"
+import type { HostApi } from "../host-connection.ts"
+import { BranchName } from "../icons.tsx"
+import { HIGHLIGHT } from "../list-row.ts"
+import { plural } from "../skills/parts.tsx"
+import { Head, HomeMark, MARK, SHEET_ROW, VossMark } from "./parts.tsx"
+import { useVoss } from "./use-voss.ts"
 
-/** One line of the panel. Whatever it stands for, a click and Enter do the same thing. */
+/** With more homes than this, the field to find one shows before anything is typed. */
+const FIELD_FROM = 8
+/** A home shows this many of its awake babas, and counts the rest. */
+const PILLS = 5
+
+/** One line of the sheet. Whatever it stands for, a click and Enter do the same thing. */
 interface Row {
   readonly key: string
-  readonly icon: ReactNode
+  readonly mark: ReactNode
   readonly label: ReactNode
   readonly note?: ReactNode
-  /** Said in the footer while the row is highlighted. */
+  /** Said in the last line while the row is highlighted. */
   readonly detail?: string
   readonly quiet?: boolean
-  /** The home the row opens, which makes it a real link with a menu. */
+  /** A git worktree under its repository, set in by one step. */
+  readonly nested?: boolean
+  /** The home the row opens, which makes it a real link. */
   readonly home?: ApiHomeSummary
+  /** The babas awake in that home. */
+  readonly awake?: readonly ApiBabaSummary[]
   readonly run: () => void
   /** Goes inside the folder instead: Tab, or the arrow at the end of the row. */
   readonly enter?: () => void
 }
 
-function openHome(home: ApiHomeSummary): void {
-  location.assign(homePath(home.slug))
+/** The home this browser tab hosts. Going to it, or to one of its babas, needs no new page. */
+export interface OwnHome {
+  readonly home: ApiHomeSummary
+  readonly babas: readonly ApiBabaSummary[]
+  readonly onOpen: () => void
+  readonly onOpenBaba: (babaId: string) => void
 }
 
 function PlaceName({ place, nested }: { readonly place: Place; readonly nested: boolean }) {
@@ -59,20 +70,16 @@ function PlaceName({ place, nested }: { readonly place: Place; readonly nested: 
   return (
     <>
       {!nested && <span className="font-medium">{name}</span>}
-      {branch && (
-        <BranchName branch={branch} icon={false} className={cn("text-body text-foreground/80", !nested && "ml-2")} />
-      )}
+      {branch && <BranchName branch={branch} icon={false} className={cn("text-body text-foreground/80", !nested && "ml-2")} />}
     </>
   )
 }
 
-function placeIcon(place: Place, nested: boolean, listed: boolean): ReactNode {
-  return nested ? (
-    <GitBranchIcon className="opacity-60" />
-  ) : (
-    <HomeAvatar
-      name={placeParts(place).name}
-      className={cn("size-4.5 rounded-[4px] text-[8.5px]", !listed && "bg-transparent text-muted-foreground ring-1 ring-border ring-inset")}
+function placeMark(place: Place, nested: boolean, listed: boolean): ReactNode {
+  return (
+    <HomeMark
+      place={nested ? place : { ...place, isWorktree: false }}
+      className={cn(!nested && !listed && "bg-transparent text-muted-foreground ring-1 ring-border ring-inset")}
     />
   )
 }
@@ -129,44 +136,88 @@ function useFolder(api: HostApi, path: string | null): { readonly folder: ApiFsB
   return { folder: read?.folder ?? null, stale: path !== null && read?.path !== path }
 }
 
-function PanelRow({
+/** The babas awake in one home. Each opens with one click, from any home. */
+function AwakePills({ babas, own }: { readonly babas: readonly ApiBabaSummary[]; readonly own?: OwnHome | undefined }) {
+  const shown = babas.slice(0, PILLS)
+
+  return (
+    <span data-slot="home-awake" className="flex shrink-0 items-center gap-1 pr-1.5">
+      {shown.map((baba) => (
+        <a
+          key={baba.babaId}
+          href={new URL(baba.studioUrl, location.href).pathname}
+          tabIndex={-1}
+          title={`${babaLabel(baba)}\n${baba.skill}`}
+          aria-label={babaLabel(baba)}
+          data-baba-id={baba.babaId}
+          onClick={(e) => {
+            if (own && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+              e.preventDefault()
+              own.onOpenBaba(baba.babaId)
+            }
+          }}
+          className="block rounded-full outline-none hover:ring-[1.5px] hover:ring-foreground hover:ring-offset-2 hover:ring-offset-popover"
+        >
+          <BabaAvatar baba={baba} className="h-4.5" />
+        </a>
+      ))}
+      {babas.length > shown.length && <span className="pl-0.5 text-meta text-muted-foreground tabular-nums">+{babas.length - shown.length}</span>}
+    </span>
+  )
+}
+
+function SheetRow({
   row,
   index,
   highlighted,
   busy,
+  own,
   onHighlight,
-  onRemove,
 }: {
   readonly row: Row
   readonly index: number
   readonly highlighted: boolean
   readonly busy: boolean
+  readonly own?: OwnHome | undefined
   readonly onHighlight: () => void
-  readonly onRemove: (home: ApiHomeSummary) => void
 }) {
   const { home } = row
-  const className = cn(ROW, row.quiet ? "text-muted-foreground" : "text-foreground")
+  const isOwn = Boolean(home && own && home.slug === own.home.slug)
+  const className = cn(SHEET_ROW, row.quiet ? "text-muted-foreground" : "text-foreground", row.nested && "pl-5")
   const content = (
     <>
-      <span aria-hidden className={ROW_ICON}>
-        {busy ? <Loader2Icon className="animate-spin" /> : row.icon}
+      <span aria-hidden className={cn(MARK, "text-muted-foreground [&_svg]:size-3.5")}>
+        {busy ? <Loader2Icon className="animate-spin" /> : row.mark}
       </span>
       <span className={cn("min-w-0 flex-1 truncate", home && !home.exists && "line-through opacity-60")}>{row.label}</span>
       {row.note && <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{row.note}</span>}
     </>
   )
-  const body = (
+
+  return (
     <div
       id={`home-row-${index}`}
       role="option"
       aria-selected={highlighted}
+      aria-current={isOwn || undefined}
       data-slot="home-row"
       data-row={row.key}
       onPointerMove={onHighlight}
-      className={cn("flex items-center rounded-[5px]", highlighted && HIGHLIGHT)}
+      className={cn("flex items-center rounded-[7px]", highlighted && HIGHLIGHT)}
     >
       {home ? (
-        <a href={homePath(home.slug)} tabIndex={-1} className={className}>
+        <a
+          href={homePath(home.slug)}
+          tabIndex={-1}
+          title={home.displayPath ?? home.path}
+          onClick={(e) => {
+            if (isOwn && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+              e.preventDefault()
+              row.run()
+            }
+          }}
+          className={className}
+        >
           {content}
         </a>
       ) : (
@@ -174,6 +225,7 @@ function PanelRow({
           {content}
         </button>
       )}
+      {row.awake && row.awake.length > 0 && <AwakePills babas={row.awake} own={isOwn ? own : undefined} />}
       {row.enter && (
         <button
           type="button"
@@ -181,73 +233,56 @@ function PanelRow({
           aria-label="Look inside"
           title="Look inside (Tab)"
           onClick={row.enter}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-[5px] text-muted-foreground hover:text-foreground"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-[7px] text-muted-foreground hover:text-foreground"
         >
           <ChevronRightIcon className="size-3.5" aria-hidden />
         </button>
       )}
     </div>
   )
-
-  return home ? (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{body}</ContextMenuTrigger>
-      <ContextMenuContent className="min-w-44">
-        <ContextMenuItem onSelect={() => void navigator.clipboard?.writeText(home.path)}>
-          <CopyIcon aria-hidden />
-          Copy path
-        </ContextMenuItem>
-        <ContextMenuItem variant="destructive" onSelect={() => onRemove(home)}>
-          <Trash2Icon aria-hidden />
-          Remove from list
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
-  ) : (
-    body
-  )
 }
 
-export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
-  const [homes, setHomes] = useState<readonly ApiHomeSummary[]>(() => bootstrap.initial?.homes ?? [])
-  const [calls, setCalls] = useState(() => bootstrap.initial?.heldCalls ?? [])
+export function VossSheet({
+  bootstrap,
+  api,
+  changed,
+  own,
+  tools,
+  lostConnection = false,
+}: {
+  readonly bootstrap: StudioBootstrap
+  readonly api: HostApi
+  /** Null inside a home, where the sheet listens to the voss itself; see `useVoss`. */
+  readonly changed: number | null
+  readonly own?: OwnHome
+  readonly tools?: ReactNode
+  readonly lostConnection?: boolean
+}) {
+  const { homes: listedHomes, awake } = useVoss(bootstrap, api, changed)
+  // The tab's own home is known before the list arrives, and its babas are known best here.
+  const homes = own && !listedHomes.some((home) => home.slug === own.home.slug) ? [own.home, ...listedHomes] : listedHomes
+  const awakeIn = (home: ApiHomeSummary): readonly ApiBabaSummary[] =>
+    own && home.slug === own.home.slug ? own.babas : (awake.get(home.slug) ?? [])
   const [query, setQuery] = useState("")
   const [addingAsked, setAddingAsked] = useState(false)
-  /** Null until the person moves, so the panel can propose a row of its own. */
+  /** Null until the person moves, so the sheet can propose a row of its own. */
   const [highlight, setHighlight] = useState<number | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const waitingKey = useRef<"run" | "enter" | null>(null)
-  useAppearance(bootstrap.settings ?? DEFAULT_STUDIO_SETTINGS)
-
-  const refresh = async () => {
-    try {
-      const [listed, held] = await Promise.all([
-        api<ApiHomesResponse>("/__api/homes"),
-        api<ApiHeldCallsResponse>("/__api/calls"),
-      ])
-      setHomes(listed.homes ?? [])
-      setCalls(held.calls ?? [])
-    } catch {
-      // The stream reports a lost host, and its return refreshes the list.
-    }
-  }
-  const { api, lostConnection } = useHostConnection(bootstrap, {
-    onOpen: () => void refresh(),
-    onEvent: ({ type }) => {
-      if (type === "homes_changed" || type === "calls_changed") {
-        void refresh()
-      }
-    },
-  })
 
   const browsing = isPathQuery(query)
   const adding = addingAsked || homes.length === 0
   const found = useFound(api)
   const { folder, stale } = useFolder(api, browsing ? query.trim() : null)
   const listed = new Map(homes.map((p) => [p.path, p]))
+
+  // The field owns the keys of this sheet, shown or not.
+  useEffect(() => {
+    inputRef.current?.focus({ preventScroll: true })
+  }, [])
 
   const type = (text: string) => {
     setQuery(text)
@@ -257,17 +292,25 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
     inputRef.current?.focus()
   }
 
+  const open = (home: ApiHomeSummary) => {
+    if (own && home.slug === own.home.slug) {
+      own.onOpen()
+    } else {
+      location.assign(homePath(home.slug))
+    }
+  }
+
   const add = async (key: string, path: string, name?: string) => {
     const known = listed.get(path)
     if (known) {
-      openHome(known)
+      open(known)
 
       return
     }
     setBusyKey(key)
     setError(null)
     try {
-      openHome(
+      open(
         await api<ApiHomeSummary>("/__api/homes", {
           method: "POST",
           body: JSON.stringify({ path, ...(name ? { name } : {}) }),
@@ -300,43 +343,27 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
     }
   }
 
-  // A call's own folder can be a resolved symlink, so its link names the home instead.
-  const waitingIn = (home: ApiHomeSummary): number =>
-    calls.filter((call) => new URL(call.studioUrl).pathname.startsWith(`${homePath(home.slug)}/`)).length
-
-  const homeNote = (home: ApiHomeSummary): ReactNode => {
-    const waiting = waitingIn(home)
-    if (waiting > 0) {
-      return (
-        <span data-slot="home-waiting" className="flex items-center gap-1.5 text-foreground">
-          <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-destructive" />
-          {waiting} waiting for you
-        </span>
-      )
-    }
-
-    return home.openBabas > 0 ? plural(home.openBabas, "baba") : undefined
-  }
-
   const homeRows = (): readonly Row[] =>
     placeRows(homes, query).map(({ place, nested }) => ({
       key: place.path,
-      icon: placeIcon(place, nested, true),
+      mark: placeMark(place, nested, true),
       label: <PlaceName place={place} nested={nested} />,
-      note: homeNote(place),
-      detail: place.exists ? place.displayPath ?? place.path : "This folder is missing",
+      detail: place.exists ? (place.displayPath ?? place.path) : "This folder is missing",
+      nested,
       home: place,
-      run: () => openHome(place),
+      awake: awakeIn(place),
+      run: () => open(place),
     }))
 
   const missing = (found?.homes ?? []).filter((entry) => !listed.has(entry.path))
   const foundRows = (): readonly Row[] =>
     placeRows(missing, query).map(({ place, nested }) => ({
       key: place.path,
-      icon: placeIcon(place, nested, false),
+      mark: placeMark(place, nested, false),
       label: <PlaceName place={place} nested={nested} />,
       note: adding ? undefined : "add",
       detail: foundDetail(place),
+      nested,
       run: () => void add(place.path, place.path, place.name),
       enter: () => type(folderQuery(place.path, found?.userHomeDir ?? "")),
     }))
@@ -352,7 +379,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
         ? [
             {
               key: "here",
-              icon: listed.has(current.path) ? <FolderOpenIcon /> : <PlusIcon />,
+              mark: listed.has(current.path) ? <FolderOpenIcon /> : <PlusIcon />,
               label: `${listed.has(current.path) ? "Open" : "Add"} ${placeParts(current).name}`,
               detail: foundDetail(current),
               run: () => void add("here", current.path, current.name),
@@ -363,7 +390,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
         ? [
             {
               key: "up",
-              icon: <CornerLeftUpIcon />,
+              mark: <CornerLeftUpIcon />,
               label: "Up",
               detail: folderQuery(parentDir, userHomeDir),
               quiet: true,
@@ -378,7 +405,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
 
         return {
           key: entry.path,
-          icon: isHome ? placeIcon(entry, false, known) : <FolderIcon />,
+          mark: isHome ? placeMark(entry, false, known) : <FolderIcon />,
           label: isHome ? <PlaceName place={entry} nested={false} /> : entry.name,
           note: isHome ? (known ? "open" : "add") : undefined,
           detail: foundDetail(entry),
@@ -391,7 +418,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
 
   const browseRow: Row = {
     key: "browse",
-    icon: <FolderSearchIcon />,
+    mark: <FolderSearchIcon />,
     label: "Browse folders",
     detail: "Or type a path, like ~/Work",
     quiet: true,
@@ -399,7 +426,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
   }
   const systemRow: Row = {
     key: "system",
-    icon: <FolderOpenIcon />,
+    mark: <FolderOpenIcon />,
     label: "Choose in the system dialog",
     detail: "Opens this computer's own folder dialog",
     quiet: true,
@@ -407,7 +434,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
   }
   const addRow: Row = {
     key: "add",
-    icon: <PlusIcon />,
+    mark: <PlusIcon />,
     label: "Add home",
     note: missing.length > 0 ? `${missing.length} found` : undefined,
     detail: "Homes on this computer that are not in the list yet",
@@ -426,12 +453,13 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
         ? [...homeRows(), ...foundRows(), browseRow]
         : [...homeRows(), addRow]
 
-  // An untouched list proposes the home used last. Anything typed proposes its first match.
+  // An untouched list proposes the tab's own home, or the home used last. Anything typed proposes its first match.
   const lastUsed = homes.reduce<ApiHomeSummary | undefined>(
     (last, p) => (!last || p.lastSeenAt > last.lastSeenAt ? p : last),
     undefined,
   )
-  const proposed = adding || query.trim() ? 0 : Math.max(0, rows.findIndex((row) => row.key === lastUsed?.path))
+  const proposedPath = own?.home.path ?? lastUsed?.path
+  const proposed = adding || query.trim() ? 0 : Math.max(0, rows.findIndex((row) => row.key === proposedPath))
   const highlighted = Math.min(highlight ?? proposed, Math.max(0, rows.length - 1))
   const current = rows[highlighted]
 
@@ -479,7 +507,8 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
     } else if (e.key === "Tab" && !e.shiftKey && (stale || current?.enter)) {
       e.preventDefault()
       act("enter")
-    } else if (e.key === "Escape") {
+    } else if (e.key === "Escape" && (query || (addingAsked && homes.length > 0))) {
+      // With nothing to step back from, Escape is left to whatever holds this sheet.
       e.preventDefault()
       back()
     }
@@ -487,6 +516,7 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
 
   const unknown = bootstrap.initial?.unknownHome
   const title = adding ? "Add a home" : "Open a home"
+  const fieldShown = adding || browsing || query !== "" || homes.length > FIELD_FROM
   const status = lostConnection
     ? "Reconnecting"
     : browsing
@@ -498,69 +528,86 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
       : adding && !found
         ? "Looking for homes"
         : query.trim() && rows.length === (adding ? byHand.length : 1) && "Nothing matches"
+  const detail =
+    error ?? (unknown && highlight === null && !query ? `No home named ${unknown}` : fieldShown ? (current?.detail ?? "Type a path, like ~/Work") : null)
 
   return (
-    <main
-      data-slot="home-picker"
-      className="flex h-dvh min-h-64 justify-center bg-well px-6 pt-[12vh] pb-12 text-body text-foreground"
-    >
-      <div className="flex max-h-full w-full max-w-lg flex-col self-start overflow-hidden rounded-lg border border-border bg-background">
-        <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-border-subtle px-3">
-          <span aria-hidden className="grid size-4.5 shrink-0 place-items-center text-muted-foreground">
-            {adding ? <PlusIcon className="size-3.5" /> : <SearchIcon className="size-3.5" />}
-          </span>
-          <input
-            ref={inputRef}
-            autoFocus
-            type="text"
-            role="combobox"
-            aria-label={title}
-            aria-expanded
-            aria-controls="home-rows"
-            aria-activedescendant={current ? `home-row-${highlighted}` : undefined}
-            data-slot="home-search"
-            placeholder={title}
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(e) => type(e.target.value)}
-            onKeyDown={onKeyDown}
-            className="h-full min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-subtle-foreground"
+    <>
+      <Head mark={<VossMark />} tools={tools}>
+        <span className="truncate font-semibold">{bootstrap.vossName}</span>
+      </Head>
+
+      {/* Hidden, the field still takes the keys: the arrows move, and the first letter typed shows it. */}
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-2.5 overflow-hidden pr-3 pl-2.5",
+          fieldShown ? "h-9 border-t border-border-subtle" : "h-0 opacity-0",
+        )}
+      >
+        <span aria-hidden className={cn(MARK, "text-muted-foreground")}>
+          {adding ? <PlusIcon className="size-3.5" /> : <SearchIcon className="size-3.5" />}
+        </span>
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-label={title}
+          aria-expanded
+          aria-controls="home-rows"
+          aria-activedescendant={current ? `home-row-${highlighted}` : undefined}
+          data-slot="home-search"
+          placeholder={title}
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => type(e.target.value)}
+          onKeyDown={onKeyDown}
+          className="h-full min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-subtle-foreground"
+        />
+        {(query || (addingAsked && homes.length > 0)) && (
+          <button
+            type="button"
+            onClick={back}
+            className="cursor-pointer rounded-[4px] px-1 text-meta text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {query ? "Clear" : "Back"}
+          </button>
+        )}
+      </div>
+
+      <div
+        ref={listRef}
+        id="home-rows"
+        role="listbox"
+        aria-label={title}
+        data-slot="voss-sheet"
+        onPointerDown={(e) => {
+          // A click on a row must not take the keys away from the field.
+          if (!(e.target as HTMLElement).closest("input")) {
+            requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+          }
+        }}
+        className="min-h-0 overflow-y-auto px-1.5 pb-2"
+      >
+        {status && (
+          <p role="status" className="flex h-8 items-center px-2 text-muted-foreground">
+            {status}
+          </p>
+        )}
+        {rows.map((row, i) => (
+          <SheetRow
+            key={row.key}
+            row={row}
+            index={i}
+            highlighted={i === highlighted}
+            busy={busyKey === row.key}
+            own={own}
+            onHighlight={() => setHighlight(i)}
           />
-          {(query || (addingAsked && homes.length > 0)) && (
-            <button
-              type="button"
-              onClick={back}
-              className="cursor-pointer rounded-[4px] px-1 text-meta text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {query ? "Clear" : "Back"}
-            </button>
-          )}
-        </div>
+        ))}
+      </div>
 
-        <div ref={listRef} id="home-rows" role="listbox" aria-label={title} className="min-h-0 overflow-y-auto p-1">
-          {status && (
-            <p role="status" className="flex h-7 items-center px-2 text-muted-foreground">
-              {status}
-            </p>
-          )}
-          {rows.map((row, i) => (
-            <PanelRow
-              key={row.key}
-              row={row}
-              index={i}
-              highlighted={i === highlighted}
-              busy={busyKey === row.key}
-              onHighlight={() => setHighlight(i)}
-              onRemove={(home) =>
-                void api(`/__api/homes/${encodeURIComponent(home.slug)}`, { method: "DELETE" }).then(refresh, (err: unknown) =>
-                  setError(err instanceof Error ? err.message : String(err)),
-                )
-              }
-            />
-          ))}
-        </div>
-
+      {detail && (
         <p
           data-slot="home-detail"
           className={cn(
@@ -568,11 +615,9 @@ export function HomePicker({ bootstrap }: { readonly bootstrap: StudioBootstrap 
             error ? "text-destructive" : "text-muted-foreground",
           )}
         >
-          <span className="truncate">
-            {error ?? (unknown && highlight === null && !query ? `No home named ${unknown}` : current?.detail ?? "Type a path, like ~/Work")}
-          </span>
+          <span className="truncate">{detail}</span>
         </p>
-      </div>
-    </main>
+      )}
+    </>
   )
 }

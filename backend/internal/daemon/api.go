@@ -461,9 +461,7 @@ func (d *Daemon) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, d.PerformBatch(ctx, body.ApiBatchRequest))
 
 	case r.Method == http.MethodGet && path == "/__api/calls":
-		if scopeDir, ok := d.requestScope(w, r); ok {
-			writeJSON(w, http.StatusOK, d.heldCallsIn(ctx, scopeDir))
-		}
+		writeJSON(w, http.StatusOK, d.waitingCalls())
 
 	case r.Method == http.MethodPost && strings.HasPrefix(path, "/__api/calls/"):
 		var body contracts.ApiAnswerCallRequest

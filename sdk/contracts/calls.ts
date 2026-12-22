@@ -56,10 +56,9 @@ export interface HeldCall extends HostCall {
   readonly studioUrl: string
 }
 
+/** Every call that waits, whichever home its baba lives in. */
 export interface ApiHeldCallsResponse {
   readonly calls: readonly HeldCall[]
-  /** For one home: how many calls wait in every other one. */
-  readonly elsewhere?: number
 }
 
 export interface ApiAnswerCallRequest {

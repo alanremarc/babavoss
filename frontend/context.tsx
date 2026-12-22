@@ -1,4 +1,4 @@
-// Shared React context of the shell: one home, its babas and skills, daemon API calls, and settings sync
+// Shared React context of one home's tab: the home, its babas and skills, the voss's API, and settings sync
 
 import { createContext, useContext } from "react"
 import type {
@@ -17,7 +17,7 @@ import type { SkillEntry } from "./skill-entry.ts"
 import type { SkillsView } from "./skills/salience/index.ts"
 import type { Babas } from "./use-babas.ts"
 
-/** What the host put in the page: the shell of `homeSlug`, or the picker when there is none. */
+/** What the voss put in the page: the home `homeSlug`, or its own sheet when there is none. */
 export interface StudioInitialState {
   readonly homeSlug?: string
   /** The address named a home that is not registered. */
@@ -25,8 +25,8 @@ export interface StudioInitialState {
   readonly homes?: readonly ApiHomeSummary[]
   readonly skills?: readonly ApiSkillSummary[]
   readonly babas?: readonly ApiBabaSummary[]
+  /** Every call that waits, whichever home its baba lives in. */
   readonly heldCalls?: readonly HeldCall[]
-  readonly callsElsewhere?: number
   readonly status?: ApiStatusResponse | null
   readonly layeredSettings?: LayeredSettingsSnapshot | null
   readonly promptware?: SkillsView | null
@@ -38,12 +38,14 @@ export interface StudioBootstrap {
   readonly bootId?: string
   readonly homeDir: string
   readonly homeName: string
+  /** What the person calls this voss: the machine's name. */
+  readonly vossName: string
   readonly version: string
   readonly settings: StudioSettings
   readonly initial?: StudioInitialState
 }
 
-/** Everything a part of the shell can read or ask for. The babas and what is done to them come from `useBabas`. */
+/** Everything a part of the tab can read or ask for. The babas and what is done to them come from `useBabas`. */
 export interface StudioContextValue extends Babas {
   readonly bootstrap: StudioBootstrap
   /** The place in view, without the home segment of the address. */
@@ -56,7 +58,7 @@ export interface StudioContextValue extends Babas {
   /** One entry per skill of the home, with its babas. */
   readonly skillEntries: readonly SkillEntry[]
   readonly status: ApiStatusResponse | null
-  /** Host calls waiting for the person's answer in this home. */
+  /** Host calls waiting for the person's answer, in every home. */
   readonly heldCalls: readonly HeldCall[]
   readonly settings: StudioSettings
   readonly layeredSettings: LayeredSettingsSnapshot | null

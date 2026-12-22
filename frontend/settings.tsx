@@ -751,9 +751,9 @@ const LAYER_META: Readonly<
   },
 }
 
-export function SettingsPage() {
+export function SettingsPage({ layer = "local" }: { /** The layer it opens on: the voss's settings are the user's. */ readonly layer?: ConfigLayer } = {}) {
   const { settings, layeredSettings, resolvedDark, previewSettings, updateSettings, notify } = useStudio()
-  const [editLayer, setEditLayer] = useState<ConfigLayer>("local")
+  const [editLayer, setEditLayer] = useState<ConfigLayer>(layer)
   const [onlyModified, setOnlyModified] = useState(false)
 
   const activeLayer: ConfigLayer = editLayer

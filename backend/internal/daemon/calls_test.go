@@ -147,13 +147,6 @@ func TestHeldCallApprove(t *testing.T) {
 	if len(held) != 1 || held[0].ID != res.Waiting.ID || held[0].Target != "sh -c echo sent >> sent.txt" {
 		t.Fatalf("unexpected held calls: %+v", held)
 	}
-	ctx := context.Background()
-	if own := b.d.heldCallsIn(ctx, absCleanPath(b.home)); len(own.Calls) != 1 || own.Elsewhere != 0 {
-		t.Fatalf("the baba's own home does not show its call: %+v", own)
-	}
-	if other := b.d.heldCallsIn(ctx, t.TempDir()); len(other.Calls) != 0 || other.Elsewhere != 1 {
-		t.Fatalf("another home should only count the call: %+v", other)
-	}
 
 	// The baba stays usable, and says what still waits.
 	view, err := b.d.PerformView(context.Background(), contracts.ApiViewRequest{BabaID: b.babaID})

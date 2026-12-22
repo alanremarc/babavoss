@@ -1484,12 +1484,13 @@ func TestStudioTabSeesOnlyItsHome(t *testing.T) {
 		return parsed.Initial
 	}
 
-	shell := load("/" + b.Slug + "/babas/" + babaB.BabaID)
-	if shell.HomeSlug != b.Slug || len(shell.Homes) != 1 || len(shell.Babas) != 1 || shell.Babas[0].BabaID != babaB.BabaID {
-		t.Fatalf("shell shows more than its home: %+v", shell)
+	tab := load("/" + b.Slug + "/babas/" + babaB.BabaID)
+	if tab.HomeSlug != b.Slug || len(tab.Homes) != 1 || len(tab.Babas) != 1 || tab.Babas[0].BabaID != babaB.BabaID {
+		t.Fatalf("the tab of a home shows more than its home: %+v", tab)
 	}
-	if picker := load("/"); picker.HomeSlug != "" || picker.UnknownHome != "" || len(picker.Homes) != 2 || len(picker.Babas) != 0 {
-		t.Fatalf("unexpected picker: %+v", picker)
+	// The voss's own page shows every home, and the babas awake in each.
+	if voss := load("/"); voss.HomeSlug != "" || voss.UnknownHome != "" || len(voss.Homes) != 2 || len(voss.Babas) != 2 {
+		t.Fatalf("unexpected page of the voss: %+v", voss)
 	}
 	for _, path := range []string{"/typo", "/babas/" + babaA.BabaID} {
 		if got := load(path); got.HomeSlug != "" || got.UnknownHome != strings.Split(path, "/")[1] {
@@ -1517,7 +1518,7 @@ func TestStudioTabSeesOnlyItsHome(t *testing.T) {
 		t.Fatalf("shop heard about money: %+v", first)
 	}
 	if first := <-everywhere; first.Type != contracts.StudioEventBabasChanged {
-		t.Fatalf("the picker missed an event: %+v", first)
+		t.Fatalf("the page of the voss missed an event: %+v", first)
 	}
 }
 

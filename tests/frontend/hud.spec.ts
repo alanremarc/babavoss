@@ -1,6 +1,7 @@
-// Unit specs for the home page's groups, its arrow keys, and the addresses it leads to
+// Unit specs for what the HUD's sheets list, their arrow keys, and the addresses they lead to
 
 import { describe, expect, test } from "bun:test"
+import { awakeByHome } from "../../frontend/hud/use-voss.ts"
 import { stepOption, type Spot } from "../../frontend/list-row.ts"
 import { skillEntriesOf, skillPageOf } from "../../frontend/skill-entry.ts"
 import type { SkillSummary } from "../../frontend/skills/salience/index.ts"
@@ -86,9 +87,33 @@ describe("addresses", () => {
     expect(parseRoute("/nowhere")).toEqual({ kind: "home" })
   })
 
-  test("settings belong to the home or to one skill", () => {
+  test("the audit of the voss is a page inside the home the tab hosts", () => {
+    expect(parseRoute("/audit/voss")).toEqual({ kind: "voss-audit" })
+    expect(parseRoute("/audit/other")).toEqual({ kind: "home" })
+  })
+
+  test("settings belong to the voss, the home, or one skill", () => {
     expect(settingsScopeOf("/settings")).toEqual({ skill: null })
+    expect(settingsScopeOf("/settings/voss")).toEqual({ skill: null, voss: true })
+    expect(settingsScopeOf("/settings/other")).toBeNull()
     expect(settingsScopeOf(skillPlace("review", "/settings"))).toEqual({ skill: "review" })
     expect(settingsScopeOf("/skills/review")).toBeNull()
+  })
+})
+
+describe("the babas awake in each home", () => {
+  const awake = (babaId: string, home: string, at: string, runtime = "headless"): ApiBabaSummary =>
+    ({ babaId, skill: "notes", runtime, updatedAt: at, studioUrl: `http://localhost:7777/${home}/babas/${babaId}` }) as ApiBabaSummary
+
+  test("are grouped by the home their address names, newest change first", () => {
+    const byHome = awakeByHome([
+      awake("a", "shop", "2026-12-22T10:00:00Z"),
+      awake("b", "shop", "2026-12-22T11:00:00Z", "browser"),
+      awake("c", "t3-1af1f227", "2026-12-22T09:00:00Z"),
+      awake("d", "shop", "2026-12-22T12:00:00Z", "closed"),
+    ])
+
+    expect([...byHome.keys()]).toEqual(["shop", "t3-1af1f227"])
+    expect(byHome.get("shop")!.map((b) => b.babaId)).toEqual(["b", "a"])
   })
 })

@@ -91,11 +91,10 @@ type HeldCall struct {
 // and an error when the call must not run.
 type CallGate func(ctx context.Context, call HostCall) (time.Duration, error)
 
-// ApiHeldCallsResponse is returned by GET /__api/calls and carried by the calls_changed event.
-// For one home, Elsewhere counts the calls waiting in every other one.
+// ApiHeldCallsResponse is returned by GET /__api/calls and carried by the calls_changed event:
+// every call that waits, whichever home its baba lives in.
 type ApiHeldCallsResponse struct {
-	Calls     []HeldCall `json:"calls"`
-	Elsewhere int        `json:"elsewhere,omitempty"`
+	Calls []HeldCall `json:"calls"`
 }
 
 // ApiAnswerCallRequest is sent to POST /__api/calls/<id>.

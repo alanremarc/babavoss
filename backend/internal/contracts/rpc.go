@@ -772,7 +772,7 @@ type StudioEvent struct {
 	Payload any             `json:"payload,omitempty"`
 }
 
-// FsDirectoryEntry describes a candidate home directory shown in the Studio picker.
+// FsDirectoryEntry describes a candidate home directory shown in the voss's sheet.
 type FsDirectoryEntry struct {
 	Name        string `json:"name"`
 	Path        string `json:"path"`

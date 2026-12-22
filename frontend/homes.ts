@@ -1,4 +1,4 @@
-// Pure home rules: the URL segment that names one, how it is labelled, and the picker's rows
+// Pure home rules: the URL segment that names one, how it is labelled, and the rows of the voss's sheet
 
 /** The address of a place inside a home. Places start with "/", and "/" is the list of its babas. */
 export function homePath(slug: string, place = "/"): string {
@@ -11,6 +11,17 @@ export function placeOf(slug: string, url: string): string {
   const rest = url.startsWith(base) ? url.slice(base.length) : ""
 
   return rest.startsWith("/") && rest.length > 1 ? rest : "/"
+}
+
+/** The home a Studio address leads into: its first segment. Null for the voss's own page, or for no address at all. */
+export function homeOfUrl(url: string): string | null {
+  try {
+    const first = new URL(url, "http://localhost").pathname.split("/").find(Boolean)
+
+    return first ? decodeURIComponent(first) : null
+  } catch {
+    return null
+  }
 }
 
 function lastSegment(path: string): string {
@@ -50,7 +61,7 @@ export interface PlaceRow<P extends Place> {
 }
 
 /**
- * Rows of the picker by name, each worktree under its repository. The order never depends on use, so a home stays
+ * Rows of homes by name, each worktree under its repository. The order never depends on use, so a home stays
  * where the person last saw it. A query keeps only the rows that match every word, so the first row is always a match.
  */
 export function placeRows<P extends Place>(places: readonly P[], query = ""): readonly PlaceRow<P>[] {

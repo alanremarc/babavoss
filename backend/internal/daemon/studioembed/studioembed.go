@@ -68,6 +68,7 @@ type RenderOptions struct {
 	Token    string
 	BootID   string
 	HomeDir  string
+	VossName string
 	Version  string
 	Settings *StudioSettings
 	Initial  any
@@ -79,6 +80,7 @@ type studioBootstrap struct {
 	BootID   string         `json:"bootId"`
 	HomeDir  string         `json:"homeDir"`
 	HomeName string         `json:"homeName"`
+	VossName string         `json:"vossName"`
 	Version  string         `json:"version"`
 	Settings StudioSettings `json:"settings"`
 	Initial  any            `json:"initial,omitempty"`
@@ -196,6 +198,7 @@ func RenderStudioHTML(opts RenderOptions) string {
 		BootID:   opts.BootID,
 		HomeDir:  opts.HomeDir,
 		HomeName: homeBaseName(opts.HomeDir),
+		VossName: opts.VossName,
 		Version:  version,
 		Settings: settings,
 		Initial:  opts.Initial,

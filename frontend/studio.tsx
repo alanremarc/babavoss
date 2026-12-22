@@ -1,4 +1,4 @@
-// The shell of one home: its pages, the frames of its babas, and the baba bar
+// One home in one browser tab: the frames of its babas, its pages, and the HUD over them
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CircleAlertIcon } from "lucide-react"
@@ -28,13 +28,11 @@ import type {
 } from "../sdk/contracts/index.ts"
 import { useAppearance } from "./appearance.ts"
 import { AuditPage } from "./audit.tsx"
-import { BabaBar } from "./baba-bar.tsx"
-import { babaName, isOpen } from "./babas.ts"
+import { babaName } from "./babas.ts"
 import { StudioContext, type StudioBootstrap, type StudioContextValue } from "./context.tsx"
-import { HeldCalls } from "./held-calls.tsx"
-import { HomePage } from "./home-page.tsx"
 import { homePath, placeLabel, placeOf } from "./homes.ts"
 import { type HostEvent, useHostConnection } from "./host-connection.ts"
+import { Hud } from "./hud/hud.tsx"
 import { SettingsPage } from "./settings.tsx"
 import { type SkillEntry, skillEntriesOf } from "./skill-entry.ts"
 import { SkillSettingsPanel } from "./skill-settings.tsx"
@@ -66,7 +64,6 @@ export function Studio({
   const [home, setHome] = useState(initialHome)
   const [address, setAddress] = useState<string>(() => placeOf(slug, location.pathname))
   const settingsScope = settingsScopeOf(address)
-  const settingsOpen = settingsScope !== null
   // Settings open over the page they were asked from, which stays as it was. On a fresh load that page is home.
   const [route, setRoute] = useState<string>(() => (settingsScope ? "/" : address))
   if (!settingsScope && route !== address) {
@@ -75,11 +72,7 @@ export function Studio({
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
   const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial?.promptware ?? null)
   const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
-  const [held, setHeld] = useState<ApiHeldCallsResponse>(() => ({
-    calls: bootstrap.initial?.heldCalls ?? [],
-    elsewhere: bootstrap.initial?.callsElsewhere ?? 0,
-  }))
-  const heldCalls = held.calls
+  const [heldCalls, setHeldCalls] = useState(() => bootstrap.initial?.heldCalls ?? [])
   const [settings, setSettings] = useState<StudioSettings>(
     () => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings,
   )
@@ -87,7 +80,6 @@ export function Studio({
     () => bootstrap.initial?.layeredSettings ?? null,
   )
   const lastActiveBabaIdRef = useRef<string | null>(loadLastBabaId(slug))
-  const [leaving, setLeaving] = useState(false)
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
 
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -111,8 +103,8 @@ export function Studio({
     bootstrap,
     {
       onOpen: () => {
-        void api<ApiHeldCallsResponse>(`/__api/calls?home=${encodeURIComponent(slug)}`).then(
-          (res) => res.calls && setHeld(res),
+        void api<ApiHeldCallsResponse>("/__api/calls").then(
+          (res) => res.calls && setHeldCalls(res.calls),
           () => {},
         )
       },
@@ -215,7 +207,7 @@ export function Studio({
   const refreshRef = useRef<() => Promise<void>>(async () => {})
   const refresh = useCallback(() => refreshRef.current(), [])
   const babaLife = useBabas({ bootstrap, slug, homeDir: home.path, activeId: activeBabaId, api, notify, navigate, refresh })
-  const { babas, receive, show, openBaba, wasReloaded } = babaLife
+  const { babas, receive, openBaba, wasReloaded } = babaLife
 
   const layeredSettingsRef = useRef<LayeredSettingsSnapshot | null>(null)
   layeredSettingsRef.current = layeredSettings
@@ -232,7 +224,7 @@ export function Studio({
         api<LayeredSettingsSnapshot>(`/__api/settings?${home}&layered=1`),
       ])
       if (!homesRes?.homes?.[0]) {
-        // This home was removed, so the same address now shows the picker.
+        // This home was removed, so the same address now shows the voss.
         location.reload()
 
         return
@@ -334,7 +326,7 @@ export function Studio({
         void refreshCore()
       }
     } else if (msg.type === "calls_changed" && msg.payload) {
-      setHeld(msg.payload as ApiHeldCallsResponse)
+      setHeldCalls((msg.payload as ApiHeldCallsResponse).calls ?? [])
     } else if (msg.type === "baba_reloaded" && msg.payload) {
       const info = msg.payload as { babaId: string }
       wasReloaded(info.babaId)
@@ -343,12 +335,6 @@ export function Studio({
       void refreshCore()
     }
   }
-
-  /** Loads the picker in this tab. The babas run on in the host. */
-  const leaveHome = useCallback(() => {
-    setLeaving(true)
-    location.assign("/")
-  }, [])
 
   useEffect(() => {
     // The page arrives with this home's state, so the first read is only needed without it.
@@ -369,40 +355,34 @@ export function Studio({
       document.title = `${parsedRoute.skill} · ${scopeName}`
     } else if (parsedRoute.kind === "audit") {
       document.title = `Audit · ${scopeName}`
+    } else if (parsedRoute.kind === "voss-audit") {
+      document.title = `Audit · ${bootstrap.vossName}`
     } else {
       document.title = scopeName
     }
-  }, [parsedRoute, babas, home])
+  }, [parsedRoute, babas, bootstrap.vossName, home])
 
   const skillEntries = useMemo(() => skillEntriesOf(skills, promptware?.skills ?? [], babas), [babas, skills, promptware])
 
-  // The baba bar: every open baba of this home, in the order they were opened here.
-  const { warmIds, openingIds } = babaLife
-  const barBabas = useMemo(() => {
-    const orderOf = (babaId: string): number => (warmIds.includes(babaId) ? warmIds.indexOf(babaId) : warmIds.length)
+  const { warmIds } = babaLife
 
-    return babas
-      .filter((b) => isOpen(b) || openingIds.has(b.babaId) || warmIds.includes(b.babaId))
-      .sort((a, b) => orderOf(a.babaId) - orderOf(b.babaId) || a.babaId.localeCompare(b.babaId))
-  }, [babas, openingIds, warmIds])
-
-  // The shell page in view; null while a baba is.
+  // The page in view; null while a baba is, or the sheet of the home alone.
   const pageScope = useMemo<PageScope | null>(() => {
     switch (parsedRoute.kind) {
-      case "baba":
-        return null
       case "audit":
         return { kind: "home", view: "audit" }
+      case "voss-audit":
+        return { kind: "voss", view: "audit" }
       case "skill-audit":
         return { kind: "skill", skillSlug: parsedRoute.skill, view: "audit" }
       case "skill":
         return { kind: "skill", skillSlug: parsedRoute.skill, view: "promptware" }
       default:
-        return { kind: "home", view: "babas" }
+        return null
     }
   }, [parsedRoute])
 
-  // Remember the baba last in view, for toggling back to it from home.
+  // Remember the baba last in view, to go back to it from the home's sheet.
   useEffect(() => {
     if (parsedRoute.kind === "baba") {
       lastActiveBabaIdRef.current = parsedRoute.babaId
@@ -419,35 +399,6 @@ export function Studio({
     (entry: SkillEntry) => void openBaba(entry.skill, entry.babas[0]?.babaId),
     [openBaba],
   )
-
-  // Home and back: from home it returns to the baba last in view, from anywhere else it goes home.
-  const toggleHome = useCallback(() => {
-    if (settingsOpen || parsedRoute.kind !== "home") {
-      navigate("/")
-
-      return
-    }
-    const prevId = lastActiveBabaIdRef.current
-    if (prevId && babas.some((b) => b.babaId === prevId && isOpen(b))) {
-      void show(prevId)
-    }
-  }, [babas, navigate, parsedRoute, settingsOpen, show])
-
-  // Global Cmd/Ctrl+K toggles home.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault()
-        toggleHome()
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [toggleHome])
-
-  // These pages show waiting calls themselves, in their own place.
-  const callsInPage = parsedRoute.kind === "home" || parsedRoute.kind === "audit"
 
   const settingsSkill = settingsScope?.skill ? skills.find((s) => s.name === settingsScope.skill) : undefined
   const settingsEntry = settingsScope?.skill ? skillEntries.find((e) => e.skill === settingsScope.skill) : undefined
@@ -488,32 +439,29 @@ export function Studio({
             </div>
           )}
 
-          {(lostConnection || (heldCalls.length > 0 && !callsInPage)) && (
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-center gap-2 p-2 *:pointer-events-auto *:max-w-xl">
-              {lostConnection && (
-                <Alert className="w-auto shadow-md">
-                  <CircleAlertIcon />
-                  <AlertTitle>Reconnecting</AlertTitle>
-                </Alert>
-              )}
-              {!callsInPage && <HeldCalls calls={heldCalls} floating />}
+          {lostConnection && (
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-50 flex justify-center p-2 *:pointer-events-auto">
+              <Alert className="w-auto shadow-md">
+                <CircleAlertIcon />
+                <AlertTitle>Reconnecting</AlertTitle>
+              </Alert>
             </div>
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Home, audit, and one skill's views are pages of their own; settings open over them */}
+              {/* With no baba and no page in view, the sheet of the home stands alone */}
+              {parsedRoute.kind === "home" && <section data-slot="home-alone" className="absolute inset-0 z-10 bg-well" />}
+
+              {/* An audit and one skill's views are pages of their own; settings open over them */}
               {pageScope && (
                 <section className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background">
-                  <StudioPage
-                    scope={pageScope}
-                    exiting={leaving}
-                    callsElsewhere={held.elsewhere ?? 0}
-                    onExit={leaveHome}
-                  >
+                  <StudioPage scope={pageScope}>
                     {pageScope.view === "audit" ? (
-                      <AuditPage key={pageScope.kind} skill={pageScope.kind === "skill" ? pageScope.skillSlug : undefined} />
-                    ) : pageScope.kind === "home" ? (
-                      <HomePage />
+                      <AuditPage
+                        key={pageScope.kind}
+                        skill={pageScope.kind === "skill" ? pageScope.skillSlug : undefined}
+                        voss={pageScope.kind === "voss"}
+                      />
                     ) : (
                       <SkillsMicroscope />
                     )}
@@ -564,17 +512,7 @@ export function Studio({
               })}
             </div>
 
-          <BabaBar
-            homeActive={parsedRoute.kind === "home"}
-            babas={barBabas}
-            activeBabaId={activeBabaId}
-            home={home}
-            callsElsewhere={held.elsewhere ?? 0}
-            onSelectHome={() => navigate("/")}
-            // The baba in view leads back home, as the home button does.
-            onSelectBaba={(babaId) => (babaId === activeBabaId ? navigate("/") : void show(babaId))}
-            onExit={leaveHome}
-          />
+          <Hud activeBabaId={activeBabaId} alone={parsedRoute.kind === "home"} lastBabaId={() => lastActiveBabaIdRef.current} />
         </main>
 
         {settingsScope && (
@@ -585,7 +523,14 @@ export function Studio({
               className="flex h-[min(42rem,calc(100dvh-4rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
             >
               <DialogHeader className="h-11 shrink-0 justify-center px-5">
-                <DialogTitle>{settingsScope.skill ? `${settingsEntry?.title ?? settingsScope.skill} settings` : "Settings"}</DialogTitle>
+                <DialogTitle>
+                  {settingsScope.skill
+                    ? (settingsEntry?.title ?? settingsScope.skill)
+                    : settingsScope.voss
+                      ? bootstrap.vossName
+                      : placeLabel(home)}{" "}
+                  settings
+                </DialogTitle>
               </DialogHeader>
               {settingsScope.skill ? (
                 <SkillSettingsPanel
@@ -598,7 +543,7 @@ export function Studio({
                   resolvedDark={resolvedDark}
                 />
               ) : (
-                <SettingsPage />
+                <SettingsPage key={settingsScope.voss ? "voss" : "home"} layer={settingsScope.voss ? "user" : "local"} />
               )}
             </DialogContent>
           </Dialog>
@@ -606,7 +551,7 @@ export function Studio({
 
 
         {toasts.length > 0 && (
-          <div className="pointer-events-none fixed right-3.5 bottom-13 z-50 flex flex-col gap-1.5">
+          <div className="pointer-events-none fixed right-3.5 bottom-3 z-50 flex flex-col gap-1.5">
             {toasts.map((t) => (
               <div
                 key={t.id}
