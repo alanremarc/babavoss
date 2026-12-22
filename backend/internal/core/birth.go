@@ -92,7 +92,7 @@ var (
 	nameStarts = strings.Fields("ba be bi bo da de di do fa fe fi fo ga ha ja jo ka ke ki ko la le li lo lu ma me mi mo na ne ni no nu o pa pe ra re ri ro ru sa se si so su ta te ti to tu va ve vi wa we wi yo yu za ze zo")
 	nameEnds   = strings.Fields("bi bo da do fi ka ki ko la li lo lu ma mi mo na ni no nu ra ri ro ru sa si so ta ti to va vi vo za zi zo")
 	// Two syllables that already mean something nobody wants to be called, in English, Romance and Slavic languages.
-	unwanted = strings.Fields("dado didi fefa kaka kaki kako loka mama memo nazi papa pedo peda pena peni popo puta rapa sado sida tata teta titi toto baka bobo dodo homo viki lolo hamas loli negro nero suka suki sosi sosa siki sika beda yobi yobo zona fiki debi gadi zada zado zadi nuda nudo wili")
+	unwanted = strings.Fields("dado didi fefa kaka kaki kako loka mama memo nazi papa pedo peda pena peni popo puta rapa sado sida tata teta titi toto baka bobo dodo homo viki lolo hamas loli negro nero suka suki sosi sosa siki sika beda yobi yobo zona fiki debi gadi zada zado zadi nuda nudo wili nasi")
 )
 
 // DefaultName is a short, soft name that no other baba of the home has.
