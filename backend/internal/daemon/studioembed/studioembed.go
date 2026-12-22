@@ -14,7 +14,7 @@ import (
 //go:embed assets/*
 var Assets embed.FS
 
-const defaultStudioVersion = "0.94.0"
+const defaultStudioVersion = "0.95.0-dev"
 
 var mimeTypes = map[string]string{
 	".html":  "text/html; charset=utf-8",

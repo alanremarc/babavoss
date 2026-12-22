@@ -35,7 +35,7 @@ import (
 
 const (
 	// DaemonVersion is the protocol and host version reported by /__api/ping and /__api/status.
-	DaemonVersion        = "0.94.0"
+	DaemonVersion        = "0.95.0-dev"
 	sseHeartbeatInterval = 15 * time.Second
 	isoMillisFormat      = "2006-01-02T15:04:05.000Z"
 )
