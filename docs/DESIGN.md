@@ -1,70 +1,83 @@
 # Baba Studio (Baba VOSS) — Architecture & Design
 
-babavoss is a runtime for **babas**: small programs with saved state that a person and their agents use together. One host (`127.0.0.1:7777`) runs them, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
+babavoss is a runtime for **babas**: small stateful programs that a person and their agents use together. One host (`127.0.0.1:7777`) runs them, shows them in **Baba Studio**, and gives agents the same babas through the `baba` CLI.
 
 Design leads code. Every module, wire message, and file layout must match the invariants and vocabulary in this document.
 
 ## 0. The Model
 
-**A baba lives in a home, runs a skill, and keeps its own state.**
+**A baba is one unit of code and that code's state. A blueprint spawns it, it lives in a home, and a runtime wakes it.**
 
 | Word | Meaning |
 | --- | --- |
-| **Skill** | What an agent loads: instructions, plus a program if it has one. |
-| **Baba** | One instance of a skill's program, with its own state. It has an id and a name that says what it is about. |
-| **Home** | The folder a baba comes from: its root, from its software to its state file. A git worktree is its own home. |
-| **State** | What is remembered. **Individual** state belongs to one baba, **family** state to all babas of a skill in a home. |
+| **Skill** | What an agent loads: instructions, plus a blueprint if it has a program. |
+| **Blueprint** | What spawns babas. It gives a new baba its code and its first state. |
+| **Baba** | A living instance: its own code and its own state, under one id. It has a name that says what it is about. |
+| **Blueprint state** | State that belongs to the blueprint, shared by all its babas in a home. |
+| **Home** | The folder a baba comes from and lives in. A git worktree is its own home. |
+| **Runtime** | What runs a baba: a browser tab, or the host without a tab. |
+| **Awake, asleep** | A baba is awake while a runtime runs it, and asleep on disk otherwise. |
 | **View** | What a baba shows: a screen for the person, text for an agent. |
 | **Action** | What a person or an agent can do to a baba. It accepts or refuses. |
 | **Change** | An accepted action that altered the state. |
 
 ### Rules
 
-1. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
-2. **A baba remembers its last change:** who, what, and when.
-3. **A baba is kept once something in it has changed.** One that was only opened leaves nothing behind.
-4. **A baba can update itself, but it never decides.** Judgement belongs to the person and the agents.
-5. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
-6. **Studio shows babas first.** Skills are how a new one is opened.
+1. **Code and state stay together.** A baba is whole on its own: its folder is all a runtime needs to wake it.
+2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two hosts. A claim whose host is gone is free to take.
+3. **A baba is named for its subject**, not for its skill. A person or an agent can rename it.
+4. **A baba remembers its last change:** who, what, and when.
+5. **A baba is kept once something in it has changed.** One that was only opened leaves nothing behind.
+6. **A baba can update itself while awake, but it never decides.** Judgement belongs to the person and the agents.
+7. **State holds the work, not the outside world.** Files, merge requests, and balances are fetched again. The test: delete the state and ask what was lost.
+8. **Studio shows babas first.** Blueprints are how a new one is opened.
 
-### Individual and Family State
+### On Disk
 
 ```text
 <home>/.baba/
 ├── settings.json              # tracked: settings of this home
 ├── settings.local.json        # ignored: overrides on this computer
-├── state/<skill>.json         # tracked: family state
-└── state.local/<babaId>.json  # ignored: individual state
+├── blueprints/<skill>.json    # tracked: blueprint state
+└── babas/<babaId>/            # ignored: one baba, whole
+    ├── code/                  #   the program it runs
+    ├── state.json             #   what it remembers
+    └── runtime.json           #   who runs it now, while awake
 ```
 
-| | Individual | Family |
+| | A baba's state | Blueprint state |
 | --- | --- | --- |
-| **Belongs to** | one baba | all babas of one skill in one home |
+| **Belongs to** | one baba | the blueprint, for all its babas in one home |
 | **Git** | ignored | tracked, so it is reviewed, merged, and cloned like code |
-| **Reaches other homes** | never | through commits: each worktree holds its own copy |
+| **Reaches other homes** | only if its folder is moved | through commits: each worktree holds its own copy |
 | **Holds** | drafts, choices, work in progress | what the project should keep: boards, use cases, decisions |
 
-- **Individual is the default.** State becomes family state only when the skill puts it there on purpose, because it then lands in git for everyone to read.
-- **Siblings see it at once.** A change to family state reaches every open baba of that skill in the home.
-- **Only the host writes these files.** Family state is written in a stable, readable form, so a git diff shows what changed.
-- **The host ignores its own folder:** `state.local/` carries a `.gitignore` of `*`, so no repository has to be edited.
-- **Individual state shares the fate of its home.** Moving the folder moves its babas, and deleting the worktree deletes them.
+- **State is the baba's own by default.** It becomes blueprint state only when the program puts it there on purpose, because it then lands in git for everyone to read.
+- **Siblings see it at once.** A change to blueprint state reaches every awake baba of that blueprint in the home.
+- **Only the host writes these files.** Blueprint state is written in a stable, readable form, so a git diff shows what changed.
+- **The host ignores its own folder:** `babas/` carries a `.gitignore` of `*`, so no repository has to be edited.
+- **A baba shares the fate of its home.** Moving the folder moves its babas, and deleting the worktree deletes them.
 - **The data folder (`~/.babavoss`) keeps what belongs to no home:** the person's settings, the list of homes, audit logs, journals, and the daemon's own files.
 
 ### Not Built Yet
 
-The model above leads. The sections below describe the code as it is, in its older words: *task* is a baba, *workspace* is a home, *handle* is an action, `gen` counts changes, and a *save* is individual state.
+The model above leads. The sections below describe the code as it is, in its older words: *task* is a baba, *workspace* is a home, *handle* is an action, `gen` counts changes, and a *save* is a baba's state.
 
 | Model | Code today |
 | --- | --- |
 | The words above | `task`, `workspace`, and `handle` in the code, the CLI, and Studio |
-| Rules 1 and 2 | a skill's view gives the title, and the last change is not kept |
-| Rule 3 | a task is saved when it is closed or left, even if nothing in it changed |
-| Rule 6 | the home page lists skills and an audit score |
-| Individual state in the home | `~/.babavoss/state/tasks/saves/` |
-| Family state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
+| Blueprint, and rule 1 | a task has state only; its code is whatever the skill's `dist/` holds now |
+| Rule 2 | one leader per task inside one daemon (§4); two daemons do not see each other |
+| Rules 3 and 4 | a skill's view gives the title, and the last change is not kept |
+| Rule 5 | a task is saved when it is closed or left, even if nothing in it changed |
+| Rule 8 | the home page lists skills and an audit score |
+| Babas in the home | state lies in `~/.babavoss/state/tasks/saves/` |
+| Blueprint state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
 
-**Open:** how a program reads and changes family state, and what happens when git changes a family file while its babas are open.
+**Open**
+
+- What a baba does when its blueprint gets new code: follow it, or keep its own until told.
+- How a program reads and changes blueprint state, and what happens when git changes that file while its babas are awake.
 
 ---
 
