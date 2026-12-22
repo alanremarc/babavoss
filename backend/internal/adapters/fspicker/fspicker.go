@@ -674,11 +674,6 @@ func BrowseDirectory(rawPath string, opts Options) BrowseResponse {
 	}
 }
 
-// PickNativeFolder opens the OS-native directory chooser (osascript, zenity, or kdialog).
-func PickNativeFolder(startDir string, opts Options) PickResponse {
-	return PickNativeFolderContext(context.Background(), startDir, opts)
-}
-
 // PickNativeFolderContext opens the OS-native directory chooser with cancellation support.
 func PickNativeFolderContext(ctx context.Context, startDir string, opts Options) PickResponse {
 	platform := opts.Platform

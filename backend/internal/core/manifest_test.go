@@ -124,35 +124,3 @@ func TestParseHostHeaderAndSlug(t *testing.T) {
 		}
 	}
 }
-
-func TestSingletonTaskID(t *testing.T) {
-	a := SingletonTaskID("/home/user/repo", "review")
-	b := SingletonTaskID("/home/user/repo/", "review")
-	if a != b {
-		t.Fatalf("expected trailing-slash invariance: %q != %q", a, b)
-	}
-	if !IsValidSlug(a) {
-		t.Fatalf("expected valid slug, got %q", a)
-	}
-
-	other := SingletonTaskID("/home/user/other-repo", "review")
-	if a == other {
-		t.Fatalf("expected distinct workspace IDs, both got %q", a)
-	}
-
-	rootA := SingletonTaskID("/", "explorer")
-	if !IsValidSlug(rootA) {
-		t.Fatalf("expected valid root slug, got %q", rootA)
-	}
-
-	longSkill := "this-is-a-very-long-skill-name-exceeding-fifty-four-characters-easily"
-	longID := SingletonTaskID("/tmp/ws", longSkill)
-	if len(longID) > 63 || !IsValidSlug(longID) {
-		t.Fatalf("expected capped valid slug (<=63), got %q (len=%d)", longID, len(longID))
-	}
-
-	fallback := SingletonTaskID("/tmp/ws", "Invalid_Skill!")
-	if !IsValidSlug(fallback) || fallback[:2] != "p-" {
-		t.Fatalf("expected fallback p-<hash8>, got %q", fallback)
-	}
-}

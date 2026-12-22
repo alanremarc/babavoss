@@ -13,10 +13,7 @@ var (
 	}
 )
 
-func TestNormalizeAndMatchesPathPattern(t *testing.T) {
-	if got := NormalizeWorkspacePath("/work/a/../b/./c.txt"); got != "/work/b/c.txt" {
-		t.Fatalf("NormalizeWorkspacePath = %q, want /work/b/c.txt", got)
-	}
+func TestMatchesPathPattern(t *testing.T) {
 	if !MatchesPathPattern("/work/notes/today.md", "$WORKSPACE/notes/**", "/work") {
 		t.Fatalf("expected nested note path to match")
 	}

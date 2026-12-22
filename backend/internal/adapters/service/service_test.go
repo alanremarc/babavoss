@@ -134,12 +134,6 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 	if got := DetectRunMode(map[string]string{"BABAVOSS_HOST_MODE": "ephemeral", "SURFACE_SERVICE": "1"}); got != RunModeEphemeral {
 		t.Fatalf("expected explicit BABAVOSS_HOST_MODE=ephemeral to win, got %q", got)
 	}
-	if !IsRunningAsService(map[string]string{"BABAVOSS_HOST_MODE": "service"}) {
-		t.Fatal("expected IsRunningAsService true")
-	}
-	if IsRunningAsService(map[string]string{}) {
-		t.Fatal("expected IsRunningAsService false")
-	}
 }
 
 func TestOsHostServiceManagerLifecycleLinux(t *testing.T) {

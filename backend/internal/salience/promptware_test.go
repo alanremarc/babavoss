@@ -171,7 +171,7 @@ func TestPromptwareWorkspacePrecedenceAndScopes(t *testing.T) {
 	}
 }
 
-func TestReadSkillPromptDocsSecurityAndSymlinks(t *testing.T) {
+func TestReferenceDocsSecurityAndSymlinks(t *testing.T) {
 	tmp := t.TempDir()
 	skillDir := filepath.Join(tmp, "safe-skill")
 	outsideFile := filepath.Join(tmp, "secret.md")
@@ -196,11 +196,15 @@ func TestReadSkillPromptDocsSecurityAndSymlinks(t *testing.T) {
 		t.Fatalf("write huge.md: %v", err)
 	}
 
-	docs := ReadSkillPromptDocs(skillDir)
-	if len(docs) != 3 {
-		t.Fatalf("expected 3 safe docs (SKILL.md, a.md, b.md), got %d: %+v", len(docs), docs)
+	root, ok := resolveSkillDirRoot(skillDir)
+	if !ok {
+		t.Fatalf("expected %s to resolve", skillDir)
 	}
-	if docs[0].File != "SKILL.md" || docs[1].File != "references/a.md" || docs[2].File != "references/b.md" {
+	docs := readReferencePromptDocs(root)
+	if len(docs) != 2 {
+		t.Fatalf("expected 2 safe references (a.md, b.md), got %d: %+v", len(docs), docs)
+	}
+	if docs[0].File != "references/a.md" || docs[1].File != "references/b.md" {
 		t.Fatalf("unexpected doc order: %+v", docs)
 	}
 

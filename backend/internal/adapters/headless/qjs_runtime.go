@@ -50,24 +50,6 @@ func WithMemoryLimit(bytes int) QjsOption {
 	}
 }
 
-// WithMaxStackSize sets the QuickJS maximum call stack size in bytes for each launched task VM.
-func WithMaxStackSize(bytes int) QjsOption {
-	return func(r *QjsRuntime) {
-		if bytes > 0 {
-			r.maxStackSize = bytes
-		}
-	}
-}
-
-// WithBootTimeout sets the maximum duration Launch waits for WS connect and Phase 1 bundle evaluation.
-func WithBootTimeout(d time.Duration) QjsOption {
-	return func(r *QjsRuntime) {
-		if d > 0 {
-			r.bootTimeout = d
-		}
-	}
-}
-
 // WithExecTimeout sets the maximum wall-clock duration a single JS RPC or timer callback may execute before the VM is aborted.
 func WithExecTimeout(d time.Duration) QjsOption {
 	return func(r *QjsRuntime) {

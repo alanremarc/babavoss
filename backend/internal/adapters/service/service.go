@@ -126,11 +126,6 @@ func DetectRunMode(env map[string]string) HostRunMode {
 	return RunModeEphemeral
 }
 
-// IsRunningAsService reports whether the environment indicates OS service execution.
-func IsRunningAsService(env map[string]string) bool {
-	return DetectRunMode(env) == RunModeService
-}
-
 var systemdReplacer = strings.NewReplacer(
 	`\`, `\\`,
 	`"`, `\"`,

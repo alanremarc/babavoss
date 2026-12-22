@@ -66,9 +66,9 @@ func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 	if !strings.HasPrefix(beforePack.BundleSha256, "dev:") {
 		t.Fatalf("beforePack.BundleSha256 = %q, want dev: prefix", beforePack.BundleSha256)
 	}
-	wantSrcHash, err := HashSkillSourceDir(skillDir)
+	wantSrcHash, err := hashDirectorySkipping(skillDir, sourceSkipDirs)
 	if err != nil {
-		t.Fatalf("HashSkillSourceDir failed: %v", err)
+		t.Fatalf("source digest failed: %v", err)
 	}
 	if beforePack.BundleSha256 != "dev:"+wantSrcHash {
 		t.Fatalf("dev hash = %q, want %q", beforePack.BundleSha256, "dev:"+wantSrcHash)
@@ -93,7 +93,7 @@ func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 		t.Fatalf("expected unchanged dev hash when dist/ lacks surface.js, got %+v", stillDev)
 	}
 
-	// Once dist/surface.js exists -> packed mode with HashDirectory(distDir)
+	// Once dist/surface.js exists -> packed mode with hashDirectorySkipping(distDir, packedSkipDirs)
 	if err := os.WriteFile(filepath.Join(distDir, "surface.js"), []byte("export {}\n"), 0o600); err != nil {
 		t.Fatalf("write dist/surface.js failed: %v", err)
 	}
@@ -105,9 +105,9 @@ func TestSkillRegistryDevAndPackedModes(t *testing.T) {
 	if err != nil || afterPack == nil {
 		t.Fatalf("Find(demo) after pack = (%+v, %v)", afterPack, err)
 	}
-	wantDistHash, err := HashDirectory(distDir)
+	wantDistHash, err := hashDirectorySkipping(distDir, packedSkipDirs)
 	if err != nil {
-		t.Fatalf("HashDirectory failed: %v", err)
+		t.Fatalf("digest failed: %v", err)
 	}
 	if afterPack.Mode != contracts.SkillBundlePacked {
 		t.Fatalf("afterPack.Mode = %q, want packed", afterPack.Mode)
@@ -205,9 +205,9 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 		t.Fatalf("write .git/HEAD failed: %v", err)
 	}
 
-	got, err := HashDirectory(dir)
+	got, err := hashDirectorySkipping(dir, packedSkipDirs)
 	if err != nil {
-		t.Fatalf("HashDirectory failed: %v", err)
+		t.Fatalf("digest failed: %v", err)
 	}
 
 	// Exact byte-for-byte parity with canonical hashDirectory format:
@@ -217,31 +217,31 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 	h.Write([]byte("sub/a.txt\x006\x00world!\n"))
 	want := hex.EncodeToString(h.Sum(nil))
 	if got != want {
-		t.Fatalf("HashDirectory = %q, want %q", got, want)
+		t.Fatalf("digest = %q, want %q", got, want)
 	}
 
 	// Mutating excluded directories must not change hash
 	if err := os.WriteFile(filepath.Join(dir, "node_modules", "pkg", "index.js"), []byte("changed"), 0o600); err != nil {
 		t.Fatalf("mutate node_modules failed: %v", err)
 	}
-	got2, err := HashDirectory(dir)
+	got2, err := hashDirectorySkipping(dir, packedSkipDirs)
 	if err != nil || got2 != want {
-		t.Fatalf("HashDirectory changed after node_modules edit: %q vs %q (err=%v)", got2, want, err)
+		t.Fatalf("digest changed after node_modules edit: %q vs %q (err=%v)", got2, want, err)
 	}
 
-	// HashSkillSourceDir also skips dist/
+	// source digest also skips dist/
 	if err := os.MkdirAll(filepath.Join(dir, "dist"), 0o755); err != nil {
 		t.Fatalf("mkdir dist failed: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "dist", "surface.js"), []byte("bundle"), 0o600); err != nil {
 		t.Fatalf("write dist/surface.js failed: %v", err)
 	}
-	srcHash, err := HashSkillSourceDir(dir)
+	srcHash, err := hashDirectorySkipping(dir, sourceSkipDirs)
 	if err != nil {
-		t.Fatalf("HashSkillSourceDir failed: %v", err)
+		t.Fatalf("source digest failed: %v", err)
 	}
 	if srcHash != want {
-		t.Fatalf("HashSkillSourceDir = %q, want %q (dist/ should be excluded)", srcHash, want)
+		t.Fatalf("source digest = %q, want %q (dist/ should be excluded)", srcHash, want)
 	}
 }
 

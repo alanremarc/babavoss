@@ -214,7 +214,7 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 	}
 
 	// Linux zenity success.
-	linuxOk := PickNativeFolder("/tmp", Options{
+	linuxOk := PickNativeFolderContext(context.Background(), "/tmp", Options{
 		Platform:  "linux",
 		HasBinary: func(b string) bool { return b == "zenity" },
 		RunNative: func(_ context.Context, cmd []string) (NativeCommandResult, error) {
@@ -229,7 +229,7 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 	}
 
 	// Linux zenity cancellation.
-	cancelled := PickNativeFolder("/tmp", Options{
+	cancelled := PickNativeFolderContext(context.Background(), "/tmp", Options{
 		Platform:  "linux",
 		HasBinary: func(b string) bool { return b == "zenity" },
 		RunNative: func(_ context.Context, _ []string) (NativeCommandResult, error) {
@@ -241,7 +241,7 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 	}
 
 	// Linux kdialog success.
-	kdialogOk := PickNativeFolder("/tmp", Options{
+	kdialogOk := PickNativeFolderContext(context.Background(), "/tmp", Options{
 		Platform:  "linux",
 		HasBinary: func(b string) bool { return b == "kdialog" },
 		RunNative: func(_ context.Context, cmd []string) (NativeCommandResult, error) {
@@ -256,7 +256,7 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 	}
 
 	// macOS osascript success strips trailing slash.
-	macOk := PickNativeFolder("/tmp", Options{
+	macOk := PickNativeFolderContext(context.Background(), "/tmp", Options{
 		Platform:  "darwin",
 		HasBinary: func(b string) bool { return b == "osascript" },
 		RunNative: func(_ context.Context, cmd []string) (NativeCommandResult, error) {
@@ -271,7 +271,7 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 	}
 
 	// Unsupported host.
-	unsupported := PickNativeFolder("/tmp", Options{
+	unsupported := PickNativeFolderContext(context.Background(), "/tmp", Options{
 		Platform:  "linux",
 		HasBinary: func(string) bool { return false },
 	})

@@ -32,11 +32,6 @@ var SalientLineKinds = map[LineKind]bool{
 	LineKindBoundary: true,
 }
 
-// IsSalientLineKind reports whether a line kind is one of the salient GFM primitives.
-func IsSalientLineKind(k LineKind) bool {
-	return SalientLineKinds[k]
-}
-
 var (
 	boundaryBulletRE  = regexp.MustCompile(`(?i)^\s*[-*]\s+\*\*Boundary:?\*\*\s*:?\s*(.+)$`)
 	boundaryQuoteRE   = regexp.MustCompile(`(?i)^\s*>\s*\*\*Boundary:?\*\*\s*:?\s*(.+)$`)

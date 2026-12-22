@@ -103,22 +103,11 @@ func hashDirectorySkipping(dir string, skipDirs map[string]bool) (string, error)
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// HashDirectory computes a deterministic SHA-256 hex digest over sorted relative POSIX paths and file contents, skipping node_modules and .git.
-func HashDirectory(dir string) (string, error) {
-	return hashDirectorySkipping(dir, map[string]bool{
-		"node_modules": true,
-		".git":         true,
-	})
-}
-
-// HashSkillSourceDir computes a deterministic SHA-256 hex digest over a skill's source tree, skipping node_modules, .git, and dist.
-func HashSkillSourceDir(skillDir string) (string, error) {
-	return hashDirectorySkipping(skillDir, map[string]bool{
-		"node_modules": true,
-		".git":         true,
-		"dist":         true,
-	})
-}
+// What a bundle's digest leaves out: for a source tree, its own build output too.
+var (
+	packedSkipDirs = map[string]bool{"node_modules": true, ".git": true}
+	sourceSkipDirs = map[string]bool{"node_modules": true, ".git": true, "dist": true}
+)
 
 type cachedDirHash struct {
 	fingerprint string
@@ -284,21 +273,14 @@ func (r *FileSkillRegistry) buildDiscoveredSkill(skillDir string, source contrac
 
 	if fileExists(filepath.Join(distDir, "surface.js")) {
 		mode = contracts.SkillBundlePacked
-		hash, err := r.cachedHashDirectory("packed", distDir, map[string]bool{
-			"node_modules": true,
-			".git":         true,
-		})
+		hash, err := r.cachedHashDirectory("packed", distDir, packedSkipDirs)
 		if err != nil {
 			return nil, err
 		}
 		bundleSha256 = hash
 	} else {
 		mode = contracts.SkillBundleDev
-		hash, err := r.cachedHashDirectory("dev", absDir, map[string]bool{
-			"node_modules": true,
-			".git":         true,
-			"dist":         true,
-		})
+		hash, err := r.cachedHashDirectory("dev", absDir, sourceSkipDirs)
 		if err != nil {
 			return nil, err
 		}

@@ -274,18 +274,6 @@ type SkillDetailView struct {
 	Files       []PromptDoc  `json:"files"`
 }
 
-// Mapped projects the skill detail onto the Mapped lens structure.
-func (d SkillDetailView) MappedView() Mapped {
-	return Mapped{
-		Slug:       d.Slug,
-		Framings:   d.Framings,
-		Situations: d.Situations,
-		Cues:       d.Cues,
-		Leaps:      d.Leaps,
-		Taste:      d.Taste,
-	}
-}
-
 // Frontmatter holds the parsed YAML frontmatter name and description fields.
 type Frontmatter struct {
 	Name        string `json:"name,omitempty"`

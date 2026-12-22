@@ -134,22 +134,13 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 	mapped := mappedAnchors > 0
 	draft := len(annotatedFiles) == 0
 
-	mappedView := Mapped{
-		Slug:       input.Slug,
-		Framings:   parsed.Framings,
-		Situations: parsed.Situations,
-		Cues:       parsed.Cues,
-		Leaps:      parsed.Leaps,
-		Taste:      parsed.Taste,
-	}
-
 	enrichedFramings := make([]Framing, 0, len(parsed.Framings))
 	for _, framing := range parsed.Framings {
 		attend := 0
 		mute := 0
 		cueCount := 0
 		for i := range parsed.Cues {
-			if FramingKey(mappedView, parsed.Cues[i].Framing) == framing.ID {
+			if parsed.Cues[i].Framing == framing.ID {
 				cueCount++
 				if parsed.Cues[i].Kind == CueAttend {
 					attend++
@@ -160,13 +151,13 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 		}
 		leapCount := 0
 		for i := range parsed.Leaps {
-			if FramingKey(mappedView, parsed.Leaps[i].Framing) == framing.ID {
+			if parsed.Leaps[i].Framing == framing.ID {
 				leapCount++
 			}
 		}
 		tasteCount := 0
 		for i := range parsed.Taste {
-			if FramingKey(mappedView, parsed.Taste[i].Framing) == framing.ID {
+			if parsed.Taste[i].Framing == framing.ID {
 				tasteCount++
 			}
 		}

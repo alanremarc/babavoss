@@ -90,21 +90,6 @@ func resolveSkillDirRoot(skillDir string) (string, bool) {
 	return realRoot, true
 }
 
-// ReadSkillPromptDocs reads SKILL.md and any references/*.md safely inside skillDir.
-func ReadSkillPromptDocs(skillDir string) []PromptDoc {
-	realRoot, ok := resolveSkillDirRoot(skillDir)
-	if !ok {
-		return []PromptDoc{}
-	}
-
-	docs := []PromptDoc{}
-	if rootDoc, ok := readSafeDoc(realRoot, filepath.Join(realRoot, "SKILL.md"), "SKILL.md"); ok {
-		docs = append(docs, *rootDoc)
-	}
-	docs = append(docs, readReferencePromptDocs(realRoot)...)
-	return docs
-}
-
 func firstHeading(text string) string {
 	body := frontmatterRE.ReplaceAllString(text, "")
 	inFence := false

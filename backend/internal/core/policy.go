@@ -43,11 +43,6 @@ func NormalizePosixPath(input string) string {
 	return joined
 }
 
-// NormalizeWorkspacePath normalizes a workspace path into clean POSIX form.
-func NormalizeWorkspacePath(input string) string {
-	return NormalizePosixPath(input)
-}
-
 func resolvePattern(pattern, workspaceRoot string) string {
 	cleanRoot := strings.TrimRight(NormalizePosixPath(workspaceRoot), "/")
 
