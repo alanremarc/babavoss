@@ -186,7 +186,11 @@ func computeDirFingerprint(dir string, skipDirs map[string]bool) (string, error)
 
 func (r *FileSkillRegistry) cachedHashDirectory(kind, dir string, skipDirs map[string]bool) (string, error) {
 	cleanDir := absPath(dir)
-	fp, err := computeDirFingerprint(cleanDir, skipDirs)
+	hashDir := cleanDir
+	if real, err := filepath.EvalSymlinks(cleanDir); err == nil {
+		hashDir = real // a walk does not enter a linked folder, and would call every version of it the same
+	}
+	fp, err := computeDirFingerprint(hashDir, skipDirs)
 	if err != nil {
 		return "", err
 	}
@@ -199,7 +203,7 @@ func (r *FileSkillRegistry) cachedHashDirectory(kind, dir string, skipDirs map[s
 		return cached.sha256, nil
 	}
 
-	digest, err := hashDirectorySkipping(cleanDir, skipDirs)
+	digest, err := hashDirectorySkipping(hashDir, skipDirs)
 	if err != nil {
 		return "", err
 	}

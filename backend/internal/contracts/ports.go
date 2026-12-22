@@ -42,12 +42,34 @@ type HostCapabilities interface {
 	CloseWatches(ctx context.Context, babaID string) error
 }
 
-// SaveStore persists per-baba auto-checkpoints at saves/<babaId>.save.json.
-type SaveStore interface {
+// BabaStore keeps each baba as one folder, <home>/.baba/babas/<babaId>/. The folder's place decides the home.
+type BabaStore interface {
+	// Find returns the home a baba lives in, or "" when no home has it.
+	Find(ctx context.Context, babaID string) string
+	// Load returns nil when the baba has no state. A state that cannot be read is an error, never a missing one.
 	Load(ctx context.Context, babaID string) (*SaveEnvelope, error)
 	Save(ctx context.Context, envelope SaveEnvelope) error
-	List(ctx context.Context) ([]SaveEnvelope, error)
+	List(ctx context.Context) ([]StoredBaba, error)
 	Remove(ctx context.Context, babaID string) error
+	// RemoveUnchanged deletes a baba in which nothing changed, and reports whether it did.
+	RemoveUnchanged(ctx context.Context, homeDir, babaID string) (bool, error)
+
+	// The reset methods keep what the last reset cleared, for one undo.
+	LoadReset(ctx context.Context, babaID string) (*SaveEnvelope, error)
+	SaveReset(ctx context.Context, envelope SaveEnvelope) error
+	RemoveReset(ctx context.Context, babaID string) error
+
+	// Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
+	Code(homeDir, babaID string) (*BabaCode, string)
+	// StageCode copies a skill's built program next to the baba's code, to be tried before AdoptCode swaps it in.
+	StageCode(homeDir, babaID string, skill DiscoveredSkill) (string, error)
+	AdoptCode(homeDir, babaID string) error
+	DropStagedCode(homeDir, babaID string) error
+	FailedUpdate(homeDir, babaID string) *FailedUpdate
+	SetFailedUpdate(homeDir, babaID string, failed *FailedUpdate) error
+
+	Claim(homeDir, babaID string) *RuntimeClaim
+	SetClaim(homeDir, babaID string, claim *RuntimeClaim) error
 }
 
 // AuditLog appends and reads per-baba JSONL audit events.
@@ -84,7 +106,7 @@ type SkillRegistry interface {
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
 }
 
-// HomeStore persists the registry of known home homes.
+// HomeStore persists the registry of known homes.
 type HomeStore interface {
 	List(ctx context.Context) ([]HomeRecord, error)
 	GetBySlug(ctx context.Context, slug string) (*HomeRecord, error)

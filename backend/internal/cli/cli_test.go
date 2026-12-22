@@ -531,6 +531,10 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 					},
 				},
 			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/rename":
+			var body contracts.ApiRenameBabaRequest
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			writeJSONResp(w, http.StatusOK, contracts.ApiRenameBabaResponse{OK: true, BabaID: "review-abc", Name: body.Name})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/undo":
 			writeJSONResp(w, http.StatusOK, contracts.ApiUndoResetResponse{OK: true, BabaID: "review-abc", Skill: "review", Gen: 6, CanUndo: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/reset":
@@ -565,6 +569,17 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	}
 	if c, o, _ := env.runCLI("reset", "review"); c != 0 || !strings.Contains(o, "reset review-abc (review, gen 4)\nundo: baba undo review-abc\n") {
 		t.Fatalf("reset failed: code=%d out=%q", c, o)
+	}
+
+	// rename
+	if c, o, _ := env.runCLI("rename", "review", "Audit gate"); c != 0 || o != "renamed review-abc to \"Audit gate\"\n" {
+		t.Fatalf("rename failed: code=%d out=%q", c, o)
+	}
+	if c, o, _ := env.runCLI("rename", "review", ""); c != 0 || o != "review-abc goes by its title again\n" {
+		t.Fatalf("rename to nothing failed: code=%d out=%q", c, o)
+	}
+	if c, _, e := env.runCLI("rename", "review"); c == 0 || !strings.Contains(e, "Usage: baba rename") {
+		t.Fatalf("rename without a name: code=%d err=%q", c, e)
 	}
 
 	// babas --all
@@ -1224,5 +1239,25 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 		!strings.Contains(out, "422 Refused notes (p-a1) (gen 0): bad input\n") ||
 		!strings.Contains(out, `baba p-a1 journal "<what you expected, what happened>"`) {
 		t.Fatalf("expected the journal invite under the refusal, got code=%d out=%q", code, out)
+	}
+}
+
+func TestDescribeBaba(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	change := &contracts.BabaChange{By: contracts.AuditActorPerson, Action: "save", Summary: "saved\n2 boards", At: "2026-12-22T09:30:00.000Z"}
+	for want, baba := range map[string]contracts.ApiBabaSummary{
+		"":         {},
+		`"Boards"`: {Title: "Boards"},
+		`"Q3 numbers"  last change: save by person, 2h ago (saved 2 boards)`:          {Name: "Q3 numbers", Title: "Boards", Change: change},
+		"\"Boards\"|runs in another babavoss on this computer|It keeps its old code.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "It keeps its old code."},
+	} {
+		if got := strings.Join(describeBaba(baba, now), "|"); got != want {
+			t.Errorf("described as %q, want %q", got, want)
+		}
+	}
+	for age, want := range map[time.Duration]string{30 * time.Second: "just now", 5 * time.Minute: "5m ago", 47 * time.Hour: "47h ago", 72 * time.Hour: "3d ago"} {
+		if got := formatAge(age); got != want {
+			t.Errorf("%s = %q, want %q", age, got, want)
+		}
 	}
 }

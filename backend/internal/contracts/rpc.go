@@ -451,6 +451,8 @@ type ApiReloadBabaResponse struct {
 	Skill        string `json:"skill"`
 	Gen          int    `json:"gen"`
 	BundleSha256 string `json:"bundleSha256"`
+	// UpdateFailed says why the baba was reloaded on its old code.
+	UpdateFailed string `json:"updateFailed,omitempty"`
 }
 
 // ApiResetBabaRequest is sent to POST /__api/babas/<target>/reset.

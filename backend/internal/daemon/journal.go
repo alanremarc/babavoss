@@ -53,10 +53,7 @@ func (d *Daemon) resolveJournalTarget(ctx context.Context, target, homeDir strin
 	}
 
 	if slot := d.getSlot(target); slot != nil {
-		gen := 0
-		if snap, ok := d.babas.Get(slot.babaID); ok {
-			gen = snap.Gen
-		}
+		gen := d.genOf(ctx, slot.babaID)
 		return journalTarget{skill: slot.skill, babaID: slot.babaID, homeDir: slot.getHomeDir(), gen: gen}, nil
 	}
 	if saved, err := d.saves.Load(ctx, target); err == nil && saved != nil {
@@ -104,6 +101,9 @@ func (d *Daemon) WriteJournal(ctx context.Context, req contracts.ApiJournalWrite
 		entry.BundleSha256 = skill.BundleSha256
 	}
 	if target.babaID != "" {
+		if code, _ := d.saves.Code(target.homeDir, target.babaID); code != nil {
+			entry.BundleSha256 = code.BundleSha256 // the code the agent met, which may be older than its blueprint's
+		}
 		if events, readErr := d.audit.Read(ctx, target.babaID); readErr == nil {
 			entry.After = core.FindJournalAnchor(events, time.Now())
 		}

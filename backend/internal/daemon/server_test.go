@@ -1611,7 +1611,7 @@ const scopeProgramJS = `
 let n = 0
 window.__baba = {
   view: () => ({ route: "/", title: "Scope", facts: { n }, actions: [{ name: "peek", description: "quiet" }] }),
-  act: () => { n += 1; return { ok: true, quiet: true } },
+  act: (name) => { n += 1; return { ok: true, quiet: name === "peek" } },
   dump: () => ({ n }),
   load: (s) => { n = s && s.n || 0 }
 }`
@@ -1635,8 +1635,10 @@ func TestSuspendHomeSavesQuietStateAndKeepsBabasOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "peek"}); err != nil {
-		t.Fatal(err)
+	for gen, action := range []string{"add", "peek"} {
+		if _, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: action, Gen: gen}); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	headers := map[string]string{"Authorization": "Bearer " + info.Token}
@@ -1645,7 +1647,7 @@ func TestSuspendHomeSavesQuietStateAndKeepsBabasOpen(t *testing.T) {
 		t.Fatalf("suspend: %+v", res)
 	}
 	saved, err := d.saves.Load(ctx, opened.BabaID)
-	if err != nil || saved == nil || saved.Gen != 0 || fmt.Sprint(saved.State) != "map[n:1]" {
+	if err != nil || saved == nil || saved.Gen != 1 || fmt.Sprint(saved.State) != "map[n:2]" {
 		t.Fatalf("quiet state was not saved: %+v err=%v", saved, err)
 	}
 	if _, open := d.getOpenBaba(opened.BabaID); !open {
@@ -1808,7 +1810,7 @@ window.__baba = {
 	slot.mu.Lock()
 	slot.reloading = true
 	slot.mu.Unlock()
-	d.handleStateFlush(wsSocketData{BabaID: open1.BabaID, Skill: "tally", HomeDir: home}, json.RawMessage(`{"n":999}`))
+	d.handleStateFlush(d.getLeaderClient(slot), wsSocketData{BabaID: open1.BabaID, Skill: "tally", HomeDir: home}, json.RawMessage(`{"n":999}`))
 	slot.mu.Lock()
 	slot.reloading = false
 	slot.mu.Unlock()
@@ -1824,12 +1826,12 @@ window.__baba = {
 	if _, err := d.DeleteBaba(ctx, open1.BabaID); err != nil {
 		t.Fatalf("DeleteBaba: %v", err)
 	}
-	if kept, err := d.resets.Load(ctx, open1.BabaID); err != nil || kept != nil {
+	if kept, err := d.saves.LoadReset(ctx, open1.BabaID); err != nil || kept != nil {
 		t.Fatalf("expected no kept state after delete, got (%+v, %v)", kept, err)
 	}
 }
 
-// A reset baba has no checkpoint, so a new daemon must take its generation from what the reset kept.
+// The gen a reset moved to must outlive the daemon, or an agent could act on a state it has not seen.
 func TestUndoResetAfterDaemonRestart(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()

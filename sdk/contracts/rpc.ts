@@ -314,6 +314,8 @@ export interface ApiReloadBabaResponse {
   readonly skill: string
   readonly gen: number
   readonly bundleSha256: string
+  /** Why the baba was reloaded on its old code. */
+  readonly updateFailed?: string
 }
 
 export interface ApiResetBabaRequest {

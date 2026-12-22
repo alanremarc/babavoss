@@ -72,17 +72,10 @@ Design leads code. Every module, wire message, and file layout must match the in
 
 ### Not Built Yet
 
-The model above leads. The sections below describe the code as it is, in its older words: *task* is a baba, *workspace* is a home, *handle* is an action, `gen` counts changes, and a *save* is a baba's state.
+The model above leads. Sections 1, 2, 3, 6, 8, 10, and 11 still use older words: *task* is a baba, *workspace* is a home, and *handle* is an action.
 
 | Model | Code today |
 | --- | --- |
-| The words above | `task`, `workspace`, and `handle` in the code, the CLI, and Studio |
-| Blueprint, and rule 1 | a task has state only; its code is whatever the skill's `dist/` holds now |
-| Rule 2 | one leader per task inside one daemon (§4); two daemons do not see each other |
-| Rule 3 | open tasks reload on new code, with no old code to fall back to |
-| Rules 4 and 5 | a skill's view gives the title, and the last change is not kept |
-| Rule 6 | a task is saved when it is closed or left, even if nothing in it changed |
-| Babas in the home | state lies in `~/.babavoss/state/tasks/saves/` |
 | Blueprint state | missing; `imagine` and `verification` each built their own, with tracked and `.local/` folders |
 
 ---
@@ -212,75 +205,98 @@ The agent reads the world through the task and attempts every change through it.
 
 ---
 
-## 4. Single Active Leader Lease
+## 4. One Runtime at a Time
 
-For any task (`taskId`), the Host Daemon enforces a **Single Active Leader Lease**. Exactly one VM instance owns mutation authority at any moment.
+One VM runs a baba at any moment: the **leader**. Only the leader's program changes the state.
 
 ```text
                 ┌─────────────────────┐
-                │        IDLE         │  (state on disk in save.json)
+                │       ASLEEP        │  (its folder holds all of it)
                 └──────────┬──────────┘
-                           │
+                           │ claim, take new code
          ┌─────────────────┴─────────────────┐
-         │ baba CLI request                  │ person opens browser tab
+         │ baba CLI request                  │ person opens a browser tab
          ▼                                   ▼
 ┌─────────────────────┐             ┌─────────────────────┐
 │   HEADLESS LEADER   │ ──tab opens─▶│   BROWSER LEADER    │
-│     (QuickJS)       │  drain+stop │   (Real Browser)    │
+│     (QuickJS)       │  save, stop │   (real browser)    │
 └──────────┬──────────┘             └──────────┬──────────┘
-           │ idle timeout /                    │ ▲
+           │ close /                           │ ▲
            │ shutdown                          │ │ 2nd tab: follower
-           ▼                                   │ │ (or steals lease,
-┌─────────────────────┐                        │ │  demoting prior
-│        IDLE         │◀── last tab closes ────┘ │  leader)
+           ▼                                   │ │ (or takes the lead,
+┌─────────────────────┐                        │ │  and the first tab
+│       ASLEEP        │◀── last tab closes ────┘ │  follows)
 └─────────────────────┘                          ▼
                                     ┌─────────────────────┐
                                     │   BROWSER FOLLOWER  │
-                                    │ (renders live view, │
-                                    │  proxies gestures)  │
+                                    │ (shows the live view,│
+                                    │  passes actions on) │
                                     └─────────────────────┘
 ```
 
-### Lease Transitions
+### Who Leads
 
-1. **Cold start (CLI first)**: Daemon starts `HeadlessRuntime` for `taskId`, passes `save.json` via `load()`, grants leader lease, serves `view`/`act`.
-2. **Human takes over (tab opens while headless is leader)**:
-   - Daemon pauses incoming mutations for `taskId` (brief single-flight queue).
-   - Drains in-flight `act`, calls `dump()`, writes `save.json`, and terminates the headless runtime instance.
-   - Issues a fresh `launchToken` and leader lease to the real browser tab; hydrates it from the flushed `save.json`.
-   - Resumes queued requests against the real browser tab (the human sees agent actions animate live in real time).
-3. **Second browser tab opens**:
-   - By default connects as a **follower**: receives pushed `view` updates and forwards user gestures (`act`) through the daemon to the current leader.
-   - May explicitly request **lease steal**: daemon demotes the prior tab to follower, flushes `dump()` → `save.json`, and promotes the requesting tab to leader.
-4. **Last browser tab closes**:
-   - Daemon already holds the latest write-through `save.json` from the last non-quiet `gen++` (and accepts a final best-effort flush on `beforeunload`/socket close).
-   - Lease returns to `IDLE`. The next `baba` call boots `HeadlessRuntime` from `save.json` seamlessly.
-5. **Human-first opening (tab opens before agent touches the skill)**:
-   - Person opens a skill from its workspace's skills page (`http://localhost:7777/<workspace>`).
-   - Browser tab becomes leader immediately; daemon records a pending notice `opened by person: <skill> (<taskId>)` (and similarly `closed by person: <skill> (<taskId>)` on tab close).
-   - On the agent's very next `baba` call, the daemon attaches the notice to the response envelope so the agent learns immediately what the person opened.
+1. **An agent comes first.** The daemon starts the baba's code in a `HeadlessRuntime`, passes its state through `load()`, and serves `view` and `act`. A program that refuses its own state is stopped, because its next action would write over that state.
+2. **A person opens a tab while the baba runs headless.** The daemon lets the action in progress finish, saves `dump()`, stops the VM, and gives the lead and the state to the tab. Actions that waited go to the tab, so the person sees them happen.
+3. **A second tab opens.** It follows: it receives every new `view` and passes the person's actions to the leader. It can also take the lead. The daemon then saves the first tab's state and gives it to the second.
+4. **The last tab closes.** The state on disk already holds every acknowledged change, and a leaving page sends its quiet changes too. The baba sleeps until somebody wakes it.
+5. **A person opens a baba before any agent knows it.** The next `baba` call of an agent starts with `opened by person: <skill> (<babaId>)`, and with `closed by person: …` after the tab is closed.
+
+### Between Hosts
+
+Two hosts can run on one computer, such as the installed service and a build under test.
+
+- **The claim is `runtime.json`** beside the state: `{ pid, startedAt, port }` of the host that runs the baba. It is written before a runtime starts and removed when the baba sleeps.
+- **A claim is free when its host is gone:** the process has ended, or `GET /__api/ping` on that port does not answer with the same `startedAt`. A host that is too busy to answer still holds it.
+- **The second host does not run the baba.** It lists it with `runsElsewhere`, and answers every request to open, read, change, rename, reset, or delete it with `423`, `E_LEASE_LOST`, and one sentence that says where the baba runs.
+- **This is a courtesy between hosts, not a lock.** Two hosts that wake the same baba within the same milliseconds can both get it.
+
+### Following the Blueprint
+
+A runtime starts and serves only the code in the baba's own `code/`, never the skill's `dist/`.
+
+1. **When:** an awake baba compares its code with its blueprint's on every new build and every edit of `blueprint.json`. A sleeping one does so when it wakes.
+2. **Try:** the new code is copied beside the old and started in a VM of its own, with the baba's state. It must start, accept the state in `load()`, and show its first view. Host calls are refused during the trial, so nothing outside the VM changes. A view that asks the host for something is not judged.
+3. **Take:** the new folder takes the place of the old, and an awake baba starts again on it with its state and `gen`.
+4. **Or keep:** if the trial fails, the baba keeps its old code and its state. Its row carries `updateFailed`, a sentence that says why. That code is not tried again by itself: the next different build is, and so is the same one when somebody runs `baba reload`.
+
+- **A baba outlives its skill.** With its own code, it wakes after the skill was deleted, or while its `dist/` is being rebuilt.
+- **The copy is a real copy, never a hard link,** because build tools rewrite files in place. On file systems that share blocks (btrfs, xfs) it takes no extra space.
+- **The settings page of a skill** belongs to no baba, so it comes from the skill's `dist/`.
 
 ---
 
-## 5. Write-Through Checkpointing (`save.json`)
+## 5. The Folder of a Baba
 
-Every non-quiet mutation executes an atomic write-through sequence before the daemon returns `200`:
+Every accepted action that is not quiet is on disk before the daemon answers `200`:
 
-1. Leader executes `act(handle, payload)` and returns `{ ok: true, quiet: false }`.
-2. Daemon increments `gen` (`gen = gen + 1`).
-3. Daemon calls `dump()` on the leader.
-4. Daemon writes `{ schemaVersion, taskId, skill, gen, savedAt, state }` atomically (`write temp → fsync → rename`) to:
-   ```text
-   ~/.babavoss/state/tasks/saves/<taskId>.save.json
-   ```
-5. Daemon acknowledges the `act` with the new `gen` and pushes updated views to any followers.
+1. The leader runs `act(action, payload)` and returns `{ ok: true, quiet: false }`.
+2. The daemon raises `gen` by one and notes the change: `{ by, action, summary, at }`.
+3. The daemon calls `dump()` on the leader.
+4. The daemon writes the state (temp file, fsync, rename) and only then answers with the new `gen` and pushes the view to followers.
 
-### Properties
+```text
+<home>/.baba/babas/
+├── .gitignore               # "*", written with the first baba
+└── <babaId>/
+    ├── code/                # its copy of the skill's dist/, with .baba.json: the code's hash and its manifest
+    ├── state.json           # { schemaVersion, babaId, skill, name, title, homeDir, gen, savedAt, change, state }
+    ├── reset.json           # what the last reset cleared, for one undo
+    ├── runtime.json         # which host runs it, only while awake
+    └── update-failed.json   # which new code it refused, and why
+```
 
-- **Crash safety**: killing a browser tab or the daemon never loses an acknowledged mutation.
-- **Quiet actions**: explicitly ephemeral interactions (`quiet: true`, e.g., switching an inspection tab or toggling a local fold) do not increment `gen` and do not rewrite `save.json`.
-- **Names from before the rename**: tasks were called pages through v0.92. Stored records still read: a checkpoint, journal entry or audit event carrying `pageId` (or the audit kind `page`) decodes as a task, and is written back under `taskId`. Skill bundles built against the older SDK keep working: the host also sets `__SURFACE_PAGE_ID`, and the Studio also accepts `baba:page:ready`.
-- **"Load Save" portability**: a `save.json` file is self-contained JSON. Copying it into another session (or importing it via CLI/launcher) restores the exact skill state via `load()` — enabling reproducible bug reports, branching experiments, and handoffs between sessions.
+- **The place decides.** The folder's name is the id and the folder's home is the home. `homeDir` inside `state.json` is only a note, so a moved home takes its babas along once it is opened in its new place.
+- **Ids are unique across homes.** The daemon finds a baba through the registered homes and the open list. When a copied folder brings the same id into two homes, the first one found is the baba, and the other stays hidden.
+- **A crash loses nothing acknowledged.** Quiet actions (`quiet: true`, such as switching an inspection tab) do not raise `gen` and are not written.
+- **Kept once changed.** A baba counts as changed when its `gen` is above 0 or it has a name. Any other baba leaves no folder when it is closed or left. What a crashed host left of one is cleared at the next start.
+- **A name** is given by a person or an agent and wins over the title its program shows. An empty name returns to the title. Renaming does not raise `gen`.
+- **A reset** writes a clean state (`state: null`) at the next `gen`, and keeps the name. The undo brings the state and its last change back.
+- **A state that cannot be read is an error,** never an empty baba, and the daemon leaves it as it is.
+
+### Older Saves
+
+Older versions kept every state in `~/.babavoss/state/{babas,tasks}/saves/`. At start, the daemon writes each one into its home, reads it back, and then moves the old file to `state/migrated/`. It deletes nothing. A save in which nothing changed goes there without becoming a baba. A save whose home no longer exists stays where it is, and the log says so. Records with `taskId`, `pageId`, or `projectDir` still read.
 
 ---
 
@@ -362,14 +378,14 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 
 ### Pull-Based Per-Route Net Diffs
 
-- The Host Daemon maintains a per-agent cursor keyed by `(taskId, route)`: `{ lastGen, lastView }`.
-- **First read of a route** (or with `--full`): returns the full `ViewSnapshot` (`gen`, `route`, `facts`, `handles`, `links`).
-- **Subsequent reads of the same route**: returns a compact **net diff** against `lastView` (changed/added/removed `facts`, changed `handles`, current `gen`). If nothing changed, returns `unchanged (gen N)`.
+- The Host Daemon maintains a per-agent cursor keyed by `(babaId, route)`: `{ lastGen, lastView }`.
+- **First read of a route** (or with `--full`): returns the full `ViewSnapshot` (`gen`, `route`, `facts`, `actions`, `links`).
+- **Subsequent reads of the same route**: returns a compact **net diff** against `lastView` (changed/added/removed `facts`, changed `actions`, current `gen`). If nothing changed, returns `unchanged (gen N)`.
 - This keeps agent context windows lean without relying on brittle push streams.
 
 ### `--gen N` Optimistic Concurrency
 
-- Every mutating command carries `--gen N` — the generation the agent last observed.
+- Every command that changes a baba carries `--gen N` — the generation the agent last observed.
 - Before dispatching `act` to the leader, the daemon checks `currentGen === N`.
 - If `currentGen !== N` (for instance, the person edited the state in their browser tab), the daemon does **not** execute the action. It returns **`409 Conflict`** along with the current `gen` and the net diff since `N`.
 - The agent reads what the human did and decides whether to re-apply, adapt, or defer.
@@ -382,8 +398,14 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 
 ### Human-First Notices
 
-- Any person-initiated open/close event since the agent's previous `baba` call is prepended to the next `baba` output (`notice: opened by person: <skill> (<taskId>)` / `closed by person: <skill> (<taskId>)`).
-- `baba tasks` / `baba /` lists active tasks (including human-opened ones) alongside their runtime (`browser` | `headless` | `closed`) and `gen`.
+- Any person-initiated open/close event since the agent's previous `baba` call is prepended to the next `baba` output (`notice: opened by person: <skill> (<babaId>)` / `closed by person: <skill> (<babaId>)`).
+
+### Lists, Names, and Changes
+
+- `baba list` shows the awake babas with their runtime (`browser` | `headless`) and `gen`. `--all` adds the sleeping ones (`closed`).
+- A second line says what the baba is called (its name, or else its title) and its last change: action, who, how long ago, and the program's own summary. More lines follow only when the baba runs in another host or refused new code.
+- `baba rename <babaId> "<name>"` names a baba. `""` returns it to its title.
+- `baba reload <babaId>` starts a baba again on its blueprint's newest code, also on code it refused before, and prints why if it refuses it again.
 
 ---
 
@@ -447,28 +469,26 @@ A time window (all, 24 hours, 1 hour) applies to host calls, the journal, and ev
 
 ---
 
-## 9. Runtime State Layout (`~/.babavoss/`)
+## 9. The Data Folder (`~/.babavoss/`)
 
-**Stopping the OS service stops only the daemon** (`KillMode=process`, `AbandonProcessGroup`): a process a task launched in the background, like a dev server, outlives a restart or an update of Studio.
+**Stopping the OS service stops only the daemon** (`KillMode=process`, `AbandonProcessGroup`): a process a baba launched in the background, like a dev server, outlives a restart or an update of Studio.
 
-All runtime state lives outside project repositories so git working trees stay clean. The root path defaults to `~/.babavoss` and is overridable via `BABAVOSS_HOME`, or the older `SURFACE_HOME` (mandatory in tests: `BABAVOSS_HOME=$(mktemp -d) SURFACE_PORT=0`).
+Babas live in their homes (§5). The data folder keeps what belongs to no home. It defaults to `~/.babavoss`, and `BABAVOSS_DATA` moves it, or the older `BABAVOSS_HOME` and `SURFACE_HOME`. Tests must set it, with a free port: `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.
 
 ```text
 ~/.babavoss/
 ├── config/
-│   ├── settings.json                        # User-level studio appearance & preferences
-│   ├── audit.json                           # User-level audit settings
-│   └── projects.json                        # Registered workspace projects
+│   ├── settings.json                        # The person's appearance and preferences
+│   ├── audit.json                           # The person's audit settings
+│   └── homes.json                           # Registered homes (read from projects.json until first written)
 ├── state/
-│   ├── tasks/
-│   │   ├── open.json                        # Open tasks per workspace (persisted across daemon restarts)
-│   │   ├── saves/<taskId>.save.json         # Atomic write-through checkpoints
-│   │   └── resets/<taskId>.save.json        # What the last reset of a task cleared, for one undo
-│   ├── audit/<taskId>.jsonl                 # Append-only audit & telemetry ledger
-│   ├── journals/<repo>-<hash>.json          # Agent journal per project, shared by its worktrees
-│   └── journal.json                         # Agent journal for work outside a project
+│   ├── open.json                            # Open babas of every home, kept across daemon restarts
+│   ├── audit/<babaId>.jsonl                 # Append-only audit log
+│   ├── journals/<repo>-<hash>.json          # Agent journal per repository, shared by its worktrees
+│   ├── journal.json                         # Agent journal for work outside a repository
+│   └── migrated/                            # Old saves that were moved into their homes (§5)
 └── runtime/
-    ├── daemon.json                          # Active daemon pid, port, version, local auth token
+    ├── daemon.json                          # The running daemon's pid, port, version, and local auth token
     └── logs/daemon.log
 ```
 

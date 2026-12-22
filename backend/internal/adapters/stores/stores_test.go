@@ -1,4 +1,4 @@
-// Unit tests for FileSaveStore, FileSettingsStore, FileAuditSettingsStore, FileHomeStore, FileAuditLog, and DaemonInfo.
+// Unit tests for FileSettingsStore, FileAuditSettingsStore, FileHomeStore, FileAuditLog, and DaemonInfo.
 package stores
 
 import (
@@ -17,82 +17,10 @@ import (
 func f64Ptr(v float64) *float64 { return &v }
 func boolPtr(v bool) *bool      { return &v }
 
-func TestSaveAndAuditStores(t *testing.T) {
+func TestAuditStore(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveDataDir(t.TempDir())
-	saves := NewFileSaveStore(paths)
 	audit := NewFileAuditLog(paths)
-
-	// Missing save returns nil without error
-	missing, err := saves.Load(ctx, "does-not-exist")
-	if err != nil || missing != nil {
-		t.Fatalf("Load missing = (%v, %v), want (nil, nil)", missing, err)
-	}
-
-	// Save & Load checkpoint
-	err = saves.Save(ctx, contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		BabaID:        "p-alpha",
-		Skill:         "notes",
-		HomeDir:       "/work",
-		Gen:           3,
-		SavedAt:       "2026-12-17T20:00:00Z",
-		State:         map[string]any{"items": []any{"one"}},
-	})
-	if err != nil {
-		t.Fatalf("saves.Save failed: %v", err)
-	}
-
-	loaded, err := saves.Load(ctx, "p-alpha")
-	if err != nil || loaded == nil {
-		t.Fatalf("saves.Load failed: (%v, %v)", loaded, err)
-	}
-	if loaded.Gen != 3 || loaded.BabaID != "p-alpha" || loaded.Skill != "notes" {
-		t.Fatalf("unexpected loaded save: %+v", loaded)
-	}
-	if !reflect.DeepEqual(loaded.State, map[string]any{"items": []any{"one"}}) {
-		t.Fatalf("unexpected state: %#v", loaded.State)
-	}
-
-	// Gen=0 checkpoint is valid and listed in descending savedAt order
-	if err := saves.Save(ctx, contracts.SaveEnvelope{
-		SchemaVersion: 1,
-		BabaID:        "p-beta",
-		Skill:         "notes",
-		HomeDir:       "/work",
-		Gen:           0,
-		SavedAt:       "2026-12-17T21:00:00Z",
-		State:         map[string]any{},
-	}); err != nil {
-		t.Fatalf("saves.Save p-beta failed: %v", err)
-	}
-
-	// Write a corrupt file and wrong-schema file; List should ignore them gracefully
-	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-bad.save.json"), []byte("{not-json"), 0o600); err != nil {
-		t.Fatalf("write corrupt save failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(paths.SavesDir, "p-v2.save.json"), []byte(`{"schemaVersion":2,"babaId":"p-v2","gen":1}`), 0o600); err != nil {
-		t.Fatalf("write v2 save failed: %v", err)
-	}
-
-	listed, err := saves.List(ctx)
-	if err != nil {
-		t.Fatalf("saves.List failed: %v", err)
-	}
-	if len(listed) != 2 || listed[0].BabaID != "p-beta" || listed[1].BabaID != "p-alpha" {
-		t.Fatalf("unexpected saves.List order: %+v", listed)
-	}
-
-	if err := saves.Remove(ctx, "p-beta"); err != nil {
-		t.Fatalf("saves.Remove failed: %v", err)
-	}
-	if err := saves.Remove(ctx, "p-nonexistent"); err != nil {
-		t.Fatalf("saves.Remove nonexistent should not error: %v", err)
-	}
-	listedAfter, err := saves.List(ctx)
-	if err != nil || len(listedAfter) != 1 || listedAfter[0].BabaID != "p-alpha" {
-		t.Fatalf("unexpected saves.List after remove: (%+v, %v)", listedAfter, err)
-	}
 
 	// AuditLog append & read (single baba + all babas + crash-tolerant partial line)
 	if err := audit.Append(ctx, contracts.AuditEvent{
@@ -498,7 +426,8 @@ func TestDaemonInfoLifecycle(t *testing.T) {
 func TestConcurrentStoreAccess(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveDataDir(t.TempDir())
-	saves := NewFileSaveStore(paths)
+	home := t.TempDir()
+	saves := NewFileBabaStore(func() []string { return []string{home} })
 	audit := NewFileAuditLog(paths)
 	homes := NewFileHomeStore(paths)
 
@@ -512,7 +441,7 @@ func TestConcurrentStoreAccess(t *testing.T) {
 				SchemaVersion: 1,
 				BabaID:        babaID,
 				Skill:         "demo",
-				HomeDir:       "/work",
+				HomeDir:       home,
 				Gen:           n,
 				SavedAt:       "2026-12-17T20:00:00Z",
 				State:         map[string]any{"n": n},
@@ -548,30 +477,6 @@ func TestConcurrentStoreAccess(t *testing.T) {
 	projList, err := homes.List(ctx)
 	if err != nil || len(projList) != 10 {
 		t.Fatalf("expected 10 homes, got (%d, %v)", len(projList), err)
-	}
-}
-
-func TestFileSaveStoreReadsCheckpointWrittenAsPage(t *testing.T) {
-	paths := ResolveDataDir(t.TempDir())
-	if err := os.MkdirAll(paths.SavesDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	legacy := `{"schemaVersion":1,"pageId":"review-1","skill":"review","homeDir":"/p","gen":4,"savedAt":"2026-01-01T00:00:00Z","state":{"n":1}}`
-	if err := os.WriteFile(filepath.Join(paths.SavesDir, "review-1.save.json"), []byte(legacy), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	store := NewFileSaveStore(paths)
-	got, err := store.Load(context.Background(), "review-1")
-	if err != nil || got == nil {
-		t.Fatalf("legacy checkpoint did not load: %v %v", got, err)
-	}
-	if got.BabaID != "review-1" || got.Gen != 4 {
-		t.Fatalf("legacy checkpoint read as %+v", got)
-	}
-	listed, err := store.List(context.Background())
-	if err != nil || len(listed) != 1 || listed[0].BabaID != "review-1" {
-		t.Fatalf("legacy checkpoint not listed: %+v %v", listed, err)
 	}
 }
 

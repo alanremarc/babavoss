@@ -76,9 +76,7 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 		fromExplicit.SettingsFile != filepath.Join(explicitRoot, "config", "settings.json") ||
 		fromExplicit.HomesFile != filepath.Join(explicitRoot, "config", "homes.json") ||
 		fromExplicit.AuditSettingsFile != filepath.Join(explicitRoot, "config", "audit.json") ||
-		fromExplicit.OpenBabasFile != filepath.Join(explicitRoot, "state", "babas", "open.json") ||
-		fromExplicit.SavesDir != filepath.Join(explicitRoot, "state", "babas", "saves") ||
-		fromExplicit.ResetsDir != filepath.Join(explicitRoot, "state", "babas", "resets") ||
+		fromExplicit.OpenBabasFile != filepath.Join(explicitRoot, "state", "open.json") ||
 		fromExplicit.AuditDir != filepath.Join(explicitRoot, "state", "audit") ||
 		fromExplicit.JournalFile != filepath.Join(explicitRoot, "state", "journal.json") ||
 		fromExplicit.LiveCacheDir != filepath.Join(explicitRoot, "cache", "live") ||

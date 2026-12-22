@@ -297,6 +297,7 @@ Usage:
   baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
   baba skills                                        List discovered skills
   baba list [--all]                                  List awake babas (add --all for sleeping ones)
+  baba rename <babaId> "<name>"                      Name a baba ("" goes back to its title)
   baba close <babaId>                                Checkpoint and close a tab
   baba reload <babaId>                               Checkpoint and live-reload a tab
   baba reset <babaId>                                Reset a baba to a clean state
@@ -596,6 +597,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return runUndoCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandReset:
 		return runResetCommand(ctx, cmd, info, homeDir, client, deps)
+	case CommandRename:
+		return runRenameCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandDiagnose:
 		return runDiagnoseCommand(ctx, cmd, info, client, deps)
 	case CommandJournal:
@@ -982,8 +985,57 @@ func runBabasCommand(
 			p.Route,
 			p.StudioURL,
 		)
+		for _, line := range describeBaba(p, time.Now()) {
+			fmt.Fprintf(deps.Stdout, "      %s\n", line)
+		}
 	}
 	return 0, nil
+}
+
+// describeBaba says what a list row cannot: what the baba is called, who changed it last, and what keeps it from running or updating.
+func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
+	name := p.Name
+	if name == "" {
+		name = p.Title
+	}
+	parts := make([]string, 0, 2)
+	if name != "" {
+		parts = append(parts, strconv.Quote(name))
+	}
+	if c := p.Change; c != nil {
+		change := fmt.Sprintf("last change: %s by %s", c.Action, c.By)
+		if at, err := time.Parse(time.RFC3339, c.At); err == nil {
+			change += ", " + formatAge(now.Sub(at))
+		}
+		if summary := strings.Join(strings.Fields(c.Summary), " "); summary != "" {
+			change += " (" + summary + ")"
+		}
+		parts = append(parts, change)
+	}
+	lines := make([]string, 0, 3)
+	if len(parts) > 0 {
+		lines = append(lines, strings.Join(parts, "  "))
+	}
+	if p.RunsElsewhere {
+		lines = append(lines, "runs in another babavoss on this computer")
+	}
+	if p.UpdateFailed != "" {
+		lines = append(lines, p.UpdateFailed)
+	}
+	return lines
+}
+
+func formatAge(age time.Duration) string {
+	switch {
+	case age < time.Minute:
+		return "just now"
+	case age < time.Hour:
+		return fmt.Sprintf("%dm ago", int(age.Minutes()))
+	case age < 48*time.Hour:
+		return fmt.Sprintf("%dh ago", int(age.Hours()))
+	default:
+		return fmt.Sprintf("%dd ago", int(age.Hours()/24))
+	}
 }
 
 func runOpenStudioCommand(
@@ -1197,6 +1249,44 @@ func runReloadCommand(
 	}
 
 	fmt.Fprintf(deps.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.BabaID, data.Skill, data.Gen, data.BundleSha256)
+	if data.UpdateFailed != "" {
+		fmt.Fprintln(deps.Stdout, data.UpdateFailed)
+	}
+	return 0, nil
+}
+
+func runRenameCommand(
+	ctx context.Context,
+	cmd ParsedCliCommand,
+	info *contracts.DaemonInfo,
+	homeDir string,
+	client *http.Client,
+	deps Deps,
+) (int, error) {
+	path := fmt.Sprintf("/__api/babas/%s/rename", url.PathEscape(cmd.BabaID))
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, path, contracts.ApiRenameBabaRequest{Name: cmd.Text, HomeDir: homeDir})
+	if err != nil {
+		return 1, err
+	}
+	if status != http.StatusOK {
+		fmt.Fprintln(deps.Stderr, extractAPIError(raw, fmt.Sprintf("Failed to rename %s", cmd.BabaID)))
+		return 1, nil
+	}
+
+	var data contracts.ApiRenameBabaResponse
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return 1, err
+	}
+
+	if cmd.Flags.JSON {
+		return 0, writeIndentedRawJSON(deps.Stdout, raw)
+	}
+
+	if data.Name == "" {
+		fmt.Fprintf(deps.Stdout, "%s goes by its title again\n", data.BabaID)
+	} else {
+		fmt.Fprintf(deps.Stdout, "renamed %s to %q\n", data.BabaID, data.Name)
+	}
 	return 0, nil
 }
 

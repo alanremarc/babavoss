@@ -1,4 +1,4 @@
-// Per-baba auto-checkpoint save envelope and daemon runtime metadata contracts.
+// What a baba's folder and the data folder hold: its state, code, claim, and the running daemon's own record.
 package contracts
 
 // SaveEnvelope is a baba's state.json: what it remembers, and what the host knows about it.
@@ -7,14 +7,21 @@ type SaveEnvelope struct {
 	BabaID        string `json:"babaId"`
 	Skill         string `json:"skill"`
 	// Name is given by a person or an agent and wins over Title, which the program's view gives.
-	Name    string `json:"name,omitempty"`
-	Title   string `json:"title,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Title string `json:"title,omitempty"`
+	// HomeDir is where the folder lies when it is read. The written path is a note only: a home can move.
 	HomeDir string `json:"homeDir"`
 	Gen     int    `json:"gen"`
 	SavedAt string `json:"savedAt"`
 	// Change is the last accepted action that altered the state.
 	Change *BabaChange `json:"change,omitempty"`
-	State  any         `json:"state"`
+	// State is what the program dumped, or nil for a baba that starts clean.
+	State any `json:"state"`
+}
+
+// Changed says whether anything happened in this baba. One that was only opened is not kept.
+func (e *SaveEnvelope) Changed() bool {
+	return e != nil && (e.Gen > 0 || e.Name != "")
 }
 
 // BabaChange says who changed a baba last, how, and when.
@@ -24,6 +31,35 @@ type BabaChange struct {
 	// Summary is the program's own sentence about the change, when it gave one.
 	Summary string `json:"summary,omitempty"`
 	At      string `json:"at"`
+}
+
+// RuntimeClaim is a baba's runtime.json: the host that runs it now. A claim whose host is gone is free to take.
+type RuntimeClaim struct {
+	PID       int    `json:"pid"`
+	StartedAt string `json:"startedAt"`
+	Port      int    `json:"port"`
+}
+
+// BabaCode names the program in a baba's code folder.
+type BabaCode struct {
+	BundleSha256 string            `json:"bundleSha256"`
+	Manifest     BlueprintManifest `json:"manifest"`
+}
+
+// FailedUpdate names blueprint code a baba could not take, so that only different code is tried again.
+type FailedUpdate struct {
+	BundleSha256 string `json:"bundleSha256"`
+	Reason       string `json:"reason"`
+}
+
+// StoredBaba is one baba folder, as a list needs it. Save is nil for a baba that never saved.
+type StoredBaba struct {
+	BabaID       string
+	HomeDir      string
+	Save         *SaveEnvelope
+	CanUndo      bool
+	UpdateFailed string
+	Claim        *RuntimeClaim
 }
 
 // BlueprintState is the state a blueprint shares between its babas in one home. Version changes with the content, so a

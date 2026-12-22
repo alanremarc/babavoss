@@ -26,8 +26,6 @@ type DataPaths struct {
 	SettingsFile      string
 	HomesFile         string
 	OpenBabasFile     string
-	SavesDir          string
-	ResetsDir         string
 	AuditDir          string
 	AuditSettingsFile string
 	JournalFile       string
@@ -67,7 +65,6 @@ func ResolveDataDir(override string) DataPaths {
 	isDefault := root == defaultRoot
 	configDir := filepath.Join(root, "config")
 	stateDir := filepath.Join(root, "state")
-	babasDir := filepath.Join(stateDir, "babas")
 	runtimeDir := filepath.Join(root, "runtime")
 	logsDir := filepath.Join(runtimeDir, "logs")
 	cacheDir := filepath.Join(root, "cache")
@@ -95,9 +92,7 @@ func ResolveDataDir(override string) DataPaths {
 		DaemonLogFile:     filepath.Join(logsDir, "daemon.log"),
 		SettingsFile:      filepath.Join(configDir, "settings.json"),
 		HomesFile:         filepath.Join(configDir, "homes.json"),
-		OpenBabasFile:     filepath.Join(babasDir, "open.json"),
-		SavesDir:          filepath.Join(babasDir, "saves"),
-		ResetsDir:         filepath.Join(babasDir, "resets"),
+		OpenBabasFile:     filepath.Join(stateDir, "open.json"),
 		AuditDir:          filepath.Join(stateDir, "audit"),
 		AuditSettingsFile: filepath.Join(configDir, "audit.json"),
 		JournalFile:       filepath.Join(stateDir, "journal.json"),

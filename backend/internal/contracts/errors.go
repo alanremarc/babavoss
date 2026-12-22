@@ -1,6 +1,11 @@
 // Package contracts defines Layer 0 pure Go protocol types, error codes, and port interfaces.
 package contracts
 
+import "errors"
+
+// ErrHomeGone says the folder a baba should be written to no longer exists, so nothing was written.
+var ErrHomeGone = errors.New("the home folder no longer exists")
+
 // ErrorCode is a canonical Baba Studio protocol error code.
 type ErrorCode string
 

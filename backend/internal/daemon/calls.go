@@ -222,7 +222,7 @@ func (op *babaOp) settle() {
 	op.slotFree = false
 	op.mu.Unlock()
 	if retake {
-		_ = op.slot.acquire(context.Background())
+		op.slot.opSem <- struct{}{} // also when the baba was closed meanwhile, because end releases it
 	}
 }
 

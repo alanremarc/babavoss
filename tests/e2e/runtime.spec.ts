@@ -54,7 +54,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const { info } = daemon
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Open headless imagine baba -> gets concrete babaId -> act -> auto-checkpoint saves/<babaId>.save.json
+    // 1. Open headless imagine baba -> gets concrete babaId -> act -> its state.json in the home
     const openImagine = await runGoBaba(["open", "imagine", "--headless", "--json", "--home", home], {
       dataDir,
       cwd: home,
@@ -77,7 +77,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(act1.exitCode).toBe(0)
     expect(act1.stdout).toContain(`200 OK imagine (${imagineBabaId}) (gen 1)`)
 
-    const savePath = join(dataDir, "state", "babas", "saves", `${imagineBabaId}.save.json`)
+    const savePath = join(home, ".baba", "babas", imagineBabaId, "state.json")
     const saved1 = JSON.parse(await readFile(savePath, "utf8")) as SaveEnvelope
     expect(saved1.schemaVersion).toBe(1)
     expect(saved1.babaId).toBe(imagineBabaId)
@@ -215,7 +215,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     })
     expect(await readSavedGen()).toBe(5)
 
-    // 5. Close browser tab -> auto-checkpoint stays in saves/<babaId>.save.json -> visible in `baba list --all` and resumable!
+    // 5. Close browser tab -> its state stays in the home -> visible in `baba list --all` and resumable!
     browserTab.close?.()
     await pollUntil(async () => {
       const { data } = await daemon.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")
@@ -229,7 +229,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(allBabas.stdout).toContain(`notice: closed by person: imagine (${imagineBabaId})`)
     expect(allBabas.stdout).toContain(`${imagineBabaId}  imagine  [closed]  gen=5`)
 
-    // Reopen/read closed babaId -> automatically restores checkpoint from saves/<babaId>.save.json
+    // Reopen/read closed babaId -> it goes on from its saved state
     const resumedView = await runGoBaba([imagineBabaId, "/", "--full"], { dataDir, cwd: home })
     expect(resumedView.exitCode).toBe(0)
     expect(resumedView.stdout).toContain(`imagine (${imagineBabaId}) /boards/local/arch (gen 5)`)
