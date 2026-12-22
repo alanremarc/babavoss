@@ -1,8 +1,8 @@
-// 5-level Salience GFM Skill Microscope orchestrator with Header.Crumb, scrubbable Ladder, keyboard zoom, and Baba launcher
+// 5-level Salience GFM Skill Microscope orchestrator with breadcrumbs, scrubbable Ladder, keyboard zoom, and Baba launcher
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { PlayIcon, RefreshCwIcon } from "lucide-react"
-import { Button, cn, Content, Header, usePref } from "babavoss/ui"
+import { Button, cn, Content, usePref } from "babavoss/ui"
 import {
   docOf,
   framingKey,
@@ -21,7 +21,7 @@ import {
   type Zoom,
 } from "./salience/index.ts"
 import { useStudio } from "../context.tsx"
-import { PageBar } from "../studio-page.tsx"
+import { Crumb, PageBar } from "../studio-page.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Run } from "./parts.tsx"
@@ -244,23 +244,20 @@ export function SkillsMicroscope() {
 
   const entry = skillEntries.find((e) => e.skill === slug)
 
-  // Zoom crumbs below the skill; the page bar already names the skill and its view.
+  // Zoom crumbs below the skill; the page bar already names the workspace and the skill.
   const subSteps = steps.slice(2)
   const headerNav: ReactNode = subSteps.length > 0 && (
     <>
-      <Header.Crumb label="Overview" onClick={() => navigate(steps[1]?.route ?? "/")} />
       {subSteps.slice(0, -1).map((step) => (
-        <Header.Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
+        <Crumb key={step.route} label={step.label} onClick={() => navigate(step.route)} />
       ))}
-      <Header.Title>
-        <Run text={subSteps[subSteps.length - 1]!.label} />
-      </Header.Title>
+      <Crumb label={<Run text={subSteps[subSteps.length - 1]!.label} />} />
     </>
   )
 
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 
-  const headerTools: ReactNode = (
+  const headerTools: ReactNode = zoom.level > 1 && (
     <div className="flex items-center gap-1.5">
       {zoom.kind === "source" && skill && skill.files.length > 1 && (
         <div className="hidden items-center gap-1 md:flex">
@@ -291,11 +288,9 @@ export function SkillsMicroscope() {
           <span className="max-sm:sr-only">Open task</span>
         </Button>
       )}
-      {zoom.level > 1 && (
-        <span className="flex max-sm:hidden">
-          <Ladder targets={targets} level={zoom.level as Level} />
-        </span>
-      )}
+      <span className="flex max-sm:hidden">
+        <Ladder targets={targets} level={zoom.level as Level} />
+      </span>
       <Button
         size="icon-xs"
         variant="ghost"

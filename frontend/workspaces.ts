@@ -19,13 +19,20 @@ function lastSegment(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path
 }
 
-/** Names a workspace on its own, without the surrounding list a worktree would need to make sense. */
-export function placeLabel(project: ApiProjectSummary): string {
+/** The two parts of a workspace's name: what it is a copy of, and for a git worktree the branch it is on. */
+export function placeParts(project: ApiProjectSummary): { readonly name: string; readonly branch?: string } {
   if (project.isWorktree && project.repoRoot) {
-    return `${lastSegment(project.repoRoot)} / ${project.branch || project.name}`
+    return { name: lastSegment(project.repoRoot), branch: project.branch || project.name }
   }
 
-  return project.displayPath === "~" ? "home" : project.name
+  return { name: project.displayPath === "~" ? "home" : project.name }
+}
+
+/** Names a workspace in plain text, on its own, without the surrounding list a worktree would need to make sense. */
+export function placeLabel(project: ApiProjectSummary): string {
+  const { name, branch } = placeParts(project)
+
+  return branch ? `${name} / ${branch}` : name
 }
 
 export interface WorkspaceRow {

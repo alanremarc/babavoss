@@ -1,7 +1,7 @@
 // The page at "/": pick the workspace this browser tab will host, or add one
 
 import { useState } from "react"
-import { CopyIcon, CornerDownRightIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import {
   Alert,
   AlertTitle,
@@ -20,7 +20,7 @@ import {
 import { useAppearance } from "./appearance.ts"
 import type { StudioBootstrap } from "./context.tsx"
 import { useHostConnection } from "./host-connection.ts"
-import { WorkspaceAvatar } from "./icons.tsx"
+import { BranchName, WorkspaceAvatar } from "./icons.tsx"
 import { ProjectPicker } from "./project-picker.tsx"
 import { plural, RING } from "./skills/parts.tsx"
 import { workspacePath, type WorkspaceRow, workspaceRows } from "./workspaces.ts"
@@ -57,18 +57,14 @@ function Row({
           onPointerMove={onHighlight}
           className={cn(
             "flex h-11 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body text-foreground",
-            nested && "h-9 pl-5",
+            nested && "h-8 pl-11",
             highlighted && "bg-foreground/[0.07]",
             RING,
           )}
         >
-          {nested ? (
-            <CornerDownRightIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          ) : (
-            <WorkspaceAvatar name={label} className="size-6 rounded-[5px] text-[10px]" />
-          )}
+          {!nested && <WorkspaceAvatar name={label} className="size-6 rounded-[5px] text-[10px]" />}
           <span className={cn("shrink-0 truncate max-sm:max-w-40", nested ? "max-w-72" : "max-w-56 font-medium", !project.exists && "line-through")}>
-            {label}
+            {nested ? <BranchName branch={label} className="text-foreground/80" /> : label}
           </span>
           <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">
             {project.exists ? project.displayPath ?? project.path : "folder is missing"}

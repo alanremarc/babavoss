@@ -37,10 +37,9 @@ import {
   DEFAULT_THRESHOLDS,
   filterEventsByWindow,
   isBadEvent,
-  type AuditVerdict,
   type AuditWindowKind,
 } from "./audit-analytics.ts"
-import { AuditPulse, IdlePulse, SEVERITY_FILL } from "./audit-pulse.tsx"
+import { AuditPulse, IdlePulse, SEVERITY_FILL, VERDICT } from "./audit-pulse.tsx"
 import { useStudio } from "./context.tsx"
 import { HostCallsTable } from "./host-calls-table.tsx"
 
@@ -48,13 +47,6 @@ type AuditConfigPatch = {
   readonly enabled?: boolean
   readonly thresholds?: Partial<DiagnosticThresholds>
   readonly reset?: boolean
-}
-
-const VERDICT: Readonly<Record<Exclude<AuditVerdict, "idle">, { readonly label: string; readonly dot: string }>> = {
-  smooth: { label: "Running smoothly", dot: "bg-success" },
-  improving: { label: "Getting smoother", dot: "bg-success" },
-  rough: { label: "A few rough spots", dot: "bg-warning" },
-  attention: { label: "Needs attention", dot: "bg-destructive" },
 }
 
 const FINDING_LABEL: Readonly<Record<DiagnosticKind, string>> = {

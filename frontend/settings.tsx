@@ -1105,7 +1105,7 @@ export function SettingsPage() {
                   {visible(states.side) && (
                     <SettingRow
                       label="Side"
-                      note="Where the workspace list docks"
+                      note="Where a task's sidebar stands"
                       state={states.side}
                       {...rowProps}
                     >

@@ -1,5 +1,6 @@
-// Workspace monogram and its avatar
+// Workspace monogram, its avatar, and the quiet look of a git worktree's branch
 
+import { GitBranchIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
 
 export function projectMonogram(name: string): string {
@@ -37,6 +38,19 @@ export function WorkspaceAvatar({ name, className }: { readonly name: string; re
       )}
     >
       {projectMonogram(name)}
+    </span>
+  )
+}
+
+/** A git worktree's branch, set apart from names: small and quiet, with the prefix before the last `/` quieter still. */
+export function BranchName({ branch, className }: { readonly branch: string; readonly className?: string }) {
+  const cut = branch.lastIndexOf("/") + 1
+
+  return (
+    <span data-slot="branch-name" className={cn("text-meta font-normal text-muted-foreground", className)}>
+      <GitBranchIcon aria-hidden className="mr-1 inline size-3 align-[-0.25em] opacity-70" />
+      {cut > 0 && <span className="opacity-60">{branch.slice(0, cut)}</span>}
+      {branch.slice(cut)}
     </span>
   )
 }

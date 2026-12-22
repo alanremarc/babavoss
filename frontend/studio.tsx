@@ -47,7 +47,7 @@ import { SettingsPage } from "./settings.tsx"
 import type { SkillEntry } from "./skill-entry.ts"
 import { SkillsMicroscope } from "./skills/microscope.tsx"
 import type { SkillsView, SkillSummary } from "./skills/salience/index.ts"
-import { StudioHeader, type StripTab } from "./studio-header.tsx"
+import { TaskBar, type StripTab } from "./task-bar.tsx"
 import { StudioPage, type PageScope } from "./studio-page.tsx"
 import { placeLabel, placeOf, workspacePath } from "./workspaces.ts"
 
@@ -76,10 +76,9 @@ function loadLastTaskId(slug: string): string | null {
 /** Every place below is written without the workspace segment: the shell adds and removes it at the address bar. */
 type ParsedStudioRoute =
   | { readonly kind: "home" }
-  | { readonly kind: "root"; readonly place: "audit" | "settings" }
+  | { readonly kind: "audit" }
   | { readonly kind: "skills"; readonly skillSlug: string }
   | { readonly kind: "skill-audit"; readonly skillSlug: string }
-  | { readonly kind: "skill-settings"; readonly skillSlug: string }
   | { readonly kind: "task"; readonly taskId: string }
 
 function settingsHostIdFor(projectSlug?: string): string {
@@ -219,6 +218,16 @@ function SkillSettingsPanel({
   )
 }
 
+/** Whose settings an address asks for: the workspace's (`null` skill), one skill's, or none. */
+function settingsScopeOf(address: string): { readonly skill: string | null } | null {
+  const parts = address.split("?")[0]!.split("/").filter(Boolean)
+  if (parts.length === 1 && parts[0] === "settings") {
+    return { skill: null }
+  }
+
+  return parts.length === 3 && parts[0] === "skills" && parts[2] === "settings" ? { skill: decodeURIComponent(parts[1]!) } : null
+}
+
 function routeKind(rawUrl: string): ParsedStudioRoute {
   const [pathname = "/"] = rawUrl.split("?")
   const parts = pathname.split("/").filter(Boolean)
@@ -231,17 +240,11 @@ function routeKind(rawUrl: string): ParsedStudioRoute {
     if (skillSlug && parts[2] === "audit" && parts.length === 3) {
       return { kind: "skill-audit", skillSlug }
     }
-    if (skillSlug && parts[2] === "settings" && parts.length === 3) {
-      return { kind: "skill-settings", skillSlug }
-    }
 
     return skillSlug ? { kind: "skills", skillSlug } : { kind: "home" }
   }
   if (pathname === "/audit") {
-    return { kind: "root", place: "audit" }
-  }
-  if (pathname === "/settings") {
-    return { kind: "root", place: "settings" }
+    return { kind: "audit" }
   }
 
   return { kind: "home" }
@@ -257,7 +260,14 @@ export function Studio({
   // One browser tab hosts one workspace. Moving to another one loads a new document, so the slug never changes here.
   const slug = initialWorkspace.slug
   const [workspace, setWorkspace] = useState(initialWorkspace)
-  const [route, setRoute] = useState<string>(() => placeOf(slug, location.pathname))
+  const [address, setAddress] = useState<string>(() => placeOf(slug, location.pathname))
+  const settingsScope = settingsScopeOf(address)
+  const settingsOpen = settingsScope !== null
+  // Settings open over the page they were asked from, which stays as it was. On a fresh load that page is home.
+  const [route, setRoute] = useState<string>(() => (settingsScope ? "/" : address))
+  if (!settingsScope && route !== address) {
+    setRoute(address)
+  }
   const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
   const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial?.promptware ?? null)
   const [tasks, setTasks] = useState<readonly ApiTaskSummary[]>(() => bootstrap.initial?.tasks ?? [])
@@ -348,14 +358,14 @@ export function Studio({
   )
 
   /** `rawTo` is a place inside this workspace, such as "/skills/review". */
-  const navigate = useCallback((rawTo: string) => {
+  const navigate = useCallback((rawTo: string, { replace = false }: { readonly replace?: boolean } = {}) => {
     const to = rawTo || "/"
     const url = workspacePath(slug, to)
 
     if (location.pathname !== url) {
-      history.pushState(null, "", url)
+      history[replace ? "replaceState" : "pushState"](null, "", url)
     }
-    setRoute(to)
+    setAddress(to)
     const parsed = routeKind(to)
     if (parsed.kind === "task") {
       setUnreadTasks((cur) => {
@@ -374,7 +384,7 @@ export function Studio({
   useEffect(() => {
     const onPop = () => {
       const next = placeOf(slug, location.pathname)
-      setRoute(next)
+      setAddress(next)
       const parsed = routeKind(next)
       if (parsed.kind === "task") {
         setWarmTaskIds((cur) => (cur.includes(parsed.taskId) ? cur : [...cur, parsed.taskId]))
@@ -1275,12 +1285,10 @@ export function Studio({
       document.title = p ? `${p.skill} · ${scopeName}` : `${parsedRoute.taskId} · ${scopeName}`
     } else if (parsedRoute.kind === "skill-audit") {
       document.title = `${parsedRoute.skillSlug} audit · ${scopeName}`
-    } else if (parsedRoute.kind === "skill-settings") {
-      document.title = `${parsedRoute.skillSlug} settings · ${scopeName}`
     } else if (parsedRoute.kind === "skills") {
       document.title = parsedRoute.skillSlug ? `${parsedRoute.skillSlug} · ${scopeName}` : `Skills · ${scopeName}`
-    } else if (parsedRoute.kind === "root") {
-      document.title = `${parsedRoute.place} · ${scopeName}`
+    } else if (parsedRoute.kind === "audit") {
+      document.title = `Audit · ${scopeName}`
     } else {
       document.title = scopeName
     }
@@ -1434,12 +1442,10 @@ export function Studio({
     switch (parsedRoute.kind) {
       case "task":
         return null
-      case "root":
-        return { kind: "workspace", view: parsedRoute.place }
+      case "audit":
+        return { kind: "workspace", view: "audit" }
       case "skill-audit":
         return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "audit" }
-      case "skill-settings":
-        return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "settings" }
       case "skills":
         return { kind: "skill", skillSlug: parsedRoute.skillSlug, view: "promptware" }
       default:
@@ -1470,7 +1476,7 @@ export function Studio({
 
   // Home and back: from home it returns to the task last in view, from anywhere else it goes home.
   const toggleHome = useCallback(() => {
-    if (routeKind(routeRef.current).kind !== "home") {
+    if (settingsOpen || routeKind(routeRef.current).kind !== "home") {
       navigate("/")
 
       return
@@ -1479,7 +1485,7 @@ export function Studio({
     if (prevId && tasks.some((t) => t.taskId === prevId && (t.runtime !== "closed" || t.open))) {
       void prewarmAndFocus(prevId)
     }
-  }, [navigate, prewarmAndFocus, tasks])
+  }, [navigate, prewarmAndFocus, settingsOpen, tasks])
 
   // Global Cmd/Ctrl+K toggles home.
   useEffect(() => {
@@ -1493,6 +1499,9 @@ export function Studio({
 
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [toggleHome])
+
+  const settingsSkill = settingsScope?.skill ? skills.find((s) => s.name === settingsScope.skill) : undefined
+  const settingsEntry = settingsScope?.skill ? skillEntries.find((e) => e.skill === settingsScope.skill) : undefined
 
   const visibleTaskId = parsedRoute.kind === "task" ? parsedRoute.taskId : null
 
@@ -1609,7 +1618,7 @@ export function Studio({
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-              {/* Skills (home), audit, settings, and one skill's views are pages of their own */}
+              {/* Skills (home), audit, and one skill's views are pages of their own; settings open over them */}
               {pageScope && (
                 <section className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background">
                   <StudioPage
@@ -1618,28 +1627,8 @@ export function Studio({
                     callsElsewhere={held.elsewhere ?? 0}
                     onExit={requestLeave}
                   >
-                    {pageScope.kind === "workspace" ? (
-                      pageScope.view === "skills" ? (
-                        <SkillsMicroscope />
-                      ) : pageScope.view === "audit" ? (
-                        <AuditPage />
-                      ) : (
-                        <SettingsPage />
-                      )
-                    ) : pageScope.view === "audit" ? (
-                      <AuditPage skill={pageScope.skillSlug} />
-                    ) : pageScope.view === "settings" ? (
-                      <SkillSettingsPanel
-                        skill={pageScope.skillSlug}
-                        entry={skillEntries.find((e) => e.skill === pageScope.skillSlug)}
-                        apiSkill={skills.find((s) => s.name === pageScope.skillSlug)}
-                        hasSettings={Boolean(
-                          skills.find((s) => s.name === pageScope.skillSlug)?.hasSettings,
-                        )}
-                        port={bootstrap.port}
-                        projectSlug={slug}
-                        resolvedDark={resolvedDark}
-                      />
+                    {pageScope.view === "audit" ? (
+                      <AuditPage key={pageScope.kind} skill={pageScope.kind === "skill" ? pageScope.skillSlug : undefined} />
                     ) : (
                       <SkillsMicroscope />
                     )}
@@ -1700,13 +1689,13 @@ export function Studio({
               })}
             </div>
 
-          <StudioHeader
-            shellActive={parsedRoute.kind === "home"}
+          <TaskBar
+            homeActive={parsedRoute.kind === "home"}
             tabs={stripTabs}
             activeTaskId={activeTask?.taskId ?? null}
             workspace={workspace}
             callsElsewhere={held.elsewhere ?? 0}
-            onSelectShell={() => navigate("/")}
+            onSelectHome={() => navigate("/")}
             onSelectTab={(taskId) => {
               if (parsedRoute.kind === "task" && parsedRoute.taskId === taskId) {
                 navigate("/")
@@ -1716,14 +1705,37 @@ export function Studio({
               void prewarmAndFocus(taskId)
             }}
             onNewTab={(skillName) => void openSkillTask(skillName)}
-            onShowInBabavoss={(skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)}
-            onClearSelection={() => {
-              if (parsedRoute.kind !== "home") {
-                navigate("/")
-              }
-            }}
+            onShowSkill={(skillName) => navigate(`/skills/${encodeURIComponent(skillName)}`)}
+            onExit={requestLeave}
           />
         </main>
+
+        {settingsScope && (
+          <Dialog open onOpenChange={(open) => !open && navigate(route, { replace: true })}>
+            <DialogContent
+              data-slot="settings-dialog"
+              aria-describedby={undefined}
+              className="flex h-[min(42rem,calc(100dvh-4rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+            >
+              <DialogHeader className="h-11 shrink-0 justify-center px-5">
+                <DialogTitle>{settingsScope.skill ? `${settingsEntry?.title ?? settingsScope.skill} settings` : "Settings"}</DialogTitle>
+              </DialogHeader>
+              {settingsScope.skill ? (
+                <SkillSettingsPanel
+                  skill={settingsScope.skill}
+                  entry={settingsEntry}
+                  apiSkill={settingsSkill}
+                  hasSettings={Boolean(settingsSkill?.hasSettings)}
+                  port={bootstrap.port}
+                  projectSlug={slug}
+                  resolvedDark={resolvedDark}
+                />
+              ) : (
+                <SettingsPage />
+              )}
+            </DialogContent>
+          </Dialog>
+        )}
 
         <Dialog open={leaving === "asking"} onOpenChange={(open) => !open && setLeaving(null)}>
           <DialogContent className="max-w-sm p-4" data-slot="leave-dialog">

@@ -9,6 +9,7 @@ import {
   type AuditAnalytics,
   type AuditCell,
   type AuditSeverity,
+  type AuditVerdict,
   type TroubleKind,
 } from "./audit-analytics.ts"
 
@@ -19,6 +20,13 @@ export const TROUBLE_LABEL: Readonly<Record<TroubleKind, string>> = {
   slow: "Slow",
   heavy: "Heavy view",
   surface: "Surface quality",
+}
+
+export const VERDICT: Readonly<Record<Exclude<AuditVerdict, "idle">, { readonly label: string; readonly dot: string }>> = {
+  smooth: { label: "Running smoothly", dot: "bg-success" },
+  improving: { label: "Getting smoother", dot: "bg-success" },
+  rough: { label: "A few rough spots", dot: "bg-warning" },
+  attention: { label: "Needs attention", dot: "bg-destructive" },
 }
 
 export const SEVERITY_FILL: Readonly<Record<AuditSeverity, string>> = {
@@ -115,7 +123,7 @@ function cellClean(cell: AuditCell): number {
   return cell.bad === 0 ? 100 : Math.min(99, Math.round(((cell.total - cell.bad) / cell.total) * 100))
 }
 
-function StripCell({ cell, active }: { readonly cell: AuditCell; readonly active: boolean }) {
+export function StripCell({ cell, active }: { readonly cell: AuditCell; readonly active: boolean }) {
   // Colour is reserved for trouble: clean activity stays neutral so the eye lands only where something went wrong.
   const fill =
     cell.total === 0

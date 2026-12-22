@@ -1,29 +1,18 @@
-// Shell page of one workspace: one top bar with breadcrumbs, the page's own tools, Skills / Audit / Settings, and Exit, then the page
+// Shell page of one workspace: a top bar with breadcrumbs, the page's own tools, Settings, and Exit, then the page
 
 import { createContext, useContext, useState, type MouseEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { ActivityIcon, BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, LogOutIcon, Settings2Icon, SlidersHorizontalIcon } from "lucide-react"
-import {
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Header,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "babavoss/ui"
+import { ActivityIcon, LogOutIcon, SettingsIcon } from "lucide-react"
+import { cn, Tooltip, TooltipContent, TooltipTrigger } from "babavoss/ui"
 import { useStudio } from "./context.tsx"
-import type { SkillEntry } from "./skill-entry.ts"
+import { BranchName } from "./icons.tsx"
 import { RING } from "./skills/parts.tsx"
-import { placeLabel } from "./workspaces.ts"
+import { parseZoom } from "./skills/salience/index.ts"
+import { placeParts } from "./workspaces.ts"
 
 export type PageScope =
-  | { readonly kind: "workspace"; readonly view: "skills" | "audit" | "settings" }
-  | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" | "settings" }
-
-const TITLES = { skills: "Skills", audit: "Audit", settings: "Settings", promptware: "Promptware" } as const
+  | { readonly kind: "workspace"; readonly view: "skills" | "audit" }
+  | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" }
 
 const PageBarContext = createContext<{ readonly nav: HTMLElement | null; readonly tools: HTMLElement | null }>({
   nav: null,
@@ -36,134 +25,86 @@ export function PageBar({ nav, tools }: { readonly nav?: ReactNode; readonly too
 
   return (
     <>
-      {nav && slots.nav
-        ? createPortal(
-            <>
-              <Sep />
-              {nav}
-            </>,
-            slots.nav,
-          )
-        : null}
+      {nav && slots.nav ? createPortal(nav, slots.nav) : null}
       {tools && slots.tools ? createPortal(tools, slots.tools) : null}
     </>
   )
 }
 
-function CrumbMenu({ slot, label, children }: { readonly slot: string; readonly label: string; readonly children: ReactNode }) {
+/** One step of the breadcrumbs. The step the page stands on has no `onClick`. */
+export function Crumb({
+  label,
+  first = false,
+  onClick,
+}: {
+  readonly label: ReactNode
+  readonly first?: boolean
+  readonly onClick?: () => void
+}) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <>
+      {!first && (
+        <span aria-hidden className={cn("shrink-0 text-meta text-subtle-foreground/50 select-none", onClick && "max-sm:hidden")}>
+          /
+        </span>
+      )}
+      {onClick ? (
         <button
           type="button"
-          data-slot={slot}
+          onClick={onClick}
           className={cn(
-            "inline-flex h-6 min-w-0 max-w-44 cursor-pointer items-center gap-1 rounded-sm px-1 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
+            "h-6 max-w-80 min-w-8 cursor-pointer truncate rounded-md px-1.5 text-body text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground max-sm:hidden",
             RING,
           )}
         >
-          <span className="truncate">{label}</span>
-          <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
+          {label}
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} className="max-h-72 min-w-44 overflow-y-auto">
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function CrumbItem({
-  icon,
-  current,
-  onSelect,
-  children,
-}: {
-  readonly icon?: ReactNode
-  readonly current: boolean
-  readonly onSelect: () => void
-  readonly children: ReactNode
-}) {
-  return (
-    <DropdownMenuItem onSelect={onSelect} className="gap-2">
-      {icon}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {current && <CheckIcon className="size-3.5 shrink-0" aria-hidden />}
-    </DropdownMenuItem>
-  )
-}
-
-const Sep = () => (
-  <span aria-hidden className="text-meta text-subtle-foreground/60 select-none">
-    /
-  </span>
-)
-
-function SkillCrumbs({ scope }: { readonly scope: Extract<PageScope, { kind: "skill" }> }) {
-  const { skillEntries, navigate } = useStudio()
-  const activeSkill = skillEntries.find((e) => e.skill === scope.skillSlug)
-  const activeBase = `/skills/${encodeURIComponent(scope.skillSlug)}`
-
-  // Another skill opens in the same view when it has one.
-  const switchSkill = (entry: SkillEntry) => {
-    const base = `/skills/${encodeURIComponent(entry.skill)}`
-    const at = {
-      promptware: entry.promptware?.at,
-      audit: entry.hasBaba ? `${base}/audit` : undefined,
-      settings: `${base}/settings`,
-    }
-    navigate(at[scope.view] ?? at.promptware ?? at.settings)
-  }
-
-  return (
-    <>
-      <span className="flex shrink-0 items-center max-sm:hidden">
-        <Header.Crumb label="Skills" onClick={() => navigate("/")} />
-      </span>
-      <CrumbMenu slot="crumb-skill" label={activeSkill?.title ?? scope.skillSlug}>
-        {skillEntries.map((entry) => (
-          <CrumbItem key={entry.skill} current={entry.skill === scope.skillSlug} onSelect={() => switchSkill(entry)}>
-            {entry.title}
-          </CrumbItem>
-        ))}
-      </CrumbMenu>
-      <Sep />
-      <CrumbMenu slot="crumb-view" label={TITLES[scope.view]}>
-        {activeSkill?.promptware && (
-          <CrumbItem
-            icon={<FileTextIcon aria-hidden />}
-            current={scope.view === "promptware"}
-            onSelect={() => navigate(activeSkill.promptware!.at)}
-          >
-            Promptware
-          </CrumbItem>
-        )}
-        {activeSkill?.hasBaba && (
-          <CrumbItem
-            icon={<ActivityIcon aria-hidden />}
-            current={scope.view === "audit"}
-            onSelect={() => navigate(`${activeBase}/audit`)}
-          >
-            Audit
-          </CrumbItem>
-        )}
-        <CrumbItem
-          icon={<Settings2Icon aria-hidden />}
-          current={scope.view === "settings"}
-          onSelect={() => navigate(`${activeBase}/settings`)}
-        >
-          Settings
-        </CrumbItem>
-      </CrumbMenu>
+      ) : (
+        <span aria-current="page" className="min-w-0 truncate px-1.5 text-body font-medium text-foreground">
+          {label}
+        </span>
+      )}
     </>
   )
 }
 
-const PLACES = [
-  { view: "skills", to: "/", icon: <BookOpenIcon aria-hidden /> },
-  { view: "audit", to: "/audit", icon: <ActivityIcon aria-hidden /> },
-  { view: "settings", to: "/settings", icon: <SlidersHorizontalIcon aria-hidden /> },
-] as const
+function IconButton({
+  label,
+  slot,
+  current = false,
+  onClick,
+  children,
+}: {
+  readonly label: string
+  readonly slot: string
+  readonly current?: boolean
+  readonly onClick: () => void
+  readonly children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          aria-current={current ? "page" : undefined}
+          data-action={slot}
+          onClick={onClick}
+          className={cn(
+            "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors [&_svg]:size-3.5",
+            current
+              ? "bg-foreground/[0.08] text-foreground"
+              : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+            RING,
+          )}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
 
 /** Leads back to the workspace picker. A modified click opens the picker in another browser tab, and this one stays. */
 function ExitButton({
@@ -225,10 +166,16 @@ export function StudioPage({
   readonly onExit: () => void
   readonly children: ReactNode
 }) {
-  const { workspace, navigate } = useStudio()
+  const { workspace, skillEntries, route, navigate } = useStudio()
   const [nav, setNav] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
-  const place = scope.kind === "workspace" ? scope.view : "skills"
+  const place = placeParts(workspace)
+  const atHome = scope.kind === "workspace" && scope.view === "skills"
+  const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined
+  const skill = skillEntries.find((e) => e.skill === skillSlug)
+  const skillBase = skillSlug ? `/skills/${encodeURIComponent(skillSlug)}` : ""
+  // Deeper levels of the Promptware add their own steps.
+  const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2
 
   return (
     <PageBarContext.Provider value={{ nav, tools }}>
@@ -236,43 +183,42 @@ export function StudioPage({
         data-slot="page-bar"
         className="flex h-bar shrink-0 items-center gap-1 border-b border-border-subtle bg-background px-2.5"
       >
-        <nav aria-label="Breadcrumbs" className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1">
-          <span className="flex min-w-0 items-center max-sm:hidden">
-            <Header.Crumb label={placeLabel(workspace)} onClick={() => navigate("/")} />
-          </span>
-          {scope.kind === "workspace" ? <Header.Title>{TITLES[scope.view]}</Header.Title> : <SkillCrumbs scope={scope} />}
-          <div ref={setNav} className="flex min-w-0 items-center gap-1 empty:hidden" />
+        <nav aria-label="Breadcrumbs" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
+          <Crumb
+            first
+            label={
+              <>
+                {place.name}
+                {place.branch && <BranchName branch={place.branch} className="ml-2" />}
+              </>
+            }
+            onClick={atHome ? undefined : () => navigate("/")}
+          />
+          {skillSlug && (
+            <Crumb label={skill?.title ?? skillSlug} onClick={atSkill ? undefined : () => navigate(skill?.promptware?.at ?? skillBase)} />
+          )}
+          {scope.view === "audit" && <Crumb label="Audit" />}
+          <div ref={setNav} className="contents" />
         </nav>
 
-        <div ref={setTools} className="peer flex shrink-0 items-center gap-1.5 empty:hidden" />
-        <span aria-hidden className="mx-1 hidden h-3.5 w-px bg-border-subtle peer-[&:not(:empty)]:block" />
-
-        <div role="group" aria-label="Workspace pages" className="flex shrink-0 items-center gap-1">
-          {PLACES.map(({ view, to, icon }) => (
-            <Tooltip key={view}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={TITLES[view]}
-                  aria-current={place === view ? "page" : undefined}
-                  data-place={view}
-                  onClick={() => navigate(to)}
-                  className={cn(
-                    "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors [&_svg]:size-3.5",
-                    place === view
-                      ? "bg-foreground/[0.08] text-foreground"
-                      : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
-                    RING,
-                  )}
-                >
-                  {icon}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{TITLES[view]}</TooltipContent>
-            </Tooltip>
-          ))}
-        </div>
-        <span aria-hidden className="mx-1 h-3.5 w-px bg-border-subtle" />
+        <div ref={setTools} className="flex shrink-0 items-center gap-1.5 empty:hidden" />
+        {skillSlug && skill?.hasBaba && (
+          <IconButton
+            label={`${skill.title} audit`}
+            slot="skill-audit"
+            current={scope.view === "audit"}
+            onClick={() => navigate(`${skillBase}/audit`)}
+          >
+            <ActivityIcon aria-hidden />
+          </IconButton>
+        )}
+        <IconButton
+          label={skillSlug ? `${skill?.title ?? skillSlug} settings` : "Settings"}
+          slot="settings"
+          onClick={() => navigate(`${skillBase}/settings`)}
+        >
+          <SettingsIcon aria-hidden />
+        </IconButton>
         <ExitButton exiting={exiting} callsElsewhere={callsElsewhere} onExit={onExit} />
       </header>
 

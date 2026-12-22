@@ -1,8 +1,9 @@
-// Level 1 · Skills, the home page of a workspace: every skill with its live or saved status, a play button, and its tasks on demand
+// Level 1 · Skills, the home page of a workspace: the audit at a glance, then every skill with its status, a play button, and its tasks on demand
 
 import { useState } from "react"
-import { ChevronRightIcon, PlayIcon, PlusIcon, ScanEyeIcon } from "lucide-react"
+import { ChevronRightIcon, PlayIcon, PlusIcon, RefreshCwIcon, ScanEyeIcon } from "lucide-react"
 import { Button, cn, Content } from "babavoss/ui"
+import { AuditWidget } from "../audit-widget.tsx"
 import { useStudio } from "../context.tsx"
 import type { SkillEntry } from "../skill-entry.ts"
 import { TabPill } from "../tab-pill.tsx"
@@ -145,7 +146,7 @@ function SkillRow({ entry }: { readonly entry: SkillEntry }) {
 }
 
 export function WorkspaceLevel() {
-  const { skillEntries } = useStudio()
+  const { skillEntries, refreshCore } = useStudio()
 
   if (skillEntries.length === 0) {
     return (
@@ -158,8 +159,13 @@ export function WorkspaceLevel() {
   return (
     <Content.Prose className="stable-gutter">
       <Column>
+        <AuditWidget />
         <section className="flex flex-col">
-          <Head title="Skills" count={skillEntries.length} />
+          <Head title="Skills" count={skillEntries.length}>
+            <Button size="icon-xs" variant="ghost" tip="Rescan skills" onClick={() => void refreshCore()} className="text-muted-foreground">
+              <RefreshCwIcon className="size-3" />
+            </Button>
+          </Head>
           <Rows>
             {skillEntries.map((entry) => (
               <SkillRow key={entry.skill} entry={entry} />

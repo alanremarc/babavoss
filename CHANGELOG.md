@@ -25,7 +25,10 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Only this workspace:** the task bar, events, and waiting calls of a tab belong to its workspace. A dot on the workspace's tab tells you a call waits in another one.
 - **Switching keeps your work:** `Exit` in the top bar saves the live tasks, unloads them, and returns to the picker. They reopen when you come back.
 - **Home is the skills list:** a row opens the skill's Promptware, play continues its latest task, and unfolding a row lists its tasks.
-- **Pages instead of modals:** Skills, Audit, and Settings fill the page under one top bar. `Cmd/Ctrl+K` goes home and back to the last task.
+- **Floating task bar:** a pill at the bottom left shows the workspace's and the current task's avatar, and unfolds to every open task on hover, focus, or touch. Tasks fill the whole window. A click selects, and a right click opens the menu of a task or of the workspace.
+- **New task avatars:** circles in half-steps of one hue, mirrored around the centre, always the same for the same task.
+- **Audit at a glance:** a widget on home shows the clean rate and recent trouble, and opens the full Audit page.
+- **One top bar:** breadcrumbs, `Settings`, and `Exit`. Settings open in a modal over the page you are on. `Cmd/Ctrl+K` goes home and back to the last task.
 
 **Removed: what is not about tasks.** Breaking for anyone who relied on it.
 

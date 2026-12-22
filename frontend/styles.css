@@ -66,3 +66,8 @@
     background: color-mix(in oklch, var(--foreground) 8%, transparent);
   }
 }
+
+/* Room below a scrolled page, so the floating task bar never covers its last rows. */
+[data-slot="studio-page"] .overflow-y-auto > :last-child {
+  margin-bottom: 3.5rem;
+}
