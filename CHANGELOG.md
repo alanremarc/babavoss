@@ -4,7 +4,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.94.0
 
-**A task is now a baba: living software that you and AI share.** A baba has its own code and its own state. A skill's blueprint spawns it, it lives in a home, and one runtime at a time wakes it. Section 0 of `docs/DESIGN.md` explains the model in one page.
+**A task is now a baba: living software that you and AI share.** A baba has its own code and its own state. A skill's blueprint spawns it, it lives in a home, and the host runs it. Section 0 of `docs/DESIGN.md` explains the model in one page.
 
 **Your work moves by itself.**
 
@@ -14,6 +14,17 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **A baba is portable:** move its folder to another home and it goes on there. Copy the folder, and the copy becomes a baba of its own with a new id, name, and avatar.
 - **A baba tries new code first:** if a new build does not start or does not accept the state, the baba keeps its old code and says so. The trial runs without the screen, so it does not catch a build that only breaks its UI.
 - **A state its program cannot read is never written over.** In a tab, such a baba used to start empty, and its next change replaced the saved work. It now stops and says why.
+
+**A baba runs in the host, never in a browser tab.** A tab only shows it: it asks for the view and sends your actions.
+
+- **Nothing moves when you open or close a tab.** The program used to move into the tab, and back when the tab closed. Now it keeps running where it is, and an action or a call that waits for your answer is not interrupted.
+- **Any number of tabs show one baba,** and each can act. `Take control` is gone.
+- **Leaving a home leaves its babas running.** A waiting call is no longer lost, and Studio no longer asks before you leave.
+- **An unused baba falls asleep by itself:** after 15 minutes on no tab with nothing asked of it. It saves first, and wakes when you or an agent address it.
+- **A program is slower in the host:** it computes four to eight times slower than in a browser. Babas in real use answer a click in 10 to 50 ms.
+- **Skills need no rebuild.** A page built to load `blueprint.js` gets an empty file in its place.
+- **For skill authors:** `useBaba` works as before. Its `role` is always `"leader"` and `stealLease` does nothing; both are deprecated. A screen cannot read `window.__baba` any more: read and act through `useBaba`.
+- **Breaking, for code that calls `connectBaba` itself:** it takes only `url`, and its result has no `role`, `host`, `onRoleChange`, or `stealLease`. `createFollowerBridge` and `POST /__api/suspend` are gone. In lists and the audit log, `browser` now means "a tab shows it", and the reasons `promote_browser` and `tab_steal` no longer occur.
 
 **A skill can keep state for the whole project.** Blueprint state is one file per skill, `<home>/.baba/blueprints/<skill>.json`, tracked by git and shared by all babas of that skill in the home.
 

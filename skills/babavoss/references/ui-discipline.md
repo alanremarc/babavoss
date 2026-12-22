@@ -16,8 +16,8 @@ Call `act()` when the person clicks, submits, presses a key, or drops something.
 ### Rule 4 — Keep No Copy of the State
 The state lives in `blueprint.ts`. The screen may keep what is only about the screen: hover, an open menu, camera position, a draft that is not submitted yet. Never keep a copy of the work in React state, a store, or `localStorage`.
 
-### Rule 5 — You May Not Be the One Running It
-Only one tab runs a baba. A second one shows what the first runs and sends its actions there. Read through `useBaba` or the bridge and act through it, and both cases work.
+### Rule 5 — The Host Runs It, Not Your Tab
+No tab runs a baba: the host does, and every tab shows that one run. Read and act only through `useBaba` or the bridge. Keep in the tab only what belongs to that one screen, such as scroll or half-typed text. What an agent should know belongs in the state.
 
 ### Rule 6 — Spatial Invariance (Zero Layout Jumps)
 Conditional state must never alter intrinsic box geometry; reserve the envelope or render out-of-flow.

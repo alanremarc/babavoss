@@ -12,7 +12,7 @@ description: >-
 
 - **Skill, blueprint, baba:** a skill is what you load. If it has a program, that is its blueprint, and the blueprint spawns babas.
 - **Home:** the folder a baba lives in. Each git worktree is its own home. A skill can have many babas in one home.
-- **Awake or asleep:** a browser tab or the host runs an awake baba, one at a time. A sleeping one wakes with its state when you address it.
+- **Awake or asleep:** the host runs an awake baba, and browser tabs only show it. A sleeping one wakes with its state when you address it. One left unused on no tab falls asleep by itself.
 - **View and action:** a view tells you what is true and which actions are offered. An action is accepted or refused.
 - **Blueprint state:** what all babas of a skill in one home share, tracked by git in `.baba/blueprints/<skill>.json`.
 

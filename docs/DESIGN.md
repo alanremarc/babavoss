@@ -32,15 +32,14 @@ Design leads code. Every module, wire message, and file layout must match the in
 | --- | --- |
 | **Baba** | One instance: its own code and its own state, under one id. It has a name and an avatar from its birth. |
 | **State** | What a baba remembers. |
-| **View** | What a baba shows: a screen for the person, text for an agent. |
+| **View** | What a baba shows: a screen for the person, text for an agent. Any number of browser tabs can show the screen at once. |
 | **Action** | What a person or an agent can do to a baba. It accepts or refuses. |
 | **Change** | An accepted action that altered the state. |
 | **Blueprint** | What makes babas. It gives a new one its code, its first state, its name, and its avatar. |
 | **Blueprint state** | State that belongs to the blueprint, shared by all its babas in a home. |
 | **Home** | The folder a baba lives in. A git worktree is its own home. |
 | **Voss** | What keeps babas alive on one machine: it wakes them, saves them, updates them, and connects them to people, agents, and the machine. |
-| **Runtime** | Where a baba's code runs today: in a browser tab, or in the voss without a tab. |
-| **Awake, asleep** | A baba is awake while a runtime runs it, and asleep on disk otherwise. |
+| **Awake, asleep** | A baba is awake while the voss runs its code, and asleep on disk otherwise. A browser tab never runs it. |
 | **Skill** | The agent's adapter. It tells an agent when to make a baba and how to use it well. |
 | **Baba Studio** | The person's adapter, and the voss's own screen: it shows babas and takes clicks. |
 | **`baba` CLI** | The voss's side for agents: the same babas and actions as text. |
@@ -69,8 +68,8 @@ A voss has the shape of a baba, one level up: one continuous state, owned by the
 
 ### Rules
 
-1. **Code and state stay together.** Both change over a baba's life, and only as a pair that fits. Its folder is all a runtime needs to wake it.
-2. **One runtime at a time.** A second one asks for the baba and either takes it over or shows what the first one runs. The claim is written beside the baba, so it also holds between two vosses. A claim whose voss is gone is free to take.
+1. **Code and state stay together.** Both change over a baba's life, and only as a pair that fits. Its folder is all a voss needs to wake it.
+2. **A baba runs once.** One voss runs its code, and every browser tab shows that one run. The claim is written beside the baba, so a second voss does not run it. A claim whose voss is gone is free to take.
 3. **A baba follows its blueprint, safely.** When the blueprint gets new code, an awake baba takes it at once and a sleeping one when it wakes. If the new code does not start or does not accept the baba's state, the baba keeps its old code and its state untouched, and says so.
 4. **A name says who a baba is, and a title says what it is about now.** A baba is born with a name and an avatar, and it normally keeps both for life. A person or an agent can change them. The title comes from its program and changes with the work.
 5. **A baba remembers its last change:** who, what, and when.
@@ -122,7 +121,6 @@ A voss has the shape of a baba, one level up: one continuous state, owned by the
 ### Not Built Yet
 
 - **Whole babas (rule 1):** a program can still run scripts from its skill's folder through `host.exec`. Such a baba wakes in another home, but those scripts are missing there. The code it needs has to travel with it.
-- **Only the voss runs babas:** today a baba's code moves into a browser tab while one is open (§4). It should always run in the voss. A tab then mirrors the baba's view and sends actions, and never changes the state itself. It keeps only what matters to that one screen, such as the scroll position or half-typed text. What an agent should know, or what should outlive the tab, belongs in the baba. Then leaders, followers, and the word *runtime* go. Real actions have to be timed first.
 - **A voss with an identity:** today a voss is known only by its port and process. It should have an id and a name of its own, at first the machine's name.
 - **Vosses that connect:** a person or an agent talks to the voss on their own machine, and it passes requests on to the voss where the baba lives. Three rules hold:
   1. **A baba lives in one place.** It is reached from anywhere or moved, and never kept as synced copies.
@@ -140,12 +138,14 @@ A script is invisible to the person. An app is invisible to the agent. A baba is
 
 | Side | What it is | What it may do | What it does |
 | --- | --- | --- | --- |
-| **Voss** | one Go binary on `127.0.0.1:7777` (`CGO_ENABLED=0`), with Studio embedded | everything the person's account may do | finds skills, serves Studio and each baba's page, decides which runtime runs a baba, saves state, keeps blueprint state, executes `host.*` calls under the person's controls, records the audit log, and answers the CLI |
-| **Baba** | a skill's built program (`dist/blueprint.js` and an optional `dist/ui.js`) in a browser tab or in QuickJS | nothing by itself | holds its state, answers `view(route)`, accepts or refuses `act(action, payload)`, hands its state over with `dump()` and takes it back with `load(state)`, and reaches the machine only through `host.*` |
+| **Voss** | one Go binary on `127.0.0.1:7777` (`CGO_ENABLED=0`), with Studio embedded | everything the person's account may do | finds skills, runs each baba's program, serves Studio and each baba's page, saves state, keeps blueprint state, executes `host.*` calls under the person's controls, records the audit log, and answers the CLI |
+| **Baba** | a skill's built program (`dist/blueprint.js`) in a VM of the voss, with an optional screen (`dist/ui.js`) in browser tabs | nothing by itself | holds its state, answers `view(route)`, accepts or refuses `act(action, payload)`, hands its state over with `dump()` and takes it back with `load(state)`, and reaches the machine only through `host.*` |
 
-### Without a Tab
+### Where a Program Runs
 
-When no tab runs a baba, the voss runs it behind the `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is QuickJS-NG inside a WebAssembly sandbox (`fastschema/qjs` on `wazero`, pure Go). It loads only `dist/blueprint.js`, sets `window.__BABA_HEADLESS = true`, stubs the browser globals, and needs no Node, no Bun, and no other binary.
+The voss runs every baba behind the `HeadlessRuntime` port (`backend/internal/contracts/`). Its one adapter is QuickJS-NG inside a WebAssembly sandbox (`fastschema/qjs` on `wazero`, pure Go). It loads only `dist/blueprint.js`, sets `window.__BABA_HEADLESS = true`, stubs the browser globals, and needs no Node, no Bun, and no other binary.
+
+- **Cost:** a program computes four to eight times slower there than in a browser. Babas in real use answer a click in 10 to 50 ms, and ten awake babas take about 60 MB.
 
 ---
 
@@ -158,13 +158,13 @@ Browsers resolve every `*.localhost` name to this computer (RFC 6761), so each b
 | `http://localhost:7777/` | **Home picker:** every home by name, with git worktrees under their repository, and the folders on this computer that can be added. No baba runs here. |
 | `http://localhost:7777/<home>/…` | **Baba Studio** for one home. `…/babas/<babaId>` shows one baba in a frame; the other pages are described in 2.2. |
 | `http://<skill>.<babaId>.localhost:7777/` | **One baba's page:** the skill's `dist/`, served at the root `/`. Its CSP lets only Studio frame it (`frame-ancestors http://localhost:7777`) and lets it connect only to itself (`connect-src`). |
-| `ws://<skill>.<babaId>.localhost:7777/__baba/rpc?token=<launchToken>` | **The line between a baba and the voss:** the voss asks for `view`, `act`, `dump`, and `load`, and the baba makes its `host.*` calls. |
+| `ws://<skill>.<babaId>.localhost:7777/__baba/rpc?token=<launchToken>` | **The line to the voss.** The baba's VM answers `view`, `act`, `dump`, and `load` on it and makes its `host.*` calls. A tab asks for views and sends the person's actions on it. |
 
 ### 2.1 One Browser Tab, One Home
 
 - **The URL alone decides the home.** The first path segment is always the home's name (its `slug`), and nothing else picks one: no cookie, no last-used fallback. `/` shows the picker. An unknown name shows the picker and says so. A git worktree is its own home.
 - **One shared voss, one home per tab.** A browser tab asks the voss only for its own home (`?home=<slug>` on events, babas, and calls) and receives only that home's babas and events, plus a count of calls waiting elsewhere, shown as a dot on the home's avatar and on `Exit`. Two browser tabs can show two homes at once.
-- **Leaving a home puts its babas to sleep.** `Exit`, in the top bar of the home's own pages, leads back to the picker in the same tab. Before leaving, `POST /__api/suspend` writes the state of each baba awake in the tab; then the page unloads and its babas with it. They stay recorded in `open-babas.json`, so the baba bar comes back when the person returns, and an agent can go on with them without a tab meanwhile. If a held call would be lost, the person confirms first. A modified click opens the picker in another browser tab and leaves nothing.
+- **Leaving a home leaves its babas running.** `Exit`, in the top bar of the home's own pages, leads back to the picker in the same tab. The babas stay awake in the voss, a held call keeps waiting, and an agent goes on with them. They stay recorded in `open-babas.json`, so the baba bar comes back when the person returns. A modified click opens the picker in another browser tab.
 - **One exception:** `Audit` of the user's own folder (`~`) can show every home.
 
 ### 2.2 Studio Today
@@ -208,7 +208,7 @@ A skill built before blueprints keeps working: the voss also reads `surface.json
 
 ### How a Program Starts
 
-1. **The program, always.** The runtime evaluates `dist/blueprint.js`, which sets one global. If the baba has state, the voss then calls `load(state)`.
+1. **The program, in the voss.** A VM evaluates `dist/blueprint.js`, which sets one global. If the baba has state, the voss then calls `load(state)`.
    ```ts
    window.__baba = {
      view(route: string): BabaView | Promise<BabaView>
@@ -218,7 +218,7 @@ A skill built before blueprints keeps working: the voss also reads `surface.json
      birth?(input: { seed: string, taken: string[] }): { name?: string, avatar?: string } | Promise<…>
    }
    ```
-2. **The screen, only in a browser.** `dist/index.html` loads `dist/ui.js` as a second script, and it mounts only when `window.__BABA_HEADLESS` is not set. `blueprint.js` never imports it. The screen shows only `facts` from the view, enables a control only while its action is offered, acts only on a person's gesture, and keeps no copy of the state.
+2. **The screen, in a browser tab.** `dist/index.html` loads `dist/ui.js`. In place of `blueprint.js` the voss serves the page an empty module, so a tab never runs the program, and `blueprint.js` never imports the screen. The screen asks the voss for the view and sends actions (`useBaba`, or `window.__babaBridge`). It shows only `facts` from the view, enables a control only while its action is offered, acts only on a person's gesture, and keeps no copy of the state.
 
 ### Views & Actions
 
@@ -230,7 +230,7 @@ A skill built before blueprints keeps working: the voss also reads `surface.json
 - **`act(action, payload, context)`** tries one action:
   - **Accepted (`200`):** `{ ok: true, quiet?, route?, summary? }`. The change advances `gen` and is saved. `quiet: true` marks something not worth saving, such as switching a tab, and does neither.
   - **Refused (`422`):** `{ ok: false, status: 422, reason }`. The state and `gen` stay as they were.
-- **`dump()` and `load(state)`** move the whole state as JSON: to disk, to another runtime, and back.
+- **`dump()` and `load(state)`** move the whole state as JSON: to disk, and back into the next VM.
 
 ### The Agent's Side
 
@@ -244,55 +244,50 @@ The agent reads and changes the work through the baba. `SKILL.md` brings it to t
 
 ---
 
-## 4. One Runtime at a Time
+## 4. Awake, Shown, Asleep
 
-One VM runs a baba at any moment: the **leader**. Only the leader's program changes the state.
+The voss runs a baba's program in one VM. Browser tabs show it. A tab runs none of the program and holds none of its state.
 
 ```text
-                ┌─────────────────────┐
-                │       ASLEEP        │  (its folder holds all of it)
-                └──────────┬──────────┘
-                           │ claim, take new code
-         ┌─────────────────┴─────────────────┐
-         │ baba CLI request                  │ person opens a browser tab
-         ▼                                   ▼
-┌─────────────────────┐             ┌─────────────────────┐
-│   HEADLESS LEADER   │ ──tab opens─▶│   BROWSER LEADER    │
-│     (QuickJS)       │  save, stop │   (real browser)    │
-└──────────┬──────────┘             └──────────┬──────────┘
-           │ close /                           │ ▲
-           │ shutdown                          │ │ 2nd tab: follower
-           ▼                                   │ │ (or takes the lead,
-┌─────────────────────┐                        │ │  and the first tab
-│       ASLEEP        │◀── last tab closes ────┘ │  follows)
-└─────────────────────┘                          ▼
-                                    ┌─────────────────────┐
-                                    │   BROWSER FOLLOWER  │
-                                    │ (shows the live view,│
-                                    │  passes actions on) │
-                                    └─────────────────────┘
+┌──────────────┐   an agent's request, or a tab opens   ┌──────────────────────┐
+│    ASLEEP    │ ─────────────────────────────────────▶ │        AWAKE         │
+│ (its folder  │                                        │  one VM in the voss  │
+│ holds all)   │ ◀───────────────────────────────────── │                      │
+└──────────────┘   close, 15 min unused on no tab,      └──────────┬───────────┘
+                   or the voss stops                               │ views and actions
+                                                        ┌──────────┴───────────┐
+                                                        │  0..N browser tabs   │
+                                                        │  show its screen     │
+                                                        └──────────────────────┘
 ```
 
-### Who Leads
+| A baba is | Lists say | Meaning |
+| --- | --- | --- |
+| asleep | `closed` | Only its folder exists. |
+| awake on no tab | `headless` | Its VM runs, and nobody looks. |
+| awake and shown | `browser` | Its VM runs, and at least one tab shows it. |
 
-1. **An agent comes first.** The voss starts the baba's code in a `HeadlessRuntime`, passes its state through `load()`, and serves `view` and `act`. A program that refuses its own state is stopped, because its next action would write over that state.
-2. **A person opens a tab while the baba runs headless.** The voss lets the action in progress finish, saves `dump()`, stops the VM, and gives the lead and the state to the tab. Actions that waited go to the tab, so the person sees them happen.
-3. **A second tab opens.** It follows: it receives every new `view` and passes the person's actions to the leader. It can also take the lead. The voss then saves the first tab's state and gives it to the second.
-4. **The last tab closes.** The state on disk already holds every acknowledged change, and a leaving page sends its quiet changes too. The baba sleeps until somebody wakes it.
-5. **A person opens a baba before any agent knows it.** The next `baba` call of an agent starts with `opened by person: <skill> (<babaId>)`, and with `closed by person: …` after the tab is closed.
+1. **Any request wakes a baba:** an agent's `view` or `act`, or a tab that opens its page. The voss claims it, starts its code in a `HeadlessRuntime`, and passes its state through `load()`. A program that refuses its own state is stopped, because its next action would write over that state.
+2. **A tab is a screen.** It asks for the view, sends the person's actions, and receives every new view, also those an agent caused. Any number of tabs show one baba, and each of them can act. A tab that opens or closes does not restart the program, move its state, or interrupt an action or a held call.
+3. **A tab keeps only what belongs to that one screen,** such as the scroll position or half-typed text. What an agent should know, or what should outlive the tab, belongs in the baba's state.
+4. **An agent hears of the person.** After the first tab opened, the agent's next `baba` call starts with `opened by person: <skill> (<babaId>)`, and with `closed by person: …` after the last one closed. Loading the page again in the browser counts as neither.
+5. **A baba falls asleep** when somebody closes it, when the voss stops, or after 15 minutes on no tab with nothing asked of it and no call held. The voss saves its state first, quiet changes included, and takes it off the open babas. A baba that a tab shows stays awake.
+6. **A program that ends by itself** leaves its baba asleep and its tabs connected. The next request starts it again from the last save.
+7. **New code restarts the VM only.** The voss stops the VM, starts one on the new code with the saved state, and tells the tabs to load the page again.
+8. **A tab that loses the voss** waits until a voss answers, then loads again, which wakes the baba.
 
 ### Between Hosts
 
 Two vosses can run on one computer, such as the installed service and a build under test.
 
-- **The claim is `runtime.json`** beside the state: `{ pid, startedAt, port }` of the voss that runs the baba. It is written before a runtime starts and removed when the baba sleeps.
+- **The claim is `runtime.json`** beside the state: `{ pid, startedAt, port }` of the voss that runs the baba. It is written before the VM starts and removed when the baba sleeps.
 - **A claim is free when its voss is gone:** the process has ended, or `GET /__api/ping` on that port does not answer with the same `startedAt`. A voss that is too busy to answer still holds it.
 - **The second voss does not run the baba.** It lists it with `runsElsewhere`, and answers every request to open, read, change, rename, reset, or delete it with `423`, `E_LEASE_LOST`, and one sentence that says where the baba runs.
 - **This is a courtesy between vosses, not a lock.** Two vosses that wake the same baba within the same milliseconds can both get it.
 
 ### Following the Blueprint
 
-A runtime starts and serves only the code in the baba's own `code/`, never the skill's `dist/`.
+The voss runs and serves only the code in the baba's own `code/`, never the skill's `dist/`.
 
 1. **When:** an awake baba compares its code with its blueprint's on every new build and every edit of `blueprint.json`. A sleeping one does so when it wakes.
 2. **Try:** the new code is copied beside the old and started in a VM of its own, with the baba's state. It must start, accept the state in `load()`, and show its first view. Host calls are refused during the trial, so nothing outside the VM changes. A view that asks the voss for something is not judged.
@@ -309,10 +304,10 @@ A runtime starts and serves only the code in the baba's own `code/`, never the s
 
 Every accepted action that is not quiet is on disk before the voss answers `200`:
 
-1. The leader runs `act(action, payload)` and returns `{ ok: true, quiet: false }`.
+1. The program runs `act(action, payload)` and returns `{ ok: true, quiet: false }`.
 2. The voss raises `gen` by one and notes the change: `{ by, action, summary, at }`.
-3. The voss calls `dump()` on the leader.
-4. The voss writes the state (temp file, fsync, rename) and only then answers with the new `gen` and pushes the view to followers.
+3. The voss calls `dump()` on the program.
+4. The voss writes the state (temp file, fsync, rename) and only then answers with the new `gen` and shows the new view on every tab.
 
 ```text
 <home>/.baba/babas/
@@ -405,8 +400,8 @@ The person decides which calls need them. Controls live in the 3-layer settings 
 
 ### How a Call Travels
 
-1. When a runtime takes a baba, the voss creates a random `launchToken` bound to that baba, its skill, and this one launch. The page uses it to open its WebSocket.
-2. The page's CSP allows no other connection, so everything that leaves it is a `host.*` call and is measured.
+1. When the voss starts a VM or serves a page, it creates a random `launchToken` bound to that baba, its skill, and this one launch. The VM or the page uses it to open its WebSocket.
+2. The VM has no network of its own, and the page's CSP allows no other connection, so everything that leaves a baba is a `host.*` call and is measured.
 3. A call is `{ id, method, params, cause? }`. The voss checks that the sender still runs the baba, checks file paths, and applies the person's control.
 4. The voss runs the call, records the outcome in the baba's audit log, and answers with the result or a typed error.
 
@@ -426,7 +421,7 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 ### `--gen N` Optimistic Concurrency
 
 - Every command that changes a baba carries `--gen N` — the generation the agent last observed.
-- Before dispatching `act` to the leader, the voss checks `currentGen === N`.
+- Before passing `act` to the program, the voss checks `currentGen === N`.
 - If `currentGen !== N` (for instance, the person edited the state in their browser tab), the voss does **not** execute the action. It returns **`409 Conflict`** along with the current `gen` and the net diff since `N`.
 - The agent reads what the human did and decides whether to re-apply, adapt, or defer.
 
@@ -438,11 +433,11 @@ The agent interacts with Baba Studio strictly through the `baba` CLI (built from
 
 ### Human-First Notices
 
-- Any person-initiated open/close event since the agent's previous `baba` call is prepended to the next `baba` output (`notice: opened by person: <skill> (<babaId>)` / `closed by person: <skill> (<babaId>)`).
+- When a person opened a baba's first tab or closed its last one since the agent's previous `baba` call, that is prepended to the next `baba` output (`notice: opened by person: <skill> (<babaId>)` / `closed by person: <skill> (<babaId>)`).
 
 ### Lists, Names, and Changes
 
-- `baba list` shows the awake babas with their runtime (`browser` | `headless`) and `gen`. `--all` adds the sleeping ones (`closed`).
+- `baba list` shows the awake babas with `browser` while a tab shows them and `headless` otherwise, and their `gen`. `--all` adds the sleeping ones (`closed`).
 - A second line says its name, its title in quotes, and its last change: action, who, how long ago, and the program's own summary. More lines follow only when the baba runs in another voss or refused new code.
 - `baba rename <babaId> "<name>"` changes its name. `""` brings back the one from birth.
 - `baba avatar <babaId> [file.svg]` draws it a new avatar, or gives it a square SVG.
@@ -468,7 +463,7 @@ Every line is a self-contained JSON record with `ts`, `babaId`, `skill`, `actor`
   - A labelled `host.exec` records its executable and arguments, truncated. An unlabelled one records only the executable and first two arguments.
   - Obvious credentials are redacted. Headers, bodies, stdout, and stderr are never recorded.
   - Events written before labels existed, with `decision` (`allow` | `deny`), still read.
-- `baba`: `from`, `to`, `reason` (`open_headless` | `open_browser` | `promote_browser` | `tab_steal` | `tab_close` | `close` | `reload` | `idle_evict` | `shutdown` | `reset` | `undo_reset`).
+- `baba`: `from`, `to`, `reason` (`open_headless` | `open_browser` | `tab_close` | `close` | `reload` | `idle_evict` | `stopped` | `shutdown` | `reset` | `undo_reset`).
 
 ### Built-In Self-Diagnostics Analyzer
 

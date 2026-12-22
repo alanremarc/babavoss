@@ -66,7 +66,7 @@ if (typeof window !== "undefined") {
 - **It must run without a browser.** No Node, no Bun, no DOM, and no import from `ui/`.
 - **`view` changes nothing** and returns `{ route, title, facts, actions, links? }`. It may be `async` and read through `host.*`.
 - **`act` accepts or refuses.** Its fourth argument is `context`, and `context.route` is the route the caller stood on. A refusal must leave the state exactly as it was. Acceptance advances `gen` and saves, unless it says `quiet: true`.
-- **State is JSON.** `dump()` and `load()` move it to disk and between runtimes. `load` must accept what older versions of the blueprint saved.
+- **State is JSON.** `dump()` and `load()` move it to disk and back. `load` must accept what older versions of the blueprint saved.
 
 ## Name and avatars
 
