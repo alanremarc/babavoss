@@ -27,7 +27,7 @@ Use `babavoss/ui` with `babavoss/styles.css` for a screen unless something else 
 
   mountScreen(Page)
   ```
-- **Settings of the skill (optional):** set `"settings": true` in `blueprint.json` and call `mountScreen(Page, { settings: SettingsPage })`. Studio shows that component in the skill's `Settings`. Values are saved under `skills.<name>` for the person, the home, or this checkout. `local` wins over `home`, and `home` over `person`. Open screens get a change at once:
+- **Settings of the skill (optional):** set `settings: true` in the blueprint's `about` and call `mountScreen(Page, { settings: SettingsPage })`. Studio shows that component in the skill's `Settings`. Values are saved under `skills.<name>` for the person, the home, or this checkout. `local` wins over `home`, and `home` over `person`. Open screens get a change at once:
   ```tsx
   import { Input, SkillSettingRow, SkillSettingsSheet, useSkillSettings } from "babavoss/ui"
 

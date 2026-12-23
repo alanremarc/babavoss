@@ -28,12 +28,15 @@ description: >-
 baba list [--all]                             babas marked [awake] or [shown]; --all adds [asleep]
 baba skills                                   blueprints in this home, and when to make a baba from each
 baba open <skill> [--id <babaId>]             make a baba, or wake that one; prints its URL, opens no browser
+baba give <file> [--to <babaId>]              make a baba from a firmware file, or hand the file to that baba
 baba <babaId> [route] [--full]                read; later reads show only what changed
 baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
 baba -e "<babaId> …" -e "<babaId> …" --gen N  several steps, stops at the first refusal
 baba rename <babaId> <name>                   change its name
 baba avatar <babaId> [file.svg]               draw it a new avatar, or give it a square SVG
-baba reset | undo | reload | close <babaId>   clear, take the reset back, restart, put to sleep
+baba reset | reload | close <babaId>          clear, restart, put to sleep
+baba snapshots <babaId>                       states kept before a reset, an undo, or new firmware's first write
+baba undo <babaId> [gen]                      put back the newest snapshot, or the one of that gen
 baba <babaId|skill> journal "<text>"          tell the skill's author what misled you
 baba diagnose [babaId]                        what the audit log says went wrong
 ```
@@ -51,7 +54,7 @@ baba diagnose [babaId]                        what the audit log says went wrong
 ## When writing or fixing a skill
 
 - **What is settled about a good baba: one view told as text and as a screen, what belongs in its state** → [references/authoring.md](references/authoring.md)
-- **`blueprint.json`, `blueprint.ts`, `text`, `host.*` calls, blueprint state, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
+- **`blueprint.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, blueprint state, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
 - **A screen from the `babavoss/ui` kit, and skill settings** → [references/ui-kit.md](references/ui-kit.md)
 - **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
 - **Fixing a skill from audit findings and the journal** → [references/evolving.md](references/evolving.md)

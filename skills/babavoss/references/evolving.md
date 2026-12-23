@@ -22,7 +22,8 @@ unscoped_route, diff_amplification          blueprint.ts    give each route its 
 undocumented_action, vague_answer           blueprint.ts    describe actions and params; say what changed; name every gap
 noisy_gen_churn, conflict_churn             blueprint.ts    quiet: true for what is not worth keeping; smaller actions, so people and agents collide less
 read_storm                                  blueprint.ts    put the missing fact on the route agents read
-undeclared_path                             blueprint.json  declare the path, or stop reaching for it
+undeclared_path                             blueprint.ts    declare the path in about.paths, or stop reaching for it
+unnamed_call                                blueprint.ts    name the call in about.calls, or make it by the label that is there
 slow_path                                   blueprint.ts    read less, or keep a result between views
 wrong skill loaded, or a habit to break     SKILL.md        sharpen the description, or add one line and cut another
 ```

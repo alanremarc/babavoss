@@ -22,11 +22,11 @@
 - **An agent is told each route on its own.** Offer on a route only the actions that belong there, or their descriptions are sent again.
 - **Every accepted action advances `gen`,** and an agent that still holds the old `gen` gets `409`. Return `quiet: true` for what is not worth keeping, such as a selection. A quiet change is not saved on its own, so never put work in one.
 - **A baba can stop after any action.** What is not in `dump()` or blueprint state is gone when it wakes.
-- **New code gets the old state.** If `load` refuses it, the baba keeps its old code and says so. Accept what earlier versions of the blueprint saved.
+- **New code gets the old state at `boot`.** If it refuses, the baba keeps its old code and says so. Accept what earlier versions of the blueprint saved. The voss keeps a snapshot of the old state before the new code first writes, and `baba undo` puts it back.
 - **Blueprint state is in git.** Put something there only if the project should keep it and everybody who reads the repository may see it. Everything else belongs to the one baba.
 
 ## Around the program
 
-- **`description` in `blueprint.json` says in one line when to make a baba.** `baba skills` shows it, and nothing else tells an agent that the blueprint exists.
+- **`about.description` in `blueprint.ts` says in one line when to make a baba.** `baba skills` shows it, and nothing else tells an agent that the blueprint exists.
 - **`SKILL.md` is for whoever changes the blueprint:** its intent, what was decided and why, how to try it. How to operate a baba belongs in its text, never here.
 - **`skills/canvas` in the babavoss repository is written this way.**
