@@ -10,7 +10,7 @@ import {
   SparklesIcon,
   SunIcon,
 } from "lucide-react"
-import { Button, matchCuratedTheme, PropertyRow, Segmented, type SegmentedOption } from "babavoss/ui"
+import { Button, matchCuratedTheme, PropertyRow, Segmented, type SegmentedOption, Switch } from "babavoss/ui"
 import type { AppearanceMode, ConfigLayer, MotionPref, RailSide, StudioSettingsPatch } from "../../../sdk/contracts/index.ts"
 import {
   extractGroupPatch,
@@ -72,6 +72,7 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
       scale: inspectSettingGroup(layeredSettings, "scale", activeLayer),
       side: inspectSettingGroup(layeredSettings, "side", activeLayer),
       motion: inspectSettingGroup(layeredSettings, "motion", activeLayer),
+      bar: inspectSettingGroup(layeredSettings, "bar", activeLayer),
     }),
     [layeredSettings, activeLayer],
   )
@@ -106,7 +107,7 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
 
   const visible = (groupState: SettingGroupState) => !onlyModified || groupState.hasAnyOverride
   const showAppearanceSection = visible(states.mode) || visible(states.theme)
-  const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion)
+  const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion) || visible(states.bar)
   const anyVisible = showAppearanceSection || showInterfaceSection
 
   const editing: LayerEditing = {
@@ -229,6 +230,17 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                         options={MOTION_OPTIONS}
                         onChange={(motion) => commit({ motion })}
                       />
+                    </SettingRow>
+                  )}
+
+                  {visible(states.bar) && (
+                    <SettingRow
+                      label="Show the bar"
+                      note="The mark of the baba in view, at the bottom left. Ctrl K or ⌘ K opens the palette without it"
+                      state={states.bar}
+                      editing={editing}
+                    >
+                      <Switch aria-label="Show the bar" checked={layerSettings.bar} onCheckedChange={(bar) => commit({ bar })} />
                     </SettingRow>
                   )}
                 </Section>

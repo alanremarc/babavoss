@@ -224,7 +224,7 @@ Part = { key, text, actions? }                // in the order an agent should re
 - **One set of routes.** A route has one view, and so both tellings.
 - **The text is written whole, every time.** The baba knows nothing of who reads. What a reader was already told is the client's business (§6). A part keeps its `key` while it is about the same thing, so the client can tell which parts changed.
 - **A part places the actions that belong to it,** so an instruction stands beside what it is about. The voss writes each placed action in the view's own words, leaves out one the view does not offer, and lists an offered one that no part placed at the end. The text can neither promise nor hide an action.
-- **Both tellings are optional.** Without `text` an agent reads the facts and the actions as a listing. A baba without a screen is complete.
+- **Both tellings are optional.** Without `text` an agent reads the facts and the actions as a listing. A baba without a screen is complete, and its page says that it has none.
 
 - **Accepted:** `{ ok: true, summary? }`. `gen` grows by one and the state is saved.
 - **Accepted quietly:** `{ ok: true, quiet: true }`, for what is not worth keeping, such as a selection. `gen` stays, and the change stays hot until the next kept change or until the baba falls asleep.
@@ -309,14 +309,15 @@ A program makes a call by its label. The kind and `sensitive` come from the entr
 
 Studio is a bar and a palette over the baba in view. It exists to open the screens of running babas, and to switch between them.
 
-- **The bar is the address at rest:** one small mark for the baba in view, at the bottom left. A person can hide it in the settings.
+- **The bar is the address at rest:** one small mark for the baba in view, at the bottom left. A dot on it says that something needs the person. On a page without a baba it is a plain way into the palette. A person can hide it in the settings.
 - **The palette is that address, open to be changed.** `Ctrl K` or `⌘ K` opens it from anywhere: from inside a baba's screen too, and while the bar is hidden. A click on the bar opens it as well. It opens in the centre, with its field focused.
 - **With a baba in view, the palette is for switching.** The running babas of this home come first, the one used last on top, and the one seen before this one is selected. So the key and then `Enter` lead back and forth between two babas.
 - **Everything else is reached by typing:** a sleeping baba, firmware to make a new baba from, a worktree, another home. The list follows distance: this home, then the worktrees of its repository, then the other homes.
 - **With nothing in view, the palette is the page.** It lists the homes and what runs in them, the one used last on top, and prefers no home.
 - **A path is a place too.** The typed or pasted path of a folder opens that folder as a home. The path of a firmware file makes a baba from it, in the home in view.
+- **`Tab` goes into a home without leaving the baba in view,** and `Backspace` in the empty field goes up again.
 - **A home in a git repository shows its branch, and its worktrees stand under it.** A home without git shows neither, and works the same.
-- **A baba has a link by its name:** `/<home>/<name>`. The link with its `babaId` goes on working.
+- **A baba has a link by its name:** `/<home>/<name>`. The link with its `babaId` goes on working. A name that is also a page of Studio (`babas`, `skills`, `audit`, `settings`) means the page, so such a baba is linked by its `babaId`.
 
 | Object | Its face | Picking it | In its menu |
 | --- | --- | --- | --- |

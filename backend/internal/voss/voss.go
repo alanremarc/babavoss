@@ -36,8 +36,8 @@ type Voss struct {
 	files         contracts.Files
 	machine       contracts.Machine
 	inspectGit    contracts.InspectCheckout
+	checkouts     contracts.ListCheckouts
 	history       contracts.FirmwareHistory
-	folders       contracts.FolderPicker
 	vms           contracts.VMRunner
 	hostCalls     contracts.HostCalls
 	saves         contracts.BabaStore

@@ -22,7 +22,7 @@ export function HomeMenu({
   readonly api: VossApi
   /** Shows a place of this home: "/" is the home itself. */
   readonly go: (place: string) => void
-  /** Its sheet is open now, so there is nowhere to go. */
+  /** The palette stands in it now, so there is nowhere to go. */
   readonly inView?: boolean
   readonly onProblem: (text: string) => void
   readonly close: () => void

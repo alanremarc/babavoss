@@ -79,6 +79,23 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 	}
 }
 
+func TestABabaWithoutAScreenHasAPageThatSaysSo(t *testing.T) {
+	b := newCounterBench(t)
+	given, _ := b.give(b.file("tally.js", scopeJS("tally")), "", http.StatusOK)
+	get := func(path string) *http.Response {
+		return doReq(t, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", b.info.Port, path), fmt.Sprintf("tally.%s.localhost:%d", given.BabaID, b.info.Port), nil, nil)
+	}
+	res := get("/")
+	body := readBodyString(t, res)
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, "no screen") || !strings.Contains(body, "baba:palette") {
+		t.Fatalf("page = %d\n%.300s", res.StatusCode, body)
+	}
+	missing := get("/ui.js")
+	if _ = readBodyString(t, missing); missing.StatusCode != http.StatusNotFound {
+		t.Fatalf("a file that is not there = %d", missing.StatusCode)
+	}
+}
+
 func TestGiveRefusesWhatIsNoFirmware(t *testing.T) {
 	b := newCounterBench(t)
 	broken := b.file("broken.js", `throw new Error("half a build")`)

@@ -83,9 +83,21 @@ func (v *Voss) openAnswer(ctx context.Context, baba *liveBaba, resumed bool) con
 		Status:    v.status(baba.id),
 		Gen:       v.gen(baba.id),
 		URL:       v.babaURL(baba.skill, baba.id),
-		StudioURL: v.studioBabaURL(ctx, known.homeDir, baba.id),
+		StudioURL: v.studioURLOf(ctx, baba.id, known.homeDir),
 		Resumed:   resumed,
 	}
+}
+
+// studioURLOf links to a baba by its name. The other babas of its home decide whether the name is its own.
+func (v *Voss) studioURLOf(ctx context.Context, babaID, homeDir string) string {
+	if all, err := v.listBabas(ctx, true, false); err == nil {
+		for _, row := range all.Babas {
+			if row.BabaID == babaID {
+				return row.StudioURL
+			}
+		}
+	}
+	return v.studioBabaURL(ctx, contracts.ApiBabaSummary{BabaID: babaID, HomeDir: homeDir})
 }
 
 // newBabaID makes an id no baba has: the skill's name and a few random letters.

@@ -1,13 +1,11 @@
-// Unit specs for the home's list of babas: names, order, the last change in words, how long ago, and finding one
+// Unit specs for the home's list of babas: names, order, the last change in words, and how long ago
 
 import { describe, expect, test } from "bun:test"
 import {
   babaAbout,
-  babaLabel,
   babaName,
   babaSubject,
   changeSentence,
-  filterBabas,
   isOpen,
   listBabas,
   readableAction,
@@ -65,8 +63,6 @@ describe("name", () => {
     expect(babaSubject(baba("a", { name: "Bolu" }))).toBe("review")
     expect(babaSubject(baba("a", { name: "Film check", title: "Film Check" }))).toBeNull()
     expect(babaSubject(baba("a", { title: "Reviews (3)" }))).toBeNull()
-    expect(babaLabel(baba("a", { name: "Bolu", title: "Reviews (3)" }))).toBe("Bolu · Reviews (3)")
-    expect(babaLabel(baba("a"))).toBe("review")
   })
 })
 
@@ -135,17 +131,4 @@ test("how long ago stays short, and turns into a date after a week", () => {
   expect(timeAgo("2026-12-01T12:00:00Z", NOW)).toBe("Dec 1")
   expect(timeAgo("2025-12-01T12:00:00Z", NOW)).toBe("Dec 1, 2025")
   expect(timeAgo("never", NOW)).toBe("")
-})
-
-test("finding a baba needs every word, over its name, skill, id and last change", () => {
-  const list = [
-    baba("review-1", { name: "Login bug", change: change("agent", "keep", "kept the token note") }),
-    baba("imagine-2", { skill: "imagine", name: "Login board" }),
-  ]
-  const found = (query: string): readonly string[] => filterBabas(list, query).map((b) => b.babaId)
-  expect(found(" ")).toEqual(["review-1", "imagine-2"])
-  expect(found("LOGIN")).toEqual(["review-1", "imagine-2"])
-  expect(found("board login")).toEqual(["imagine-2"])
-  expect(found("token")).toEqual(["review-1"])
-  expect(found("login nothing")).toEqual([])
 })

@@ -1,7 +1,4 @@
-// A home as Studio lists it: the part of an address that names it, its name, its letters and colour, and the rows of the voss's sheet
-
-import type { FsDirectoryEntry } from "../../sdk/contracts/index.ts"
-import { matcherOf, plural } from "./words.ts"
+// A home as Studio lists it: the part of an address that names it, its name and branch, and its letters and colour
 
 /** The address of a place inside a home. Places start with "/", and "/" is the list of its babas. */
 export function homePath(slug: string, place = "/"): string {
@@ -46,70 +43,25 @@ export interface Place {
   readonly repoRoot?: string
 }
 
-/** The two parts of a home's name: what it is a copy of, and for a git worktree the branch it is on. */
+/** The two parts of a home's name: the folder or the repository it is a checkout of, and the branch. Without git there is none. */
 export function placeParts(place: Place): { readonly name: string; readonly branch?: string } {
   if (place.isWorktree && place.repoRoot) {
     return { name: lastSegment(place.repoRoot), branch: place.branch || place.name }
   }
 
-  return { name: place.displayPath === "~" ? "home" : place.name }
+  return { name: place.displayPath === "~" ? "home" : place.name, ...(place.branch ? { branch: place.branch } : {}) }
 }
 
-/** Names a home in plain text, on its own, without the surrounding list a worktree would need to make sense. */
+/** Names a home in plain text. Only a worktree needs its branch to be told apart. */
 export function placeLabel(place: Place): string {
   const { name, branch } = placeParts(place)
 
-  return branch ? `${name} / ${branch}` : name
+  return place.isWorktree && branch ? `${name} / ${branch}` : name
 }
 
-interface PlaceRow<P extends Place> {
-  readonly place: P
-  /** A git worktree listed right under the repository it belongs to, so its branch alone names it. */
-  readonly nested: boolean
-}
-
-/**
- * Rows of homes by name, each worktree under its repository. The order never depends on use, so a home stays
- * where the person last saw it. A query keeps only the rows that match every word, so the first row is always a match.
- */
-export function placeRows<P extends Place>(places: readonly P[], query = ""): readonly PlaceRow<P>[] {
-  const typed = matcherOf(query)
-  const matches = (place: P): boolean => typed(`${placeLabel(place)} ${place.name} ${place.displayPath ?? place.path}`)
-  const sorted = [...places].sort((a, b) => placeLabel(a).localeCompare(placeLabel(b)))
-  const repos = new Map(sorted.filter((p) => !p.isWorktree).map((p) => [p.path, p]))
-  const repoOf = (place: P): P | undefined =>
-    place.isWorktree && place.repoRoot ? repos.get(place.repoRoot) : undefined
-
-  return sorted
-    .filter((p) => !repoOf(p))
-    .flatMap((top) => {
-      const topShown = matches(top)
-      const worktrees = sorted.filter((p) => repoOf(p) === top && matches(p))
-
-      return [
-        ...(topShown ? [{ place: top, nested: false }] : []),
-        ...worktrees.map((place) => ({ place, nested: topShown })),
-      ]
-    })
-}
-
-/** Text that names a folder rather than searches for one. */
+/** Text that is a path rather than a search. */
 export function isPathQuery(query: string): boolean {
-  return /^(\/|~|\.\.?\/)/.test(query.trim())
-}
-
-/** What the field says while a folder is open: the short path, ending in "/" so its content is listed. */
-export function folderQuery(path: string, userHomeDir: string): string {
-  const short = path === userHomeDir || path.startsWith(`${userHomeDir}/`) ? `~${path.slice(userHomeDir.length)}` : path
-
-  return short.endsWith("/") ? short : `${short}/`
-}
-
-/** What is known of a folder that looks like a home: where it is, and how many skills it has. */
-export function folderDetail(entry: FsDirectoryEntry): string {
-  const skills = entry.babaCount || entry.skillCount
-
-  return skills > 0 ? `${entry.displayPath} · ${plural(skills, "skill")}` : entry.displayPath
+  return /^(\/|~(\/|$))/.test(query.trim())
 }
 
 /** The letters of a home's avatar: two at most. */

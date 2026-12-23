@@ -106,12 +106,6 @@ func TestHealthServiceConsentAndRestart(t *testing.T) {
 	}
 	_ = deniedInstall.Body.Close()
 
-	deniedPick := doReq(t, http.MethodPost, baseURL(v)+"/__api/fs/pick", "", auth, nil)
-	if deniedPick.StatusCode != 403 {
-		t.Fatalf("fs/pick without consent: expected 403, got %d", deniedPick.StatusCode)
-	}
-	_ = deniedPick.Body.Close()
-
 	// With consent header -> installs and removes cleanly.
 	consentHeaders := map[string]string{
 		"Authorization":  "Bearer " + info.Token,

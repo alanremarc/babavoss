@@ -3,11 +3,14 @@ package voss
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func TestAddress(t *testing.T) {
@@ -88,5 +91,40 @@ func TestAddressOfAWorktree(t *testing.T) {
 		if got, err := b.v.babaAt(ctx, target, ""); got != id || err != nil {
 			t.Errorf("BabaAt(%q) = (%q, %v), want %s", target, got, err, id)
 		}
+	}
+}
+
+func TestLinkByName(t *testing.T) {
+	b := newCounterBench(t)
+	ctx := context.Background()
+	one, two := b.open(b.v, ""), b.open(b.v, "")
+	home, err := b.v.homes.GetByPath(ctx, b.home)
+	if err != nil || home == nil {
+		t.Fatalf("home = %v, %v", home, err)
+	}
+	expect := func(id, name, place string) {
+		t.Helper()
+		if _, err := b.v.renameBaba(ctx, id, "", name); err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf("http://localhost:%d/%s%s", b.info.Port, home.Slug, place)
+		if got := b.row(b.v, id).StudioURL; got != want {
+			t.Errorf("link of %q in the list = %q, want %q", name, got, want)
+		}
+		opened, err := b.v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "counter", BabaID: id, HomeDir: b.home})
+		if err != nil || opened.StudioURL != want {
+			t.Errorf("link of %q when opened = %q, %v, want %q", name, opened.StudioURL, err, want)
+		}
+	}
+	expect(two, "Money", "/money")
+	expect(one, "Q3 numbers", "/q3-numbers")
+	expect(one, "Žlutý kůň", "/"+url.PathEscape("žlutý-kůň"))
+	// A name that is a page of Studio, or that two babas share, leaves the id.
+	for _, page := range []string{"babas", "skills", "Audit", "settings"} {
+		expect(one, page, "/babas/"+one)
+	}
+	expect(one, "money", "/babas/"+one)
+	if got, want := b.row(b.v, two).StudioURL, "/babas/"+two; !strings.HasSuffix(got, want) {
+		t.Errorf("link of a shared name = %q, want %q", got, want)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
@@ -104,4 +105,32 @@ func Inspect(dir string) contracts.Checkout {
 	}
 
 	return contracts.Checkout{}
+}
+
+// Checkouts lists the checkouts of the repository whose main one is at repoRoot, as `git worktree list` does, without
+// those whose folder is gone.
+func Checkouts(repoRoot string) []string {
+	repoRoot = files.Abs(repoRoot)
+	if !Inspect(repoRoot).IsGit {
+		return nil
+	}
+	kept := filepath.Join(repoRoot, ".git", "worktrees")
+	entries, _ := os.ReadDir(kept)
+	var worktrees []string
+	for _, entry := range entries {
+		// The file holds the path of the worktree's own `.git` file.
+		raw, err := os.ReadFile(filepath.Join(kept, entry.Name(), "gitdir"))
+		link := strings.TrimSpace(string(raw))
+		if err != nil || link == "" {
+			continue
+		}
+		if !filepath.IsAbs(link) {
+			link = filepath.Join(kept, entry.Name(), link)
+		}
+		if dir := filepath.Dir(files.Abs(link)); Inspect(dir).IsWorktree {
+			worktrees = append(worktrees, dir)
+		}
+	}
+	slices.Sort(worktrees)
+	return append([]string{repoRoot}, worktrees...)
 }

@@ -24,6 +24,15 @@ func AddressWord(name string) string {
 	return word.String()
 }
 
+// IsStudioPage says whether a word after a home in a link of Studio names one of its pages, so that no baba's name can.
+func IsStudioPage(word string) bool {
+	switch word {
+	case "babas", "skills", "audit", "settings":
+		return true
+	}
+	return false
+}
+
 // Address names a baba from the outside in. Voss and Home are empty where the address leaves them out.
 type Address struct {
 	Voss, Home, Baba string

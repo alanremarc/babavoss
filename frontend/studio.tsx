@@ -21,7 +21,7 @@ export function Studio({
   readonly bootstrap: StudioBootstrap
   readonly initialHome: ApiHomeSummary
 }) {
-  const { studio, parsedRoute, activeBabaId, settingsScope, lastBabaId, lostConnection, toasts } = useHomeTab(bootstrap, initialHome)
+  const { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts } = useHomeTab(bootstrap, initialHome)
   const alone = parsedRoute.kind === "home"
   const page = pageOf(parsedRoute)
 
@@ -45,8 +45,8 @@ export function Studio({
           )}
 
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-            {/* With no baba and no page in view, the sheet of the home stands alone */}
-            {alone && <section data-slot="home-alone" className="absolute inset-0 z-10 bg-well" />}
+            {/* With no baba and no page in view, the palette is the page */}
+            {alone && <section data-slot="nothing-in-view" className="absolute inset-0 z-10 bg-well" />}
 
             {/* An audit and one skill's views are pages of their own; settings open over them */}
             {page && (
@@ -68,7 +68,7 @@ export function Studio({
             <BabaScreens activeId={activeBabaId} />
           </div>
 
-          <Hud activeBabaId={activeBabaId} alone={alone} lastBabaId={lastBabaId} />
+          <Hud activeBabaId={activeBabaId} alone={alone} previousBabaId={previousBabaId} />
         </main>
 
         {settingsScope && <SettingsDialog scope={settingsScope} />}

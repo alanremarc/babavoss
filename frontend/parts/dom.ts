@@ -7,6 +7,11 @@ export function isOverlayOpen(): boolean {
   return document.querySelector('[role="menu"], [role="dialog"]') !== null
 }
 
+/** A menu or a dialog lies over the palette, or over the page when the palette is closed. */
+export function isPaletteCovered(): boolean {
+  return document.querySelector('[role="menu"], [role="dialog"]:not([data-slot="palette"])') !== null
+}
+
 export function spotsOf(options: readonly HTMLElement[]): readonly Spot[] {
   return options.map((el) => {
     const { left, top } = el.getBoundingClientRect()

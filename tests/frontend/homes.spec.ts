@@ -1,33 +1,7 @@
-// Unit tests for home addresses and the rows of homes
+// Unit tests for home addresses, the names of homes, and what counts as a path
 
 import { describe, expect, it } from "bun:test"
-import type { ApiHomeSummary } from "../../sdk/contracts/index.ts"
-import { folderQuery, homeOfUrl, isPathQuery, placeOf, placeParts, placeRows, homePath } from "../../frontend/core/homes.ts"
-
-function home(name: string, more: Partial<ApiHomeSummary> = {}): ApiHomeSummary {
-  return {
-    slug: name,
-    name,
-    path: `/work/${name}`,
-    addedAt: "",
-    lastSeenAt: "",
-    exists: true,
-    skillCount: 0,
-    openBabas: 0,
-    savedBabas: 0,
-    ...more,
-  }
-}
-
-const worktree = (name: string, repo: string, branch: string) =>
-  home(name, { isWorktree: true, repoRoot: `/work/${repo}`, branch })
-
-const rowsOf = (homes: readonly ApiHomeSummary[], query?: string) =>
-  placeRows(homes, query).map(({ place, nested }) => {
-    const { name, branch } = placeParts(place)
-
-    return nested ? `- ${branch}` : [name, branch].filter(Boolean).join(" / ")
-  })
+import { homeOfUrl, homePath, isPathQuery, placeLabel, placeOf, placeParts } from "../../frontend/core/homes.ts"
 
 describe("home addresses", () => {
   it("puts the home first and nothing before it", () => {
@@ -50,40 +24,24 @@ describe("home addresses", () => {
   })
 })
 
-describe("rows of homes", () => {
-  const HOMES = [
-    worktree("t3-1", "shop", "fix-cart"),
-    home("money"),
-    home("shop"),
-    worktree("t3-2", "gone", "try"),
-    home("vlad", { displayPath: "~" }),
-  ]
+describe("the name of a home", () => {
+  const main = { name: "shop", path: "/work/shop", repoRoot: "/work/shop", branch: "main" }
+  const worktree = { name: "t3-1", path: "/trees/t3-1", isWorktree: true, repoRoot: "/work/shop", branch: "fix-cart" }
 
-  it("nests a worktree under its repository, and names it in full when the repository is not listed", () => {
-    expect(rowsOf(HOMES)).toEqual(["gone / try", "home", "money", "shop", "- fix-cart"])
+  it("is the repository's for a worktree, with the branch it is on", () => {
+    expect(placeParts(worktree)).toEqual({ name: "shop", branch: "fix-cart" })
+    expect(placeParts(main)).toEqual({ name: "shop", branch: "main" })
+    expect(placeLabel(worktree)).toBe("shop / fix-cart")
+    expect(placeLabel(main)).toBe("shop")
   })
 
-  it("keeps only matches, so Enter opens what was typed", () => {
-    expect(rowsOf(HOMES, "cart")).toEqual(["shop / fix-cart"])
-    expect(rowsOf(HOMES, "shop")).toEqual(["shop", "- fix-cart"])
-    expect(rowsOf(HOMES, "nope")).toEqual([])
-  })
-
-  it("keeps every home in its place, whatever was used last", () => {
-    expect(rowsOf([...HOMES].reverse())).toEqual(rowsOf(HOMES))
+  it("says no branch without git, nor for the person's own folder", () => {
+    expect(placeParts({ name: "notes", path: "/work/notes" })).toEqual({ name: "notes" })
+    expect(placeParts({ name: "vlad", path: "/home/vlad", displayPath: "~" })).toEqual({ name: "home" })
   })
 })
 
-describe("folder paths in the field", () => {
-  it("tells a path from a search", () => {
-    expect(["~", "~/Work", "/tmp", "./x", "../x"].every(isPathQuery)).toBe(true)
-    expect(["shop", "fix/cart", ".config", ""].some(isPathQuery)).toBe(false)
-  })
-
-  it("shortens the home folder and lists what is inside", () => {
-    expect(folderQuery("/home/vlad/Work", "/home/vlad")).toBe("~/Work/")
-    expect(folderQuery("/home/vlad", "/home/vlad")).toBe("~/")
-    expect(folderQuery("/home/vladimir", "/home/vlad")).toBe("/home/vladimir/")
-    expect(folderQuery("/", "/home/vlad")).toBe("/")
-  })
+it("tells a path from a search", () => {
+  expect(["~", "~/Work", "/tmp", " /tmp"].every(isPathQuery)).toBe(true)
+  expect(["shop", "fix/cart", ".config", "~x", ""].some(isPathQuery)).toBe(false)
 })

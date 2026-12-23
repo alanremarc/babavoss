@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
-	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/git"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/hostcalls"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/machine"
@@ -61,8 +60,8 @@ func New(opts Options) *Voss {
 		files:         disk,
 		machine:       here,
 		inspectGit:    git.Inspect,
+		checkouts:     git.Checkouts,
 		history:       git.History{},
-		folders:       fspicker.Picker{},
 		vms:           opts.VMRunner,
 		homes:         stores.NewFileHomeStore(paths),
 		settings:      stores.NewFileSettingsStore(paths),

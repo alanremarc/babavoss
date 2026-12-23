@@ -23,6 +23,8 @@ export interface StudioSettings {
   readonly side: RailSide
   readonly motion: MotionPref
   readonly scale: number
+  /** Studio shows its bar. */
+  readonly bar: boolean
   readonly calls?: CallControls
 }
 
@@ -77,4 +79,5 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   side: "left",
   motion: "full",
   scale: 1,
+  bar: true,
 }

@@ -123,6 +123,7 @@ func (v *Voss) listHomes(ctx context.Context, onlyDir string) (contracts.ApiHome
 	}
 
 	homes := make([]contracts.ApiHomeSummary, 0, len(records))
+	var repos []string
 	for _, record := range records {
 		dir := v.abs(record.Path)
 		if onlyDir != "" && dir != onlyDir {
@@ -139,6 +140,9 @@ func (v *Voss) listHomes(ctx context.Context, onlyDir string) (contracts.ApiHome
 			home.SkillCount = len(skills)
 			git := v.inspectGit(dir)
 			home.IsGit, home.IsWorktree, home.Branch, home.RepoRoot = git.IsGit, git.IsWorktree, git.Branch, git.RepoRoot
+			if git.RepoRoot != "" && !slices.Contains(repos, git.RepoRoot) {
+				repos = append(repos, git.RepoRoot)
+			}
 		}
 		for _, in := range openIn {
 			if in == dir {
@@ -152,7 +156,37 @@ func (v *Voss) listHomes(ctx context.Context, onlyDir string) (contracts.ApiHome
 		}
 		homes = append(homes, home)
 	}
-	return contracts.ApiHomesResponse{Homes: homes}, nil
+	answer := contracts.ApiHomesResponse{Homes: homes}
+	if onlyDir == "" {
+		answer.Worktrees = v.unopenedCheckouts(repos, records)
+	}
+	return answer, nil
+}
+
+// unopenedCheckouts lists the checkouts of the homes' repositories that are no homes yet.
+func (v *Voss) unopenedCheckouts(repos []string, records []contracts.HomeRecord) []contracts.ApiWorktree {
+	known := make(map[string]bool, len(records))
+	for _, record := range records {
+		known[v.abs(record.Path)] = true
+	}
+	var unopened []contracts.ApiWorktree
+	for _, repo := range repos {
+		for _, dir := range v.checkouts(repo) {
+			if known[dir] {
+				continue
+			}
+			git := v.inspectGit(dir)
+			unopened = append(unopened, contracts.ApiWorktree{
+				Name:        core.HomeName(dir),
+				Path:        dir,
+				DisplayPath: core.ShortenHomePath(dir, v.files.UserHome()),
+				IsWorktree:  git.IsWorktree,
+				Branch:      git.Branch,
+				RepoRoot:    repo,
+			})
+		}
+	}
+	return unopened
 }
 
 // addHome makes a folder a home of this voss.

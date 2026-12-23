@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -92,13 +91,6 @@ window.__baba = {
 	if auditPatch.Effective.Enabled {
 		t.Fatalf("expected audit enabled=false after PATCH")
 	}
-
-	// fs/browse + fs/discover.
-	browseResp := doReq(t, http.MethodGet, baseURL(v)+"/__api/fs/browse?path="+url.QueryEscape(home), "", auth, nil)
-	if browseResp.StatusCode != 200 {
-		t.Fatalf("fs/browse: status=%d", browseResp.StatusCode)
-	}
-	_ = browseResp.Body.Close()
 
 	// POST /__api/shutdown gracefully stops voss.
 	shutResp := doReq(t, http.MethodPost, baseURL(v)+"/__api/shutdown", "", auth, nil)

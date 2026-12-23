@@ -20,6 +20,18 @@ type ApiHomeSummary struct {
 // ApiHomesResponse is returned by GET /__api/homes.
 type ApiHomesResponse struct {
 	Homes []ApiHomeSummary `json:"homes"`
+	// Worktrees are the checkouts of the homes' repositories that no home was opened in yet.
+	Worktrees []ApiWorktree `json:"worktrees,omitempty"`
+}
+
+// ApiWorktree is a checkout of a repository that is no home yet. The main one is no worktree.
+type ApiWorktree struct {
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	DisplayPath string `json:"displayPath"`
+	IsWorktree  bool   `json:"isWorktree,omitempty"`
+	Branch      string `json:"branch,omitempty"`
+	RepoRoot    string `json:"repoRoot"`
 }
 
 // ApiAddHomeRequest is sent to POST /__api/homes.
@@ -50,44 +62,28 @@ type ApiSkillsResponse struct {
 	Skills []ApiSkillSummary `json:"skills"`
 }
 
-// FsDirectoryEntry describes a candidate home directory shown in the voss's sheet.
-type FsDirectoryEntry struct {
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	DisplayPath string `json:"displayPath"`
-	IsGit       bool   `json:"isGit"`
-	IsWorktree  bool   `json:"isWorktree"`
-	Branch      string `json:"branch,omitempty"`
-	RepoRoot    string `json:"repoRoot,omitempty"`
-	SkillCount  int    `json:"skillCount"`
-	BabaCount   int    `json:"babaCount"`
-	UpdatedAt   string `json:"updatedAt,omitempty"`
-}
+// PlaceKind says what a typed path leads to.
+type PlaceKind string
 
-// ApiFsDiscoverResponse is returned by GET /__api/fs/discover.
-type ApiFsDiscoverResponse struct {
-	UserHomeDir           string             `json:"userHomeDir"`
-	NativePickerSupported bool               `json:"nativePickerSupported"`
-	Homes                 []FsDirectoryEntry `json:"homes"`
-}
+const (
+	PlaceFolder   PlaceKind = "folder"
+	PlaceFirmware PlaceKind = "firmware"
+)
 
-// ApiFsBrowseResponse is returned by GET /__api/fs/browse.
-type ApiFsBrowseResponse struct {
-	UserHomeDir string             `json:"userHomeDir"`
-	Dir         string             `json:"dir"`
-	DisplayDir  string             `json:"displayDir"`
-	ParentDir   *string            `json:"parentDir"`
-	Prefix      string             `json:"prefix"`
-	Exists      bool               `json:"exists"`
-	Current     *FsDirectoryEntry  `json:"current,omitempty"`
-	Entries     []FsDirectoryEntry `json:"entries"`
-}
-
-// ApiFsPickResponse is returned by POST /__api/fs/pick.
-type ApiFsPickResponse struct {
-	OK        bool   `json:"ok"`
-	Supported bool   `json:"supported"`
-	Cancelled bool   `json:"cancelled,omitempty"`
-	Path      string `json:"path,omitempty"`
-	Message   string `json:"message,omitempty"`
+// ApiPlaceResponse is returned by GET /__api/place?path=<typed path>: a folder that can be opened as a home, or a
+// firmware file a baba can be made from. Anything else is a 404.
+type ApiPlaceResponse struct {
+	Kind        PlaceKind `json:"kind"`
+	Path        string    `json:"path"`
+	DisplayPath string    `json:"displayPath"`
+	// Name is the folder's, or what the firmware calls itself.
+	Name string `json:"name"`
+	// Description says when to make a baba from the firmware.
+	Description string `json:"description,omitempty"`
+	HasUI       bool   `json:"hasUi,omitempty"`
+	// Slug names the home when the folder is one already.
+	Slug       string `json:"slug,omitempty"`
+	IsWorktree bool   `json:"isWorktree,omitempty"`
+	Branch     string `json:"branch,omitempty"`
+	RepoRoot   string `json:"repoRoot,omitempty"`
 }

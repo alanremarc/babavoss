@@ -48,6 +48,7 @@ const (
 	SettingKeySide   StudioSettingKey = "side"
 	SettingKeyMotion StudioSettingKey = "motion"
 	SettingKeyScale  StudioSettingKey = "scale"
+	SettingKeyBar    StudioSettingKey = "bar"
 	SettingKeyCalls  StudioSettingKey = "calls"
 )
 
@@ -72,6 +73,7 @@ type StudioSettings struct {
 	Side          RailSide       `json:"side"`
 	Motion        MotionPref     `json:"motion"`
 	Scale         float64        `json:"scale"`
+	Bar           bool           `json:"bar"` // Studio shows its bar
 	Calls         CallControls   `json:"calls"`
 }
 
@@ -85,6 +87,7 @@ type StudioSettingsPatch struct {
 	Side   *RailSide       `json:"side,omitempty"`
 	Motion *MotionPref     `json:"motion,omitempty"`
 	Scale  *float64        `json:"scale,omitempty"`
+	Bar    *bool           `json:"bar,omitempty"`
 	Calls  *CallControls   `json:"calls,omitempty"`
 }
 
@@ -137,6 +140,7 @@ var DefaultStudioSettings = StudioSettings{
 	Side:          RailLeft,
 	Motion:        MotionFull,
 	Scale:         1,
+	Bar:           true,
 }
 
 // ConfigLayer identifies one of the three scoped configuration layers.

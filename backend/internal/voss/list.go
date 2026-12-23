@@ -6,10 +6,12 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"path"
 	"sort"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 // listSkills lists the skills a home can use.
@@ -121,13 +123,13 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		row.Avatar = babaAvatarURL(id, avatars[id])
 		row.BlueprintAvatar = blueprintAvatarURL(row.HomeDir, row.Skill, v.drawnFor(row.HomeDir, id, row.Skill, blueprints)) + "&baba=" + url.QueryEscape(id)
 		row.URL = v.babaURL(row.Skill, id)
-		row.StudioURL = v.studioBabaURL(ctx, row.HomeDir, id)
 		byID[id] = row
 	}
 	v.addressBabas(ctx, byID, inFolder)
 
 	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
 	for _, row := range byID {
+		row.StudioURL = v.studioBabaURL(ctx, row)
 		babas = append(babas, row)
 	}
 	sort.Slice(babas, func(i, j int) bool {
@@ -183,7 +185,7 @@ func (v *Voss) babaURL(skill, babaID string) string {
 	return fmt.Sprintf("http://%s.%s.localhost:%d/", skill, babaID, v.port())
 }
 
-// studioURL links to a place inside a home. A folder that is not registered has no address, so it links to the voss's own sheet.
+// studioURL links to a place inside a home. A folder that is not registered has no address, so it links to the voss's own page.
 func (v *Voss) studioURL(ctx context.Context, homeDir, place string) string {
 	base := fmt.Sprintf("http://localhost:%d/", v.port())
 	if strings.TrimSpace(homeDir) == "" {
@@ -196,6 +198,12 @@ func (v *Voss) studioURL(ctx context.Context, homeDir, place string) string {
 	return base + url.PathEscape(home.Slug) + place
 }
 
-func (v *Voss) studioBabaURL(ctx context.Context, homeDir, babaID string) string {
-	return v.studioURL(ctx, homeDir, "/babas/"+url.PathEscape(babaID))
+// studioBabaURL links to a baba by its name, as its address writes it. A baba whose address needs its id, or whose name is
+// a page of Studio, is linked by its id.
+func (v *Voss) studioBabaURL(ctx context.Context, baba contracts.ApiBabaSummary) string {
+	word := path.Base(baba.Address)
+	if baba.Address == "" || word == baba.BabaID || core.IsStudioPage(word) {
+		return v.studioURL(ctx, baba.HomeDir, "/babas/"+url.PathEscape(baba.BabaID))
+	}
+	return v.studioURL(ctx, baba.HomeDir, "/"+url.PathEscape(word))
 }

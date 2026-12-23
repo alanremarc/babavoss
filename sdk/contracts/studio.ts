@@ -5,7 +5,7 @@ import type { SkillsView } from "./promptware.ts"
 import type { ApiBabaSummary, ApiHomeSummary, ApiSkillSummary, ApiStatusResponse } from "./rpc.ts"
 import type { LayeredSettingsSnapshot, StudioSettings } from "./settings.ts"
 
-/** What the voss put in the page: the home `homeSlug`, or its own sheet when there is none. */
+/** What the voss put in the page: the home `homeSlug`, or every home when there is none. */
 export interface StudioInitialState {
   readonly homeSlug?: string
   /** The address named a home that is not registered. */

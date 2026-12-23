@@ -7,7 +7,7 @@ import { isStepKey, stepOption } from "../core/keys.ts"
 import { spotsOf } from "../parts/dom.ts"
 import { RING } from "../parts/ring.ts"
 import { useBriefly } from "../parts/use-briefly.ts"
-import { MARK, SHEET_ROW, SHEET_ROW_HOVER } from "./sheet.tsx"
+import { MARK, ROW, ROW_HOVER } from "./row.ts"
 
 /** How wide a menu is, in pixels: 17rem. */
 const MENU_WIDTH = 272
@@ -169,7 +169,7 @@ function Address({ text }: { readonly text: string }) {
         void navigator.clipboard?.writeText(text)
         setCopied(true)
       }}
-      className={cn(SHEET_ROW, SHEET_ROW_HOVER, RING, "group/address h-7 flex-none focus-visible:ring-inset")}
+      className={cn(ROW, ROW_HOVER, RING, "group/address h-7 flex-none focus-visible:ring-inset")}
     >
       <span className="min-w-0 flex-1 truncate font-mono text-meta text-foreground/85">{text}</span>
       <span className={cn("shrink-0 text-meta text-subtle-foreground", !copied && "opacity-0 group-hover/address:opacity-100 group-focus-visible/address:opacity-100")}>
@@ -195,7 +195,7 @@ export function MenuAddresses({ address }: { readonly address: string }) {
   )
 }
 
-const ACTION = cn(SHEET_ROW, SHEET_ROW_HOVER, RING, "focus-visible:ring-inset")
+const ACTION = cn(ROW, ROW_HOVER, RING, "focus-visible:ring-inset")
 
 export function MenuActions({ children }: { readonly children: ReactNode }) {
   return (

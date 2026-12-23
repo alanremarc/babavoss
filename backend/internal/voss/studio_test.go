@@ -11,6 +11,7 @@ import (
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/vm"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 func TestServeStudioHydratesTheHomeInTheURL(t *testing.T) {
@@ -118,7 +119,7 @@ func TestStudioTabSeesOnlyItsHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := fmt.Sprintf("http://localhost:%d/%s/babas/%s", info.Port, a.Slug, babaA.BabaID); babaA.StudioURL != want {
+	if want := fmt.Sprintf("http://localhost:%d/%s/%s", info.Port, a.Slug, core.AddressWord(babaA.Name)); babaA.Name == "" || babaA.StudioURL != want {
 		t.Fatalf("baba link = %q, want %q", babaA.StudioURL, want)
 	}
 
@@ -142,6 +143,9 @@ func TestStudioTabSeesOnlyItsHome(t *testing.T) {
 		return parsed.Initial
 	}
 
+	if byName := load("/" + b.Slug + "/" + core.AddressWord(babaB.Name)); byName.HomeSlug != b.Slug || len(byName.Babas) != 1 || byName.Babas[0].StudioURL != babaB.StudioURL {
+		t.Fatalf("a link by name does not lead into its home: %+v", byName)
+	}
 	tab := load("/" + b.Slug + "/babas/" + babaB.BabaID)
 	if tab.HomeSlug != b.Slug || len(tab.Homes) != 1 || len(tab.Babas) != 1 || tab.Babas[0].BabaID != babaB.BabaID {
 		t.Fatalf("the tab of a home shows more than its home: %+v", tab)

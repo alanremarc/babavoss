@@ -11,8 +11,8 @@ import { useHeldCalls } from "../voss/use-held-calls.ts"
 import { useAppearance } from "./appearance.ts"
 import type { StudioContextValue } from "./context.ts"
 import { useBabas } from "./use-babas.ts"
-import { useLastBaba } from "./use-last-baba.ts"
 import { usePlace } from "./use-place.ts"
+import { useSeenBabas } from "./use-seen-babas.ts"
 import { useSettings } from "./use-settings.ts"
 import { useStatus } from "./use-status.ts"
 import { useToasts } from "./use-toasts.ts"
@@ -24,10 +24,10 @@ export function useHomeTab(bootstrap: StudioBootstrap, initialHome: ApiHomeSumma
   const [skills, setSkills] = useState(bootstrap.initial.skills)
   const [promptware, setPromptware] = useState(bootstrap.initial.promptware)
 
-  const { route, settingsScope, navigate } = usePlace(slug)
+  const { route, settingsScope, lostLink, navigate, relink } = usePlace(slug, bootstrap.initial.babas)
   const parsedRoute = useMemo(() => parseRoute(route), [route])
   const activeBabaId = parsedRoute.kind === "baba" ? parsedRoute.babaId : null
-  const lastBabaId = useLastBaba(slug, activeBabaId)
+  const previousBabaId = useSeenBabas(slug, activeBabaId)
 
   const { toasts, notify } = useToasts()
   const { calls: heldCalls, read: readCalls, hear: hearCalls } = useHeldCalls(bootstrap.initial.calls)
@@ -60,6 +60,13 @@ export function useHomeTab(bootstrap: StudioBootstrap, initialHome: ApiHomeSumma
     refresh,
   })
   const { babas, openBaba } = babaLife
+  useEffect(() => relink(babas), [babas, relink, route, settingsScope])
+
+  useEffect(() => {
+    if (lostLink) {
+      notify(`This home has no baba named ${lostLink}`)
+    }
+  }, [lostLink, notify])
 
   const refreshHome = useCallback(async () => {
     try {
@@ -140,5 +147,5 @@ export function useHomeTab(bootstrap: StudioBootstrap, initialHome: ApiHomeSumma
     refreshHome,
   }
 
-  return { studio, parsedRoute, activeBabaId, settingsScope, lastBabaId, lostConnection, toasts }
+  return { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts }
 }

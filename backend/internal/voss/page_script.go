@@ -80,6 +80,19 @@ func renderPageScript(config pageConfig) string {
     }
   }
 
+  // The key of Studio's palette leaves the frame, and no other key does. It is caught before the baba's own keys. The
+  // message holds nothing, and only a Studio of this voss can frame the page, so it needs no named receiver.
+  if (cfg.page === "screen" && typeof window !== "undefined" && window.parent && window.parent !== window) {
+    window.addEventListener("keydown", (e) => {
+      const key = String(e.key).toLowerCase();
+      const k = e.code === "KeyK" && !/^[a-z]$/.test(key) ? "k" : key; // a layout without Latin letters
+      if (k !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) window.parent.postMessage({ type: "baba:palette", babaId: cfg.babaId }, "*");
+    }, true);
+  }
+
   let ws = null;
   let seq = 0;
   let currentGen = 0;

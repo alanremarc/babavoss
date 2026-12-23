@@ -107,6 +107,18 @@ export interface ApiHomeSummary extends HomeRecord {
 
 export interface ApiHomesResponse {
   readonly homes: readonly ApiHomeSummary[]
+  /** The checkouts of the homes' repositories that no home was opened in yet. */
+  readonly worktrees?: readonly ApiWorktree[]
+}
+
+/** A checkout of a repository that is no home yet. The main one is no worktree. */
+export interface ApiWorktree {
+  readonly name: string
+  readonly path: string
+  readonly displayPath: string
+  readonly isWorktree?: boolean
+  readonly branch?: string
+  readonly repoRoot: string
 }
 
 export interface ApiAddHomeRequest {
@@ -513,40 +525,19 @@ export interface StudioEvent {
   readonly payload?: unknown
 }
 
-export interface FsDirectoryEntry {
-  readonly name: string
+/** `GET /__api/place?path=<typed path>`: a folder that can be opened as a home, or a firmware file. Anything else is a 404. */
+export interface ApiPlaceResponse {
+  readonly kind: "folder" | "firmware"
   readonly path: string
   readonly displayPath: string
-  readonly isGit: boolean
-  readonly isWorktree: boolean
+  /** The folder's, or what the firmware calls itself. */
+  readonly name: string
+  /** When to make a baba from the firmware. */
+  readonly description?: string
+  readonly hasUi?: boolean
+  /** Names the home when the folder is one already. */
+  readonly slug?: string
+  readonly isWorktree?: boolean
   readonly branch?: string
   readonly repoRoot?: string
-  readonly skillCount: number
-  readonly babaCount: number
-  readonly updatedAt?: string
-}
-
-export interface ApiFsDiscoverResponse {
-  readonly userHomeDir: string
-  readonly nativePickerSupported: boolean
-  readonly homes: readonly FsDirectoryEntry[]
-}
-
-export interface ApiFsBrowseResponse {
-  readonly userHomeDir: string
-  readonly dir: string
-  readonly displayDir: string
-  readonly parentDir: string | null
-  readonly prefix: string
-  readonly exists: boolean
-  readonly current?: FsDirectoryEntry
-  readonly entries: readonly FsDirectoryEntry[]
-}
-
-export interface ApiFsPickResponse {
-  readonly ok: boolean
-  readonly supported: boolean
-  readonly cancelled?: boolean
-  readonly path?: string
-  readonly message?: string
 }

@@ -1,5 +1,8 @@
 // Addresses inside one home's tab: what a place shows, and whose settings are open over it
 
+import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
+import { pathOfUrl } from "./homes.ts"
+
 /** Every place is written without the home segment: Studio adds and removes it in the browser's address. */
 export type StudioRoute =
   | { readonly kind: "home" }
@@ -12,6 +15,28 @@ export type StudioRoute =
 
 export function babaPlace(babaId: string): string {
   return `/babas/${encodeURIComponent(babaId)}`
+}
+
+/** The place in a link to a baba, as the voss writes it: its name, or its id where the name leads elsewhere. */
+export function linkOf(baba: Pick<ApiBabaSummary, "babaId" | "studioUrl">): string {
+  const parts = pathOfUrl(baba.studioUrl).split("/").slice(2)
+
+  return parts.length > 0 ? `/${parts.join("/")}` : babaPlace(baba.babaId)
+}
+
+/** What comes first in the place of a page. A baba with such a name is linked by its id. */
+const PAGES = new Set(["babas", "skills", "audit", "settings"])
+
+/** The place a link leads to: a baba's name becomes its id. Null for a name that no baba here has. */
+export function placeOfLink(link: string, babas: readonly Pick<ApiBabaSummary, "babaId" | "studioUrl">[]): string | null {
+  const [word, ...more] = (link.split("?")[0] ?? "").split("/").filter(Boolean)
+  if (!word || PAGES.has(word) || more.length > 0) {
+    return link
+  }
+  const name = decodeURIComponent(word).toLowerCase()
+  const baba = babas.find((b) => decodeURIComponent(linkOf(b)) === `/${name}`) ?? babas.find((b) => b.babaId === name)
+
+  return baba ? babaPlace(baba.babaId) : null
 }
 
 export function skillPlace(skill: string, view: "" | "/audit" | "/settings" = ""): string {
@@ -36,13 +61,13 @@ export function parseRoute(place: string): StudioRoute {
   return { kind: "home" }
 }
 
-/** The page a route shows under the HUD. */
+/** The page a route shows. */
 export type PageScope =
   | { readonly kind: "voss"; readonly view: "audit" }
   | { readonly kind: "home"; readonly view: "audit" }
   | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" }
 
-/** Null for a baba, and for the sheet of the home alone. */
+/** Null for a baba, and where nothing is in view. */
 export function pageOf(route: StudioRoute): PageScope | null {
   switch (route.kind) {
     case "audit":

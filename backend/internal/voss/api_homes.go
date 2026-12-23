@@ -1,9 +1,8 @@
-// The API routes about homes: which there are, the folders that could be one, and the skills in them.
+// The API routes about homes: which there are, what a typed path leads to, and the skills in them.
 package voss
 
 import (
 	"net/http"
-	"path/filepath"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -37,30 +36,8 @@ func (v *Voss) apiRemoveHome(r *http.Request) (any, error) {
 	return map[string]any{"ok": true, "slug": slug}, nil
 }
 
-func (v *Voss) apiDiscoverFolders(r *http.Request) (any, error) {
-	var roots []string
-	if v.defaultHomeDir != "" {
-		roots = append(roots, v.defaultHomeDir)
-	}
-	homes, _ := v.homes.List(r.Context())
-	for _, home := range homes {
-		roots = append(roots, filepath.Dir(home.Path))
-	}
-	return v.folders.Discover(roots), nil
-}
-
-func (v *Voss) apiBrowseFolder(r *http.Request) (any, error) {
-	return v.folders.Browse(r.URL.Query().Get("path")), nil
-}
-
-func (v *Voss) apiPickFolder(r *http.Request) (any, error) {
-	if err := needsPerson(r, "Opening a native OS folder picker requires explicit user interaction"); err != nil {
-		return nil, err
-	}
-	body, _, _ := decode[struct {
-		StartDir string `json:"startDir"`
-	}](v, r)
-	return v.folders.Pick(r.Context(), body.StartDir), nil
+func (v *Voss) apiPlace(r *http.Request) (any, error) {
+	return v.placeAt(r.Context(), r.URL.Query().Get("path"), v.homeFromQuery(r))
 }
 
 func skillScope(r *http.Request) contracts.SkillScope {

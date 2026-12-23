@@ -30,6 +30,7 @@ const SNAPSHOT: LayeredSettingsSnapshot = {
     side: "default",
     motion: "default",
     scale: "person",
+    bar: "default",
     calls: "default",
   },
   layers: {

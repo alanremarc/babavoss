@@ -46,11 +46,6 @@ func IsFile(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// IsDirEntry says whether an entry of a listed folder is a folder or a link to one. path is where the entry lies.
-func IsDirEntry(entry fs.DirEntry, path string) bool {
-	return entry.IsDir() || entry.Type()&fs.ModeSymlink != 0 && IsDir(path)
-}
-
 // CompareNames orders names as a person reads them, without regard to case first.
 func CompareNames(a, b string) int {
 	return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))

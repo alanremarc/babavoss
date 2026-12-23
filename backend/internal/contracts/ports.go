@@ -234,6 +234,10 @@ type Checkout struct {
 // InspectCheckout reads the checkout at dir. A folder that is none gives a zero Checkout.
 type InspectCheckout func(dir string) Checkout
 
+// ListCheckouts returns the folders of a repository's checkouts that exist: the main one at repoRoot first, then its
+// worktrees by path. A folder that is no repository has none.
+type ListCheckouts func(repoRoot string) []string
+
 // FirmwareHistory finds older versions of a firmware file in the git repository around it. Without git, a repository, or
 // a commit that holds the version, there is none to find, and that is no error.
 type FirmwareHistory interface {
@@ -242,15 +246,6 @@ type FirmwareHistory interface {
 	// Take writes the firmware and the files beside it, as a commit with that version holds them, into a folder of its own.
 	// It returns the path of the firmware there, or "" when there is none. remove deletes the folder, and is never nil.
 	Take(ctx context.Context, file, version string) (taken string, remove func())
-}
-
-// FolderPicker helps a person choose the folder of a home.
-type FolderPicker interface {
-	// Discover finds folders that look like homes, in the usual places and in roots.
-	Discover(roots []string) ApiFsDiscoverResponse
-	Browse(path string) ApiFsBrowseResponse
-	// Pick opens the system's own dialog.
-	Pick(ctx context.Context, startDir string) ApiFsPickResponse
 }
 
 // Machine is the computer the voss runs on.

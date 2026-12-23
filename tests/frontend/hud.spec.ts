@@ -1,11 +1,10 @@
-// Unit specs for what the HUD's sheets list, their arrow keys, and the addresses they lead to
+// Unit specs for the skills of a home, the keys of the HUD, and the addresses it leads to
 
 import { describe, expect, test } from "bun:test"
-import { awakeByHome } from "../../frontend/core/babas.ts"
-import { type Spot, stepOption } from "../../frontend/core/keys.ts"
+import { isPaletteKey, paletteAskedIn, type Spot, stepOption } from "../../frontend/core/keys.ts"
 import { skillEntriesOf, skillPageOf } from "../../frontend/core/skill-entry.ts"
-import { babaPlace, parseRoute, settingsScopeOf, skillPlace } from "../../frontend/core/studio-routes.ts"
-import type { ApiBabaSummary, ApiSkillSummary, BabaStatus, SkillSummary } from "../../sdk/contracts/index.ts"
+import { babaPlace, linkOf, parseRoute, placeOfLink, settingsScopeOf, skillPlace } from "../../frontend/core/studio-routes.ts"
+import type { ApiBabaSummary, ApiSkillSummary, SkillSummary } from "../../sdk/contracts/index.ts"
 
 const skill = (name: string, more: Partial<ApiSkillSummary> = {}): ApiSkillSummary =>
   ({ name, description: "", version: "1", hasUi: true, path: "", paths: {}, ...more }) as ApiSkillSummary
@@ -99,19 +98,52 @@ describe("addresses", () => {
   })
 })
 
-describe("the babas awake in each home", () => {
-  const awake = (babaId: string, home: string, at: string, status: BabaStatus = "awake"): ApiBabaSummary =>
-    ({ babaId, skill: "notes", status, updatedAt: at, studioUrl: `http://localhost:7777/${home}/babas/${babaId}` }) as ApiBabaSummary
+describe("links by name", () => {
+  const at = (babaId: string, place: string) => ({ babaId, studioUrl: `http://localhost:7777/shop${place}` })
+  const babas = [at("canvas-1a2b", "/bolu"), at("canvas-3c4d", "/babas/canvas-3c4d"), at("notes-5e6f", "/babas/notes-5e6f")]
 
-  test("are grouped by the home their address names, newest change first", () => {
-    const byHome = awakeByHome([
-      awake("a", "shop", "2026-12-22T10:00:00Z"),
-      awake("b", "shop", "2026-12-22T11:00:00Z", "shown"),
-      awake("c", "t3-1af1f227", "2026-12-22T09:00:00Z"),
-      awake("d", "shop", "2026-12-22T12:00:00Z", "asleep"),
-    ])
+  test("a baba is linked as the voss wrote it", () => {
+    expect(babas.map(linkOf)).toEqual(["/bolu", "/babas/canvas-3c4d", "/babas/notes-5e6f"])
+    expect(linkOf({ babaId: "canvas-1a2b", studioUrl: "" })).toBe("/babas/canvas-1a2b")
+  })
 
-    expect([...byHome.keys()]).toEqual(["shop", "t3-1af1f227"])
-    expect(byHome.get("shop")!.map((b) => b.babaId)).toEqual(["b", "a"])
+  test("a name leads to its baba, however it is written, and an id goes on working", () => {
+    expect(placeOfLink("/bolu", babas)).toBe("/babas/canvas-1a2b")
+    expect(placeOfLink("/Bolu?x=1", babas)).toBe("/babas/canvas-1a2b")
+    expect(placeOfLink("/canvas-3c4d", babas)).toBe("/babas/canvas-3c4d")
+    expect(placeOfLink("/babas/canvas-1a2b", babas)).toBe("/babas/canvas-1a2b")
+  })
+
+  test("the words of pages go on meaning the pages, and an unknown name leads nowhere", () => {
+    for (const page of ["/", "/babas", "/skills", "/audit", "/settings", "/settings/voss"]) {
+      expect(placeOfLink(page, [at("x-1", page)])).toBe(page)
+    }
+    expect(placeOfLink("/nobody", babas)).toBeNull()
+  })
+})
+
+describe("the key of the palette", () => {
+  const press = (key: string, more: object = {}) => isPaletteKey({ key, code: "", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...more })
+
+  test("is Ctrl K or ⌘ K and nothing near it", () => {
+    expect(press("k", { ctrlKey: true })).toBe(true)
+    expect(press("K", { metaKey: true })).toBe(true)
+    expect(press("k")).toBe(false)
+    expect(press("k", { ctrlKey: true, metaKey: true })).toBe(false)
+    expect(press("K", { ctrlKey: true, shiftKey: true })).toBe(false)
+    expect(press("k", { ctrlKey: true, altKey: true })).toBe(false)
+    expect(press("j", { ctrlKey: true })).toBe(false)
+  })
+
+  test("is known by its place on a layout without Latin letters, and by its letter on one that moves them", () => {
+    expect(press("л", { ctrlKey: true, code: "KeyK" })).toBe(true)
+    expect(press("t", { ctrlKey: true, code: "KeyK" })).toBe(false)
+  })
+
+  test("comes out of a baba's frame as one message of one shape", () => {
+    expect(paletteAskedIn({ type: "baba:palette", babaId: "canvas-1" })).toBe("canvas-1")
+    for (const other of [null, "baba:palette", {}, { type: "baba:palette" }, { type: "baba:palette", babaId: 1 }, { type: "other", babaId: "canvas-1" }]) {
+      expect(paletteAskedIn(other)).toBeNull()
+    }
   })
 })

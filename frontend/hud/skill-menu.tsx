@@ -1,16 +1,26 @@
-// The menu of a skill of the home this tab shows: what it is for, a new baba of it, and its pages
+// The menu of the firmware of a home: what it is for, a new baba from it, and its pages
 
 import { type SkillEntry, skillPageOf } from "../core/skill-entry.ts"
 import { skillPlace } from "../core/studio-routes.ts"
 import { BlueprintAvatar } from "../parts/skill-face.tsx"
-import { useStudio } from "../tab/context.ts"
 import { MenuAction, MenuActions, MenuHead } from "./menu.tsx"
 
-export function SkillMenu({ entry, close }: { readonly entry: SkillEntry; readonly close: () => void }) {
-  const { navigate, openBaba } = useStudio()
-  const to = (place: string) => () => {
+export function SkillMenu({
+  entry,
+  go,
+  onNew,
+  close,
+}: {
+  readonly entry: SkillEntry
+  /** Shows a page of its home. */
+  readonly go: (place: string) => void
+  /** Makes a new baba from it. */
+  readonly onNew: () => void
+  readonly close: () => void
+}) {
+  const then = (run: () => void) => () => {
     close()
-    navigate(place)
+    run()
   }
 
   return (
@@ -25,26 +35,20 @@ export function SkillMenu({ entry, close }: { readonly entry: SkillEntry; readon
       )}
       <MenuActions>
         {entry.opensBabas && (
-          <MenuAction
-            action="new-baba"
-            onRun={() => {
-              close()
-              void openBaba(entry.skill)
-            }}
-          >
+          <MenuAction action="new-baba" onRun={then(onNew)}>
             New baba
           </MenuAction>
         )}
-        <MenuAction action="show-skill" onRun={to(skillPageOf(entry))}>
+        <MenuAction action="show-skill" onRun={then(() => go(skillPageOf(entry)))}>
           Show skill
         </MenuAction>
         {entry.hasBlueprint && (
-          <MenuAction action="skill-audit" onRun={to(skillPlace(entry.skill, "/audit"))}>
+          <MenuAction action="skill-audit" onRun={then(() => go(skillPlace(entry.skill, "/audit")))}>
             Audit
           </MenuAction>
         )}
         {entry.hasSettings && (
-          <MenuAction action="skill-settings" onRun={to(skillPlace(entry.skill, "/settings"))}>
+          <MenuAction action="skill-settings" onRun={then(() => go(skillPlace(entry.skill, "/settings")))}>
             Settings
           </MenuAction>
         )}

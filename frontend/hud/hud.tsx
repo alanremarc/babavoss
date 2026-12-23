@@ -1,130 +1,169 @@
-// The HUD of one browser tab: at rest the faces of the voss, the home and the baba in view, and opened the sheet of the voss or of the home
+// The HUD of one browser tab: the bar at rest, the palette over the baba in view or alone, and the calls that wait
 
-import { useCallback, useEffect, useRef, useState } from "react"
-import { cn } from "babavoss/ui"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
-import { babaAbout, babaHint, isAwake, listBabas } from "../core/babas.ts"
-import { placeLabel } from "../core/homes.ts"
-import { vossFacts } from "../core/voss-facts.ts"
-import { BabaAvatar } from "../parts/baba-face.tsx"
-import { isOverlayOpen } from "../parts/dom.ts"
-import { HomeMark } from "../parts/home-face.tsx"
-import { VossMark } from "../parts/voss-face.tsx"
+import { isPaletteCovered } from "../parts/dom.ts"
 import { useStudio } from "../tab/context.ts"
+import { pickHome } from "../tab/picked-home.ts"
+import { usePaletteKey } from "../tab/use-palette-key.ts"
+import { useVoss, useVossStream } from "../voss/use-voss.ts"
 import { BabaMenu } from "./baba-menu.tsx"
+import { Bar } from "./bar.tsx"
 import { HeldCalls } from "./held-calls.tsx"
-import { HomeMenu } from "./home-menu.tsx"
-import { HomeSheet } from "./home-sheet.tsx"
-import { Menu, type MenuOf } from "./menu.tsx"
-import { Rest } from "./rest.tsx"
-import { Edge, HUD_ALONE, HUD_OVER, Inner, Sheet } from "./sheet.tsx"
-import { VossMenu } from "./voss-menu.tsx"
-import { VossSheet } from "./voss-sheet.tsx"
+import type { MenuOf } from "./menu.tsx"
+import { type OwnHome, Palette } from "./palette.tsx"
 
-/** What holds babas, and so has a sheet that lists what is inside. */
-type Level = "voss" | "home"
+/** Where the palette stands: in the centre at its full height. A shorter one keeps its field in the same place. */
+export function PaletteStage({ children }: { readonly children: ReactNode }) {
+  return (
+    <div data-slot="palette-stage" className="pointer-events-none absolute inset-0 z-40 flex justify-center px-3">
+      <div className="absolute top-[max(0.75rem,calc(50%-15rem))] flex max-h-[min(30rem,calc(100%-1.5rem))] w-[36rem] max-w-[calc(100%-1.5rem)] flex-col">{children}</div>
+    </div>
+  )
+}
+
+/** The bottom left corner: the calls that wait, over the bar. */
+export function Corner({ children }: { readonly children: ReactNode }) {
+  return (
+    <div
+      data-slot="hud"
+      className="pointer-events-none absolute bottom-3 left-3 z-40 flex max-h-[calc(100%-1.5rem)] w-[27rem] max-w-[calc(100%-1.5rem)] flex-col justify-end gap-2 *:pointer-events-auto"
+    >
+      {children}
+    </div>
+  )
+}
+
+function focusScreen(babaId: string | null): void {
+  if (babaId) {
+    document.querySelector<HTMLElement>(`[data-baba-frame="${CSS.escape(babaId)}"]`)?.focus()
+  }
+}
 
 export function Hud({
   activeBabaId,
   alone,
-  lastBabaId,
+  previousBabaId,
 }: {
   /** The baba in view. */
   readonly activeBabaId: string | null
-  /** Nothing lies under the HUD, so the sheet of the home is the page. */
+  /** Neither a baba nor a page is in view, so the palette is the page. */
   readonly alone: boolean
-  /** The baba last in view in this tab, to go back to. */
-  readonly lastBabaId: () => string | null
+  /** The baba that was in view before that one, or last when none is. */
+  readonly previousBabaId: string | null
 }) {
-  const { api, babas, bootstrap, heldCalls, home, navigate, notify, openBaba, openingIds, route, show, unreadIds } = useStudio()
-  const [asked, setAsked] = useState<Level | null>(null)
+  const studio = useStudio()
+  const { api, babas, bootstrap, closingIds, giveFile, heldCalls, home, navigate, notify, openBaba, openingIds, openingSkills, pendingIds, route, settings, skillEntries, unreadIds } =
+    studio
+  const [asked, setAsked] = useState(false)
+  const open = asked || alone
 
-  // Whatever the person chose is in view now, and the sheet has done its work.
+  // Whatever the person chose is in view now, and the palette has done its work.
   const [seenRoute, setSeenRoute] = useState(route)
   if (seenRoute !== route) {
     setSeenRoute(route)
-    setAsked(null)
+    setAsked(false)
   }
 
-  const activeBaba = babas.find((baba) => baba.babaId === activeBabaId)
-  const level: Level | null = asked ?? (alone ? "home" : null)
-  const over = level !== null && !alone
-
   const close = useCallback(() => {
-    setAsked(null)
+    setAsked(false)
+    focusScreen(activeBabaId)
+  }, [activeBabaId])
+
+  // A baba that was picked gets the keys, so that the next Ctrl K comes from its screen.
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      focusScreen(activeBabaId)
+    }
+    wasOpen.current = open
+  }, [activeBabaId, open])
+
+  useEffect(() => {
     if (activeBabaId) {
-      document.querySelector<HTMLElement>(`[data-baba-frame="${CSS.escape(activeBabaId)}"]`)?.focus()
+      pickHome(null)
     }
   }, [activeBabaId])
 
-  const pick = (baba: ApiBabaSummary) => {
-    if (baba.babaId === activeBabaId) {
-      close()
-    } else {
-      void openBaba(baba.skill, baba.babaId)
-    }
-  }
+  const pick = useCallback(
+    (baba: ApiBabaSummary) => {
+      if (baba.babaId === activeBabaId) {
+        close()
+      } else {
+        void openBaba(baba.skill, baba.babaId)
+      }
+    },
+    [activeBabaId, close, openBaba],
+  )
 
-  const onKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || isOverlayOpen()) {
+  usePaletteKey(activeBabaId, () => {
+    if (isPaletteCovered()) {
       return
     }
-    if (e.key === "Escape" && asked) {
-      e.preventDefault()
+    if (alone) {
+      document.querySelector<HTMLInputElement>('[data-slot="palette-field"]')?.focus()
+    } else if (asked) {
       close()
-    } else if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
-      e.preventDefault()
-      if (asked) {
+    } else {
+      setAsked(true)
+    }
+  })
+
+  // The field hears Escape itself. This is for a palette whose field lost the focus.
+  useEffect(() => {
+    if (!asked) {
+      return
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !isPaletteCovered()) {
+        e.preventDefault()
         close()
-      } else if (!alone) {
-        setAsked("home")
-      } else {
-        // The home is all this tab shows, so the key leads back to the baba it showed last.
-        const last = babas.find((baba) => baba.babaId === lastBabaId() && isAwake(baba))
-        if (last) {
-          void show(last.babaId)
-        }
       }
     }
-  }
-  const onKeyRef = useRef(onKey)
-  onKeyRef.current = onKey
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKeyRef.current(e)
-    window.addEventListener("keydown", listener)
+    window.addEventListener("keydown", onKeyDown)
 
-    return () => window.removeEventListener("keydown", listener)
-  }, [])
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [asked, close])
 
-  const voss = vossFacts(bootstrap)
-  const awakeHere = listBabas(babas, openingIds).filter((baba) => isAwake(baba) || openingIds.has(baba.babaId))
-  const unreadElsewhere = babas.some((baba) => baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
-  const openHome = () => setAsked(alone ? null : "home")
+  const voss = useVoss(bootstrap, api, open)
+  useVossStream(bootstrap.token, open, voss.hear)
 
-  const vossMenu: MenuOf = (shut) => <VossMenu voss={voss} go={navigate} close={shut} />
-  const homeMenu: MenuOf = (shut) => (
-    <HomeMenu
-      home={home}
-      voss={voss}
-      api={api}
-      go={(place) => (place === "/" ? openHome() : navigate(place))}
-      inView={level === "home"}
-      onProblem={notify}
-      close={shut}
-    />
-  )
-  const babaMenu =
+  const babaMenu = useCallback(
     (baba: ApiBabaSummary): MenuOf =>
-    (shut) => <BabaMenu baba={baba} inView={baba.babaId === activeBabaId} onPick={pick} close={shut} />
+      (shut) => <BabaMenu baba={baba} inView={baba.babaId === activeBabaId} onPick={pick} close={shut} />,
+    [activeBabaId, pick],
+  )
+  const own = useMemo<OwnHome>(
+    () => ({
+      home,
+      babas,
+      entries: skillEntries,
+      inViewId: activeBabaId,
+      previousId: previousBabaId,
+      openingIds,
+      unreadIds,
+      busyIds: new Set([...pendingIds, ...closingIds]),
+      openingSkills,
+      onPick: pick,
+      onNew: (skill) => void openBaba(skill),
+      onGive: giveFile,
+      go: navigate,
+      babaMenu,
+    }),
+    [activeBabaId, babaMenu, babas, closingIds, giveFile, home, navigate, openBaba, openingIds, openingSkills, pendingIds, pick, previousBabaId, skillEntries, unreadIds],
+  )
+  const activeBaba = babas.find((baba) => baba.babaId === activeBabaId)
 
   return (
     <>
-      {over && (
+      {asked && !alone && (
         <div
-          data-slot="hud-scrim"
-          onPointerDown={() => {
-            // A click that only shuts a menu leaves the sheet as it is.
-            if (!document.querySelector('[data-slot="object-menu"]')) {
+          data-slot="palette-scrim"
+          onPointerDown={(e) => {
+            // The click would take the focus that goes back to the baba.
+            e.preventDefault()
+            // A click that only shuts a menu leaves the palette open.
+            if (!isPaletteCovered()) {
               close()
             }
           }}
@@ -132,70 +171,27 @@ export function Hud({
         />
       )}
 
-      <div data-slot="hud" data-level={level ?? "rest"} className={cn("z-40", alone ? HUD_ALONE : HUD_OVER)}>
+      <Corner>
         <HeldCalls calls={heldCalls} api={api} notify={notify} babas={babas} ownHome={home.slug} onPick={pick} />
-
-        {level === null ? (
-          <Rest
-            steps={[
-              { key: "voss", label: voss.name, mark: <VossMark />, menu: vossMenu, onOpen: () => setAsked("voss") },
-              {
-                key: "home",
-                label: placeLabel(home),
-                mark: <HomeMark place={home} round />,
-                menu: homeMenu,
-                onOpen: () => setAsked("home"),
-                dot: unreadElsewhere,
-              },
-              ...(activeBaba
-                ? [
-                    {
-                      key: "baba" as const,
-                      label: babaAbout(activeBaba),
-                      hint: babaHint(activeBaba),
-                      mark: <BabaAvatar baba={activeBaba} className="h-5" />,
-                      menu: babaMenu(activeBaba),
-                    },
-                  ]
-                : []),
-            ]}
+        {!open && settings.bar && (
+          <Bar
+            baba={activeBaba}
+            signals={{
+              waiting: heldCalls.length > 0,
+              updateFailed: Boolean(activeBaba?.updateFailed),
+              unread: babas.some((baba) => baba.babaId !== activeBabaId && unreadIds.has(baba.babaId)),
+            }}
+            menu={activeBaba ? babaMenu(activeBaba) : null}
+            onOpen={() => setAsked(true)}
           />
-        ) : (
-          <Sheet data-slot="hud-sheet" data-level={level}>
-            {level === "voss" ? (
-              <VossSheet
-                bootstrap={bootstrap}
-                api={api}
-                changed={null}
-                own={{
-                  home,
-                  babas: awakeHere,
-                  onOpen: openHome,
-                  onOpenBaba: (babaId) => {
-                    const baba = babas.find((b) => b.babaId === babaId)
-                    if (baba) {
-                      pick(baba)
-                    }
-                  },
-                  onGo: navigate,
-                  babaMenu,
-                }}
-              />
-            ) : (
-              <>
-                <Menu menu={vossMenu} data-slot="voss-edge" className="shrink-0">
-                  <Edge level="voss" mark={<VossMark />} onOpen={() => setAsked("voss")}>
-                    {voss.name}
-                  </Edge>
-                </Menu>
-                <Inner>
-                  <HomeSheet inViewId={activeBabaId} onPick={pick} menu={homeMenu} />
-                </Inner>
-              </>
-            )}
-          </Sheet>
         )}
-      </div>
+      </Corner>
+
+      {open && (
+        <PaletteStage>
+          <Palette key={alone ? "page" : "over"} bootstrap={bootstrap} api={api} holdings={voss} own={own} alone={alone} onProblem={notify} onClose={close} />
+        </PaletteStage>
+      )}
     </>
   )
 }

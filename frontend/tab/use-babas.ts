@@ -1,7 +1,7 @@
 // The babas of one home as this tab holds them: which are listed, on their way in or out, or changed, and what the person does to them
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { ApiBabaSummary, StudioBootstrap } from "../../sdk/contracts/index.ts"
+import type { ApiBabaSummary, ApiOpenBabaResponse, StudioBootstrap } from "../../sdk/contracts/index.ts"
 import { babaName, isOpen } from "../core/babas.ts"
 import { babaPlace } from "../core/studio-routes.ts"
 import { errorText } from "../core/words.ts"
@@ -99,6 +99,34 @@ export function useBabas({
     [addPending, dropPending, isAtHand, keepScreen, navigate, whenReady],
   )
 
+  /** Shows the baba the voss just opened or made, once its screen is ready. */
+  const showOpened = useCallback(
+    async (res: ApiOpenBabaResponse) => {
+      const opened = {
+        status: "shown",
+        gen: res.gen,
+        url: res.url,
+        studioUrl: res.studioUrl,
+        updatedAt: new Date().toISOString(),
+        ...(res.name ? { name: res.name } : {}),
+      } as const
+      setBabas((cur) =>
+        cur.some((b) => b.babaId === res.babaId)
+          ? cur.map((b) => (b.babaId === res.babaId ? { ...b, ...opened } : b))
+          : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", ...opened }],
+      )
+      addOpening(res.babaId)
+      keepScreen(res.babaId)
+      addLoading(res.babaId)
+      void refresh()
+      setTimeout(() => dropOpening(res.babaId), 4_000)
+
+      await whenReady(res.babaId)
+      navigate(babaPlace(res.babaId))
+    },
+    [addLoading, addOpening, dropOpening, homeDir, keepScreen, navigate, refresh, whenReady],
+  )
+
   /** Opens the baba named by `babaId`, or a new one. */
   const openBaba = useCallback(
     async (skill: string, babaId?: string) => {
@@ -111,52 +139,26 @@ export function useBabas({
       const key = babaId ?? skill
       begin(key)
       try {
-        const res = await requests.openBaba(api, slug, skill, babaId)
-        const opened = {
-          status: "shown",
-          gen: res.gen,
-          url: res.url,
-          studioUrl: res.studioUrl,
-          updatedAt: new Date().toISOString(),
-          ...(res.name ? { name: res.name } : {}),
-        } as const
-        setBabas((cur) =>
-          cur.some((b) => b.babaId === res.babaId)
-            ? cur.map((b) => (b.babaId === res.babaId ? { ...b, ...opened } : b))
-            : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", ...opened }],
-        )
-        addOpening(res.babaId)
-        keepScreen(res.babaId)
-        addLoading(res.babaId)
-        void refresh()
-        setTimeout(() => dropOpening(res.babaId), 4_000)
-
-        await whenReady(res.babaId)
-        navigate(babaPlace(res.babaId))
+        await showOpened(await requests.openBaba(api, slug, skill, babaId))
       } catch (err) {
         notify(errorText(err))
       } finally {
         end(key)
       }
     },
-    [
-      addLoading,
-      addOpening,
-      addOpeningSkill,
-      addPending,
-      api,
-      dropOpening,
-      dropOpeningSkill,
-      dropPending,
-      homeDir,
-      navigate,
-      notify,
-      refresh,
-      show,
-      slug,
-      keepScreen,
-      whenReady,
-    ],
+    [addOpeningSkill, addPending, api, dropOpeningSkill, dropPending, notify, show, showOpened, slug],
+  )
+
+  /** Makes a baba from a firmware file of this computer. */
+  const giveFile = useCallback(
+    async (file: string) => {
+      try {
+        await showOpened(await requests.giveFile(api, slug, file))
+      } catch (err) {
+        notify(errorText(err))
+      }
+    },
+    [api, notify, showOpened, slug],
   )
 
   /** Ends a baba in this tab. If it is in view, another open baba of its skill takes its place, or home does. */
@@ -374,6 +376,7 @@ export function useBabas({
     wasReloaded,
     show,
     openBaba,
+    giveFile,
     closeBaba,
     deleteBaba,
     resetBaba,

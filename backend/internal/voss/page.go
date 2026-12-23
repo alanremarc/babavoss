@@ -167,11 +167,15 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	if path.Clean(name) == contracts.FirmwareFile { // a page gets no program
 		return notFound
 	}
+	var data []byte
 	if program.Folder == "" { // the file stands alone, without a screen
-		return notFound
+		err = fs.ErrNotExist
+	} else {
+		data, err = v.files.ReadInside(program.Folder, name)
 	}
-	data, err := v.files.ReadInside(program.Folder, name)
 	switch {
+	case errors.Is(err, fs.ErrNotExist) && name == "index.html" && !page.settings:
+		data = []byte(noScreenHTML)
 	case errors.Is(err, contracts.ErrOutside):
 		return pageErrorf(http.StatusForbidden, "Forbidden")
 	case errors.Is(err, fs.ErrNotExist):
@@ -193,6 +197,19 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	_, _ = w.Write(data)
 	return nil
 }
+
+// noScreenHTML is the page of a baba without a screen. It gets the page script like any other, so the key of Studio's
+// palette works from here too.
+const noScreenHTML = `<!doctype html>
+<html lang="en">
+<head>
+  <title>No screen</title>
+</head>
+<body style="margin:0;display:grid;place-content:center;min-height:100vh;font:14px/1.6 system-ui,sans-serif;color:GrayText">
+  <p>This baba has no screen. An agent reads it as text.</p>
+</body>
+</html>
+`
 
 // completePage adds to a page's HTML what makes it a screen: its script, its settings, and the token of its connection.
 func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage, html string) string {

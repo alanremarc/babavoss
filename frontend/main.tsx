@@ -1,4 +1,4 @@
-// Entrypoint: mounts the home the address names, or the sheet of the voss when it names none
+// Entrypoint: mounts the home the address names, or the voss's own page when it names none
 
 import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"

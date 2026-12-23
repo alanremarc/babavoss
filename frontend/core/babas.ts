@@ -1,8 +1,6 @@
-// A baba as Studio lists it: its name, its status and last change in words, the order, and finding one by typing
+// A baba as Studio lists it: its name, its status and last change in words, and the order
 
 import type { ApiBabaSummary, AuditActor, BabaChange } from "../../sdk/contracts/index.ts"
-import { homeOfUrl } from "./homes.ts"
-import { matcherOf } from "./words.ts"
 
 /** The program's title, without the skill's own name in front of it. */
 function plainTitle(baba: ApiBabaSummary): string {
@@ -28,11 +26,6 @@ export function babaSubject(baba: ApiBabaSummary): string | null {
   return subject.toLowerCase() === babaName(baba).toLowerCase() ? null : subject
 }
 
-/** Who and what in one line. */
-export function babaLabel(baba: ApiBabaSummary): string {
-  return [babaName(baba), babaSubject(baba)].filter(Boolean).join(" · ")
-}
-
 export function isAwake(baba: ApiBabaSummary): boolean {
   return baba.status !== "asleep"
 }
@@ -54,19 +47,6 @@ const byChange = (a: ApiBabaSummary, b: ApiBabaSummary): number =>
 /** The babas worth listing, newest change first. */
 export function listBabas(babas: readonly ApiBabaSummary[], opening: ReadonlySet<string> = new Set()): readonly ApiBabaSummary[] {
   return babas.filter((baba) => isOpen(baba) || baba.saved || opening.has(baba.babaId)).sort(byChange)
-}
-
-/** The awake babas of every home by the home's slug, newest change first. */
-export function awakeByHome(babas: readonly ApiBabaSummary[]): ReadonlyMap<string, readonly ApiBabaSummary[]> {
-  const byHome = new Map<string, ApiBabaSummary[]>()
-  for (const baba of babas.filter(isAwake).sort(byChange)) {
-    const slug = homeOfUrl(baba.studioUrl)
-    if (slug) {
-      byHome.set(slug, [...(byHome.get(slug) ?? []), baba])
-    }
-  }
-
-  return byHome
 }
 
 export const ACTOR_NAME: Readonly<Record<AuditActor, string>> = {
@@ -121,11 +101,4 @@ export function changeOf(baba: ApiBabaSummary): string {
 /** Who a baba is in words, for whoever cannot see its pill or wants more than it shows. */
 export function babaHint(baba: ApiBabaSummary): string {
   return [babaName(baba), `${baba.skill} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
-}
-
-/** Keeps the babas whose row shows every word of the query. */
-export function filterBabas(babas: readonly ApiBabaSummary[], query: string): readonly ApiBabaSummary[] {
-  const matches = matcherOf(query)
-
-  return babas.filter((baba) => matches(`${babaLabel(baba)} ${baba.skill} ${baba.babaId} ${baba.change ? changeSentence(baba.change) : ""}`))
 }

@@ -51,7 +51,7 @@ func serveStudioFile(w http.ResponseWriter, name string) {
 	_, _ = w.Write(data)
 }
 
-// studioStart is what a page of Studio starts with: one home when HomeSlug is set, the voss's own sheet otherwise.
+// studioStart is what a page of Studio starts with: one home when HomeSlug is set, the voss's own page otherwise.
 type studioStart struct {
 	HomeSlug        string                             `json:"homeSlug,omitempty"`
 	UnknownHome     string                             `json:"unknownHome,omitempty"`

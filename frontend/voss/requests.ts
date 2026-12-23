@@ -8,13 +8,12 @@ import type {
   ApiBabasResponse,
   ApiBabaSummary,
   ApiCloseBabaResponse,
-  ApiFsBrowseResponse,
-  ApiFsDiscoverResponse,
-  ApiFsPickResponse,
+  ApiGiveResponse,
   ApiHeldCallsResponse,
   ApiHomesResponse,
   ApiHomeSummary,
   ApiOpenBabaResponse,
+  ApiPlaceResponse,
   ApiReloadBabaResponse,
   ApiRenameBabaRequest,
   ApiRenameBabaResponse,
@@ -68,7 +67,7 @@ export const changeService = (api: VossApi, action: "install" | "remove"): Promi
 
 export const restart = (api: VossApi): Promise<ApiRestartResponse> => ask(api, "/__api/restart", { method: "POST" })
 
-// Homes, and the folders that can become one
+// Homes, and what a typed path leads to
 
 /** What a tab shows of its home. Whatever the voss did not answer is left out. */
 interface HomeAnswer {
@@ -103,30 +102,30 @@ export async function readHome(api: VossApi, slug: string): Promise<HomeAnswer> 
 
 export const listHomes = (api: VossApi): Promise<ApiHomesResponse> => api("/__api/homes")
 
-/** The babas awake in every home. */
-export const listAwakeBabas = (api: VossApi): Promise<ApiBabasResponse> => api("/__api/babas?peek=1")
+/** The babas of every home, the sleeping ones too. */
+export const listAllBabas = (api: VossApi): Promise<ApiBabasResponse> => api("/__api/babas?all=1&peek=1")
 
-export const addHome = (api: VossApi, path: string, name?: string): Promise<ApiHomeSummary> =>
-  api("/__api/homes", send("POST", { path, ...(name ? { name } : {}) }))
+/** The firmware of one home. */
+export const listFirmware = (api: VossApi, slug: string): Promise<ApiSkillsResponse> => api(`/__api/skills?${inHome(slug)}&scope=home`)
+
+export const addHome = (api: VossApi, path: string): Promise<ApiHomeSummary> => ask(api, "/__api/homes", send("POST", { path }))
 
 export const removeHome = (api: VossApi, slug: string): Promise<unknown> =>
   api(`/__api/homes/${encodeURIComponent(slug)}`, { method: "DELETE" })
 
-/** Folders on this computer that look like homes. */
-export const discoverFolders = (api: VossApi): Promise<ApiFsDiscoverResponse> => api("/__api/fs/discover")
-
-export const browseFolder = (api: VossApi, path: string): Promise<ApiFsBrowseResponse> =>
-  api(`/__api/fs/browse?path=${encodeURIComponent(path)}`)
-
-/** Opens this computer's own folder dialog. */
-export const pickFolder = (api: VossApi): Promise<ApiFsPickResponse> =>
-  api("/__api/fs/pick", { method: "POST", headers: BY_PERSON, body: "{}" })
+/** What a typed path leads to. Throws the voss's reason when that is neither a folder nor firmware. */
+export const readPlace = (api: VossApi, path: string, slug: string | null): Promise<ApiPlaceResponse> =>
+  ask(api, `/__api/place?path=${encodeURIComponent(path)}${slug ? `&${inHome(slug)}` : ""}`, {})
 
 // Babas
 
 /** Opens the baba named by `babaId`, or a new one. */
 export const openBaba = (api: VossApi, slug: string, skill: string, babaId?: string): Promise<ApiOpenBabaResponse> =>
   ask(api, "/__api/babas", send("POST", { skill, ...(babaId ? { babaId } : {}), home: slug }))
+
+/** Makes a baba from a firmware file. */
+export const giveFile = (api: VossApi, slug: string, file: string): Promise<ApiGiveResponse> =>
+  ask(api, "/__api/give", send("POST", { file, home: slug }))
 
 export const closeBaba = (api: VossApi, slug: string, babaId: string): Promise<ApiCloseBabaResponse> =>
   ask(api, `${babaUrl(babaId)}/close`, send("POST", { home: slug }))

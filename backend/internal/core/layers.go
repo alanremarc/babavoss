@@ -84,6 +84,11 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 		out.Scale = &v
 	}
 
+	if raw.Bar != nil {
+		v := *raw.Bar
+		out.Bar = &v
+	}
+
 	out.Calls = sanitizeCallControls(raw.Calls)
 
 	return out
@@ -100,6 +105,7 @@ func PatchSettings(held, patch contracts.StudioSettingsPatch) contracts.StudioSe
 	out.Side = cmp.Or(set.Side, out.Side)
 	out.Motion = cmp.Or(set.Motion, out.Motion)
 	out.Scale = cmp.Or(set.Scale, out.Scale)
+	out.Bar = cmp.Or(set.Bar, out.Bar)
 	if set.Calls != nil {
 		calls := OverlayCallControls(OverlayCallControls(contracts.CallControls{}, out.Calls), set.Calls)
 		out.Calls = &calls
@@ -130,6 +136,8 @@ func ResetSettings(held contracts.StudioSettingsPatch, keys []contracts.StudioSe
 			held.Motion = nil
 		case contracts.SettingKeyScale:
 			held.Scale = nil
+		case contracts.SettingKeyBar:
+			held.Bar = nil
 		case contracts.SettingKeyCalls:
 			held.Calls = nil
 		}
@@ -176,6 +184,10 @@ func applySettings(base contracts.StudioSettings, patch contracts.StudioSettings
 		base.Scale = *patch.Scale
 		set = append(set, contracts.SettingKeyScale)
 	}
+	if patch.Bar != nil {
+		base.Bar = *patch.Bar
+		set = append(set, contracts.SettingKeyBar)
+	}
 	if patch.Calls != nil {
 		base.Calls = OverlayCallControls(base.Calls, patch.Calls)
 		set = append(set, contracts.SettingKeyCalls)
@@ -207,6 +219,7 @@ func MergeSettingsLayers(layers contracts.SettingsLayers, files contracts.LayerF
 		contracts.SettingKeySide:   contracts.OriginDefault,
 		contracts.SettingKeyMotion: contracts.OriginDefault,
 		contracts.SettingKeyScale:  contracts.OriginDefault,
+		contracts.SettingKeyBar:    contracts.OriginDefault,
 		contracts.SettingKeyCalls:  contracts.OriginDefault,
 	}
 

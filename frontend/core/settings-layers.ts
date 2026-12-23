@@ -11,7 +11,7 @@ import {
 } from "../../sdk/contracts/index.ts"
 import { matchCuratedTheme } from "../../sdk/ui/theme.ts"
 
-export type SettingGroupId = "mode" | "theme" | "scale" | "side" | "motion"
+export type SettingGroupId = "mode" | "theme" | "scale" | "side" | "motion" | "bar"
 
 interface SettingGroupDef {
   readonly id: SettingGroupId
@@ -25,6 +25,7 @@ const SETTING_GROUPS: Readonly<Record<SettingGroupId, SettingGroupDef>> = {
   scale: { id: "scale", label: "Text size", keys: ["scale"] },
   side: { id: "side", label: "Side", keys: ["side"] },
   motion: { id: "motion", label: "Motion", keys: ["motion"] },
+  bar: { id: "bar", label: "Show the bar", keys: ["bar"] },
 }
 
 export const LAYER_ORDER: readonly ConfigLayer[] = ["person", "home", "local"]
@@ -133,6 +134,8 @@ export function formatGroupValue(groupId: SettingGroupId, settings: StudioSettin
       return capitalize(settings.side)
     case "motion":
       return capitalize(settings.motion)
+    case "bar":
+      return settings.bar ? "Shown" : "Hidden"
   }
 }
 

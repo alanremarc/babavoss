@@ -165,3 +165,18 @@ func TestMergeSkillSettingsLayers(t *testing.T) {
 		t.Fatalf("expected cloned slice value 'a', got %v", got)
 	}
 }
+
+func TestTheBarShowsUntilALayerHidesIt(t *testing.T) {
+	hidden := false
+	held := PatchSettings(contracts.StudioSettingsPatch{}, contracts.StudioSettingsPatch{Bar: &hidden})
+	if held.Bar == nil || *held.Bar {
+		t.Fatalf("held %+v", held)
+	}
+	if merged := MergeSettingsLayers(contracts.SettingsLayers{Person: held}, contracts.LayerFiles{}); merged.Effective.Bar || merged.Origins[contracts.SettingKeyBar] != contracts.OriginPerson {
+		t.Fatalf("merged %+v", merged)
+	}
+	reset := ResetSettings(held, []contracts.StudioSettingKey{contracts.SettingKeyBar})
+	if merged := MergeSettingsLayers(contracts.SettingsLayers{Person: reset}, contracts.LayerFiles{}); !merged.Effective.Bar {
+		t.Fatal("the bar stays hidden after a reset")
+	}
+}
