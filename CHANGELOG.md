@@ -24,6 +24,13 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Audit lines say `kind: "call"` with the field `call`.** Studio skips older lines.
 - **Environment:** `BABAVOSS_MODE` replaces `BABAVOSS_HOST_MODE`. `BABAVOSS_HOME` and all `SURFACE_*` names are no longer read.
 
+**A baba can explain itself to an agent.**
+
+- **A program may tell its view in words.** Give `defineBlueprint` a `text: (view) => [{ key, text, actions? }]`: parts in reading order, each naming the actions that belong to it. `baba` prints that text in place of the facts, and a later read or an action's answer prints only the parts whose words changed. A program without `text` reads as before.
+- **The text can neither promise nor hide an action.** The voss writes the line of each action a part names, leaves out one the view does not offer, and lists an offered one that no part named at the end.
+- **`baba skills` says when to make a baba:** it prints each blueprint's `description` (was its kind and its paths). Write that line as "Make one to …".
+- **`canvas` is the one skill with a blueprint here:** cards placed in space, groups that follow from what stands close, and links between cards. It is written as one view told twice: `blueprint.ts`, `facts.ts`, `text.ts`, `ui/`, and a `SKILL.md` only for whoever changes it. `skills/babavoss/references/authoring.md` describes the form.
+
 **On your machine.**
 
 - **Remove the service with the old `baba` before you upgrade:** `baba service remove`, install this version, then `baba service install`. The unit is now `babavoss.service`.
@@ -44,7 +51,7 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **Skills are looked for in one list of folders:** `skills/` before `.agents/skills/` before `.claude/skills/`, for blueprints and promptware alike.
 - **The code is laid out by layer:** contracts, core, adapters, programs. `docs/DESIGN.md` §9 has the rule.
 
-**The skills `explorer`, `imagine`, `review`, and `verification` are gone from this repository.** They were written before the baba model. Their last version is in the tag `v0.94.0`. New skills will follow, written from scratch.
+**The skills `explorer`, `imagine`, `review`, and `verification` are gone from this repository.** They were written before the baba model. Their last version is in the tag `v0.94.0`. `canvas` is the first one written from scratch.
 
 ## 0.94.0
 

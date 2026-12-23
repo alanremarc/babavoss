@@ -1,16 +1,16 @@
 ---
 name: babavoss
 description: >-
-  Use to open Baba Studio on a project, to read or change a baba through the `baba` CLI,
-  to handle its `409`, `422`, or `202` answers, to write or rebuild a skill that has a
-  blueprint, or to fix one from audit findings and journal notes.
+  Use to open Baba Studio on a project, to see which babas a project has or can make,
+  to read or change a baba through the `baba` CLI, to handle its `409`, `422`, or `202`
+  answers, to write or rebuild a blueprint, or to fix one from audit findings and journal notes.
 ---
 
 # babavoss
 
 > A **baba** is one folder with a program and its state. The **voss** is the program that runs the babas of this machine. You and the person change the same state, so read before you act, and never work around it.
 
-- **Skill, blueprint, baba:** a skill is what you load. If it has a blueprint, the voss makes babas from it, and one home can hold many.
+- **Blueprint, baba:** the voss makes babas from a blueprint, and one home can hold many. `baba skills` lists the blueprints of a home and says when to make a baba from each.
 - **Home:** the folder a baba lives in. Each git worktree is its own home.
 - **Asleep, awake, shown:** a baba sleeps on disk, runs in the voss, or runs while a browser tab shows it. Any read or action wakes it with its state.
 - **Blueprint state:** what all babas of one blueprint in a home share, tracked by git in `.baba/blueprints/<skill>.json`.
@@ -26,7 +26,7 @@ description: >-
 
 ```text
 baba list [--all]                             babas marked [awake] or [shown]; --all adds [asleep]
-baba skills                                   skills in this home
+baba skills                                   blueprints in this home, and when to make a baba from each
 baba open <skill> [--id <babaId>]             make a baba, or wake that one; prints its URL, opens no browser
 baba <babaId> [route] [--full]                read; later reads show only what changed
 baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
@@ -38,6 +38,7 @@ baba <babaId|skill> journal "<text>"          tell the skill's author what misle
 baba diagnose [babaId]                        what the audit log says went wrong
 ```
 
+- **Attend — A baba explains itself:** Its first read says what it is for and how to work with it, and each later read only what changed. Follow that text. Working on a baba needs no other skill.
 - ~~Address the skill~~ → **Address a `babaId`:** A bare skill name is refused. Look in `baba list --all` for a baba about the same subject before you make a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/home/name`) works wherever a `babaId` does, and so do `home/name` and, in its own home, `name`.
 - **Mute — Renaming it for its subject:** Its title already says that. Rename a baba only when the person asks.
 - **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
@@ -49,8 +50,8 @@ baba diagnose [babaId]                        what the audit log says went wrong
 
 ## When writing or fixing a skill
 
-- **What is settled about a good baba, what belongs in its state, its `SKILL.md`** → [references/authoring.md](references/authoring.md)
-- **`blueprint.json`, `blueprint.ts`, `host.*` calls, blueprint state, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
+- **What is settled about a good baba: one view told as text and as a screen, what belongs in its state** → [references/authoring.md](references/authoring.md)
+- **`blueprint.json`, `blueprint.ts`, `text`, `host.*` calls, blueprint state, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
 - **A screen from the `babavoss/ui` kit, and skill settings** → [references/ui-kit.md](references/ui-kit.md)
 - **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
 - **Fixing a skill from audit findings and the journal** → [references/evolving.md](references/evolving.md)

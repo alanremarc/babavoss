@@ -2,11 +2,12 @@
 
 ```text
 <skill-dir>/
-├── SKILL.md           # when to use the skill, and how to judge
-├── blueprint.json     # what the voss needs to know
-├── blueprint.ts       # the program
+├── SKILL.md           # for whoever changes the blueprint
+├── blueprint.json     # what the voss needs to know, and when to make a baba
+├── blueprint.ts       # the program: state, view, act
+├── text.ts            # the view told for an agent, if it has a text
 ├── avatar.svg         # its square image, if it has one
-├── ui/                # the screen, if there is one
+├── ui/                # the view drawn for a person, if there is a screen
 └── dist/              # what the voss runs
 ```
 
@@ -17,7 +18,7 @@
   "schemaVersion": 1,
   "name": "example",
   "version": "0.1.0",
-  "description": "One line that Studio shows",
+  "description": "Make one to …: the one line that says when",
   "entry": "./blueprint.ts",
   "ui": "./ui/index.tsx",
   "dist": "./dist",
@@ -64,6 +65,7 @@ if (typeof window !== "undefined") {
 
 - **It runs in a VM of the voss,** which has `window` but no DOM, no Node, and no Bun. Never import from `ui/`.
 - **`view` changes nothing** and returns `{ route, title, facts, actions, links? }`. It may be `async` and read through `host.*`.
+- **`text` tells a view to an agent.** Give `defineBlueprint` a `text: (view) => [{ key, text, actions? }]`: parts in reading order, each naming the actions to list under it. It gets the view alone. The voss writes the action lines, leaves out an action the view does not offer, and lists an offered one that no part named at the end.
 - **`act` accepts or refuses.** Its fourth argument is `context`, and `context.route` is the route the caller stood on. A refusal leaves the state as it was: `defineBlueprint` puts it back. Acceptance advances `gen` and saves. With `quiet: true` the change stays in memory, and it does neither.
 - **State is JSON.** `defineBlueprint` writes `dump()` and `load()` for you. Give it a `load` that turns saved state into yours, or throws to refuse it, once the state's form has changed.
 
@@ -166,5 +168,5 @@ The recorded host calls are in `a.calls`. Test only what `view` and `act` show, 
 2. An old `gen` gets `409`.
 3. `roundTrip` shows the same view after `dump()` and `load()`.
 4. Host calls carry the right arguments, and a refused one becomes a clear reason.
-5. `formatViewRead` from `babavoss/core` gives the exact text an agent reads. Assert it, so a change in that text shows up in review.
+5. `formatViewRead` from `babavoss/core` gives the exact text an agent reads. Assert it, so a change in that text shows up in review. With a `text`, also assert that `saidParts(view)` has no part with the key `OTHER_ACTIONS_KEY`: every offered action has its place.
 6. With blueprint state: two stories that share one `mockBlueprintState()` see each other's changes, and `break()` never loses anything.
