@@ -1,3 +1,4 @@
+// Tests for watching the folders of skills.
 package watcher
 
 import (
@@ -7,8 +8,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func waitForSignal(t *testing.T, ch <-chan string, timeout time.Duration, label string) string {
@@ -184,7 +183,7 @@ func TestSkillWatcherDynamicDistAndReferencesCreation(t *testing.T) {
 	}
 }
 
-func TestSkillWatcherUnwatchSyncAndConcurrentClose(t *testing.T) {
+func TestSkillWatcherMovedSkillAndConcurrentClose(t *testing.T) {
 	root := t.TempDir()
 	skillA := filepath.Join(root, "alpha")
 	skillB := filepath.Join(root, "beta")
@@ -194,15 +193,10 @@ func TestSkillWatcherUnwatchSyncAndConcurrentClose(t *testing.T) {
 		}
 	}
 
-	var mu sync.Mutex
-	var events []string
 	distCh := make(chan string, 16)
 
 	w, err := NewSkillWatcherWithDebounce(
 		func(name string) {
-			mu.Lock()
-			events = append(events, name)
-			mu.Unlock()
 			select {
 			case distCh <- name:
 			default:
@@ -215,40 +209,27 @@ func TestSkillWatcherUnwatchSyncAndConcurrentClose(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// SyncSkills adds alpha and beta.
-	err = w.SyncSkills([]contracts.DiscoveredSkill{
-		{Name: "alpha", Dir: skillA, DistDir: filepath.Join(skillA, "dist")},
-		{Name: "beta", Dir: skillB, DistDir: filepath.Join(skillB, "dist")},
-	})
-	if err != nil {
-		t.Fatalf("SyncSkills failed: %v", err)
+	for name, dir := range map[string]string{"alpha": skillA, "beta": skillB} {
+		if err := w.WatchSkill(name, dir, filepath.Join(dir, "dist")); err != nil {
+			t.Fatalf("WatchSkill %s failed: %v", name, err)
+		}
 	}
-	if got := w.WatchedSkills(); !slices.Equal(got, []string{"alpha", "beta"}) {
-		t.Fatalf("unexpected WatchedSkills: %v", got)
+	// The same name in another place takes the watch along.
+	if err := w.WatchSkill("alpha", skillB, filepath.Join(skillB, "dist")); err != nil {
+		t.Fatalf("WatchSkill alpha again failed: %v", err)
 	}
-
-	// SyncSkills removes alpha, keeps beta.
-	err = w.SyncSkills([]contracts.DiscoveredSkill{
-		{Name: "beta", Dir: skillB, DistDir: filepath.Join(skillB, "dist")},
-	})
-	if err != nil {
-		t.Fatalf("SyncSkills shrink failed: %v", err)
-	}
-	if got := w.WatchedSkills(); !slices.Equal(got, []string{"beta"}) {
-		t.Fatalf("unexpected WatchedSkills after shrink: %v", got)
-	}
-
-	// Writing to unwatched alpha must not trigger; beta must trigger.
 	if err := os.WriteFile(filepath.Join(skillA, "dist", "blueprint.js"), []byte("a"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	assertNoSignal(t, distCh, 160*time.Millisecond, "unwatched alpha")
+	assertNoSignal(t, distCh, 160*time.Millisecond, "the old place of alpha")
 
 	if err := os.WriteFile(filepath.Join(skillB, "dist", "blueprint.js"), []byte("b"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := waitForSignal(t, distCh, 2*time.Second, "beta dist"); got != "beta" {
-		t.Fatalf("expected beta, got %q", got)
+	got := []string{waitForSignal(t, distCh, 2*time.Second, "first dist"), waitForSignal(t, distCh, 2*time.Second, "second dist")}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"alpha", "beta"}) {
+		t.Fatalf("signals = %v, want alpha and beta", got)
 	}
 
 	// Trigger a pending debounce timer, then call Close() concurrently from multiple goroutines under -race.

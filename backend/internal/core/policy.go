@@ -1,4 +1,4 @@
-// Pure check of host calls: file paths against their blueprint.json scope, and well-formed commands and URLs.
+// Pure check of host calls: file paths against what blueprint.json declares, and well-formed commands and URLs.
 package core
 
 import (
@@ -43,13 +43,9 @@ func NormalizePosixPath(input string) string {
 	return joined
 }
 
-func resolvePattern(pattern, homeRoot string) string {
-	cleanRoot := strings.TrimRight(NormalizePosixPath(homeRoot), "/")
+func resolvePattern(pattern, homeDir string) string {
+	cleanRoot := strings.TrimRight(NormalizePosixPath(homeDir), "/")
 
-	// Manifests written before homes call the same folder $WORKSPACE.
-	if rest, ok := strings.CutPrefix(pattern, "$WORKSPACE"); ok {
-		pattern = "$BABA_HOME" + rest
-	}
 	if pattern == "$BABA_HOME" {
 		return cleanRoot
 	}
@@ -63,12 +59,12 @@ func resolvePattern(pattern, homeRoot string) string {
 }
 
 // MatchesPathPattern checks whether candidatePath matches a home glob pattern.
-func MatchesPathPattern(candidatePath, pattern, homeRoot string) bool {
+func MatchesPathPattern(candidatePath, pattern, homeDir string) bool {
 	normalizedCandidate := strings.TrimRight(NormalizePosixPath(candidatePath), "/")
 	if normalizedCandidate == "" {
 		normalizedCandidate = "/"
 	}
-	resolvedPattern := strings.TrimRight(resolvePattern(pattern, homeRoot), "/")
+	resolvedPattern := strings.TrimRight(resolvePattern(pattern, homeDir), "/")
 	if resolvedPattern == "" {
 		resolvedPattern = "/"
 	}
@@ -94,27 +90,27 @@ func MatchesPathPattern(candidatePath, pattern, homeRoot string) bool {
 	return err == nil && matched
 }
 
-func matchesAnyPath(candidatePath string, patterns []string, homeRoot string) bool {
+func matchesAnyPath(candidatePath string, patterns []string, homeDir string) bool {
 	for _, pattern := range patterns {
-		if MatchesPathPattern(candidatePath, pattern, homeRoot) {
+		if MatchesPathPattern(candidatePath, pattern, homeDir) {
 			return true
 		}
 	}
 	return false
 }
 
-func denyCapability(reason string) contracts.CapabilityDecision {
-	return contracts.CapabilityDecision{
+func notDeclared(reason string) contracts.CallVerdict {
+	return contracts.CallVerdict{
 		Allowed: false,
-		Code:    contracts.E_CAPABILITY_DENIED,
+		Code:    contracts.E_NOT_DECLARED,
 		Reason:  reason,
 	}
 }
 
-func checkFsScope(
-	req contracts.CapabilityEvalRequest,
-	declaredScope *contracts.FsCapabilityScope,
-) contracts.CapabilityDecision {
+func checkPath(
+	req contracts.CallCheck,
+	globs []string,
+) contracts.CallVerdict {
 	rawTarget := req.TargetPath
 	canonicalTarget := req.CanonicalTargetPath
 	if canonicalTarget == "" {
@@ -122,7 +118,7 @@ func checkFsScope(
 	}
 
 	if canonicalTarget == "" {
-		return denyCapability(fmt.Sprintf("capability %s requires a target path", req.Capability))
+		return notDeclared(fmt.Sprintf("%s requires a target path", req.Call))
 	}
 
 	var resolvedRaw string
@@ -130,7 +126,7 @@ func checkFsScope(
 		if strings.HasPrefix(rawTarget, "/") {
 			resolvedRaw = NormalizePosixPath(rawTarget)
 		} else {
-			resolvedRaw = NormalizePosixPath(req.HomeRoot + "/" + rawTarget)
+			resolvedRaw = NormalizePosixPath(req.HomeDir + "/" + rawTarget)
 		}
 	} else {
 		resolvedRaw = canonicalTarget
@@ -140,54 +136,54 @@ func checkFsScope(
 	if strings.HasPrefix(canonicalTarget, "/") {
 		resolvedCanonical = NormalizePosixPath(canonicalTarget)
 	} else {
-		resolvedCanonical = NormalizePosixPath(req.HomeRoot + "/" + canonicalTarget)
+		resolvedCanonical = NormalizePosixPath(req.HomeDir + "/" + canonicalTarget)
 	}
 
-	if !matchesAnyPath(resolvedRaw, declaredScope.Paths, req.HomeRoot) {
-		return denyCapability(fmt.Sprintf(`path "%s" is outside declared %s scope`, resolvedRaw, req.Capability))
+	if !matchesAnyPath(resolvedRaw, globs, req.HomeDir) {
+		return notDeclared(fmt.Sprintf(`path "%s" is outside the paths declared for %s`, resolvedRaw, req.Call))
 	}
-	if !matchesAnyPath(resolvedCanonical, declaredScope.Paths, req.HomeRoot) {
-		return denyCapability(fmt.Sprintf(`canonical path "%s" escapes declared %s scope`, resolvedCanonical, req.Capability))
+	if !matchesAnyPath(resolvedCanonical, globs, req.HomeDir) {
+		return notDeclared(fmt.Sprintf(`canonical path "%s" escapes the paths declared for %s`, resolvedCanonical, req.Call))
 	}
 
-	return contracts.CapabilityDecision{Allowed: true}
+	return contracts.CallVerdict{Allowed: true}
 }
 
-func checkExec(command string) contracts.CapabilityDecision {
+func checkExec(command string) contracts.CallVerdict {
 	cmd := strings.TrimSpace(command)
 	if cmd == "" || ShellMetaRe.MatchString(cmd) {
-		return contracts.CapabilityDecision{
+		return contracts.CallVerdict{
 			Code:   contracts.E_INVALID_REQUEST,
 			Reason: fmt.Sprintf(`invalid executable command "%s": name one executable and pass the rest as args`, cmd),
 		}
 	}
-	return contracts.CapabilityDecision{Allowed: true}
+	return contracts.CallVerdict{Allowed: true}
 }
 
-func checkNet(rawURL string) contracts.CapabilityDecision {
+func checkNet(rawURL string) contracts.CallVerdict {
 	parsed, err := url.Parse(rawURL)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return contracts.CapabilityDecision{
+		return contracts.CallVerdict{
 			Code:   contracts.E_INVALID_REQUEST,
 			Reason: fmt.Sprintf(`invalid URL "%s": host.net takes an absolute http or https URL`, rawURL),
 		}
 	}
-	return contracts.CapabilityDecision{Allowed: true}
+	return contracts.CallVerdict{Allowed: true}
 }
 
-// EvaluateCapability checks that a host call is well formed and that a file path stays inside its blueprint.json scope.
-func EvaluateCapability(req contracts.CapabilityEvalRequest) contracts.CapabilityDecision {
-	switch req.Capability {
-	case contracts.CapExec:
+// CheckCall checks that a host call is well formed and that a file path stays inside what blueprint.json declares.
+func CheckCall(req contracts.CallCheck) contracts.CallVerdict {
+	switch req.Call {
+	case contracts.CallExec:
 		return checkExec(req.Command)
-	case contracts.CapNet:
+	case contracts.CallNet:
 		return checkNet(req.NetURL)
-	case contracts.CapBlueprintRead, contracts.CapBlueprintWrite, contracts.CapBlueprintWatch:
-		return contracts.CapabilityDecision{Allowed: true} // one fixed file per skill and home, so there is nothing to declare
+	case contracts.CallBlueprintRead, contracts.CallBlueprintWrite, contracts.CallBlueprintWatch:
+		return contracts.CallVerdict{Allowed: true} // one fixed file per skill and home, so there is nothing to declare
 	}
-	scope := req.Declared.FsScope(req.Capability)
-	if scope == nil {
-		return denyCapability(fmt.Sprintf(`skill "%s" did not declare %s in blueprint.json`, req.Skill, req.Capability))
+	globs := req.Declared.For(req.Call)
+	if len(globs) == 0 {
+		return notDeclared(fmt.Sprintf(`skill "%s" declares no paths for %s in blueprint.json`, req.Skill, req.Call))
 	}
-	return checkFsScope(req, scope)
+	return checkPath(req, globs)
 }

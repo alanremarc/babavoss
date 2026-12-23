@@ -15,19 +15,19 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// FileJournalStore keeps each journal as one small schema-versioned JSON file in the runtime dataDir, so an entry
+// FileJournalStore keeps each journal as one small schema-versioned JSON file in the data folder, so an entry
 // neither dirties a repository nor disappears with the worktree it was written in.
 type FileJournalStore struct {
 	mu    sync.Mutex
 	paths DataPaths
 }
 
-// NewFileJournalStore creates a FileJournalStore whose user-level journal lives at paths.JournalFile.
+// NewFileJournalStore creates a FileJournalStore whose journal outside a home lives at paths.JournalFile.
 func NewFileJournalStore(paths DataPaths) *FileJournalStore {
 	return &FileJournalStore{paths: paths}
 }
 
-// File returns the journal path for homeDir, or the user-level journal when homeDir is empty.
+// File returns the journal path for homeDir, or the journal outside a home when homeDir is empty.
 func (s *FileJournalStore) File(homeDir string) string {
 	if strings.TrimSpace(homeDir) == "" {
 		return s.paths.JournalFile
@@ -51,7 +51,7 @@ func (s *FileJournalStore) load(filePath string) (contracts.JournalFile, error) 
 	}
 	var file contracts.JournalFile
 	if err := json.Unmarshal(raw, &file); err != nil {
-		// Refuse to overwrite testimony we cannot parse.
+		// Never write over a journal that cannot be read.
 		return empty, fmt.Errorf("journal %q is not valid JSON: %w", filePath, err)
 	}
 	if file.Entries == nil {

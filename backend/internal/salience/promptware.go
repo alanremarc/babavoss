@@ -16,9 +16,9 @@ const maxDocBytes = 256 * 1024
 type PromptwareScope string
 
 const (
-	ScopeAll  PromptwareScope = "all"
-	ScopeHome PromptwareScope = "home"
-	ScopeUser PromptwareScope = "user"
+	ScopeAll    PromptwareScope = "all"
+	ScopeHome   PromptwareScope = "home"
+	ScopePerson PromptwareScope = "person"
 )
 
 func isInside(root, target string) bool {
@@ -137,7 +137,7 @@ func ScanPromptwareSkills(homeDir, extraUserHomeDir string, scope PromptwareScop
 	}
 
 	userHomeDir, _ := os.UserHomeDir()
-	if scope == ScopeAll || scope == ScopeUser {
+	if scope == ScopeAll || scope == ScopePerson {
 		if extraUserHomeDir != "" {
 			roots = append(roots, scanRoot{dir: extraUserHomeDir, userHome: true})
 		}
@@ -210,7 +210,7 @@ func ScanPromptwareSkills(homeDir, extraUserHomeDir string, scope PromptwareScop
 			if title == "" {
 				title = DisplayTitle(slug)
 			}
-			hasBaba := contracts.BlueprintManifestFile(candidateDir) != ""
+			hasBlueprint := isFile(filepath.Join(candidateDir, contracts.BlueprintManifestName))
 
 			var relPath string
 			if root.userHome {
@@ -229,12 +229,12 @@ func ScanPromptwareSkills(homeDir, extraUserHomeDir string, scope PromptwareScop
 			}
 
 			analyzed := AnalyzePromptSkill(AnalyzeSkillInput{
-				Slug:     slug,
-				Title:    title,
-				Path:     relPath,
-				UserHome: root.userHome,
-				HasBaba:  hasBaba,
-				Files:    docs,
+				Slug:         slug,
+				Title:        title,
+				Path:         relPath,
+				UserHome:     root.userHome,
+				HasBlueprint: hasBlueprint,
+				Files:        docs,
 			})
 			found[slug] = analyzed
 		}
@@ -262,8 +262,8 @@ func ListPromptwareHome(homeDir, extraUserHomeDir string, scope PromptwareScope)
 
 	title := "Skills"
 	home := "home"
-	if scope == ScopeUser {
-		title = "User skills"
+	if scope == ScopePerson {
+		title = "Your skills"
 		home = "~"
 	} else {
 		absHome, err := filepath.Abs(homeDir)
@@ -293,12 +293,17 @@ func GetPromptwareSkillDetail(homeDir, slug, extraUserHomeDir string, scope Prom
 	scanned := ScanPromptwareSkills(homeDir, extraUserHomeDir, scope)
 	analyzed, ok := scanned[slug]
 	if !ok && slug == "babavoss" && scope == ScopeHome {
-		homeScanned := ScanPromptwareSkills(homeDir, extraUserHomeDir, ScopeUser)
-		analyzed, ok = homeScanned[slug]
+		personScanned := ScanPromptwareSkills(homeDir, extraUserHomeDir, ScopePerson)
+		analyzed, ok = personScanned[slug]
 	}
 	if !ok {
 		return nil
 	}
 	detail := analyzed.Detail
 	return &detail
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }

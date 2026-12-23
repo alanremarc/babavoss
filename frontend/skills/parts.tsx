@@ -1,4 +1,4 @@
-// Shared Salience GFM microscope atoms
+// The small pieces every page of a skill is made of
 
 import { useState, type ReactNode } from "react"
 import { createContext, useContext } from "react"
@@ -16,14 +16,14 @@ export const Column = ({ className, children }: { readonly className?: string; r
   <div className={cn("mx-auto flex w-full max-w-2xl flex-col gap-6", className)}>{children}</div>
 )
 
-export const Rows = ({ className, children }: { readonly className?: string; readonly children: ReactNode }) => (
-  <div className={cn("-mx-2 flex flex-col", className)}>{children}</div>
+export const Rows = ({ children }: { readonly children: ReactNode }) => (
+  <div className="-mx-2 flex flex-col">{children}</div>
 )
 
 export const STRUCK = "text-muted-foreground line-through decoration-destructive/60"
 
-export function Kicker({ tone = "text-muted-foreground", className, children }: { readonly tone?: string; readonly className?: string; readonly children: ReactNode }) {
-  return <span className={cn("text-meta font-semibold", tone, className)}>{children}</span>
+export function Kicker({ tone = "text-muted-foreground", children }: { readonly tone?: string; readonly children: ReactNode }) {
+  return <span className={cn("text-meta font-semibold", tone)}>{children}</span>
 }
 
 export function Head({ title, count, tone, children }: { readonly title: ReactNode; readonly count?: number; readonly tone?: string; readonly children?: ReactNode }) {
@@ -53,31 +53,24 @@ export function ZoomRow({
   title,
   subtitle,
   meta,
-  action,
   struck,
-  hint,
-  className,
 }: {
   readonly to: string
   readonly leading?: ReactNode
   readonly title: ReactNode
   readonly subtitle?: ReactNode
   readonly meta?: ReactNode
-  readonly action?: ReactNode
   readonly struck?: boolean
-  readonly hint?: string
-  readonly className?: string
 }) {
   const { navigate } = useStudio()
   const last = useContext(CameFromContext).has(to)
 
   return (
-    <div className={cn(GROUND, last && "bg-foreground/[0.04]", className)}>
+    <div className={cn(GROUND, last && "bg-foreground/[0.04]")}>
       <button
         type="button"
         data-zoom-row=""
         data-route={to}
-        title={hint}
         onClick={() => navigate(to)}
         className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-start outline-none"
       >
@@ -89,9 +82,7 @@ export function ZoomRow({
           )}
         </span>
         {meta !== undefined && <span className="shrink-0 self-center font-mono text-meta text-muted-foreground tabular-nums">{meta}</span>}
-        {action !== undefined && <span aria-hidden className="w-12 shrink-0" />}
       </button>
-      {action !== undefined && <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">{action}</span>}
     </div>
   )
 }
@@ -113,7 +104,7 @@ export function Anchor({ slug, source }: { readonly slug: string; readonly sourc
   )
 }
 
-export function Clamp({ text, lines = 2, className }: { readonly text: string; readonly lines?: 1 | 2; readonly className?: string }) {
+export function Clamp({ text }: { readonly text: string }) {
   const [whole, setWhole] = useState(false)
 
   return (
@@ -121,7 +112,7 @@ export function Clamp({ text, lines = 2, className }: { readonly text: string; r
       type="button"
       aria-expanded={whole}
       onClick={() => setWhole(!whole)}
-      className={cn("block w-full cursor-pointer rounded-sm text-start", RING, !whole && (lines === 1 ? "line-clamp-1" : "line-clamp-2"), className)}
+      className={cn("block w-full cursor-pointer rounded-sm text-start", RING, !whole && "line-clamp-2")}
     >
       <Run text={text} />
     </button>
@@ -137,10 +128,9 @@ export function firstSentence(text: string): string {
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
 
 /** What a skill's promptware suffers from, in a few words. */
-export function hurtNote(counts: { readonly warnings: number; readonly openWinces: number; readonly flagged: number }): string {
+export function hurtNote(counts: { readonly warnings: number; readonly flagged: number }): string {
   return [
     counts.warnings > 0 ? plural(counts.warnings, "warning") : "",
-    counts.openWinces > 0 ? plural(counts.openWinces, "wince") : "",
     counts.flagged > 0 ? `${counts.flagged} flagged` : "",
   ]
     .filter(Boolean)

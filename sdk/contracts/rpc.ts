@@ -1,61 +1,71 @@
-// WebSocket RPC frames between Baba Studio Host and Baba VMs plus CLI/Studio control API envelopes
+// WebSocket frames between the voss, the VM that runs a baba, and the screens that show it, and the HTTP API of the CLI and Studio
 
 import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
 import type { CallCause, HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { HostErrorShape } from "./errors.ts"
-import type { CapabilityDeclarations, CapabilityName, SkillBundleMode, SkillSourceKind } from "./manifest.ts"
-import type { BabaNotice, BabaRuntimeKind } from "./baba.ts"
+import type { DeclaredPaths, HostCallName, SkillSourceKind } from "./manifest.ts"
+import type { BabaNotice, BabaStatus } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
 import type { ConfigLayer } from "./scope.ts"
 import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
-import type { ActResult, FsWatchEvent, BabaView } from "./program.ts"
+import type { ActResult, BabaView, BirthInput, FsWatchEvent } from "./program.ts"
 
-export type ClientRole = "browser" | "headless"
+interface Failed {
+  readonly id: string
+  readonly ok: false
+  readonly error: HostErrorShape
+}
 
-export type RpcClientToDaemon =
+interface Done {
+  readonly id: string
+  readonly ok: true
+  readonly result: unknown
+}
+
+export type VMToVoss =
+  | { readonly type: "ready" }
+  | ({ readonly type: "reply" } & (Done | Failed))
   | {
-      readonly type: "hello"
-      readonly role: ClientRole
-    }
-  | {
-      readonly type: "ready"
-    }
-  | {
-      readonly type: "reply"
+      readonly type: "call"
       readonly id: string
-      readonly ok: true
-      readonly result: unknown
-    }
-  | {
-      readonly type: "reply"
-      readonly id: string
-      readonly ok: false
-      readonly error: HostErrorShape
-    }
-  | {
-      readonly type: "syscall"
-      readonly id: string
-      readonly method: CapabilityName
+      readonly method: HostCallName
       readonly params: unknown
       readonly cause?: CallCause
     }
+
+export type VossToVM =
   | {
-      readonly type: "person_act"
+      readonly type: "view"
+      readonly id: string
+      readonly route: string
+      readonly cause?: CallCause
+    }
+  | {
+      readonly type: "act"
+      readonly id: string
+      readonly action: string
+      readonly payload?: unknown
+      readonly route?: string
+      readonly cause?: CallCause
+    }
+  | { readonly type: "dump"; readonly id: string }
+  | { readonly type: "load"; readonly id: string; readonly state: unknown }
+  | { readonly type: "birth"; readonly id: string; readonly input: BirthInput }
+  | ({ readonly type: "call_result" } & (Done | Failed))
+  | { readonly type: "watch_event"; readonly event: FsWatchEvent }
+
+export type ScreenToVoss =
+  | {
+      // It names no gen: a person acts on the newest view.
+      readonly type: "act"
       readonly id: string
       readonly action: string
       readonly payload?: unknown
       readonly route?: string
     }
-  | {
-      readonly type: "person_view"
-      readonly id: string
-      readonly route: string
-    }
-  | {
-      readonly type: "skill_settings_get"
-      readonly id: string
-    }
+  | { readonly type: "view"; readonly id: string; readonly route: string }
+  | { readonly type: "skill_settings_get"; readonly id: string }
   | {
       readonly type: "skill_settings_patch"
       readonly id: string
@@ -65,109 +75,35 @@ export type RpcClientToDaemon =
       readonly keys?: readonly string[]
     }
 
-export type RpcDaemonToClient =
+export type VossToScreen =
+  // The first frame: this browser tab now shows the baba.
+  | { readonly type: "screen"; readonly gen: number }
   | {
-      readonly type: "lease_assigned"
-      readonly role: "leader" | "follower"
-      readonly clientId: string
-      readonly gen: number
-      readonly snapshot?: unknown
-      readonly hasSnapshot: boolean
-    }
-  | {
-      readonly type: "lease_demoted"
-      readonly reason: string
-    }
-  | {
-      // A browser tab now shows the baba.
-      readonly type: "screen"
-      readonly clientId: string
-      readonly gen: number
-    }
-  | {
-      readonly type: "reload"
-      readonly bundleSha256: string
-      readonly gen: number
-    }
-  | {
-      readonly type: "appearance_push"
-      readonly settings: StudioSettings
-    }
-  | {
-      readonly type: "skill_settings_push"
-      readonly skillSettings: LayeredSkillSettingsSnapshot
-    }
-  | {
-      readonly type: "skill_settings_result"
-      readonly id: string
-      readonly ok: true
-      readonly skillSettings: LayeredSkillSettingsSnapshot
-    }
-  | {
-      readonly type: "skill_settings_result"
-      readonly id: string
-      readonly ok: false
-      readonly error: HostErrorShape
-    }
-  | {
-      readonly type: "vm_view"
-      readonly id: string
-      readonly route: string
-      readonly cause?: CallCause
-    }
-  | {
-      readonly type: "vm_act"
-      readonly id: string
-      readonly action: string
-      readonly payload?: unknown
-      readonly route?: string
-      readonly cause?: CallCause
-    }
-  | {
-      readonly type: "vm_dump"
-      readonly id: string
-    }
-  | {
-      readonly type: "vm_load"
-      readonly id: string
-      readonly snapshot: unknown
-    }
-  | {
-      readonly type: "syscall_result"
-      readonly id: string
-      readonly ok: true
-      readonly result: unknown
-    }
-  | {
-      readonly type: "syscall_result"
-      readonly id: string
-      readonly ok: false
-      readonly error: HostErrorShape
-    }
-  | {
-      readonly type: "person_act_result"
+      readonly type: "act_result"
       readonly id: string
       readonly gen: number
       readonly result: ActResult
       readonly view?: BabaView
     }
   | {
-      readonly type: "person_view_result"
+      readonly type: "view_result"
       readonly id: string
       readonly gen: number
       readonly view: BabaView
     }
+  | { readonly type: "view_push"; readonly gen: number; readonly view: BabaView }
+  | { readonly type: "reload" }
+  | { readonly type: "appearance_push"; readonly settings: StudioSettings }
+  | { readonly type: "skill_settings_push"; readonly skillSettings: LayeredSkillSettingsSnapshot }
   | {
-      readonly type: "view_push"
-      readonly gen: number
-      readonly view: BabaView
+      readonly type: "skill_settings_result"
+      readonly id: string
+      readonly ok: true
+      readonly skillSettings: LayeredSkillSettingsSnapshot
     }
+  | ({ readonly type: "skill_settings_result" } & Failed)
   | {
-      readonly type: "fs_watch_event"
-      readonly event: FsWatchEvent
-    }
-  | {
-      // With an id: a tab's request failed. Without: the baba cannot run, and the tab's connection ends.
+      // With an id: a request of the screen failed. Without: the baba cannot run, and the connection ends.
       readonly type: "error"
       readonly id?: string
       readonly error: HostErrorShape
@@ -178,11 +114,10 @@ export interface ApiSkillSummary {
   readonly description: string
   readonly version: string
   readonly source?: SkillSourceKind
-  readonly mode: SkillBundleMode
   readonly hasUi: boolean
   readonly hasSettings?: boolean
   readonly bundleSha256: string
-  readonly capabilities: CapabilityDeclarations
+  readonly paths: DeclaredPaths
   /** Where the blueprint's image is served. */
   readonly avatar: string
 }
@@ -211,7 +146,6 @@ export interface ApiHomeSummary extends HomeRecord {
 
 export interface ApiHomesResponse {
   readonly homes: readonly ApiHomeSummary[]
-  readonly defaultHomeSlug?: string
 }
 
 export interface ApiAddHomeRequest {
@@ -223,20 +157,19 @@ export interface ApiSkillsResponse {
   readonly skills: readonly ApiSkillSummary[]
 }
 
-
 export interface ApiBabaSummary {
   readonly babaId: string
   readonly skill: string
   readonly title?: string
   readonly homeDir: string
-  readonly runtime: BabaRuntimeKind
+  readonly status: BabaStatus
   readonly open?: boolean
   readonly gen: number
   readonly route: string
   readonly url: string
   readonly studioUrl: string
   readonly updatedAt: string
-  readonly hasSave: boolean
+  readonly saved: boolean
   /** The state cleared by the last reset is still kept. */
   readonly canUndo?: boolean
   /** Who the baba is, from its birth. `title` is what it is about now. */
@@ -247,7 +180,7 @@ export interface ApiBabaSummary {
   readonly change?: BabaChange
   /** Why this baba stays on its old code: its blueprint's new code did not start or did not accept its state. */
   readonly updateFailed?: string
-  /** Another host runs this baba now. */
+  /** Another voss runs this baba now. */
   readonly runsElsewhere?: boolean
   /** Names the baba from the outside in: `voss/home/baba`. Absent while its home is not known to the voss. */
   readonly address?: string
@@ -256,6 +189,7 @@ export interface ApiBabaSummary {
 /** `POST /__api/babas/<babaId>/rename`. An empty name brings back the one from birth. */
 export interface ApiRenameBabaRequest {
   readonly name: string
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -268,6 +202,7 @@ export interface ApiRenameBabaResponse {
 /** `POST /__api/babas/<babaId>/avatar`. Without an SVG the baba gets a newly drawn avatar. */
 export interface ApiAvatarBabaRequest {
   readonly svg?: string
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -284,10 +219,14 @@ export interface ApiBabasResponse {
   readonly babas: readonly ApiBabaSummary[]
 }
 
+/**
+ * `POST /__api/babas`. A request names its home with `home`, a slug, or with `homeDir`, a path. This holds for every
+ * request below that has both.
+ */
 export interface ApiOpenBabaRequest {
   readonly skill: string
   readonly babaId?: string
-  readonly headless?: boolean
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -295,15 +234,16 @@ export interface ApiOpenBabaResponse {
   readonly babaId: string
   readonly skill: string
   readonly name?: string
-  readonly runtime: BabaRuntimeKind
+  readonly status: BabaStatus
   readonly gen: number
   readonly url: string
   readonly studioUrl: string
   readonly resumed: boolean
 }
 
+/** `POST /__api/babas/<babaId>/close`. */
 export interface ApiCloseBabaRequest {
-  readonly babaId: string
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -314,8 +254,9 @@ export interface ApiCloseBabaResponse {
   readonly saved: boolean
 }
 
+/** `POST /__api/babas/<babaId>/reload`. */
 export interface ApiReloadBabaRequest {
-  readonly babaId: string
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -330,8 +271,8 @@ export interface ApiReloadBabaResponse {
 }
 
 export interface ApiResetBabaRequest {
-  readonly homeDir?: string
   readonly home?: string
+  readonly homeDir?: string
 }
 
 export interface ApiResetBabaResponse {
@@ -343,8 +284,8 @@ export interface ApiResetBabaResponse {
 }
 
 export interface ApiUndoResetRequest {
-  readonly homeDir?: string
   readonly home?: string
+  readonly homeDir?: string
 }
 
 export interface ApiUndoResetResponse {
@@ -360,6 +301,7 @@ export interface ApiViewRequest {
   readonly babaId: string
   readonly route: string
   readonly full?: boolean
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -378,6 +320,7 @@ export interface ApiActRequest {
   readonly payload?: unknown
   readonly gen: number
   readonly route?: string
+  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -453,6 +396,7 @@ export type ApiBatchStep =
 
 export interface ApiBatchRequest {
   readonly startGen?: number
+  readonly home?: string
   readonly homeDir?: string
   readonly steps: readonly ApiBatchStep[]
 }
@@ -461,7 +405,7 @@ export interface ApiBatchStepResult {
   readonly index: number
   readonly step: ApiBatchStep
   readonly ok: boolean
-  readonly status: 200 | 202 | 409 | 422 | 500
+  readonly status: 200 | 202 | 409 | 422 | 423 | 500
   readonly gen?: number
   readonly view?: ViewReadResult
   readonly act?: ApiActResponse
@@ -477,7 +421,7 @@ export interface ApiBatchResponse {
 export interface ApiAuditResponse {
   readonly babaId?: string
   readonly skill?: string
-  readonly scope?: "user" | "home" | "all"
+  readonly scope?: "person" | "home" | "all"
   readonly homeSlug?: string
   readonly events: readonly AuditEvent[]
   readonly journal: readonly JournalEntry[]
@@ -497,7 +441,7 @@ export interface ApiDiagnoseResponse {
   readonly report: DiagnosticReport
 }
 
-export type HostRunMode = "ephemeral" | "service"
+export type VossRunMode = "temporary" | "service"
 
 export type ServiceManagerKind = "systemd" | "launchd" | "none"
 
@@ -512,15 +456,15 @@ export interface ServiceStatus {
   readonly removeCommand: string
 }
 
-export interface HostHealth {
+export interface VossHealth {
   readonly status: "healthy" | "degraded"
   readonly rssBytes: number
   readonly heapUsedBytes: number
   readonly heapTotalBytes: number
   readonly cpuPercent: number
-  readonly openBabas: number
-  readonly browserBabas: number
-  readonly headlessBabas: number
+  /** Every baba the voss runs, shown or not. */
+  readonly awakeBabas: number
+  readonly shownBabas: number
   readonly sseClients: number
   readonly heldCalls: number
 }
@@ -531,10 +475,10 @@ export interface ApiStatusResponse {
   readonly version: string
   readonly dataDir: string
   readonly uptimeMs: number
-  readonly headlessBackend: string
-  readonly mode: HostRunMode
+  readonly vm: string
+  readonly mode: VossRunMode
   readonly service: ServiceStatus
-  readonly health: HostHealth
+  readonly health: VossHealth
 }
 
 export interface ApiServiceActionResponse {
@@ -548,7 +492,7 @@ export interface ApiServiceActionResponse {
 
 export interface ApiRestartResponse {
   readonly ok: true
-  readonly mode: HostRunMode
+  readonly mode: VossRunMode
   readonly message: string
 }
 

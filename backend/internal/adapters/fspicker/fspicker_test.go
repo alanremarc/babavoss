@@ -270,7 +270,7 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 		t.Fatalf("unexpected osascript pick result: %+v", macOk)
 	}
 
-	// Unsupported host.
+	// Unsupported platform.
 	unsupported := PickNativeFolderContext(context.Background(), "/tmp", Options{
 		Platform:  "linux",
 		HasBinary: func(string) bool { return false },

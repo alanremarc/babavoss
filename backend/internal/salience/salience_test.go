@@ -102,16 +102,16 @@ func TestParseAndAnalyzeSampleSkill(t *testing.T) {
 	}
 
 	analyzed := AnalyzePromptSkill(AnalyzeSkillInput{
-		Slug:     "sample-craft",
-		Title:    "Sample Craft",
-		Path:     "/tmp/sample-craft",
-		UserHome: false,
-		HasBaba:  true,
-		Files:    files,
+		Slug:         "sample-craft",
+		Title:        "Sample Craft",
+		Path:         "/tmp/sample-craft",
+		UserHome:     false,
+		HasBlueprint: true,
+		Files:        files,
 	})
 
-	if !analyzed.Summary.HasBaba {
-		t.Fatalf("expected hasBaba=true")
+	if !analyzed.Summary.HasBlueprint {
+		t.Fatalf("expected hasBlueprint=true")
 	}
 	if analyzed.Summary.Counts.Attend < 2 {
 		t.Fatalf("expected attend >= 2, got %d", analyzed.Summary.Counts.Attend)
@@ -368,7 +368,7 @@ func TestJSONParityNoNullArraysAndExactFields(t *testing.T) {
 		t.Fatalf("unmarshal detail failed: %v", err)
 	}
 
-	requiredArrays := []string{"framings", "situations", "cues", "leaps", "taste", "winces", "diagnostics", "files"}
+	requiredArrays := []string{"framings", "situations", "cues", "leaps", "taste", "diagnostics", "files"}
 	for _, key := range requiredArrays {
 		val, exists := detailMap[key]
 		if !exists {
@@ -396,13 +396,13 @@ func TestJSONParityNoNullArraysAndExactFields(t *testing.T) {
 		t.Fatalf("expected summary.gates to serialize as JSON array []")
 	}
 	// Verify required booleans/numbers are never omitted even when zero/false.
-	for _, k := range []string{"userHome", "hasBaba", "mapped", "draft", "thesis", "posture"} {
+	for _, k := range []string{"userHome", "hasBlueprint", "mapped", "draft", "thesis", "posture"} {
 		if _, ok := summaryMap[k]; !ok {
 			t.Fatalf("missing required summary key %q", k)
 		}
 	}
 	countsMap := summaryMap["counts"].(map[string]any)
-	for _, k := range []string{"framings", "attend", "mute", "leaps", "taste", "openWinces", "flagged", "warnings"} {
+	for _, k := range []string{"framings", "attend", "mute", "leaps", "taste", "flagged", "warnings"} {
 		if _, ok := countsMap[k]; !ok {
 			t.Fatalf("missing required counts key %q", k)
 		}

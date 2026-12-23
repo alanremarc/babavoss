@@ -1,6 +1,6 @@
 // Helpers for a blueprint's birth rule: numbers that follow from the seed, and the frame of an avatar
 
-/** Numbers in [0, 1) that follow from the seed alone, so the same baba is always born the same. The host's own rule draws them the same way. */
+/** Numbers in [0, 1) that follow from the seed alone, so the same baba is always born the same. The voss's own rule draws them the same way. */
 export function drawsFrom(seed: string): () => number {
   let state = 2166136261
   for (const byte of new TextEncoder().encode(seed)) {

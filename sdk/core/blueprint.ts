@@ -1,7 +1,7 @@
 // Blueprint state for story() specs: one value that several mock babas share, versioned like the real file
 
 import { ERROR_CODES } from "../contracts/index.ts"
-import type { BlueprintState, CapabilityName, HostBlueprintClient, HostErrorShape } from "../contracts/index.ts"
+import type { BlueprintState, HostCallName, HostBlueprint, HostErrorShape } from "../contracts/index.ts"
 
 export interface MockBlueprintState {
   readonly current: BlueprintState
@@ -9,7 +9,7 @@ export interface MockBlueprintState {
   set(state: unknown): void
   /** Makes the file unreadable, as an unresolved merge conflict does. The next `set` repairs it. */
   break(): void
-  client(record: (method: CapabilityName, params: unknown) => void): HostBlueprintClient
+  client(record: (method: HostCallName, params: unknown) => void): HostBlueprint
 }
 
 function sorted(value: unknown): unknown {

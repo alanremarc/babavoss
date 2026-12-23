@@ -1,6 +1,7 @@
 // A test program, not an example of a baba: its own notes, notes shared through blueprint state, and a few host calls
 
-import type { ActContext, ActResult, BabaProgram, BabaView, HostBlueprintClient, HostCapabilityClient, HostErrorShape } from "../../../sdk/contracts/index.ts"
+import { getHost, registerBaba } from "babavoss/core"
+import type { ActResult, BabaProgram, BabaView, HostErrorShape } from "babavoss/contracts"
 
 interface NotesState {
   notes: string[]
@@ -26,8 +27,8 @@ function refusal(reason: string): ActResult {
   return { ok: false, status: 422, reason }
 }
 
-/** The notes every baba of this skill in the home shares: read when they changed, and written back whole. */
-function createSharedNotes(getClient: () => HostBlueprintClient | undefined) {
+/** The notes every baba of this blueprint in the home shares: read when they changed, and written back whole. */
+function createSharedNotes() {
   let notes: string[] = []
   let version = ""
   let problem: string | null = null
@@ -35,20 +36,18 @@ function createSharedNotes(getClient: () => HostBlueprintClient | undefined) {
   let outdated = true
 
   async function pull(retry = false): Promise<void> {
-    const client = getClient()
-
-    if (!client || !(outdated || (retry && problem))) {
+    if (!outdated && !(retry && problem)) {
       return
     }
     outdated = false
     try {
       if (!watching) {
-        await client.watch((change) => {
+        await getHost().blueprint.watch((change) => {
           outdated ||= problem !== null || change.version !== version
         })
         watching = true
       }
-      const next = await client.read()
+      const next = await getHost().blueprint.read()
 
       if (next.state !== null && !isRecord(next.state)) {
         throw new Error("the blueprint state of notes holds no notes")
@@ -62,11 +61,6 @@ function createSharedNotes(getClient: () => HostBlueprintClient | undefined) {
   }
 
   async function add(text: string): Promise<ActResult | null> {
-    const client = getClient()
-
-    if (!client) {
-      return refusal("this host keeps no blueprint state")
-    }
     for (let attempt = 1; ; attempt += 1) {
       await pull(true)
       if (problem) {
@@ -75,7 +69,7 @@ function createSharedNotes(getClient: () => HostBlueprintClient | undefined) {
       const next = [...notes, text]
 
       try {
-        version = (await client.write({ state: { notes: next }, version })).version
+        version = (await getHost().blueprint.write({ state: { notes: next }, version })).version
         notes = next
 
         return null
@@ -102,11 +96,10 @@ function createSharedNotes(getClient: () => HostBlueprintClient | undefined) {
   }
 }
 
-export function createNotesBlueprint(host?: HostCapabilityClient): BabaProgram {
+function createNotes(): BabaProgram {
   const empty = (): NotesState => ({ notes: [], picked: null, last: null, tree: null })
   let state = empty()
-  const getHost = (): HostCapabilityClient | undefined => host ?? (typeof window !== "undefined" ? window.__babaHost : undefined)
-  const shared = createSharedNotes(() => getHost()?.blueprint)
+  const shared = createSharedNotes()
 
   return {
     async view(route: string): Promise<BabaView> {
@@ -145,7 +138,7 @@ export function createNotesBlueprint(host?: HostCapabilityClient): BabaProgram {
       }
     },
 
-    async act(action: string, payload?: unknown, _context?: ActContext): Promise<ActResult> {
+    async act(action: string, payload?: unknown): Promise<ActResult> {
       const data = isRecord(payload) ? payload : {}
 
       if (action === "add") {
@@ -180,12 +173,7 @@ export function createNotesBlueprint(host?: HostCapabilityClient): BabaProgram {
         return { ok: true, quiet: true, summary: `picked ${n}` }
       }
       if (action === "where") {
-        const bridge = getHost()
-
-        if (!bridge) {
-          return refusal("host.exec unavailable")
-        }
-        const git = (...args: string[]) => bridge.exec({ command: "git", args, label: "Read git state", kind: "read" })
+        const git = (...args: string[]) => getHost().exec({ command: "git", args, label: "Read git state", kind: "read" })
         const head = await git("rev-parse", "--short", "HEAD")
         const branch = await git("rev-parse", "--abbrev-ref", "HEAD")
         const status = await git("status", "--porcelain")
@@ -202,19 +190,17 @@ export function createNotesBlueprint(host?: HostCapabilityClient): BabaProgram {
       return JSON.parse(JSON.stringify(state))
     },
 
-    load(snapshot: unknown): void {
-      state = isRecord(snapshot)
+    load(saved: unknown): void {
+      state = isRecord(saved)
         ? {
-            notes: texts(snapshot.notes),
-            picked: typeof snapshot.picked === "number" ? snapshot.picked : null,
-            last: typeof snapshot.last === "string" ? snapshot.last : null,
-            tree: typeof snapshot.tree === "string" ? snapshot.tree : null,
+            notes: texts(saved.notes),
+            picked: typeof saved.picked === "number" ? saved.picked : null,
+            last: typeof saved.last === "string" ? saved.last : null,
+            tree: typeof saved.tree === "string" ? saved.tree : null,
           }
         : empty()
     },
   }
 }
 
-if (typeof window !== "undefined") {
-  window.__baba = createNotesBlueprint()
-}
+registerBaba(createNotes())

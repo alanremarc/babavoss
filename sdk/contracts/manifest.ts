@@ -1,6 +1,7 @@
 // Manifest schema and discovered skill metadata types for blueprint.json
 
-export const CAPABILITY_NAMES = [
+/** Every call a baba can make to its host. */
+export const HOST_CALL_NAMES = [
   "host.fs.read",
   "host.fs.write",
   "host.fs.watch",
@@ -11,18 +12,16 @@ export const CAPABILITY_NAMES = [
   "host.blueprint.watch",
 ] as const
 
-export type CapabilityName = (typeof CAPABILITY_NAMES)[number]
+export type HostCallName = (typeof HOST_CALL_NAMES)[number]
 
-export interface FsCapabilityScope {
-  readonly paths: readonly string[]
-}
-
-// The file paths a baba may reach. Every other host call needs no declaration: it is labelled, recorded, and
-// controlled instead.
-export interface CapabilityDeclarations {
-  readonly "host.fs.read"?: FsCapabilityScope
-  readonly "host.fs.write"?: FsCapabilityScope
-  readonly "host.fs.watch"?: FsCapabilityScope
+/**
+ * The file paths a baba may reach. Every other host call needs no declaration: it is labelled, recorded, and controlled
+ * instead.
+ */
+export interface DeclaredPaths {
+  readonly read?: readonly string[]
+  readonly write?: readonly string[]
+  readonly watch?: readonly string[]
 }
 
 export interface BlueprintManifest {
@@ -35,12 +34,10 @@ export interface BlueprintManifest {
   readonly settings?: boolean
   readonly dist: string
   readonly coopCoep?: boolean
-  readonly capabilities?: CapabilityDeclarations
+  readonly paths?: DeclaredPaths
 }
 
 export type SkillSourceKind = "home" | "global"
-
-export type SkillBundleMode = "packed" | "dev"
 
 export interface DiscoveredSkill {
   readonly name: string
@@ -50,6 +47,5 @@ export interface DiscoveredSkill {
   readonly uiPath?: string
   readonly manifest: BlueprintManifest
   readonly source: SkillSourceKind
-  readonly mode: SkillBundleMode
   readonly bundleSha256: string
 }

@@ -1,6 +1,12 @@
+// Tests for reading blueprint.json, skill names, and Host headers.
 package core
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+)
 
 func TestValidateManifest(t *testing.T) {
 	valid := ValidateManifest(map[string]any{
@@ -11,11 +17,7 @@ func TestValidateManifest(t *testing.T) {
 		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
 		"coopCoep":      true,
-		"capabilities": map[string]any{
-			"host.fs.write": map[string]any{"paths": []any{"$BABA_HOME/notes/**"}},
-			"host.exec":     map[string]any{"commands": []any{"git"}, "cwd": []any{"$BABA_HOME"}},
-			"host.net":      map[string]any{"hosts": []any{"api.github.com"}},
-		},
+		"paths":         map[string]any{"write": []any{"$BABA_HOME/notes/**"}},
 	})
 	if !valid.OK {
 		t.Fatalf("expected valid manifest, got errors: %v", valid.Errors)
@@ -26,11 +28,11 @@ func TestValidateManifest(t *testing.T) {
 	if valid.Manifest.CoopCoep == nil || !*valid.Manifest.CoopCoep {
 		t.Fatalf("expected coopCoep=true")
 	}
-	if valid.Manifest.Capabilities == nil || valid.Manifest.Capabilities.FsWrite == nil {
-		t.Fatalf("expected host.fs.write capability")
+	if got := valid.Manifest.Paths.For(contracts.CallFsWrite); !slices.Equal(got, []string{"$BABA_HOME/notes/**"}) {
+		t.Fatalf("paths to write = %v", got)
 	}
-	if len(valid.Manifest.Capabilities.FsWrite.Paths) != 1 || valid.Manifest.Capabilities.FsWrite.Paths[0] != "$BABA_HOME/notes/**" {
-		t.Fatalf("unexpected FsWrite paths: %v", valid.Manifest.Capabilities.FsWrite.Paths)
+	if got := valid.Manifest.Paths.For(contracts.CallFsRead); got != nil {
+		t.Fatalf("paths to read = %v, want none", got)
 	}
 
 	invalid := ValidateManifest(map[string]any{
@@ -40,15 +42,13 @@ func TestValidateManifest(t *testing.T) {
 		"description":   "",
 		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-		"capabilities": map[string]any{
-			"host.magic": map[string]any{},
-		},
+		"paths":         map[string]any{"host.exec": []any{"git"}, "read": []any{}},
 	})
 	if invalid.OK {
 		t.Fatalf("expected invalid manifest to fail")
 	}
-	if len(invalid.Errors) < 4 {
-		t.Fatalf("expected at least 4 errors, got %d: %v", len(invalid.Errors), invalid.Errors)
+	if len(invalid.Errors) != 6 {
+		t.Fatalf("expected 6 errors, got %d: %v", len(invalid.Errors), invalid.Errors)
 	}
 
 	nonObj := ValidateManifest([]any{"not", "an", "object"})
@@ -67,9 +67,7 @@ func TestValidateManifestJSON(t *testing.T) {
 		"ui": "./ui/app.tsx",
 		"settings": true,
 		"dist": "./dist",
-		"capabilities": {
-			"host.fs.read": { "paths": ["$BABA_HOME/**"] }
-		}
+		"paths": { "read": ["$BABA_HOME/**"] }
 	}`)
 	res := ValidateManifestJSON(raw)
 	if !res.OK || res.Manifest == nil {
@@ -93,8 +91,8 @@ func TestValidateManifestJSON(t *testing.T) {
 	if badSettings.OK {
 		t.Fatalf("expected non-boolean settings field to fail validation")
 	}
-	if res.Manifest.Capabilities.FsRead == nil {
-		t.Fatalf("expected host.fs.read capability")
+	if len(res.Manifest.Paths.Read) != 1 {
+		t.Fatalf("expected one path to read")
 	}
 }
 

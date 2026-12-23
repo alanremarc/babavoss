@@ -1,6 +1,6 @@
 // Pure reading of the audit log: one plain line per event, its trouble, repeats folded together, and days
 
-import type { AuditBabaEvent, AuditEvent, AuditSyscallEvent, DiagnosticThresholds } from "../sdk/contracts/index.ts"
+import type { AuditBabaEvent, AuditEvent, AuditCallEvent, DiagnosticThresholds } from "../sdk/contracts/index.ts"
 import { ACTOR_NAME, readableAction } from "./babas.ts"
 
 export type AuditWindow = "all" | "24h" | "1h"
@@ -13,8 +13,8 @@ export const DEFAULT_THRESHOLDS: DiagnosticThresholds = {
   conflictChurnCount: 3,
   slowViewMs: 250,
   slowActMs: 500,
-  slowSyscallMs: 500,
-  capabilityDenyCount: 1,
+  slowCallMs: 500,
+  undeclaredPathCount: 1,
 }
 
 export interface Trouble {
@@ -66,8 +66,8 @@ export function troubleOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT
 
     return ev.latencyMs > limits.slowActMs ? { severity: "warn", text: `Slow, ${formatMs(ev.latencyMs)}` } : null
   }
-  if (ev.kind === "syscall") {
-    if (ev.code === "E_CAPABILITY_DENIED") {
+  if (ev.kind === "call") {
+    if (ev.code === "E_NOT_DECLARED") {
       return { severity: "error", text: "Not allowed" }
     }
 
@@ -86,7 +86,7 @@ export function troubleOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT
   return null
 }
 
-const CALL_VERB: Readonly<Partial<Record<AuditSyscallEvent["capability"], string>>> = {
+const CALL_VERB: Readonly<Partial<Record<AuditCallEvent["call"], string>>> = {
   "host.exec": "ran",
   "host.net": "fetched",
   "host.fs.read": "read",
@@ -94,12 +94,12 @@ const CALL_VERB: Readonly<Partial<Record<AuditSyscallEvent["capability"], string
   "host.fs.watch": "watched",
 }
 
-function callText(ev: AuditSyscallEvent): { readonly text: string; readonly detail: string } {
+function callText(ev: AuditCallEvent): { readonly text: string; readonly detail: string } {
   const who = ACTOR_NAME[ev.actor]
-  const verb = CALL_VERB[ev.capability]
+  const verb = CALL_VERB[ev.call]
   // A call that never ran is said as such, whatever it would have done.
   const stopped = ev.outcome === "declined" ? "you declined" : ev.outcome === "off" ? "turned off" : ""
-  const what = ev.label ?? (stopped || !verb ? ev.capability.replace(/^host\./, "") : "")
+  const what = ev.label ?? (stopped || !verb ? ev.call.replace(/^host\./, "") : "")
 
   return {
     text: what ? `${who}: ${what}${stopped ? `, ${stopped}` : ""}` : `${who} ${verb}`,
@@ -108,12 +108,12 @@ function callText(ev: AuditSyscallEvent): { readonly text: string; readonly deta
 }
 
 const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
-  open_headless: "Woke without a tab",
-  open_browser: "Shown in a tab",
-  tab_close: "Left on no tab",
+  woke: "Woke without a tab",
+  shown: "Shown in a tab",
+  left: "Left on no tab",
   close: "Closed",
   reload: "Reloaded",
-  idle_evict: "Fell asleep, nobody used it",
+  unused: "Fell asleep, nobody used it",
   stopped: "Its program stopped by itself",
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
@@ -121,19 +121,19 @@ const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
 }
 
 const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
-  open_headless: "woke it without a tab",
-  open_browser: "opened it",
-  tab_close: "closed its last tab",
+  woke: "woke it without a tab",
+  shown: "opened it",
+  left: "closed its last tab",
   close: "closed it",
   reload: "reloaded it",
-  idle_evict: "left it unused",
+  unused: "left it unused",
   stopped: "saw its program stop",
   shutdown: "stopped the voss",
   reset: "reset it",
   undo_reset: "undid its reset",
 }
 
-/** A log can hold a reason from an older version, which reads as it was written. */
+/** A log can hold a reason that this Studio does not know, which reads as it was written. */
 function babaText(ev: AuditBabaEvent, who: string): string {
   const known = ev.actor === "system" ? WOKEN_BY_ITSELF[ev.reason] : DONE_TO_IT[ev.reason]
   if (known) {
@@ -157,11 +157,18 @@ export function lineOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT_TH
       }
     case "view":
       return { ...base, text: ev.route === "/" ? `${who} read the view` : `${who} read ${ev.route}` }
-    case "syscall":
+    case "call":
       return { ...base, ...callText(ev), background: ev.actor === "system" }
     case "baba":
       return { ...base, text: babaText(ev, who) }
   }
+}
+
+const KNOWN_KINDS: Readonly<Record<AuditEvent["kind"], true>> = { act: true, view: true, call: true, baba: true }
+
+/** One line per event. An event of a kind this Studio does not know is skipped. */
+export function linesOf(events: readonly AuditEvent[], limits: DiagnosticThresholds = DEFAULT_THRESHOLDS): readonly AuditLine[] {
+  return events.filter((ev) => Object.hasOwn(KNOWN_KINDS, ev.kind)).map((ev) => lineOf(ev, limits))
 }
 
 function dayOf(at: string, now: number): string {

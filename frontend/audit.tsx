@@ -27,7 +27,7 @@ const FINDING_LABEL: Readonly<Record<DiagnosticKind, string>> = {
   refusal_loop: "Refused again and again",
   conflict_churn: "Out of date again and again",
   slow_path: "Slow",
-  capability_denied: "Call not allowed",
+  undeclared_path: "Call not allowed",
   unstructured_fact: "One fact holds too much",
   unscoped_route: "Routes repeat the whole state",
   diff_amplification: "Small change, large diff",
@@ -169,7 +169,7 @@ export function AuditPage({
   const [saving, setSaving] = useState(false)
 
   const showsAll = voss
-  const layer: ConfigLayer = showsAll ? "user" : editLayer
+  const layer: ConfigLayer = showsAll ? "person" : editLayer
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({
@@ -256,7 +256,7 @@ export function AuditPage({
 
           <HostCallsTable
             events={events}
-            controls={layer === "user" ? layerControls : layeredSettings?.effective.calls}
+            controls={layer === "person" ? layerControls : layeredSettings?.effective.calls}
             layer={layer}
             layerControls={layerControls}
             onChange={(calls) =>

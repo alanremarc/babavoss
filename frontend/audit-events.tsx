@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import { cn, Input, Segmented } from "babavoss/ui"
 import type { AuditEvent, DiagnosticThresholds } from "../sdk/contracts/index.ts"
-import { type AuditFilter, type AuditLine, filterLines, lineOf, linesByDay, type Severity } from "./audit-record.ts"
+import { type AuditFilter, type AuditLine, filterLines, linesByDay, linesOf, type Severity } from "./audit-record.ts"
 import { BabaAvatar } from "./baba-avatar.tsx"
 import { babaName } from "./babas.ts"
 import { useStudio } from "./context.tsx"
@@ -71,7 +71,7 @@ export function AuditEvents({
   const [query, setQuery] = useState("")
   const [shown, setShown] = useState(PAGE)
 
-  const lines = useMemo(() => events.map((ev) => lineOf(ev, limits)), [events, limits])
+  const lines = useMemo(() => linesOf(events, limits), [events, limits])
   const names = useMemo(() => new Map(babas.map((baba) => [baba.babaId, babaName(baba)])), [babas])
   const days = useMemo(
     () => linesByDay(filterLines(lines, filter, query, (id) => names.get(id) ?? "")),

@@ -1,137 +1,80 @@
-// Integration specs for the browser client SDK against the Go host daemon: the UI guard, and tabs that show one running baba
+// Unit specs for what a page is written with: its connection to the baba and to the settings, and where there is none
 
 import { afterEach, describe, expect, it } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { connectBaba, isHeadless, mountWhenInteractive } from "../../sdk/client/index.ts"
-import { startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
+import { type BabaScreen, connectBaba, connectSkillSettings, getBabaId, getPageKind, type ViewChange } from "../../sdk/client/index.ts"
+import type { SkillSettingsBridge } from "../../sdk/contracts/index.ts"
 
-const tempDirs: string[] = []
-const daemons: GoDaemonHandle[] = []
-
-async function pollUntil(predicate: () => boolean, timeoutMs = 4_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-
-  while (Date.now() < deadline) {
-    if (predicate()) {
-      return
-    }
-    await new Promise((r) => setTimeout(r, 15))
-  }
-  throw new Error("pollUntil timed out")
+interface Page {
+  __BABA_ID?: string
+  __BABA_PAGE?: "screen" | "settings"
+  __babaScreen?: BabaScreen
+  __babaSkillSettings?: SkillSettingsBridge
 }
 
-afterEach(async () => {
-  globalThis.__BABA_HEADLESS = undefined
-  globalThis.__baba = undefined
-  while (daemons.length > 0) {
-    await daemons.pop()!.stop()
-  }
-  while (tempDirs.length > 0) {
-    await rm(tempDirs.pop()!, { recursive: true, force: true })
-  }
+const page = globalThis as unknown as Page
+
+afterEach(() => {
+  delete page.__BABA_ID
+  delete page.__BABA_PAGE
+  delete page.__babaScreen
+  delete page.__babaSkillSettings
 })
 
-describe("sdk/client helper SDK", () => {
-  it("guards Phase 2 UI behind !window.__BABA_HEADLESS", async () => {
-    let mounted = false
-    globalThis.__BABA_HEADLESS = true
-    expect(isHeadless()).toBe(true)
-    expect(await mountWhenInteractive(() => { mounted = true })).toBe(false)
-    expect(mounted).toBe(false)
+describe("sdk/client", () => {
+  it("wraps the screen the voss put into the page", async () => {
+    const asked: unknown[] = []
+    const listeners = new Set<(change: ViewChange) => void>()
+    let gen = 1
+    const view = (route: string) => ({ route, title: "Counter", facts: { gen }, actions: [] })
+    page.__babaScreen = {
+      get gen() {
+        return gen
+      },
+      view: async (route = "?") => {
+        asked.push(["view", route])
 
-    globalThis.__BABA_HEADLESS = false
-    expect(isHeadless()).toBe(false)
-    expect(await mountWhenInteractive(() => { mounted = true })).toBe(true)
-    expect(mounted).toBe(true)
-  })
+        return { gen, view: view(route) }
+      },
+      act: async (action, payload, route = "?") => {
+        asked.push(["act", action, payload, route])
+        gen += 1
+        listeners.forEach((listener) => listener({ gen, view: view(route) }))
 
-  it("shows one baba, run by the host, in two tabs", async () => {
-    const dataDir = await mkdtemp(join(tmpdir(), "baba-cli-home-"))
-    const home = await mkdtemp(join(tmpdir(), "baba-cli-proj-"))
-    tempDirs.push(dataDir, home)
+        return { gen, result: { ok: true }, view: view(route) }
+      },
+      subscribe: (listener) => {
+        listeners.add(listener)
 
-    const skillDir = join(home, "skills", "counter")
-    const distDir = join(skillDir, "dist")
-    await mkdir(distDir, { recursive: true })
-    await writeFile(
-      join(skillDir, "blueprint.json"),
-      JSON.stringify({
-        schemaVersion: 1,
-        name: "counter",
-        version: "0.1.0",
-        description: "Counter",
-        entry: "./blueprint.ts",
-        dist: "./dist",
-      }),
-      "utf8",
-    )
-    const programJs = `let n = 0
-window.__baba = {
-  view: (route) => ({ route, title: "Counter", facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
-  act: (action) => {
-    if (action !== "inc") return { ok: false, status: 422, reason: "unknown" }
-    n += 1
-    return { ok: true, summary: "n=" + n }
-  },
-  dump: () => ({ n }),
-  load: (s) => { n = s.n },
-}\n`
-    await writeFile(join(skillDir, "blueprint.ts"), programJs, "utf8")
-    await writeFile(join(distDir, "blueprint.js"), programJs, "utf8")
-    await writeFile(
-      join(distDir, "index.html"),
-      `<!doctype html><html><head><title>counter</title></head><body><div id="app"></div><script type="module" src="/blueprint.js"></script></body></html>\n`,
-      "utf8",
-    )
-
-    const daemon = await startGoDaemon({ dataDir, home })
-    daemons.push(daemon)
-    const { info } = daemon
-
-    const openTab = async () => {
-      const res = await fetch(`http://127.0.0.1:${info.port}/`, {
-        headers: { host: `counter.p-cnt1.localhost:${info.port}` },
-      })
-      const token = res.headers.get("x-baba-launch-token")!
-
-      return connectBaba({
-        url: `ws://127.0.0.1:${info.port}/__baba/rpc?token=${encodeURIComponent(token)}&skill=counter&babaId=p-cnt1`,
-      })
+        return () => listeners.delete(listener)
+      },
     }
 
-    // The page gets no program to run: the host keeps it.
-    const programForPage = await fetch(`http://127.0.0.1:${info.port}/blueprint.js`, {
-      headers: { host: `counter.p-cnt1.localhost:${info.port}` },
-    })
-    expect(await programForPage.text()).not.toContain("__baba")
+    const screen = connectBaba()
+    const heard: number[] = []
+    const stop = screen.subscribe((change) => heard.push(change.gen))
 
-    const tab1 = await openTab()
-    const tab2 = await openTab()
-    const pushedGens: number[] = []
-    tab2.subscribe((ev) => pushedGens.push(ev.gen))
-    expect((await tab2.view("/")).view.facts.n).toBe(0)
+    expect((await screen.view()).view.route).toBe("/")
+    expect(await screen.act("inc", { by: 1 })).toMatchObject({ gen: 2, result: { ok: true } })
+    expect(screen.gen).toBe(2)
+    stop()
+    await screen.act("inc", undefined, "/more")
+    expect(heard).toEqual([2])
+    expect(asked).toEqual([
+      ["view", "/"],
+      ["act", "inc", { by: 1 }, "/"],
+      ["act", "inc", undefined, "/more"],
+    ])
+  })
 
-    // One tab acts, the host runs it, and the other tab is shown the result.
-    const actRes = await tab1.act("inc")
-    expect(actRes.result.ok).toBe(true)
-    expect(actRes.gen).toBe(1)
-    expect(actRes.view?.facts.n).toBe(1)
-    await pollUntil(() => pushedGens.includes(1))
-    expect(tab2.gen).toBe(1)
+  it("throws where no voss served the page", () => {
+    expect(() => connectBaba()).toThrow("__babaScreen")
+    expect(() => connectSkillSettings()).toThrow("__babaSkillSettings")
+  })
 
-    // An asked-for view answers the asker only.
-    const heard = pushedGens.length
-    const own = await tab2.view("/")
-    expect(own.view.facts.n).toBe(1)
-    expect(pushedGens.length).toBe(heard)
-
-    // The baba runs on when a tab leaves.
-    tab1.close?.()
-    expect((await tab2.act("inc")).view?.facts.n).toBe(2)
-    expect((await tab2.act("nope")).result).toMatchObject({ ok: false, status: 422 })
-
-    tab2.close?.()
+  it("says which page of which baba this is", () => {
+    expect([getBabaId(), getPageKind()]).toEqual([undefined, "screen"])
+    page.__BABA_ID = "notes-1"
+    page.__BABA_PAGE = "settings"
+    expect([getBabaId(), getPageKind()]).toEqual(["notes-1", "settings"])
   })
 })

@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it } from "bun:test"
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { REPO_ROOT, runGoBaba, startGoDaemon, type GoDaemonHandle } from "../support/go-daemon.ts"
+import { pollUntil, REPO_ROOT, runBaba, startVoss, type RunningVoss } from "../support/voss.ts"
 
 const tempDirs: string[] = []
-const daemons: GoDaemonHandle[] = []
+const running: RunningVoss[] = []
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix))
@@ -23,20 +23,9 @@ async function makeHome(): Promise<string> {
   return home
 }
 
-async function pollUntil(predicate: () => Promise<boolean>, timeoutMs = 6_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-
-  while (!(await predicate())) {
-    if (Date.now() > deadline) {
-      throw new Error(`pollUntil timed out after ${timeoutMs}ms`)
-    }
-    await new Promise((r) => setTimeout(r, 20))
-  }
-}
-
 afterEach(async () => {
-  while (daemons.length > 0) {
-    await daemons.pop()!.stop()
+  while (running.length > 0) {
+    await running.pop()!.stop()
   }
   while (tempDirs.length > 0) {
     await rm(tempDirs.pop()!, { recursive: true, force: true })
@@ -44,20 +33,20 @@ afterEach(async () => {
 })
 
 describe("blueprint state", () => {
-  it("reaches every baba of the skill in its home, hears edits made outside, and is never written over when broken", async () => {
+  it("reaches every baba of the blueprint in its home, hears edits made outside, and is never written over when broken", async () => {
     const dataDir = await makeTempDir("baba-e2e-data-")
     const home = await makeHome()
     const otherHome = await makeHome()
-    daemons.push(await startGoDaemon({ dataDir, home }))
+    running.push(await startVoss({ dataDir, home }))
 
     const open = async (cwd: string): Promise<string> => {
-      const res = await runGoBaba(["open", "notes", "--headless", "--json", "--home", cwd], { dataDir, cwd })
+      const res = await runBaba(["open", "notes", "--json", "--home", cwd], { dataDir, cwd })
       expect(res.stderr).toBe("")
 
       return (JSON.parse(res.stdout) as { babaId: string }).babaId
     }
     const run = async (...args: string[]): Promise<string> => {
-      const res = await runGoBaba(args, { dataDir, cwd: home })
+      const res = await runBaba(args, { dataDir, cwd: home })
 
       return res.stdout + res.stderr
     }

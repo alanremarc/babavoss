@@ -1,4 +1,4 @@
-// File-backed SettingsStore, AuditSettingsStore, HomeStore, AuditLog, and DaemonInfo adapters.
+// Files of the data folder: settings, audit settings, the list of homes, audit logs, the running voss, and which babas were open.
 package stores
 
 import (
@@ -123,9 +123,20 @@ func (s *FileAuditLog) readFileLines(filePath string) ([]contracts.AuditEvent, e
 			// Ignore trailing partial line if a crash occurred mid-append.
 			continue
 		}
+		if !knownAuditKind(ev.Kind) {
+			continue
+		}
 		events = append(events, ev)
 	}
 	return events, nil
+}
+
+func knownAuditKind(kind contracts.AuditEventKind) bool {
+	switch kind {
+	case contracts.AuditKindView, contracts.AuditKindAct, contracts.AuditKindCall, contracts.AuditKindBaba:
+		return true
+	}
+	return false
 }
 
 // Read returns audit events for babaID, or all events across babas sorted by timestamp when babaID is empty.
@@ -169,7 +180,7 @@ func (s *FileAuditLog) Read(ctx context.Context, babaID string) ([]contracts.Aud
 
 // --- FileSettingsStore ---
 
-// FileSettingsStore reads and writes Studio appearance settings across user, home, and local layers.
+// FileSettingsStore reads and writes Studio appearance settings across the person, home, and local layers.
 type FileSettingsStore struct {
 	mu    sync.Mutex
 	paths DataPaths
@@ -188,7 +199,7 @@ type layeredSettingsFile struct {
 
 func (s *FileSettingsStore) fileForLayer(layer contracts.ConfigLayer, homeDir string) (string, error) {
 	switch layer {
-	case contracts.LayerUser:
+	case contracts.LayerPerson:
 		return s.paths.SettingsFile, nil
 	case contracts.LayerHome, contracts.LayerLocal:
 		if strings.TrimSpace(homeDir) == "" {
@@ -200,70 +211,16 @@ func (s *FileSettingsStore) fileForLayer(layer contracts.ConfigLayer, homeDir st
 	}
 }
 
-// LayerFiles returns the backing file paths for user, and optionally home and local settings layers.
+// LayerFiles returns the backing file paths for the person, and optionally home and local settings layers.
 func (s *FileSettingsStore) LayerFiles(homeDir string) contracts.LayerFiles {
 	files := contracts.LayerFiles{
-		User: s.paths.SettingsFile,
+		Person: s.paths.SettingsFile,
 	}
 	if strings.TrimSpace(homeDir) != "" {
 		files.Home = HomeConfigFile(homeDir, "settings", contracts.LayerHome)
 		files.Local = HomeConfigFile(homeDir, "settings", contracts.LayerLocal)
 	}
 	return files
-}
-
-func settingsToPatch(s contracts.StudioSettings) contracts.StudioSettingsPatch {
-	mode := s.Mode
-	theme := s.Theme
-	hue := s.Hue
-	tint := s.Tint
-	vivid := s.Vivid
-	side := s.Side
-	motion := s.Motion
-	scale := s.Scale
-	return contracts.StudioSettingsPatch{
-		Mode:   &mode,
-		Theme:  &theme,
-		Hue:    &hue,
-		Tint:   &tint,
-		Vivid:  &vivid,
-		Side:   &side,
-		Motion: &motion,
-		Scale:  &scale,
-		Calls:  core.SanitizeCallControls(&s.Calls),
-	}
-}
-
-func applySettingsPatch(base contracts.StudioSettings, patch contracts.StudioSettingsPatch) contracts.StudioSettings {
-	clean := core.SanitizeSettingsPatch(&patch)
-	out := base
-	out.SchemaVersion = 1
-	if clean.Mode != nil {
-		out.Mode = *clean.Mode
-	}
-	if clean.Theme != nil {
-		out.Theme = *clean.Theme
-	}
-	if clean.Hue != nil {
-		out.Hue = *clean.Hue
-	}
-	if clean.Tint != nil {
-		out.Tint = *clean.Tint
-	}
-	if clean.Vivid != nil {
-		out.Vivid = *clean.Vivid
-	}
-	if clean.Side != nil {
-		out.Side = *clean.Side
-	}
-	if clean.Motion != nil {
-		out.Motion = *clean.Motion
-	}
-	if clean.Scale != nil {
-		out.Scale = *clean.Scale
-	}
-	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
-	return out
 }
 
 func mergeSettingsPatches(base, overlay contracts.StudioSettingsPatch) contracts.StudioSettingsPatch {
@@ -335,8 +292,8 @@ func (s *FileSettingsStore) loadUnlocked() (contracts.StudioSettings, error) {
 		return contracts.DefaultStudioSettings, err
 	}
 	return core.MergeSettingsLayers(
-		core.SettingsLayerInputs{User: &parsed},
-		contracts.LayerFiles{User: s.paths.SettingsFile},
+		core.SettingsLayerInputs{Person: &parsed},
+		contracts.LayerFiles{Person: s.paths.SettingsFile},
 	).Effective, nil
 }
 
@@ -361,7 +318,7 @@ func sanitizeSkillsMap(raw map[string]map[string]any) map[string]map[string]any 
 }
 
 func (s *FileSettingsStore) loadRawLayerUnlocked(layer contracts.ConfigLayer, homeDir string) (layeredSettingsFile, error) {
-	if layer != contracts.LayerUser && strings.TrimSpace(homeDir) == "" {
+	if layer != contracts.LayerPerson && strings.TrimSpace(homeDir) == "" {
 		return layeredSettingsFile{SchemaVersion: 1}, nil
 	}
 	filePath, err := s.fileForLayer(layer, homeDir)
@@ -414,15 +371,6 @@ func (s *FileSettingsStore) loadLayerUnlocked(layer contracts.ConfigLayer, homeD
 	return raw.StudioSettingsPatch, nil
 }
 
-func (s *FileSettingsStore) saveUnlocked(settings contracts.StudioSettings) error {
-	raw, err := s.loadRawLayerUnlocked(contracts.LayerUser, "")
-	if err != nil {
-		return err
-	}
-	raw.StudioSettingsPatch = settingsToPatch(applySettingsPatch(contracts.DefaultStudioSettings, settingsToPatch(settings)))
-	return s.saveRawLayerUnlocked(contracts.LayerUser, "", raw)
-}
-
 func (s *FileSettingsStore) patchLayerUnlocked(layer contracts.ConfigLayer, patch contracts.StudioSettingsPatch, homeDir string) (contracts.StudioSettingsPatch, error) {
 	raw, err := s.loadRawLayerUnlocked(layer, homeDir)
 	if err != nil {
@@ -435,15 +383,7 @@ func (s *FileSettingsStore) patchLayerUnlocked(layer contracts.ConfigLayer, patc
 	return raw.StudioSettingsPatch, nil
 }
 
-func (s *FileSettingsStore) patchUnlocked(patch contracts.StudioSettingsPatch) (contracts.StudioSettings, error) {
-	merged, err := s.patchLayerUnlocked(contracts.LayerUser, patch, "")
-	if err != nil {
-		return contracts.DefaultStudioSettings, err
-	}
-	return applySettingsPatch(contracts.DefaultStudioSettings, merged), nil
-}
-
-// Load reads and normalizes user-layer StudioSettings.
+// Load reads and normalizes the settings of the person.
 func (s *FileSettingsStore) Load(ctx context.Context) (contracts.StudioSettings, error) {
 	if err := checkCtx(ctx); err != nil {
 		return contracts.DefaultStudioSettings, err
@@ -451,26 +391,6 @@ func (s *FileSettingsStore) Load(ctx context.Context) (contracts.StudioSettings,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.loadUnlocked()
-}
-
-// Save normalizes and atomically writes user-layer StudioSettings.
-func (s *FileSettingsStore) Save(ctx context.Context, settings contracts.StudioSettings) error {
-	if err := checkCtx(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.saveUnlocked(settings)
-}
-
-// Patch merges a sparse patch into user-layer settings, clamps values, and saves atomically.
-func (s *FileSettingsStore) Patch(ctx context.Context, patch contracts.StudioSettingsPatch) (contracts.StudioSettings, error) {
-	if err := checkCtx(ctx); err != nil {
-		return contracts.DefaultStudioSettings, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.patchUnlocked(patch)
 }
 
 // LoadLayer reads and sanitizes a sparse StudioSettingsPatch for the requested layer.
@@ -645,17 +565,17 @@ func (s *FileSettingsStore) ResetSkillLayer(ctx context.Context, skill string, l
 
 // FileAuditSettingsStore reads and writes 3-layer audit config (audit.json / .baba/audit.json / .baba/audit.local.json).
 type FileAuditSettingsStore struct {
-	mu       sync.Mutex
-	userFile string
+	mu         sync.Mutex
+	personFile string
 }
 
 // NewFileAuditSettingsStore creates a FileAuditSettingsStore rooted at paths.AuditSettingsFile (or <Root>/config/audit.json).
 func NewFileAuditSettingsStore(paths DataPaths) *FileAuditSettingsStore {
-	userFile := paths.AuditSettingsFile
-	if userFile == "" {
-		userFile = filepath.Join(paths.Root, "config", "audit.json")
+	personFile := paths.AuditSettingsFile
+	if personFile == "" {
+		personFile = filepath.Join(paths.Root, "config", "audit.json")
 	}
-	return &FileAuditSettingsStore{userFile: userFile}
+	return &FileAuditSettingsStore{personFile: personFile}
 }
 
 type layeredAuditSettingsFile struct {
@@ -665,8 +585,8 @@ type layeredAuditSettingsFile struct {
 
 func (s *FileAuditSettingsStore) fileForLayer(layer contracts.ConfigLayer, homeDir string) (string, error) {
 	switch layer {
-	case contracts.LayerUser:
-		return s.userFile, nil
+	case contracts.LayerPerson:
+		return s.personFile, nil
 	case contracts.LayerHome, contracts.LayerLocal:
 		if strings.TrimSpace(homeDir) == "" {
 			return "", fmt.Errorf("home directory is required for %q audit settings layer", layer)
@@ -677,10 +597,10 @@ func (s *FileAuditSettingsStore) fileForLayer(layer contracts.ConfigLayer, homeD
 	}
 }
 
-// LayerFiles returns the backing file paths for user, and optionally home and local audit settings layers.
+// LayerFiles returns the backing file paths for the person, and optionally home and local audit settings layers.
 func (s *FileAuditSettingsStore) LayerFiles(homeDir string) contracts.LayerFiles {
 	files := contracts.LayerFiles{
-		User: s.userFile,
+		Person: s.personFile,
 	}
 	if strings.TrimSpace(homeDir) != "" {
 		files.Home = HomeConfigFile(homeDir, "audit", contracts.LayerHome)
@@ -690,7 +610,7 @@ func (s *FileAuditSettingsStore) LayerFiles(homeDir string) contracts.LayerFiles
 }
 
 func (s *FileAuditSettingsStore) loadLayerUnlocked(layer contracts.ConfigLayer, homeDir string) (contracts.AuditSettingsPatch, error) {
-	if layer != contracts.LayerUser && strings.TrimSpace(homeDir) == "" {
+	if layer != contracts.LayerPerson && strings.TrimSpace(homeDir) == "" {
 		return contracts.AuditSettingsPatch{}, nil
 	}
 	filePath, err := s.fileForLayer(layer, homeDir)
@@ -758,13 +678,13 @@ func mergeAuditSettingsPatches(base, overlay contracts.AuditSettingsPatch) contr
 				v := *ot.SlowActMs
 				t.SlowActMs = &v
 			}
-			if ot.SlowSyscallMs != nil {
-				v := *ot.SlowSyscallMs
-				t.SlowSyscallMs = &v
+			if ot.SlowCallMs != nil {
+				v := *ot.SlowCallMs
+				t.SlowCallMs = &v
 			}
-			if ot.CapabilityDenyCount != nil {
-				v := *ot.CapabilityDenyCount
-				t.CapabilityDenyCount = &v
+			if ot.UndeclaredPathCount != nil {
+				v := *ot.UndeclaredPathCount
+				t.UndeclaredPathCount = &v
 			}
 		}
 		out.Thresholds = &t
@@ -822,7 +742,7 @@ func (s *FileAuditSettingsStore) ResetLayer(ctx context.Context, layer contracts
 
 // --- FileHomeStore ---
 
-// FileHomeStore persists registered home homes in homes.json with collision-safe slugs.
+// FileHomeStore persists the known homes in homes.json with collision-safe slugs.
 type FileHomeStore struct {
 	mu    sync.Mutex
 	paths DataPaths
@@ -836,7 +756,6 @@ func NewFileHomeStore(paths DataPaths) *FileHomeStore {
 type homeStoreFile struct {
 	SchemaVersion int                    `json:"schemaVersion"`
 	Homes         []contracts.HomeRecord `json:"homes"`
-	Projects      []contracts.HomeRecord `json:"projects,omitempty"`
 }
 
 func slugifyHome(raw string) string {
@@ -851,10 +770,6 @@ func slugifyHome(raw string) string {
 
 func (s *FileHomeStore) readAllUnlocked() ([]contracts.HomeRecord, error) {
 	rawBytes, err := os.ReadFile(s.paths.HomesFile)
-	if errors.Is(err, os.ErrNotExist) {
-		// Until the first write, homes come from the list written when they were called projects.
-		rawBytes, err = os.ReadFile(filepath.Join(s.paths.ConfigDir, "projects.json"))
-	}
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return []contracts.HomeRecord{}, nil
@@ -865,9 +780,6 @@ func (s *FileHomeStore) readAllUnlocked() ([]contracts.HomeRecord, error) {
 	var parsed homeStoreFile
 	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
 		return nil, err
-	}
-	if parsed.Homes == nil {
-		parsed.Homes = parsed.Projects
 	}
 	if parsed.SchemaVersion != 1 || parsed.Homes == nil {
 		return []contracts.HomeRecord{}, nil
@@ -1060,36 +972,36 @@ func (s *FileHomeStore) Remove(ctx context.Context, slug string) (bool, error) {
 	return true, nil
 }
 
-// --- DaemonInfo helpers ---
+// --- VossInfo helpers ---
 
-// ReadDaemonInfo reads daemon.json or returns (nil, nil) if absent.
-func ReadDaemonInfo(paths DataPaths) (*contracts.DaemonInfo, error) {
-	rawBytes, err := os.ReadFile(paths.DaemonFile)
+// ReadVossInfo reads voss.json or returns (nil, nil) if absent.
+func ReadVossInfo(paths DataPaths) (*contracts.VossInfo, error) {
+	rawBytes, err := os.ReadFile(paths.VossFile)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	var info contracts.DaemonInfo
+	var info contracts.VossInfo
 	if err := json.Unmarshal(rawBytes, &info); err != nil {
 		return nil, err
 	}
 	return &info, nil
 }
 
-// WriteDaemonInfo atomically writes daemon.json.
-func WriteDaemonInfo(paths DataPaths, info contracts.DaemonInfo) error {
+// WriteVossInfo atomically writes voss.json.
+func WriteVossInfo(paths DataPaths, info contracts.VossInfo) error {
 	bytes, err := marshalIndentedLine(info)
 	if err != nil {
 		return err
 	}
-	return WriteFileAtomic(paths.DaemonFile, bytes)
+	return WriteFileAtomic(paths.VossFile, bytes)
 }
 
-// RemoveDaemonInfo removes daemon.json if it exists.
-func RemoveDaemonInfo(paths DataPaths) error {
-	err := os.Remove(paths.DaemonFile)
+// RemoveVossInfo removes voss.json if it exists.
+func RemoveVossInfo(paths DataPaths) error {
+	err := os.Remove(paths.VossFile)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -1114,4 +1026,22 @@ func WriteOpenBabas(paths DataPaths, babas []contracts.OpenBabaRecord) error {
 		return err
 	}
 	return WriteFileAtomic(paths.OpenBabasFile, bytes)
+}
+
+// ReadOpenBabas reads the list of babas that were open, or nil when there is none.
+func ReadOpenBabas(paths DataPaths) ([]contracts.OpenBabaRecord, error) {
+	var parsed openBabasFile
+	if found, err := readJSON(paths.OpenBabasFile, &parsed); err != nil || !found {
+		return nil, err
+	}
+	out := make([]contracts.OpenBabaRecord, 0, len(parsed.Babas))
+	seen := make(map[string]bool)
+	for _, rec := range parsed.Babas {
+		if rec.BabaID == "" || rec.Skill == "" || seen[rec.BabaID] {
+			continue
+		}
+		seen[rec.BabaID] = true
+		out = append(out, rec)
+	}
+	return out, nil
 }

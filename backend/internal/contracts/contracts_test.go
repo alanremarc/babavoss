@@ -1,44 +1,22 @@
+// Tests for the JSON form of contract types.
 package contracts
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
-func TestErrorCodesAndCapabilities(t *testing.T) {
-	if E_CAPABILITY_DENIED != "E_CAPABILITY_DENIED" {
-		t.Fatalf("unexpected E_CAPABILITY_DENIED: %q", E_CAPABILITY_DENIED)
+func TestHostCallNamesAndErrorShape(t *testing.T) {
+	want := []HostCallName{
+		"host.fs.read", "host.fs.write", "host.fs.watch", "host.exec", "host.net",
+		"host.blueprint.read", "host.blueprint.write", "host.blueprint.watch",
 	}
-	if E_STALE_GEN != "E_STALE_GEN" {
-		t.Fatalf("unexpected E_STALE_GEN: %q", E_STALE_GEN)
+	if !slices.Equal(HostCallNames, want) {
+		t.Fatalf("host calls = %v, want %v", HostCallNames, want)
 	}
-	if E_REFUSED != "E_REFUSED" {
-		t.Fatalf("unexpected E_REFUSED: %q", E_REFUSED)
-	}
-	if E_HASH_MISMATCH != "E_HASH_MISMATCH" {
-		t.Fatalf("unexpected E_HASH_MISMATCH: %q", E_HASH_MISMATCH)
-	}
-
-	wantCaps := []CapabilityName{
-		"host.fs.read",
-		"host.fs.write",
-		"host.fs.watch",
-		"host.exec",
-		"host.net",
-	}
-	if len(CapabilityNames) != len(wantCaps) {
-		t.Fatalf("expected %d capabilities, got %d", len(wantCaps), len(CapabilityNames))
-	}
-	for i, want := range wantCaps {
-		if CapabilityNames[i] != want {
-			t.Fatalf("CapabilityNames[%d] = %q, want %q", i, CapabilityNames[i], want)
-		}
-		if !IsValidCapabilityName(string(want)) {
-			t.Fatalf("expected %q to be valid", want)
-		}
-	}
-	if IsValidCapabilityName("host.magic") {
-		t.Fatalf("expected host.magic to be invalid")
+	if IsHostCallName("host.magic") || !IsHostCallName("host.blueprint.read") {
+		t.Fatalf("IsHostCallName does not follow HostCallNames")
 	}
 
 	errShape := HostErrorShape{Code: E_NOT_FOUND, Message: "missing baba"}
@@ -165,29 +143,25 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 	}
 }
 
-func TestRpcAndApiActResponseJSONParity(t *testing.T) {
-	lease := RpcDaemonToClient{
-		Type:        "lease_assigned",
-		Role:        LeaseRoleLeader,
-		ClientID:    "br-1",
-		Gen:         0,
-		HasSnapshot: false,
+func TestFramesCarryExactlyTheirOwnFields(t *testing.T) {
+	cause := &CallCause{ID: "v-1", Actor: AuditActorAgent, Route: "/"}
+	for want, frame := range map[string]any{
+		`{"type":"view","id":"v-1","route":"/","cause":{"id":"v-1","actor":"agent","route":"/"}}`: VossToVM{Type: "view", ID: "v-1", Route: "/", Cause: cause},
+		`{"type":"load","id":"l-1","state":null}`:                                                 VossToVM{Type: "load", ID: "l-1"},
+		`{"type":"birth","id":"b-1","input":{"seed":"s","taken":null}}`:                           VossToVM{Type: "birth", ID: "b-1", Input: BirthInput{Seed: "s"}},
+		`{"type":"screen","gen":0}`:                                                               VossToScreen{Type: "screen"},
+		`{"type":"reload"}`:                                                                       VossToScreen{Type: "reload", Gen: 4},
+		`{"type":"act_result","id":"a","gen":2,"result":{"ok":true}}`:                             VossToScreen{Type: "act_result", ID: "a", Gen: 2, Result: &ActResult{OK: true}},
+		`{"type":"call","id":"c-1","method":"host.exec","params":{}}`:                             VMToVoss{Type: "call", ID: "c-1", Method: CallExec, Params: map[string]any{}},
+	} {
+		got, err := json.Marshal(frame)
+		if err != nil || string(got) != want {
+			t.Errorf("frame = %s (%v), want %s", got, err, want)
+		}
 	}
-	b, err := json.Marshal(lease)
-	if err != nil {
-		t.Fatalf("marshal lease failed: %v", err)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("unmarshal failed: %v", err)
-	}
-	if m["gen"] != float64(0) || m["hasSnapshot"] != false {
-		t.Fatalf("expected gen:0 and hasSnapshot:false in %s", string(b))
-	}
-	if _, hasSnap := m["snapshot"]; hasSnap {
-		t.Fatalf("expected snapshot omitted when hasSnapshot=false: %s", string(b))
-	}
+}
 
+func TestApiActResponseAndBabaInfoJSONParity(t *testing.T) {
 	conflict := ApiActResponse{
 		OK:          false,
 		Status:      409,
@@ -197,11 +171,11 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 		CurrentGen:  2,
 		Notices:     nil,
 	}
-	b, err = json.Marshal(conflict)
+	b, err := json.Marshal(conflict)
 	if err != nil {
 		t.Fatalf("marshal conflict failed: %v", err)
 	}
-	m = nil
+	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
@@ -216,76 +190,28 @@ func TestRpcAndApiActResponseJSONParity(t *testing.T) {
 		t.Fatalf("expected non-null empty notices array in %s", string(b))
 	}
 
-	babaSnap := BabaSnapshot{
-		BabaID:          "p-1",
-		Skill:           "notes",
-		HomeDir:         "/work",
-		State:           BabaStateClosed,
-		Runtime:         BabaRuntimeClosed,
-		RunnerClientID:  nil,
-		ScreenClientIDs: []string{},
-		Gen:             0,
-		Route:           "/",
-		CreatedAt:       "2026-12-17T20:00:00Z",
-		UpdatedAt:       "2026-12-17T20:00:00Z",
+	info := BabaInfo{
+		BabaID:    "p-1",
+		Skill:     "notes",
+		HomeDir:   "/work",
+		Status:    BabaAsleep,
+		VMID:      nil,
+		ScreenIDs: []string{},
+		Gen:       0,
+		Route:     "/",
+		CreatedAt: "2026-12-17T20:00:00Z",
+		UpdatedAt: "2026-12-17T20:00:00Z",
 	}
-	b, err = json.Marshal(babaSnap)
+	b, err = json.Marshal(info)
 	if err != nil {
-		t.Fatalf("marshal BabaSnapshot failed: %v", err)
+		t.Fatalf("marshal BabaInfo failed: %v", err)
 	}
 	m = nil
 	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatalf("unmarshal BabaSnapshot failed: %v", err)
+		t.Fatalf("unmarshal BabaInfo failed: %v", err)
 	}
-	v, hasRunner := m["runnerClientId"]
-	if !hasRunner || v != nil {
-		t.Fatalf("expected runnerClientId:null in %s", string(b))
-	}
-}
-
-func TestLegacyPageRecordsReadAsBabas(t *testing.T) {
-	var save SaveEnvelope
-	if err := json.Unmarshal([]byte(`{"schemaVersion":1,"pageId":"review-1","skill":"review","gen":3}`), &save); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-	if save.BabaID != "review-1" || save.Gen != 3 {
-		t.Fatalf("legacy save read as %+v", save)
-	}
-
-	var entry JournalEntry
-	if err := json.Unmarshal([]byte(`{"ts":"t","skill":"review","text":"x","pageId":"review-1"}`), &entry); err != nil {
-		t.Fatalf("journal: %v", err)
-	}
-	if entry.BabaID != "review-1" {
-		t.Fatalf("legacy journal entry read as %+v", entry)
-	}
-
-	var ev AuditEvent
-	if err := json.Unmarshal([]byte(`{"ts":"t","pageId":"review-1","skill":"review","kind":"page","from":"CLOSED","to":"BROWSER"}`), &ev); err != nil {
-		t.Fatalf("audit: %v", err)
-	}
-	if ev.BabaID != "review-1" || ev.Kind != AuditKindBaba || ev.To != BabaStateBrowser {
-		t.Fatalf("legacy audit event read as %+v", ev)
-	}
-
-	for old, want := range map[string]AuditEvent{
-		`"decision":"allow"`: {Outcome: CallOK},
-		`"decision":"deny"`:  {Outcome: CallFailed, Code: E_CAPABILITY_DENIED},
-	} {
-		var call AuditEvent
-		if err := json.Unmarshal([]byte(`{"ts":"t","babaId":"r","skill":"review","actor":"system","kind":"syscall","capability":"host.exec","target":"git",`+old+`,"latencyMs":3}`), &call); err != nil {
-			t.Fatalf("host call: %v", err)
-		}
-		if call.Outcome != want.Outcome || call.Code != want.Code || call.Target != "git" || call.LatencyMs != 3 {
-			t.Fatalf("legacy host call %s read as %+v", old, call)
-		}
-	}
-
-	var current AuditEvent
-	if err := json.Unmarshal([]byte(`{"ts":"t","babaId":"review-2","skill":"review","kind":"view","gen":4}`), &current); err != nil {
-		t.Fatalf("current audit: %v", err)
-	}
-	if current.BabaID != "review-2" || current.Kind != AuditKindView || current.Gen != 4 {
-		t.Fatalf("current audit event read as %+v", current)
+	v, hasVM := m["vmId"]
+	if !hasVM || v != nil {
+		t.Fatalf("expected vmId:null in %s", string(b))
 	}
 }

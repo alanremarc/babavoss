@@ -2,7 +2,7 @@
 
 import type {
   AuditEvent,
-  AuditSyscallEvent,
+  AuditCallEvent,
   CallControl,
   CallControls,
   CallKind,
@@ -46,7 +46,7 @@ export interface CallGroup extends CallStats {
   readonly rows: readonly CallRow[]
 }
 
-function statsOf(calls: readonly AuditSyscallEvent[]): CallStats {
+function statsOf(calls: readonly AuditCallEvent[]): CallStats {
   const ran = calls.filter((c) => c.outcome === "ok" || c.outcome === "failed")
   const durations = ran.map((c) => c.latencyMs).sort((a, b) => a - b)
 
@@ -61,16 +61,16 @@ function statsOf(calls: readonly AuditSyscallEvent[]): CallStats {
 // Every kind is listed, called or not, so its control can be set before the first call. A labelled rule is listed
 // the same way, under "no kind" until a call shows where it belongs.
 export function groupHostCalls(events: readonly AuditEvent[], controls: CallControls | undefined): readonly CallGroup[] {
-  const calls = events.filter((ev) => ev.kind === "syscall")
+  const calls = events.filter((ev) => ev.kind === "call")
   const seenLabels = new Set(calls.map((c) => c.label))
   const ruledLabels = Object.keys(controls?.labels ?? {}).filter((label) => !seenLabels.has(label))
 
   return [...CALL_KINDS, null].flatMap((kind) => {
     const mine = calls.filter((c) => (c.callKind ?? null) === kind)
-    const byName = new Map<string, AuditSyscallEvent[]>()
+    const byName = new Map<string, AuditCallEvent[]>()
 
     for (const call of mine) {
-      const key = call.label ? `label:${call.label}` : `none:${call.capability}`
+      const key = call.label ? `label:${call.label}` : `none:${call.call}`
       byName.set(key, [...(byName.get(key) ?? []), call])
     }
 
@@ -79,7 +79,7 @@ export function groupHostCalls(events: readonly AuditEvent[], controls: CallCont
 
       return first.label
         ? { name: first.label, label: first.label, ...statsOf(group) }
-        : { name: first.capability.replace(/^host\./, ""), ...statsOf(group) }
+        : { name: first.call.replace(/^host\./, ""), ...statsOf(group) }
     })
     rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     if (kind === null) {

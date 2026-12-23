@@ -15,7 +15,7 @@ type babaRecord struct {
 	babaID    string
 	skill     string
 	homeDir   string
-	runner    string   // the VM that runs the baba, "" while it sleeps
+	vmID      string   // the VM that runs the baba, "" while it sleeps
 	screens   []string // the browser tabs that show it
 	gen       int
 	route     string
@@ -23,18 +23,18 @@ type babaRecord struct {
 	updatedAt string
 }
 
-func (rec *babaRecord) state() contracts.BabaState {
+func (rec *babaRecord) status() contracts.BabaStatus {
 	switch {
-	case rec.runner == "":
-		return contracts.BabaStateClosed
+	case rec.vmID == "":
+		return contracts.BabaAsleep
 	case len(rec.screens) == 0:
-		return contracts.BabaStateHeadless
+		return contracts.BabaAwake
 	default:
-		return contracts.BabaStateBrowser
+		return contracts.BabaShown
 	}
 }
 
-// BabaRegistry knows every baba the host has met: its state, its gen, and the notices agents have not read yet.
+// BabaRegistry knows every baba the voss has met: its status, its gen, and the notices agents have not read yet.
 type BabaRegistry struct {
 	mu      sync.RWMutex
 	babas   map[string]*babaRecord
@@ -56,35 +56,23 @@ func NewBabaRegistry(now func() string) *BabaRegistry {
 	}
 }
 
-func babaStateToRuntime(state contracts.BabaState) contracts.BabaRuntimeKind {
-	switch state {
-	case contracts.BabaStateBrowser:
-		return contracts.BabaRuntimeBrowser
-	case contracts.BabaStateHeadless:
-		return contracts.BabaRuntimeHeadless
-	default:
-		return contracts.BabaRuntimeClosed
+func (r *BabaRegistry) infoLocked(rec *babaRecord) contracts.BabaInfo {
+	var vmID *string
+	if rec.vmID != "" {
+		v := rec.vmID
+		vmID = &v
 	}
-}
-
-func (r *BabaRegistry) toSnapshotLocked(rec *babaRecord) contracts.BabaSnapshot {
-	var runner *string
-	if rec.runner != "" {
-		v := rec.runner
-		runner = &v
-	}
-	return contracts.BabaSnapshot{
-		BabaID:          rec.babaID,
-		Skill:           rec.skill,
-		HomeDir:         rec.homeDir,
-		State:           rec.state(),
-		Runtime:         babaStateToRuntime(rec.state()),
-		RunnerClientID:  runner,
-		ScreenClientIDs: slices.Clone(rec.screens),
-		Gen:             rec.gen,
-		Route:           rec.route,
-		CreatedAt:       rec.createdAt,
-		UpdatedAt:       rec.updatedAt,
+	return contracts.BabaInfo{
+		BabaID:    rec.babaID,
+		Skill:     rec.skill,
+		HomeDir:   rec.homeDir,
+		Status:    rec.status(),
+		VMID:      vmID,
+		ScreenIDs: slices.Clone(rec.screens),
+		Gen:       rec.gen,
+		Route:     rec.route,
+		CreatedAt: rec.createdAt,
+		UpdatedAt: rec.updatedAt,
 	}
 }
 
@@ -98,7 +86,7 @@ func (r *BabaRegistry) pushNoticeLocked(babaID, skill string, kind contracts.Bab
 }
 
 // Register adds a sleeping baba at initialGen, or moves a known one to homeDir.
-func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) contracts.BabaSnapshot {
+func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) contracts.BabaInfo {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -106,7 +94,7 @@ func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) c
 		if homeDir != "" {
 			existing.homeDir = homeDir
 		}
-		return r.toSnapshotLocked(existing)
+		return r.infoLocked(existing)
 	}
 
 	ts := r.now()
@@ -120,30 +108,30 @@ func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) c
 		updatedAt: ts,
 	}
 	r.babas[babaID] = created
-	return r.toSnapshotLocked(created)
+	return r.infoLocked(created)
 }
 
-// Get returns a snapshot of babaID if registered.
-func (r *BabaRegistry) Get(babaID string) (contracts.BabaSnapshot, bool) {
+// Get returns what is known of babaID, if it is registered.
+func (r *BabaRegistry) Get(babaID string) (contracts.BabaInfo, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return contracts.BabaSnapshot{}, false
+		return contracts.BabaInfo{}, false
 	}
-	return r.toSnapshotLocked(rec), true
+	return r.infoLocked(rec), true
 }
 
 // List returns registered babas sorted by updatedAt descending, then babaId ascending.
-func (r *BabaRegistry) List(includeClosed bool) []contracts.BabaSnapshot {
+func (r *BabaRegistry) List(includeAsleep bool) []contracts.BabaInfo {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	out := make([]contracts.BabaSnapshot, 0, len(r.babas))
+	out := make([]contracts.BabaInfo, 0, len(r.babas))
 	for _, rec := range r.babas {
-		if includeClosed || rec.runner != "" {
-			out = append(out, r.toSnapshotLocked(rec))
+		if includeAsleep || rec.vmID != "" {
+			out = append(out, r.infoLocked(rec))
 		}
 	}
 
@@ -158,9 +146,9 @@ func (r *BabaRegistry) List(includeClosed bool) []contracts.BabaSnapshot {
 }
 
 // FindBySkill returns babas matching skill sorted identically to List.
-func (r *BabaRegistry) FindBySkill(skill string, includeClosed bool) []contracts.BabaSnapshot {
-	all := r.List(includeClosed)
-	out := make([]contracts.BabaSnapshot, 0)
+func (r *BabaRegistry) FindBySkill(skill string, includeAsleep bool) []contracts.BabaInfo {
+	all := r.List(includeAsleep)
+	out := make([]contracts.BabaInfo, 0)
 	for _, p := range all {
 		if p.Skill == skill {
 			out = append(out, p)
@@ -169,7 +157,7 @@ func (r *BabaRegistry) FindBySkill(skill string, includeClosed bool) []contracts
 	return out
 }
 
-// SetGen updates the generation counter of an existing baba.
+// SetGen sets the gen of a known baba.
 func (r *BabaRegistry) SetGen(babaID string, gen int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -180,7 +168,7 @@ func (r *BabaRegistry) SetGen(babaID string, gen int) {
 	}
 }
 
-// AdvanceGen increments and returns the generation counter of an existing baba.
+// AdvanceGen adds one to the gen of a known baba and returns it.
 func (r *BabaRegistry) AdvanceGen(babaID string) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -194,7 +182,7 @@ func (r *BabaRegistry) AdvanceGen(babaID string) (int, error) {
 	return rec.gen, nil
 }
 
-// SetRoute updates the active route of an existing baba.
+// SetRoute sets the route a known baba was last seen on.
 func (r *BabaRegistry) SetRoute(babaID, route string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -205,9 +193,9 @@ func (r *BabaRegistry) SetRoute(babaID, route string) {
 	}
 }
 
-// change reports how rec's state moved from before, or nil when it did not.
-func (r *BabaRegistry) change(rec *babaRecord, before contracts.BabaState, reason contracts.BabaTransitionReason) *contracts.BabaTransitionEffect {
-	after := rec.state()
+// change reports how rec's status moved from before, or nil when it did not.
+func (r *BabaRegistry) change(rec *babaRecord, before contracts.BabaStatus, reason contracts.BabaTransitionReason) *contracts.BabaTransitionEffect {
+	after := rec.status()
 	if after == before {
 		return nil
 	}
@@ -215,68 +203,68 @@ func (r *BabaRegistry) change(rec *babaRecord, before contracts.BabaState, reaso
 	return &contracts.BabaTransitionEffect{From: before, To: after, Reason: reason}
 }
 
-// Wake makes clientID the VM that runs a sleeping baba. An awake baba keeps the VM it has.
-func (r *BabaRegistry) Wake(babaID, clientID string) (*contracts.BabaTransitionEffect, contracts.BabaSnapshot, error) {
+// Wake makes vmID the VM that runs a sleeping baba. An awake baba keeps the VM it has.
+func (r *BabaRegistry) Wake(babaID, vmID string) (*contracts.BabaTransitionEffect, contracts.BabaInfo, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return nil, contracts.BabaSnapshot{}, fmt.Errorf("unknown babaId: %s", babaID)
+		return nil, contracts.BabaInfo{}, fmt.Errorf("unknown babaId: %s", babaID)
 	}
-	if rec.runner != "" {
-		return nil, r.toSnapshotLocked(rec), nil
+	if rec.vmID != "" {
+		return nil, r.infoLocked(rec), nil
 	}
-	rec.runner = clientID
-	reason := contracts.BabaTransitionOpenHeadless
+	rec.vmID = vmID
+	reason := contracts.BabaTransitionWoke
 	if len(rec.screens) > 0 {
-		reason = contracts.BabaTransitionOpenBrowser
+		reason = contracts.BabaTransitionShown
 	}
-	effect := r.change(rec, contracts.BabaStateClosed, reason)
-	return effect, r.toSnapshotLocked(rec), nil
+	effect := r.change(rec, contracts.BabaAsleep, reason)
+	return effect, r.infoLocked(rec), nil
 }
 
-// SetScreens says which browser tabs show a baba now. The first one to come and the last one to leave change its state,
+// SetScreens says which browser tabs show a baba now. The first one to come and the last one to leave change its status,
 // and with notifyPerson an agent hears of it.
-func (r *BabaRegistry) SetScreens(babaID string, clientIDs []string, notifyPerson bool) (*contracts.BabaTransitionEffect, contracts.BabaSnapshot) {
+func (r *BabaRegistry) SetScreens(babaID string, screenIDs []string, notifyPerson bool) (*contracts.BabaTransitionEffect, contracts.BabaInfo) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return nil, contracts.BabaSnapshot{}
+		return nil, contracts.BabaInfo{}
 	}
-	before := rec.state()
-	rec.screens = slices.Clone(clientIDs)
-	reason, notice := contracts.BabaTransitionOpenBrowser, contracts.BabaNoticeOpenedByPerson
+	before := rec.status()
+	rec.screens = slices.Clone(screenIDs)
+	reason, notice := contracts.BabaTransitionShown, contracts.BabaNoticeOpenedByPerson
 	if len(rec.screens) == 0 {
-		reason, notice = contracts.BabaTransitionTabClose, contracts.BabaNoticeClosedByPerson
+		reason, notice = contracts.BabaTransitionLeft, contracts.BabaNoticeClosedByPerson
 	}
 	effect := r.change(rec, before, reason)
 	if effect != nil && notifyPerson {
 		r.pushNoticeLocked(babaID, rec.skill, notice)
 		effect.Notice = notice
 	}
-	return effect, r.toSnapshotLocked(rec)
+	return effect, r.infoLocked(rec)
 }
 
-// DropRunner takes the baba from the VM clientID, or from whichever VM runs it when clientID is empty. Its screens stay,
+// DropVM takes the baba from the VM vmID, or from whichever VM runs it when vmID is empty. Its screens stay,
 // so the next VM shows on them.
-func (r *BabaRegistry) DropRunner(babaID, clientID string, reason contracts.BabaTransitionReason) *contracts.BabaTransitionEffect {
+func (r *BabaRegistry) DropVM(babaID, vmID string, reason contracts.BabaTransitionReason) *contracts.BabaTransitionEffect {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	rec, ok := r.babas[babaID]
-	if !ok || rec.runner == "" || (clientID != "" && rec.runner != clientID) {
+	if !ok || rec.vmID == "" || (vmID != "" && rec.vmID != vmID) {
 		return nil
 	}
-	before := rec.state()
-	rec.runner = ""
+	before := rec.status()
+	rec.vmID = ""
 	return r.change(rec, before, reason)
 }
 
 // Sleep marks a baba as asleep and on no screen.
-func (r *BabaRegistry) Sleep(babaID string, reason contracts.BabaTransitionReason) (*contracts.BabaTransitionEffect, *contracts.BabaSnapshot) {
+func (r *BabaRegistry) Sleep(babaID string, reason contracts.BabaTransitionReason) (*contracts.BabaTransitionEffect, *contracts.BabaInfo) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -287,28 +275,28 @@ func (r *BabaRegistry) Sleep(babaID string, reason contracts.BabaTransitionReaso
 	if !ok {
 		return nil, nil
 	}
-	before := rec.state()
-	rec.runner, rec.screens = "", nil
+	before := rec.status()
+	rec.vmID, rec.screens = "", nil
 	effect := r.change(rec, before, reason)
-	snap := r.toSnapshotLocked(rec)
-	return effect, &snap
+	info := r.infoLocked(rec)
+	return effect, &info
 }
 
 // NoteReload updates updatedAt and pushes a "reloaded" notice for babaID.
-func (r *BabaRegistry) NoteReload(babaID string) (contracts.BabaSnapshot, bool) {
+func (r *BabaRegistry) NoteReload(babaID string) (contracts.BabaInfo, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	rec, ok := r.babas[babaID]
 	if !ok {
-		return contracts.BabaSnapshot{}, false
+		return contracts.BabaInfo{}, false
 	}
 	rec.updatedAt = r.now()
 	r.pushNoticeLocked(babaID, rec.skill, contracts.BabaNoticeReloaded)
-	return r.toSnapshotLocked(rec), true
+	return r.infoLocked(rec), true
 }
 
-// NoteAnswered queues how an operation ended after the person answered the host call it was waiting on.
+// NoteAnswered queues how an action or a view ended after the person answered the host call it was waiting on.
 func (r *BabaRegistry) NoteAnswered(babaID, skill, text string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

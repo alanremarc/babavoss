@@ -40,7 +40,7 @@ export function skillEntriesOf(
         title: pw?.title || name,
         description: skill?.description || pw?.posture || pw?.thesis || "",
         opensBabas: Boolean(skill?.hasUi),
-        hasBlueprint: Boolean(skill || pw?.hasBaba),
+        hasBlueprint: Boolean(skill || pw?.hasBlueprint),
         hasSettings: Boolean(skill?.hasSettings),
         avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,
         ...(pw ? { promptware: pw } : {}),

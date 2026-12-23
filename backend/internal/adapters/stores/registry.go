@@ -1,4 +1,4 @@
-// Skill discovery across home and global roots plus deterministic directory SHA-256 hashing.
+// Finds skills with a blueprint in a home and in the folders for every home, and names their builds by content (SHA-256).
 package stores
 
 import (
@@ -32,7 +32,7 @@ func fileExists(path string) bool {
 	return err == nil && !info.IsDir()
 }
 
-func hashDirectorySkipping(dir string, skipDirs map[string]bool) (string, error) {
+func hashDirectory(dir string) (string, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -59,7 +59,7 @@ func hashDirectorySkipping(dir string, skipDirs map[string]bool) (string, error)
 		if path == dir {
 			return nil
 		}
-		if skipDirs[d.Name()] {
+		if bundleSkipDirs[d.Name()] {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -103,18 +103,15 @@ func hashDirectorySkipping(dir string, skipDirs map[string]bool) (string, error)
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// What a bundle's digest leaves out: for a source tree, its own build output too.
-var (
-	packedSkipDirs = map[string]bool{"node_modules": true, ".git": true}
-	sourceSkipDirs = map[string]bool{"node_modules": true, ".git": true, "dist": true}
-)
+// bundleSkipDirs is what the digest and the copy of a dist folder leave out.
+var bundleSkipDirs = map[string]bool{"node_modules": true, ".git": true}
 
 type cachedDirHash struct {
 	fingerprint string
 	sha256      string
 }
 
-func computeDirFingerprint(dir string, skipDirs map[string]bool) (string, error) {
+func computeDirFingerprint(dir string) (string, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -140,7 +137,7 @@ func computeDirFingerprint(dir string, skipDirs map[string]bool) (string, error)
 		if path == dir {
 			return nil
 		}
-		if skipDirs[d.Name()] {
+		if bundleSkipDirs[d.Name()] {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -184,26 +181,25 @@ func computeDirFingerprint(dir string, skipDirs map[string]bool) (string, error)
 	return sb.String(), nil
 }
 
-func (r *FileSkillRegistry) cachedHashDirectory(kind, dir string, skipDirs map[string]bool) (string, error) {
+func (r *FileSkillRegistry) cachedHashDirectory(dir string) (string, error) {
 	cleanDir := absPath(dir)
 	hashDir := cleanDir
 	if real, err := filepath.EvalSymlinks(cleanDir); err == nil {
 		hashDir = real // a walk does not enter a linked folder, and would call every version of it the same
 	}
-	fp, err := computeDirFingerprint(hashDir, skipDirs)
+	fp, err := computeDirFingerprint(hashDir)
 	if err != nil {
 		return "", err
 	}
-	cacheKey := kind + "\x00" + cleanDir
 
 	r.cacheMu.RLock()
-	cached, ok := r.hashCache[cacheKey]
+	cached, ok := r.hashCache[cleanDir]
 	r.cacheMu.RUnlock()
 	if ok && cached.fingerprint == fp {
 		return cached.sha256, nil
 	}
 
-	digest, err := hashDirectorySkipping(hashDir, skipDirs)
+	digest, err := hashDirectory(hashDir)
 	if err != nil {
 		return "", err
 	}
@@ -212,7 +208,7 @@ func (r *FileSkillRegistry) cachedHashDirectory(kind, dir string, skipDirs map[s
 	if r.hashCache == nil {
 		r.hashCache = make(map[string]cachedDirHash)
 	}
-	r.hashCache[cacheKey] = cachedDirHash{
+	r.hashCache[cleanDir] = cachedDirHash{
 		fingerprint: fp,
 		sha256:      digest,
 	}
@@ -220,26 +216,7 @@ func (r *FileSkillRegistry) cachedHashDirectory(kind, dir string, skipDirs map[s
 	return digest, nil
 }
 
-// InvalidateDir drops cached SHA-256 digests associated with dir or subdirectories beneath it.
-func (r *FileSkillRegistry) InvalidateDir(dir string) {
-	cleanDir := absPath(dir)
-	prefix := cleanDir + string(filepath.Separator)
-
-	r.cacheMu.Lock()
-	for k := range r.hashCache {
-		idx := strings.IndexByte(k, 0)
-		if idx < 0 {
-			continue
-		}
-		cachedPath := k[idx+1:]
-		if cachedPath == cleanDir || strings.HasPrefix(cachedPath, prefix) {
-			delete(r.hashCache, k)
-		}
-	}
-	r.cacheMu.Unlock()
-}
-
-// InvalidateAll clears all cached bundle and source directory SHA-256 digests.
+// InvalidateAll forgets the digests of all dist folders.
 func (r *FileSkillRegistry) InvalidateAll() {
 	r.cacheMu.Lock()
 	clear(r.hashCache)
@@ -247,10 +224,7 @@ func (r *FileSkillRegistry) InvalidateAll() {
 }
 
 func (r *FileSkillRegistry) readValidManifest(skillDir string) (*contracts.BlueprintManifest, bool) {
-	manifestPath := contracts.BlueprintManifestFile(skillDir)
-	if manifestPath == "" {
-		return nil, false
-	}
+	manifestPath := filepath.Join(skillDir, contracts.BlueprintManifestName)
 	rawBytes, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return nil, false
@@ -275,23 +249,13 @@ func (r *FileSkillRegistry) buildDiscoveredSkill(skillDir string, source contrac
 		uiPath = resolveFromDir(absDir, manifest.UI)
 	}
 
-	var mode contracts.SkillBundleMode
-	var bundleSha256 string
-
-	if contracts.BlueprintBundleFile(distDir) != "" {
-		mode = contracts.SkillBundlePacked
-		hash, err := r.cachedHashDirectory("packed", distDir, packedSkipDirs)
+	bundleSha256 := ""
+	if fileExists(filepath.Join(distDir, contracts.BlueprintBundleName)) {
+		hash, err := r.cachedHashDirectory(distDir)
 		if err != nil {
 			return nil, err
 		}
 		bundleSha256 = hash
-	} else {
-		mode = contracts.SkillBundleDev
-		hash, err := r.cachedHashDirectory("dev", absDir, sourceSkipDirs)
-		if err != nil {
-			return nil, err
-		}
-		bundleSha256 = "dev:" + hash
 	}
 
 	return &contracts.DiscoveredSkill{
@@ -303,7 +267,6 @@ func (r *FileSkillRegistry) buildDiscoveredSkill(skillDir string, source contrac
 		UIPath:       uiPath,
 		Manifest:     manifest,
 		Source:       source,
-		Mode:         mode,
 		BundleSha256: bundleSha256,
 	}, nil
 }

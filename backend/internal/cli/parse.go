@@ -1,4 +1,4 @@
-// Pure CLI argument parser, key=value payload parser, and -e batch expression parser for baba.
+// Reads the arguments of the baba command: commands, flags, key=value payloads, and the steps of -e.
 package cli
 
 import (
@@ -20,7 +20,7 @@ const (
 	CommandHelp     CommandKind = "help"
 	CommandVersion  CommandKind = "version"
 	CommandService  CommandKind = "service"
-	CommandDaemon   CommandKind = "daemon"
+	CommandVoss     CommandKind = "voss"
 	CommandSkills   CommandKind = "skills"
 	CommandList     CommandKind = "list"
 	CommandOpen     CommandKind = "open"
@@ -39,15 +39,14 @@ const (
 
 // CommonCliFlags holds global and command-shared CLI flags.
 type CommonCliFlags struct {
-	JSON     bool
-	Full     bool
-	All      bool
-	Headless bool
-	ID       string
-	Gen      *int
-	DataDir  string
-	Port     *int
-	HomeDir  string
+	JSON    bool
+	Full    bool
+	All     bool
+	ID      string
+	Gen     *int
+	DataDir string
+	Port    *int
+	HomeDir string
 }
 
 // ParsedCliCommand is the structured result of parsing CLI arguments.
@@ -197,22 +196,6 @@ func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 	}
 
 	second := tokens[1]
-	if second == "act" {
-		if len(tokens) < 3 || tokens[2] == "" {
-			return contracts.ApiBatchStep{}, fmt.Errorf("Missing action after %q", babaID+" act")
-		}
-		payload, err := ParsePayloadTokens(tokens[3:])
-		if err != nil {
-			return contracts.ApiBatchStep{}, err
-		}
-		return contracts.ApiBatchStep{
-			Kind:    "act",
-			BabaID:  babaID,
-			Action:  tokens[2],
-			Payload: payload,
-		}, nil
-	}
-
 	if strings.HasPrefix(second, "/") {
 		if len(tokens) == 2 {
 			return contracts.ApiBatchStep{
@@ -223,24 +206,6 @@ func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 			}, nil
 		}
 
-		third := tokens[2]
-		if third == "act" {
-			if len(tokens) < 4 || tokens[3] == "" {
-				return contracts.ApiBatchStep{}, fmt.Errorf("Missing action after %q", babaID+" "+second+" act")
-			}
-			payload, err := ParsePayloadTokens(tokens[4:])
-			if err != nil {
-				return contracts.ApiBatchStep{}, err
-			}
-			return contracts.ApiBatchStep{
-				Kind:    "act",
-				BabaID:  babaID,
-				Action:  tokens[3],
-				Route:   second,
-				Payload: payload,
-			}, nil
-		}
-
 		payload, err := ParsePayloadTokens(tokens[3:])
 		if err != nil {
 			return contracts.ApiBatchStep{}, err
@@ -248,7 +213,7 @@ func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		return contracts.ApiBatchStep{
 			Kind:    "act",
 			BabaID:  babaID,
-			Action:  third,
+			Action:  tokens[2],
 			Route:   second,
 			Payload: payload,
 		}, nil
@@ -296,8 +261,6 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			flags.Full = true
 		case "--all":
 			flags.All = true
-		case "--headless":
-			flags.Headless = true
 		case "--foreground":
 			foreground = true
 		case "--id":
@@ -332,7 +295,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			}
 			flags.Port = &parsed
 			i++
-		case "--home", "--project":
+		case "--home":
 			if i+1 >= len(argv) || argv[i+1] == "" {
 				return ParsedCliCommand{}, errors.New("Missing value for --home")
 			}
@@ -406,7 +369,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 
 	head := positional[0]
 	switch head {
-	case "list", "ls", "tasks", "/":
+	case "list":
 		return ParsedCliCommand{Kind: CommandList, Flags: flags}, nil
 
 	case "skills":
@@ -426,7 +389,7 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			Flags:      flags,
 		}, nil
 
-	case "daemon":
+	case "voss":
 		sub := ""
 		if len(positional) > 1 {
 			sub = positional[1]
@@ -435,10 +398,10 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			if sub == "" {
 				sub = "(missing)"
 			}
-			return ParsedCliCommand{}, fmt.Errorf("Unknown daemon subcommand: %s. Expected start | stop | status | restart", sub)
+			return ParsedCliCommand{}, fmt.Errorf("Unknown voss subcommand: %s. Expected start | stop | status | restart", sub)
 		}
 		return ParsedCliCommand{
-			Kind:       CommandDaemon,
+			Kind:       CommandVoss,
 			Subcommand: sub,
 			Foreground: foreground,
 			Flags:      flags,
@@ -515,9 +478,6 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			cmd.Text = positional[2]
 		}
 		return cmd, nil
-
-	case "pack":
-		return ParsedCliCommand{}, errors.New("`baba pack` is not built into the Go host binary; build skill dist/ bundles with your skill toolchain")
 
 	case "diagnose":
 		babaID := ""

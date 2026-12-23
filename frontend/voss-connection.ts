@@ -1,0 +1,156 @@
+// Connection to the voss shared by its own page and the tab of a home: authorized API calls, the event stream, and restart recovery
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import type { StudioBootstrap } from "./context.tsx"
+
+export type VossApi = <T>(path: string, init?: RequestInit) => Promise<T>
+
+export interface VossEvent {
+  readonly type: string
+  readonly payload?: unknown
+}
+
+export interface VossConnection {
+  readonly api: VossApi
+  readonly lostConnection: boolean
+  readonly recoverFromVossRestart: (opts?: { forceReload?: boolean; requireNewBoot?: boolean }) => Promise<void>
+}
+
+export interface VossListeners {
+  /** The stream is up again. Whatever changed while it was down was not sent. */
+  readonly onOpen: () => void
+  readonly onEvent: (event: VossEvent) => void
+}
+
+/** With a home slug the event stream carries only that home. */
+export function useVossConnection(
+  bootstrap: StudioBootstrap,
+  listeners: VossListeners,
+  slug?: string,
+): VossConnection {
+  const [lostConnection, setLostConnection] = useState(false)
+  const recoveryInFlightRef = useRef(false)
+  const listenersRef = useRef(listeners)
+  listenersRef.current = listeners
+
+  const recoverFromVossRestart = useCallback(
+    async (opts: { forceReload?: boolean; requireNewBoot?: boolean } = {}) => {
+      if (recoveryInFlightRef.current) {
+        return
+      }
+      recoveryInFlightRef.current = true
+      setLostConnection(true)
+      const deadline = Date.now() + 30_000
+
+      if (opts.requireNewBoot) {
+        await new Promise((r) => setTimeout(r, 350))
+      }
+
+      try {
+        while (Date.now() < deadline) {
+          try {
+            const res = await fetch("/__api/ping", { cache: "no-store" })
+
+            if (res.ok) {
+              const body = (await res.json()) as { ok?: boolean; bootId?: string }
+              const bootChanged = Boolean(bootstrap.bootId && body.bootId && body.bootId !== bootstrap.bootId)
+
+              if (opts.requireNewBoot && !bootChanged && bootstrap.bootId) {
+                // The old voss has not stopped yet; wait for the new bootId
+              } else if (opts.forceReload || bootChanged) {
+                location.reload()
+
+                return
+              } else {
+                setLostConnection(false)
+
+                return
+              }
+            }
+          } catch {
+            // The voss is still restarting
+          }
+          await new Promise((r) => setTimeout(r, 300))
+        }
+      } finally {
+        recoveryInFlightRef.current = false
+      }
+    },
+    [bootstrap.bootId],
+  )
+
+  const api = useCallback(
+    async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+      const headers = new Headers(init.headers)
+      headers.set("authorization", `Bearer ${bootstrap.token}`)
+      if (init.body && !headers.has("content-type")) {
+        headers.set("content-type", "application/json")
+      }
+      const res = await fetch(path, { ...init, headers })
+
+      if (res.status === 401) {
+        void recoverFromVossRestart({ forceReload: true })
+        throw new Error("The voss started anew; reloading Studio")
+      }
+
+      const data = (await res.json()) as T
+
+      if (res.status >= 500) {
+        const msg =
+          data && typeof data === "object" && "error" in data
+            ? String((data as { error?: { message?: string } }).error?.message ?? `HTTP ${res.status}`)
+            : `HTTP ${res.status}`
+        throw new Error(msg)
+      }
+
+      return data
+    },
+    [bootstrap.token, recoverFromVossRestart],
+  )
+
+  useEffect(() => {
+    const home = slug ? `&home=${encodeURIComponent(slug)}` : ""
+    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}${home}`)
+    let lostTimer: ReturnType<typeof setTimeout> | undefined
+    let wasUp = false
+
+    es.onopen = () => {
+      wasUp = true
+      if (lostTimer) {
+        clearTimeout(lostTimer)
+        lostTimer = undefined
+      }
+      setLostConnection(false)
+      listenersRef.current.onOpen()
+    }
+    es.onerror = () => {
+      if (es.readyState === EventSource.CLOSED) {
+        void recoverFromVossRestart({ forceReload: true })
+
+        return
+      }
+      if (wasUp && !lostTimer) {
+        lostTimer = setTimeout(() => {
+          setLostConnection(true)
+          void recoverFromVossRestart()
+        }, 700)
+      }
+    }
+    es.onmessage = (ev) => {
+      try {
+        listenersRef.current.onEvent(JSON.parse(ev.data) as VossEvent)
+      } catch {
+        // Ignore malformed SSE frame
+      }
+    }
+
+    return () => {
+      if (lostTimer) {
+        clearTimeout(lostTimer)
+      }
+      es.close()
+    }
+  }, [bootstrap.token, recoverFromVossRestart, slug])
+
+  return { api, lostConnection, recoverFromVossRestart }
+}

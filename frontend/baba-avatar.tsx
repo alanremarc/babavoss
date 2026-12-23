@@ -5,7 +5,7 @@ import type { ApiBabaSummary } from "../sdk/contracts/index.ts"
 
 const IMAGE = "aspect-square h-full bg-foreground/10 object-cover"
 
-/** What is known of a baba that may be gone: with its id and skill alone the host still finds or draws both images. */
+/** What is known of a baba that may be gone: with its id and skill alone the voss still finds or draws both images. */
 export type Pictured = Pick<ApiBabaSummary, "babaId" | "skill"> &
   Partial<Pick<ApiBabaSummary, "homeDir" | "avatar" | "blueprintAvatar">>
 

@@ -1,4 +1,4 @@
-// Unix process liveness check and graceful/forced termination helpers for daemon stop fallback.
+// Whether a process runs, and how to end it, for `baba voss stop`. For Unix.
 //go:build unix
 
 package cli

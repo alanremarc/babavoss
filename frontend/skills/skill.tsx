@@ -72,10 +72,9 @@ export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
 
   const warnings = skill.diagnostics.filter((d) => d.severity === "warn").length
   const notes = skill.diagnostics.length - warnings
-  const openWinces = skill.winces.filter((w) => !w.resolvedBy).length
   const flagged = flaggedOf(skill).length
-  const hurts = warnings + openWinces + flagged > 0
-  const rethink = [hurtNote({ warnings, openWinces, flagged }), notes > 0 ? plural(notes, "note") : ""]
+  const hurts = warnings + flagged > 0
+  const rethink = [hurtNote({ warnings, flagged }), notes > 0 ? plural(notes, "note") : ""]
     .filter(Boolean)
     .join(" · ")
 
@@ -158,7 +157,7 @@ export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
               <div className="flex items-baseline gap-2.5 px-2 py-1.5">
                 <Label>boundary</Label>
                 <div className="min-w-0 flex-1 text-body text-muted-foreground">
-                  <Clamp text={skill.boundary} lines={2} />
+                  <Clamp text={skill.boundary} />
                 </div>
               </div>
             )}

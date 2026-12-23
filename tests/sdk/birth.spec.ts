@@ -3,9 +3,9 @@
 import { expect, test } from "bun:test"
 import { defineBlueprint, drawsFrom, squareSvg } from "babavoss/core"
 
-test("numbers follow from the seed, the same as the host draws them", () => {
+test("numbers follow from the seed, the same as the voss draws them", () => {
   const draw = drawsFrom("explorer-07a18b05")
-  // backend/internal/core/birth_test.go expects the same numbers of the host.
+  // backend/internal/core/birth_test.go expects the same numbers of the voss.
   expect([draw(), draw(), draw()].map((n) => n.toFixed(6)).join(" ")).toBe("0.232523 0.788285 0.623284")
 })
 

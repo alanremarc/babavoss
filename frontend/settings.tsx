@@ -1,4 +1,4 @@
-// Layered Studio Settings page with User -> Home (git) -> Local inheritance cascade, per-row provenance, and override management
+// Layered Studio Settings page with Person -> Home (git) -> Local inheritance cascade, per-row provenance, and override management
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import {
@@ -44,7 +44,7 @@ import type {
   StudioSettingsPatch,
 } from "../sdk/contracts/index.ts"
 import { useStudio } from "./context.tsx"
-import { HostStatusWidget } from "./host-widget.tsx"
+import { VossStatus } from "./voss-status.tsx"
 import {
   countLayerGroups,
   extractGroupPatch,
@@ -130,7 +130,7 @@ function InheritancePopover({
 }) {
   const [open, setOpen] = useState(false)
   const canMoveToHome = state.isSetInActive && activeLayer === "local"
-  const canMoveToUser =
+  const canMoveToPerson =
     state.isSetInActive && (activeLayer === "local" || activeLayer === "home")
   const hasActions = Boolean(state.shadowedBy || state.isSetInActive)
 
@@ -250,19 +250,19 @@ function InheritancePopover({
                 <span>Move to Home</span>
               </Button>
             )}
-            {canMoveToUser && (
+            {canMoveToPerson && (
               <Button
                 type="button"
                 size="xs"
                 variant="outline"
                 className="h-6 gap-1 text-meta"
                 onClick={() => {
-                  onMoveToLayer(activeLayer, "user", state.group.id)
+                  onMoveToLayer(activeLayer, "person", state.group.id)
                   setOpen(false)
                 }}
               >
                 <ArrowDownLeftIcon className="size-3" aria-hidden />
-                <span>Move to User</span>
+                <span>Move to Person</span>
               </Button>
             )}
             {state.isSetInActive && (
@@ -731,8 +731,8 @@ const LAYER_META: Readonly<
     }
   >
 > = {
-  user: {
-    label: "User",
+  person: {
+    label: "Person",
     fallbackFile: "~/.babavoss/config/settings.json",
     role: "Global defaults across homes",
     icon: <UserIcon className="size-3 shrink-0" aria-hidden />,
@@ -751,14 +751,14 @@ const LAYER_META: Readonly<
   },
 }
 
-export function SettingsPage({ layer = "local" }: { /** The layer it opens on: the voss's settings are the user's. */ readonly layer?: ConfigLayer } = {}) {
+export function SettingsPage({ layer = "local" }: { /** The layer it opens on: the voss's settings are the person's. */ readonly layer?: ConfigLayer } = {}) {
   const { settings, layeredSettings, resolvedDark, previewSettings, updateSettings, notify } = useStudio()
   const [editLayer, setEditLayer] = useState<ConfigLayer>(layer)
   const [onlyModified, setOnlyModified] = useState(false)
 
   const activeLayer: ConfigLayer = editLayer
 
-  // Layer-resolved values so selecting User or Home displays & edits that layer's values directly
+  // Layer-resolved values so selecting Person or Home displays & edits that layer's values directly
   const layerSettings = useMemo(
     () => resolveSettingsAtLayer(layeredSettings, activeLayer, settings),
     [layeredSettings, activeLayer, settings],
@@ -766,7 +766,7 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
 
   const counts = useMemo(
     () => ({
-      user: countLayerGroups(layeredSettings, "user"),
+      person: countLayerGroups(layeredSettings, "person"),
       home: countLayerGroups(layeredSettings, "home"),
       local: countLayerGroups(layeredSettings, "local"),
     }),
@@ -826,8 +826,8 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
       : { hue: layerSettings.hue || 265, tint: layerSettings.tint || 24, vivid: layerSettings.vivid || 68 }
 
   const activeFile = shortenConfigPath(
-    activeLayer === "user"
-      ? layeredSettings?.files.user
+    activeLayer === "person"
+      ? layeredSettings?.files.person
       : activeLayer === "home"
         ? layeredSettings?.files.home
         : layeredSettings?.files.local,
@@ -848,7 +848,7 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
     },
   }
 
-  const visibleLayers: readonly ConfigLayer[] = ["user", "home", "local"]
+  const visibleLayers: readonly ConfigLayer[] = ["person", "home", "local"]
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -867,8 +867,8 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
               const count = counts[layer]
               const selected = activeLayer === layer
               const fileForLayer = shortenConfigPath(
-                layer === "user"
-                  ? layeredSettings?.files.user
+                layer === "person"
+                  ? layeredSettings?.files.person
                   : layer === "home"
                     ? layeredSettings?.files.home
                     : layeredSettings?.files.local,
@@ -974,8 +974,8 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
           {onlyModified && !anyVisible ? (
             <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border/80 px-4 py-5 text-meta text-muted-foreground">
               <span>
-                {activeLayer === "user"
-                  ? "No overrides on user-scoped settings yet."
+                {activeLayer === "person"
+                  ? "No overrides on person-scoped settings yet."
                   : "No overrides in any layer yet — every setting is using built-in defaults."}
               </span>
               <Button type="button" size="xs" variant="outline" onClick={() => setOnlyModified(false)}>
@@ -1143,7 +1143,7 @@ export function SettingsPage({ layer = "local" }: { /** The layer it opens on: t
                     note="The voss of this computer: whether it starts by itself, and how it runs now"
                     {...rowProps}
                   >
-                    <HostStatusWidget popoverSide="top" />
+                    <VossStatus popoverSide="top" />
                   </SettingRow>
                 </Section>
               )}

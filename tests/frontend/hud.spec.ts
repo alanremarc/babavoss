@@ -6,14 +6,14 @@ import { stepOption, type Spot } from "../../frontend/list-row.ts"
 import { skillEntriesOf, skillPageOf } from "../../frontend/skill-entry.ts"
 import type { SkillSummary } from "../../frontend/skills/salience/index.ts"
 import { babaPlace, parseRoute, settingsScopeOf, skillPlace } from "../../frontend/studio-routes.ts"
-import type { ApiBabaSummary, ApiSkillSummary } from "../../sdk/contracts/index.ts"
+import type { ApiBabaSummary, ApiSkillSummary, BabaStatus } from "../../sdk/contracts/index.ts"
 
 const skill = (name: string, more: Partial<ApiSkillSummary> = {}): ApiSkillSummary =>
-  ({ name, description: "", version: "1", mode: "bundled", hasUi: true, bundleSha256: "", capabilities: {}, ...more }) as ApiSkillSummary
-const promptware = (slug: string, hasBaba = false): SkillSummary =>
-  ({ at: `/skills/${slug}`, slug, title: slug, thesis: `What ${slug} is for`, posture: "", hasBaba }) as SkillSummary
+  ({ name, description: "", version: "1", hasUi: true, bundleSha256: "", paths: {}, ...more }) as ApiSkillSummary
+const promptware = (slug: string, hasBlueprint = false): SkillSummary =>
+  ({ at: `/skills/${slug}`, slug, title: slug, thesis: `What ${slug} is for`, posture: "", hasBlueprint }) as SkillSummary
 const baba = (babaId: string, of: string): ApiBabaSummary =>
-  ({ babaId, skill: of, runtime: "closed", hasSave: true, updatedAt: "2026-12-22T10:00:00Z" }) as ApiBabaSummary
+  ({ babaId, skill: of, status: "asleep", saved: true, updatedAt: "2026-12-22T10:00:00Z" }) as ApiBabaSummary
 
 describe("the skills of a home", () => {
   const entries = skillEntriesOf(
@@ -81,13 +81,12 @@ describe("addresses", () => {
     expect(parseRoute("/")).toEqual({ kind: "home" })
     expect(parseRoute("/audit?x=1")).toEqual({ kind: "audit" })
     expect(parseRoute(babaPlace("review-1"))).toEqual({ kind: "baba", babaId: "review-1" })
-    expect(parseRoute("/tasks/review-1")).toEqual({ kind: "baba", babaId: "review-1" })
     expect(parseRoute(skillPlace("review"))).toEqual({ kind: "skill", skill: "review" })
     expect(parseRoute(skillPlace("review", "/audit"))).toEqual({ kind: "skill-audit", skill: "review" })
     expect(parseRoute("/nowhere")).toEqual({ kind: "home" })
   })
 
-  test("the audit of the voss is a page inside the home the tab hosts", () => {
+  test("the audit of the voss is a page inside the home the tab shows", () => {
     expect(parseRoute("/audit/voss")).toEqual({ kind: "voss-audit" })
     expect(parseRoute("/audit/other")).toEqual({ kind: "home" })
   })
@@ -102,15 +101,15 @@ describe("addresses", () => {
 })
 
 describe("the babas awake in each home", () => {
-  const awake = (babaId: string, home: string, at: string, runtime = "headless"): ApiBabaSummary =>
-    ({ babaId, skill: "notes", runtime, updatedAt: at, studioUrl: `http://localhost:7777/${home}/babas/${babaId}` }) as ApiBabaSummary
+  const awake = (babaId: string, home: string, at: string, status: BabaStatus = "awake"): ApiBabaSummary =>
+    ({ babaId, skill: "notes", status, updatedAt: at, studioUrl: `http://localhost:7777/${home}/babas/${babaId}` }) as ApiBabaSummary
 
   test("are grouped by the home their address names, newest change first", () => {
     const byHome = awakeByHome([
       awake("a", "shop", "2026-12-22T10:00:00Z"),
-      awake("b", "shop", "2026-12-22T11:00:00Z", "browser"),
+      awake("b", "shop", "2026-12-22T11:00:00Z", "shown"),
       awake("c", "t3-1af1f227", "2026-12-22T09:00:00Z"),
-      awake("d", "shop", "2026-12-22T12:00:00Z", "closed"),
+      awake("d", "shop", "2026-12-22T12:00:00Z", "asleep"),
     ])
 
     expect([...byHome.keys()]).toEqual(["shop", "t3-1af1f227"])

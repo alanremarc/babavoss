@@ -1,4 +1,4 @@
-// Package service manages opt-in OS user services (systemd --user on Linux, launchd on macOS) for Baba Studio auto-boot.
+// Package service installs the voss as a service of the person's OS session (systemd --user on Linux, launchd on macOS), if they want it.
 package service
 
 import (
@@ -16,20 +16,20 @@ import (
 )
 
 const (
-	ServiceUnitName     = "babastudio.service"
-	ServiceLaunchdLabel = "org.babavoss.babastudio"
+	ServiceUnitName     = "babavoss.service"
+	ServiceLaunchdLabel = "org.babavoss.voss"
 
 	defaultInstallCommand = "baba service install"
 	defaultRemoveCommand  = "baba service remove"
 	defaultCommandTimeout = 15 * time.Second
 )
 
-// HostRunMode indicates whether the host daemon runs ephemerally or under an OS user service.
-type HostRunMode string
+// VossRunMode says whether the voss runs until it is stopped or as an OS user service.
+type VossRunMode string
 
 const (
-	RunModeEphemeral HostRunMode = "ephemeral"
-	RunModeService   HostRunMode = "service"
+	RunModeTemporary VossRunMode = "temporary"
+	RunModeService   VossRunMode = "service"
 )
 
 // ManagerKind identifies the OS service supervisor.
@@ -80,14 +80,14 @@ type UnitSpec struct {
 	File     string
 	Text     string
 	Start    [][]string
-	// startsAt is the first Start command that needs the running daemon gone.
+	// startsAt is the first Start command that needs the running voss gone.
 	startsAt int
 	Stop     [][]string
 	Restart  [][]string
 	IsActive []string
 }
 
-// Options configures service unit generation and OsHostServiceManager execution.
+// Options configures service unit generation and OSServiceManager execution.
 type Options struct {
 	Platform    string
 	UserHome    string
@@ -102,28 +102,14 @@ type Options struct {
 	BeforeStart func() error
 }
 
-// DetectRunMode returns whether the host is running under an OS service or ephemerally.
+// DetectRunMode says how the voss runs.
 // Pass a non-nil env map for hermetic testing; pass nil to inspect the current process environment.
-func DetectRunMode(env map[string]string) HostRunMode {
-	lookup := func(key string) string {
-		if env != nil {
-			return env[key]
-		}
-		return os.Getenv(key)
-	}
-
-	switch strings.ToLower(strings.TrimSpace(lookup("BABAVOSS_HOST_MODE"))) {
-	case string(RunModeService):
-		return RunModeService
-	case string(RunModeEphemeral):
-		return RunModeEphemeral
-	}
-
-	if lookup("SURFACE_SERVICE") == "1" {
+func DetectRunMode(env map[string]string) VossRunMode {
+	if strings.EqualFold(strings.TrimSpace(envLookup(env, "BABAVOSS_MODE")), string(RunModeService)) {
 		return RunModeService
 	}
 
-	return RunModeEphemeral
+	return RunModeTemporary
 }
 
 var systemdReplacer = strings.NewReplacer(
@@ -171,7 +157,7 @@ func resolveAbsPath(p string) string {
 
 func serviceEnvPairs(opts Options, absDataDir string) []envPair {
 	pairs := []envPair{
-		{key: "BABAVOSS_HOST_MODE", value: string(RunModeService)},
+		{key: "BABAVOSS_MODE", value: string(RunModeService)},
 		{key: "BABAVOSS_DATA", value: absDataDir},
 		{key: "BABAVOSS_PORT", value: strconv.Itoa(opts.Port)},
 	}
@@ -206,7 +192,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 	}
 
 	absDataDir := resolveAbsPath(opts.DataDir)
-	logFile := filepath.Join(absDataDir, "runtime", "logs", "daemon.log")
+	logFile := filepath.Join(absDataDir, "runtime", "voss.log")
 
 	argv := make([]string, 0, 1+len(opts.Args)+4)
 	argv = append(argv, executable)
@@ -235,7 +221,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 
 		lines := []string{
 			"[Unit]",
-			"Description=Baba Studio host daemon for Agent Skill babas",
+			"Description=voss, which runs the babas of this machine",
 			"After=network.target",
 			"",
 			"[Service]",
@@ -249,7 +235,7 @@ func BuildServiceUnit(opts Options) *UnitSpec {
 			"StandardError=append:"+logFile,
 			"Restart=on-failure",
 			"RestartSec=1",
-			// Only the daemon stops with the service. What a baba started, like a dev server, goes on.
+			// Only the voss stops with the service. What a baba started, like a dev server, goes on.
 			"KillMode=process",
 			"",
 			"[Install]",
@@ -376,30 +362,30 @@ func defaultCommandRunner(argv []string) CommandResult {
 	}
 }
 
-// OsHostServiceManager installs, inspects, removes, and restarts the OS user service.
-type OsHostServiceManager struct {
+// OSServiceManager installs, inspects, removes, and restarts the OS user service.
+type OSServiceManager struct {
 	opts Options
 	run  CommandRunner
 }
 
-// NewManager creates an OsHostServiceManager with the provided options.
-func NewManager(opts Options) *OsHostServiceManager {
+// NewManager creates an OSServiceManager with the provided options.
+func NewManager(opts Options) *OSServiceManager {
 	runner := opts.Run
 	if runner == nil {
 		runner = defaultCommandRunner
 	}
-	return &OsHostServiceManager{
+	return &OSServiceManager{
 		opts: opts,
 		run:  runner,
 	}
 }
 
-func (m *OsHostServiceManager) spec() *UnitSpec {
+func (m *OSServiceManager) spec() *UnitSpec {
 	return BuildServiceUnit(m.opts)
 }
 
 // Inspect checks whether the OS user service is supported, installed, and active.
-func (m *OsHostServiceManager) Inspect() Status {
+func (m *OSServiceManager) Inspect() Status {
 	spec := m.spec()
 	if spec == nil {
 		return Status{
@@ -435,21 +421,21 @@ func (m *OsHostServiceManager) Inspect() Status {
 }
 
 // Install writes the OS service unit file and enables/starts it.
-func (m *OsHostServiceManager) Install() (ActionResult, error) {
+func (m *OSServiceManager) Install() (ActionResult, error) {
 	spec := m.spec()
 	if spec == nil {
 		return ActionResult{}, errors.New("auto-start user services are only supported on Linux (systemd) and macOS (launchd)")
 	}
 
 	if m.opts.Port <= 0 {
-		return ActionResult{}, errors.New("cannot install auto-start service on an ephemeral port (0); specify a fixed port such as 7777")
+		return ActionResult{}, errors.New("cannot install auto-start service on a port that changes (0); specify a fixed port such as 7777")
 	}
 
 	if err := os.MkdirAll(filepath.Dir(spec.File), 0o755); err != nil {
 		return ActionResult{}, err
 	}
-	if absHome := resolveAbsPath(m.opts.DataDir); absHome != "" {
-		if err := os.MkdirAll(filepath.Join(absHome, "runtime", "logs"), 0o755); err != nil {
+	if absDataDir := resolveAbsPath(m.opts.DataDir); absDataDir != "" {
+		if err := os.MkdirAll(filepath.Join(absDataDir, "runtime"), 0o755); err != nil {
 			return ActionResult{}, err
 		}
 	}
@@ -464,7 +450,7 @@ func (m *OsHostServiceManager) Install() (ActionResult, error) {
 	}
 
 	for i, argv := range spec.Start {
-		// systemd reloads before the running daemon is told to stop, so that stop already follows the new unit.
+		// systemd reloads before the running voss is told to stop, so that stop already follows the new unit.
 		if i == spec.startsAt && m.opts.BeforeStart != nil {
 			if err := m.opts.BeforeStart(); err != nil {
 				return ActionResult{}, err
@@ -490,7 +476,7 @@ func (m *OsHostServiceManager) Install() (ActionResult, error) {
 }
 
 // Remove disables/stops the OS service and deletes the unit file.
-func (m *OsHostServiceManager) Remove() (ActionResult, error) {
+func (m *OSServiceManager) Remove() (ActionResult, error) {
 	spec := m.spec()
 	if spec == nil {
 		return ActionResult{}, errors.New("auto-start user services are only supported on Linux (systemd) and macOS (launchd)")
@@ -514,7 +500,7 @@ func (m *OsHostServiceManager) Remove() (ActionResult, error) {
 }
 
 // Restart restarts an installed OS service.
-func (m *OsHostServiceManager) Restart() error {
+func (m *OSServiceManager) Restart() error {
 	spec := m.spec()
 	if spec == nil {
 		return errors.New("no OS service configured on this platform")

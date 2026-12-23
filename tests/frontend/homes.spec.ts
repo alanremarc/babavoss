@@ -51,7 +51,7 @@ describe("home addresses", () => {
 })
 
 describe("rows of homes", () => {
-  const PROJECTS = [
+  const HOMES = [
     worktree("t3-1", "shop", "fix-cart"),
     home("money"),
     home("shop"),
@@ -60,17 +60,17 @@ describe("rows of homes", () => {
   ]
 
   it("nests a worktree under its repository, and names it in full when the repository is not listed", () => {
-    expect(rowsOf(PROJECTS)).toEqual(["gone / try", "home", "money", "shop", "- fix-cart"])
+    expect(rowsOf(HOMES)).toEqual(["gone / try", "home", "money", "shop", "- fix-cart"])
   })
 
   it("keeps only matches, so Enter opens what was typed", () => {
-    expect(rowsOf(PROJECTS, "cart")).toEqual(["shop / fix-cart"])
-    expect(rowsOf(PROJECTS, "shop")).toEqual(["shop", "- fix-cart"])
-    expect(rowsOf(PROJECTS, "nope")).toEqual([])
+    expect(rowsOf(HOMES, "cart")).toEqual(["shop / fix-cart"])
+    expect(rowsOf(HOMES, "shop")).toEqual(["shop", "- fix-cart"])
+    expect(rowsOf(HOMES, "nope")).toEqual([])
   })
 
   it("keeps every home in its place, whatever was used last", () => {
-    expect(rowsOf([...PROJECTS].reverse())).toEqual(rowsOf(PROJECTS))
+    expect(rowsOf([...HOMES].reverse())).toEqual(rowsOf(HOMES))
   })
 })
 

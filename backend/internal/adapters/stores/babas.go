@@ -149,21 +149,21 @@ func (s *FileBabaStore) find(babaID string) string {
 }
 
 func savedHere(homeDir, babaID string) bool {
-	var env contracts.SaveEnvelope
-	found, err := readJSON(filepath.Join(BabaDir(homeDir, babaID), stateFile), &env)
-	return err == nil && found && env.HomeDir != "" && absPath(env.HomeDir) == absPath(homeDir)
+	var saved contracts.SavedBaba
+	found, err := readJSON(filepath.Join(BabaDir(homeDir, babaID), stateFile), &saved)
+	return err == nil && found && saved.HomeDir != "" && absPath(saved.HomeDir) == absPath(homeDir)
 }
 
 // ownID gives a copied folder an id of its own, so that it is a baba beside the original. It returns the new id.
 func (s *FileBabaStore) ownID(homeDir, babaID string) (string, error) {
-	env, err := readEnvelope(homeDir, babaID, stateFile)
+	saved, err := readSaved(homeDir, babaID, stateFile)
 	if err != nil {
 		return "", err
 	}
-	if env == nil {
+	if saved == nil {
 		return "", fmt.Errorf("the copy of %s in %s has no state", babaID, homeDir)
 	}
-	base := strings.TrimRight(env.Skill[:min(len(env.Skill), 54)], "-")
+	base := strings.TrimRight(saved.Skill[:min(len(saved.Skill), 54)], "-")
 	for range 16 {
 		var raw [4]byte
 		if _, err := rand.Read(raw[:]); err != nil {
@@ -180,13 +180,13 @@ func (s *FileBabaStore) ownID(homeDir, babaID string) (string, error) {
 			return "", err
 		}
 		s.where[id] = homeDir
-		env.BabaID, env.HomeDir = id, homeDir
-		env.Name, env.Avatar = "", "" // the host gives it its own
-		data, err := marshalIndentedLine(env)
+		saved.BabaID, saved.HomeDir = id, homeDir
+		saved.Name, saved.Avatar = "", "" // the voss gives it its own
+		data, err := marshalIndentedLine(saved)
 		if err != nil {
 			return "", err
 		}
-		// A copy taken from an awake baba says that a host runs it.
+		// A copy taken from an awake baba says that a voss runs it.
 		return id, errors.Join(removeFile(filepath.Join(BabaDir(homeDir, id), claimFile)), WriteFileAtomic(filepath.Join(BabaDir(homeDir, id), stateFile), data))
 	}
 	return "", fmt.Errorf("no free id for the copy of %s in %s", babaID, homeDir)
@@ -199,24 +199,21 @@ func (s *FileBabaStore) Find(_ context.Context, babaID string) string {
 	return s.find(babaID)
 }
 
-func readEnvelope(homeDir, babaID, file string) (*contracts.SaveEnvelope, error) {
+func readSaved(homeDir, babaID, file string) (*contracts.SavedBaba, error) {
 	path := filepath.Join(BabaDir(homeDir, babaID), file)
-	var env contracts.SaveEnvelope
-	found, err := readJSON(path, &env)
+	var saved contracts.SavedBaba
+	found, err := readJSON(path, &saved)
 	if err != nil || !found {
 		return nil, err
 	}
-	if env.SchemaVersion != 1 {
-		return nil, fmt.Errorf("read %s: unknown schema version %d", path, env.SchemaVersion)
+	if saved.SchemaVersion != 1 {
+		return nil, fmt.Errorf("read %s: unknown schema version %d", path, saved.SchemaVersion)
 	}
-	env.BabaID, env.HomeDir = babaID, homeDir
-	if env.Avatar == "" && env.Name != "" { // saved before babas were born with a name, so someone gave it this one
-		env.Chosen = true
-	}
-	return &env, nil
+	saved.BabaID, saved.HomeDir = babaID, homeDir
+	return &saved, nil
 }
 
-func (s *FileBabaStore) load(ctx context.Context, babaID, file string) (*contracts.SaveEnvelope, error) {
+func (s *FileBabaStore) load(ctx context.Context, babaID, file string) (*contracts.SavedBaba, error) {
 	if err := checkCtx(ctx); err != nil {
 		return nil, err
 	}
@@ -226,46 +223,46 @@ func (s *FileBabaStore) load(ctx context.Context, babaID, file string) (*contrac
 	if home == "" {
 		return nil, nil
 	}
-	return readEnvelope(home, babaID, file)
+	return readSaved(home, babaID, file)
 }
 
-func (s *FileBabaStore) save(ctx context.Context, env contracts.SaveEnvelope, file string) error {
+func (s *FileBabaStore) save(ctx context.Context, saved contracts.SavedBaba, file string) error {
 	if err := checkCtx(ctx); err != nil {
 		return err
 	}
-	env.SchemaVersion = 1
-	data, err := marshalIndentedLine(env)
+	saved.SchemaVersion = 1
+	data, err := marshalIndentedLine(saved)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir, err := ensureDir(env.HomeDir, env.BabaID)
+	dir, err := ensureDir(saved.HomeDir, saved.BabaID)
 	if err != nil {
 		return err
 	}
-	s.where[env.BabaID] = absPath(env.HomeDir)
+	s.where[saved.BabaID] = absPath(saved.HomeDir)
 	return WriteFileAtomic(filepath.Join(dir, file), data)
 }
 
 // Load reads a baba's state, or nil when it has none.
-func (s *FileBabaStore) Load(ctx context.Context, babaID string) (*contracts.SaveEnvelope, error) {
+func (s *FileBabaStore) Load(ctx context.Context, babaID string) (*contracts.SavedBaba, error) {
 	return s.load(ctx, babaID, stateFile)
 }
 
 // Save writes a baba's state into its home.
-func (s *FileBabaStore) Save(ctx context.Context, env contracts.SaveEnvelope) error {
-	return s.save(ctx, env, stateFile)
+func (s *FileBabaStore) Save(ctx context.Context, saved contracts.SavedBaba) error {
+	return s.save(ctx, saved, stateFile)
 }
 
 // LoadReset reads what the last reset cleared, or nil.
-func (s *FileBabaStore) LoadReset(ctx context.Context, babaID string) (*contracts.SaveEnvelope, error) {
+func (s *FileBabaStore) LoadReset(ctx context.Context, babaID string) (*contracts.SavedBaba, error) {
 	return s.load(ctx, babaID, resetFile)
 }
 
 // SaveReset keeps what a reset cleared.
-func (s *FileBabaStore) SaveReset(ctx context.Context, env contracts.SaveEnvelope) error {
-	return s.save(ctx, env, resetFile)
+func (s *FileBabaStore) SaveReset(ctx context.Context, saved contracts.SavedBaba) error {
+	return s.save(ctx, saved, resetFile)
 }
 
 // RemoveReset forgets what the last reset cleared.
@@ -313,8 +310,8 @@ func (s *FileBabaStore) List(ctx context.Context) ([]contracts.StoredBaba, error
 			seen[id] = true
 			dir := BabaDir(home, id)
 			baba := contracts.StoredBaba{BabaID: id, HomeDir: home, CanUndo: fileExists(filepath.Join(dir, resetFile)), Claim: s.Claim(home, id)}
-			if env, err := readEnvelope(home, id, stateFile); err == nil {
-				baba.Save = env
+			if saved, err := readSaved(home, id, stateFile); err == nil {
+				baba.Save = saved
 			}
 			if failed := s.FailedUpdate(home, id); failed != nil {
 				baba.UpdateFailed = failed.Reason
@@ -353,11 +350,11 @@ func (s *FileBabaStore) Remove(_ context.Context, babaID string) error {
 func (s *FileBabaStore) RemoveUnchanged(_ context.Context, homeDir, babaID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	saved, err := readEnvelope(homeDir, babaID, stateFile)
+	saved, err := readSaved(homeDir, babaID, stateFile)
 	if err != nil || saved.Changed() {
 		return false, err
 	}
-	kept, err := readEnvelope(homeDir, babaID, resetFile)
+	kept, err := readSaved(homeDir, babaID, resetFile)
 	if err != nil || kept != nil {
 		return false, err
 	}
@@ -464,7 +461,7 @@ func copyDir(from, to string) error {
 		}
 		target := filepath.Join(to, rel)
 		if entry.IsDir() {
-			if packedSkipDirs[entry.Name()] {
+			if bundleSkipDirs[entry.Name()] {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(target, 0o755)
@@ -497,9 +494,9 @@ func copyFile(from, to string) error {
 	return errors.Join(err, out.Close())
 }
 
-// --- Host notes ---
+// --- Notes of the voss ---
 
-// writeNote writes a small file of the host beside the state, or removes it when there is nothing to note.
+// writeNote writes a small file of the voss beside the state, or removes it when there is nothing to note.
 func writeNote(homeDir, babaID, file string, note any, clear bool) error {
 	path := filepath.Join(BabaDir(homeDir, babaID), file)
 	if clear {
@@ -529,7 +526,7 @@ func (s *FileBabaStore) SetFailedUpdate(homeDir, babaID string, failed *contract
 	return writeNote(homeDir, babaID, failedUpdateFile, failed, failed == nil)
 }
 
-// Claim reads which host runs a baba, or nil. Whether that host still lives is for the reader to find out.
+// Claim reads which voss runs a baba, or nil. Whether that voss still lives is for the reader to find out.
 func (s *FileBabaStore) Claim(homeDir, babaID string) *contracts.RuntimeClaim {
 	var claim contracts.RuntimeClaim
 	if found, err := readJSON(filepath.Join(BabaDir(homeDir, babaID), claimFile), &claim); err != nil || !found {
@@ -538,7 +535,7 @@ func (s *FileBabaStore) Claim(homeDir, babaID string) *contracts.RuntimeClaim {
 	return &claim
 }
 
-// SetClaim writes the host that runs a baba, or frees the baba when claim is nil.
+// SetClaim writes the voss that runs a baba, or frees the baba when claim is nil.
 func (s *FileBabaStore) SetClaim(homeDir, babaID string, claim *contracts.RuntimeClaim) error {
 	return writeNote(homeDir, babaID, claimFile, claim, claim == nil)
 }

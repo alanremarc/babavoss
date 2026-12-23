@@ -1,3 +1,4 @@
+// Tests for view diffs, the gen check, and their text form.
 package core
 
 import (
@@ -9,7 +10,7 @@ import (
 )
 
 var (
-	testViewA = contracts.ViewSnapshot{
+	testViewA = contracts.BabaView{
 		Route: "/",
 		Title: "Notes",
 		Facts: map[string]any{"count": 1, "items": []string{"first"}},
@@ -19,7 +20,7 @@ var (
 		Links: []string{"/archive"},
 	}
 
-	testViewB = contracts.ViewSnapshot{
+	testViewB = contracts.BabaView{
 		Route: "/",
 		Title: "Notes (2)",
 		Facts: map[string]any{"count": 2, "items": []string{"first", "second"}, "dirty": true},
@@ -59,7 +60,7 @@ func TestComputeViewDiff(t *testing.T) {
 
 	same := ComputeViewDiff(testViewA, testViewA)
 	if !same.Empty {
-		t.Fatalf("expected empty diff for identical snapshots, got %+v", same)
+		t.Fatalf("expected empty diff for identical views, got %+v", same)
 	}
 }
 
@@ -139,7 +140,7 @@ func TestDeepEqualNumericParity(t *testing.T) {
 }
 
 func TestOpinionatedAgentFormatting(t *testing.T) {
-	view := contracts.ViewSnapshot{
+	view := contracts.BabaView{
 		Route: "/1",
 		Title: "Baba",
 		Facts: map[string]any{
@@ -167,7 +168,7 @@ func TestOpinionatedAgentFormatting(t *testing.T) {
 		},
 	}
 
-	got := FormatViewSnapshot("demo (T)", 1, view)
+	got := FormatView("demo (T)", 1, view)
 	wantLines := []string{
 		"  count: 2",
 		"  items:",
@@ -179,17 +180,17 @@ func TestOpinionatedAgentFormatting(t *testing.T) {
 	}
 	for _, want := range wantLines {
 		if !strings.Contains(got, want) {
-			t.Fatalf("expected snapshot to contain %q:\n%s", want, got)
+			t.Fatalf("expected the text to contain %q:\n%s", want, got)
 		}
 	}
 
 	// Large changed fact omits old value in diff; added action includes full signature.
-	prev := contracts.ViewSnapshot{
+	prev := contracts.BabaView{
 		Route: "/1",
 		Title: "Baba",
 		Facts: map[string]any{"blob": strings.Repeat("x", 80)},
 	}
-	next := contracts.ViewSnapshot{
+	next := contracts.BabaView{
 		Route: "/1",
 		Title: "Baba",
 		Facts: map[string]any{"blob": strings.Repeat("y", 80)},

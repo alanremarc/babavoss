@@ -1,3 +1,35 @@
+// sdk/contracts/errors.ts
+var ERROR_CODES = {
+  E_NOT_DECLARED: "E_NOT_DECLARED",
+  E_DECLINED: "E_DECLINED",
+  E_OFF: "E_OFF",
+  E_WAITING: "E_WAITING",
+  E_STALE: "E_STALE",
+  E_BROKEN_STATE: "E_BROKEN_STATE",
+  E_NOT_FOUND: "E_NOT_FOUND",
+  E_INVALID_REQUEST: "E_INVALID_REQUEST",
+  E_RUNS_ELSEWHERE: "E_RUNS_ELSEWHERE",
+  E_UNAUTHORIZED: "E_UNAUTHORIZED",
+  E_PROGRAM_FAILED: "E_PROGRAM_FAILED",
+  E_INTERNAL: "E_INTERNAL"
+};
+// sdk/core/calls.ts
+var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_NOT_DECLARED];
+// sdk/core/program.ts
+function getScope() {
+  return typeof window !== "undefined" ? window : globalThis;
+}
+function registerBaba(program) {
+  getScope().__baba = program;
+  return program;
+}
+function getHost() {
+  const host = getScope().__babaHost;
+  if (!host) {
+    throw new Error("window.__babaHost is not there: this code is not the program of a baba");
+  }
+  return host;
+}
 // tests/fixtures/notes/blueprint.ts
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -11,26 +43,25 @@ function reasonOf(err) {
 function refusal(reason) {
   return { ok: false, status: 422, reason };
 }
-function createSharedNotes(getClient) {
+function createSharedNotes() {
   let notes = [];
   let version = "";
   let problem = null;
   let watching = false;
   let outdated = true;
   async function pull(retry = false) {
-    const client = getClient();
-    if (!client || !(outdated || retry && problem)) {
+    if (!outdated && !(retry && problem)) {
       return;
     }
     outdated = false;
     try {
       if (!watching) {
-        await client.watch((change) => {
+        await getHost().blueprint.watch((change) => {
           outdated ||= problem !== null || change.version !== version;
         });
         watching = true;
       }
-      const next = await client.read();
+      const next = await getHost().blueprint.read();
       if (next.state !== null && !isRecord(next.state)) {
         throw new Error("the blueprint state of notes holds no notes");
       }
@@ -42,10 +73,6 @@ function createSharedNotes(getClient) {
     }
   }
   async function add(text) {
-    const client = getClient();
-    if (!client) {
-      return refusal("this host keeps no blueprint state");
-    }
     for (let attempt = 1;; attempt += 1) {
       await pull(true);
       if (problem) {
@@ -53,7 +80,7 @@ function createSharedNotes(getClient) {
       }
       const next = [...notes, text];
       try {
-        version = (await client.write({ state: { notes: next }, version })).version;
+        version = (await getHost().blueprint.write({ state: { notes: next }, version })).version;
         notes = next;
         return null;
       } catch (err) {
@@ -76,11 +103,10 @@ function createSharedNotes(getClient) {
     add
   };
 }
-function createNotesBlueprint(host) {
+function createNotes() {
   const empty = () => ({ notes: [], picked: null, last: null, tree: null });
   let state = empty();
-  const getHost = () => host ?? (typeof window !== "undefined" ? window.__babaHost : undefined);
-  const shared = createSharedNotes(() => getHost()?.blueprint);
+  const shared = createSharedNotes();
   return {
     async view(route) {
       await shared.pull();
@@ -114,7 +140,7 @@ function createNotesBlueprint(host) {
         links: state.notes.map((_, i) => `/own/${i + 1}`)
       };
     },
-    async act(action, payload, _context) {
+    async act(action, payload) {
       const data = isRecord(payload) ? payload : {};
       if (action === "add") {
         const text = typeof data.text === "string" ? data.text.trim() : "";
@@ -143,11 +169,7 @@ function createNotesBlueprint(host) {
         return { ok: true, quiet: true, summary: `picked ${n}` };
       }
       if (action === "where") {
-        const bridge = getHost();
-        if (!bridge) {
-          return refusal("host.exec unavailable");
-        }
-        const git = (...args) => bridge.exec({ command: "git", args, label: "Read git state", kind: "read" });
+        const git = (...args) => getHost().exec({ command: "git", args, label: "Read git state", kind: "read" });
         const head = await git("rev-parse", "--short", "HEAD");
         const branch = await git("rev-parse", "--abbrev-ref", "HEAD");
         const status = await git("status", "--porcelain");
@@ -159,19 +181,14 @@ function createNotesBlueprint(host) {
     dump() {
       return JSON.parse(JSON.stringify(state));
     },
-    load(snapshot) {
-      state = isRecord(snapshot) ? {
-        notes: texts(snapshot.notes),
-        picked: typeof snapshot.picked === "number" ? snapshot.picked : null,
-        last: typeof snapshot.last === "string" ? snapshot.last : null,
-        tree: typeof snapshot.tree === "string" ? snapshot.tree : null
+    load(saved) {
+      state = isRecord(saved) ? {
+        notes: texts(saved.notes),
+        picked: typeof saved.picked === "number" ? saved.picked : null,
+        last: typeof saved.last === "string" ? saved.last : null,
+        tree: typeof saved.tree === "string" ? saved.tree : null
       } : empty();
     }
   };
 }
-if (typeof window !== "undefined") {
-  window.__baba = createNotesBlueprint();
-}
-export {
-  createNotesBlueprint
-};
+registerBaba(createNotes());

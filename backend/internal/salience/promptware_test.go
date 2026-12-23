@@ -1,4 +1,4 @@
-// Unit tests for the promptware filesystem scanner (home/home scopes, precedence, symlinks, and JSON parity).
+// Unit tests for the promptware filesystem scanner (person and home scopes, precedence, symlinks, and JSON parity).
 package salience
 
 import (
@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func writeSkillFixture(t *testing.T, dir, skillMD string, refs map[string]string, withBaba bool) {
+func writeSkillFixture(t *testing.T, dir, skillMD string, refs map[string]string, withBlueprint bool) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir %s: %v", dir, err)
@@ -28,7 +28,7 @@ func writeSkillFixture(t *testing.T, dir, skillMD string, refs map[string]string
 			}
 		}
 	}
-	if withBaba {
+	if withBlueprint {
 		if err := os.WriteFile(filepath.Join(dir, "blueprint.json"), []byte(`{"schemaVersion":1,"name":"test"}`), 0o644); err != nil {
 			t.Fatalf("write blueprint.json: %v", err)
 		}
@@ -62,7 +62,7 @@ func TestPromptwareHomePrecedenceAndScopes(t *testing.T) {
 		false,
 	)
 
-	// 2. Home .claude/skills/claude-only and skills/proj-only.
+	// 2. Home .claude/skills/claude-only and skills/home-only.
 	writeSkillFixture(t,
 		filepath.Join(homeDir, ".claude", "skills", "claude-only"),
 		"# Claude Only\n\n> Standing claude stance.\n",
@@ -70,7 +70,7 @@ func TestPromptwareHomePrecedenceAndScopes(t *testing.T) {
 		false,
 	)
 	writeSkillFixture(t,
-		filepath.Join(homeDir, "skills", "proj-only"),
+		filepath.Join(homeDir, "skills", "home-only"),
 		"---\nname: Custom Slug\n---\n# Home Skill\n\n> Home stance.\n",
 		nil,
 		true,
@@ -124,15 +124,15 @@ func TestPromptwareHomePrecedenceAndScopes(t *testing.T) {
 	if sharedDetail == nil {
 		t.Fatalf("expected shared detail")
 	}
-	if sharedDetail.Title != "Shared From Agents" || !sharedDetail.HasBaba || sharedDetail.Path != ".agents/skills/shared" {
-		t.Fatalf("unexpected shared detail: title=%q hasBaba=%v path=%q", sharedDetail.Title, sharedDetail.HasBaba, sharedDetail.Path)
+	if sharedDetail.Title != "Shared From Agents" || !sharedDetail.HasBlueprint || sharedDetail.Path != ".agents/skills/shared" {
+		t.Fatalf("unexpected shared detail: title=%q hasBlueprint=%v path=%q", sharedDetail.Title, sharedDetail.HasBlueprint, sharedDetail.Path)
 	}
 	if len(sharedDetail.Files) != 2 || sharedDetail.Files[0].File != "SKILL.md" || sharedDetail.Files[1].File != "references/ui.md" {
 		t.Fatalf("unexpected shared files: %+v", sharedDetail.Files)
 	}
 
 	// Verify extraUserHomeDir precedence winner for "home-dup".
-	homeDupDetail := GetPromptwareSkillDetail(homeDir, "home-dup", extraUserHomeDir, ScopeUser)
+	homeDupDetail := GetPromptwareSkillDetail(homeDir, "home-dup", extraUserHomeDir, ScopePerson)
 	if homeDupDetail == nil || homeDupDetail.Title != "Extra UserHome Wins" {
 		t.Fatalf("expected Extra UserHome Wins for home-dup, got %+v", homeDupDetail)
 	}
@@ -148,17 +148,17 @@ func TestPromptwareHomePrecedenceAndScopes(t *testing.T) {
 		}
 	}
 
-	// Verify ScopeUser excludes home skills and formats the user's own paths with ~.
-	wsHome := ListPromptwareHome(homeDir, extraUserHomeDir, ScopeUser)
-	if wsHome.Title != "User skills" || wsHome.Home != "~" {
-		t.Fatalf("unexpected ScopeUser header: title=%q home=%q", wsHome.Title, wsHome.Home)
+	// Verify ScopePerson excludes home skills and formats the user's own paths with ~.
+	wsHome := ListPromptwareHome(homeDir, extraUserHomeDir, ScopePerson)
+	if wsHome.Title != "Your skills" || wsHome.Home != "~" {
+		t.Fatalf("unexpected ScopePerson header: title=%q home=%q", wsHome.Title, wsHome.Home)
 	}
 	if len(wsHome.Skills) != 3 {
 		t.Fatalf("expected 3 userHome skills, got %d", len(wsHome.Skills))
 	}
 	for _, s := range wsHome.Skills {
 		if !s.UserHome {
-			t.Fatalf("ScopeUser returned non-user skill: %+v", s)
+			t.Fatalf("ScopePerson returned a skill outside the person's own folder: %+v", s)
 		}
 		if s.Slug == "home-agents" && !strings.HasPrefix(s.Path, "~/.agents/skills/") {
 			t.Fatalf("expected ~ prefix on home-agents path, got %q", s.Path)
@@ -209,7 +209,7 @@ func TestReferenceDocsSecurityAndSymlinks(t *testing.T) {
 	}
 
 	// Symlinked skill directory under home/.agents/skills/linked -> skillDir works.
-	homeDir := filepath.Join(tmp, "proj")
+	homeDir := filepath.Join(tmp, "home")
 	agentsSkills := filepath.Join(homeDir, ".agents", "skills")
 	if err := os.MkdirAll(agentsSkills, 0o755); err != nil {
 		t.Fatalf("mkdir agentsSkills: %v", err)

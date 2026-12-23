@@ -1,3 +1,4 @@
+// Tests for merging the settings layers.
 package core
 
 import (
@@ -17,14 +18,14 @@ func TestMergeSettingsLayers(t *testing.T) {
 
 	merged := MergeSettingsLayers(
 		SettingsLayerInputs{
-			User:  &contracts.StudioSettingsPatch{Mode: &modeDark, Theme: &themeOcean, Scale: &scale105},
-			Home:  &contracts.StudioSettingsPatch{Theme: &themeAbs, Hue: &hue210},
-			Local: &contracts.StudioSettingsPatch{Scale: &scale115},
+			Person: &contracts.StudioSettingsPatch{Mode: &modeDark, Theme: &themeOcean, Scale: &scale105},
+			Home:   &contracts.StudioSettingsPatch{Theme: &themeAbs, Hue: &hue210},
+			Local:  &contracts.StudioSettingsPatch{Scale: &scale115},
 		},
 		contracts.LayerFiles{
-			User:  "/home/u/.program/settings.json",
-			Home:  "/repo/.baba/settings.json",
-			Local: "/repo/.baba/settings.local.json",
+			Person: "/home/u/.program/settings.json",
+			Home:   "/repo/.baba/settings.json",
+			Local:  "/repo/.baba/settings.local.json",
 		},
 	)
 
@@ -44,7 +45,7 @@ func TestMergeSettingsLayers(t *testing.T) {
 		t.Fatalf("side = %q, want left", merged.Effective.Side)
 	}
 
-	if merged.Origins[contracts.SettingKeyMode] != contracts.OriginUser ||
+	if merged.Origins[contracts.SettingKeyMode] != contracts.OriginPerson ||
 		merged.Origins[contracts.SettingKeyTheme] != contracts.OriginHome ||
 		merged.Origins[contracts.SettingKeyHue] != contracts.OriginHome ||
 		merged.Origins[contracts.SettingKeyScale] != contracts.OriginLocal ||
@@ -85,21 +86,21 @@ func TestSanitizeSettingsPatch(t *testing.T) {
 }
 
 func TestMergeAuditSettingsLayers(t *testing.T) {
-	maxUser := 12000.0
+	maxPerson := 12000.0
 	maxProj := 6000.0
 	slowProj := 180.0
 	disabled := false
 
 	merged := MergeAuditSettingsLayers(
 		AuditSettingsLayerInputs{
-			User:  &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxUser}},
-			Home:  &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxProj, SlowViewMs: &slowProj}},
-			Local: &contracts.AuditSettingsPatch{Enabled: &disabled},
+			Person: &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxPerson}},
+			Home:   &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxProj, SlowViewMs: &slowProj}},
+			Local:  &contracts.AuditSettingsPatch{Enabled: &disabled},
 		},
 		contracts.LayerFiles{
-			User:  "/home/u/.program/audit.json",
-			Home:  "/repo/.baba/audit.json",
-			Local: "/repo/.baba/audit.local.json",
+			Person: "/home/u/.program/audit.json",
+			Home:   "/repo/.baba/audit.json",
+			Local:  "/repo/.baba/audit.local.json",
 		},
 	)
 
@@ -118,7 +119,7 @@ func TestMergeAuditSettingsLayers(t *testing.T) {
 }
 
 func TestMergeSkillSettingsLayers(t *testing.T) {
-	user := map[string]any{
+	person := map[string]any{
 		"defaultBase": "main",
 		"expandTrace": false,
 		"tags":        []string{"a"},
@@ -134,11 +135,11 @@ func TestMergeSkillSettingsLayers(t *testing.T) {
 
 	merged := MergeSkillSettingsLayers(
 		"explorer",
-		SkillSettingsLayerInputs{User: user, Home: home, Local: local},
+		SkillSettingsLayerInputs{Person: person, Home: home, Local: local},
 		contracts.LayerFiles{
-			User:  "/home/u/.program/settings.json",
-			Home:  "/repo/.baba/settings.json",
-			Local: "/repo/.baba/settings.local.json",
+			Person: "/home/u/.program/settings.json",
+			Home:   "/repo/.baba/settings.json",
+			Local:  "/repo/.baba/settings.local.json",
 		},
 	)
 
@@ -158,8 +159,8 @@ func TestMergeSkillSettingsLayers(t *testing.T) {
 		t.Fatalf("expected nil value to be omitted from effective map")
 	}
 
-	// Mutating inputs after merge must not affect the snapshot.
-	user["tags"].([]string)[0] = "mutated"
+	// Mutating inputs after merge must not affect the merged settings.
+	person["tags"].([]string)[0] = "mutated"
 	if got := merged.Effective["tags"].([]any)[0]; got != "a" {
 		t.Fatalf("expected cloned slice value 'a', got %v", got)
 	}

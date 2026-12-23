@@ -119,29 +119,6 @@ type TasteAxis struct {
 	Flagged   bool          `json:"flagged"`
 }
 
-// WinceKind categorizes a recorded friction wince.
-type WinceKind string
-
-const (
-	WinceCut   WinceKind = "cut"
-	WinceMute  WinceKind = "mute"
-	WinceLeap  WinceKind = "leap"
-	WinceTaste WinceKind = "taste"
-	WinceScope WinceKind = "scope"
-	WinceGate  WinceKind = "gate"
-)
-
-// Wince records an observed promptware friction point.
-type Wince struct {
-	ID         int       `json:"id"`
-	Text       string    `json:"text"`
-	Context    string    `json:"context"`
-	Actor      string    `json:"actor"`
-	Judge      string    `json:"judge,omitempty"`
-	Kind       WinceKind `json:"kind,omitempty"`
-	ResolvedBy string    `json:"resolvedBy"`
-}
-
 // PromptDoc holds a raw promptware markdown document and optional per-line classification.
 type PromptDoc struct {
 	File  string     `json:"file"`
@@ -209,14 +186,13 @@ const (
 
 // SkillCounts aggregates primitive and issue counts for home rows.
 type SkillCounts struct {
-	Framings   int `json:"framings"`
-	Attend     int `json:"attend"`
-	Mute       int `json:"mute"`
-	Leaps      int `json:"leaps"`
-	Taste      int `json:"taste"`
-	OpenWinces int `json:"openWinces"`
-	Flagged    int `json:"flagged"`
-	Warnings   int `json:"warnings"`
+	Framings int `json:"framings"`
+	Attend   int `json:"attend"`
+	Mute     int `json:"mute"`
+	Leaps    int `json:"leaps"`
+	Taste    int `json:"taste"`
+	Flagged  int `json:"flagged"`
+	Warnings int `json:"warnings"`
 }
 
 // SkillSummaryBudget is the compact line budget included in SkillSummary.
@@ -227,20 +203,20 @@ type SkillSummaryBudget struct {
 
 // SkillSummary is the Level 1 home row for a skill.
 type SkillSummary struct {
-	At       string             `json:"at"`
-	Slug     string             `json:"slug"`
-	Title    string             `json:"title"`
-	Path     string             `json:"path"`
-	UserHome bool               `json:"userHome"`
-	HasBaba  bool               `json:"hasBaba"`
-	Thesis   string             `json:"thesis"`
-	Posture  string             `json:"posture"`
-	Gates    []GateKind         `json:"gates"`
-	Mapped   bool               `json:"mapped"`
-	Draft    bool               `json:"draft"`
-	Status   SkillStatus        `json:"status"`
-	Counts   SkillCounts        `json:"counts"`
-	Budget   SkillSummaryBudget `json:"budget"`
+	At           string             `json:"at"`
+	Slug         string             `json:"slug"`
+	Title        string             `json:"title"`
+	Path         string             `json:"path"`
+	UserHome     bool               `json:"userHome"`
+	HasBlueprint bool               `json:"hasBlueprint"`
+	Thesis       string             `json:"thesis"`
+	Posture      string             `json:"posture"`
+	Gates        []GateKind         `json:"gates"`
+	Mapped       bool               `json:"mapped"`
+	Draft        bool               `json:"draft"`
+	Status       SkillStatus        `json:"status"`
+	Counts       SkillCounts        `json:"counts"`
+	Budget       SkillSummaryBudget `json:"budget"`
 }
 
 // SkillsView is the response payload for GET /__api/promptware.
@@ -253,25 +229,24 @@ type SkillsView struct {
 
 // SkillDetailView is the response payload for GET /__api/promptware/:slug.
 type SkillDetailView struct {
-	At          string       `json:"at"`
-	Slug        string       `json:"slug"`
-	Title       string       `json:"title"`
-	Path        string       `json:"path"`
-	HasBaba     bool         `json:"hasBaba"`
-	Thesis      string       `json:"thesis"`
-	Boundary    string       `json:"boundary"`
-	Mapped      bool         `json:"mapped"`
-	Draft       bool         `json:"draft"`
-	Status      SkillStatus  `json:"status"`
-	Budget      SkillBudget  `json:"budget"`
-	Framings    []Framing    `json:"framings"`
-	Situations  []Situation  `json:"situations"`
-	Cues        []Cue        `json:"cues"`
-	Leaps       []Leap       `json:"leaps"`
-	Taste       []TasteAxis  `json:"taste"`
-	Winces      []Wince      `json:"winces"`
-	Diagnostics []Diagnostic `json:"diagnostics"`
-	Files       []PromptDoc  `json:"files"`
+	At           string       `json:"at"`
+	Slug         string       `json:"slug"`
+	Title        string       `json:"title"`
+	Path         string       `json:"path"`
+	HasBlueprint bool         `json:"hasBlueprint"`
+	Thesis       string       `json:"thesis"`
+	Boundary     string       `json:"boundary"`
+	Mapped       bool         `json:"mapped"`
+	Draft        bool         `json:"draft"`
+	Status       SkillStatus  `json:"status"`
+	Budget       SkillBudget  `json:"budget"`
+	Framings     []Framing    `json:"framings"`
+	Situations   []Situation  `json:"situations"`
+	Cues         []Cue        `json:"cues"`
+	Leaps        []Leap       `json:"leaps"`
+	Taste        []TasteAxis  `json:"taste"`
+	Diagnostics  []Diagnostic `json:"diagnostics"`
+	Files        []PromptDoc  `json:"files"`
 }
 
 // Frontmatter holds the parsed YAML frontmatter name and description fields.

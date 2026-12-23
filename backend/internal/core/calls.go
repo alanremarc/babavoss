@@ -209,7 +209,7 @@ func RedactCredentials(text string) string {
 	return knownTokenRe.ReplaceAllString(text, redacted)
 }
 
-// CallCauseJS is shared by both VM bootstraps. It remembers which vm_view or vm_act the running code descends from.
+// CallCauseJS is part of the VM bootstrap. It remembers which view or act the running code descends from.
 //
 // descend(cause, run) marks run and every promise continuation it triggers. forgetCause clears the mark from inside
 // the same microtask drain, so a timer, a file event, or another message can never inherit it. A host call result

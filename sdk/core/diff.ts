@@ -9,9 +9,9 @@ import type {
   RouteCursor,
   ViewDiff,
   ViewReadResult,
-  ViewSnapshot,
+  BabaView,
 } from "../contracts/index.ts"
-import { withActions } from "./legacy.ts"
+import { withActions } from "./json.ts"
 
 export type GenCheckResult =
   | { readonly ok: true }
@@ -57,7 +57,7 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   return false
 }
 
-export function computeViewDiff(before: ViewSnapshot, after: ViewSnapshot): ViewDiff {
+export function computeViewDiff(before: BabaView, after: BabaView): ViewDiff {
   const prev = withActions(before)
   const next = withActions(after)
   const titleChanged = prev.title !== next.title
@@ -83,11 +83,11 @@ export function computeViewDiff(before: ViewSnapshot, after: ViewSnapshot): View
   const prevActions = new Map<string, ActionDescriptor>()
   const nextActions = new Map<string, ActionDescriptor>()
 
-  for (const h of prev.actions) {
-    prevActions.set(h.name, h)
+  for (const action of prev.actions) {
+    prevActions.set(action.name, action)
   }
-  for (const h of next.actions) {
-    nextActions.set(h.name, h)
+  for (const action of next.actions) {
+    nextActions.set(action.name, action)
   }
 
   const addedActions: ActionDescriptor[] = []
@@ -176,7 +176,7 @@ export class RouteCursorStore {
 
   read(
     babaId: string,
-    shown: ViewSnapshot,
+    shown: BabaView,
     gen: number,
     full = false,
   ): ViewReadResult {
@@ -208,7 +208,7 @@ export class RouteCursorStore {
     }
   }
 
-  diffAgainstCursor(babaId: string, view: ViewSnapshot): ViewDiff | undefined {
+  diffAgainstCursor(babaId: string, view: BabaView): ViewDiff | undefined {
     const prev = this.cursors.get(this.key(babaId, view.route))
 
     if (!prev) {
@@ -284,16 +284,14 @@ function formatActionSignature(action: ActionDescriptor): string {
   // Required parameters lead, optional (?) follow; alphabetical within each group (mirrors Go core).
   const params = action.params
     ? Object.entries(action.params)
-      .sort(([a, ha], [b, hb]) => {
-        const ra = Boolean(ha.required)
-        const rb = Boolean(hb.required)
-        if (ra !== rb) {
-          return ra ? -1 : 1
+      .sort(([a, paramA], [b, paramB]) => {
+        if (Boolean(paramA.required) !== Boolean(paramB.required)) {
+          return paramA.required ? -1 : 1
         }
 
         return a < b ? -1 : a > b ? 1 : 0
       })
-      .map(([k, hint]) => `${k}${hint.required ? "" : "?"}:${hint.type}`)
+      .map(([k, param]) => `${k}${param.required ? "" : "?"}:${param.type}`)
       .join(", ")
     : ""
 
@@ -326,7 +324,7 @@ export function formatNotices(notices: readonly BabaNotice[]): string {
     .join("\n")
 }
 
-export function formatViewSnapshot(label: string, gen: number, shown: ViewSnapshot): string {
+export function formatView(label: string, gen: number, shown: BabaView): string {
   const view = withActions(shown)
   const lines: string[] = [
     `${label} ${view.route} (gen ${gen}) — ${view.title}`,
@@ -390,11 +388,11 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
 
   if (diff.actions.added.length > 0 || diff.actions.removed.length > 0 || diff.actions.changed.length > 0) {
     lines.push("actions:")
-    for (const h of diff.actions.added) {
-      lines.push(`  + ${formatActionSignature(h)} — ${h.description}`)
+    for (const action of diff.actions.added) {
+      lines.push(`  + ${formatActionSignature(action)} — ${action.description}`)
     }
-    for (const h of diff.actions.changed) {
-      lines.push(`  ~ ${formatActionSignature(h)} — ${h.description}`)
+    for (const action of diff.actions.changed) {
+      lines.push(`  ~ ${formatActionSignature(action)} — ${action.description}`)
     }
     for (const name of diff.actions.removed) {
       lines.push(`  - ${name}`)
@@ -425,7 +423,7 @@ export function formatViewRead(
   let body: string
 
   if (read.kind === "full") {
-    body = formatViewSnapshot(label, read.gen, read.view)
+    body = formatView(label, read.gen, read.view)
   } else if (read.kind === "diff") {
     body = formatViewDiff(label, read.fromGen, read.gen, read.diff)
   } else {

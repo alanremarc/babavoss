@@ -8,7 +8,7 @@ const SAMPLE_DETAIL: SkillDetailView = {
   slug: "sample-craft",
   title: "Sample Craft",
   path: "/tmp/sample-craft",
-  hasBaba: false,
+  hasBlueprint: false,
   thesis: "Keep root prompt clean",
   boundary: "Never touch real home",
   mapped: true,
@@ -38,7 +38,6 @@ const SAMPLE_DETAIL: SkillDetailView = {
     },
   ],
   taste: [],
-  winces: [],
   diagnostics: [],
   files: [],
 }

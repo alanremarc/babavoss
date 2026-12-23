@@ -16,13 +16,13 @@ const (
 type AuditEventKind string
 
 const (
-	AuditKindView    AuditEventKind = "view"
-	AuditKindAct     AuditEventKind = "act"
-	AuditKindSyscall AuditEventKind = "syscall"
-	AuditKindBaba    AuditEventKind = "baba"
+	AuditKindView AuditEventKind = "view"
+	AuditKindAct  AuditEventKind = "act"
+	AuditKindCall AuditEventKind = "call"
+	AuditKindBaba AuditEventKind = "baba"
 )
 
-// AuditEvent is the tagged union of view, act, syscall, and baba audit events.
+// AuditEvent is the tagged union of view, act, call, and baba audit events.
 type AuditEvent struct {
 	TS           string         `json:"ts"`
 	BabaID       string         `json:"babaId"`
@@ -55,23 +55,23 @@ type AuditEvent struct {
 	EmptySummary    bool   `json:"emptySummary,omitempty"`
 	EmptyDiff       bool   `json:"emptyDiff,omitempty"`
 
-	// Host call fields (Kind == AuditKindSyscall). Action and Route name the act or view that caused the call.
-	Capability  CapabilityName `json:"capability,omitempty"`
-	Label       string         `json:"label,omitempty"`
-	CallKind    CallKind       `json:"callKind,omitempty"`
-	Target      string         `json:"target,omitempty"`
-	Outcome     CallOutcome    `json:"outcome,omitempty"`
-	Code        ErrorCode      `json:"code,omitempty"`
-	ExitCode    *int           `json:"exitCode,omitempty"`
-	HTTPStatus  int            `json:"httpStatus,omitempty"`
-	ResultBytes int            `json:"resultBytes,omitempty"`
-	WaitMs      float64        `json:"waitMs,omitempty"`
+	// Host call fields (Kind == AuditKindCall). Action and Route name the act or view that caused the call.
+	Call        HostCallName `json:"call,omitempty"`
+	Label       string       `json:"label,omitempty"`
+	CallKind    CallKind     `json:"callKind,omitempty"`
+	Target      string       `json:"target,omitempty"`
+	Outcome     CallOutcome  `json:"outcome,omitempty"`
+	Code        ErrorCode    `json:"code,omitempty"`
+	ExitCode    *int         `json:"exitCode,omitempty"`
+	HTTPStatus  int          `json:"httpStatus,omitempty"`
+	ResultBytes int          `json:"resultBytes,omitempty"`
+	WaitMs      float64      `json:"waitMs,omitempty"`
 
 	// Baba fields (Kind == AuditKindBaba)
-	From BabaState `json:"from,omitempty"`
-	To   BabaState `json:"to,omitempty"`
+	From BabaStatus `json:"from,omitempty"`
+	To   BabaStatus `json:"to,omitempty"`
 
-	// Shared fields (act/syscall/baba reason; view/act/syscall latencyMs)
+	// Shared fields (act, call, and baba: Reason; view, act, and call: LatencyMs)
 	Reason    string  `json:"reason,omitempty"`
 	LatencyMs float64 `json:"latencyMs,omitempty"`
 }
@@ -138,7 +138,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			EmptySummary: e.EmptySummary, EmptyDiff: e.EmptyDiff, ViewBytes: e.ViewBytes, DiffBytes: e.DiffBytes,
 			Reason: e.Reason, LatencyMs: e.LatencyMs,
 		})
-	case AuditKindSyscall:
+	case AuditKindCall:
 		return json.Marshal(struct {
 			TS           string         `json:"ts"`
 			BabaID       string         `json:"babaId"`
@@ -148,7 +148,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Scope        string         `json:"scope,omitempty"`
 			BundleSha256 string         `json:"bundleSha256,omitempty"`
 			Kind         AuditEventKind `json:"kind"`
-			Capability   CapabilityName `json:"capability"`
+			Call         HostCallName   `json:"call"`
 			Label        string         `json:"label,omitempty"`
 			CallKind     CallKind       `json:"callKind,omitempty"`
 			Target       string         `json:"target"`
@@ -165,7 +165,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 		}{
 			TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
 			HomeDir: e.HomeDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
-			Capability: e.Capability, Label: e.Label, CallKind: e.CallKind, Target: e.Target,
+			Call: e.Call, Label: e.Label, CallKind: e.CallKind, Target: e.Target,
 			Action: e.Action, Route: e.Route, Outcome: e.Outcome, Code: e.Code, ExitCode: e.ExitCode,
 			HTTPStatus: e.HTTPStatus, ResultBytes: e.ResultBytes, Reason: e.Reason,
 			WaitMs: e.WaitMs, LatencyMs: e.LatencyMs,
@@ -180,8 +180,8 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Scope        string         `json:"scope,omitempty"`
 			BundleSha256 string         `json:"bundleSha256,omitempty"`
 			Kind         AuditEventKind `json:"kind"`
-			From         BabaState      `json:"from"`
-			To           BabaState      `json:"to"`
+			From         BabaStatus     `json:"from"`
+			To           BabaStatus     `json:"to"`
 			Reason       string         `json:"reason"`
 		}{
 			TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
@@ -202,7 +202,7 @@ const (
 	DiagnosticRefusalLoop          DiagnosticKind = "refusal_loop"
 	DiagnosticConflictChurn        DiagnosticKind = "conflict_churn"
 	DiagnosticSlowPath             DiagnosticKind = "slow_path"
-	DiagnosticCapabilityDenied     DiagnosticKind = "capability_denied"
+	DiagnosticUndeclaredPath       DiagnosticKind = "undeclared_path"
 	DiagnosticUnstructuredFact     DiagnosticKind = "unstructured_fact"
 	DiagnosticUnscopedRoute        DiagnosticKind = "unscoped_route"
 	DiagnosticDiffAmplification    DiagnosticKind = "diff_amplification"
@@ -217,7 +217,6 @@ const (
 type DiagnosticSeverity string
 
 const (
-	SeverityInfo  DiagnosticSeverity = "info"
 	SeverityWarn  DiagnosticSeverity = "warn"
 	SeverityError DiagnosticSeverity = "error"
 )
@@ -240,8 +239,8 @@ type DiagnosticThresholds struct {
 	ConflictChurnCount  int `json:"conflictChurnCount"`
 	SlowViewMs          int `json:"slowViewMs"`
 	SlowActMs           int `json:"slowActMs"`
-	SlowSyscallMs       int `json:"slowSyscallMs"`
-	CapabilityDenyCount int `json:"capabilityDenyCount"`
+	SlowCallMs          int `json:"slowCallMs"`
+	UndeclaredPathCount int `json:"undeclaredPathCount"`
 }
 
 // DiagnosticThresholdsPatch is a sparse override for DiagnosticThresholds.
@@ -251,8 +250,8 @@ type DiagnosticThresholdsPatch struct {
 	ConflictChurnCount  *float64 `json:"conflictChurnCount,omitempty"`
 	SlowViewMs          *float64 `json:"slowViewMs,omitempty"`
 	SlowActMs           *float64 `json:"slowActMs,omitempty"`
-	SlowSyscallMs       *float64 `json:"slowSyscallMs,omitempty"`
-	CapabilityDenyCount *float64 `json:"capabilityDenyCount,omitempty"`
+	SlowCallMs          *float64 `json:"slowCallMs,omitempty"`
+	UndeclaredPathCount *float64 `json:"undeclaredPathCount,omitempty"`
 }
 
 // DiagnosticReport summarizes audit event counts and flagged findings.
@@ -277,9 +276,9 @@ type AuditSettingsPatch struct {
 
 // AuditSettingsLayers holds sanitized per-layer patches for audit settings.
 type AuditSettingsLayers struct {
-	User  AuditSettingsPatch  `json:"user"`
-	Home  *AuditSettingsPatch `json:"home,omitempty"`
-	Local *AuditSettingsPatch `json:"local,omitempty"`
+	Person AuditSettingsPatch  `json:"person"`
+	Home   *AuditSettingsPatch `json:"home,omitempty"`
+	Local  *AuditSettingsPatch `json:"local,omitempty"`
 }
 
 // AuditSettingsOrigins tracks provenance of enabled and each threshold key.

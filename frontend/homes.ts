@@ -5,7 +5,7 @@ export function homePath(slug: string, place = "/"): string {
   return `/${encodeURIComponent(slug)}${place === "/" ? "" : place}`
 }
 
-/** The reverse of `homePath`: what the shell sees, with the home segment removed. */
+/** The reverse of `homePath`: the place inside the home that an address names. */
 export function placeOf(slug: string, url: string): string {
   const base = homePath(slug)
   const rest = url.startsWith(base) ? url.slice(base.length) : ""

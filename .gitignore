@@ -1,6 +1,5 @@
 node_modules/
 .local/
-.surface/
 *.log
 .DS_Store
 /.cache/

@@ -6,22 +6,22 @@ import type { ConfigLayer, LayeredSkillSettingsSnapshot } from "../../contracts/
 import { cn } from "../cn.ts"
 import { PropertyRow, type PropertyState } from "../components/property-row.tsx"
 
-const LAYER_ORDER: readonly ConfigLayer[] = ["user", "home", "local"]
+const LAYER_ORDER: readonly ConfigLayer[] = ["person", "home", "local"]
 
 const LAYER_LABELS: Readonly<Record<ConfigLayer, string>> = {
-  user: "User",
+  person: "Person",
   home: "Home",
   local: "Local",
 }
 
 const LAYER_NOTES: Readonly<Record<ConfigLayer, string>> = {
-  user: "~/.babavoss/config/settings.json · Personal defaults across homes",
+  person: "~/.babavoss/config/settings.json · Personal defaults across homes",
   home: ".baba/settings.json · Git-tracked · shared with worktrees",
   local: ".baba/settings.local.json · Git-ignored · overrides here",
 }
 
 function layerIcon(layer: ConfigLayer): ReactNode {
-  if (layer === "user") {
+  if (layer === "person") {
     return <UserIcon className="size-3 shrink-0" aria-hidden />
   }
   if (layer === "home") {
@@ -47,8 +47,8 @@ function layerMapOf(snap: LayeredSkillSettingsSnapshot | null, layer: ConfigLaye
   if (!snap) {
     return {}
   }
-  if (layer === "user") {
-    return snap.layers.user
+  if (layer === "person") {
+    return snap.layers.person
   }
   if (layer === "home") {
     return snap.layers.home ?? {}
@@ -108,7 +108,7 @@ export interface SkillSettingsSheetProps {
   readonly children: ReactNode
 }
 
-/** Minimal sticky 3-layer cascade sheet (`User > Home > Local`) for a skill's registered Settings view. */
+/** Minimal sticky 3-layer cascade sheet (`Person > Home > Local`) for a skill's registered Settings view. */
 export function SkillSettingsSheet({
   title,
   description,
@@ -121,11 +121,11 @@ export function SkillSettingsSheet({
 }: SkillSettingsSheetProps) {
   const [onlyModified, setOnlyModified] = useState(false)
   const isHomeScoped = Boolean(snapshot?.files.home)
-  const visibleLayers: readonly ConfigLayer[] = isHomeScoped ? LAYER_ORDER : ["user"]
-  const resolvedLayer: ConfigLayer = isHomeScoped ? activeLayer : "user"
+  const visibleLayers: readonly ConfigLayer[] = isHomeScoped ? LAYER_ORDER : ["person"]
+  const resolvedLayer: ConfigLayer = isHomeScoped ? activeLayer : "person"
 
   const counts = useMemo(() => {
-    const result: Record<ConfigLayer, number> = { user: 0, home: 0, local: 0 }
+    const result: Record<ConfigLayer, number> = { person: 0, home: 0, local: 0 }
     for (const tier of LAYER_ORDER) {
       const m = layerMapOf(snapshot, tier)
       result[tier] = Object.keys(m).filter((k) => k in defaults && m[k] !== undefined && m[k] !== null).length
@@ -217,8 +217,8 @@ export function SkillSettingsSheet({
           </div>
           <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2 px-6 pb-2 text-badge text-muted-foreground">
             <span className="truncate font-mono">
-              {resolvedLayer === "user" && snapshot?.files.user
-                ? `${snapshot.files.user} · Personal defaults across homes`
+              {resolvedLayer === "person" && snapshot?.files.person
+                ? `${snapshot.files.person} · Personal defaults across homes`
                 : LAYER_NOTES[resolvedLayer]}
             </span>
           </div>

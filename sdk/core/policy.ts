@@ -1,10 +1,9 @@
-// Pure check of host calls: file paths against their declared scope, and well-formed commands and URLs
+// Pure check of host calls: file paths against what blueprint.json declares, and well-formed commands and URLs
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
-  CapabilityDecision,
-  CapabilityEvalRequest,
-  FsCapabilityScope,
+  CallCheck,
+  CallVerdict,
 } from "../contracts/index.ts"
 
 const SHELL_META_RE = /[;&|`$<>()\n\r]/
@@ -35,10 +34,8 @@ export function normalizePosixPath(input: string): string {
   return isAbsolute ? `/${joined}` : joined
 }
 
-function resolvePattern(written: string, homeRoot: string): string {
-  // Manifests written before homes call the same folder $WORKSPACE.
-  const pattern = written.replace(/^\$WORKSPACE(?=\/|$)/, "$$BABA_HOME")
-  const cleanRoot = normalizePosixPath(homeRoot).replace(/\/+$/, "")
+function resolvePattern(pattern: string, homeDir: string): string {
+  const cleanRoot = normalizePosixPath(homeDir).replace(/\/+$/, "")
 
   if (pattern === "$BABA_HOME") {
     return cleanRoot
@@ -90,9 +87,9 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(out)
 }
 
-export function matchesPathPattern(candidatePath: string, pattern: string, homeRoot: string): boolean {
+export function matchesPathPattern(candidatePath: string, pattern: string, homeDir: string): boolean {
   const normalizedCandidate = normalizePosixPath(candidatePath).replace(/\/+$/, "") || "/"
-  const resolvedPattern = resolvePattern(pattern, homeRoot).replace(/\/+$/, "") || "/"
+  const resolvedPattern = resolvePattern(pattern, homeDir).replace(/\/+$/, "") || "/"
 
   if (!resolvedPattern.includes("*") && !resolvedPattern.includes("?")) {
     return normalizedCandidate === resolvedPattern || normalizedCandidate.startsWith(`${resolvedPattern}/`)
@@ -109,19 +106,16 @@ export function matchesPathPattern(candidatePath: string, pattern: string, homeR
   return globToRegExp(resolvedPattern).test(normalizedCandidate)
 }
 
-function matchesAnyPath(candidatePath: string, patterns: readonly string[], homeRoot: string): boolean {
-  return patterns.some((pattern) => matchesPathPattern(candidatePath, pattern, homeRoot))
+function matchesAnyPath(candidatePath: string, patterns: readonly string[], homeDir: string): boolean {
+  return patterns.some((pattern) => matchesPathPattern(candidatePath, pattern, homeDir))
 }
 
-function checkFsScope(
-  req: CapabilityEvalRequest,
-  declaredScope: FsCapabilityScope | undefined,
-): CapabilityDecision {
-  if (!declaredScope) {
+function checkPath(req: CallCheck, declared: readonly string[] | undefined): CallVerdict {
+  if (!declared) {
     return {
       allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `skill "${req.skill}" did not declare ${req.capability} in blueprint.json`,
+      code: ERROR_CODES.E_NOT_DECLARED,
+      reason: `skill "${req.skill}" did not declare ${req.call} in blueprint.json`,
     }
   }
 
@@ -131,41 +125,41 @@ function checkFsScope(
   if (!canonicalTarget) {
     return {
       allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `capability ${req.capability} requires a target path`,
+      code: ERROR_CODES.E_NOT_DECLARED,
+      reason: `${req.call} requires a target path`,
     }
   }
 
   const resolvedRaw = rawTarget
-    ? (rawTarget.startsWith("/") ? normalizePosixPath(rawTarget) : normalizePosixPath(`${req.homeRoot}/${rawTarget}`))
+    ? (rawTarget.startsWith("/") ? normalizePosixPath(rawTarget) : normalizePosixPath(`${req.homeDir}/${rawTarget}`))
     : canonicalTarget
   const resolvedCanonical = canonicalTarget.startsWith("/")
     ? normalizePosixPath(canonicalTarget)
-    : normalizePosixPath(`${req.homeRoot}/${canonicalTarget}`)
+    : normalizePosixPath(`${req.homeDir}/${canonicalTarget}`)
 
-  if (!matchesAnyPath(resolvedRaw, declaredScope.paths, req.homeRoot)) {
+  if (!matchesAnyPath(resolvedRaw, declared, req.homeDir)) {
     return {
       allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `path "${resolvedRaw}" is outside declared ${req.capability} scope`,
+      code: ERROR_CODES.E_NOT_DECLARED,
+      reason: `path "${resolvedRaw}" is outside declared ${req.call} scope`,
     }
   }
-  if (!matchesAnyPath(resolvedCanonical, declaredScope.paths, req.homeRoot)) {
+  if (!matchesAnyPath(resolvedCanonical, declared, req.homeDir)) {
     return {
       allowed: false,
-      code: ERROR_CODES.E_CAPABILITY_DENIED,
-      reason: `canonical path "${resolvedCanonical}" escapes declared ${req.capability} scope`,
+      code: ERROR_CODES.E_NOT_DECLARED,
+      reason: `canonical path "${resolvedCanonical}" escapes declared ${req.call} scope`,
     }
   }
 
   return { allowed: true }
 }
 
-function invalid(reason: string): CapabilityDecision {
+function invalid(reason: string): CallVerdict {
   return { allowed: false, code: ERROR_CODES.E_INVALID_REQUEST, reason }
 }
 
-function checkExec(command = ""): CapabilityDecision {
+function checkExec(command = ""): CallVerdict {
   const cmd = command.trim()
 
   return cmd.length === 0 || SHELL_META_RE.test(cmd)
@@ -173,7 +167,7 @@ function checkExec(command = ""): CapabilityDecision {
     : { allowed: true }
 }
 
-function checkNet(rawUrl = ""): CapabilityDecision {
+function checkNet(rawUrl = ""): CallVerdict {
   const protocol = URL.canParse(rawUrl) ? new URL(rawUrl).protocol : ""
 
   return protocol === "http:" || protocol === "https:"
@@ -181,17 +175,20 @@ function checkNet(rawUrl = ""): CapabilityDecision {
     : invalid(`invalid URL "${rawUrl}": host.net takes an absolute http or https URL`)
 }
 
-// Checks that a host call is well formed and that a file path stays inside its blueprint.json scope.
-export function evaluateCapability(req: CapabilityEvalRequest): CapabilityDecision {
-  if (req.capability === "host.exec") {
-    return checkExec(req.command)
+/** Checks that a host call is well formed, and that a file path stays inside what blueprint.json declares. */
+export function checkCall(req: CallCheck): CallVerdict {
+  switch (req.call) {
+    case "host.exec":
+      return checkExec(req.command)
+    case "host.net":
+      return checkNet(req.netUrl)
+    case "host.fs.read":
+      return checkPath(req, req.declared?.read)
+    case "host.fs.write":
+      return checkPath(req, req.declared?.write)
+    case "host.fs.watch":
+      return checkPath(req, req.declared?.watch)
+    default:
+      return { allowed: true }
   }
-  if (req.capability === "host.net") {
-    return checkNet(req.netUrl)
-  }
-  if (req.capability === "host.blueprint.read" || req.capability === "host.blueprint.write" || req.capability === "host.blueprint.watch") {
-    return { allowed: true }
-  }
-
-  return checkFsScope(req, req.declared?.[req.capability])
 }

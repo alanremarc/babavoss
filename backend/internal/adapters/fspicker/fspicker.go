@@ -374,7 +374,7 @@ func countDirSkills(dir string) (skillCount int, babaCount int) {
 			if isRegularFile(filepath.Join(skillDir, "SKILL.md")) {
 				seenSkills[name] = struct{}{}
 			}
-			if contracts.BlueprintManifestFile(skillDir) != "" {
+			if isRegularFile(filepath.Join(skillDir, contracts.BlueprintManifestName)) {
 				seenBabas[name] = struct{}{}
 			}
 		}

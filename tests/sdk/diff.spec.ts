@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test"
 import type { BabaView } from "../../sdk/contracts/index.ts"
-import { checkGen, computeViewDiff, formatViewDiff, formatViewRead, formatViewSnapshot, RouteCursorStore } from "../../sdk/core/index.ts"
+import { checkGen, computeViewDiff, formatViewDiff, formatViewRead, formatView, RouteCursorStore } from "../../sdk/core/index.ts"
 
 const VIEW_A: BabaView = {
   route: "/",
@@ -33,7 +33,7 @@ describe("diff & concurrency guard", () => {
       { key: "dirty", kind: "added", after: true },
       { key: "items", kind: "changed", before: ["first"], after: ["first", "second"] },
     ])
-    expect(diff.actions.added.map((h) => h.name)).toEqual(["clear"])
+    expect(diff.actions.added.map((action) => action.name)).toEqual(["clear"])
     expect(diff.actions.removed).toEqual([])
     expect(diff.links.added).toEqual(["/export"])
   })
@@ -96,11 +96,11 @@ describe("diff & concurrency guard", () => {
       ],
     }
 
-    const snap = formatViewSnapshot("demo (T)", 1, view)
-    expect(snap).toContain("  count: 2")
-    expect(snap).toContain('  items:\n    - {"id":1,"title":"First"}\n    - {"id":2,"title":"Second"}')
-    expect(snap).toContain(`  summary:\n    alpha: "${"a".repeat(40)}"`)
-    expect(snap).toContain("  - record(severity:blocker|should, summary:string, by?:string, note?:string) — Record item")
+    const text = formatView("demo (T)", 1, view)
+    expect(text).toContain("  count: 2")
+    expect(text).toContain('  items:\n    - {"id":1,"title":"First"}\n    - {"id":2,"title":"Second"}')
+    expect(text).toContain(`  summary:\n    alpha: "${"a".repeat(40)}"`)
+    expect(text).toContain("  - record(severity:blocker|should, summary:string, by?:string, note?:string) — Record item")
 
     const diff = computeViewDiff(
       { route: "/1", title: "Baba", facts: { blob: "x".repeat(80) }, actions: [] },
@@ -124,5 +124,14 @@ describe("diff & concurrency guard", () => {
     expect(diffText).not.toContain("x".repeat(80))
     expect(diffText).toContain(`  ~ blob: "${"y".repeat(80)}"`)
     expect(diffText).toContain("  + sign(note:string, by?:string) — Sign it")
+  })
+
+  it("reads a view without actions as one that offers none", () => {
+    const { actions: _none, ...silent } = VIEW_A
+    const view = silent as BabaView
+
+    expect(computeViewDiff(VIEW_A, view).actions.removed).toEqual(["add"])
+    expect(computeViewDiff(view, view).empty).toBe(true)
+    expect(formatView("notes (p-1)", 1, view)).toContain("count: 1")
   })
 })

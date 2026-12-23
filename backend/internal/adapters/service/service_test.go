@@ -1,4 +1,4 @@
-// Unit tests for OS user-service unit generation, run mode detection, and OsHostServiceManager.
+// Unit tests for OS user-service unit generation, run mode detection, and OSServiceManager.
 package service
 
 import (
@@ -18,7 +18,7 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 		Args:       []string{"/opt/baba/run.ts"},
 		DataDir:    "/home/alice/.program",
 		Port:       7777,
-		HomeDir:    "/home/alice/Work/proj",
+		HomeDir:    "/home/alice/Work/app",
 		Env:        map[string]string{"PATH": "/usr/bin"},
 	})
 	if linux == nil {
@@ -27,17 +27,17 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 	if linux.Manager != ManagerSystemd {
 		t.Fatalf("expected systemd manager, got %q", linux.Manager)
 	}
-	if linux.File != "/home/alice/.config/systemd/user/babastudio.service" {
+	if linux.File != "/home/alice/.config/systemd/user/babavoss.service" {
 		t.Fatalf("unexpected Linux unit path: %q", linux.File)
 	}
-	if !strings.Contains(linux.Text, "BABAVOSS_HOST_MODE=service") {
-		t.Fatal("expected BABAVOSS_HOST_MODE=service in systemd unit")
+	if !strings.Contains(linux.Text, "BABAVOSS_MODE=service") {
+		t.Fatal("expected BABAVOSS_MODE=service in systemd unit")
 	}
 	if !strings.Contains(linux.Text, "Restart=on-failure") {
 		t.Fatal("expected Restart=on-failure in systemd unit")
 	}
 	if !strings.Contains(linux.Text, "\nKillMode=process\n") {
-		t.Fatal("expected the systemd unit to stop only the daemon, not what its babas started")
+		t.Fatal("expected the systemd unit to stop only the voss, not what its babas started")
 	}
 	if !strings.Contains(linux.Text, "/opt/baba/run.ts") {
 		t.Fatal("expected entry path in systemd unit")
@@ -58,7 +58,7 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 			"PATH":            "/usr/bin",
 		},
 	})
-	if linuxXDG == nil || linuxXDG.File != "/home/alice/.xdg/systemd/user/babastudio.service" {
+	if linuxXDG == nil || linuxXDG.File != "/home/alice/.xdg/systemd/user/babavoss.service" {
 		t.Fatalf("expected XDG_CONFIG_HOME unit path, got %#v", linuxXDG)
 	}
 	if !strings.Contains(linuxXDG.Text, `"/opt/my \"bin\"/baba$$1%%x"`) {
@@ -81,7 +81,7 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 	if darwin.Manager != ManagerLaunchd {
 		t.Fatalf("expected launchd manager, got %q", darwin.Manager)
 	}
-	if darwin.File != "/Users/alice/Library/LaunchAgents/org.babavoss.babastudio.plist" {
+	if darwin.File != "/Users/alice/Library/LaunchAgents/org.babavoss.voss.plist" {
 		t.Fatalf("unexpected macOS plist path: %q", darwin.File)
 	}
 	if !strings.Contains(darwin.Text, "<key>AbandonProcessGroup</key><true/>") {
@@ -90,8 +90,8 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 	if !strings.Contains(darwin.Text, "<key>RunAtLoad</key><true/>") {
 		t.Fatal("expected RunAtLoad in launchd plist")
 	}
-	if !strings.Contains(darwin.Text, "<key>BABAVOSS_HOST_MODE</key><string>service</string>") {
-		t.Fatal("expected BABAVOSS_HOST_MODE env var in launchd plist")
+	if !strings.Contains(darwin.Text, "<key>BABAVOSS_MODE</key><string>service</string>") {
+		t.Fatal("expected BABAVOSS_MODE env var in launchd plist")
 	}
 	if !slices.Equal(darwin.Start[0], []string{"launchctl", "bootstrap", "gui/501", darwin.File}) {
 		t.Fatalf("unexpected launchctl bootstrap command: %v", darwin.Start)
@@ -122,21 +122,15 @@ func TestBuildServiceUnitAndDetectRunMode(t *testing.T) {
 		t.Fatalf("expected nil spec on windows, got %#v", win)
 	}
 
-	if got := DetectRunMode(map[string]string{}); got != RunModeEphemeral {
-		t.Fatalf("expected ephemeral mode, got %q", got)
+	if got := DetectRunMode(map[string]string{}); got != RunModeTemporary {
+		t.Fatalf("expected temporary mode, got %q", got)
 	}
-	if got := DetectRunMode(map[string]string{"SURFACE_SERVICE": "1"}); got != RunModeService {
-		t.Fatalf("expected service mode from BABAVOSS_HOST_MODE=service, got %q", got)
-	}
-	if got := DetectRunMode(map[string]string{"BABAVOSS_HOST_MODE": "service"}); got != RunModeService {
-		t.Fatalf("expected service mode from BABAVOSS_HOST_MODE=service, got %q", got)
-	}
-	if got := DetectRunMode(map[string]string{"BABAVOSS_HOST_MODE": "ephemeral", "SURFACE_SERVICE": "1"}); got != RunModeEphemeral {
-		t.Fatalf("expected explicit BABAVOSS_HOST_MODE=ephemeral to win, got %q", got)
+	if got := DetectRunMode(map[string]string{"BABAVOSS_MODE": "service"}); got != RunModeService {
+		t.Fatalf("expected service mode from BABAVOSS_MODE=service, got %q", got)
 	}
 }
 
-func TestOsHostServiceManagerLifecycleLinux(t *testing.T) {
+func TestOSServiceManagerLifecycleLinux(t *testing.T) {
 	fakeHome := t.TempDir()
 	dataDir := filepath.Join(fakeHome, ".program")
 	var calls [][]string
@@ -154,7 +148,7 @@ func TestOsHostServiceManagerLifecycleLinux(t *testing.T) {
 		BeforeStart: func() error {
 			beforeStartCalled = true
 			if len(calls) == 0 || !slices.Contains(calls[len(calls)-1], "daemon-reload") {
-				t.Errorf("expected the new unit to be loaded before the daemon stops, got %v", calls)
+				t.Errorf("expected the new unit to be loaded before the voss stops, got %v", calls)
 			}
 			return nil
 		},
@@ -255,7 +249,7 @@ func TestOsHostServiceManagerLifecycleLinux(t *testing.T) {
 	}
 }
 
-func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
+func TestOSServiceManagerDarwinAndErrors(t *testing.T) {
 	fakeHome := t.TempDir()
 	dataDir := filepath.Join(fakeHome, ".program")
 	var calls [][]string
@@ -300,8 +294,8 @@ func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
 		t.Fatalf("expected bootout then bootstrap on darwin install, got %v", calls)
 	}
 
-	// Ephemeral port rejected.
-	ephemeralMgr := NewManager(Options{
+	// A port that changes at every start is refused.
+	changingPortMgr := NewManager(Options{
 		Platform:   "linux",
 		UserHome:   fakeHome,
 		Executable: "/usr/local/bin/babavoss",
@@ -309,8 +303,8 @@ func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
 		Port:       0,
 		Env:        map[string]string{},
 	})
-	if _, err := ephemeralMgr.Install(); err == nil || !strings.Contains(err.Error(), "ephemeral port") {
-		t.Fatalf("expected ephemeral port error, got %v", err)
+	if _, err := changingPortMgr.Install(); err == nil || !strings.Contains(err.Error(), "a port that changes") {
+		t.Fatalf("expected a port error, got %v", err)
 	}
 
 	// Unsupported platform.
@@ -353,7 +347,7 @@ func TestOsHostServiceManagerDarwinAndErrors(t *testing.T) {
 	}
 }
 
-func TestBuildServiceUnitExplicitHomeIgnoresHostXDGConfigHome(t *testing.T) {
+func TestBuildServiceUnitExplicitHomeIgnoresEnvXDGConfigHome(t *testing.T) {
 	badDir := filepath.Join(t.TempDir(), "should-not-use")
 	fakeHome := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", badDir)
@@ -370,9 +364,9 @@ func TestBuildServiceUnitExplicitHomeIgnoresHostXDGConfigHome(t *testing.T) {
 	}
 	expected := filepath.Join(fakeHome, ".config", "systemd", "user", ServiceUnitName)
 	if spec.File != expected {
-		t.Fatalf("expected unit file %q, got %q (leaked host XDG_CONFIG_HOME %q)", expected, spec.File, badDir)
+		t.Fatalf("expected unit file %q, got %q (leaked real XDG_CONFIG_HOME %q)", expected, spec.File, badDir)
 	}
 	if strings.HasPrefix(spec.File, badDir) {
-		t.Fatalf("unit file unexpectedly used host XDG_CONFIG_HOME: %q", spec.File)
+		t.Fatalf("unit file unexpectedly used the real XDG_CONFIG_HOME: %q", spec.File)
 	}
 }

@@ -1,4 +1,4 @@
-// React hooks (`useBaba`, `useSkillSettings`) and zero-boilerplate UI mounter (`mountBabaUi`) for opt-in kit skills
+// React hooks (`useBaba`, `useSkillSettings`) and `mountScreen`, which renders a page of a baba
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
@@ -13,25 +13,21 @@ import {
   connectSkillSettings,
   connectBaba,
   getBabaId,
-  getBabaView,
-  type BabaBridge,
-  type PersonActResponse,
+  getPageKind,
+  type BabaScreen,
+  type ActAnswer,
 } from "../client/index.ts"
 import { TooltipProvider } from "./components/tooltip.tsx"
 
 export interface UseBabaState {
   readonly view: BabaView | null
   readonly gen: number
-  /** @deprecated A page no longer runs the program: this is always "leader". */
-  readonly role: "leader" | "follower"
   readonly babaId: string | undefined
   readonly offered: ReadonlySet<string>
   readonly error: string | null
   readonly clearError: () => void
   readonly refresh: (route?: string) => Promise<void>
-  readonly act: (action: string, payload?: unknown, route?: string) => Promise<PersonActResponse>
-  /** @deprecated Every tab shows the same running baba: there is nothing to take over. */
-  readonly stealLease: () => void
+  readonly act: (action: string, payload?: unknown, route?: string) => Promise<ActAnswer>
 }
 
 export interface UseSkillSettingsState<T extends Record<string, unknown>> {
@@ -39,24 +35,23 @@ export interface UseSkillSettingsState<T extends Record<string, unknown>> {
   readonly snapshot: LayeredSkillSettingsSnapshot | null
   readonly originOf: (key: keyof T & string) => SettingsLayerOrigin
   readonly isHomeScoped: boolean
-  /** @deprecated Use `isHomeScoped`. */
-  readonly isProjectScoped: boolean
   readonly patch: (layer: ConfigLayer, values: Partial<T>) => Promise<LayeredSkillSettingsSnapshot>
   readonly reset: (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => Promise<LayeredSkillSettingsSnapshot>
   readonly refresh: () => Promise<LayeredSkillSettingsSnapshot>
 }
 
-export interface BabaUiOptions {
+export interface ScreenOptions {
+  /** The page of the skill's settings. */
   readonly settings?: ComponentType
   readonly rootId?: string
 }
 
 export function useSkillSettings<T extends Record<string, unknown>>(defaults: T): UseSkillSettingsState<T> {
-  const bridgeRef = useRef(connectSkillSettings())
-  const bridge = bridgeRef.current
+  const connectionRef = useRef(connectSkillSettings())
+  const connection = connectionRef.current
 
-  const subscribe = useCallback((fn: () => void) => bridge.subscribe(fn), [bridge])
-  const getSnapshot = useCallback(() => bridge.getSnapshot(), [bridge])
+  const subscribe = useCallback((fn: () => void) => connection.subscribe(fn), [connection])
+  const getSnapshot = useCallback(() => connection.getSnapshot(), [connection])
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   const effective = useMemo<T>(() => {
@@ -78,23 +73,22 @@ export function useSkillSettings<T extends Record<string, unknown>>(defaults: T)
   )
 
   const patch = useCallback(
-    (layer: ConfigLayer, values: Partial<T>) => bridge.patch(layer, values as SkillSettingsValues),
-    [bridge],
+    (layer: ConfigLayer, values: Partial<T>) => connection.patch(layer, values as SkillSettingsValues),
+    [connection],
   )
 
   const reset = useCallback(
-    (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => bridge.reset(layer, keys),
-    [bridge],
+    (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => connection.reset(layer, keys),
+    [connection],
   )
 
-  const refresh = useCallback(() => bridge.refresh(), [bridge])
+  const refresh = useCallback(() => connection.refresh(), [connection])
 
   return {
     effective,
     snapshot,
     originOf,
     isHomeScoped: Boolean(snapshot?.files.home),
-    isProjectScoped: Boolean(snapshot?.files.home),
     patch,
     reset,
     refresh,
@@ -102,15 +96,15 @@ export function useSkillSettings<T extends Record<string, unknown>>(defaults: T)
 }
 
 export function useBaba(route = "/"): UseBabaState {
-  const bridgeRef = useRef<BabaBridge | null>(null)
+  const screenRef = useRef<BabaScreen | null>(null)
 
-  if (!bridgeRef.current) {
-    bridgeRef.current = connectBaba()
+  if (!screenRef.current) {
+    screenRef.current = connectBaba()
   }
-  const bridge = bridgeRef.current
+  const screen = screenRef.current
 
   const [view, setView] = useState<BabaView | null>(null)
-  const [gen, setGen] = useState<number>(() => bridge.gen)
+  const [gen, setGen] = useState<number>(() => screen.gen)
   const [error, setError] = useState<string | null>(null)
   const readyPostedRef = useRef(false)
   const refreshSeqRef = useRef(0)
@@ -142,7 +136,7 @@ export function useBaba(route = "/"): UseBabaState {
 
     const syncOwnRoute = (targetRoute: string): void => {
       const seq = ++refreshSeqRef.current
-      void bridge.view(targetRoute).then((res) => {
+      void screen.view(targetRoute).then((res) => {
         if (!cancelled && seq === refreshSeqRef.current) {
           setGen(res.gen)
           setView(res.view)
@@ -154,7 +148,7 @@ export function useBaba(route = "/"): UseBabaState {
       })
     }
 
-    const offView = bridge.subscribe((ev) => {
+    const offView = screen.subscribe((ev) => {
       setGen(ev.gen)
       if (ev.view.route === route) {
         refreshSeqRef.current += 1
@@ -170,24 +164,24 @@ export function useBaba(route = "/"): UseBabaState {
       cancelled = true
       offView()
     }
-  }, [bridge, route])
+  }, [screen, route])
 
   const refresh = useCallback(
     async (nextRoute = route) => {
       const seq = ++refreshSeqRef.current
-      const res = await bridge.view(nextRoute)
+      const res = await screen.view(nextRoute)
       if (seq === refreshSeqRef.current) {
         setGen(res.gen)
         setView(res.view)
       }
     },
-    [bridge, route],
+    [screen, route],
   )
 
   const act = useCallback(
-    async (action: string, payload?: unknown, nextRoute = route): Promise<PersonActResponse> => {
+    async (action: string, payload?: unknown, nextRoute = route): Promise<ActAnswer> => {
       setError(null)
-      const res = await bridge.act(action, payload, nextRoute)
+      const res = await screen.act(action, payload, nextRoute)
 
       if (!res.result.ok) {
         setError(res.result.reason)
@@ -199,7 +193,7 @@ export function useBaba(route = "/"): UseBabaState {
           setView(res.view)
         } else {
           const seq = ++refreshSeqRef.current
-          void bridge.view(route).then((own) => {
+          void screen.view(route).then((own) => {
             if (seq === refreshSeqRef.current) {
               setGen(own.gen)
               setView(own.view)
@@ -210,39 +204,37 @@ export function useBaba(route = "/"): UseBabaState {
 
       return res
     },
-    [bridge, route],
+    [screen, route],
   )
 
   const offered = useMemo<ReadonlySet<string>>(
-    () => new Set((view?.actions ?? []).map((h) => h.name)),
+    () => new Set((view?.actions ?? []).map((action) => action.name)),
     [view],
   )
 
   return {
     view,
     gen,
-    role: "leader",
     babaId: getBabaId(),
     offered,
     error,
     clearError: () => setError(null),
     refresh,
     act,
-    stealLease: () => {},
   }
 }
 
-export function mountBabaUi(Page: ComponentType, options?: string | BabaUiOptions): void {
+export function mountScreen(Page: ComponentType, options?: string | ScreenOptions): void {
   const rootId = typeof options === "string" ? options : (options?.rootId ?? "app")
   const Settings = typeof options === "string" ? undefined : options?.settings
-  const host = document.getElementById(rootId) ?? document.getElementById("root")
+  const root = document.getElementById(rootId) ?? document.getElementById("root")
 
-  if (!host) {
+  if (!root) {
     return
   }
 
-  if (getBabaView() === "settings") {
-    createRoot(host).render(
+  if (getPageKind() === "settings") {
+    createRoot(root).render(
       <TooltipProvider>
         {Settings ? (
           <Settings />
@@ -257,7 +249,7 @@ export function mountBabaUi(Page: ComponentType, options?: string | BabaUiOption
     return
   }
 
-  createRoot(host).render(
+  createRoot(root).render(
     <TooltipProvider>
       <Page />
     </TooltipProvider>,

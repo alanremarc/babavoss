@@ -1,4 +1,4 @@
-// Non-Unix process liveness and termination helpers for daemon stop fallback.
+// Whether a process runs, and how to end it, for `baba voss stop`. For systems other than Unix.
 //go:build !unix
 
 package cli

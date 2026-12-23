@@ -1,4 +1,4 @@
-// Package core implements Layer 1 pure domain logic with zero filesystem or network I/O.
+// Package core holds the rules of a voss, without I/O.
 package core
 
 import (
@@ -93,13 +93,11 @@ func isSchemaVersionOne(value any) bool {
 	}
 }
 
-func validateCapabilities(raw any, present bool, errors *[]string) *contracts.CapabilityDeclarations {
-	if !present {
-		return nil
-	}
+// declaredPaths reads the "paths" key: the globs a blueprint may read, write, and watch.
+func declaredPaths(raw any, errors *[]string) *contracts.DeclaredPaths {
 	rawMap, ok := asMap(raw)
 	if !ok {
-		*errors = append(*errors, "capabilities must be an object")
+		*errors = append(*errors, "paths must be an object")
 		return nil
 	}
 
@@ -109,41 +107,20 @@ func validateCapabilities(raw any, present bool, errors *[]string) *contracts.Ca
 	}
 	sort.Strings(keys)
 
-	out := &contracts.CapabilityDeclarations{}
-
+	out := &contracts.DeclaredPaths{}
+	fields := map[string]*[]string{"read": &out.Read, "write": &out.Write, "watch": &out.Watch}
 	for _, key := range keys {
-		scopeRaw := rawMap[key]
-		if !contracts.IsValidCapabilityName(key) {
-			*errors = append(*errors, fmt.Sprintf("unknown capability: %s", key))
+		field, known := fields[key]
+		if !known {
+			*errors = append(*errors, fmt.Sprintf("paths has no key %q: it takes read, write, and watch", key))
 			continue
 		}
-		capName := contracts.CapabilityName(key)
-		if capName == contracts.CapExec || capName == contracts.CapNet {
-			continue // accepted from older manifests; these calls need no declaration
-		}
-		scope, ok := asMap(scopeRaw)
-		if !ok {
-			*errors = append(*errors, fmt.Sprintf("capability %s scope must be an object", capName))
+		globs, ok := asStringSlice(rawMap[key])
+		if !ok || len(globs) == 0 {
+			*errors = append(*errors, fmt.Sprintf("paths.%s must be a non-empty array of path globs", key))
 			continue
 		}
-
-		switch capName {
-		case contracts.CapFsRead, contracts.CapFsWrite, contracts.CapFsWatch:
-			paths, ok := asStringSlice(scope["paths"])
-			if !ok || len(paths) == 0 {
-				*errors = append(*errors, fmt.Sprintf("capability %s requires a non-empty paths array", capName))
-				continue
-			}
-			fsScope := &contracts.FsCapabilityScope{Paths: paths}
-			switch capName {
-			case contracts.CapFsRead:
-				out.FsRead = fsScope
-			case contracts.CapFsWrite:
-				out.FsWrite = fsScope
-			case contracts.CapFsWatch:
-				out.FsWatch = fsScope
-			}
-		}
+		*field = globs
 	}
 
 	return out
@@ -220,8 +197,10 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		}
 	}
 
-	capsRaw, hasCaps := obj["capabilities"]
-	capabilities := validateCapabilities(capsRaw, hasCaps, &errors)
+	var paths *contracts.DeclaredPaths
+	if raw, declared := obj["paths"]; declared {
+		paths = declaredPaths(raw, &errors)
+	}
 
 	if len(errors) > 0 {
 		return ManifestValidationResult{OK: false, Errors: errors}
@@ -237,7 +216,7 @@ func ValidateManifest(raw any) ManifestValidationResult {
 		Settings:      settingsVal,
 		Dist:          dist,
 		CoopCoep:      coopCoepVal,
-		Capabilities:  capabilities,
+		Paths:         paths,
 	}
 
 	return ManifestValidationResult{OK: true, Manifest: manifest}

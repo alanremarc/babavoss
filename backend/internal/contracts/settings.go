@@ -1,4 +1,4 @@
-// Studio appearance, theme numbers, and layout settings across user, home, and local layers.
+// Studio appearance, theme numbers, and layout settings across person, home, and local layers.
 package contracts
 
 // AppearanceMode selects light, dark, or system appearance.
@@ -56,7 +56,7 @@ type SettingsLayerOrigin string
 
 const (
 	OriginDefault SettingsLayerOrigin = "default"
-	OriginUser    SettingsLayerOrigin = "user"
+	OriginPerson  SettingsLayerOrigin = "person"
 	OriginHome    SettingsLayerOrigin = "home"
 	OriginLocal   SettingsLayerOrigin = "local"
 )
@@ -90,16 +90,16 @@ type StudioSettingsPatch struct {
 
 // SettingsLayers holds the sanitized per-layer patches for settings.
 type SettingsLayers struct {
-	User  StudioSettingsPatch  `json:"user"`
-	Home  *StudioSettingsPatch `json:"home,omitempty"`
-	Local *StudioSettingsPatch `json:"local,omitempty"`
+	Person StudioSettingsPatch  `json:"person"`
+	Home   *StudioSettingsPatch `json:"home,omitempty"`
+	Local  *StudioSettingsPatch `json:"local,omitempty"`
 }
 
-// LayerFiles holds the backing file paths for user, home, and local config layers.
+// LayerFiles holds the backing file paths for person, home, and local config layers.
 type LayerFiles struct {
-	User  string `json:"user"`
-	Home  string `json:"home,omitempty"`
-	Local string `json:"local,omitempty"`
+	Person string `json:"person"`
+	Home   string `json:"home,omitempty"`
+	Local  string `json:"local,omitempty"`
 }
 
 // LayeredSettingsSnapshot combines effective settings, per-key origins, raw layers, and file paths.
@@ -112,9 +112,9 @@ type LayeredSettingsSnapshot struct {
 
 // SkillSettingsLayers holds raw per-layer key/value maps for a single skill.
 type SkillSettingsLayers struct {
-	User  map[string]any `json:"user"`
-	Home  map[string]any `json:"home,omitempty"`
-	Local map[string]any `json:"local,omitempty"`
+	Person map[string]any `json:"person"`
+	Home   map[string]any `json:"home,omitempty"`
+	Local  map[string]any `json:"local,omitempty"`
 }
 
 // LayeredSkillSettingsSnapshot combines effective per-skill settings, provenance, raw layers, and file paths.
@@ -124,16 +124,6 @@ type LayeredSkillSettingsSnapshot struct {
 	Origins   map[string]SettingsLayerOrigin `json:"origins"`
 	Layers    SkillSettingsLayers            `json:"layers"`
 	Files     LayerFiles                     `json:"files"`
-}
-
-// ApiSkillSettingsPatchRequest is sent to PATCH /__api/skills/<name>/settings.
-type ApiSkillSettingsPatchRequest struct {
-	Layer   ConfigLayer    `json:"layer,omitempty"`
-	Home    string         `json:"home,omitempty"`
-	HomeDir string         `json:"homeDir,omitempty"`
-	Values  map[string]any `json:"values,omitempty"`
-	Reset   bool           `json:"reset,omitempty"`
-	Keys    []string       `json:"keys,omitempty"`
 }
 
 // DefaultStudioSettings are the built-in Studio appearance defaults.

@@ -1,44 +1,41 @@
-// Hexagonal port interfaces for runtime, capabilities, storage, audit, journal, settings, and discovery.
+// Hexagonal port interfaces for the VM, host calls, storage, audit, journal, settings, and discovery.
 package contracts
 
 import "context"
 
-// HeadlessLaunchSpec contains everything a HeadlessRuntime adapter needs to boot a skill baba.
-type HeadlessLaunchSpec struct {
+// VMSpec is what a VMRunner needs to start one baba's program.
+type VMSpec struct {
 	BabaID          string
 	Skill           DiscoveredSkill
-	BabaURL         string
 	RPCURL          string
 	LaunchToken     string
 	EntryBundleCode string
 }
 
-// HeadlessInstance represents a running headless baba VM.
-type HeadlessInstance interface {
+// VM is one running baba program.
+type VM interface {
 	ID() string
-	Backend() string
 	Stop(ctx context.Context) error
 }
 
-// HeadlessRuntime launches headless skill babas (embedded QuickJS, or a stub in tests).
-type HeadlessRuntime interface {
+// VMRunner starts VMs (embedded QuickJS, or a stub in tests).
+type VMRunner interface {
 	Name() string
-	IsAvailable(ctx context.Context) bool
-	Launch(ctx context.Context, spec HeadlessLaunchSpec) (HeadlessInstance, error)
+	Launch(ctx context.Context, spec VMSpec) (VM, error)
 }
 
-// HostSyscallContext identifies the calling baba, skill, and home for capability execution.
-type HostSyscallContext struct {
+// CallContext says which baba makes a host call, and why.
+type CallContext struct {
 	BabaID         string
 	Skill          DiscoveredSkill
-	HomeRoot       string
+	HomeDir        string
 	Cause          CallCause
 	EmitWatchEvent func(event FsWatchEvent)
 }
 
-// HostCapabilities checks, runs, and records host.* calls on behalf of a baba VM.
-type HostCapabilities interface {
-	Execute(ctx context.Context, method CapabilityName, params any, syscallCtx HostSyscallContext) (any, error)
+// HostCalls checks, runs, and records host.* calls for the baba that makes them.
+type HostCalls interface {
+	Execute(ctx context.Context, call HostCallName, params any, callCtx CallContext) (any, error)
 	CloseWatches(ctx context.Context, babaID string) error
 }
 
@@ -47,16 +44,16 @@ type BabaStore interface {
 	// Find returns the home a baba lives in, or "" when no home has it.
 	Find(ctx context.Context, babaID string) string
 	// Load returns nil when the baba has no state. A state that cannot be read is an error, never a missing one.
-	Load(ctx context.Context, babaID string) (*SaveEnvelope, error)
-	Save(ctx context.Context, envelope SaveEnvelope) error
+	Load(ctx context.Context, babaID string) (*SavedBaba, error)
+	Save(ctx context.Context, saved SavedBaba) error
 	List(ctx context.Context) ([]StoredBaba, error)
 	Remove(ctx context.Context, babaID string) error
 	// RemoveUnchanged deletes a baba in which nothing changed, and reports whether it did.
 	RemoveUnchanged(ctx context.Context, homeDir, babaID string) (bool, error)
 
 	// The reset methods keep what the last reset cleared, for one undo.
-	LoadReset(ctx context.Context, babaID string) (*SaveEnvelope, error)
-	SaveReset(ctx context.Context, envelope SaveEnvelope) error
+	LoadReset(ctx context.Context, babaID string) (*SavedBaba, error)
+	SaveReset(ctx context.Context, saved SavedBaba) error
 	RemoveReset(ctx context.Context, babaID string) error
 
 	// Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
@@ -78,8 +75,8 @@ type AuditLog interface {
 	Read(ctx context.Context, babaID string) ([]AuditEvent, error)
 }
 
-// JournalStore persists agent journals in the runtime dataDir, one per home directory. An empty homeDir selects
-// the user-level journal.
+// JournalStore persists agent journals in the data folder, one per home. An empty homeDir selects
+// the person's own journal.
 type JournalStore interface {
 	Append(ctx context.Context, homeDir string, entry JournalEntry) error
 	Read(ctx context.Context, homeDir string) ([]JournalEntry, error)
@@ -89,8 +86,6 @@ type JournalStore interface {
 // SettingsStore reads and writes Studio appearance and layout settings across layers.
 type SettingsStore interface {
 	Load(ctx context.Context) (StudioSettings, error)
-	Save(ctx context.Context, settings StudioSettings) error
-	Patch(ctx context.Context, patch StudioSettingsPatch) (StudioSettings, error)
 	LoadLayer(ctx context.Context, layer ConfigLayer, homeDir string) (StudioSettingsPatch, error)
 	PatchLayer(ctx context.Context, layer ConfigLayer, patch StudioSettingsPatch, homeDir string) (StudioSettingsPatch, error)
 	ResetLayer(ctx context.Context, layer ConfigLayer, keys []StudioSettingKey, homeDir string) (StudioSettingsPatch, error)
@@ -100,7 +95,7 @@ type SettingsStore interface {
 	LayerFiles(homeDir string) LayerFiles
 }
 
-// SkillRegistry discovers skills in a home directory and global user skills directory.
+// SkillRegistry discovers skills in a home and in the folders for every home.
 type SkillRegistry interface {
 	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
@@ -117,20 +112,20 @@ type HomeStore interface {
 	Remove(ctx context.Context, slug string) (bool, error)
 }
 
-// ServiceInstallResult is returned by HostServiceManager.Install.
+// ServiceInstallResult is returned by ServiceManager.Install.
 type ServiceInstallResult struct {
 	UnitFile string
 	Service  ServiceStatus
 }
 
-// ServiceRemoveResult is returned by HostServiceManager.Remove.
+// ServiceRemoveResult is returned by ServiceManager.Remove.
 type ServiceRemoveResult struct {
 	UnitFile string
 	Service  ServiceStatus
 }
 
-// HostServiceManager manages OS-level daemon installation (systemd / launchd).
-type HostServiceManager interface {
+// ServiceManager manages the voss as a service of the OS (systemd / launchd).
+type ServiceManager interface {
 	Inspect(ctx context.Context) (ServiceStatus, error)
 	Install(ctx context.Context) (ServiceInstallResult, error)
 	Remove(ctx context.Context) (ServiceRemoveResult, error)

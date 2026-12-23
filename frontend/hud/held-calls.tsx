@@ -5,16 +5,16 @@ import { Button } from "babavoss/ui"
 import type { ApiAnswerCallRequest, ApiBabaSummary, ApiHeldCallsResponse, HeldCall } from "../../sdk/contracts/index.ts"
 import { BabaAvatar } from "../baba-avatar.tsx"
 import { homeOfUrl } from "../homes.ts"
-import type { HostApi } from "../host-connection.ts"
+import type { VossApi } from "../voss-connection.ts"
 import { CALL_KIND_LABEL, describeCause } from "../host-calls.ts"
 import { babaHint } from "./baba-row.tsx"
 
 interface Around {
-  readonly api: HostApi
+  readonly api: VossApi
   readonly notify: (text: string) => void
   /** The babas this tab knows. */
   readonly babas?: readonly ApiBabaSummary[]
-  /** The home this tab hosts. A call from another home says which. */
+  /** The home this tab shows. A call from another home says which. */
   readonly ownHome?: string
   /** Shows a baba of this tab's home without leaving the page. */
   readonly onPick?: (baba: ApiBabaSummary) => void
@@ -65,7 +65,7 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
         </a>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate font-medium">{call.label ?? call.capability.replace(/^host\./, "")}</span>
+            <span className="truncate font-medium">{call.label ?? call.call.replace(/^host\./, "")}</span>
             {call.kind && <span className="shrink-0 text-meta text-muted-foreground">{CALL_KIND_LABEL[call.kind]}</span>}
           </p>
           <p className="line-clamp-3 font-mono text-meta wrap-anywhere text-foreground/80" title={call.target}>

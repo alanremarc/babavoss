@@ -1,0 +1,165 @@
+// Tests for how host calls are recorded: labels, outcomes, sizes, waiting, and what must never reach the log.
+package hostcalls
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+)
+
+type callBench struct {
+	t       *testing.T
+	calls   *Runner
+	audit   *memAuditLog
+	callCtx contracts.CallContext
+}
+
+func newCallBench(t *testing.T, declared *contracts.DeclaredPaths, gate contracts.CallGate) *callBench {
+	home := canonicalizeHome(t.TempDir())
+	audit := newMemAuditLog()
+	calls := NewRunner(audit, gate)
+	t.Cleanup(func() { _ = calls.Close() })
+	return &callBench{t: t, calls: calls, audit: audit, callCtx: contracts.CallContext{
+		BabaID: "p-1", Skill: makeTestSkill(home, declared), HomeDir: home,
+	}}
+}
+
+// run executes a call and returns the one event it recorded, with its JSON form.
+func (b *callBench) run(method contracts.HostCallName, params any) (contracts.AuditEvent, string, error) {
+	b.t.Helper()
+	before, _ := b.audit.Read(context.Background(), "p-1")
+	_, err := b.calls.Execute(context.Background(), method, params, b.callCtx)
+	after, _ := b.audit.Read(context.Background(), "p-1")
+	if len(after) != len(before)+1 {
+		b.t.Fatalf("expected one event per call, got %d", len(after)-len(before))
+	}
+	event := after[len(after)-1]
+	raw, _ := json.Marshal(event)
+	return event, string(raw), err
+}
+
+func TestLabelledCallRecordsWhatHappened(t *testing.T) {
+	b := newCallBench(t, nil, nil)
+	b.callCtx.Cause = contracts.CallCause{ID: "rpc-1", Actor: contracts.AuditActorAgent, Action: "publish", Route: "/draft"}
+
+	event, raw, err := b.run(contracts.CallExec, map[string]any{
+		"command": "sh", "args": []string{"-c", "echo OUTPUT; exit 3"}, "stdin": "INPUT",
+		"label": "Post  comment\n", "kind": "send",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.Label != "Post comment" || event.CallKind != contracts.CallKindSend || event.Target != "sh -c echo OUTPUT; exit 3" ||
+		event.Outcome != contracts.CallFailed || event.ExitCode == nil || *event.ExitCode != 3 || event.ResultBytes != len("OUTPUT\n") {
+		t.Fatalf("unexpected event: %s", raw)
+	}
+	if event.Actor != contracts.AuditActorAgent || event.Action != "publish" || event.Route != "/draft" {
+		t.Fatalf("the cause was not recorded: %s", raw)
+	}
+	if strings.Contains(raw, "INPUT") {
+		t.Fatalf("stdin leaked: %s", raw)
+	}
+}
+
+func TestUnlabelledCall(t *testing.T) {
+	b := newCallBench(t, nil, nil)
+	event, raw, err := b.run(contracts.CallExec, map[string]any{"command": "sh", "args": []string{"-c", "true", "third"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.Label != "" || event.CallKind != "" || event.Actor != contracts.AuditActorSystem || event.Outcome != contracts.CallOK ||
+		event.Target != "sh -c true …" {
+		t.Fatalf("unexpected event: %s", raw)
+	}
+
+	event, _, err = b.run(contracts.CallExec, map[string]any{"command": "sh", "args": []string{"-c", "true"}, "label": "X", "kind": "teleport"})
+	if err != nil || event.CallKind != "" || event.Label != "X" {
+		t.Fatalf("an unknown kind must not stop the call: %+v, %v", event, err)
+	}
+}
+
+func TestSensitiveAndNetworkRecording(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Reply", "REPLYHEADER")
+		w.WriteHeader(http.StatusTeapot)
+		_, _ = w.Write([]byte("REPLYBODY"))
+	}))
+	b := newCallBench(t, nil, nil)
+
+	params := map[string]any{
+		"url": srv.URL + "/a?q=QUERY", "method": "POST", "body": "SENTBODY",
+		"headers": map[string]string{"X-Any": "SENTHEADER"}, "label": "Search", "kind": "read",
+	}
+	event, raw, err := b.run(contracts.CallNet, params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.HTTPStatus != http.StatusTeapot || event.Outcome != contracts.CallFailed || event.ResultBytes != len("REPLYBODY") ||
+		!strings.HasSuffix(event.Target, "/a?q=QUERY") {
+		t.Fatalf("unexpected event: %s", raw)
+	}
+	for _, leak := range []string{"SENTBODY", "SENTHEADER", "REPLYBODY", "REPLYHEADER"} {
+		if strings.Contains(raw, leak) {
+			t.Fatalf("%s leaked: %s", leak, raw)
+		}
+	}
+
+	params["sensitive"] = true
+	if _, raw, _ = b.run(contracts.CallNet, params); strings.Contains(raw, "QUERY") {
+		t.Fatalf("sensitive query leaked: %s", raw)
+	}
+	srv.Close() // a transport error repeats the address, query included
+	delete(params, "sensitive")
+	delete(params, "label")
+	if event, raw, err = b.run(contracts.CallNet, params); err == nil || event.Outcome != contracts.CallFailed || strings.Contains(raw, "QUERY") {
+		t.Fatalf("unexpected failed request: %s, %v", raw, err)
+	}
+
+	event, raw, _ = b.run(contracts.CallExec, map[string]any{"command": "sh", "args": []string{"-c", "true", "HIDDEN"}, "label": "Sign", "sensitive": true})
+	if strings.Contains(raw, "HIDDEN") || event.Label != "Sign" {
+		t.Fatalf("unexpected sensitive exec: %s", raw)
+	}
+}
+
+func TestGateRefusalsNeverRunTheCall(t *testing.T) {
+	var refuse error
+	var seen contracts.HostCall
+	b := newCallBench(t, nil, func(_ context.Context, call contracts.HostCall) (time.Duration, error) {
+		seen = call
+		return 90 * time.Second, refuse
+	})
+	touch := map[string]any{"command": "sh", "args": []string{"-c", "touch ran"}, "label": "Touch", "kind": "change", "timeoutMs": 5000}
+
+	for code, outcome := range map[contracts.ErrorCode]contracts.CallOutcome{
+		contracts.E_DECLINED: contracts.CallDeclined,
+		contracts.E_OFF:      contracts.CallOff,
+	} {
+		refuse = contracts.HostErrorShape{Code: code, Message: "no"}
+		event, raw, err := b.run(contracts.CallExec, touch)
+		var shape contracts.HostErrorShape
+		if !errors.As(err, &shape) || shape.Code != code || event.Outcome != outcome || event.Code != code {
+			t.Fatalf("%s: got error %v, event %s", code, err, raw)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(b.callCtx.HomeDir, "ran")); !os.IsNotExist(err) {
+		t.Fatalf("a refused call ran")
+	}
+
+	refuse = nil
+	event, raw, err := b.run(contracts.CallExec, touch)
+	if err != nil || event.Outcome != contracts.CallOK || event.WaitMs != 90_000 {
+		t.Fatalf("approved call: %v, %s", err, raw)
+	}
+	if seen.Label != "Touch" || seen.Kind != contracts.CallKindChange || seen.Target != "sh -c touch ran" || seen.Call != contracts.CallExec {
+		t.Fatalf("the gate saw %+v", seen)
+	}
+}

@@ -2,8 +2,8 @@
 
 import type { CallKind, CallOutcome } from "./calls.ts"
 import type { ErrorCode } from "./errors.ts"
-import type { CapabilityName } from "./manifest.ts"
-import type { BabaState, BabaTransitionReason } from "./baba.ts"
+import type { HostCallName } from "./manifest.ts"
+import type { BabaStatus, BabaTransitionReason } from "./baba.ts"
 import type { ConfigLayer } from "./scope.ts"
 
 export type AuditActor = "agent" | "person" | "system"
@@ -14,7 +14,7 @@ export interface AuditEventBase {
   readonly skill: string
   readonly actor: AuditActor
   readonly homeDir?: string
-  readonly scope?: "user" | "home"
+  readonly scope?: "person" | "home"
   readonly bundleSha256?: string
 }
 
@@ -50,9 +50,9 @@ export interface AuditActEvent extends AuditEventBase {
   readonly latencyMs: number
 }
 
-export interface AuditSyscallEvent extends AuditEventBase {
-  readonly kind: "syscall"
-  readonly capability: CapabilityName
+export interface AuditCallEvent extends AuditEventBase {
+  readonly kind: "call"
+  readonly call: HostCallName
   readonly label?: string
   readonly callKind?: CallKind
   readonly target: string
@@ -72,27 +72,27 @@ export interface AuditSyscallEvent extends AuditEventBase {
 
 export interface AuditBabaEvent extends AuditEventBase {
   readonly kind: "baba"
-  readonly from: BabaState
-  readonly to: BabaState
+  readonly from: BabaStatus
+  readonly to: BabaStatus
   readonly reason: BabaTransitionReason
 }
 
 export type AuditEvent =
   | AuditViewEvent
   | AuditActEvent
-  | AuditSyscallEvent
+  | AuditCallEvent
   | AuditBabaEvent
 
 // The audited trouble a journal entry was written after.
 export interface JournalAnchor {
   readonly ts: string
-  readonly kind: "act" | "syscall"
+  readonly kind: "act" | "call"
   readonly target: string
   readonly outcome: "422" | "409" | "deny" | Exclude<CallOutcome, "ok">
   readonly reason?: string
 }
 
-// One line of testimony about a skill. The author writes `text`; the CLI and the daemon stamp everything else.
+// One line of testimony about a skill. The author writes `text`; the CLI and the voss stamp everything else.
 export interface JournalEntry {
   readonly ts: string
   readonly skill: string
@@ -115,7 +115,7 @@ export type DiagnosticKind =
   | "refusal_loop"
   | "conflict_churn"
   | "slow_path"
-  | "capability_denied"
+  | "undeclared_path"
   | "unstructured_fact"
   | "unscoped_route"
   | "diff_amplification"
@@ -143,8 +143,8 @@ export interface DiagnosticThresholds {
   readonly conflictChurnCount: number
   readonly slowViewMs: number
   readonly slowActMs: number
-  readonly slowSyscallMs: number
-  readonly capabilityDenyCount: number
+  readonly slowCallMs: number
+  readonly undeclaredPathCount: number
 }
 
 export interface DiagnosticReport {
@@ -167,12 +167,12 @@ export interface AuditSettingsPatch {
 export interface LayeredAuditSettings {
   readonly effective: AuditSettings
   readonly layers: {
-    readonly user: AuditSettingsPatch
+    readonly person: AuditSettingsPatch
     readonly home?: AuditSettingsPatch
     readonly local?: AuditSettingsPatch
   }
   readonly files: {
-    readonly user: string
+    readonly person: string
     readonly home?: string
     readonly local?: string
   }

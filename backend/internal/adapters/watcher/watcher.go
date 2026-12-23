@@ -1,4 +1,4 @@
-// Conventional fsnotify skill watcher for dist/ live-reload (debounced) and SKILL.md/blueprint.json/references promptware changes.
+// Watches the folders of skills: dist/ for new builds, and SKILL.md, references/, blueprint.json, and avatar.svg for the rest.
 package watcher
 
 import (
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -196,69 +195,6 @@ func (w *SkillWatcher) WatchSkill(skillName, skillDir, distDir string) error {
 	return nil
 }
 
-// UnwatchSkill removes all directory watches and cancels pending timers for skillName.
-func (w *SkillWatcher) UnwatchSkill(skillName string) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.closed {
-		return nil
-	}
-	return w.unwatchSkillLocked(skillName)
-}
-
-// SyncSkills reconciles the active watch set to match the discovered skills list.
-func (w *SkillWatcher) SyncSkills(skills []contracts.DiscoveredSkill) error {
-	desired := make(map[string]contracts.DiscoveredSkill, len(skills))
-	for _, s := range skills {
-		if s.Name == "" || s.Dir == "" {
-			continue
-		}
-		desired[s.Name] = s
-	}
-
-	w.mu.Lock()
-	if w.closed {
-		w.mu.Unlock()
-		return ErrWatcherClosed
-	}
-	var toRemove []string
-	for name := range w.skills {
-		if _, ok := desired[name]; !ok {
-			toRemove = append(toRemove, name)
-		}
-	}
-	w.mu.Unlock()
-
-	var errs []error
-	for _, name := range toRemove {
-		if err := w.UnwatchSkill(name); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	for _, s := range skills {
-		if s.Name == "" || s.Dir == "" {
-			continue
-		}
-		if err := w.WatchSkill(s.Name, s.Dir, s.DistDir); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
-// WatchedSkills returns the sorted names of currently watched skills.
-func (w *SkillWatcher) WatchedSkills() []string {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	names := make([]string, 0, len(w.skills))
-	for name := range w.skills {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
 // Close stops all pending timers, closes the fsnotify watcher, and waits for the event loop to exit.
 func (w *SkillWatcher) Close() error {
 	w.mu.Lock()
@@ -339,9 +275,9 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 	}
 
 	// Copy slice because attaching/detaching bindings may mutate w.dirBindings.
-	snapshot := append([]dirBinding(nil), bindings...)
+	current := append([]dirBinding(nil), bindings...)
 
-	for _, binding := range snapshot {
+	for _, binding := range current {
 		skill, ok := w.skills[binding.skillName]
 		if !ok {
 			continue
@@ -382,7 +318,7 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 				continue
 			}
 
-			if base == "SKILL.md" || base == "blueprint.json" || base == "surface.json" || base == "avatar.svg" {
+			if base == "SKILL.md" || base == contracts.BlueprintManifestName || base == contracts.BlueprintAvatarFile {
 				w.scheduleLocked(skill, changePromptware)
 			}
 

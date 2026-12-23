@@ -58,8 +58,8 @@ type CallControls struct {
 	Labels map[string]CallRule   `json:"labels,omitempty"`
 }
 
-// CallCause names the view or act a host call descends from. The daemon sends it with vm_view and vm_act,
-// and the VM bootstrap returns it with each host call it can tie to that request.
+// CallCause names the view or act a host call descends from. The voss sends it with every view and act
+// it asks of a VM, and the VM bootstrap returns it with each host call it can tie to that request.
 type CallCause struct {
 	ID     string     `json:"id,omitempty"`
 	Actor  AuditActor `json:"actor"`
@@ -69,17 +69,17 @@ type CallCause struct {
 
 // HostCall is one host.* call as the person sees it.
 type HostCall struct {
-	BabaID     string         `json:"babaId"`
-	Skill      string         `json:"skill"`
-	HomeDir    string         `json:"homeDir,omitempty"`
-	Capability CapabilityName `json:"capability"`
-	Label      string         `json:"label,omitempty"`
-	Kind       CallKind       `json:"kind,omitempty"`
-	Target     string         `json:"target"`
-	Cause      CallCause      `json:"cause"`
+	BabaID  string       `json:"babaId"`
+	Skill   string       `json:"skill"`
+	HomeDir string       `json:"homeDir,omitempty"`
+	Call    HostCallName `json:"call"`
+	Label   string       `json:"label,omitempty"`
+	Kind    CallKind     `json:"kind,omitempty"`
+	Target  string       `json:"target"`
+	Cause   CallCause    `json:"cause"`
 }
 
-// HeldCall is a call waiting for the person's answer. It lives only in the daemon's memory.
+// HeldCall is a call waiting for the person's answer. It lives only in the voss's memory.
 type HeldCall struct {
 	ID string `json:"id"`
 	HostCall

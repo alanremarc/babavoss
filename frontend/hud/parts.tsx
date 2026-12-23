@@ -20,14 +20,11 @@ export const HUD_ALONE = `${HUD_COLUMN} inset-x-0 top-[46px] mx-auto max-h-[calc
 export const HUD_OVER = `${HUD_COLUMN} bottom-3 left-3 max-h-[calc(100%-1.5rem)] justify-end`
 
 /** The voss or the home in view, stacked: the sheet of a home lies inside the one of the voss that holds it. */
-export function Sheet({ className, children, ...rest }: { readonly className?: string; readonly children: ReactNode } & Record<`data-${string}`, string>) {
+export function Sheet({ children, ...rest }: { readonly children: ReactNode } & Record<`data-${string}`, string>) {
   return (
     <div
       {...rest}
-      className={cn(
-        "flex min-h-0 flex-col overflow-hidden rounded-[13px] border border-border bg-popover text-body text-popover-foreground shadow-popover",
-        className,
-      )}
+      className="flex min-h-0 flex-col overflow-hidden rounded-[13px] border border-border bg-popover text-body text-popover-foreground shadow-popover"
     >
       {children}
     </div>
@@ -125,9 +122,9 @@ export function TwiceButton({
 }
 
 /** The mark of the voss: babas held in one ring. */
-export function VossMark({ className }: { readonly className?: string }) {
+export function VossMark() {
   return (
-    <svg aria-hidden viewBox="0 0 22 22" className={cn("size-5 shrink-0", className)}>
+    <svg aria-hidden viewBox="0 0 22 22" className="size-5 shrink-0">
       <circle cx="11" cy="11" r="9.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
       <circle cx="11" cy="7.4" r="2" fill="currentColor" />
       <circle cx="7.8" cy="13" r="2" fill="currentColor" />
@@ -176,7 +173,7 @@ export function HomeName({ place }: { readonly place: Place }) {
   return (
     <>
       <span className="truncate">{name}</span>
-      {branch && <BranchName branch={branch} icon={false} className="truncate" />}
+      {branch && <BranchName branch={branch} className="truncate" />}
     </>
   )
 }

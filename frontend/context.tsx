@@ -22,29 +22,27 @@ export interface StudioInitialState {
   readonly homeSlug?: string
   /** The address named a home that is not registered. */
   readonly unknownHome?: string
-  readonly homes?: readonly ApiHomeSummary[]
-  readonly skills?: readonly ApiSkillSummary[]
-  readonly babas?: readonly ApiBabaSummary[]
+  readonly homes: readonly ApiHomeSummary[]
+  readonly skills: readonly ApiSkillSummary[]
+  readonly babas: readonly ApiBabaSummary[]
   /** Every call that waits, whichever home its baba lives in. */
-  readonly heldCalls?: readonly HeldCall[]
-  readonly status?: ApiStatusResponse | null
-  readonly layeredSettings?: LayeredSettingsSnapshot | null
-  readonly promptware?: SkillsView | null
+  readonly calls: readonly HeldCall[]
+  readonly status?: ApiStatusResponse
+  readonly layeredSettings?: LayeredSettingsSnapshot
+  readonly promptware?: SkillsView
 }
 
 export interface StudioBootstrap {
   readonly port: number
   readonly token: string
   readonly bootId?: string
-  readonly homeDir: string
-  readonly homeName: string
   /** What the person calls this voss: the machine's name. */
   readonly vossName: string
   /** The voss as an address writes it: the first part of `voss/home/baba`. */
   readonly vossAddress?: string
   readonly version: string
   readonly settings: StudioSettings
-  readonly initial?: StudioInitialState
+  readonly initial: StudioInitialState
 }
 
 /** Everything a part of the tab can read or ask for. The babas and what is done to them come from `useBabas`. */
@@ -53,7 +51,7 @@ export interface StudioContextValue extends Babas {
   /** The place in view, without the home segment of the address. */
   readonly route: string
   readonly navigate: (to: string) => void
-  /** The one home this browser tab hosts. */
+  /** The one home this browser tab shows. */
   readonly home: ApiHomeSummary
   readonly skills: readonly ApiSkillSummary[]
   readonly promptware: SkillsView | null
@@ -74,9 +72,9 @@ export interface StudioContextValue extends Babas {
   /** Goes on with the baba of this skill that changed last, or starts its first one. */
   readonly continueSkill: (entry: SkillEntry) => void
   readonly refreshStatus: () => Promise<ApiStatusResponse | null>
-  readonly installHostService: () => Promise<ApiServiceActionResponse>
-  readonly removeHostService: () => Promise<ApiServiceActionResponse>
-  readonly restartHost: () => Promise<void>
+  readonly installVossService: () => Promise<ApiServiceActionResponse>
+  readonly removeVossService: () => Promise<ApiServiceActionResponse>
+  readonly restartVoss: () => Promise<void>
   readonly notify: (text: string) => void
   readonly refreshCore: () => Promise<void>
 }

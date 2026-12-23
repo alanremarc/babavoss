@@ -12,7 +12,7 @@ const (
 	FactRemoved FactChangeKind = "removed"
 )
 
-// FactChange records a single fact key delta between two view snapshots.
+// FactChange records a single fact key delta between two views.
 type FactChange struct {
 	Key    string         `json:"key"`
 	Kind   FactChangeKind `json:"kind"`
@@ -64,7 +64,7 @@ type LinkDiff struct {
 	Removed []string `json:"removed"`
 }
 
-// ViewDiff is the structured net-diff between two ViewSnapshots on the same route.
+// ViewDiff is the structured net-diff between two BabaViews on the same route.
 type ViewDiff struct {
 	Route        string       `json:"route"`
 	TitleChanged *TitleChange `json:"titleChanged,omitempty"`
@@ -76,9 +76,9 @@ type ViewDiff struct {
 
 // RouteCursor stores the last observed view and generation for a baba route.
 type RouteCursor struct {
-	Route    string       `json:"route"`
-	LastGen  int          `json:"lastGen"`
-	LastView ViewSnapshot `json:"lastView"`
+	Route    string   `json:"route"`
+	LastGen  int      `json:"lastGen"`
+	LastView BabaView `json:"lastView"`
 }
 
 // ViewReadKind discriminates full, diff, and unchanged view responses.
@@ -92,10 +92,10 @@ const (
 
 // ViewReadResult is the discriminated union returned by RouteCursorStore.Read.
 type ViewReadResult struct {
-	Kind    ViewReadKind  `json:"kind"`
-	Gen     int           `json:"gen"`
-	FromGen *int          `json:"fromGen,omitempty"`
-	View    *ViewSnapshot `json:"view,omitempty"`
-	Diff    *ViewDiff     `json:"diff,omitempty"`
-	Route   string        `json:"route,omitempty"`
+	Kind    ViewReadKind `json:"kind"`
+	Gen     int          `json:"gen"`
+	FromGen *int         `json:"fromGen,omitempty"`
+	View    *BabaView    `json:"view,omitempty"`
+	Diff    *ViewDiff    `json:"diff,omitempty"`
+	Route   string       `json:"route,omitempty"`
 }

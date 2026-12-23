@@ -19,7 +19,6 @@ import type {
   ApiRestartResponse,
   ApiServiceActionResponse,
   ApiSkillsResponse,
-  ApiSkillSummary,
   ApiStatusResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
@@ -31,18 +30,18 @@ import { AuditPage } from "./audit.tsx"
 import { babaName } from "./babas.ts"
 import { StudioContext, type StudioBootstrap, type StudioContextValue } from "./context.tsx"
 import { homePath, placeLabel, placeOf } from "./homes.ts"
-import { type HostEvent, useHostConnection } from "./host-connection.ts"
+import { type VossEvent, useVossConnection } from "./voss-connection.ts"
 import { Hud } from "./hud/hud.tsx"
 import { SettingsPage } from "./settings.tsx"
 import { type SkillEntry, skillEntriesOf } from "./skill-entry.ts"
 import { SkillSettingsPanel } from "./skill-settings.tsx"
-import { SkillsMicroscope } from "./skills/microscope.tsx"
+import { SkillPage } from "./skills/skill-page.tsx"
 import type { SkillsView } from "./skills/salience/index.ts"
 import { StudioPage, type PageScope } from "./studio-page.tsx"
 import { parseRoute, settingsScopeOf } from "./studio-routes.ts"
 import { useBabas } from "./use-babas.ts"
 
-const lastBabaKey = (slug: string): string => `babastudio.lastBaba.v1.${slug}`
+const lastBabaKey = (slug: string): string => `studio.lastBaba.${slug}`
 
 function loadLastBabaId(slug: string): string | null {
   try {
@@ -59,7 +58,7 @@ export function Studio({
   readonly bootstrap: StudioBootstrap
   readonly initialHome: ApiHomeSummary
 }) {
-  // One browser tab hosts one home. Moving to another one loads a new document, so the slug never changes here.
+  // One browser tab shows one home. Moving to another one loads a new document, so the slug never changes here.
   const slug = initialHome.slug
   const [home, setHome] = useState(initialHome)
   const [address, setAddress] = useState<string>(() => placeOf(slug, location.pathname))
@@ -69,15 +68,15 @@ export function Studio({
   if (!settingsScope && route !== address) {
     setRoute(address)
   }
-  const [skills, setSkills] = useState<readonly ApiSkillSummary[]>(() => bootstrap.initial?.skills ?? [])
-  const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial?.promptware ?? null)
-  const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial?.status ?? null)
-  const [heldCalls, setHeldCalls] = useState(() => bootstrap.initial?.heldCalls ?? [])
+  const [skills, setSkills] = useState(bootstrap.initial.skills)
+  const [promptware, setPromptware] = useState<SkillsView | null>(() => bootstrap.initial.promptware ?? null)
+  const [status, setStatus] = useState<ApiStatusResponse | null>(() => bootstrap.initial.status ?? null)
+  const [heldCalls, setHeldCalls] = useState(bootstrap.initial.calls)
   const [settings, setSettings] = useState<StudioSettings>(
-    () => bootstrap.initial?.layeredSettings?.effective ?? bootstrap.settings,
+    () => bootstrap.initial.layeredSettings?.effective ?? bootstrap.settings,
   )
   const [layeredSettings, setLayeredSettings] = useState<LayeredSettingsSnapshot | null>(
-    () => bootstrap.initial?.layeredSettings ?? null,
+    () => bootstrap.initial.layeredSettings ?? null,
   )
   const lastActiveBabaIdRef = useRef<string | null>(loadLastBabaId(slug))
   const [toasts, setToasts] = useState<Array<{ id: number; text: string }>>([])
@@ -98,8 +97,8 @@ export function Studio({
     }, 2600)
   }, [])
 
-  const onHostEventRef = useRef<(event: HostEvent) => void>(() => {})
-  const { api, lostConnection, recoverFromHostRestart } = useHostConnection(
+  const onVossEventRef = useRef<(event: VossEvent) => void>(() => {})
+  const { api, lostConnection, recoverFromVossRestart } = useVossConnection(
     bootstrap,
     {
       onOpen: () => {
@@ -108,7 +107,7 @@ export function Studio({
           () => {},
         )
       },
-      onEvent: (event) => onHostEventRef.current(event),
+      onEvent: (event) => onVossEventRef.current(event),
     },
     slug,
   )
@@ -146,11 +145,11 @@ export function Studio({
     }
   }, [api])
 
-  const waitForHostAndReload = useCallback(async () => {
-    await recoverFromHostRestart({ forceReload: true, requireNewBoot: true })
-  }, [recoverFromHostRestart])
+  const waitForVossAndReload = useCallback(async () => {
+    await recoverFromVossRestart({ forceReload: true, requireNewBoot: true })
+  }, [recoverFromVossRestart])
 
-  const installHostService = useCallback(async (): Promise<ApiServiceActionResponse> => {
+  const installVossService = useCallback(async (): Promise<ApiServiceActionResponse> => {
     const res = await api<ApiServiceActionResponse & { error?: { message: string } }>("/__api/service/install", {
       method: "POST",
       headers: { "x-baba-consent": "user-confirmed" },
@@ -162,16 +161,16 @@ export function Studio({
 
     if (res.ok && res.handingOff) {
       notify("Switching to the voss that starts by itself…")
-      void waitForHostAndReload()
+      void waitForVossAndReload()
     } else if (res.ok) {
       notify("The voss now starts by itself")
       await refreshStatus()
     }
 
     return res
-  }, [api, notify, refreshStatus, waitForHostAndReload])
+  }, [api, notify, refreshStatus, waitForVossAndReload])
 
-  const removeHostService = useCallback(async (): Promise<ApiServiceActionResponse> => {
+  const removeVossService = useCallback(async (): Promise<ApiServiceActionResponse> => {
     const res = await api<ApiServiceActionResponse & { error?: { message: string } }>("/__api/service/remove", {
       method: "POST",
       headers: { "x-baba-consent": "user-confirmed" },
@@ -189,7 +188,7 @@ export function Studio({
     return res
   }, [api, notify, refreshStatus])
 
-  const restartHost = useCallback(async () => {
+  const restartVoss = useCallback(async () => {
     const res = await api<ApiRestartResponse & { error?: { message: string } }>("/__api/restart", {
       method: "POST",
     })
@@ -199,8 +198,8 @@ export function Studio({
     }
 
     notify(res.message || "Restarting the voss…")
-    void waitForHostAndReload()
-  }, [api, notify, waitForHostAndReload])
+    void waitForVossAndReload()
+  }, [api, notify, waitForVossAndReload])
 
   const parsedRoute = useMemo(() => parseRoute(route), [route])
   const activeBabaId = parsedRoute.kind === "baba" ? parsedRoute.babaId : null
@@ -221,7 +220,7 @@ export function Studio({
         api<SkillsView & { error?: unknown }>(`/__api/promptware?${home}&scope=home`),
         api<ApiBabasResponse>(`/__api/babas?all=1&peek=1&${home}`),
         api<ApiStatusResponse>("/__api/status"),
-        api<LayeredSettingsSnapshot>(`/__api/settings?${home}&layered=1`),
+        api<LayeredSettingsSnapshot>(`/__api/settings?${home}`),
       ])
       if (!homesRes?.homes?.[0]) {
         // This home was removed, so the same address now shows the voss.
@@ -284,15 +283,15 @@ export function Studio({
       const seq = settingsEditSeqRef.current + 1
       settingsEditSeqRef.current = seq
       localSettingsGuardUntilRef.current = Date.now() + 500
-      const layer = opts.layer ?? "user"
+      const layer = opts.layer ?? "person"
       if (Object.keys(patch).length > 0) {
         const snap = layeredSettingsRef.current
         const unshadowed: Record<string, unknown> = {}
         for (const [k, v] of Object.entries(patch)) {
-          const projHas = snap?.layers.home && Object.prototype.hasOwnProperty.call(snap.layers.home, k)
+          const homeHas = snap?.layers.home && Object.prototype.hasOwnProperty.call(snap.layers.home, k)
           const localHas = snap?.layers.local && Object.prototype.hasOwnProperty.call(snap.layers.local, k)
           const shadowed =
-            (layer === "user" && (projHas || localHas)) ||
+            (layer === "person" && (homeHas || localHas)) ||
             (layer === "home" && localHas)
           if (!shadowed) {
             unshadowed[k] = v
@@ -302,14 +301,13 @@ export function Studio({
           setSettings((cur) => ({ ...cur, ...(unshadowed as StudioSettingsPatch) }))
         }
       }
-      const saved = await api<LayeredSettingsSnapshot>("/__api/settings?layered=1", {
+      const saved = await api<LayeredSettingsSnapshot>("/__api/settings", {
         method: "PATCH",
         body: JSON.stringify({
           ...patch,
           layer,
           home: slug,
           ...(opts.resetKeys !== undefined ? { resetKeys: opts.resetKeys } : {}),
-          layered: true,
         }),
       })
       if (settingsEditSeqRef.current === seq && saved?.effective) {
@@ -320,7 +318,7 @@ export function Studio({
     [api],
   )
 
-  onHostEventRef.current = (msg) => {
+  onVossEventRef.current = (msg) => {
     if (msg.type === "settings_changed") {
       if (Date.now() >= localSettingsGuardUntilRef.current) {
         void refreshCore()
@@ -335,13 +333,6 @@ export function Studio({
       void refreshCore()
     }
   }
-
-  useEffect(() => {
-    // The page arrives with this home's state, so the first read is only needed without it.
-    if (!bootstrap.initial) {
-      void refreshCore()
-    }
-  }, [bootstrap.initial, refreshCore])
 
   useEffect(() => {
     const scopeName = placeLabel(home)
@@ -364,7 +355,7 @@ export function Studio({
 
   const skillEntries = useMemo(() => skillEntriesOf(skills, promptware?.skills ?? [], babas), [babas, skills, promptware])
 
-  const { warmIds } = babaLife
+  const { screenIds } = babaLife
 
   // The page in view; null while a baba is, or the sheet of the home alone.
   const pageScope = useMemo<PageScope | null>(() => {
@@ -422,9 +413,9 @@ export function Studio({
     updateSettings,
     continueSkill,
     refreshStatus,
-    installHostService,
-    removeHostService,
-    restartHost,
+    installVossService,
+    removeVossService,
+    restartVoss,
     notify,
     refreshCore,
   }
@@ -463,7 +454,7 @@ export function Studio({
                         voss={pageScope.kind === "voss"}
                       />
                     ) : (
-                      <SkillsMicroscope />
+                      <SkillPage />
                     )}
                   </StudioPage>
                 </section>
@@ -479,8 +470,8 @@ export function Studio({
                 </div>
               )}
 
-              {/* Warm GPU-stacked cross-origin iframe panels of the open babas */}
-              {warmIds.map((pid) => {
+              {/* The screens of the open babas, stacked and kept loaded, so moving between them is instant */}
+              {screenIds.map((pid) => {
                 const baba = babas.find((p) => p.babaId === pid)
                 const visible = activeBabaId === pid && babaLife.readyIds.has(pid)
 
@@ -543,7 +534,7 @@ export function Studio({
                   resolvedDark={resolvedDark}
                 />
               ) : (
-                <SettingsPage key={settingsScope.voss ? "voss" : "home"} layer={settingsScope.voss ? "user" : "local"} />
+                <SettingsPage key={settingsScope.voss ? "voss" : "home"} layer={settingsScope.voss ? "person" : "local"} />
               )}
             </DialogContent>
           </Dialog>

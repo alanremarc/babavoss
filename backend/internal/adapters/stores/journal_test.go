@@ -1,4 +1,4 @@
-// Unit tests for FileJournalStore: home vs user files, append order, the entry cap, and corrupt-file safety.
+// Unit tests for FileJournalStore: a journal per home and one outside, append order, the entry cap, and corrupt-file safety.
 package stores
 
 import (
@@ -21,13 +21,13 @@ func TestFileJournalStore(t *testing.T) {
 
 	wantHomeFile := store.File(home)
 	if filepath.Dir(wantHomeFile) != filepath.Join(paths.Root, "state", "journals") {
-		t.Fatalf("home journal must live in the runtime dataDir, got %q", wantHomeFile)
+		t.Fatalf("home journal must live in the data folder, got %q", wantHomeFile)
 	}
 	if sibling := store.File(filepath.Join(t.TempDir(), filepath.Base(home))); sibling == wantHomeFile {
 		t.Fatal("two homes with the same folder name must not share a journal")
 	}
 	if got := store.File(""); got != filepath.Join(paths.Root, "state", "journal.json") {
-		t.Fatalf("user journal = %q", got)
+		t.Fatalf("journal outside a home = %q", got)
 	}
 
 	if entries, err := store.Read(ctx, home); err != nil || len(entries) != 0 {
@@ -45,7 +45,7 @@ func TestFileJournalStore(t *testing.T) {
 	if err := store.Append(ctx, home, contracts.JournalEntry{TS: "2026-12-19T12:01:00.000Z", Skill: "explorer", Text: "second"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Append(ctx, "", contracts.JournalEntry{TS: "2026-12-19T12:02:00.000Z", Skill: "notes", Text: "user level"}); err != nil {
+	if err := store.Append(ctx, "", contracts.JournalEntry{TS: "2026-12-19T12:02:00.000Z", Skill: "notes", Text: "outside a home"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,9 +62,9 @@ func TestFileJournalStore(t *testing.T) {
 	if entries[0].After == nil || entries[0].After.Target != "sign" || entries[0].BundleSha256 != "abc" {
 		t.Fatalf("anchor or bundle hash lost: %+v", entries[0])
 	}
-	userEntries, err := store.Read(ctx, "")
-	if err != nil || len(userEntries) != 1 || userEntries[0].Skill != "notes" {
-		t.Fatalf("user entries = (%v, %v)", userEntries, err)
+	personEntries, err := store.Read(ctx, "")
+	if err != nil || len(personEntries) != 1 || personEntries[0].Skill != "notes" {
+		t.Fatalf("person entries = (%v, %v)", personEntries, err)
 	}
 
 	raw, err := os.ReadFile(wantHomeFile)

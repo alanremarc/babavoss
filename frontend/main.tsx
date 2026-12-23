@@ -10,7 +10,7 @@ import { VossPage } from "./hud/voss-page.tsx"
 
 declare global {
   interface Window {
-    __BABASTUDIO__?: StudioBootstrap
+    __STUDIO__?: StudioBootstrap
   }
 }
 
@@ -53,7 +53,7 @@ class StudioErrorBoundary extends Component<{ readonly children: ReactNode }, Bo
 }
 
 const root = document.getElementById("root")
-const bootstrap = window.__BABASTUDIO__
+const bootstrap = window.__STUDIO__
 
 // Going back to a home this tab left would revive frames whose sockets are gone, so load it fresh.
 window.addEventListener("pageshow", (e) => {
@@ -63,7 +63,7 @@ window.addEventListener("pageshow", (e) => {
 })
 
 if (root && bootstrap) {
-  const home = bootstrap.initial?.homeSlug ? bootstrap.initial.homes?.[0] : undefined
+  const home = bootstrap.initial.homeSlug ? bootstrap.initial.homes[0] : undefined
   createRoot(root).render(
     <StudioErrorBoundary>
       <TooltipProvider>

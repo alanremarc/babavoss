@@ -47,73 +47,41 @@ func writeStubSkill(t *testing.T, dir, name string, ui string) {
 	}
 }
 
-func TestSkillRegistryDevAndPackedModes(t *testing.T) {
+func TestSkillIsBuiltOnceItsProgramIsThere(t *testing.T) {
 	ctx := context.Background()
 	homeDir := t.TempDir()
 	skillDir := filepath.Join(homeDir, "skills", "demo")
 	writeStubSkill(t, skillDir, "demo", "./ui/App.tsx")
-
 	registry := NewFileSkillRegistry()
 
-	// Before dist/blueprint.js exists -> dev mode
-	beforePack, err := registry.Find(ctx, homeDir, "demo")
-	if err != nil || beforePack == nil {
-		t.Fatalf("Find(demo) before pack = (%+v, %v)", beforePack, err)
+	find := func() contracts.DiscoveredSkill {
+		t.Helper()
+		skill, err := registry.Find(ctx, homeDir, "demo")
+		if err != nil || skill == nil {
+			t.Fatalf("Find(demo) = (%+v, %v)", skill, err)
+		}
+		return *skill
 	}
-	if beforePack.Mode != contracts.SkillBundleDev {
-		t.Fatalf("beforePack.Mode = %q, want dev", beforePack.Mode)
-	}
-	if !strings.HasPrefix(beforePack.BundleSha256, "dev:") {
-		t.Fatalf("beforePack.BundleSha256 = %q, want dev: prefix", beforePack.BundleSha256)
-	}
-	wantSrcHash, err := hashDirectorySkipping(skillDir, sourceSkipDirs)
-	if err != nil {
-		t.Fatalf("source digest failed: %v", err)
-	}
-	if beforePack.BundleSha256 != "dev:"+wantSrcHash {
-		t.Fatalf("dev hash = %q, want %q", beforePack.BundleSha256, "dev:"+wantSrcHash)
-	}
-	if beforePack.UIPath != filepath.Join(skillDir, "ui", "App.tsx") {
-		t.Fatalf("UIPath = %q, want %q", beforePack.UIPath, filepath.Join(skillDir, "ui", "App.tsx"))
+	unbuilt := find()
+	if unbuilt.Built() || unbuilt.UIPath != filepath.Join(skillDir, "ui", "App.tsx") {
+		t.Fatalf("a skill without dist/ = %+v", unbuilt)
 	}
 
-	// Non-blueprint.js file in dist/ does not mark skill as packed or alter dev source hash
+	// Another file in dist/ is not a program.
 	distDir := filepath.Join(skillDir, "dist")
-	if err := os.MkdirAll(distDir, 0o755); err != nil {
-		t.Fatalf("mkdir dist failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(distDir, "README.txt"), []byte("scratch"), 0o600); err != nil {
-		t.Fatalf("write scratch file failed: %v", err)
-	}
-	stillDev, err := registry.Find(ctx, homeDir, "demo")
-	if err != nil || stillDev == nil {
-		t.Fatalf("Find(demo) with partial dist failed: (%+v, %v)", stillDev, err)
-	}
-	if stillDev.Mode != contracts.SkillBundleDev || stillDev.BundleSha256 != beforePack.BundleSha256 {
-		t.Fatalf("expected unchanged dev hash when dist/ lacks blueprint.js, got %+v", stillDev)
+	putFile(t, filepath.Join(distDir, "README.txt"), "scratch")
+	if skill := find(); skill.Built() {
+		t.Fatalf("a dist/ without blueprint.js counts as built: %+v", skill)
 	}
 
-	// Once dist/blueprint.js exists -> packed mode with hashDirectorySkipping(distDir, packedSkipDirs)
-	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte("export {}\n"), 0o600); err != nil {
-		t.Fatalf("write dist/blueprint.js failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(distDir, "index.html"), []byte("<!doctype html>\n"), 0o600); err != nil {
-		t.Fatalf("write dist/index.html failed: %v", err)
-	}
-
-	afterPack, err := registry.Find(ctx, homeDir, "demo")
-	if err != nil || afterPack == nil {
-		t.Fatalf("Find(demo) after pack = (%+v, %v)", afterPack, err)
-	}
-	wantDistHash, err := hashDirectorySkipping(distDir, packedSkipDirs)
+	putFile(t, filepath.Join(distDir, "blueprint.js"), "export {}\n")
+	putFile(t, filepath.Join(distDir, "index.html"), "<!doctype html>\n")
+	want, err := hashDirectory(distDir)
 	if err != nil {
 		t.Fatalf("digest failed: %v", err)
 	}
-	if afterPack.Mode != contracts.SkillBundlePacked {
-		t.Fatalf("afterPack.Mode = %q, want packed", afterPack.Mode)
-	}
-	if afterPack.BundleSha256 != wantDistHash {
-		t.Fatalf("packed hash = %q, want %q", afterPack.BundleSha256, wantDistHash)
+	if skill := find(); !skill.Built() || skill.BundleSha256 != want {
+		t.Fatalf("a built skill = %+v, want digest %q", skill, want)
 	}
 }
 
@@ -205,12 +173,12 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 		t.Fatalf("write .git/HEAD failed: %v", err)
 	}
 
-	got, err := hashDirectorySkipping(dir, packedSkipDirs)
+	got, err := hashDirectory(dir)
 	if err != nil {
 		t.Fatalf("digest failed: %v", err)
 	}
 
-	// Exact byte-for-byte parity with canonical hashDirectory format:
+	// The exact format:
 	// sorted POSIX relative path + "\0" + byteLength + "\0" + bytes + "\n"
 	h := sha256.New()
 	h.Write([]byte("b.txt\x005\x00hello\n"))
@@ -224,24 +192,9 @@ func TestHashDirectoryFormatAndExclusions(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "node_modules", "pkg", "index.js"), []byte("changed"), 0o600); err != nil {
 		t.Fatalf("mutate node_modules failed: %v", err)
 	}
-	got2, err := hashDirectorySkipping(dir, packedSkipDirs)
+	got2, err := hashDirectory(dir)
 	if err != nil || got2 != want {
 		t.Fatalf("digest changed after node_modules edit: %q vs %q (err=%v)", got2, want, err)
-	}
-
-	// source digest also skips dist/
-	if err := os.MkdirAll(filepath.Join(dir, "dist"), 0o755); err != nil {
-		t.Fatalf("mkdir dist failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "dist", "blueprint.js"), []byte("bundle"), 0o600); err != nil {
-		t.Fatalf("write dist/blueprint.js failed: %v", err)
-	}
-	srcHash, err := hashDirectorySkipping(dir, sourceSkipDirs)
-	if err != nil {
-		t.Fatalf("source digest failed: %v", err)
-	}
-	if srcHash != want {
-		t.Fatalf("source digest = %q, want %q (dist/ should be excluded)", srcHash, want)
 	}
 }
 
@@ -319,7 +272,7 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 		t.Fatalf("expected updated BundleSha256 after mtime-bumped dist edit, still got %q", second.BundleSha256)
 	}
 
-	// Same-mtime overwrite caught by explicit InvalidateDir / InvalidateAll.
+	// Same-mtime overwrite caught by InvalidateAll.
 	origTime := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
 	if err := os.WriteFile(programJS, []byte("export const v = 3;\n"), 0o600); err != nil {
 		t.Fatalf("rewrite blueprint.js v3: %v", err)
@@ -337,12 +290,12 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 	if err := os.Chtimes(programJS, origTime, origTime); err != nil {
 		t.Fatalf("set fixed chtimes v4: %v", err)
 	}
-	registry.InvalidateDir(alphaDist)
+	registry.InvalidateAll()
 	fourth, err := registry.Find(ctx, homeDir, "alpha")
 	if err != nil || fourth == nil {
 		t.Fatalf("Find(alpha) #4 failed: %+v %v", fourth, err)
 	}
 	if fourth.BundleSha256 == third.BundleSha256 {
-		t.Fatalf("expected updated BundleSha256 after InvalidateDir, still got %q", fourth.BundleSha256)
+		t.Fatalf("expected updated BundleSha256 after InvalidateAll, still got %q", fourth.BundleSha256)
 	}
 }

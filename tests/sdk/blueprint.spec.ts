@@ -1,14 +1,14 @@
 // Unit specs for blueprint state in story(): one value shared by every baba of a skill in a home
 
 import { describe, expect, it } from "bun:test"
-import type { HostCapabilityClient } from "../../sdk/contracts/index.ts"
+import type { Host } from "../../sdk/contracts/index.ts"
 import { defineBlueprint, mockBlueprintState, story } from "../../sdk/core/index.ts"
 
 interface Shared {
   readonly names: readonly string[]
 }
 
-function createNames(host: HostCapabilityClient) {
+function createNames(host: Host) {
   let known: { shared: Shared; version: string } | undefined
 
   const read = async () => {
@@ -50,8 +50,8 @@ describe("blueprint state in story()", () => {
     expect(await a.agent.act("add", { name: "ada" }, { gen: 0 })).toMatchObject({ ok: true })
     expect(await b.agent.act("add", { name: "bob", stale: true }, { gen: 0 })).toMatchObject({ ok: false, reason: "E_STALE" })
     expect(await b.agent.act("add", { name: "bob" }, { gen: 0 })).toMatchObject({ ok: true })
-    expect((await a.agent.view("/")).snapshot.facts.names).toBe("ada,bob")
-    expect(a.syscalls.every((call) => call.allowed)).toBe(true)
+    expect((await a.agent.view("/")).view.facts.names).toBe("ada,bob")
+    expect(a.calls.every((call) => call.allowed)).toBe(true)
   })
 
   it("tells a watcher of an edit made outside, and refuses to write over a broken file", async () => {

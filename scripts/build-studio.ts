@@ -1,4 +1,4 @@
-// Builds frontend/ (React + Tailwind v4 + Inter fonts) into backend/internal/daemon/studioembed/assets/ for Go //go:embed
+// Builds frontend/ (React + Tailwind v4 + Inter fonts) into backend/internal/voss/studioembed/assets/ for Go //go:embed
 
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -11,7 +11,7 @@ import {
 } from "./build-utils.ts"
 
 const STUDIO_UI_ROOT = join(REPO_ROOT, "frontend")
-const OUT_DIR = join(REPO_ROOT, "backend", "internal", "daemon", "studioembed", "assets")
+const OUT_DIR = join(REPO_ROOT, "backend", "internal", "voss", "studioembed", "assets")
 
 export async function buildStudioAssetsToEmbed(): Promise<readonly string[]> {
   await rm(OUT_DIR, { recursive: true, force: true })
@@ -33,7 +33,7 @@ export async function buildStudioAssetsToEmbed(): Promise<readonly string[]> {
       chunk: "chunk-[name]-[hash].[ext]",
       asset: "asset-[name]-[hash].[ext]",
     },
-    plugins: [createBabavossBuildPlugin("babastudio-ui-and-tailwind", REPO_ROOT, importedCss)],
+    plugins: [createBabavossBuildPlugin("studio-ui-and-tailwind", REPO_ROOT, importedCss)],
   })
 
   if (!buildResult.success) {
@@ -60,5 +60,5 @@ export async function buildStudioAssetsToEmbed(): Promise<readonly string[]> {
 
 if (import.meta.main) {
   const files = await buildStudioAssetsToEmbed()
-  console.log(`studioembed: wrote ${files.length} files to backend/internal/daemon/studioembed/assets/ (${files.join(", ")})`)
+  console.log(`studioembed: wrote ${files.length} files to backend/internal/voss/studioembed/assets/ (${files.join(", ")})`)
 }

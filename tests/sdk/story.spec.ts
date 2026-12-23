@@ -1,10 +1,10 @@
 // Unit specs for defineBlueprint authoring helper and black-box story() harness
 
 import { describe, expect, it } from "bun:test"
-import type { HostCapabilityClient } from "../../sdk/contracts/index.ts"
+import type { BabaView, Host } from "../../sdk/contracts/index.ts"
 import { defineBlueprint, story } from "../../sdk/core/index.ts"
 
-function createCounterBlueprint(host: HostCapabilityClient) {
+function createCounterBlueprint(host: Host) {
   return defineBlueprint<{ count: number; lastExport?: string }>({
     initial: () => ({ count: 0 }),
     enforceOfferedActions: true,
@@ -42,12 +42,12 @@ function createCounterBlueprint(host: HostCapabilityClient) {
 }
 
 describe("defineBlueprint + story()", () => {
-  it("runs black-box agent/person flows, 422 refusals, 409 conflicts, round-trips, and capability gating", async () => {
+  it("runs black-box agent/person flows, 422 refusals, 409 conflicts, round-trips, and checked host calls", async () => {
     const writes: Array<{ path: string; content?: string }> = []
     const s = await story({
       skill: "counter",
-      homeRoot: "/home",
-      declaredCapabilities: { "host.fs.write": { paths: ["$BABA_HOME/**"] } },
+      homeDir: "/home",
+      declaredPaths: { write: ["$BABA_HOME/**"] },
       create: createCounterBlueprint,
       host: {
         fsWrite: (params) => {
@@ -60,7 +60,7 @@ describe("defineBlueprint + story()", () => {
 
     const v0 = await s.agent.view("/")
     expect(v0.gen).toBe(0)
-    expect(v0.snapshot.actions.map((h) => h.name)).toEqual(["inc"])
+    expect(v0.view.actions.map((action) => action.name)).toEqual(["inc"])
 
     const refusedUnoffered = await s.agent.act("export", undefined, { gen: 0 })
     expect(refusedUnoffered).toMatchObject({ ok: false, status: 422, gen: 0 })
@@ -79,24 +79,51 @@ describe("defineBlueprint + story()", () => {
     const exported = await s.agent.act("export", undefined, { gen: 1 })
     expect(exported).toMatchObject({ ok: true, status: 200, gen: 2 })
     expect(writes).toEqual([{ path: "/home/count.txt", content: "2" }])
-    expect(s.syscalls).toHaveLength(1)
-    expect(s.syscalls[0]?.allowed).toBe(true)
+    expect(s.calls).toHaveLength(1)
+    expect(s.calls[0]?.allowed).toBe(true)
 
     const rt = await s.roundTrip("/")
     expect(rt.identical).toBe(true)
     expect(rt.after.facts.count).toBe(2)
   })
 
-  it("refuses host.* calls outside the declared scope", async () => {
+  it("refuses host.* calls outside the declared paths", async () => {
     const s = await story({
       skill: "counter",
-      homeRoot: "/home",
-      declaredCapabilities: { "host.fs.write": { paths: ["$BABA_HOME/out/**"] } },
+      homeDir: "/home",
+      declaredPaths: { write: ["$BABA_HOME/out/**"] },
       create: createCounterBlueprint,
     })
 
     await s.agent.act("inc", { by: 1 }, { gen: 0 })
     await expect(s.agent.act("export", undefined, { gen: 1 })).rejects.toThrow("outside declared host.fs.write scope")
-    expect(s.syscalls[0]?.allowed).toBe(false)
+    expect(s.calls[0]?.allowed).toBe(false)
+  })
+
+  it("reads a view without actions as one that offers none", async () => {
+    const s = await story({
+      create: () => {
+        let n = 0
+
+        return {
+          view: (route) => ({ route, title: "Quiet", facts: { n } }) as unknown as BabaView,
+          act: () => {
+            n += 1
+
+            return { ok: true }
+          },
+          dump: () => n,
+          load: (state) => void (n = state as number),
+        }
+      },
+    })
+
+    expect((await s.agent.view("/")).view.actions).toEqual([])
+    await s.person.act("bump")
+    expect(await s.agent.act("bump", undefined, { gen: 0 })).toMatchObject({ status: 409, diff: { facts: [{ key: "n", after: 1 }] } })
+    expect((await s.agent.view("/")).read.kind).toBe("diff")
+    await s.load(5)
+    expect((await s.roundTrip()).after.facts.n).toBe(5)
+    expect(s.saved).toBe(1)
   })
 })

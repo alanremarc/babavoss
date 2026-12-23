@@ -24,13 +24,13 @@ function baba(babaId: string, more: Partial<ApiBabaSummary> = {}): ApiBabaSummar
     skill: "review",
     title: "",
     homeDir: "/work/shop",
-    runtime: "closed",
+    status: "asleep",
     gen: 1,
     route: "/",
     url: "",
     studioUrl: "",
     updatedAt: ago(10),
-    hasSave: true,
+    saved: true,
     avatar: "",
     blueprintAvatar: "",
     ...more,
@@ -89,10 +89,10 @@ describe("order", () => {
   })
 
   test("a baba with nothing saved is listed only while it is open or being opened", () => {
-    const empty = baba("empty", { hasSave: false })
+    const empty = baba("empty", { saved: false })
     expect(listBabas([empty])).toEqual([])
     expect(listBabas([empty], new Set(["empty"]))).toHaveLength(1)
-    expect(listBabas([{ ...empty, runtime: "headless" }])).toHaveLength(1)
+    expect(listBabas([{ ...empty, status: "awake" }])).toHaveLength(1)
   })
 
   test("a baba left open sleeps in the bar", () => {

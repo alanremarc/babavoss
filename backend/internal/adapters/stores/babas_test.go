@@ -31,8 +31,8 @@ func readFile(t *testing.T, path string) string {
 	return string(raw)
 }
 
-func envelopeIn(home, id string, gen int) contracts.SaveEnvelope {
-	return contracts.SaveEnvelope{
+func savedIn(home, id string, gen int) contracts.SavedBaba {
+	return contracts.SavedBaba{
 		SchemaVersion: 1, BabaID: id, Skill: "notes", HomeDir: home, Gen: gen,
 		SavedAt: "2026-12-17T20:00:00.000Z", State: map[string]any{"items": []any{"one"}},
 	}
@@ -43,10 +43,10 @@ func TestBabaIsOneFolderInItsHome(t *testing.T) {
 	home, other := t.TempDir(), t.TempDir()
 	store := NewFileBabaStore(func() []string { return []string{other, home} })
 
-	if env, err := store.Load(ctx, "notes-1"); env != nil || err != nil {
-		t.Fatalf("missing baba = (%v, %v)", env, err)
+	if saved, err := store.Load(ctx, "notes-1"); saved != nil || err != nil {
+		t.Fatalf("missing baba = (%v, %v)", saved, err)
 	}
-	want := envelopeIn(home, "notes-1", 3)
+	want := savedIn(home, "notes-1", 3)
 	if err := store.Save(ctx, want); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestRemoveKeepsTheHomesOwnFiles(t *testing.T) {
 	store := NewFileBabaStore(func() []string { return []string{home} })
 	putFile(t, filepath.Join(home, ".baba", "settings.json"), "{}")
 	for _, id := range []string{"a", "b"} {
-		if err := store.Save(ctx, envelopeIn(home, id, 1)); err != nil {
+		if err := store.Save(ctx, savedIn(home, id, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -99,7 +99,7 @@ func TestMovedHomeTakesItsBabasAlong(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := NewFileBabaStore(func() []string { return []string{before, after} })
-	if err := store.Save(ctx, envelopeIn(before, "notes-1", 2)); err != nil {
+	if err := store.Save(ctx, savedIn(before, "notes-1", 2)); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(before, after); err != nil {
@@ -109,7 +109,7 @@ func TestMovedHomeTakesItsBabasAlong(t *testing.T) {
 	if err != nil || got == nil || got.HomeDir != after || got.Gen != 2 {
 		t.Fatalf("after the move = (%+v, %v)", got, err)
 	}
-	if err := store.Save(ctx, envelopeIn(before, "notes-1", 3)); !errors.Is(err, contracts.ErrHomeGone) {
+	if err := store.Save(ctx, savedIn(before, "notes-1", 3)); !errors.Is(err, contracts.ErrHomeGone) {
 		t.Fatalf("saving into the old place = %v, want ErrHomeGone", err)
 	}
 	if _, err := os.Stat(before); !os.IsNotExist(err) {
@@ -121,7 +121,7 @@ func TestCopiedBabaGetsAnIDOfItsOwn(t *testing.T) {
 	ctx, home, copyHome := context.Background(), t.TempDir(), t.TempDir()
 	homes := func() []string { return []string{copyHome, home} } // the copy is found first
 	store := NewFileBabaStore(homes)
-	original := envelopeIn(home, "notes-1", 3)
+	original := savedIn(home, "notes-1", 3)
 	if err := store.Save(ctx, original); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestHomeListedUnderTwoPathsHoldsNoCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := NewFileBabaStore(func() []string { return []string{link, home} })
-	if err := store.Save(ctx, envelopeIn(home, "notes-1", 3)); err != nil {
+	if err := store.Save(ctx, savedIn(home, "notes-1", 3)); err != nil {
 		t.Fatal(err)
 	}
 	if list, err := store.List(ctx); err != nil || len(list) != 1 || list[0].BabaID != "notes-1" {
@@ -176,7 +176,7 @@ func TestCleanupDoesNotFollowAMovedHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := NewFileBabaStore(func() []string { return []string{before, after} })
-	if err := store.Save(ctx, envelopeIn(before, "notes-1", 2)); err != nil {
+	if err := store.Save(ctx, savedIn(before, "notes-1", 2)); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(before, after); err != nil {
@@ -196,14 +196,14 @@ func TestCleanupDoesNotFollowAMovedHome(t *testing.T) {
 func TestUnreadableStateIsAnErrorAndHidesNothingElse(t *testing.T) {
 	ctx, home := context.Background(), t.TempDir()
 	store := NewFileBabaStore(func() []string { return []string{home} })
-	if err := store.Save(ctx, envelopeIn(home, "good", 1)); err != nil {
+	if err := store.Save(ctx, savedIn(home, "good", 1)); err != nil {
 		t.Fatal(err)
 	}
 	putFile(t, filepath.Join(BabaDir(home, "bad"), "state.json"), "{not-json")
 	putFile(t, filepath.Join(BabaDir(home, "newer"), "state.json"), `{"schemaVersion":2,"gen":1}`)
 	for _, id := range []string{"bad", "newer"} {
-		if env, err := store.Load(ctx, id); err == nil {
-			t.Fatalf("%s loaded as %+v", id, env)
+		if saved, err := store.Load(ctx, id); err == nil {
+			t.Fatalf("%s loaded as %+v", id, saved)
 		}
 	}
 	listed, err := store.List(ctx)

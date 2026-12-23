@@ -37,7 +37,7 @@ export function babaLabel(baba: ApiBabaSummary): string {
 }
 
 export function isAwake(baba: ApiBabaSummary): boolean {
-  return baba.runtime !== "closed"
+  return baba.status !== "asleep"
 }
 
 /** Still open for the person: awake, or asleep only because the voss restarted. */
@@ -45,7 +45,7 @@ export function isOpen(baba: ApiBabaSummary): boolean {
   return isAwake(baba) || Boolean(baba.open)
 }
 
-/** When the baba changed last. One that never changed, or whose host does not say, counts from when it was last touched. */
+/** When the baba changed last. One that never changed counts from when it was last touched. */
 export function changedAt(baba: ApiBabaSummary): string {
   return baba.change?.at ?? baba.updatedAt
 }
@@ -53,7 +53,7 @@ export function changedAt(baba: ApiBabaSummary): string {
 /** The babas worth listing, newest change first. */
 export function listBabas(babas: readonly ApiBabaSummary[], opening: ReadonlySet<string> = new Set()): readonly ApiBabaSummary[] {
   return babas
-    .filter((baba) => isOpen(baba) || baba.hasSave || opening.has(baba.babaId))
+    .filter((baba) => isOpen(baba) || baba.saved || opening.has(baba.babaId))
     .sort((a, b) => Date.parse(changedAt(b)) - Date.parse(changedAt(a)) || a.babaId.localeCompare(b.babaId))
 }
 

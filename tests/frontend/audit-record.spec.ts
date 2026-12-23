@@ -1,8 +1,8 @@
 // Unit specs for the audit record: what an event says, its trouble, folded repeats, days, and filters
 
 import { describe, expect, test } from "bun:test"
-import { filterLines, linesByDay, lineOf, troubleOf, withinWindow } from "../../frontend/audit-record.ts"
-import type { AuditActEvent, AuditBabaEvent, AuditEvent, AuditSyscallEvent, AuditViewEvent } from "../../sdk/contracts/index.ts"
+import { filterLines, linesByDay, lineOf, linesOf, troubleOf, withinWindow } from "../../frontend/audit-record.ts"
+import type { AuditActEvent, AuditBabaEvent, AuditEvent, AuditCallEvent, AuditViewEvent } from "../../sdk/contracts/index.ts"
 
 // Local noon, so that days do not depend on where the spec runs.
 const NOW = new Date(2026, 11, 22, 12).getTime()
@@ -13,10 +13,10 @@ const act = (more: Partial<AuditActEvent> = {}): AuditEvent =>
   ({ ...base, kind: "act", action: "add_finding", status: 200, genBefore: 1, genAfter: 2, latencyMs: 5, ...more }) as AuditActEvent
 const view = (more: Partial<AuditViewEvent> = {}): AuditEvent =>
   ({ ...base, kind: "view", route: "/", gen: 1, viewBytes: 900, latencyMs: 5, ...more }) as AuditViewEvent
-const call = (more: Partial<AuditSyscallEvent> = {}): AuditEvent =>
-  ({ ...base, kind: "syscall", capability: "host.exec", target: "git log", outcome: "ok", latencyMs: 9000, ...more }) as AuditSyscallEvent
+const call = (more: Partial<AuditCallEvent> = {}): AuditEvent =>
+  ({ ...base, kind: "call", call: "host.exec", target: "git log", outcome: "ok", latencyMs: 9000, ...more }) as AuditCallEvent
 const life = (more: Partial<AuditBabaEvent> = {}): AuditEvent =>
-  ({ ...base, kind: "baba", reason: "open_browser", ...more }) as AuditBabaEvent
+  ({ ...base, kind: "baba", reason: "shown", ...more }) as AuditBabaEvent
 
 describe("what an event says", () => {
   test("who and what, without the raw trace", () => {
@@ -26,15 +26,21 @@ describe("what an event says", () => {
     expect(lineOf(call())).toMatchObject({ text: "An agent ran", detail: "git log" })
     expect(lineOf(call({ label: "Read the log", actor: "system" }))).toMatchObject({ text: "The baba: Read the log", background: true })
     expect(lineOf(life({ actor: "person" })).text).toBe("You opened it")
-    expect(lineOf(life({ actor: "system", reason: "idle_evict" })).text).toBe("Fell asleep, nobody used it")
+    expect(lineOf(life({ actor: "system", reason: "unused" })).text).toBe("Fell asleep, nobody used it")
     expect(lineOf(life({ actor: "system", reason: "reset" })).text).toBe("Reset")
-    // A log written by an older version can hold a reason this one does not know.
-    expect(lineOf(life({ actor: "system", reason: "snapshot_restore" as AuditBabaEvent["reason"] })).text).toBe("The baba: snapshot restore")
+    // A log can hold a reason this Studio does not know.
+    expect(lineOf(life({ actor: "system", reason: "state_restore" as AuditBabaEvent["reason"] })).text).toBe("The baba: state restore")
   })
 
   test("a call that never ran is not told as one that did", () => {
     expect(lineOf(call({ outcome: "declined", label: "Post it" })).text).toBe("An agent: Post it, you declined")
     expect(lineOf(call({ outcome: "off" })).text).toBe("An agent: exec, turned off")
+  })
+
+  test("an event of an unknown kind is skipped", () => {
+    const unknown = { ...base, kind: "syscall", target: "git log" } as unknown as AuditEvent
+    expect(linesOf([act(), unknown, view()]).map((line) => line.text)).toEqual(["An agent: add finding", "An agent read the view"])
+    expect(troubleOf(unknown)).toBeNull()
   })
 
   test("only an accepted action that moved the state is a change", () => {

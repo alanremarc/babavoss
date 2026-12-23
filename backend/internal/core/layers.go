@@ -1,4 +1,4 @@
-// Pure 3-layer merge engine for User -> Home (git-tracked) -> Local (override) settings and audit config.
+// Pure merge of the three settings layers: the person's, then the home's (tracked by git), then the checkout's own (local).
 package core
 
 import (
@@ -94,16 +94,16 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 	return out
 }
 
-// SettingsLayerInputs carries optional sparse patches for user, home, and local layers.
+// SettingsLayerInputs carries optional sparse patches for person, home, and local layers.
 type SettingsLayerInputs struct {
-	User  *contracts.StudioSettingsPatch
-	Home  *contracts.StudioSettingsPatch
-	Local *contracts.StudioSettingsPatch
+	Person *contracts.StudioSettingsPatch
+	Home   *contracts.StudioSettingsPatch
+	Local  *contracts.StudioSettingsPatch
 }
 
-// MergeSettingsLayers merges settings in default -> user -> home -> local order with per-key provenance.
+// MergeSettingsLayers merges settings in default -> person -> home -> local order with per-key provenance.
 func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredSettingsSnapshot {
-	user := SanitizeSettingsPatch(layers.User)
+	person := SanitizeSettingsPatch(layers.Person)
 	var home *contracts.StudioSettingsPatch
 	if layers.Home != nil {
 		p := SanitizeSettingsPatch(layers.Home)
@@ -170,7 +170,7 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		}
 	}
 
-	apply(contracts.OriginUser, &user)
+	apply(contracts.OriginPerson, &person)
 	apply(contracts.OriginHome, home)
 	apply(contracts.OriginLocal, local)
 
@@ -178,9 +178,9 @@ func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles)
 		Effective: effective,
 		Origins:   origins,
 		Layers: contracts.SettingsLayers{
-			User:  user,
-			Home:  home,
-			Local: local,
+			Person: person,
+			Home:   home,
+			Local:  local,
 		},
 		Files: files,
 	}
@@ -213,8 +213,8 @@ func SanitizeAuditSettingsPatch(raw *contracts.AuditSettingsPatch) contracts.Aud
 		t.ConflictChurnCount = sanitizePositive(raw.Thresholds.ConflictChurnCount)
 		t.SlowViewMs = sanitizePositive(raw.Thresholds.SlowViewMs)
 		t.SlowActMs = sanitizePositive(raw.Thresholds.SlowActMs)
-		t.SlowSyscallMs = sanitizePositive(raw.Thresholds.SlowSyscallMs)
-		t.CapabilityDenyCount = sanitizePositive(raw.Thresholds.CapabilityDenyCount)
+		t.SlowCallMs = sanitizePositive(raw.Thresholds.SlowCallMs)
+		t.UndeclaredPathCount = sanitizePositive(raw.Thresholds.UndeclaredPathCount)
 		if hasAny {
 			out.Thresholds = &t
 		}
@@ -225,14 +225,14 @@ func SanitizeAuditSettingsPatch(raw *contracts.AuditSettingsPatch) contracts.Aud
 
 // AuditSettingsLayerInputs carries optional sparse audit settings patches across layers.
 type AuditSettingsLayerInputs struct {
-	User  *contracts.AuditSettingsPatch
-	Home  *contracts.AuditSettingsPatch
-	Local *contracts.AuditSettingsPatch
+	Person *contracts.AuditSettingsPatch
+	Home   *contracts.AuditSettingsPatch
+	Local  *contracts.AuditSettingsPatch
 }
 
-// MergeAuditSettingsLayers merges audit settings & thresholds across user -> home -> local with provenance.
+// MergeAuditSettingsLayers merges audit settings & thresholds across person -> home -> local with provenance.
 func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredAuditSettings {
-	user := SanitizeAuditSettingsPatch(layers.User)
+	person := SanitizeAuditSettingsPatch(layers.Person)
 	var home *contracts.AuditSettingsPatch
 	if layers.Home != nil {
 		p := SanitizeAuditSettingsPatch(layers.Home)
@@ -253,8 +253,8 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 		"conflictChurnCount":  contracts.OriginDefault,
 		"slowViewMs":          contracts.OriginDefault,
 		"slowActMs":           contracts.OriginDefault,
-		"slowSyscallMs":       contracts.OriginDefault,
-		"capabilityDenyCount": contracts.OriginDefault,
+		"slowCallMs":          contracts.OriginDefault,
+		"undeclaredPathCount": contracts.OriginDefault,
 	}
 
 	apply := func(origin contracts.SettingsLayerOrigin, patch *contracts.AuditSettingsPatch) {
@@ -287,18 +287,18 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 				thresholds.SlowActMs = int(*t.SlowActMs)
 				thresholdOrigins["slowActMs"] = origin
 			}
-			if t.SlowSyscallMs != nil {
-				thresholds.SlowSyscallMs = int(*t.SlowSyscallMs)
-				thresholdOrigins["slowSyscallMs"] = origin
+			if t.SlowCallMs != nil {
+				thresholds.SlowCallMs = int(*t.SlowCallMs)
+				thresholdOrigins["slowCallMs"] = origin
 			}
-			if t.CapabilityDenyCount != nil {
-				thresholds.CapabilityDenyCount = int(*t.CapabilityDenyCount)
-				thresholdOrigins["capabilityDenyCount"] = origin
+			if t.UndeclaredPathCount != nil {
+				thresholds.UndeclaredPathCount = int(*t.UndeclaredPathCount)
+				thresholdOrigins["undeclaredPathCount"] = origin
 			}
 		}
 	}
 
-	apply(contracts.OriginUser, &user)
+	apply(contracts.OriginPerson, &person)
 	apply(contracts.OriginHome, home)
 	apply(contracts.OriginLocal, local)
 
@@ -309,9 +309,9 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 			Thresholds:    thresholds,
 		},
 		Layers: contracts.AuditSettingsLayers{
-			User:  user,
-			Home:  home,
-			Local: local,
+			Person: person,
+			Home:   home,
+			Local:  local,
 		},
 		Files: files,
 		Origins: contracts.AuditSettingsOrigins{
@@ -321,11 +321,11 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 	}
 }
 
-// SkillSettingsLayerInputs carries optional sparse per-skill settings maps for user, home, and local layers.
+// SkillSettingsLayerInputs carries optional sparse per-skill settings maps for person, home, and local layers.
 type SkillSettingsLayerInputs struct {
-	User  map[string]any
-	Home  map[string]any
-	Local map[string]any
+	Person map[string]any
+	Home   map[string]any
+	Local  map[string]any
 }
 
 func cloneJSONValue(v any) any {
@@ -352,9 +352,9 @@ func CloneSkillSettingsMap(src map[string]any) map[string]any {
 	return out
 }
 
-// MergeSkillSettingsLayers merges per-skill settings in user -> home -> local order with per-key provenance.
+// MergeSkillSettingsLayers merges per-skill settings in person -> home -> local order with per-key provenance.
 func MergeSkillSettingsLayers(skill string, layers SkillSettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredSkillSettingsSnapshot {
-	user := CloneSkillSettingsMap(layers.User)
+	person := CloneSkillSettingsMap(layers.Person)
 	var home map[string]any
 	if layers.Home != nil {
 		home = CloneSkillSettingsMap(layers.Home)
@@ -373,7 +373,7 @@ func MergeSkillSettingsLayers(skill string, layers SkillSettingsLayerInputs, fil
 			origins[k] = origin
 		}
 	}
-	apply(user, contracts.OriginUser)
+	apply(person, contracts.OriginPerson)
 	if home != nil {
 		apply(home, contracts.OriginHome)
 	}
@@ -386,9 +386,9 @@ func MergeSkillSettingsLayers(skill string, layers SkillSettingsLayerInputs, fil
 		Effective: effective,
 		Origins:   origins,
 		Layers: contracts.SkillSettingsLayers{
-			User:  user,
-			Home:  home,
-			Local: local,
+			Person: person,
+			Home:   home,
+			Local:  local,
 		},
 		Files: files,
 	}

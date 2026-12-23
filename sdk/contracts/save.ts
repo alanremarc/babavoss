@@ -1,4 +1,4 @@
-// What a baba's folder and the data folder hold: its state, its claim, and the running daemon's own record
+// What a baba's folder and the data folder hold: its state, its claim, and the running voss's own record
 
 import type { AuditActor } from "./audit.ts"
 
@@ -18,8 +18,8 @@ export interface Birth {
   readonly avatar?: string
 }
 
-/** A baba's `state.json`: what it remembers, and what the host knows about it. */
-export interface SaveEnvelope extends Birth {
+/** A baba's `state.json`: what it remembers, and what the voss knows about it. */
+export interface SavedBaba extends Birth {
   readonly schemaVersion: 1
   readonly babaId: string
   readonly skill: string
@@ -36,7 +36,7 @@ export interface SaveEnvelope extends Birth {
   readonly state: unknown
 }
 
-/** A baba's `runtime.json`: the host that runs it now. A claim whose host is gone is free to take. */
+/** A baba's `runtime.json`: the voss that runs it now. A claim whose voss is gone is free to take. */
 export interface RuntimeClaim {
   readonly pid: number
   readonly startedAt: string
@@ -49,7 +49,8 @@ export interface BlueprintState<T = unknown> {
   readonly version: string
 }
 
-export interface DaemonInfo {
+/** `runtime/voss.json`: how to reach the running voss. */
+export interface VossInfo {
   readonly pid: number
   readonly port: number
   readonly version: string

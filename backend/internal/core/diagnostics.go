@@ -34,7 +34,7 @@ const (
 	MinNoisyGenChurnCount = 2
 )
 
-// ViewQualityMetrics captures lightweight structural metrics of a ViewSnapshot without storing payloads.
+// ViewQualityMetrics captures lightweight structural metrics of a BabaView without storing payloads.
 type ViewQualityMetrics struct {
 	MaxFactBytes        int
 	MaxFactDepth        int
@@ -75,8 +75,8 @@ func valueNestingDepth(v any) int {
 	}
 }
 
-// InspectViewMetrics computes deterministic baba-output quality metrics from a ViewSnapshot.
-func InspectViewMetrics(view contracts.ViewSnapshot) ViewQualityMetrics {
+// InspectViewMetrics computes deterministic baba-output quality metrics from a BabaView.
+func InspectViewMetrics(view contracts.BabaView) ViewQualityMetrics {
 	var out ViewQualityMetrics
 	if len(view.Facts) > 0 {
 		for _, v := range view.Facts {
@@ -107,8 +107,8 @@ var DefaultDiagnosticThresholds = contracts.DiagnosticThresholds{
 	ConflictChurnCount:  3,
 	SlowViewMs:          250,
 	SlowActMs:           500,
-	SlowSyscallMs:       500,
-	CapabilityDenyCount: 1,
+	SlowCallMs:          500,
+	UndeclaredPathCount: 1,
 }
 
 // DiagnoseOptions configures thresholds for AnalyzeAuditEvents.
@@ -136,11 +136,11 @@ func resolveThresholds(patch *contracts.DiagnosticThresholdsPatch) contracts.Dia
 	if patch.SlowActMs != nil {
 		t.SlowActMs = int(math.Round(*patch.SlowActMs))
 	}
-	if patch.SlowSyscallMs != nil {
-		t.SlowSyscallMs = int(math.Round(*patch.SlowSyscallMs))
+	if patch.SlowCallMs != nil {
+		t.SlowCallMs = int(math.Round(*patch.SlowCallMs))
 	}
-	if patch.CapabilityDenyCount != nil {
-		t.CapabilityDenyCount = int(math.Round(*patch.CapabilityDenyCount))
+	if patch.UndeclaredPathCount != nil {
+		t.UndeclaredPathCount = int(math.Round(*patch.UndeclaredPathCount))
 	}
 	return t
 }
@@ -149,15 +149,15 @@ func intPtr(v int) *int {
 	return &v
 }
 
-// AnalyzeAuditEvents inspects audit events and flags view bloat, refusal loops, conflict churn, slow paths, and denied capabilities.
+// AnalyzeAuditEvents inspects audit events and flags view bloat, refusal loops, conflict churn, slow paths, and undeclared paths.
 func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) contracts.DiagnosticReport {
 	thresholds := resolveThresholds(opts.Thresholds)
 
 	byKind := map[contracts.AuditEventKind]int{
-		contracts.AuditKindView:    0,
-		contracts.AuditKindAct:     0,
-		contracts.AuditKindSyscall: 0,
-		contracts.AuditKindBaba:    0,
+		contracts.AuditKindView: 0,
+		contracts.AuditKindAct:  0,
+		contracts.AuditKindCall: 0,
+		contracts.AuditKindBaba: 0,
 	}
 
 	type viewBloatEntry struct {
@@ -180,7 +180,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 	type deniedEntry struct {
 		skill      string
-		capability contracts.CapabilityName
+		call       contracts.HostCallName
 		count      int
 		lastReason string
 	}
@@ -228,7 +228,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	slowPaths := make(map[string]*slowPathEntry)
 	slowOrder := make([]string, 0)
 
-	deniedByCap := make(map[string]*deniedEntry)
+	deniedByCall := make(map[string]*deniedEntry)
 	deniedOrder := make([]string, 0)
 
 	unstructuredByRoute := make(map[string]*unstructuredEntry)
@@ -450,7 +450,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						}
 
 						if event.ActionHasParams != nil && !*event.ActionHasParams {
-							uKey := event.Skill + "\x00handle:" + event.Action
+							uKey := event.Skill + "\x00action:" + event.Action
 							uExisting, ok := undocByTarget[uKey]
 							if !ok {
 								undocOrder = append(undocOrder, uKey)
@@ -561,19 +561,19 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 			}
 
-		case contracts.AuditKindSyscall:
-			if event.Code == contracts.E_CAPABILITY_DENIED {
-				key := event.Skill + "\x00" + string(event.Capability)
-				existing, ok := deniedByCap[key]
+		case contracts.AuditKindCall:
+			if event.Code == contracts.E_NOT_DECLARED {
+				key := event.Skill + "\x00" + string(event.Call)
+				existing, ok := deniedByCall[key]
 				if !ok {
 					reason := event.Reason
 					if reason == "" {
 						reason = "denied"
 					}
 					deniedOrder = append(deniedOrder, key)
-					deniedByCap[key] = &deniedEntry{
+					deniedByCall[key] = &deniedEntry{
 						skill:      event.Skill,
-						capability: event.Capability,
+						call:       event.Call,
 						count:      1,
 						lastReason: reason,
 					}
@@ -585,14 +585,14 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 			}
 
-			if event.LatencyMs > float64(thresholds.SlowSyscallMs) {
-				key := event.Skill + "\x00syscall:" + string(event.Capability)
+			if event.LatencyMs > float64(thresholds.SlowCallMs) {
+				key := event.Skill + "\x00call:" + string(event.Call)
 				existing, ok := slowPaths[key]
 				if !ok {
 					slowOrder = append(slowOrder, key)
 					slowPaths[key] = &slowPathEntry{
 						skill:  event.Skill,
-						target: "syscall " + string(event.Capability),
+						target: "call " + string(event.Call),
 						maxMs:  event.LatencyMs,
 						count:  1,
 					}
@@ -670,19 +670,19 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 
 	for _, key := range deniedOrder {
-		item := deniedByCap[key]
-		if item.count >= thresholds.CapabilityDenyCount {
+		item := deniedByCall[key]
+		if item.count >= thresholds.UndeclaredPathCount {
 			plural := "s"
 			if item.count == 1 {
 				plural = ""
 			}
 			findings = append(findings, contracts.DiagnosticFinding{
-				Kind:     contracts.DiagnosticCapabilityDenied,
+				Kind:     contracts.DiagnosticUndeclaredPath,
 				Severity: contracts.SeverityError,
 				Skill:    item.skill,
-				Target:   string(item.capability),
+				Target:   string(item.call),
 				Count:    intPtr(item.count),
-				Message:  fmt.Sprintf("%s denied %d time%s (%s)", item.capability, item.count, plural, item.lastReason),
+				Message:  fmt.Sprintf("%s denied %d time%s (%s)", item.call, item.count, plural, item.lastReason),
 			})
 		}
 	}
@@ -853,11 +853,11 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 func FormatDiagnosticReport(report contracts.DiagnosticReport) string {
 	lines := []string{
 		fmt.Sprintf(
-			"audit events: %d (view=%d, act=%d, syscall=%d, baba=%d)",
+			"audit events: %d (view=%d, act=%d, call=%d, baba=%d)",
 			report.TotalEvents,
 			report.ByKind[contracts.AuditKindView],
 			report.ByKind[contracts.AuditKindAct],
-			report.ByKind[contracts.AuditKindSyscall],
+			report.ByKind[contracts.AuditKindCall],
 			report.ByKind[contracts.AuditKindBaba],
 		),
 	}

@@ -4,19 +4,19 @@ import { useState } from "react"
 import { type ApiHeldCallsResponse, DEFAULT_STUDIO_SETTINGS } from "../../sdk/contracts/index.ts"
 import { useAppearance } from "../appearance.ts"
 import type { StudioBootstrap } from "../context.tsx"
-import { useHostConnection } from "../host-connection.ts"
+import { useVossConnection } from "../voss-connection.ts"
 import { HeldCalls } from "./held-calls.tsx"
 import { HUD_ALONE, Sheet } from "./parts.tsx"
 import { VossSheet } from "./voss-sheet.tsx"
 
 export function VossPage({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
-  const [calls, setCalls] = useState(() => bootstrap.initial?.heldCalls ?? [])
+  const [calls, setCalls] = useState(bootstrap.initial.calls)
   /** Counts what the voss reported, so the sheet reads it again. */
   const [changed, setChanged] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
   useAppearance(bootstrap.settings ?? DEFAULT_STUDIO_SETTINGS)
 
-  const { api, lostConnection } = useHostConnection(bootstrap, {
+  const { api, lostConnection } = useVossConnection(bootstrap, {
     onOpen: () => {
       setChanged((n) => n + 1)
       void api<ApiHeldCallsResponse>("/__api/calls").then(

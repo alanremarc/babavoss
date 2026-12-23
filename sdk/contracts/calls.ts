@@ -1,7 +1,7 @@
 // Host call contracts: the label an author gives a call, what caused it, and the person's control over it
 
 import type { AuditActor } from "./audit.ts"
-import type { CapabilityName } from "./manifest.ts"
+import type { HostCallName } from "./manifest.ts"
 
 // read: looks at something. change: alters something local. send: others will see it. run: starts something.
 export type CallKind = "read" | "change" | "send" | "run"
@@ -42,14 +42,14 @@ export interface HostCall {
   readonly babaId: string
   readonly skill: string
   readonly homeDir?: string
-  readonly capability: CapabilityName
+  readonly call: HostCallName
   readonly label?: string
   readonly kind?: CallKind
   readonly target: string
   readonly cause: CallCause
 }
 
-// A call waiting for the person's answer. It lives only in the daemon's memory.
+// A call waiting for the person's answer. It lives only in the voss's memory.
 export interface HeldCall extends HostCall {
   readonly id: string
   readonly heldAt: string

@@ -3,7 +3,7 @@
 import type { ApiHomeSummary } from "../../sdk/contracts/index.ts"
 import { BlueprintAvatar } from "../baba-avatar.tsx"
 import { type StudioBootstrap, useStudio } from "../context.tsx"
-import type { HostApi } from "../host-connection.ts"
+import type { VossApi } from "../voss-connection.ts"
 import { type SkillEntry, skillPageOf } from "../skill-entry.ts"
 import { skillPlace } from "../studio-routes.ts"
 import { MenuAction, MenuActions, MenuActionTwice, MenuAddresses, MenuHead, MenuNote } from "./menu.tsx"
@@ -77,7 +77,7 @@ export function HomeMenu({
 }: {
   readonly home: ApiHomeSummary
   readonly voss: VossFacts
-  readonly api: HostApi
+  readonly api: VossApi
   /** Shows a place of this home: "/" is the home itself. */
   readonly go: (place: string) => void
   /** Its sheet is open now, so there is nowhere to go. */
@@ -141,7 +141,7 @@ export function HomeMenu({
   )
 }
 
-/** The menu of a skill of the home this tab hosts. */
+/** The menu of a skill of the home this tab shows. */
 export function SkillMenu({ entry, close }: { readonly entry: SkillEntry; readonly close: () => void }) {
   const { navigate, openBaba } = useStudio()
   const to = (place: string) => () => {

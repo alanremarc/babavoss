@@ -1,3 +1,4 @@
+// Tests for the check of a host call.
 package core
 
 import (
@@ -7,9 +8,9 @@ import (
 )
 
 var (
-	policyDeclared = &contracts.CapabilityDeclarations{
-		FsRead:  &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/**"}},
-		FsWrite: &contracts.FsCapabilityScope{Paths: []string{"$BABA_HOME/notes/**"}},
+	policyDeclared = &contracts.DeclaredPaths{
+		Read:  []string{"$BABA_HOME/**"},
+		Write: []string{"$BABA_HOME/notes/**"},
 	}
 )
 
@@ -31,36 +32,36 @@ func TestMatchesPathPattern(t *testing.T) {
 	}
 }
 
-func TestEvaluateCapabilityDeclaredOnly(t *testing.T) {
-	undeclared := EvaluateCapability(contracts.CapabilityEvalRequest{
+func TestCheckCallDeclaredOnly(t *testing.T) {
+	undeclared := CheckCall(contracts.CallCheck{
 		Skill:      "notes",
-		Capability: contracts.CapFsWatch,
-		HomeRoot:   "/work",
+		Call:       contracts.CallFsWatch,
+		HomeDir:    "/work",
 		Declared:   policyDeclared,
 		TargetPath: "/work/notes/a.md",
 	})
-	if undeclared.Allowed || undeclared.Code != contracts.E_CAPABILITY_DENIED {
-		t.Fatalf("expected undeclared capability denied, got %+v", undeclared)
+	if undeclared.Allowed || undeclared.Code != contracts.E_NOT_DECLARED {
+		t.Fatalf("expected a call without declared paths to be denied, got %+v", undeclared)
 	}
 
-	declared := EvaluateCapability(contracts.CapabilityEvalRequest{
+	declared := CheckCall(contracts.CallCheck{
 		Skill:      "other",
-		Capability: contracts.CapFsRead,
-		HomeRoot:   "/work",
+		Call:       contracts.CallFsRead,
+		HomeDir:    "/work",
 		Declared:   policyDeclared,
 		TargetPath: "/work/README.md",
 	})
 	if !declared.Allowed {
-		t.Fatalf("expected declared capability allowed, got %+v", declared)
+		t.Fatalf("expected a declared path to be allowed, got %+v", declared)
 	}
 
 }
 
-func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
-	allowed := EvaluateCapability(contracts.CapabilityEvalRequest{
+func TestCheckCallSymlinkEscapeAndTraversal(t *testing.T) {
+	allowed := CheckCall(contracts.CallCheck{
 		Skill:               "notes",
-		Capability:          contracts.CapFsWrite,
-		HomeRoot:            "/work",
+		Call:                contracts.CallFsWrite,
+		HomeDir:             "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/item.md",
 		CanonicalTargetPath: "/work/notes/item.md",
@@ -69,10 +70,10 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 		t.Fatalf("expected valid fs.write allowed, got %+v", allowed)
 	}
 
-	symlinkEscape := EvaluateCapability(contracts.CapabilityEvalRequest{
+	symlinkEscape := CheckCall(contracts.CallCheck{
 		Skill:               "notes",
-		Capability:          contracts.CapFsWrite,
-		HomeRoot:            "/work",
+		Call:                contracts.CallFsWrite,
+		HomeDir:             "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/link.md",
 		CanonicalTargetPath: "/etc/passwd",
@@ -81,10 +82,10 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 		t.Fatalf("expected symlink escape denied")
 	}
 
-	traversal := EvaluateCapability(contracts.CapabilityEvalRequest{
+	traversal := CheckCall(contracts.CallCheck{
 		Skill:               "notes",
-		Capability:          contracts.CapFsWrite,
-		HomeRoot:            "/work",
+		Call:                contracts.CallFsWrite,
+		HomeDir:             "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/../../etc/hosts",
 		CanonicalTargetPath: "/etc/hosts",
@@ -94,12 +95,12 @@ func TestEvaluateCapabilitySymlinkEscapeAndTraversal(t *testing.T) {
 	}
 }
 
-func TestEvaluateCapabilityExecAndNetNeedNoDeclaration(t *testing.T) {
-	exec := func(command string) contracts.CapabilityDecision {
-		return EvaluateCapability(contracts.CapabilityEvalRequest{Capability: contracts.CapExec, Command: command})
+func TestCheckCallExecAndNetNeedNoDeclaration(t *testing.T) {
+	exec := func(command string) contracts.CallVerdict {
+		return CheckCall(contracts.CallCheck{Call: contracts.CallExec, Command: command})
 	}
-	net := func(url string) contracts.CapabilityDecision {
-		return EvaluateCapability(contracts.CapabilityEvalRequest{Capability: contracts.CapNet, NetURL: url})
+	net := func(url string) contracts.CallVerdict {
+		return CheckCall(contracts.CallCheck{Call: contracts.CallNet, NetURL: url})
 	}
 	if got := exec("git"); !got.Allowed {
 		t.Fatalf("an undeclared command must run, got %+v", got)
@@ -107,7 +108,7 @@ func TestEvaluateCapabilityExecAndNetNeedNoDeclaration(t *testing.T) {
 	if got := net("https://api.example.com/v1/items"); !got.Allowed {
 		t.Fatalf("an undeclared host must be reachable, got %+v", got)
 	}
-	for name, got := range map[string]contracts.CapabilityDecision{
+	for name, got := range map[string]contracts.CallVerdict{
 		"shell string": exec("git; ls"), "no command": exec(" "), "no url": net(""), "file url": net("file:///etc/passwd"),
 	} {
 		if got.Allowed || got.Code != contracts.E_INVALID_REQUEST {

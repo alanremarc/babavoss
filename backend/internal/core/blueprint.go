@@ -63,26 +63,26 @@ func ParseBlueprintState(path string, content []byte) (contracts.BlueprintState,
 	}
 }
 
-// BlueprintCallLabel is the host's own label for a call on blueprint state. It reports false for every other call.
-func BlueprintCallLabel(method contracts.CapabilityName) (contracts.CallLabel, bool) {
-	switch method {
-	case contracts.CapBlueprintRead:
+// BlueprintCallLabel is the voss's own label for a call on blueprint state. It reports false for every other call.
+func BlueprintCallLabel(call contracts.HostCallName) (contracts.CallLabel, bool) {
+	switch call {
+	case contracts.CallBlueprintRead:
 		return contracts.CallLabel{Label: "Read blueprint state", Kind: contracts.CallKindRead}, true
-	case contracts.CapBlueprintWatch:
+	case contracts.CallBlueprintWatch:
 		return contracts.CallLabel{Label: "Watch blueprint state", Kind: contracts.CallKindRead}, true
-	case contracts.CapBlueprintWrite:
+	case contracts.CallBlueprintWrite:
 		return contracts.CallLabel{Label: "Change blueprint state", Kind: contracts.CallKindChange}, true
 	default:
 		return contracts.CallLabel{}, false
 	}
 }
 
-// BlueprintClientJS is host.blueprint in both VM bootstraps, which define syscall and watchHandlers around it.
+// BlueprintClientJS is host.blueprint in the VM bootstrap, which defines call and watchHandlers around it.
 const BlueprintClientJS = `    blueprint: {
-      read: () => syscall("host.blueprint.read", {}),
-      write: ({ state, version }) => syscall("host.blueprint.write", { state, version }),
+      read: () => call("host.blueprint.read", {}),
+      write: ({ state, version }) => call("host.blueprint.write", { state, version }),
       watch: async (onChange) => {
-        const { watchId } = await syscall("host.blueprint.watch", {});
+        const { watchId } = await call("host.blueprint.watch", {});
         watchHandlers.set(watchId, (event) => onChange({ version: event.version || "" }));
         return { close: async () => { watchHandlers.delete(watchId); } };
       }

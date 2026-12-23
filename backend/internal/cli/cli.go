@@ -1,8 +1,9 @@
-// Thin Baba Studio CLI (`baba`): daemon lifecycle, babaId sessions, view/act/--gen/-e batch, reload, and diagnose.
+// The baba command: it starts the voss when none runs, asks its HTTP API, and prints the answers.
 package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,23 +30,23 @@ import (
 const DefaultVersion = "0.95.0-dev"
 
 const (
-	daemonStartTimeout  = 8 * time.Second
-	daemonPollInterval  = 40 * time.Millisecond
-	daemonRestartPoll   = 120 * time.Millisecond
-	daemonProbeTimeout  = 2 * time.Second
+	vossStartTimeout    = 8 * time.Second
+	vossPollInterval    = 40 * time.Millisecond
+	vossRestartPoll     = 120 * time.Millisecond
+	vossProbeTimeout    = 2 * time.Second
 	apiRequestTimeout   = 60 * time.Second
 	serviceShutdownPoll = 50 * time.Millisecond
 	serviceShutdownMax  = 40
 )
 
-// Deps injects I/O streams, runtime identity, and foreground daemon execution into Run.
+// Deps is what Run needs from its process: streams, version, folders, and how to run the voss itself.
 type Deps struct {
-	Stdout              io.Writer
-	Stderr              io.Writer
-	Version             string
-	WorkingDir          func() (string, error)
-	Executable          func() (string, error)
-	RunForegroundDaemon func(ctx context.Context, dataDir, homeDir string, port *int) error
+	Stdout            io.Writer
+	Stderr            io.Writer
+	Version           string
+	WorkingDir        func() (string, error)
+	Executable        func() (string, error)
+	RunForegroundVoss func(ctx context.Context, dataDir, homeDir string, port *int) error
 }
 
 // Run executes the baba CLI with argv (excluding argv[0]) and returns a process exit code.
@@ -152,7 +153,7 @@ func newHTTPClient(timeout time.Duration) *http.Client {
 func apiRequest(
 	ctx context.Context,
 	client *http.Client,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	method string,
 	path string,
 	body any,
@@ -189,17 +190,17 @@ func apiRequest(
 	return res.StatusCode, raw, nil
 }
 
-func readRunningDaemon(ctx context.Context, dataDir string) *contracts.DaemonInfo {
+func readRunningVoss(ctx context.Context, dataDir string) *contracts.VossInfo {
 	paths := stores.ResolveDataDir(dataDir)
-	info, err := stores.ReadDaemonInfo(paths)
+	info, err := stores.ReadVossInfo(paths)
 	if err != nil || info == nil || info.Port <= 0 {
 		return nil
 	}
 
-	probeCtx, cancel := context.WithTimeout(ctx, daemonProbeTimeout)
+	probeCtx, cancel := context.WithTimeout(ctx, vossProbeTimeout)
 	defer cancel()
 
-	client := newHTTPClient(daemonProbeTimeout)
+	client := newHTTPClient(vossProbeTimeout)
 	status, _, err := apiRequest(probeCtx, client, info, http.MethodGet, "/__api/ping", nil)
 	if err != nil || status < 200 || status >= 300 {
 		return nil
@@ -207,19 +208,19 @@ func readRunningDaemon(ctx context.Context, dataDir string) *contracts.DaemonInf
 	return info
 }
 
-func waitForDaemon(ctx context.Context, dataDir string, timeout time.Duration) (*contracts.DaemonInfo, error) {
+func waitForVoss(ctx context.Context, dataDir string, timeout time.Duration) (*contracts.VossInfo, error) {
 	deadline := time.Now().Add(timeout)
 	for {
-		if running := readRunningDaemon(ctx, dataDir); running != nil {
+		if running := readRunningVoss(ctx, dataDir); running != nil {
 			return running, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("Timed out waiting for babastudio daemon in %s to start", dataDir)
+			return nil, fmt.Errorf("Timed out waiting for the voss in %s to start", dataDir)
 		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(daemonPollInterval):
+		case <-time.After(vossPollInterval):
 		}
 	}
 }
@@ -241,14 +242,14 @@ func withEnvOverrides(base []string, overrides map[string]string) []string {
 	return out
 }
 
-func startDaemonBackground(
+func startVossBackground(
 	ctx context.Context,
 	flags CommonCliFlags,
 	dataDir string,
 	homeDir string,
 	deps Deps,
-) (*contracts.DaemonInfo, error) {
-	if existing := readRunningDaemon(ctx, dataDir); existing != nil {
+) (*contracts.VossInfo, error) {
+	if existing := readRunningVoss(ctx, dataDir); existing != nil {
 		return existing, nil
 	}
 
@@ -258,7 +259,7 @@ func startDaemonBackground(
 	}
 
 	args := []string{
-		"daemon", "start", "--foreground",
+		"voss", "start", "--foreground",
 		"--data", dataDir,
 		"--home", homeDir,
 	}
@@ -285,43 +286,42 @@ func startDaemonBackground(
 		_ = cmd.Process.Release()
 	}
 
-	return waitForDaemon(ctx, dataDir, daemonStartTimeout)
+	return waitForVoss(ctx, dataDir, vossStartTimeout)
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprintln(w, `baba — Baba Studio Multi-Tab Skill Runtime CLI
+	fmt.Fprintln(w, `baba — opens, reads, and changes the babas of this computer
 
 Usage:
-  baba open [skill] [--id <babaId>] [--headless]     Open Baba Studio, or create/resume a skill tab
-  baba service [status|install|remove]               Inspect, install, or remove the OS auto-boot host daemon
-  baba daemon start|stop|status|restart [--port N]   Manage the running host server/daemon (add --foreground)
-  baba skills                                        List discovered skills
-  baba list [--all]                                  List awake babas (add --all for sleeping ones)
+  baba open                                          Open Baba Studio on this home
+  baba open <skill> [--id <babaId>]                  Create a baba, or wake the one with this babaId
+  baba list [--all]                                  List open babas (add --all for every saved one)
+  baba skills                                        List the skills that have a blueprint
+  baba <babaId> [route] [--full]                     Read a baba: what changed since your last read
+  baba <babaId> [route] <action> [k=v] --gen N       Run an action on the state you read at gen N
+  baba -e "<expr>" -e "<expr>" [--gen N]             Read and act in several steps, one after another
+  baba close <babaId>                                Save a baba and put it to sleep
+  baba reload <babaId>                               Save a baba and start it again from its blueprint's newest code
+  baba reset <babaId>                                Give a baba a clean state
+  baba undo <babaId>                                 Undo the last reset of a baba
   baba rename <babaId> "<name>"                      Name a baba ("" brings back the name from its birth)
   baba avatar <babaId> [file.svg]                    Draw a baba a new avatar, or give it a square SVG
-  baba close <babaId>                                Checkpoint and close a tab
-  baba reload <babaId>                               Checkpoint and live-reload a tab
-  baba reset <babaId>                                Reset a baba to a clean state
-  baba undo <babaId>                                 Undo the last reset of a baba
-  baba <babaId> [route] [--full]                     Read tab view (net diff by default)
-  baba <babaId> [route] <action> [k=v] --gen N       Execute a mutating action with CAS
-  baba <babaId> act <action> [k=v] --gen N           Explicit action form
-  baba -e "<expr>" -e "<expr>" [--gen N]             Atomic multi-step batch
-  baba diagnose [babaId]                             Run audit self-diagnostics
+  baba diagnose [babaId]                             Report friction from the audit log
   baba <babaId|skill> journal "<what went wrong>"    Tell the author of any skill what misled you
   baba [babaId|skill] journal                        Read the home journal, shared by its worktrees
+  baba voss start|stop|status|restart [--port N]     Manage the running voss (add --foreground)
+  baba service [status|install|remove]               Start the voss at every login, or stop doing so
 
 A <babaId> may be the baba's address instead: name, home/name, or voss/home/name (`+"`baba list`"+` shows it).
 
 Flags:
-  --headless         Boot baba in headless VM (QuickJS)
-  --id <babaId>      Explicit babaId when opening or resuming a saved checkpoint
-  --all              Include closed auto-checkpointed babas in `+"`baba list`"+`
-  --gen <N>          Optimistic concurrency generation for mutations
-  --full             Force full ViewSnapshot instead of net diff
-  --json             Emit raw JSON response
+  --id <babaId>      The babaId to create or wake
+  --all              Also list saved babas that are closed
+  --gen <N>          The gen you read. An older one gets 409 and the changes since, and does not run
+  --full             Read the whole view instead of what changed
+  --json             Print the answer as JSON
   --data <dir>       Data folder (BABAVOSS_DATA, default ~/.babavoss)
-  --port <N>         Override BABAVOSS_PORT (0 for ephemeral)
+  --port <N>         Port of the voss (BABAVOSS_PORT, default 7777, 0 for any free one)
   --home <dir>       Act from another home (default: the current folder)
   -v, --version      Print version
   -h, --help         Show this help`)
@@ -369,11 +369,11 @@ func (r rawApiActResponse) toContract() (contracts.ApiActResponse, error) {
 	trimmed := bytes.TrimSpace(r.ViewRaw)
 	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
 		if r.Status == 409 {
-			var snap contracts.ViewSnapshot
-			if err := json.Unmarshal(trimmed, &snap); err != nil {
+			var view contracts.BabaView
+			if err := json.Unmarshal(trimmed, &view); err != nil {
 				return contracts.ApiActResponse{}, err
 			}
-			out.ViewSnap = &snap
+			out.ConflictView = &view
 		} else {
 			var view contracts.ViewReadResult
 			if err := json.Unmarshal(trimmed, &view); err != nil {
@@ -487,8 +487,8 @@ func formatActOutcome(res contracts.ApiActResponse) (int, string) {
 	}
 	if res.Diff != nil && !res.Diff.Empty {
 		lines = append(lines, core.FormatViewDiff(label, res.ExpectedGen, res.CurrentGen, *res.Diff))
-	} else if res.ViewSnap != nil {
-		lines = append(lines, core.FormatViewSnapshot(label, res.CurrentGen, *res.ViewSnap))
+	} else if res.ConflictView != nil {
+		lines = append(lines, core.FormatView(label, res.CurrentGen, *res.ConflictView))
 	}
 
 	return 3, strings.Join(lines, "\n") + journalInviteLine(res)
@@ -509,15 +509,21 @@ func batchExitCode(data contracts.ApiBatchResponse) int {
 	return 2
 }
 
-func capabilityNamesToStrings(caps []contracts.CapabilityName) []string {
-	out := make([]string, len(caps))
-	for i, c := range caps {
-		out[i] = string(c)
+// declaredWords lists which kinds of paths a blueprint declares.
+func declaredWords(paths contracts.DeclaredPaths) []string {
+	words := make([]string, 0, 3)
+	for _, kind := range []struct {
+		word  string
+		globs []string
+	}{{"read", paths.Read}, {"write", paths.Write}, {"watch", paths.Watch}} {
+		if len(kind.globs) > 0 {
+			words = append(words, kind.word)
+		}
 	}
-	return out
+	return words
 }
 
-type daemonRunningStatusJSON struct {
+type vossRunningStatusJSON struct {
 	Running bool `json:"running"`
 	contracts.ApiStatusResponse
 }
@@ -531,9 +537,9 @@ type openStudioHomeJSON struct {
 type openStudioJSON struct {
 	Home             openStudioHomeJSON    `json:"home"`
 	StudioURL        string                `json:"studioUrl"`
-	HomeURL          string                `json:"homeUrl"`
-	Mode             contracts.HostRunMode `json:"mode"`
-	DaemonInstalled  bool                  `json:"daemonInstalled"`
+	VossURL          string                `json:"vossUrl"`
+	Mode             contracts.VossRunMode `json:"mode"`
+	ServiceInstalled bool                  `json:"serviceInstalled"`
 	ServiceSupported bool                  `json:"serviceSupported"`
 }
 
@@ -559,8 +565,7 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return 0, nil
 	}
 
-	homePaths := stores.ResolveDataDir(cmd.Flags.DataDir)
-	dataDir := homePaths.Root
+	dataDir := stores.ResolveDataDir(cmd.Flags.DataDir).Root
 
 	homeDir, err := resolveHomeDir(cmd.Flags.HomeDir, deps.WorkingDir)
 	if err != nil {
@@ -573,11 +578,11 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return runServiceCommand(ctx, cmd, dataDir, homeDir, client, deps)
 	}
 
-	if cmd.Kind == CommandDaemon {
-		return runDaemonCommand(ctx, cmd, dataDir, homeDir, client, deps)
+	if cmd.Kind == CommandVoss {
+		return runVossCommand(ctx, cmd, dataDir, homeDir, client, deps)
 	}
 
-	info, err := startDaemonBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
+	info, err := startVossBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
 	if err != nil {
 		return 1, err
 	}
@@ -591,7 +596,7 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	case CommandSkills:
 		return runSkillsCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandList:
-		return runBabasCommand(ctx, cmd, info, homeDir, client, deps)
+		return runListCommand(ctx, cmd, info, homeDir, client, deps)
 	case CommandOpen:
 		if cmd.Skill == "" {
 			return runOpenStudioCommand(ctx, cmd, info, homeDir, client, deps)
@@ -625,7 +630,7 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 }
 
 // findAddressed puts a babaId in place of every address the command names, such as "foru" or "cl/foru".
-func findAddressed(ctx context.Context, client *http.Client, info *contracts.DaemonInfo, homeDir string, cmd *ParsedCliCommand) error {
+func findAddressed(ctx context.Context, client *http.Client, info *contracts.VossInfo, homeDir string, cmd *ParsedCliCommand) error {
 	switch cmd.Kind {
 	case CommandClose, CommandReload, CommandUndo, CommandReset, CommandRename, CommandAvatar, CommandDiagnose, CommandJournal, CommandView, CommandAct:
 		id, err := babaAt(ctx, client, info, homeDir, cmd.BabaID)
@@ -650,22 +655,25 @@ func findAddressed(ctx context.Context, client *http.Client, info *contracts.Dae
 	return nil
 }
 
-// babaAt asks the voss which baba an address names. A babaId, a skill name, and whatever an older voss cannot
-// answer come back as they are.
-func babaAt(ctx context.Context, client *http.Client, info *contracts.DaemonInfo, homeDir, target string) (string, error) {
+// babaAt asks the voss which baba an address names. A single word that names none may be a skill,
+// so it comes back as it is.
+func babaAt(ctx context.Context, client *http.Client, info *contracts.VossInfo, homeDir, target string) (string, error) {
 	if strings.TrimSpace(target) == "" {
 		return target, nil
 	}
 	query := url.Values{"target": {target}, "homeDir": {homeDir}}
 	status, raw, err := apiRequest(ctx, client, info, http.MethodGet, "/__api/address?"+query.Encode(), nil)
+	if err != nil {
+		return "", err
+	}
+	if status != http.StatusOK {
+		return "", errors.New(extractAPIError(raw, fmt.Sprintf("No baba at %q", target)))
+	}
 	var res contracts.ApiAddressResponse
-	if err == nil && status == http.StatusOK && json.Unmarshal(raw, &res) == nil && res.BabaID != "" {
-		return res.BabaID, nil
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return "", err
 	}
-	if !strings.Contains(target, "/") || err != nil {
-		return target, err
-	}
-	return "", errors.New(extractAPIError(raw, fmt.Sprintf("No baba at %q", target)))
+	return cmp.Or(res.BabaID, target), nil
 }
 
 func runServiceCommand(
@@ -676,8 +684,8 @@ func runServiceCommand(
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
-	port := stores.ResolveDaemonPort(cmd.Flags.Port)
-	running := readRunningDaemon(ctx, dataDir)
+	port := stores.ResolveVossPort(cmd.Flags.Port)
+	running := readRunningVoss(ctx, dataDir)
 	servicePort := port
 	if running != nil {
 		servicePort = running.Port
@@ -690,7 +698,7 @@ func runServiceCommand(
 
 	manager := service.NewManager(service.Options{
 		Executable: exe,
-		Args:       []string{"daemon", "start", "--foreground"},
+		Args:       []string{"voss", "start", "--foreground"},
 		DataDir:    dataDir,
 		Port:       servicePort,
 		HomeDir:    homeDir,
@@ -700,7 +708,7 @@ func runServiceCommand(
 			}
 			_, _, _ = apiRequest(ctx, client, running, http.MethodPost, "/__api/shutdown", nil)
 			for range serviceShutdownMax {
-				if readRunningDaemon(ctx, dataDir) == nil {
+				if readRunningVoss(ctx, dataDir) == nil {
 					break
 				}
 				select {
@@ -723,7 +731,7 @@ func runServiceCommand(
 			return 0, nil
 		}
 		if !status.Supported {
-			fmt.Fprintln(deps.Stdout, "service: unsupported on this platform (use `baba daemon start`)")
+			fmt.Fprintln(deps.Stdout, "service: unsupported on this platform (use `baba voss start`)")
 			return 0, nil
 		}
 		state := "not installed"
@@ -753,7 +761,7 @@ func runServiceCommand(
 			return 0, nil
 		}
 		fmt.Fprintf(deps.Stdout, "service installed: %s\n", installed.UnitFile)
-		fmt.Fprintf(deps.Stdout, "babastudio auto-starts at login via %s\n", installed.Service.Manager)
+		fmt.Fprintf(deps.Stdout, "the voss starts at every login via %s\n", installed.Service.Manager)
 		return 0, nil
 
 	default:
@@ -776,7 +784,7 @@ func runServiceCommand(
 	}
 }
 
-func runDaemonCommand(
+func runVossCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
 	dataDir string,
@@ -786,14 +794,14 @@ func runDaemonCommand(
 ) (int, error) {
 	switch cmd.Subcommand {
 	case "status":
-		running := readRunningDaemon(ctx, dataDir)
+		running := readRunningVoss(ctx, dataDir)
 		if running == nil {
 			if cmd.Flags.JSON {
-				if err := writeJSON(deps.Stdout, map[string]any{"running": false, "home": dataDir}); err != nil {
+				if err := writeJSON(deps.Stdout, map[string]any{"running": false, "dataDir": dataDir}); err != nil {
 					return 1, err
 				}
 			} else {
-				fmt.Fprintf(deps.Stdout, "babastudio: stopped (data=%s)\n", dataDir)
+				fmt.Fprintf(deps.Stdout, "voss: stopped (data=%s)\n", dataDir)
 			}
 			return 1, nil
 		}
@@ -803,7 +811,7 @@ func runDaemonCommand(
 			return 1, err
 		}
 		if status != http.StatusOK {
-			fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to read daemon status"))
+			fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to read voss status"))
 			return 1, nil
 		}
 
@@ -813,7 +821,7 @@ func runDaemonCommand(
 		}
 
 		if cmd.Flags.JSON {
-			if err := writeJSON(deps.Stdout, daemonRunningStatusJSON{
+			if err := writeJSON(deps.Stdout, vossRunningStatusJSON{
 				Running:           true,
 				ApiStatusResponse: data,
 			}); err != nil {
@@ -826,20 +834,19 @@ func runDaemonCommand(
 		cpuStr := strconv.FormatFloat(data.Health.CPUPercent, 'f', -1, 64)
 		fmt.Fprintf(
 			deps.Stdout,
-			"babastudio: running http://localhost:%d/ mode=%s pid=%d rss=%.1fMB cpu=%s%% backend=%s\n",
+			"voss: running http://localhost:%d/ mode=%s pid=%d rss=%.1fMB cpu=%s%%\n",
 			data.Port,
 			data.Mode,
 			data.PID,
 			rssMb,
 			cpuStr,
-			data.HeadlessBackend,
 		)
 		return 0, nil
 
 	case "restart":
-		running := readRunningDaemon(ctx, dataDir)
+		running := readRunningVoss(ctx, dataDir)
 		if running == nil {
-			info, err := startDaemonBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
+			info, err := startVossBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
 			if err != nil {
 				return 1, err
 			}
@@ -848,7 +855,7 @@ func runDaemonCommand(
 					return 1, err
 				}
 			} else {
-				fmt.Fprintf(deps.Stdout, "babastudio: started http://localhost:%d/ (pid=%d)\n", info.Port, info.PID)
+				fmt.Fprintf(deps.Stdout, "voss: started http://localhost:%d/ (pid=%d)\n", info.Port, info.PID)
 			}
 			return 0, nil
 		}
@@ -858,44 +865,44 @@ func runDaemonCommand(
 			return 1, err
 		}
 		if status != http.StatusOK {
-			fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to restart daemon"))
+			fmt.Fprintln(deps.Stderr, extractAPIError(raw, "Failed to restart voss"))
 			return 1, nil
 		}
 
-		deadline := time.Now().Add(daemonStartTimeout)
+		deadline := time.Now().Add(vossStartTimeout)
 		for time.Now().Before(deadline) {
 			select {
 			case <-ctx.Done():
 				return 1, ctx.Err()
-			case <-time.After(daemonRestartPoll):
+			case <-time.After(vossRestartPoll):
 			}
-			fresh := readRunningDaemon(ctx, dataDir)
+			fresh := readRunningVoss(ctx, dataDir)
 			if fresh != nil && fresh.PID != running.PID {
 				if cmd.Flags.JSON {
 					if err := writeJSON(deps.Stdout, fresh); err != nil {
 						return 1, err
 					}
 				} else {
-					fmt.Fprintf(deps.Stdout, "babastudio: restarted http://localhost:%d/ (pid=%d)\n", fresh.Port, fresh.PID)
+					fmt.Fprintf(deps.Stdout, "voss: restarted http://localhost:%d/ (pid=%d)\n", fresh.Port, fresh.PID)
 				}
 				return 0, nil
 			}
 		}
 
-		fmt.Fprintln(deps.Stdout, "babastudio: restart triggered")
+		fmt.Fprintln(deps.Stdout, "voss: restart triggered")
 		return 0, nil
 
 	case "stop":
 		paths := stores.ResolveDataDir(dataDir)
-		info, _ := stores.ReadDaemonInfo(paths)
-		running := readRunningDaemon(ctx, dataDir)
+		info, _ := stores.ReadVossInfo(paths)
+		running := readRunningVoss(ctx, dataDir)
 		if running != nil {
 			_, _, _ = apiRequest(ctx, client, running, http.MethodPost, "/__api/shutdown", nil)
 			if !waitProcessExit(running.PID, 2*time.Second) {
 				_ = terminateProcess(running.PID, 2*time.Second)
-				_ = stores.RemoveDaemonInfo(paths)
+				_ = stores.RemoveVossInfo(paths)
 			}
-			fmt.Fprintf(deps.Stdout, "babastudio: stopped (pid=%d)\n", running.PID)
+			fmt.Fprintf(deps.Stdout, "voss: stopped (pid=%d)\n", running.PID)
 			return 0, nil
 		}
 
@@ -903,29 +910,29 @@ func runDaemonCommand(
 			if err := terminateProcess(info.PID, 2*time.Second); err != nil {
 				return 1, err
 			}
-			_ = stores.RemoveDaemonInfo(paths)
-			fmt.Fprintf(deps.Stdout, "babastudio: stopped (pid=%d)\n", info.PID)
+			_ = stores.RemoveVossInfo(paths)
+			fmt.Fprintf(deps.Stdout, "voss: stopped (pid=%d)\n", info.PID)
 			return 0, nil
 		}
 
 		if info != nil {
-			_ = stores.RemoveDaemonInfo(paths)
+			_ = stores.RemoveVossInfo(paths)
 		}
-		fmt.Fprintln(deps.Stdout, "babastudio: already stopped")
+		fmt.Fprintln(deps.Stdout, "voss: already stopped")
 		return 0, nil
 
 	default: // start
 		if cmd.Foreground {
-			if deps.RunForegroundDaemon == nil {
-				return 1, errors.New("foreground daemon runner is not configured")
+			if deps.RunForegroundVoss == nil {
+				return 1, errors.New("foreground voss runner is not configured")
 			}
-			if err := deps.RunForegroundDaemon(ctx, dataDir, homeDir, cmd.Flags.Port); err != nil {
+			if err := deps.RunForegroundVoss(ctx, dataDir, homeDir, cmd.Flags.Port); err != nil {
 				return 1, err
 			}
 			return 0, nil
 		}
 
-		info, err := startDaemonBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
+		info, err := startVossBackground(ctx, cmd.Flags, dataDir, homeDir, deps)
 		if err != nil {
 			return 1, err
 		}
@@ -934,7 +941,7 @@ func runDaemonCommand(
 				return 1, err
 			}
 		} else {
-			fmt.Fprintf(deps.Stdout, "babastudio: started http://localhost:%d/ (pid=%d)\n", info.Port, info.PID)
+			fmt.Fprintf(deps.Stdout, "voss: started http://localhost:%d/ (pid=%d)\n", info.Port, info.PID)
 		}
 		return 0, nil
 	}
@@ -943,7 +950,7 @@ func runDaemonCommand(
 func runSkillsCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -978,23 +985,19 @@ func runSkillsCommand(
 		if s.HasUI {
 			kind = "visual"
 		}
-		caps := capabilityNamesToStrings(s.Capabilities.DeclaredNames())
-		fmt.Fprintf(
-			deps.Stdout,
-			"  %s  %s  %s  caps=[%s]\n",
-			s.Name,
-			kind,
-			s.Mode,
-			strings.Join(caps, ","),
-		)
+		note := ""
+		if s.BundleSha256 == "" {
+			note = "  not built"
+		}
+		fmt.Fprintf(deps.Stdout, "  %s  %s  paths=[%s]%s\n", s.Name, kind, strings.Join(declaredWords(s.Paths), ","), note)
 	}
 	return 0, nil
 }
 
-func runBabasCommand(
+func runListCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1035,7 +1038,7 @@ func runBabasCommand(
 			"  %s  %s  [%s]  gen=%d  %s  %s\n",
 			p.BabaID,
 			p.Skill,
-			p.Runtime,
+			p.Status,
 			p.Gen,
 			p.Route,
 			p.StudioURL,
@@ -1074,7 +1077,7 @@ func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
 		lines = append(lines, strings.Join(parts, "  "))
 	}
 	if p.RunsElsewhere {
-		lines = append(lines, "runs in another babavoss on this computer")
+		lines = append(lines, "runs in another voss on this computer")
 	}
 	if p.UpdateFailed != "" {
 		lines = append(lines, "Runs its old code. "+p.UpdateFailed)
@@ -1098,15 +1101,15 @@ func formatAge(age time.Duration) string {
 func runOpenStudioCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	var (
-		projStatus int
-		projRaw    []byte
-		projErr    error
+		homeStatus int
+		homeRaw    []byte
+		homeErr    error
 		statusCode int
 		statusRaw  []byte
 		statusErr  error
@@ -1116,7 +1119,7 @@ func runOpenStudioCommand(
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		projStatus, projRaw, projErr = apiRequest(
+		homeStatus, homeRaw, homeErr = apiRequest(
 			ctx,
 			client,
 			info,
@@ -1131,23 +1134,23 @@ func runOpenStudioCommand(
 	}()
 	wg.Wait()
 
-	if projErr != nil {
-		return 1, projErr
+	if homeErr != nil {
+		return 1, homeErr
 	}
-	if projStatus != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(projRaw, fmt.Sprintf("Failed to register home %s", homeDir)))
+	if homeStatus != http.StatusOK {
+		fmt.Fprintln(deps.Stderr, extractAPIError(homeRaw, fmt.Sprintf("Failed to add home %s", homeDir)))
 		return 1, nil
 	}
 	if statusErr != nil {
 		return 1, statusErr
 	}
 	if statusCode != http.StatusOK {
-		fmt.Fprintln(deps.Stderr, extractAPIError(statusRaw, "Failed to read daemon status"))
+		fmt.Fprintln(deps.Stderr, extractAPIError(statusRaw, "Failed to read voss status"))
 		return 1, nil
 	}
 
 	var home contracts.ApiHomeSummary
-	if err := json.Unmarshal(projRaw, &home); err != nil {
+	if err := json.Unmarshal(homeRaw, &home); err != nil {
 		return 1, err
 	}
 	var statusData contracts.ApiStatusResponse
@@ -1156,8 +1159,8 @@ func runOpenStudioCommand(
 	}
 
 	studioURL := fmt.Sprintf("http://localhost:%d/%s", info.Port, url.PathEscape(home.Slug))
-	homeURL := fmt.Sprintf("http://localhost:%d/", info.Port)
-	daemonInstalled := statusData.Mode == contracts.HostRunModeService || statusData.Service.Installed
+	vossURL := fmt.Sprintf("http://localhost:%d/", info.Port)
+	serviceInstalled := statusData.Mode == contracts.VossRunModeService || statusData.Service.Installed
 
 	if cmd.Flags.JSON {
 		payload := openStudioJSON{
@@ -1167,9 +1170,9 @@ func runOpenStudioCommand(
 				Path: home.Path,
 			},
 			StudioURL:        studioURL,
-			HomeURL:          homeURL,
+			VossURL:          vossURL,
 			Mode:             statusData.Mode,
-			DaemonInstalled:  daemonInstalled,
+			ServiceInstalled: serviceInstalled,
 			ServiceSupported: statusData.Service.Supported,
 		}
 		return 0, writeJSON(deps.Stdout, payload)
@@ -1177,14 +1180,14 @@ func runOpenStudioCommand(
 
 	fmt.Fprintf(deps.Stdout, "studio:  %s\n", studioURL)
 	fmt.Fprintf(deps.Stdout, "home:    %s (%s)\n", home.Name, home.Path)
-	if daemonInstalled {
-		fmt.Fprintf(deps.Stdout, "daemon:  installed (%s)\n", statusData.Service.Manager)
+	if serviceInstalled {
+		fmt.Fprintf(deps.Stdout, "voss:    installed (%s)\n", statusData.Service.Manager)
 	} else {
-		fmt.Fprintln(deps.Stdout, "daemon:  temporary (auto-start service not installed)")
-		fmt.Fprintf(deps.Stdout, "homes:   %s\n", homeURL)
+		fmt.Fprintln(deps.Stdout, "voss:    temporary (it does not start at login)")
+		fmt.Fprintf(deps.Stdout, "homes:   %s\n", vossURL)
 		fmt.Fprintf(
 			deps.Stdout,
-			"tip:     install the auto-start daemon from Settings so the next run is faster and babavoss stays on port %d\n",
+			"tip:     let the voss start at login from Settings, so it is always there on port %d\n",
 			info.Port,
 		)
 	}
@@ -1194,18 +1197,17 @@ func runOpenStudioCommand(
 func runOpenSkillCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	req := contracts.ApiOpenBabaRequest{
-		Skill:    cmd.Skill,
-		BabaID:   cmd.Flags.ID,
-		Headless: cmd.Flags.Headless,
-		HomeDir:  homeDir,
+		Skill:   cmd.Skill,
+		BabaID:  cmd.Flags.ID,
+		HomeDir: homeDir,
 	}
-	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, "/__api/open", req)
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, "/__api/babas", req)
 	if err != nil {
 		return 1, err
 	}
@@ -1228,7 +1230,7 @@ func runOpenSkillCommand(
 		"%s  %s  [%s]  gen=%d  %s\n",
 		data.BabaID,
 		data.Skill,
-		data.Runtime,
+		data.Status,
 		data.Gen,
 		data.StudioURL,
 	)
@@ -1241,7 +1243,7 @@ func runOpenSkillCommand(
 func runCloseCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1251,8 +1253,8 @@ func runCloseCommand(
 		client,
 		info,
 		http.MethodPost,
-		"/__api/close",
-		contracts.ApiCloseBabaRequest{BabaID: cmd.BabaID, HomeDir: homeDir},
+		fmt.Sprintf("/__api/babas/%s/close", url.PathEscape(cmd.BabaID)),
+		contracts.ApiHomeRequest{HomeDir: homeDir},
 	)
 	if err != nil {
 		return 1, err
@@ -1278,7 +1280,7 @@ func runCloseCommand(
 func runReloadCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1288,8 +1290,8 @@ func runReloadCommand(
 		client,
 		info,
 		http.MethodPost,
-		"/__api/reload",
-		contracts.ApiReloadBabaRequest{BabaID: cmd.BabaID, HomeDir: homeDir},
+		fmt.Sprintf("/__api/babas/%s/reload", url.PathEscape(cmd.BabaID)),
+		contracts.ApiHomeRequest{HomeDir: homeDir},
 	)
 	if err != nil {
 		return 1, err
@@ -1318,7 +1320,7 @@ func runReloadCommand(
 func runRenameCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1349,7 +1351,7 @@ func runRenameCommand(
 func runAvatarCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1391,7 +1393,7 @@ func runAvatarCommand(
 func runResetCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1403,7 +1405,7 @@ func runResetCommand(
 		info,
 		http.MethodPost,
 		path,
-		contracts.ApiResetBabaRequest{HomeDir: homeDir},
+		contracts.ApiHomeRequest{HomeDir: homeDir},
 	)
 	if err != nil {
 		return 1, err
@@ -1432,13 +1434,13 @@ func runResetCommand(
 func runUndoCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
 	path := fmt.Sprintf("/__api/babas/%s/undo", url.PathEscape(cmd.BabaID))
-	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, path, contracts.ApiUndoResetRequest{HomeDir: homeDir})
+	status, raw, err := apiRequest(ctx, client, info, http.MethodPost, path, contracts.ApiHomeRequest{HomeDir: homeDir})
 	if err != nil {
 		return 1, err
 	}
@@ -1466,7 +1468,7 @@ func runUndoCommand(
 func runDiagnoseCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	client *http.Client,
 	deps Deps,
 ) (int, error) {
@@ -1532,7 +1534,7 @@ func journalInviteLine(res contracts.ApiActResponse) string {
 func runJournalCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1594,7 +1596,7 @@ func runJournalCommand(
 func runViewCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1643,7 +1645,7 @@ func runViewCommand(
 func runActCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,
@@ -1705,7 +1707,7 @@ func runActCommand(
 func runBatchCommand(
 	ctx context.Context,
 	cmd ParsedCliCommand,
-	info *contracts.DaemonInfo,
+	info *contracts.VossInfo,
 	homeDir string,
 	client *http.Client,
 	deps Deps,

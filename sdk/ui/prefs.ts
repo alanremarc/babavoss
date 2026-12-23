@@ -1,4 +1,4 @@
-// Local per-origin UI preference persistence (sidebar widths, collapses, tree folds) with zero host coupling
+// Local per-origin UI preference persistence (sidebar widths, collapses, tree folds) in the browser's own storage
 
 import { useCallback, useState, useSyncExternalStore } from "react"
 

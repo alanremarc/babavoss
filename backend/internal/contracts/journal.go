@@ -1,4 +1,4 @@
-// Agent journal contracts: free-text testimony about a skill, anchored by the daemon to the trouble that preceded it.
+// Agent journal contracts: free-text testimony about a skill, anchored by the voss to the trouble that preceded it.
 package contracts
 
 const (
@@ -17,7 +17,7 @@ type JournalAnchor struct {
 	Reason  string         `json:"reason,omitempty"`
 }
 
-// JournalEntry is one line of testimony. The author writes Text; the CLI and the daemon stamp everything else.
+// JournalEntry is one line of testimony. The author writes Text; the CLI and the voss stamp everything else.
 type JournalEntry struct {
 	TS     string     `json:"ts"`
 	Skill  string     `json:"skill"`
@@ -45,6 +45,7 @@ type JournalFile struct {
 type ApiJournalWriteRequest struct {
 	Target  string `json:"target"`
 	Text    string `json:"text"`
+	Home    string `json:"home,omitempty"`
 	HomeDir string `json:"homeDir,omitempty"`
 	Session string `json:"session,omitempty"`
 }

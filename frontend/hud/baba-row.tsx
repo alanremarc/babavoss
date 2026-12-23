@@ -8,13 +8,13 @@ import { useStudio } from "../context.tsx"
 import { homePath } from "../homes.ts"
 import { HIGHLIGHT } from "../list-row.ts"
 import { babaPlace } from "../studio-routes.ts"
-import { BabaMenu, changeOf, stateOf } from "./baba-menu.tsx"
+import { BabaMenu, changeOf, statusOf } from "./baba-menu.tsx"
 import { Menu, MenuDots } from "./menu.tsx"
 import { SHEET_ROW } from "./parts.tsx"
 
 /** Who a baba is in words, for whoever cannot see its pill or wants more than it shows. */
 export function babaHint(baba: ApiBabaSummary): string {
-  return [babaName(baba), `${baba.skill} · ${stateOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
+  return [babaName(baba), `${baba.skill} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
 }
 
 export function BabaRow({
@@ -56,7 +56,7 @@ export function BabaRow({
           href={homePath(home.slug, babaPlace(baba.babaId))}
           tabIndex={-1}
           data-run=""
-          aria-label={`${babaName(baba)}, ${about}, ${stateOf(baba)}. ${changeOf(baba)}`}
+          aria-label={`${babaName(baba)}, ${about}, ${statusOf(baba)}. ${changeOf(baba)}`}
           title={babaHint(baba)}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {

@@ -13,30 +13,12 @@ import {
   type ImportedCssSheet,
 } from "./build-utils.ts"
 
-/** A blueprint, and the bundle built from it. Skills written before babas say `surface`, and their dist/ keeps that name. */
-const BLUEPRINT_FILES = [
-  { manifest: "blueprint.json", bundle: "blueprint.js" },
-  { manifest: "surface.json", bundle: "surface.js" },
-] as const
+const MANIFEST = "blueprint.json"
 
-type BlueprintFiles = (typeof BLUEPRINT_FILES)[number]
-
-async function findBlueprint(skillDir: string): Promise<BlueprintFiles | undefined> {
-  for (const files of BLUEPRINT_FILES) {
-    if (await pathExists(join(skillDir, files.manifest))) {
-      return files
-    }
-  }
-
-  return undefined
-}
-
-function buildSplitSkillHtml(manifest: BlueprintManifest, bundle: string, cssFiles: readonly string[], hasUiScript: boolean): string {
-  const links = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />`).join("\n")
-  const scripts = [
-    `  <script type="module" src="/${bundle}"></script>`,
-    ...(hasUiScript ? [`  <script type="module" src="/ui.js"></script>`] : []),
-  ].join("\n")
+/** The page of a screen loads `ui.js` alone: the voss runs the program, and connects the page to it. */
+function buildPageHtml(manifest: BlueprintManifest, cssFiles: readonly string[], hasUiScript: boolean): string {
+  const head = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />\n`).join("")
+  const script = hasUiScript ? `  <script type="module" src="/ui.js"></script>\n` : ""
 
   return `<!doctype html>
 <html lang="en">
@@ -44,12 +26,10 @@ function buildSplitSkillHtml(manifest: BlueprintManifest, bundle: string, cssFil
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${manifest.name}</title>
-${links}
-</head>
+${head}</head>
 <body>
   <div id="app"></div>
-${scripts}
-</body>
+${script}</body>
 </html>
 `
 }
@@ -80,11 +60,10 @@ function parseSkillManifest(raw: unknown, file: string): BlueprintManifest {
 }
 
 export async function buildSplitSkill(skillDir: string): Promise<{ name: string; files: string[] }> {
-  const blueprint = await findBlueprint(skillDir)
-  if (!blueprint) {
-    throw new Error(`No blueprint.json in ${skillDir}`)
+  const manifestPath = join(skillDir, MANIFEST)
+  if (!(await pathExists(manifestPath))) {
+    throw new Error(`No ${MANIFEST} in ${skillDir}`)
   }
-  const manifestPath = join(skillDir, blueprint.manifest)
   const manifest = parseSkillManifest(JSON.parse(await readFile(manifestPath, "utf8")), manifestPath)
   const entryPath = resolve(skillDir, manifest.entry)
   const distDir = resolve(skillDir, manifest.dist)
@@ -92,7 +71,7 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
   await rm(distDir, { recursive: true, force: true })
   await mkdir(distDir, { recursive: true })
 
-  // Phase 1: one self-contained file with no UI and no chunks, so it runs in QuickJS and in browsers
+  // Phase 1: the program, one self-contained file with no UI and no chunks, which the voss runs in QuickJS
   const phase1Result = await Bun.build({
     entrypoints: [entryPath],
     outdir: distDir,
@@ -100,7 +79,7 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
     format: "esm",
     splitting: false,
     naming: {
-      entry: blueprint.bundle,
+      entry: "blueprint.js",
     },
     plugins: [createBabavossBuildPlugin("babavoss-phase1", skillDir)],
   })
@@ -111,7 +90,6 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
   }
 
   const emittedCssFiles: string[] = []
-  let hasUiScript = false
 
   if (manifest.ui) {
     const uiPath = resolve(skillDir, manifest.ui)
@@ -137,7 +115,6 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
       const logs = phase2Result.logs.map((l) => l.message).join("\n")
       throw new Error(`Bun.build Phase 2 UI failed for ${manifest.name}: ${logs}`)
     }
-    hasUiScript = true
 
     const extraScripts = collectTailwindScanFiles(phase2Result.metafile?.inputs)
 
@@ -181,10 +158,10 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
       }
       await writeFile(join(distDir, "index.html"), html, "utf8")
     } else {
-      await writeFile(join(distDir, "index.html"), buildSplitSkillHtml(manifest, blueprint.bundle, emittedCssFiles, hasUiScript), "utf8")
+      await writeFile(join(distDir, "index.html"), buildPageHtml(manifest, emittedCssFiles, true), "utf8")
     }
   } else {
-    await writeFile(join(distDir, "index.html"), buildSplitSkillHtml(manifest, blueprint.bundle, emittedCssFiles, false), "utf8")
+    await writeFile(join(distDir, "index.html"), buildPageHtml(manifest, [], false), "utf8")
   }
 
   const entries = await readdir(distDir, { withFileTypes: true })
@@ -203,7 +180,7 @@ export async function buildAllBundledSkills(): Promise<void> {
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const skillDir = join(REPO_ROOT, root, entry.name)
 
-      if (!entry.isDirectory() || !(await findBlueprint(skillDir))) {
+      if (!entry.isDirectory() || !(await pathExists(join(skillDir, MANIFEST)))) {
         continue
       }
       const result = await buildSplitSkill(skillDir)

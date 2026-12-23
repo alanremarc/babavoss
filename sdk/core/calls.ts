@@ -1,4 +1,4 @@
-// Pure host call rules: control resolution (mirrored from the Go host) and telling a refused call from a failed one
+// Pure host call rules: control resolution (the same as in the voss) and telling a refused call from a failed one
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type { CallControl, CallControls, CallKind, CallRule, ErrorCode, HostErrorShape } from "../contracts/index.ts"
@@ -15,7 +15,7 @@ export function resolveCallControl(
   return byLabel ?? byKind ?? (cause === "agent" && call.kind === "send" ? "ask" : "auto")
 }
 
-const REFUSAL_CODES: readonly ErrorCode[] = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_CAPABILITY_DENIED]
+const REFUSAL_CODES: readonly ErrorCode[] = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_NOT_DECLARED]
 
 // The message of a host call that was not allowed to run, or null when it ran and failed, for example on a missing file.
 export function hostRefusal(err: unknown): string | null {

@@ -4,7 +4,7 @@ import { cn } from "babavoss/ui"
 import type { ApiSkillSummary } from "../sdk/contracts/index.ts"
 import type { SkillEntry } from "./skill-entry.ts"
 
-function settingsHostIdFor(homeSlug?: string): string {
+function settingsHostLabel(homeSlug?: string): string {
   if (!homeSlug) {
     return "baba-settings"
   }
@@ -17,23 +17,11 @@ function settingsHostIdFor(homeSlug?: string): string {
   return clean ? `baba-settings-${clean}` : "baba-settings"
 }
 
-function listSkillCapabilities(apiSkill?: ApiSkillSummary): readonly string[] {
-  if (!apiSkill) {
-    return []
-  }
-  const caps = apiSkill.capabilities
-  const out: string[] = []
-  if (caps["host.fs.read"]) {
-    out.push("host.fs.read")
-  }
-  if (caps["host.fs.write"]) {
-    out.push("host.fs.write")
-  }
-  if (caps["host.fs.watch"]) {
-    out.push("host.fs.watch")
-  }
+/** The host calls that reach the file paths a skill declares. */
+function fileAccessOf(apiSkill?: ApiSkillSummary): readonly string[] {
+  const { read, write, watch } = apiSkill?.paths ?? {}
 
-  return out
+  return [read && "host.fs.read", write && "host.fs.write", watch && "host.fs.watch"].filter((call) => call !== undefined)
 }
 
 function AboutRow({ label, value, mono = false }: { readonly label: string; readonly value: string; readonly mono?: boolean }) {
@@ -64,15 +52,15 @@ export function SkillSettingsPanel({
   readonly homeSlug?: string
   readonly resolvedDark: boolean
 }) {
-  const hostId = settingsHostIdFor(homeSlug)
+  const hostLabel = settingsHostLabel(homeSlug)
   const query = homeSlug ? `&__home=${encodeURIComponent(homeSlug)}` : ""
-  const src = `http://${encodeURIComponent(skill)}.${hostId}.localhost:${port}/?__view=settings${query}`
+  const src = `http://${encodeURIComponent(skill)}.${hostLabel}.localhost:${port}/?__page=settings${query}`
 
   if (hasSettings) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
         <iframe
-          key={`${skill}:${homeSlug ?? "user"}`}
+          key={`${skill}:${homeSlug ?? "person"}`}
           title={`${skill} settings`}
           data-skill-settings-frame={skill}
           src={src}
@@ -91,9 +79,7 @@ export function SkillSettingsPanel({
       ? "Has a screen"
       : "Has no screen"
     : "None"
-  const sourceLabel =
-    apiSkill?.source === "global" || pw?.userHome ? "User (~)" : "Home"
-  const caps = listSkillCapabilities(apiSkill)
+  const access = fileAccessOf(apiSkill)
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-background">
@@ -108,7 +94,7 @@ export function SkillSettingsPanel({
             <AboutRow label="Name" value={title !== skill ? `${title} (${skill})` : skill} />
             {apiSkill?.version && <AboutRow label="Version" value={apiSkill.version} mono />}
             <AboutRow label="Blueprint" value={blueprintLabel} />
-            <AboutRow label="Source" value={sourceLabel} />
+            <AboutRow label="Source" value="Home" />
             {pw?.path && <AboutRow label="Path" value={pw.path} mono />}
             {pw && (
               <AboutRow
@@ -126,8 +112,8 @@ export function SkillSettingsPanel({
             {apiSkill && (
               <AboutRow
                 label="File access"
-                value={caps.length > 0 ? caps.join(" · ") : "None declared"}
-                mono={caps.length > 0}
+                value={access.length > 0 ? access.join(" · ") : "None declared"}
+                mono={access.length > 0}
               />
             )}
           </div>

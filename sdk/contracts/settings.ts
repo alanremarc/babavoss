@@ -1,4 +1,4 @@
-// Studio appearance, theme numbers, and layout convention settings across user, home (git-tracked), and local override layers
+// Studio appearance, theme numbers, and layout convention settings in three layers: the person's, the home's (tracked by git), and local
 
 import type { CallControls } from "./calls.ts"
 import type { ConfigLayer } from "./scope.ts"
@@ -34,12 +34,12 @@ export interface LayeredSettingsSnapshot {
   readonly effective: StudioSettings
   readonly origins: Readonly<Record<StudioSettingKey, SettingsLayerOrigin>>
   readonly layers: {
-    readonly user: StudioSettingsPatch
+    readonly person: StudioSettingsPatch
     readonly home?: StudioSettingsPatch
     readonly local?: StudioSettingsPatch
   }
   readonly files: {
-    readonly user: string
+    readonly person: string
     readonly home?: string
     readonly local?: string
   }
@@ -48,7 +48,7 @@ export interface LayeredSettingsSnapshot {
 export type SkillSettingsValues = Readonly<Record<string, unknown>>
 
 export interface SkillSettingsLayers {
-  readonly user: SkillSettingsValues
+  readonly person: SkillSettingsValues
   readonly home?: SkillSettingsValues
   readonly local?: SkillSettingsValues
 }
@@ -59,19 +59,10 @@ export interface LayeredSkillSettingsSnapshot {
   readonly origins: Readonly<Record<string, SettingsLayerOrigin>>
   readonly layers: SkillSettingsLayers
   readonly files: {
-    readonly user: string
+    readonly person: string
     readonly home?: string
     readonly local?: string
   }
-}
-
-export interface ApiSkillSettingsPatchRequest {
-  readonly layer?: ConfigLayer
-  readonly home?: string
-  readonly homeDir?: string
-  readonly values?: SkillSettingsValues
-  readonly reset?: boolean
-  readonly keys?: readonly string[]
 }
 
 export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {

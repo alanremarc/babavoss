@@ -1,4 +1,4 @@
-// Unit and HTTP-mocked integration tests for backend/internal/cli argument parsing and command execution.
+// Tests of the baba command: how it reads arguments, and what it asks and prints with a voss that is a mock.
 package cli
 
 import (
@@ -95,29 +95,29 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		}
 	})
 
-	t.Run("daemon subcommands", func(t *testing.T) {
-		cmd, err := ParseCliArgs([]string{"daemon", "start", "--port", "0", "--foreground"})
+	t.Run("voss subcommands", func(t *testing.T) {
+		cmd, err := ParseCliArgs([]string{"voss", "start", "--port", "0", "--foreground"})
 		if err != nil {
-			t.Fatalf("daemon start parse error: %v", err)
+			t.Fatalf("voss start parse error: %v", err)
 		}
-		if cmd.Kind != CommandDaemon || cmd.Subcommand != "start" || !cmd.Foreground || cmd.Flags.Port == nil || *cmd.Flags.Port != 0 {
-			t.Fatalf("unexpected daemon start: %#v", cmd)
+		if cmd.Kind != CommandVoss || cmd.Subcommand != "start" || !cmd.Foreground || cmd.Flags.Port == nil || *cmd.Flags.Port != 0 {
+			t.Fatalf("unexpected voss start: %#v", cmd)
 		}
 
-		cmd, err = ParseCliArgs([]string{"daemon", "restart"})
-		if err != nil || cmd.Kind != CommandDaemon || cmd.Subcommand != "restart" {
-			t.Fatalf("unexpected daemon restart: %#v, err=%v", cmd, err)
+		cmd, err = ParseCliArgs([]string{"voss", "restart"})
+		if err != nil || cmd.Kind != CommandVoss || cmd.Subcommand != "restart" {
+			t.Fatalf("unexpected voss restart: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"daemon", "stop"})
-		if err != nil || cmd.Kind != CommandDaemon || cmd.Subcommand != "stop" {
-			t.Fatalf("unexpected daemon stop: %#v, err=%v", cmd, err)
+		cmd, err = ParseCliArgs([]string{"voss", "stop"})
+		if err != nil || cmd.Kind != CommandVoss || cmd.Subcommand != "stop" {
+			t.Fatalf("unexpected voss stop: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"daemon", "status"})
-		if err != nil || cmd.Kind != CommandDaemon || cmd.Subcommand != "status" {
-			t.Fatalf("unexpected daemon status: %#v, err=%v", cmd, err)
+		cmd, err = ParseCliArgs([]string{"voss", "status"})
+		if err != nil || cmd.Kind != CommandVoss || cmd.Subcommand != "status" {
+			t.Fatalf("unexpected voss status: %#v, err=%v", cmd, err)
 		}
-		if _, err := ParseCliArgs([]string{"daemon"}); err == nil {
-			t.Fatalf("expected error for missing daemon subcommand")
+		if _, err := ParseCliArgs([]string{"voss"}); err == nil {
+			t.Fatalf("expected error for missing voss subcommand")
 		}
 	})
 
@@ -132,20 +132,13 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 			t.Fatalf("unexpected babas --all: %#v, err=%v", cmd, err)
 		}
 
-		for _, alias := range []string{"ls", "/"} {
-			cmd, err = ParseCliArgs([]string{alias})
-			if err != nil || cmd.Kind != CommandList {
-				t.Fatalf("unexpected alias %q: %#v, err=%v", alias, cmd, err)
-			}
-		}
-
 		openStudio, err := ParseCliArgs([]string{"open"})
 		if err != nil || openStudio.Kind != CommandOpen || openStudio.Skill != "" {
 			t.Fatalf("unexpected open studio: %#v, err=%v", openStudio, err)
 		}
 
-		openSkill, err := ParseCliArgs([]string{"open", "board", "--headless"})
-		if err != nil || openSkill.Kind != CommandOpen || openSkill.Skill != "board" || !openSkill.Flags.Headless {
+		openSkill, err := ParseCliArgs([]string{"open", "board"})
+		if err != nil || openSkill.Kind != CommandOpen || openSkill.Skill != "board" {
 			t.Fatalf("unexpected open skill: %#v, err=%v", openSkill, err)
 		}
 		openCustom, err := ParseCliArgs([]string{"open", "board", "--id", "p-custom"})
@@ -189,9 +182,6 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
 			t.Fatalf("unexpected journal write: %#v, err=%v", cmd, err)
 		}
-		if _, err := ParseCliArgs([]string{"pack", "notes"}); err == nil {
-			t.Fatalf("expected pack to return clear rejection error")
-		}
 	})
 
 	t.Run("view and act forms", func(t *testing.T) {
@@ -203,7 +193,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 			t.Fatalf("unexpected view: %#v", viewCmd)
 		}
 
-		actJSON, err := ParseCliArgs([]string{"p-a1", "act", "add", "--gen", "2", `{"text":"hi"}`})
+		actJSON, err := ParseCliArgs([]string{"p-a1", "add", "--gen", "2", `{"text":"hi"}`})
 		if err != nil {
 			t.Fatalf("act JSON parse error: %v", err)
 		}
@@ -240,7 +230,7 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		if _, err := ParseCliArgs([]string{"p-a1", "add", "--gen", "-1"}); err == nil {
 			t.Fatalf("expected error for negative --gen")
 		}
-		if _, err := ParseCliArgs([]string{"daemon", "start", "--port", "70000"}); err == nil {
+		if _, err := ParseCliArgs([]string{"voss", "start", "--port", "70000"}); err == nil {
 			t.Fatalf("expected error for out-of-range --port")
 		}
 	})
@@ -287,9 +277,9 @@ func TestParseCliArgsBatchExpressions(t *testing.T) {
 	}
 }
 
-// --- Mock daemon test harness ---
+// --- Mock voss test harness ---
 
-type testDaemonEnv struct {
+type testVossEnv struct {
 	dataDir string
 	homeDir string
 	port    int
@@ -297,7 +287,7 @@ type testDaemonEnv struct {
 	server  *httptest.Server
 }
 
-func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
+func setupMockVoss(t *testing.T, handler http.HandlerFunc) *testVossEnv {
 	t.Helper()
 	dataDir := t.TempDir()
 	homeDir := filepath.Join(t.TempDir(), "my-home")
@@ -311,6 +301,10 @@ func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 			})
 			return
 		}
+		if r.URL.Path == "/__api/address" { // no word a test uses is a name
+			writeJSONResp(w, http.StatusOK, contracts.ApiAddressResponse{})
+			return
+		}
 		handler(w, r)
 	}))
 	t.Cleanup(srv.Close)
@@ -321,7 +315,7 @@ func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 	}
 
 	paths := stores.ResolveDataDir(dataDir)
-	err := stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
+	err := stores.WriteVossInfo(paths, contracts.VossInfo{
 		PID:       99999999,
 		Port:      tcpAddr.Port,
 		Version:   DefaultVersion,
@@ -330,10 +324,10 @@ func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 		DataDir:   dataDir,
 	})
 	if err != nil {
-		t.Fatalf("WriteDaemonInfo failed: %v", err)
+		t.Fatalf("WriteVossInfo failed: %v", err)
 	}
 
-	return &testDaemonEnv{
+	return &testVossEnv{
 		dataDir: dataDir,
 		homeDir: homeDir,
 		port:    tcpAddr.Port,
@@ -342,7 +336,7 @@ func setupMockDaemon(t *testing.T, handler http.HandlerFunc) *testDaemonEnv {
 	}
 }
 
-func (e *testDaemonEnv) runCLI(args ...string) (int, string, string) {
+func (e *testVossEnv) runCLI(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
 	fullArgs := append([]string{"--data", e.dataDir}, args...)
 	code := Run(context.Background(), fullArgs, Deps{
@@ -362,15 +356,15 @@ func writeJSONResp(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func sampleStatus(port int, mode contracts.HostRunMode, installed bool) contracts.ApiStatusResponse {
+func sampleStatus(port int, mode contracts.VossRunMode, installed bool) contracts.ApiStatusResponse {
 	return contracts.ApiStatusResponse{
-		PID:             4242,
-		Port:            port,
-		Version:         "0.95.0-dev",
-		DataDir:         "/tmp/home",
-		UptimeMs:        1234,
-		HeadlessBackend: "qjs",
-		Mode:            mode,
+		PID:      4242,
+		Port:     port,
+		Version:  "0.95.0-dev",
+		DataDir:  "/tmp/home",
+		UptimeMs: 1234,
+		VM:       "qjs",
+		Mode:     mode,
 		Service: contracts.ServiceStatus{
 			Supported:      true,
 			Platform:       "linux",
@@ -380,7 +374,7 @@ func sampleStatus(port int, mode contracts.HostRunMode, installed bool) contract
 			InstallCommand: "baba service install",
 			RemoveCommand:  "baba service remove",
 		},
-		Health: contracts.HostHealth{
+		Health: contracts.VossHealth{
 			Status:     "ok",
 			RSSBytes:   52 * 1024 * 1024,
 			CPUPercent: 1.5,
@@ -391,11 +385,11 @@ func sampleStatus(port int, mode contracts.HostRunMode, installed bool) contract
 // --- CLI execution tests ---
 
 func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
-	var env *testDaemonEnv
-	mode := contracts.HostRunModeEphemeral
+	var env *testVossEnv
+	mode := contracts.VossRunModeTemporary
 	installed := false
 
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
@@ -419,7 +413,7 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 		}
 	})
 
-	// Temporary daemon (text)
+	// Temporary voss (text)
 	code, out, errOut := env.runCLI("open")
 	if code != 0 || errOut != "" {
 		t.Fatalf("open temporary failed: code=%d stderr=%q", code, errOut)
@@ -428,16 +422,16 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 		"studio:  http://localhost:",
 		"/my-home\nhome:",
 		"home:    my-home (" + env.homeDir + ")",
-		"daemon:  temporary (auto-start service not installed)",
+		"voss:    temporary (it does not start at login)",
 		"homes:   http://localhost:",
-		"tip:     install the auto-start daemon from Settings",
+		"tip:     let the voss start at login from Settings",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("open temporary text missing %q:\n%s", want, out)
 		}
 	}
 
-	// Temporary daemon (--json)
+	// Temporary voss (--json)
 	code, out, errOut = env.runCLI("open", "--json")
 	if code != 0 || errOut != "" {
 		t.Fatalf("open temporary --json failed: code=%d stderr=%q", code, errOut)
@@ -446,26 +440,26 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
 		t.Fatalf("invalid JSON from open --json: %v\n%s", err, out)
 	}
-	if parsed["daemonInstalled"] != false || parsed["serviceSupported"] != true || parsed["mode"] != "ephemeral" {
+	if parsed["serviceInstalled"] != false || parsed["serviceSupported"] != true || parsed["mode"] != "temporary" {
 		t.Fatalf("unexpected open temporary JSON: %#v", parsed)
 	}
-	projObj, _ := parsed["home"].(map[string]any)
-	if projObj["slug"] != "my-home" || projObj["path"] != env.homeDir {
-		t.Fatalf("unexpected home object in JSON: %#v", projObj)
+	homeObj, _ := parsed["home"].(map[string]any)
+	if homeObj["slug"] != "my-home" || homeObj["path"] != env.homeDir {
+		t.Fatalf("unexpected home object in JSON: %#v", homeObj)
 	}
 
-	// Installed daemon (text + json)
-	mode = contracts.HostRunModeService
+	// Installed voss (text + json)
+	mode = contracts.VossRunModeService
 	installed = true
 	code, out, errOut = env.runCLI("open")
 	if code != 0 || errOut != "" {
 		t.Fatalf("open installed failed: code=%d stderr=%q", code, errOut)
 	}
-	if !strings.Contains(out, "daemon:  installed (systemd)") {
-		t.Fatalf("expected installed daemon line:\n%s", out)
+	if !strings.Contains(out, "voss:    installed (systemd)") {
+		t.Fatalf("expected installed voss line:\n%s", out)
 	}
 	if strings.Contains(out, "homes:") || strings.Contains(out, "tip:") {
-		t.Fatalf("installed daemon output should omit home/tip:\n%s", out)
+		t.Fatalf("installed voss output should omit home/tip:\n%s", out)
 	}
 
 	code, out, _ = env.runCLI("open", "--json")
@@ -476,28 +470,28 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	if parsed["daemonInstalled"] != true || parsed["mode"] != "service" {
+	if parsed["serviceInstalled"] != true || parsed["mode"] != "service" {
 		t.Fatalf("unexpected open installed JSON: %#v", parsed)
 	}
 }
 
 func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
-	var env *testDaemonEnv
+	var env *testVossEnv
 	var lastOpenReq contracts.ApiOpenBabaRequest
 	var lastBabasQuery string
 
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
-			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/open":
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas":
 			_ = json.NewDecoder(r.Body).Decode(&lastOpenReq)
 			writeJSONResp(w, http.StatusOK, contracts.ApiOpenBabaResponse{
 				BabaID:    "p-custom",
 				Skill:     lastOpenReq.Skill,
-				Runtime:   contracts.BabaRuntimeHeadless,
+				Status:    contracts.BabaAwake,
 				Gen:       0,
 				URL:       "http://board.p-custom.localhost:7777/",
 				StudioURL: "http://localhost:7777/p/p-custom",
@@ -512,7 +506,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 					{
 						BabaID:    "p-1",
 						Skill:     "imagine",
-						Runtime:   contracts.BabaRuntimeBrowser,
+						Status:    contracts.BabaShown,
 						Gen:       3,
 						Route:     "/",
 						StudioURL: "http://localhost:7777/p/p-1",
@@ -525,10 +519,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 					{
 						Name:  "imagine",
 						HasUI: true,
-						Mode:  contracts.SkillBundleDev,
-						Capabilities: contracts.CapabilityDeclarations{
-							FsRead: &contracts.FsCapabilityScope{Paths: []string{"**"}},
-						},
+						Paths: contracts.DeclaredPaths{Read: []string{"**"}},
 					},
 				},
 			})
@@ -553,9 +544,9 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 				OK: true, BabaID: "review-abc", Skill: "review", Gen: 4,
 				CanUndo: true,
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/close":
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/p-1/close":
 			writeJSONResp(w, http.StatusOK, contracts.ApiCloseBabaResponse{OK: true, BabaID: "p-1", Gen: 3, Saved: true})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/reload":
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/p-1/reload":
 			writeJSONResp(w, http.StatusOK, contracts.ApiReloadBabaResponse{OK: true, BabaID: "p-1", Skill: "imagine", Gen: 3, BundleSha256: "abc123"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -563,14 +554,14 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	})
 
 	// open <skill>
-	code, out, errOut := env.runCLI("open", "board", "--headless")
+	code, out, errOut := env.runCLI("open", "board")
 	if code != 0 || errOut != "" {
 		t.Fatalf("open skill failed: code=%d stderr=%q", code, errOut)
 	}
-	if lastOpenReq.Skill != "board" || !lastOpenReq.Headless || lastOpenReq.HomeDir != env.homeDir {
+	if lastOpenReq.Skill != "board" || lastOpenReq.HomeDir != env.homeDir {
 		t.Fatalf("unexpected open request body: %#v", lastOpenReq)
 	}
-	if strings.TrimSpace(out) != "p-custom  board  [headless]  gen=0  http://localhost:7777/p/p-custom" {
+	if strings.TrimSpace(out) != "p-custom  board  [awake]  gen=0  http://localhost:7777/p/p-custom" {
 		t.Fatalf("unexpected open skill output: %q", out)
 	}
 
@@ -614,7 +605,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 		t.Fatalf("babas --all failed: code=%d query=%q", code, lastBabasQuery)
 	}
 	if !strings.Contains(out, "notice: opened by person: imagine (p-1)") ||
-		!strings.Contains(out, "  p-1  imagine  [browser]  gen=3  /  http://localhost:7777/p/p-1") {
+		!strings.Contains(out, "  p-1  imagine  [shown]  gen=3  /  http://localhost:7777/p/p-1") {
 		t.Fatalf("unexpected babas output:\n%s", out)
 	}
 
@@ -623,7 +614,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("skills failed: code=%d", code)
 	}
-	if !strings.Contains(out, "  imagine  visual  dev  caps=[host.fs.read]") {
+	if !strings.Contains(out, "  imagine  visual  paths=[read]  not built") {
 		t.Fatalf("unexpected skills output:\n%s", out)
 	}
 
@@ -639,15 +630,15 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 }
 
 func TestViewAndActExitCodes(t *testing.T) {
-	var env *testDaemonEnv
+	var env *testVossEnv
 	actMode := "ok"
 
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
-			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/view":
 			writeJSONResp(w, http.StatusOK, contracts.ApiViewResponse{
 				BabaID: "p-a1",
@@ -655,7 +646,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 				Result: contracts.ViewReadResult{
 					Kind: contracts.ViewReadKindFull,
 					Gen:  2,
-					View: &contracts.ViewSnapshot{
+					View: &contracts.BabaView{
 						Route: "/",
 						Title: "Notes",
 						Facts: map[string]any{"count": 2},
@@ -692,7 +683,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 					Status: 202, BabaID: "p-a1", Skill: "notes", Gen: 1,
 					Waiting: &contracts.HeldCall{
 						ID:        "call-1",
-						HostCall:  contracts.HostCall{Capability: contracts.CapExec, Label: "Post comment", Target: "glab mr note 7"},
+						HostCall:  contracts.HostCall{Call: contracts.CallExec, Label: "Post comment", Target: "glab mr note 7"},
 						StudioURL: "http://localhost:7777/audit",
 					},
 				})
@@ -721,7 +712,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 						Empty: false,
 					},
 				})
-			case "409-snap":
+			case "409-view":
 				writeJSONResp(w, http.StatusConflict, contracts.ApiActResponse{
 					OK:          false,
 					Status:      409,
@@ -729,7 +720,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 					Skill:       "notes",
 					ExpectedGen: 1,
 					CurrentGen:  2,
-					ViewSnap: &contracts.ViewSnapshot{
+					ConflictView: &contracts.BabaView{
 						Route: "/",
 						Title: "Notes",
 						Facts: map[string]any{"count": 2},
@@ -768,7 +759,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 
 	// act 202 Waiting -> exit 4, naming the call and the place to approve it
 	actMode = "202"
-	code, out, _ = env.runCLI("p-a1", "act", "add", "--gen", "1")
+	code, out, _ = env.runCLI("p-a1", "add", "--gen", "1")
 	if code != 4 || !strings.Contains(out, "202 Waiting notes (p-a1) (gen 1)") || !strings.Contains(out, `"Post comment" → glab mr note 7`) ||
 		!strings.Contains(out, "http://localhost:7777/audit") || !strings.Contains(out, "do not repeat the act") {
 		t.Fatalf("unexpected act 202: code=%d out=%q", code, out)
@@ -790,13 +781,13 @@ func TestViewAndActExitCodes(t *testing.T) {
 		t.Fatalf("unexpected act 409-diff: code=%d out=%q", code, out)
 	}
 
-	// act 409 Conflict with ViewSnapshot fallback -> exit 3
-	actMode = "409-snap"
+	// act 409 Conflict with BabaView fallback -> exit 3
+	actMode = "409-view"
 	code, out, _ = env.runCLI("p-a1", "add", "title=hi", "--gen", "1")
 	if code != 3 ||
 		!strings.Contains(out, "409 Conflict notes (p-a1): expected gen 1, current gen 2") ||
 		!strings.Contains(out, "notes (p-a1) / (gen 2) — Notes") {
-		t.Fatalf("unexpected act 409-snap: code=%d out=%q", code, out)
+		t.Fatalf("unexpected act 409-view: code=%d out=%q", code, out)
 	}
 
 	// act 409 Conflict --json -> exit 3
@@ -806,16 +797,52 @@ func TestViewAndActExitCodes(t *testing.T) {
 	}
 }
 
+func TestAddressesAreAskedOfTheVoss(t *testing.T) {
+	var viewed contracts.ApiViewRequest
+	env := setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/__api/ping":
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true})
+		case "/__api/view":
+			_ = json.NewDecoder(r.Body).Decode(&viewed)
+			writeJSONResp(w, http.StatusOK, contracts.ApiViewResponse{BabaID: viewed.BabaID, Skill: "notes"})
+		}
+	})
+	inner := env.server.Config.Handler
+	env.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/__api/address" {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		switch r.URL.Query().Get("target") {
+		case "cl/foru":
+			writeJSONResp(w, http.StatusOK, contracts.ApiAddressResponse{BabaID: "p-foru"})
+		case "twins":
+			writeJSONResp(w, http.StatusNotFound, map[string]any{"error": map[string]any{"code": "E_NOT_FOUND", "message": "\"twins\" names 2 babas"}})
+		default:
+			writeJSONResp(w, http.StatusOK, contracts.ApiAddressResponse{})
+		}
+	})
+	for target, want := range map[string]string{"cl/foru": "p-foru", "notes": "notes"} {
+		if code, _, errOut := env.runCLI(target); code != 0 || viewed.BabaID != want {
+			t.Errorf("%s: viewed %q, code=%d stderr=%q", target, viewed.BabaID, code, errOut)
+		}
+	}
+	if code, _, errOut := env.runCLI("twins"); code != 1 || !strings.Contains(errOut, "names 2 babas") {
+		t.Errorf("twins: code=%d stderr=%q", code, errOut)
+	}
+}
+
 func TestBatchDiagnose(t *testing.T) {
-	var env *testDaemonEnv
+	var env *testVossEnv
 	batchMode := "ok"
 
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
-			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/batch":
 			switch batchMode {
 			case "ok":
@@ -885,7 +912,7 @@ func TestBatchDiagnose(t *testing.T) {
 								Skill:       "notes",
 								ExpectedGen: 0,
 								CurrentGen:  2,
-								ViewSnap: &contracts.ViewSnapshot{
+								ConflictView: &contracts.BabaView{
 									Route: "/",
 									Title: "Notes",
 									Facts: map[string]any{"count": 2},
@@ -949,68 +976,68 @@ func TestBatchDiagnose(t *testing.T) {
 	}
 }
 
-func TestDaemonStatusAndForegroundWiring(t *testing.T) {
-	// Stopped daemon status -> exit 1
+func TestVossStatusAndForegroundWiring(t *testing.T) {
+	// Stopped voss status -> exit 1
 	emptyHome := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"daemon", "status", "--data", emptyHome}, Deps{
+	code := Run(context.Background(), []string{"voss", "status", "--data", emptyHome}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code != 1 || !strings.Contains(stdout.String(), "babastudio: stopped") {
-		t.Fatalf("expected stopped daemon exit 1, got code=%d out=%q", code, stdout.String())
+	if code != 1 || !strings.Contains(stdout.String(), "voss: stopped") {
+		t.Fatalf("expected stopped voss exit 1, got code=%d out=%q", code, stdout.String())
 	}
 
 	stdout.Reset()
-	code = Run(context.Background(), []string{"daemon", "status", "--data", emptyHome, "--json"}, Deps{
+	code = Run(context.Background(), []string{"voss", "status", "--data", emptyHome, "--json"}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code != 1 || !strings.Contains(stdout.String(), `"running": false`) {
-		t.Fatalf("expected stopped daemon JSON exit 1, got code=%d out=%q", code, stdout.String())
+	if code != 1 || !strings.Contains(stdout.String(), `"running": false`) || !strings.Contains(stdout.String(), `"dataDir": `) {
+		t.Fatalf("expected stopped voss JSON exit 1, got code=%d out=%q", code, stdout.String())
 	}
 
-	// Running daemon status -> exit 0
-	var env *testDaemonEnv
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	// Running voss status -> exit 0
+	var env *testVossEnv
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/__api/ping" {
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 			return
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/__api/status" {
-			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeService, true))
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeService, true))
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
 	})
-	code, out, errOut := env.runCLI("daemon", "status")
+	code, out, errOut := env.runCLI("voss", "status")
 	if code != 0 || errOut != "" {
-		t.Fatalf("daemon status running failed: code=%d stderr=%q", code, errOut)
+		t.Fatalf("voss status running failed: code=%d stderr=%q", code, errOut)
 	}
-	if !strings.Contains(out, "babastudio: running http://localhost:") ||
-		!strings.Contains(out, "mode=service pid=4242 rss=52.0MB cpu=1.5% backend=qjs") {
-		t.Fatalf("unexpected daemon status output:\n%s", out)
-	}
-
-	code, out, _ = env.runCLI("daemon", "status", "--json")
-	if code != 0 || !strings.Contains(out, `"running": true`) || !strings.Contains(out, `"headlessBackend": "qjs"`) {
-		t.Fatalf("unexpected daemon status --json output:\n%s", out)
+	if !strings.Contains(out, "voss: running http://localhost:") ||
+		!strings.Contains(out, "mode=service pid=4242 rss=52.0MB cpu=1.5%\n") {
+		t.Fatalf("unexpected voss status output:\n%s", out)
 	}
 
-	// Foreground daemon wiring via Deps.RunForegroundDaemon
+	code, out, _ = env.runCLI("voss", "status", "--json")
+	if code != 0 || !strings.Contains(out, `"running": true`) || !strings.Contains(out, `"vm": "qjs"`) {
+		t.Fatalf("unexpected voss status --json output:\n%s", out)
+	}
+
+	// Foreground voss wiring via Deps.RunForegroundVoss
 	var gotData, gotHome string
 	var gotPort *int
 	stdout.Reset()
 	stderr.Reset()
 	code = Run(context.Background(), []string{
-		"daemon", "start", "--foreground",
+		"voss", "start", "--foreground",
 		"--data", emptyHome,
-		"--home", "/tmp/work-proj",
+		"--home", "/tmp/work",
 		"--port", "8899",
 	}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-		RunForegroundDaemon: func(_ context.Context, dataDir, homeDir string, port *int) error {
+		RunForegroundVoss: func(_ context.Context, dataDir, homeDir string, port *int) error {
 			gotData = dataDir
 			gotHome = homeDir
 			gotPort = port
@@ -1018,18 +1045,18 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 		},
 	})
 	if code != 0 || stderr.String() != "" {
-		t.Fatalf("daemon start --foreground failed: code=%d stderr=%q", code, stderr.String())
+		t.Fatalf("voss start --foreground failed: code=%d stderr=%q", code, stderr.String())
 	}
-	if gotData != emptyHome || gotHome != "/tmp/work-proj" || gotPort == nil || *gotPort != 8899 {
-		t.Fatalf("unexpected RunForegroundDaemon args: dataDir=%q home=%q port=%v", gotData, gotHome, gotPort)
+	if gotData != emptyHome || gotHome != "/tmp/work" || gotPort == nil || *gotPort != 8899 {
+		t.Fatalf("unexpected RunForegroundVoss args: dataDir=%q home=%q port=%v", gotData, gotHome, gotPort)
 	}
 
-	// Foreground daemon error propagation -> exit 1
+	// Foreground voss error propagation -> exit 1
 	stderr.Reset()
-	code = Run(context.Background(), []string{"daemon", "start", "--foreground", "--data", emptyHome}, Deps{
+	code = Run(context.Background(), []string{"voss", "start", "--foreground", "--data", emptyHome}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-		RunForegroundDaemon: func(_ context.Context, _, _ string, _ *int) error {
+		RunForegroundVoss: func(_ context.Context, _, _ string, _ *int) error {
 			return errors.New("bind failed")
 		},
 	})
@@ -1038,33 +1065,33 @@ func TestDaemonStatusAndForegroundWiring(t *testing.T) {
 	}
 }
 
-func TestDaemonStopAndRestart(t *testing.T) {
+func TestVossStopAndRestart(t *testing.T) {
 	// Already stopped
 	emptyHome := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"daemon", "stop", "--data", emptyHome}, Deps{
+	code := Run(context.Background(), []string{"voss", "stop", "--data", emptyHome}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code != 0 || strings.TrimSpace(stdout.String()) != "babastudio: already stopped" {
-		t.Fatalf("unexpected daemon stop (already stopped): code=%d out=%q", code, stdout.String())
+	if code != 0 || strings.TrimSpace(stdout.String()) != "voss: already stopped" {
+		t.Fatalf("unexpected voss stop (already stopped): code=%d out=%q", code, stdout.String())
 	}
 
-	// Running daemon: stop + restart
-	var env *testDaemonEnv
+	// Running voss: stop + restart
+	var env *testVossEnv
 	shutdownCalled := false
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
-			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/shutdown":
 			shutdownCalled = true
 			writeJSONResp(w, http.StatusOK, map[string]bool{"ok": true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/restart":
 			paths := stores.ResolveDataDir(env.dataDir)
-			_ = stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
+			_ = stores.WriteVossInfo(paths, contracts.VossInfo{
 				PID:       99999998,
 				Port:      env.port,
 				Version:   DefaultVersion,
@@ -1072,24 +1099,24 @@ func TestDaemonStopAndRestart(t *testing.T) {
 				StartedAt: "2026-01-01T00:00:01.000Z",
 				DataDir:   env.dataDir,
 			})
-			writeJSONResp(w, http.StatusOK, contracts.ApiRestartResponse{OK: true, Mode: contracts.HostRunModeEphemeral})
+			writeJSONResp(w, http.StatusOK, contracts.ApiRestartResponse{OK: true, Mode: contracts.VossRunModeTemporary})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
 
-	code, out, errOut := env.runCLI("daemon", "stop")
-	if code != 0 || errOut != "" || !shutdownCalled || strings.TrimSpace(out) != "babastudio: stopped (pid=99999999)" {
-		t.Fatalf("unexpected daemon stop: code=%d shutdown=%v out=%q stderr=%q", code, shutdownCalled, out, errOut)
+	code, out, errOut := env.runCLI("voss", "stop")
+	if code != 0 || errOut != "" || !shutdownCalled || strings.TrimSpace(out) != "voss: stopped (pid=99999999)" {
+		t.Fatalf("unexpected voss stop: code=%d shutdown=%v out=%q stderr=%q", code, shutdownCalled, out, errOut)
 	}
 
-	code, out, errOut = env.runCLI("daemon", "restart")
-	if code != 0 || errOut != "" || !strings.Contains(out, "babastudio: restarted http://localhost:") || !strings.Contains(out, "(pid=99999998)") {
-		t.Fatalf("unexpected daemon restart: code=%d out=%q stderr=%q", code, out, errOut)
+	code, out, errOut = env.runCLI("voss", "restart")
+	if code != 0 || errOut != "" || !strings.Contains(out, "voss: restarted http://localhost:") || !strings.Contains(out, "(pid=99999998)") {
+		t.Fatalf("unexpected voss restart: code=%d out=%q stderr=%q", code, out, errOut)
 	}
 }
 
-func TestDaemonStopFallbackKillsWedgedProcess(t *testing.T) {
+func TestVossStopFallbackKillsWedgedProcess(t *testing.T) {
 	cmd := exec.Command("sleep", "30")
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start dummy sleep process: %v", err)
@@ -1107,14 +1134,14 @@ func TestDaemonStopFallbackKillsWedgedProcess(t *testing.T) {
 	// Pick an unused closed loopback port so /__api/ping fails immediately.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		t.Fatalf("listen ephemeral: %v", err)
+		t.Fatalf("listen on a free port: %v", err)
 	}
 	deadPort := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
 
 	dataDir := t.TempDir()
 	paths := stores.ResolveDataDir(dataDir)
-	if err := stores.WriteDaemonInfo(paths, contracts.DaemonInfo{
+	if err := stores.WriteVossInfo(paths, contracts.VossInfo{
 		PID:       cmd.Process.Pid,
 		Port:      deadPort,
 		Version:   DefaultVersion,
@@ -1122,27 +1149,27 @@ func TestDaemonStopFallbackKillsWedgedProcess(t *testing.T) {
 		StartedAt: "2026-01-01T00:00:00.000Z",
 		DataDir:   dataDir,
 	}); err != nil {
-		t.Fatalf("write daemon.json: %v", err)
+		t.Fatalf("write voss.json: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"daemon", "stop", "--data", dataDir}, Deps{
+	code := Run(context.Background(), []string{"voss", "stop", "--data", dataDir}, Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	wantOut := fmt.Sprintf("babastudio: stopped (pid=%d)", cmd.Process.Pid)
+	wantOut := fmt.Sprintf("voss: stopped (pid=%d)", cmd.Process.Pid)
 	if code != 0 || strings.TrimSpace(stdout.String()) != wantOut || stderr.String() != "" {
-		t.Fatalf("unexpected fallback daemon stop: code=%d out=%q stderr=%q", code, stdout.String(), stderr.String())
+		t.Fatalf("unexpected fallback voss stop: code=%d out=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 
 	select {
 	case <-waitCh:
 	case <-time.After(3 * time.Second):
-		t.Fatal("sleep subprocess did not exit after fallback daemon stop")
+		t.Fatal("sleep subprocess did not exit after fallback voss stop")
 	}
 
-	if remaining, err := stores.ReadDaemonInfo(paths); err != nil || remaining != nil {
-		t.Fatalf("expected daemon.json removed after fallback stop, got (%+v, %v)", remaining, err)
+	if remaining, err := stores.ReadVossInfo(paths); err != nil || remaining != nil {
+		t.Fatalf("expected voss.json removed after fallback stop, got (%+v, %v)", remaining, err)
 	}
 }
 
@@ -1171,7 +1198,7 @@ func TestVersionAndHelpOutput(t *testing.T) {
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
-	if code != 0 || !strings.Contains(stdout.String(), "baba open [skill]") || strings.Contains(stdout.String(), "baba pack") {
+	if code != 0 || !strings.Contains(stdout.String(), "baba open <skill>") {
 		t.Fatalf("unexpected --help output: code=%d out=%q", code, stdout.String())
 	}
 }
@@ -1188,16 +1215,16 @@ func TestAgentSessionPrefersTheHarnessTranscript(t *testing.T) {
 
 func TestJournalCommandAndInviteLine(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "s-1")
-	var env *testDaemonEnv
+	var env *testVossEnv
 	var posted contracts.ApiJournalWriteRequest
 	var readQuery string
 
-	env = setupMockDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
-			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.HostRunModeEphemeral, false))
+			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/journal":
 			_ = json.NewDecoder(r.Body).Decode(&posted)
 			if posted.Target == "ghost" {
@@ -1274,8 +1301,8 @@ func TestDescribeBaba(t *testing.T) {
 	for want, baba := range map[string]contracts.ApiBabaSummary{
 		"":         {},
 		`"Boards"`: {Title: "Boards"},
-		`Q3 numbers  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:                          {Name: "Q3 numbers", Title: "Boards", Change: change},
-		"\"Boards\"|runs in another babavoss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
+		`Q3 numbers  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:                      {Name: "Q3 numbers", Title: "Boards", Change: change},
+		"\"Boards\"|runs in another voss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
 	} {
 		if got := strings.Join(describeBaba(baba, now), "|"); got != want {
 			t.Errorf("described as %q, want %q", got, want)

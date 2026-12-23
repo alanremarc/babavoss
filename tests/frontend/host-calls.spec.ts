@@ -2,22 +2,22 @@
 
 import { describe, expect, it } from "bun:test"
 import { editControls, groupHostCalls } from "../../frontend/host-calls.ts"
-import type { AuditSyscallEvent } from "../../sdk/contracts/index.ts"
+import type { AuditCallEvent } from "../../sdk/contracts/index.ts"
 
-function call(over: Partial<AuditSyscallEvent>): AuditSyscallEvent {
+function call(over: Partial<AuditCallEvent>): AuditCallEvent {
   return {
-    kind: "syscall",
+    kind: "call",
     ts: "2026-12-21T10:00:00.000Z",
     babaId: "im-1",
     skill: "imagine",
     actor: "agent",
-    capability: "host.exec",
+    call: "host.exec",
     target: "git status",
     outcome: "ok",
     latencyMs: 10,
     resultBytes: 1,
     ...over,
-  } as AuditSyscallEvent
+  } as AuditCallEvent
 }
 
 describe("groupHostCalls", () => {

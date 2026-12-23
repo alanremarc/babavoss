@@ -1,11 +1,11 @@
 // What the voss holds, for its sheet: every home, and the babas awake in each
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import type { ApiBabasResponse, ApiBabaSummary, ApiHomesResponse, ApiHomeSummary } from "../../sdk/contracts/index.ts"
+import type { ApiBabasResponse, ApiBabaSummary, ApiHomesResponse } from "../../sdk/contracts/index.ts"
 import { changedAt, isAwake } from "../babas.ts"
 import type { StudioBootstrap } from "../context.tsx"
 import { homeOfUrl } from "../homes.ts"
-import type { HostApi } from "../host-connection.ts"
+import type { VossApi } from "../voss-connection.ts"
 
 /** The awake babas of every home by the home's slug, newest change first. */
 export function awakeByHome(babas: readonly ApiBabaSummary[]): ReadonlyMap<string, readonly ApiBabaSummary[]> {
@@ -27,9 +27,9 @@ export function awakeByHome(babas: readonly ApiBabaSummary[]): ReadonlyMap<strin
  * Reads the voss while its sheet is open. A tab inside a home hears only that home, so with `changed` null the
  * sheet listens to the whole voss itself; otherwise it reads again whenever `changed` does.
  */
-export function useVoss(bootstrap: StudioBootstrap, api: HostApi, changed: number | null) {
-  const [homes, setHomes] = useState<readonly ApiHomeSummary[]>(() => bootstrap.initial?.homes ?? [])
-  const [babas, setBabas] = useState<readonly ApiBabaSummary[]>(() => bootstrap.initial?.babas ?? [])
+export function useVoss(bootstrap: StudioBootstrap, api: VossApi, changed: number | null) {
+  const [homes, setHomes] = useState(bootstrap.initial.homes)
+  const [babas, setBabas] = useState(bootstrap.initial.babas)
 
   const refresh = useCallback(async () => {
     try {

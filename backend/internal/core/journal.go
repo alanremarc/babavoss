@@ -45,10 +45,10 @@ func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.
 			return &contracts.JournalAnchor{
 				TS: ev.TS, Kind: ev.Kind, Target: ev.Action, Outcome: strconv.Itoa(ev.Status), Reason: ev.Reason,
 			}
-		case ev.Kind == contracts.AuditKindSyscall && ev.Outcome != contracts.CallOK:
+		case ev.Kind == contracts.AuditKindCall && ev.Outcome != contracts.CallOK:
 			target := ev.Label
 			if target == "" {
-				target = string(ev.Capability)
+				target = string(ev.Call)
 			}
 			return &contracts.JournalAnchor{
 				TS: ev.TS, Kind: ev.Kind, Target: target, Outcome: string(ev.Outcome), Reason: ev.Reason,

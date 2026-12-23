@@ -114,8 +114,8 @@ func DeepEqual(a, b any) bool {
 	return reflect.DeepEqual(a, b)
 }
 
-// ComputeViewDiff computes the structured net-diff between two ViewSnapshots.
-func ComputeViewDiff(prev, next contracts.ViewSnapshot) contracts.ViewDiff {
+// ComputeViewDiff computes the structured net-diff between two BabaViews.
+func ComputeViewDiff(prev, next contracts.BabaView) contracts.ViewDiff {
 	var titleChanged *contracts.TitleChange
 	if prev.Title != next.Title {
 		titleChanged = &contracts.TitleChange{
@@ -273,7 +273,7 @@ func CheckGen(expectedGen, currentGen int) GenCheckResult {
 	}
 }
 
-// RouteCursorStore tracks the last observed view snapshot per (babaId, route) pair.
+// RouteCursorStore tracks the last observed view per (babaId, route) pair.
 type RouteCursorStore struct {
 	mu      sync.Mutex
 	cursors map[string]contracts.RouteCursor
@@ -300,7 +300,7 @@ func (s *RouteCursorStore) Get(babaID, route string) (contracts.RouteCursor, boo
 }
 
 // Read updates the cursor and returns full (first read or full=true), unchanged, or diff.
-func (s *RouteCursorStore) Read(babaID string, view contracts.ViewSnapshot, gen int, full bool) contracts.ViewReadResult {
+func (s *RouteCursorStore) Read(babaID string, view contracts.BabaView, gen int, full bool) contracts.ViewReadResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -341,7 +341,7 @@ func (s *RouteCursorStore) Read(babaID string, view contracts.ViewSnapshot, gen 
 }
 
 // DiffAgainstCursor computes a diff against the stored cursor without mutating it.
-func (s *RouteCursorStore) DiffAgainstCursor(babaID string, view contracts.ViewSnapshot) (*contracts.ViewDiff, bool) {
+func (s *RouteCursorStore) DiffAgainstCursor(babaID string, view contracts.BabaView) (*contracts.ViewDiff, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -503,13 +503,13 @@ func FormatNotices(notices []contracts.BabaNotice) string {
 func FormatHeldCall(call contracts.HeldCall) string {
 	name := call.Label
 	if name == "" {
-		name = string(call.Capability)
+		name = string(call.Call)
 	}
 	return fmt.Sprintf("the person must approve %q → %s\n  they approve or decline it in Baba Studio: %s", name, call.Target, call.StudioURL)
 }
 
-// FormatViewSnapshot renders a full ViewSnapshot as compact CLI text.
-func FormatViewSnapshot(label string, gen int, view contracts.ViewSnapshot) string {
+// FormatView renders a full BabaView as compact CLI text.
+func FormatView(label string, gen int, view contracts.BabaView) string {
 	lines := []string{
 		fmt.Sprintf("%s %s (gen %d) — %s", label, view.Route, gen, view.Title),
 	}
@@ -613,7 +613,7 @@ func FormatViewRead(label string, read contracts.ViewReadResult, notices []contr
 	switch read.Kind {
 	case contracts.ViewReadKindFull:
 		if read.View != nil {
-			body = FormatViewSnapshot(label, read.Gen, *read.View)
+			body = FormatView(label, read.Gen, *read.View)
 		}
 	case contracts.ViewReadKindDiff:
 		fromGen := 0

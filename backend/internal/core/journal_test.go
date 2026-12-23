@@ -33,7 +33,7 @@ func TestFindJournalAnchor(t *testing.T) {
 	}
 	events := []contracts.AuditEvent{
 		{TS: at(40), Kind: contracts.AuditKindAct, Action: "too_old", Status: 422},
-		{TS: at(9), Kind: contracts.AuditKindSyscall, Capability: "host.exec", Outcome: contracts.CallFailed, Reason: "not declared"},
+		{TS: at(9), Kind: contracts.AuditKindCall, Call: "host.exec", Outcome: contracts.CallFailed, Reason: "not declared"},
 		{TS: at(5), Kind: contracts.AuditKindAct, Action: "record_finding", Status: 422, Reason: "no open review"},
 		{TS: at(2), Kind: contracts.AuditKindAct, Action: "sign", Status: 200},
 		{TS: at(1), Kind: contracts.AuditKindView, Route: "/"},
@@ -48,7 +48,7 @@ func TestFindJournalAnchor(t *testing.T) {
 	}
 
 	deny := FindJournalAnchor(events[:2], now)
-	if deny == nil || FormatJournalAnchor(*deny) != "syscall exec failed" {
+	if deny == nil || FormatJournalAnchor(*deny) != "call exec failed" {
 		t.Fatalf("expected the denial, got %+v", deny)
 	}
 	if got := FindJournalAnchor(events[:1], now); got != nil {

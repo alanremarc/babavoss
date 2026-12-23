@@ -1,16 +1,16 @@
-// Unit specs for checking host calls against declared capability scopes
+// Unit specs for checking host calls against the paths a blueprint declares
 
 import { describe, expect, it } from "bun:test"
 import { ERROR_CODES } from "../../sdk/contracts/index.ts"
-import type { CapabilityDeclarations } from "../../sdk/contracts/index.ts"
-import { evaluateCapability, matchesPathPattern, normalizePosixPath } from "../../sdk/core/index.ts"
+import type { DeclaredPaths } from "../../sdk/contracts/index.ts"
+import { checkCall, matchesPathPattern, normalizePosixPath } from "../../sdk/core/index.ts"
 
-const DECLARED: CapabilityDeclarations = {
-  "host.fs.read": { paths: ["$BABA_HOME/**"] },
-  "host.fs.write": { paths: ["$BABA_HOME/notes/**"] },
+const DECLARED: DeclaredPaths = {
+  read: ["$BABA_HOME/**"],
+  write: ["$BABA_HOME/notes/**"],
 }
 
-describe("capability policy evaluator", () => {
+describe("checkCall", () => {
   it("normalizes paths and matches home globs", () => {
     expect(normalizePosixPath("/work/a/../b/./c.txt")).toBe("/work/b/c.txt")
     expect(matchesPathPattern("/work/notes/today.md", "$BABA_HOME/notes/**", "/work")).toBe(true)
@@ -19,22 +19,22 @@ describe("capability policy evaluator", () => {
   })
 
   it("allows what blueprint.json declares and nothing else", () => {
-    const undeclared = evaluateCapability({
+    const undeclared = checkCall({
       skill: "notes",
-      capability: "host.fs.watch",
-      homeRoot: "/work",
+      call: "host.fs.watch",
+      homeDir: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/a.md",
     })
     expect(undeclared.allowed).toBe(false)
     if (!undeclared.allowed) {
-      expect(undeclared.code).toBe(ERROR_CODES.E_CAPABILITY_DENIED)
+      expect(undeclared.code).toBe(ERROR_CODES.E_NOT_DECLARED)
     }
 
-    const declared = evaluateCapability({
+    const declared = checkCall({
       skill: "other",
-      capability: "host.fs.read",
-      homeRoot: "/work",
+      call: "host.fs.read",
+      homeDir: "/work",
       declared: DECLARED,
       targetPath: "/work/README.md",
     })
@@ -42,30 +42,30 @@ describe("capability policy evaluator", () => {
   })
 
   it("blocks symlink escapes via canonicalTargetPath and path traversal", () => {
-    const allowed = evaluateCapability({
+    const allowed = checkCall({
       skill: "notes",
-      capability: "host.fs.write",
-      homeRoot: "/work",
+      call: "host.fs.write",
+      homeDir: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/item.md",
       canonicalTargetPath: "/work/notes/item.md",
     })
     expect(allowed.allowed).toBe(true)
 
-    const symlinkEscape = evaluateCapability({
+    const symlinkEscape = checkCall({
       skill: "notes",
-      capability: "host.fs.write",
-      homeRoot: "/work",
+      call: "host.fs.write",
+      homeDir: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/link.md",
       canonicalTargetPath: "/etc/passwd",
     })
     expect(symlinkEscape.allowed).toBe(false)
 
-    const traversal = evaluateCapability({
+    const traversal = checkCall({
       skill: "notes",
-      capability: "host.fs.write",
-      homeRoot: "/work",
+      call: "host.fs.write",
+      homeDir: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/../../etc/hosts",
       canonicalTargetPath: "/etc/hosts",
@@ -74,8 +74,8 @@ describe("capability policy evaluator", () => {
   })
 
   it("needs no declaration for exec and net, and refuses malformed ones", () => {
-    const check = (capability: "host.exec" | "host.net", rest: { command?: string; netUrl?: string }) =>
-      evaluateCapability({ skill: "notes", capability, homeRoot: "/work", declared: undefined, ...rest })
+    const check = (call: "host.exec" | "host.net", rest: { command?: string; netUrl?: string }) =>
+      checkCall({ skill: "notes", call, homeDir: "/work", declared: undefined, ...rest })
 
     expect(check("host.exec", { command: "git" }).allowed).toBe(true)
     expect(check("host.net", { netUrl: "https://api.example.com/v1/items" }).allowed).toBe(true)

@@ -58,15 +58,13 @@ export interface BabaProgram {
   view(route: string): BabaView | Promise<BabaView>
   act(action: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
-  load(snapshot: unknown): void | Promise<void>
+  load(state: unknown): void | Promise<void>
   /**
    * Optional. Gives a new baba its name and its avatar, a square SVG. Whatever is left out, taken, or unusable comes
-   * from the host's own rule. It runs once, before the baba lives, without any state and without the host.
+   * from the voss's own rule. It runs once, before the baba lives, without any state and without host calls.
    */
   birth?(input: BirthInput): Birth | Promise<Birth>
 }
-
-export type BabaRuntime = BabaProgram
 
 export interface FsReadParams extends CallLabel {
   readonly path: string
@@ -132,10 +130,10 @@ export interface NetResult {
 }
 
 /**
- * The state this skill shares between all its babas in one home. It lies in `.baba/blueprints/<skill>.json`, where git
- * tracks it. A skill needs no declaration to use it.
+ * The state one blueprint keeps for all its babas in one home. It lies in `.baba/blueprints/<skill>.json`, where git
+ * tracks it. A blueprint needs no declaration to use it.
  */
-export interface HostBlueprintClient {
+export interface HostBlueprint {
   /** `state` is null and `version` is empty while nothing was written yet. */
   read<T = unknown>(): Promise<BlueprintState<T>>
   /** Replaces the whole state. Fails with `E_STALE` when `version` is not the current one: read again, then write. */
@@ -144,7 +142,8 @@ export interface HostBlueprintClient {
   watch(onChange: (change: { readonly version: string }) => void): Promise<{ close(): Promise<void> }>
 }
 
-export interface HostCapabilityClient {
+/** What a baba calls when it reaches for anything outside itself. */
+export interface Host {
   readonly fs: {
     read(params: FsReadParams): Promise<FsReadResult>
     write(params: FsWriteParams): Promise<FsWriteResult>
@@ -152,7 +151,7 @@ export interface HostCapabilityClient {
   }
   exec(params: ExecParams): Promise<ExecResult>
   net(params: NetParams): Promise<NetResult>
-  readonly blueprint: HostBlueprintClient
+  readonly blueprint: HostBlueprint
 }
 
 export interface HostError extends Error {
@@ -167,16 +166,16 @@ export interface SkillSettingsBridge {
   reset(layer: ConfigLayer, keys?: readonly string[]): Promise<LayeredSkillSettingsSnapshot>
 }
 
+/** What the voss sets on `window`, in a page of a baba and in the VM that runs its program. */
 export interface BabaBootstrapEnv {
-  readonly __BABA_HEADLESS?: boolean
-  readonly __BABA_VIEW?: "ui" | "settings"
-  readonly __BABA_RPC_URL?: string
-  readonly __BABA_LAUNCH_TOKEN?: string
-  readonly __BABA_SKILL?: string
   readonly __BABA_ID?: string
-  readonly __BABA_SESSION?: string
-  readonly __BABA_SKILL_SETTINGS?: LayeredSkillSettingsSnapshot | null
+  readonly __BABA_SKILL?: string
+  /** Which page this is. Only a page has it. */
+  readonly __BABA_PAGE?: "screen" | "settings"
+  /** The WebSocket of the baba. Only a page has it. */
+  readonly __BABA_RPC_URL?: string
   __baba?: BabaProgram
-  __babaHost?: HostCapabilityClient
+  /** Only in the VM: a page makes no host calls. */
+  __babaHost?: Host
   __babaSkillSettings?: SkillSettingsBridge
 }

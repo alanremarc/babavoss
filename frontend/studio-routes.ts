@@ -1,10 +1,10 @@
 // Pure addresses inside one home's tab: which page a place names, and whose settings are open over it
 
-/** Every place is written without the home segment: the shell adds and removes it at the address bar. */
+/** Every place is written without the home segment: Studio adds and removes it in the browser's address. */
 export type StudioRoute =
   | { readonly kind: "home" }
   | { readonly kind: "audit" }
-  /** The audit of every home: the voss's own, shown from inside the home this tab hosts. */
+  /** The audit of every home: the voss's own, shown from inside the home this tab shows. */
   | { readonly kind: "voss-audit" }
   | { readonly kind: "skill"; readonly skill: string }
   | { readonly kind: "skill-audit"; readonly skill: string }
@@ -20,8 +20,7 @@ export function skillPlace(skill: string, view: "" | "/audit" | "/settings" = ""
 
 export function parseRoute(place: string): StudioRoute {
   const [section, name, view, ...more] = (place.split("?")[0] ?? "").split("/").filter(Boolean)
-  // Links from before 0.94.0 say tasks, and tabs left open still hold them.
-  if ((section === "babas" || section === "tasks") && name) {
+  if (section === "babas" && name) {
     return { kind: "baba", babaId: decodeURIComponent(name) }
   }
   if (section === "skills" && name) {

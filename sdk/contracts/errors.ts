@@ -1,7 +1,8 @@
 // Canonical protocol error codes and error shapes
 
 export const ERROR_CODES = {
-  E_CAPABILITY_DENIED: "E_CAPABILITY_DENIED",
+  // blueprint.json does not declare the file path a call reaches for.
+  E_NOT_DECLARED: "E_NOT_DECLARED",
   // The person declined a held host call.
   E_DECLINED: "E_DECLINED",
   // The person turned this host call off.
@@ -12,15 +13,12 @@ export const ERROR_CODES = {
   E_STALE: "E_STALE",
   // A blueprint state file is not valid JSON.
   E_BROKEN_STATE: "E_BROKEN_STATE",
-  E_STALE_GEN: "E_STALE_GEN",
-  E_REFUSED: "E_REFUSED",
   E_NOT_FOUND: "E_NOT_FOUND",
   E_INVALID_REQUEST: "E_INVALID_REQUEST",
-  E_LEASE_LOST: "E_LEASE_LOST",
+  // Another voss runs this baba.
+  E_RUNS_ELSEWHERE: "E_RUNS_ELSEWHERE",
   E_UNAUTHORIZED: "E_UNAUTHORIZED",
-  E_RUNTIME_FAILED: "E_RUNTIME_FAILED",
-  E_MANIFEST_INVALID: "E_MANIFEST_INVALID",
-  E_HASH_MISMATCH: "E_HASH_MISMATCH",
+  E_PROGRAM_FAILED: "E_PROGRAM_FAILED",
   E_INTERNAL: "E_INTERNAL",
 } as const
 

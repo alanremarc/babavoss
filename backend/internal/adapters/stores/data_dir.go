@@ -1,4 +1,4 @@
-// Runtime dataDir path resolution, daemon port resolution, and crash-safe atomic file writer for BABAVOSS_DATA.
+// Where the files of the data folder lie, which port the voss takes, and how a file is written so that a crash cannot break it.
 package stores
 
 import (
@@ -9,20 +9,17 @@ import (
 	"strings"
 )
 
-// DefaultDaemonPort is the default TCP port for the Baba Studio host daemon.
-const DefaultDaemonPort = 7777
+// DefaultVossPort is the default TCP port for the voss.
+const DefaultVossPort = 7777
 
-// DataPaths holds all resolved runtime paths under BABAVOSS_DATA (~/.babavoss).
+// DataPaths holds the paths of the data folder (~/.babavoss).
 type DataPaths struct {
 	Root              string
 	ConfigDir         string
 	StateDir          string
 	RuntimeDir        string
-	LogsDir           string
-	CacheDir          string
-	LiveCacheDir      string
-	DaemonFile        string
-	DaemonLogFile     string
+	VossFile          string
+	VossLogFile       string
 	SettingsFile      string
 	HomesFile         string
 	OpenBabasFile     string
@@ -43,7 +40,7 @@ func absPath(p string) string {
 	return abs
 }
 
-// ResolveDataDir resolves runtime paths from override, BABAVOSS_DATA, an older variable name, or ~/.babavoss.
+// ResolveDataDir resolves the data folder from override, BABAVOSS_DATA, or ~/.babavoss.
 func ResolveDataDir(override string) DataPaths {
 	userHomeDir, err := os.UserHomeDir()
 	if err != nil || userHomeDir == "" {
@@ -52,10 +49,8 @@ func ResolveDataDir(override string) DataPaths {
 	defaultRoot := absPath(filepath.Join(userHomeDir, ".babavoss"))
 
 	raw := strings.TrimSpace(override)
-	for _, name := range []string{"BABAVOSS_DATA", "BABAVOSS_HOME", "SURFACE_HOME"} {
-		if raw == "" {
-			raw = strings.TrimSpace(os.Getenv(name))
-		}
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("BABAVOSS_DATA"))
 	}
 	if raw == "" {
 		raw = defaultRoot
@@ -66,8 +61,6 @@ func ResolveDataDir(override string) DataPaths {
 	configDir := filepath.Join(root, "config")
 	stateDir := filepath.Join(root, "state")
 	runtimeDir := filepath.Join(root, "runtime")
-	logsDir := filepath.Join(runtimeDir, "logs")
-	cacheDir := filepath.Join(root, "cache")
 	globalSkillsDir := filepath.Join(root, "skills")
 
 	var globalSkillDirs []string
@@ -85,11 +78,8 @@ func ResolveDataDir(override string) DataPaths {
 		ConfigDir:         configDir,
 		StateDir:          stateDir,
 		RuntimeDir:        runtimeDir,
-		LogsDir:           logsDir,
-		CacheDir:          cacheDir,
-		LiveCacheDir:      filepath.Join(cacheDir, "live"),
-		DaemonFile:        filepath.Join(runtimeDir, "daemon.json"),
-		DaemonLogFile:     filepath.Join(logsDir, "daemon.log"),
+		VossFile:          filepath.Join(runtimeDir, "voss.json"),
+		VossLogFile:       filepath.Join(runtimeDir, "voss.log"),
 		SettingsFile:      filepath.Join(configDir, "settings.json"),
 		HomesFile:         filepath.Join(configDir, "homes.json"),
 		OpenBabasFile:     filepath.Join(stateDir, "open.json"),
@@ -103,22 +93,19 @@ func ResolveDataDir(override string) DataPaths {
 	}
 }
 
-// ResolveDaemonPort returns override when set, else valid BABAVOSS_PORT or SURFACE_PORT (0..65535), else 7777.
-func ResolveDaemonPort(override *int) int {
+// ResolveVossPort returns override when set, else a valid BABAVOSS_PORT (0..65535), else 7777.
+func ResolveVossPort(override *int) int {
 	if override != nil {
 		return *override
 	}
 	envPort := strings.TrimSpace(os.Getenv("BABAVOSS_PORT"))
-	if envPort == "" {
-		envPort = strings.TrimSpace(os.Getenv("SURFACE_PORT"))
-	}
 	if envPort != "" {
 		parsed, err := strconv.Atoi(envPort)
 		if err == nil && parsed >= 0 && parsed <= 65535 {
 			return parsed
 		}
 	}
-	return DefaultDaemonPort
+	return DefaultVossPort
 }
 
 // WriteFileAtomic writes content to a sibling 0600 temp file, fsyncs, and atomically renames into place.

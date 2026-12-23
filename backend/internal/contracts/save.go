@@ -1,8 +1,8 @@
-// What a baba's folder and the data folder hold: its state, code, claim, and the running daemon's own record.
+// What a baba's folder and the data folder hold: its state, code, claim, and the running voss's own record.
 package contracts
 
-// SaveEnvelope is a baba's state.json: what it remembers, and what the host knows about it.
-type SaveEnvelope struct {
+// SavedBaba is a baba's state.json: what it remembers, and what the voss knows about it.
+type SavedBaba struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	BabaID        string `json:"babaId"`
 	Skill         string `json:"skill"`
@@ -23,7 +23,7 @@ type SaveEnvelope struct {
 }
 
 // Changed says whether anything happened in this baba. One that was only opened is not kept.
-func (e *SaveEnvelope) Changed() bool {
+func (e *SavedBaba) Changed() bool {
 	return e != nil && (e.Gen > 0 || e.Chosen)
 }
 
@@ -49,7 +49,7 @@ type BabaChange struct {
 	At      string `json:"at"`
 }
 
-// RuntimeClaim is a baba's runtime.json: the host that runs it now. A claim whose host is gone is free to take.
+// RuntimeClaim is a baba's runtime.json: the voss that runs it now. A claim whose voss is gone is free to take.
 type RuntimeClaim struct {
 	PID       int    `json:"pid"`
 	StartedAt string `json:"startedAt"`
@@ -74,21 +74,14 @@ type FailedUpdate struct {
 type StoredBaba struct {
 	BabaID       string
 	HomeDir      string
-	Save         *SaveEnvelope
+	Save         *SavedBaba
 	CanUndo      bool
 	UpdateFailed string
 	Claim        *RuntimeClaim
 }
 
-// BlueprintState is the state a blueprint shares between its babas in one home. Version changes with the content, so a
-// write that names an older version is refused.
-type BlueprintState struct {
-	State   any    `json:"state"`
-	Version string `json:"version"`
-}
-
-// DaemonInfo is written to daemon.json while the Baba Studio host daemon is running.
-type DaemonInfo struct {
+// VossInfo is written to voss.json while the voss runs.
+type VossInfo struct {
 	PID       int    `json:"pid"`
 	Port      int    `json:"port"`
 	Version   string `json:"version"`

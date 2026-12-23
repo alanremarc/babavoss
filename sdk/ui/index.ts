@@ -1,16 +1,15 @@
-// Default opt-in Baba Voss UI Kit (`babavoss/ui`): shadcn primitives, 2-layer layouts, OKLCH theme helpers, and useBaba bridge
+// Default opt-in Baba Voss UI Kit (`babavoss/ui`): shadcn primitives, 2-layer layouts, OKLCH theme helpers, and useBaba
 
 export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
 export {
-  mountBabaUi,
+  mountScreen,
   useSkillSettings,
   useBaba,
-  type BabaUiOptions,
+  type ScreenOptions,
   type UseSkillSettingsState,
   type UseBabaState,
 } from "./baba.tsx"
-export { useSurface, type UseSurfaceState } from "./legacy.ts"
 export {
   SkillSettingRow,
   SkillSettingsSheet,

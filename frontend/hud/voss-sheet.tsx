@@ -23,7 +23,7 @@ import type {
 import { BabaAvatar } from "../baba-avatar.tsx"
 import type { StudioBootstrap } from "../context.tsx"
 import { folderQuery, homePath, isPathQuery, type Place, placeParts, placeRows } from "../homes.ts"
-import type { HostApi } from "../host-connection.ts"
+import type { VossApi } from "../voss-connection.ts"
 import { BranchName } from "../icons.tsx"
 import { HIGHLIGHT } from "../list-row.ts"
 import { plural } from "../skills/parts.tsx"
@@ -59,7 +59,7 @@ interface Row {
   readonly enter?: () => void
 }
 
-/** The home this browser tab hosts. Going to it, or to one of its babas, needs no new page. */
+/** The home this browser tab shows. Going to it, or to one of its babas, needs no new page. */
 export interface OwnHome {
   readonly home: ApiHomeSummary
   readonly babas: readonly ApiBabaSummary[]
@@ -77,7 +77,7 @@ function PlaceName({ place, nested }: { readonly place: Place; readonly nested: 
   return (
     <>
       {!nested && <span className="font-medium">{name}</span>}
-      {branch && <BranchName branch={branch} icon={false} className={cn("text-body text-foreground/80", !nested && "ml-2")} />}
+      {branch && <BranchName branch={branch} className={cn("text-body text-foreground/80", !nested && "ml-2")} />}
     </>
   )
 }
@@ -94,7 +94,7 @@ function foundDetail(entry: FsDirectoryEntry): string {
 }
 
 /** Folders on this computer that look like homes, read once. Null until known. */
-function useFound(api: HostApi): ApiFsDiscoverResponse | null {
+function useFound(api: VossApi): ApiFsDiscoverResponse | null {
   const [found, setFound] = useState<ApiFsDiscoverResponse | null>(null)
 
   useEffect(() => {
@@ -113,7 +113,7 @@ function useFound(api: HostApi): ApiFsDiscoverResponse | null {
 }
 
 /** The folder a path in the field leads to. While the next one is read, the last one stays and is `stale`. */
-function useFolder(api: HostApi, path: string | null): { readonly folder: ApiFsBrowseResponse | null; readonly stale: boolean } {
+function useFolder(api: VossApi, path: string | null): { readonly folder: ApiFsBrowseResponse | null; readonly stale: boolean } {
   const [read, setRead] = useState<{ readonly path: string; readonly folder: ApiFsBrowseResponse } | null>(null)
 
   useEffect(() => {
@@ -266,7 +266,7 @@ export function VossSheet({
   lostConnection = false,
 }: {
   readonly bootstrap: StudioBootstrap
-  readonly api: HostApi
+  readonly api: VossApi
   /** Null inside a home, where the sheet listens to the voss itself; see `useVoss`. */
   readonly changed: number | null
   readonly own?: OwnHome
@@ -548,7 +548,7 @@ export function VossSheet({
       )
     }
 
-  const unknown = bootstrap.initial?.unknownHome
+  const unknown = bootstrap.initial.unknownHome
   const title = adding ? "Add a home" : "Open a home"
   const fieldShown = adding || browsing || query !== "" || homes.length > FIELD_FROM
   const status = lostConnection

@@ -7,8 +7,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// A test that starts the daemon by its own executable would otherwise start this suite again, endlessly.
-	if len(os.Args) > 1 && os.Args[1] == "daemon" {
+	// A test that starts the voss by its own executable would otherwise start this suite again, endlessly.
+	if len(os.Args) > 1 && os.Args[1] == "voss" {
 		os.Exit(1)
 	}
 	dir, err := os.MkdirTemp("", "babavoss-test-")

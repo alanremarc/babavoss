@@ -1,3 +1,4 @@
+// Tests for the diagnostics of an audit log.
 package core
 
 import (
@@ -103,17 +104,17 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 			LatencyMs: 5,
 		},
 		{
-			TS:         "2026-12-17T20:00:07Z",
-			BabaID:     "p-1",
-			Skill:      "board",
-			Actor:      contracts.AuditActorSystem,
-			Kind:       contracts.AuditKindSyscall,
-			Capability: contracts.CapFsWrite,
-			Target:     "/work/out.json",
-			Outcome:    contracts.CallFailed,
-			Code:       contracts.E_CAPABILITY_DENIED,
-			Reason:     "not declared",
-			LatencyMs:  2,
+			TS:        "2026-12-17T20:00:07Z",
+			BabaID:    "p-1",
+			Skill:     "board",
+			Actor:     contracts.AuditActorSystem,
+			Kind:      contracts.AuditKindCall,
+			Call:      contracts.CallFsWrite,
+			Target:    "/work/out.json",
+			Outcome:   contracts.CallFailed,
+			Code:      contracts.E_NOT_DECLARED,
+			Reason:    "not declared",
+			LatencyMs: 2,
 		},
 	}
 
@@ -132,7 +133,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		contracts.DiagnosticRefusalLoop,
 		contracts.DiagnosticConflictChurn,
 		contracts.DiagnosticSlowPath,
-		contracts.DiagnosticCapabilityDenied,
+		contracts.DiagnosticUndeclaredPath,
 	} {
 		if !kinds[want] {
 			t.Fatalf("expected diagnostic finding kind %q in %+v", want, report.Findings)
@@ -154,7 +155,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 }
 
 func TestInspectViewMetricsAndViewQualityDiagnostics(t *testing.T) {
-	metrics := InspectViewMetrics(contracts.ViewSnapshot{
+	metrics := InspectViewMetrics(contracts.BabaView{
 		Route: "/",
 		Title: "Heavy",
 		Facts: map[string]any{

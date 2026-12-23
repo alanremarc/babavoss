@@ -1,14 +1,9 @@
 // Home monogram, its avatar, and the quiet look of a git worktree's branch
 
-import { GitBranchIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
 
 export function homeMonogram(name: string): string {
   const cleaned = name.trim()
-
-  if (!cleaned) {
-    return "P"
-  }
   const tokens = cleaned
     .split(/[\s\-_/.()[\]]+/)
     .map((t) => t.replace(/[^A-Za-z0-9]/g, ""))
@@ -45,19 +40,15 @@ export function HomeAvatar({ name, className }: { readonly name: string; readonl
 /** A git worktree's branch, set apart from names: small and quiet, with the prefix before the last `/` quieter still. */
 export function BranchName({
   branch,
-  icon = true,
   className,
 }: {
   readonly branch: string
-  /** False where the row already shows the branch icon in its own column. */
-  readonly icon?: boolean
   readonly className?: string
 }) {
   const cut = branch.lastIndexOf("/") + 1
 
   return (
     <span data-slot="branch-name" className={cn("text-meta font-normal text-muted-foreground", className)}>
-      {icon && <GitBranchIcon aria-hidden className="mr-1 inline size-3 align-[-0.25em] opacity-70" />}
       {cut > 0 && <span className="opacity-60">{branch.slice(0, cut)}</span>}
       {branch.slice(cut)}
     </span>

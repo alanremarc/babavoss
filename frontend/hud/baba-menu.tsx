@@ -12,7 +12,7 @@ import { RING } from "../skills/parts.tsx"
 import { MenuAction, MenuActions, MenuActionTwice, MenuAddresses, MenuHead, MenuNote } from "./menu.tsx"
 
 /** The state of a baba in a word or two. */
-export function stateOf(baba: ApiBabaSummary): string {
+export function statusOf(baba: ApiBabaSummary): string {
   return baba.runsElsewhere ? "Awake in another voss" : isAwake(baba) ? "Awake" : "Asleep"
 }
 
@@ -34,7 +34,7 @@ function About({ baba, name, old }: { readonly baba: ApiBabaSummary; readonly na
           <>
             <span className="max-w-[45%] shrink-0 truncate font-semibold">{babaName(baba)}</span>
             {subject && <span className="min-w-0 truncate text-muted-foreground">{subject}</span>}
-            <span className="ml-auto shrink-0 pl-1 text-meta text-subtle-foreground">{stateOf(baba)}</span>
+            <span className="ml-auto shrink-0 pl-1 text-meta text-subtle-foreground">{statusOf(baba)}</span>
           </>
         )}
       </MenuHead>
@@ -49,7 +49,7 @@ function About({ baba, name, old }: { readonly baba: ApiBabaSummary; readonly na
   )
 }
 
-/** The menu of a baba of the home this tab hosts. */
+/** The menu of a baba of the home this tab shows. */
 export function BabaMenu({
   baba,
   inView,
