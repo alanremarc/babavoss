@@ -22,7 +22,7 @@ type ApiBabaSummary struct {
 	StudioURL string     `json:"studioUrl"`
 	UpdatedAt string     `json:"updatedAt"`
 	Saved     bool       `json:"saved"`
-	// CanUndo says the state cleared by the last reset is still kept.
+	// CanUndo says that the baba has a snapshot to put back.
 	CanUndo bool `json:"canUndo,omitempty"`
 	// Name is who the baba is, from its birth. Title is what it is about now.
 	Name string `json:"name,omitempty"`
@@ -31,7 +31,8 @@ type ApiBabaSummary struct {
 	BlueprintAvatar string `json:"blueprintAvatar"`
 
 	Change *BabaChange `json:"change,omitempty"`
-	// UpdateFailed says why this baba stays on its old code: its blueprint's new code did not start or did not accept its state.
+	// UpdateFailed says why this baba stays on its old code: its blueprint's new code did not start, did not accept its state,
+	// or was left by an undo.
 	UpdateFailed string `json:"updateFailed,omitempty"`
 	// RunsElsewhere is set while another voss runs this baba.
 	RunsElsewhere bool `json:"runsElsewhere,omitempty"`
@@ -107,21 +108,50 @@ type ApiReloadBabaResponse struct {
 
 // ApiResetBabaResponse is returned by POST /__api/babas/<babaId>/reset.
 type ApiResetBabaResponse struct {
-	OK      bool   `json:"ok"`
-	BabaID  string `json:"babaId"`
-	Skill   string `json:"skill"`
-	Gen     int    `json:"gen"`
-	CanUndo bool   `json:"canUndo"`
-}
-
-// ApiUndoResetResponse is returned by POST /__api/babas/<babaId>/undo.
-type ApiUndoResetResponse struct {
 	OK     bool   `json:"ok"`
 	BabaID string `json:"babaId"`
 	Skill  string `json:"skill"`
 	Gen    int    `json:"gen"`
-	// CanUndo says the undo replaced newer work, which another undo brings back.
+	// CanUndo says that the baba has a snapshot to put back.
 	CanUndo bool `json:"canUndo"`
+}
+
+// ApiUndoRequest is the body of POST /__api/babas/<babaId>/undo. Without a gen the newest snapshot is put back.
+type ApiUndoRequest struct {
+	Gen     *int   `json:"gen,omitempty"`
+	Home    string `json:"home,omitempty"`
+	HomeDir string `json:"homeDir,omitempty"`
+}
+
+// ApiUndoResponse is returned by POST /__api/babas/<babaId>/undo.
+type ApiUndoResponse struct {
+	OK     bool   `json:"ok"`
+	BabaID string `json:"babaId"`
+	Skill  string `json:"skill"`
+	Gen    int    `json:"gen"`
+	// Version is the firmware the baba has now, and Snapshot what was put back.
+	Version  string      `json:"version"`
+	Snapshot ApiSnapshot `json:"snapshot"`
+	// CanUndo says that the state the undo replaced is kept, so another undo brings it back.
+	CanUndo bool `json:"canUndo"`
+	// UpdateFailed says that the baba went back to an older version, and does not follow its file by itself.
+	UpdateFailed string `json:"updateFailed,omitempty"`
+}
+
+// ApiSnapshot is one snapshot of a baba, without its state.
+type ApiSnapshot struct {
+	Gen     int            `json:"gen"`
+	TakenAt string         `json:"takenAt"`
+	Reason  SnapshotReason `json:"reason"`
+	// Version is the firmware that wrote the state, or empty when the state names none. Found says that it can be found now.
+	Version string `json:"version"`
+	Found   bool   `json:"found"`
+}
+
+// ApiSnapshotsResponse is returned by GET /__api/babas/<babaId>/snapshots, the newest snapshot first.
+type ApiSnapshotsResponse struct {
+	BabaID    string        `json:"babaId"`
+	Snapshots []ApiSnapshot `json:"snapshots"`
 }
 
 // ApiRenameBabaRequest is the body of POST /__api/babas/<babaId>/rename. An empty name brings back the one from birth.

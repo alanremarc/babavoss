@@ -407,13 +407,13 @@ window.__baba = {
     const undoRes = await runBaba(["undo", p1.babaId, "--json", "--home", home], { dataDir, cwd: home })
     expect(undoRes.exitCode).toBe(0)
     const undoBody = JSON.parse(undoRes.stdout) as { gen: number; canUndo: boolean }
-    expect(undoBody.gen).toBe(4)
+    expect(undoBody.gen).toBe(3)
     expect(undoBody.canUndo).toBe(false)
 
     const restoredView = await runBaba([p1.babaId, "/", "--full", "--home", home], { dataDir, cwd: home })
     expect(restoredView.exitCode).toBe(0)
     expect(restoredView.stdout).toContain("Kept note")
-    expect(restoredView.stdout).toContain("(gen 4)")
+    expect(restoredView.stdout).toContain("(gen 3)")
   }, 20_000)
 
   it("invites the agent to journal on a refusal loop and keeps the entry in the runtime dataDir, not in the home", async () => {

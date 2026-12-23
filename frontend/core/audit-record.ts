@@ -109,7 +109,7 @@ const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   stopped: "Its program stopped by itself",
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
-  undo_reset: "Its reset was undone",
+  undo: "An earlier state was put back",
 }
 
 const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
@@ -122,7 +122,7 @@ const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   stopped: "saw its program stop",
   shutdown: "stopped the voss",
   reset: "reset it",
-  undo_reset: "undid its reset",
+  undo: "put back an earlier state",
 }
 
 /** A log can hold a reason that this Studio does not know, which reads as it was written. */

@@ -48377,7 +48377,7 @@ function BabaMenu({
   onPick,
   close
 }) {
-  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoReset } = useStudio();
+  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoBaba } = useStudio();
   const [renaming, setRenaming] = import_react23.useState(false);
   const skill = skillEntries.find((entry) => entry.skill === baba.skill);
   const then = (run) => () => {
@@ -48445,9 +48445,9 @@ function BabaMenu({
             children: "Reset"
           }, undefined, false, undefined, this),
           baba.canUndo && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(MenuAction, {
-            action: "undo-reset",
-            onRun: () => void undoReset(baba.babaId),
-            children: "Undo reset"
+            action: "undo",
+            onRun: () => void undoBaba(baba.babaId),
+            children: "Undo"
           }, undefined, false, undefined, this),
           isOpen(baba) && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(MenuAction, {
             action: "sleep",
@@ -48621,7 +48621,7 @@ var openBaba = (api, slug, skill, babaId) => ask(api, "/__api/babas", send("POST
 var closeBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/close`, send("POST", { home: slug }));
 var deleteBaba = (api, babaId) => ask(api, babaUrl(babaId), { method: "DELETE" });
 var resetBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/reset`, send("POST", { home: slug }));
-var undoReset = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/undo`, send("POST", { home: slug }));
+var undoBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/undo`, send("POST", { home: slug }));
 var reloadBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/reload`, send("POST", { home: slug }));
 var redrawBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/avatar`, send("POST", {}));
 var renameBaba = (api, babaId, body) => ask(api, `${babaUrl(babaId)}/rename`, send("POST", body));
@@ -50413,7 +50413,7 @@ var WOKEN_BY_ITSELF = {
   stopped: "Its program stopped by itself",
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
-  undo_reset: "Its reset was undone"
+  undo: "An earlier state was put back"
 };
 var DONE_TO_IT = {
   woke: "woke it without a tab",
@@ -50425,7 +50425,7 @@ var DONE_TO_IT = {
   stopped: "saw its program stop",
   shutdown: "stopped the voss",
   reset: "reset it",
-  undo_reset: "undid its reset"
+  undo: "put back an earlier state"
 };
 function babaText(ev, who) {
   const known = ev.actor === "system" ? WOKEN_BY_ITSELF[ev.reason] : DONE_TO_IT[ev.reason];
@@ -55592,12 +55592,12 @@ function useBabas({
     }
     await refresh();
   }, [addLoading, answerOf, api, nameOf, notify, refresh, slug]);
-  const undoReset2 = import_react56.useCallback(async (babaId) => {
-    const res = await answerOf(undoReset(api, slug, babaId));
+  const undoBaba2 = import_react56.useCallback(async (babaId) => {
+    const res = await answerOf(undoBaba(api, slug, babaId));
     if (!res) {
       return;
     }
-    notify(`Undid the reset of ${nameOf(babaId)}${res.canUndo ? ". Undo again returns to the newer work" : ""}`);
+    notify(`Put back an earlier state of ${nameOf(babaId)}${res.canUndo ? ". Undo again returns to the one before" : ""}`);
     if (activeRef.current === babaId) {
       addLoading(babaId);
     }
@@ -55682,7 +55682,7 @@ function useBabas({
     closeBaba: closeBaba2,
     deleteBaba: deleteBaba2,
     resetBaba: resetBaba2,
-    undoReset: undoReset2,
+    undoBaba: undoBaba2,
     reloadBaba: reloadBaba2,
     redrawBaba: redrawBaba2,
     renameBaba: renameBaba2

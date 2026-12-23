@@ -52,6 +52,18 @@ func (v *Voss) apiGive(r *http.Request) (any, error) {
 	return v.give(r.Context(), body)
 }
 
+func (v *Voss) apiUndo(r *http.Request) (any, error) {
+	body, homeDir, err := decode[contracts.ApiUndoRequest](v, r)
+	if err != nil {
+		return nil, err
+	}
+	return v.undo(r.Context(), r.PathValue("babaId"), homeDir, body.Gen)
+}
+
+func (v *Voss) apiSnapshots(r *http.Request) (any, error) {
+	return v.listSnapshots(r.Context(), r.PathValue("babaId"), v.homeFromQuery(r))
+}
+
 func (v *Voss) apiDeleteBaba(r *http.Request) (any, error) {
 	return v.deleteBaba(r.Context(), r.PathValue("babaId"))
 }

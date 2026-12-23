@@ -245,9 +245,11 @@ Part = { key, text, actions? }                // in the order an agent should re
 3. **One run.** One voss runs a baba, in one VM. Tabs are screens of that run. While it runs a baba, the voss holds an OS lock (`flock`) for it. A second voss is refused, and the OS frees the lock when the first one ends, even by a crash.
 4. **Any request wakes it.** It falls asleep when closed, when the voss stops, or after 15 minutes unseen and unused.
 5. **A state its firmware refuses is never written over.** The baba stops and says why.
-6. **It follows its firmware safely.** A new version is tried on the baba's state first. If it does not start or does not accept the state, the baba keeps its old version and says so. If it does, the voss takes a snapshot before the new version first writes.
-7. **Born once.** The voss gives a new baba an id, a name, and an avatar, by the firmware's `birth` or its own rule. They stay unless somebody changes them.
-8. **Kept once changed.** A baba that was only opened leaves no folder behind.
+6. **It follows its firmware safely.** A new version is tried on the baba's state first. If it does not start or does not accept the state, the baba keeps its old version and says so. If it does, the baba runs it.
+7. **Nothing replaces a body without a snapshot.** The voss takes one before a reset, before an undo, and before the first write of a new version. It keeps the newest 10 of each baba. Until somebody changes something, a new version writes no body. If a quiet change is what it writes first, `gen` grows too, because the snapshot has the old one.
+8. **An undo goes back with the version.** The snapshot is opened by the version that wrote it. If the voss cannot find that version, it tries the one the baba has, and a refusal changes nothing. After going back to an older version, the baba does not follow its file by itself. It takes new firmware again when the file changes or when somebody asks.
+9. **Born once.** The voss gives a new baba an id, a name, and an avatar, by the firmware's `birth` or its own rule. They stay unless somebody changes them.
+10. **Kept once changed.** A baba that was only opened leaves no folder behind.
 
 ## 5. On Disk
 
@@ -259,8 +261,8 @@ Part = { key, text, actions? }                // in the order an agent should re
 └── babas/<babaId>/            # ignored: one baba, whole
     ├── code/                  #   the firmware it runs and its screen; .baba.json: version, path, and what the file said
     ├── state.json             #   the state: envelope and body
-    ├── reset.json             #   what the last reset cleared, for one undo
-    ├── update-failed.json     #   which new version it refused, and why
+    ├── snapshots/<gen>.json   #   cold copies of the state: why and when each was taken
+    ├── update-failed.json     #   which new version it refused or an undo left, and why
     └── runtime.json           #   which voss runs it, only while awake
 
 <firmware>/                    # in <home>/skills/, <home>/.agents/skills/, or <home>/.claude/skills/
@@ -363,8 +365,6 @@ Build bottom-up. A layer never imports from a layer above it.
 ## 10. Not Built Yet
 
 - **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
-- **Firmware as one file.** The voss looks for a version in the baba's folder and at the path. It does not look for an older one in the git repository around the path.
-- **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
 - **Named calls.** An author labels a call where it is made, and no firmware lists its calls up front. So the log cannot mark a call as unnamed.
 - **Time and chance.** Firmware can read the clock and chance straight from the VM, so the log does not hold them.

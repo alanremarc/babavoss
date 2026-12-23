@@ -254,13 +254,13 @@ export function useBabas({
     [addLoading, answerOf, api, nameOf, notify, refresh, slug],
   )
 
-  const undoReset = useCallback(
+  const undoBaba = useCallback(
     async (babaId: string) => {
-      const res = await answerOf(requests.undoReset(api, slug, babaId))
+      const res = await answerOf(requests.undoBaba(api, slug, babaId))
       if (!res) {
         return
       }
-      notify(`Undid the reset of ${nameOf(babaId)}${res.canUndo ? ". Undo again returns to the newer work" : ""}`)
+      notify(`Put back an earlier state of ${nameOf(babaId)}${res.canUndo ? ". Undo again returns to the one before" : ""}`)
       if (activeRef.current === babaId) {
         addLoading(babaId)
       }
@@ -377,7 +377,7 @@ export function useBabas({
     closeBaba,
     deleteBaba,
     resetBaba,
-    undoReset,
+    undoBaba,
     reloadBaba,
     redrawBaba,
     renameBaba,

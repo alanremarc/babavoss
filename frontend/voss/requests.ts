@@ -24,7 +24,7 @@ import type {
   ApiSkillsResponse,
   ApiSkillSummary,
   ApiStatusResponse,
-  ApiUndoResetResponse,
+  ApiUndoResponse,
   ConfigLayer,
   LayeredSettingsSnapshot,
   SkillDetailView,
@@ -136,7 +136,7 @@ export const deleteBaba = (api: VossApi, babaId: string): Promise<object> => ask
 export const resetBaba = (api: VossApi, slug: string, babaId: string): Promise<ApiResetBabaResponse> =>
   ask(api, `${babaUrl(babaId)}/reset`, send("POST", { home: slug }))
 
-export const undoReset = (api: VossApi, slug: string, babaId: string): Promise<ApiUndoResetResponse> =>
+export const undoBaba = (api: VossApi, slug: string, babaId: string): Promise<ApiUndoResponse> =>
   ask(api, `${babaUrl(babaId)}/undo`, send("POST", { home: slug }))
 
 export const reloadBaba = (api: VossApi, slug: string, babaId: string): Promise<ApiReloadBabaResponse> =>

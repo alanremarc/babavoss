@@ -73,7 +73,26 @@ type BabaCode struct {
 	Avatar string `json:"avatar,omitempty"`
 }
 
-// FailedUpdate names the version a baba could not take, so that only different code is tried again.
+// SnapshotReason says what was about to replace the state.
+type SnapshotReason string
+
+const (
+	SnapshotBeforeReset   SnapshotReason = "reset"
+	SnapshotBeforeUndo    SnapshotReason = "undo"
+	SnapshotBeforeVersion SnapshotReason = "version" // the first write of a version that did not write the body
+)
+
+// KeptSnapshots is how many snapshots a baba keeps.
+const KeptSnapshots = 10
+
+// Snapshot is a cold copy of a whole state at one gen: the state.json of that moment, and why and when it was taken.
+type Snapshot struct {
+	Reason  SnapshotReason `json:"reason"`
+	TakenAt string         `json:"takenAt"`
+	SavedBaba
+}
+
+// FailedUpdate names a version a baba could not take, or left by an undo, so that only different code is tried again.
 type FailedUpdate struct {
 	Version string `json:"version"`
 	Reason  string `json:"reason"`
@@ -84,7 +103,7 @@ type StoredBaba struct {
 	BabaID       string
 	HomeDir      string
 	Save         *SavedBaba
-	CanUndo      bool
+	CanUndo      bool // it has a snapshot
 	UpdateFailed string
 	Claim        *RuntimeClaim
 }

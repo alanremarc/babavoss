@@ -14,16 +14,16 @@ const (
 type BabaTransitionReason string
 
 const (
-	BabaTransitionWoke      BabaTransitionReason = "woke"   // it runs again, on no screen
-	BabaTransitionShown     BabaTransitionReason = "shown"  // a first screen shows it
-	BabaTransitionLeft      BabaTransitionReason = "left"   // its last screen left
-	BabaTransitionUnused    BabaTransitionReason = "unused" // it fell asleep after sitting unused on no screen
-	BabaTransitionClose     BabaTransitionReason = "close"
-	BabaTransitionReload    BabaTransitionReason = "reload"
-	BabaTransitionStopped   BabaTransitionReason = "stopped" // its program ended by itself
-	BabaTransitionShutdown  BabaTransitionReason = "shutdown"
-	BabaTransitionReset     BabaTransitionReason = "reset"
-	BabaTransitionUndoReset BabaTransitionReason = "undo_reset"
+	BabaTransitionWoke     BabaTransitionReason = "woke"   // it runs again, on no screen
+	BabaTransitionShown    BabaTransitionReason = "shown"  // a first screen shows it
+	BabaTransitionLeft     BabaTransitionReason = "left"   // its last screen left
+	BabaTransitionUnused   BabaTransitionReason = "unused" // it fell asleep after sitting unused on no screen
+	BabaTransitionClose    BabaTransitionReason = "close"
+	BabaTransitionReload   BabaTransitionReason = "reload"
+	BabaTransitionStopped  BabaTransitionReason = "stopped" // its program ended by itself
+	BabaTransitionShutdown BabaTransitionReason = "shutdown"
+	BabaTransitionReset    BabaTransitionReason = "reset"
+	BabaTransitionUndo     BabaTransitionReason = "undo" // a snapshot was put back
 )
 
 // BabaNoticeKind categorizes human-first lifecycle notices delivered to agents.

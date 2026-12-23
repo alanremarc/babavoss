@@ -13,7 +13,7 @@ export type BabaTransitionReason =
   | "stopped"
   | "shutdown"
   | "reset"
-  | "undo_reset"
+  | "undo"
 
 export type BabaNoticeKind = "opened_by_person" | "closed_by_person" | "reloaded" | "answered"
 

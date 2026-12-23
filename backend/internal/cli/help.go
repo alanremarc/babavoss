@@ -21,7 +21,8 @@ Usage:
   baba close <babaId>                                Save a baba and put it to sleep
   baba reload <babaId>                               Save a baba and start it again from its blueprint's newest version
   baba reset <babaId>                                Give a baba a clean state
-  baba undo <babaId>                                 Undo the last reset of a baba
+  baba undo <babaId> [gen]                           Put back the newest snapshot of a baba, or the one of this gen
+  baba snapshots <babaId>                            List what undo can put back
   baba rename <babaId> "<name>"                      Name a baba ("" brings back the name from its birth)
   baba avatar <babaId> [file.svg]                    Draw a baba a new avatar, or give it a square SVG
   baba diagnose [babaId]                             Report friction from the audit log

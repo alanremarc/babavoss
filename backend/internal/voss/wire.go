@@ -61,6 +61,7 @@ func New(opts Options) *Voss {
 		files:         disk,
 		machine:       here,
 		inspectGit:    git.Inspect,
+		history:       git.History{},
 		folders:       fspicker.Picker{},
 		vms:           opts.VMRunner,
 		homes:         stores.NewFileHomeStore(paths),

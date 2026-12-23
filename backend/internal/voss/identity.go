@@ -79,7 +79,7 @@ func (v *Voss) identify(
 	now = change(ctx, baba, was)
 	baba.learn(func(known *facts) { known.identity = now })
 	if vm := v.vmOf(baba); vm != nil {
-		err = v.saveRunning(ctx, baba, vm, v.gen(baba.id))
+		err = v.saveHot(ctx, baba, vm)
 	} else if now != was {
 		state := baba.envelope(v.gen(baba.id), foundIn(saved))
 		if saved != nil { // its work did not change, so it keeps its place in every list

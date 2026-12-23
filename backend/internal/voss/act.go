@@ -65,6 +65,7 @@ func (v *Voss) act(ctx context.Context, op *operation, vm contracts.VM, req actR
 		return out, nil
 	}
 
+	baba.learn(func(known *facts) { known.onlyHot = true })
 	if !result.Quiet {
 		change := contracts.BabaChange{By: op.actor, Action: req.action, Summary: result.Summary, At: nowISO()}
 		if gen, err = v.saveChange(ctx, baba, vm, change); err != nil {

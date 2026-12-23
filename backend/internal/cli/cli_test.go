@@ -567,7 +567,12 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 			}
 			writeJSONResp(w, http.StatusOK, contracts.ApiAvatarBabaResponse{OK: true, BabaID: "review-abc", Name: "Bolu", Problem: body.SVG})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/undo":
-			writeJSONResp(w, http.StatusOK, contracts.ApiUndoResetResponse{OK: true, BabaID: "review-abc", Skill: "review", Gen: 6, CanUndo: true})
+			writeJSONResp(w, http.StatusOK, undone(r))
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/babas/review/snapshots":
+			writeJSONResp(w, http.StatusOK, contracts.ApiSnapshotsResponse{BabaID: "review-abc", Snapshots: []contracts.ApiSnapshot{
+				{Gen: 5, TakenAt: time.Now().Format(time.RFC3339), Reason: contracts.SnapshotBeforeVersion, Version: "0123456789", Found: true},
+				{Gen: 3, TakenAt: time.Now().Add(-3 * time.Hour).Format(time.RFC3339), Reason: contracts.SnapshotBeforeReset},
+			}})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/reset":
 			writeJSONResp(w, http.StatusOK, contracts.ApiResetBabaResponse{
 				OK: true, BabaID: "review-abc", Skill: "review", Gen: 4,
@@ -615,8 +620,17 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	}
 
 	// reset / undo
-	if c, o, _ := env.runCLI("undo", "review"); c != 0 || !strings.Contains(o, "undid the reset of review-abc (review, gen 6)\nwork done since the reset is kept") {
+	if c, o, _ := env.runCLI("undo", "review"); c != 0 || o != "put back the snapshot of gen 5 in review-abc (review, gen 6)\nRuns its old code. Left.\nthe state before is kept: baba undo review-abc returns to it\n" {
 		t.Fatalf("undo failed: code=%d out=%q", c, o)
+	}
+	if c, o, _ := env.runCLI("undo", "review", "3"); c != 0 || o != "put back the snapshot of gen 3 in review-abc (review, gen 6)\nThe version that wrote it (unknown) could not be found. The code the baba has now (0123456) accepted it.\n" {
+		t.Fatalf("undo to a gen failed: code=%d out=%q", c, o)
+	}
+	if c, _, e := env.runCLI("undo", "review", "three"); c == 0 || !strings.Contains(e, "Not a gen: three") {
+		t.Fatalf("undo to no gen: code=%d err=%q", c, e)
+	}
+	if c, o, _ := env.runCLI("snapshots", "review"); c != 0 || o != "  gen=5  just now  before the first write of a new version  version=0123456\n  gen=3  3h ago  before a reset  version=unknown  (not found now)\nput one back: baba undo review-abc <gen>\n" {
+		t.Fatalf("snapshots failed: code=%d out=%q", c, o)
 	}
 	if c, o, _ := env.runCLI("reset", "review"); c != 0 || !strings.Contains(o, "reset review-abc (review, gen 4)\nundo: baba undo review-abc\n") {
 		t.Fatalf("reset failed: code=%d out=%q", c, o)
@@ -1362,4 +1376,17 @@ func TestDescribeBaba(t *testing.T) {
 			t.Errorf("%s = %q, want %q", age, got, want)
 		}
 	}
+}
+
+// undone answers an undo: of the newest snapshot, whose version was found, or of an older one, whose version was not.
+func undone(r *http.Request) contracts.ApiUndoResponse {
+	var body contracts.ApiUndoRequest
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	res := contracts.ApiUndoResponse{OK: true, BabaID: "review-abc", Skill: "review", Gen: 6, Version: "0123456789"}
+	if body.Gen != nil {
+		res.Snapshot.Gen = *body.Gen
+		return res
+	}
+	res.Snapshot, res.CanUndo, res.UpdateFailed = contracts.ApiSnapshot{Gen: 5, Version: "0123456789", Found: true}, true, "Left."
+	return res
 }

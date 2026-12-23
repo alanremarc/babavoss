@@ -42,6 +42,11 @@ func (v *Voss) watch(name string, skill *contracts.DiscoveredSkill) {
 // firmwareFor finds the firmware a baba follows: the file its code came from, or known firmware of the same name when
 // nothing is there any more. It returns nil when there is neither.
 func (v *Voss) firmwareFor(ctx context.Context, baba *liveBaba) (*contracts.DiscoveredSkill, error) {
+	return v.firmwareAt(ctx, baba, baba.skill)
+}
+
+// firmwareAt is firmwareFor under a name that the baba may only be about to get.
+func (v *Voss) firmwareAt(ctx context.Context, baba *liveBaba, name string) (*contracts.DiscoveredSkill, error) {
 	home := baba.facts().homeDir
 	if code, _ := v.saves.Code(home, baba.id); code != nil && code.Path != "" {
 		skill, err := v.skills.Read(ctx, home, code.Path)
@@ -49,12 +54,12 @@ func (v *Voss) firmwareFor(ctx context.Context, baba *liveBaba) (*contracts.Disc
 			return nil, err
 		}
 		// A file that says it is something else now is no version of this firmware.
-		if skill != nil && (skill.Broken != "" || skill.Name == baba.skill) {
-			v.watch(baba.skill, skill)
+		if skill != nil && (skill.Broken != "" || skill.Name == name) {
+			v.watch(name, skill)
 			return skill, nil
 		}
 	}
-	return v.findSkill(ctx, home, baba.skill)
+	return v.findSkill(ctx, home, name)
 }
 
 // codeChanged hears that a skill's dist/ changed.
@@ -301,7 +306,7 @@ func (v *Voss) reload(ctx context.Context, baba *liveBaba, asked bool) (contract
 	saved := false
 	saveOnce := func() {
 		if vm := v.vmOf(baba); vm != nil && !saved {
-			_ = v.saveRunning(ctx, baba, vm, info.Gen)
+			_ = v.saveHot(ctx, baba, vm)
 			saved = true
 		}
 	}
@@ -339,7 +344,7 @@ func (v *Voss) reload(ctx context.Context, baba *liveBaba, asked bool) (contract
 		OK:           true,
 		BabaID:       baba.id,
 		Skill:        baba.skill,
-		Gen:          info.Gen,
+		Gen:          v.gen(baba.id),
 		Version:      baba.facts().version(),
 		UpdateFailed: failed,
 	}, nil

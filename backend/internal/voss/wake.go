@@ -100,6 +100,7 @@ func (v *Voss) wakeFromFolder(ctx context.Context, baba *liveBaba) (contracts.VM
 	if err != nil {
 		return nil, err
 	}
+	baba.learn(func(known *facts) { known.onlyHot = false })
 	found := foundIn(saved)
 	// A program that refuses at boot must not run on: its next action would write over the state it refused.
 	if err := v.askBoot(ctx, vm, found); err != nil {

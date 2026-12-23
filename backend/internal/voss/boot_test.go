@@ -177,7 +177,7 @@ func TestResetBootsWithNothingAndUndoWithWhatItCleared(t *testing.T) {
 	}
 	b.expectBoots(id, "after a reset", `[null]`)
 	b.expectSaved(id, "", "", nil)
-	if _, err := b.v.undoReset(context.Background(), id, ""); err != nil {
+	if _, err := b.v.undo(context.Background(), id, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	b.expectBoots(id, "after its undo", fmt.Sprintf(`["boots/1 %s 101"]`, wrote))

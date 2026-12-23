@@ -29,6 +29,13 @@ type facts struct {
 	change  *contracts.BabaChange
 	program *contracts.DiscoveredSkill // the baba's own code, as its VM runs it
 	source  contracts.SkillSourceKind  // where its firmware comes from
+	wroteBy *string                    // the version that wrote the body on disk, or nil when there is no body
+	onlyHot bool                       // an accepted change is not saved yet: a quiet one, or one whose save failed
+}
+
+// othersBody says whether the body on disk was written by another version than the one the baba runs.
+func (f facts) othersBody() bool {
+	return f.wroteBy != nil && *f.wroteBy != f.version()
 }
 
 // version names the code the baba runs, or "" before it first woke.

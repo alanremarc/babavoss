@@ -106,6 +106,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return s.reload(ctx)
 	case commandUndo:
 		return s.undo(ctx)
+	case commandSnapshots:
+		return s.snapshots(ctx)
 	case commandReset:
 		return s.reset(ctx)
 	case commandRename:

@@ -80,10 +80,10 @@ type BabaStore interface {
 	// RemoveUnchanged deletes a baba in which nothing changed, and reports whether it did.
 	RemoveUnchanged(ctx context.Context, homeDir, babaID string) (bool, error)
 
-	// The reset methods keep what the last reset cleared, for one undo.
-	LoadReset(ctx context.Context, babaID string) (*SavedBaba, error)
-	SaveReset(ctx context.Context, saved SavedBaba) error
-	RemoveReset(ctx context.Context, babaID string) error
+	// Snapshots returns the snapshots of a baba, the newest first.
+	Snapshots(ctx context.Context, babaID string) ([]Snapshot, error)
+	// SaveSnapshot keeps a snapshot under its gen, and drops the oldest ones beyond KeptSnapshots.
+	SaveSnapshot(ctx context.Context, snapshot Snapshot) error
 
 	// Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
 	Code(homeDir, babaID string) (*BabaCode, string)
@@ -146,6 +146,8 @@ type SkillRegistry interface {
 	// Read describes the firmware at a path, or returns nil when no file is there.
 	Read(ctx context.Context, homeDir, file string) (*DiscoveredSkill, error)
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
+	// All returns every firmware file, also the ones that Discover leaves out because another one has their name.
+	All(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
 	// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
 	Avatars(ctx context.Context, homeDir string) (map[string]string, error)
 	// Refresh forgets what was read before, so that the next look sees code that was just built.
@@ -227,6 +229,16 @@ type Checkout struct {
 
 // InspectCheckout reads the checkout at dir. A folder that is none gives a zero Checkout.
 type InspectCheckout func(dir string) Checkout
+
+// FirmwareHistory finds older versions of a firmware file in the git repository around it. Without git, a repository, or
+// a commit that holds the version, there is none to find, and that is no error.
+type FirmwareHistory interface {
+	// Holds says whether a commit holds the version at the file's place.
+	Holds(ctx context.Context, file, version string) bool
+	// Take writes the firmware and the files beside it, as a commit with that version holds them, into a folder of its own.
+	// It returns the path of the firmware there, or "" when there is none. remove deletes the folder, and is never nil.
+	Take(ctx context.Context, file, version string) (taken string, remove func())
+}
 
 // FolderPicker helps a person choose the folder of a home.
 type FolderPicker interface {

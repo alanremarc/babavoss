@@ -99,27 +99,34 @@ func (r *Registry) paths(homeDir string) ([]string, error) {
 	return once, nil
 }
 
-// walk visits the firmware of a home until visit is done. Of two with one name it visits the first.
-func (r *Registry) walk(ctx context.Context, homeDir string, visit func(skill contracts.DiscoveredSkill) (done bool)) error {
+// each visits every firmware of a home until visit is done, the one that wins a name first.
+func (r *Registry) each(ctx context.Context, homeDir string, visit func(skill contracts.DiscoveredSkill) (done bool)) error {
 	paths, err := r.paths(homeDir)
 	if err != nil {
 		return err
 	}
-	named := make(map[string]bool)
 	for _, file := range paths {
 		skill, err := r.Read(ctx, homeDir, file)
 		if err != nil {
 			return err
 		}
-		if skill == nil || named[skill.Name] {
-			continue
-		}
-		named[skill.Name] = true
-		if visit(*skill) {
+		if skill != nil && visit(*skill) {
 			return nil
 		}
 	}
 	return nil
+}
+
+// walk is each, but of two with one name it visits the first.
+func (r *Registry) walk(ctx context.Context, homeDir string, visit func(skill contracts.DiscoveredSkill) (done bool)) error {
+	named := make(map[string]bool)
+	return r.each(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
+		if named[skill.Name] {
+			return false
+		}
+		named[skill.Name] = true
+		return visit(skill)
+	})
 }
 
 // Read describes the firmware at a path, or returns nil when no file is there.
@@ -246,4 +253,14 @@ func (r *Registry) Find(ctx context.Context, homeDir string, skillName string) (
 		return match != nil
 	})
 	return match, err
+}
+
+// All returns every firmware file a home can use, the one that wins a name before the others of that name.
+func (r *Registry) All(ctx context.Context, homeDir string) ([]contracts.DiscoveredSkill, error) {
+	var all []contracts.DiscoveredSkill
+	err := r.each(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
+		all = append(all, skill)
+		return false
+	})
+	return all, err
 }

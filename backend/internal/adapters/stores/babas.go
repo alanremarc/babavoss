@@ -19,10 +19,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-const (
-	stateFile = "state.json"
-	resetFile = "reset.json"
-)
+const stateFile = "state.json"
 
 var _ contracts.BabaStore = (*FileBabaStore)(nil)
 
@@ -120,7 +117,7 @@ func savedHere(homeDir, babaID string) bool {
 
 // ownID gives a copied folder an id of its own, so that it is a baba beside the original. It returns the new id.
 func (s *FileBabaStore) ownID(homeDir, babaID string) (string, error) {
-	saved, err := readSaved(homeDir, babaID, stateFile)
+	saved, err := readSaved(homeDir, babaID)
 	if err != nil {
 		return "", err
 	}
@@ -159,8 +156,8 @@ func (s *FileBabaStore) Find(_ context.Context, babaID string) string {
 	return s.find(babaID)
 }
 
-func readSaved(homeDir, babaID, file string) (*contracts.SavedBaba, error) {
-	path := filepath.Join(BabaDir(homeDir, babaID), file)
+func readSaved(homeDir, babaID string) (*contracts.SavedBaba, error) {
+	path := filepath.Join(BabaDir(homeDir, babaID), stateFile)
 	var saved contracts.SavedBaba
 	found, err := readNamedJSON(path, &saved)
 	if err != nil || !found {
@@ -173,7 +170,8 @@ func readSaved(homeDir, babaID, file string) (*contracts.SavedBaba, error) {
 	return &saved, nil
 }
 
-func (s *FileBabaStore) load(ctx context.Context, babaID, file string) (*contracts.SavedBaba, error) {
+// Load reads a baba's state, or nil when it has none.
+func (s *FileBabaStore) Load(ctx context.Context, babaID string) (*contracts.SavedBaba, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -183,10 +181,11 @@ func (s *FileBabaStore) load(ctx context.Context, babaID, file string) (*contrac
 	if home == "" {
 		return nil, nil
 	}
-	return readSaved(home, babaID, file)
+	return readSaved(home, babaID)
 }
 
-func (s *FileBabaStore) save(ctx context.Context, saved contracts.SavedBaba, file string) error {
+// Save writes a baba's state into its home.
+func (s *FileBabaStore) Save(ctx context.Context, saved contracts.SavedBaba) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -198,38 +197,7 @@ func (s *FileBabaStore) save(ctx context.Context, saved contracts.SavedBaba, fil
 		return err
 	}
 	s.where[saved.BabaID] = files.Abs(saved.HomeDir)
-	return writeJSON(filepath.Join(dir, file), saved)
-}
-
-// Load reads a baba's state, or nil when it has none.
-func (s *FileBabaStore) Load(ctx context.Context, babaID string) (*contracts.SavedBaba, error) {
-	return s.load(ctx, babaID, stateFile)
-}
-
-// Save writes a baba's state into its home.
-func (s *FileBabaStore) Save(ctx context.Context, saved contracts.SavedBaba) error {
-	return s.save(ctx, saved, stateFile)
-}
-
-// LoadReset reads what the last reset cleared, or nil.
-func (s *FileBabaStore) LoadReset(ctx context.Context, babaID string) (*contracts.SavedBaba, error) {
-	return s.load(ctx, babaID, resetFile)
-}
-
-// SaveReset keeps what a reset cleared.
-func (s *FileBabaStore) SaveReset(ctx context.Context, saved contracts.SavedBaba) error {
-	return s.save(ctx, saved, resetFile)
-}
-
-// RemoveReset forgets what the last reset cleared.
-func (s *FileBabaStore) RemoveReset(_ context.Context, babaID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	home := s.find(babaID)
-	if home == "" {
-		return nil
-	}
-	return files.Remove(filepath.Join(BabaDir(home, babaID), resetFile))
+	return writeJSON(filepath.Join(dir, stateFile), saved)
 }
 
 // List reads every baba of every home, newest save first. A folder that was copied from another home gets its own id here.
@@ -264,9 +232,8 @@ func (s *FileBabaStore) List(ctx context.Context) ([]contracts.StoredBaba, error
 				}
 			}
 			seen[id] = true
-			dir := BabaDir(home, id)
-			baba := contracts.StoredBaba{BabaID: id, HomeDir: home, CanUndo: files.IsFile(filepath.Join(dir, resetFile)), Claim: s.Claim(home, id)}
-			if saved, err := readSaved(home, id, stateFile); err == nil {
+			baba := contracts.StoredBaba{BabaID: id, HomeDir: home, CanUndo: len(snapshotGens(home, id)) > 0, Claim: s.Claim(home, id)}
+			if saved, err := readSaved(home, id); err == nil {
 				baba.Save = saved
 			}
 			if failed := s.FailedUpdate(home, id); failed != nil {
@@ -306,13 +273,12 @@ func (s *FileBabaStore) Remove(_ context.Context, babaID string) error {
 func (s *FileBabaStore) RemoveUnchanged(_ context.Context, homeDir, babaID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	saved, err := readSaved(homeDir, babaID, stateFile)
+	saved, err := readSaved(homeDir, babaID)
 	if err != nil || saved.Changed() {
 		return false, err
 	}
-	kept, err := readSaved(homeDir, babaID, resetFile)
-	if err != nil || kept != nil {
-		return false, err
+	if len(snapshotGens(homeDir, babaID)) > 0 {
+		return false, nil
 	}
 	return true, s.removeFolder(homeDir, babaID)
 }

@@ -53,7 +53,7 @@ export function BabaMenu({
   readonly onPick: (baba: ApiBabaSummary) => void
   readonly close: () => void
 }) {
-  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoReset } = useStudio()
+  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoBaba } = useStudio()
   const [renaming, setRenaming] = useState(false)
   const skill = skillEntries.find((entry) => entry.skill === baba.skill)
 
@@ -99,8 +99,8 @@ export function BabaMenu({
           Reset
         </MenuAction>
         {baba.canUndo && (
-          <MenuAction action="undo-reset" onRun={() => void undoReset(baba.babaId)}>
-            Undo reset
+          <MenuAction action="undo" onRun={() => void undoBaba(baba.babaId)}>
+            Undo
           </MenuAction>
         )}
         {isOpen(baba) && (

@@ -56,6 +56,7 @@ func (v *Voss) readFolder(ctx context.Context, baba *liveBaba) (*contracts.Saved
 	if err != nil {
 		return nil, err
 	}
+	baba.noteCold(saved)
 	if asleep {
 		baba.take(saved)
 		gen := 0
@@ -79,25 +80,85 @@ func (v *Voss) moveTo(baba *liveBaba, homeDir string) {
 // save writes a baba's state into its home, or into the place the home was moved to.
 func (v *Voss) save(ctx context.Context, baba *liveBaba, state contracts.SavedBaba) error {
 	err := v.saves.Save(ctx, state)
-	if !errors.Is(err, contracts.ErrHomeGone) {
-		return err
+	if errors.Is(err, contracts.ErrHomeGone) {
+		home := v.saves.Find(ctx, baba.id)
+		if home == "" {
+			return err
+		}
+		v.moveTo(baba, home)
+		state.HomeDir = home
+		err = v.saves.Save(ctx, state)
 	}
-	home := v.saves.Find(ctx, baba.id)
-	if home == "" {
-		return err
+	if err == nil {
+		baba.noteCold(&state)
 	}
-	v.moveTo(baba, home)
-	state.HomeDir = home
-	return v.saves.Save(ctx, state)
+	return err
 }
 
-// saveRunning asks the VM for the baba's body and saves it at gen.
+// noteCold notes which version wrote the body on disk.
+func (b *liveBaba) noteCold(saved *contracts.SavedBaba) {
+	b.learn(func(known *facts) {
+		known.wroteBy = nil
+		if foundIn(saved) != nil {
+			known.wroteBy = &saved.Version
+		}
+	})
+}
+
+// saveRunning asks the VM for the baba's body and saves it at gen. When another version wrote the body on disk, that one
+// is first kept as a snapshot. gen must then be a new one, since the snapshot has the gen of before.
 func (v *Voss) saveRunning(ctx context.Context, baba *liveBaba, vm contracts.VM, gen int) error {
 	body, err := v.dumpBody(ctx, baba, vm)
 	if err != nil {
 		return err
 	}
-	return v.save(ctx, baba, baba.envelope(gen, body))
+	if baba.facts().othersBody() {
+		saved, err := v.saves.Load(ctx, baba.id)
+		if err != nil {
+			return err
+		}
+		if _, err := v.takeSnapshot(ctx, saved, contracts.SnapshotBeforeVersion); err != nil {
+			return err
+		}
+	}
+	if err := v.save(ctx, baba, baba.envelope(gen, body)); err != nil {
+		return err
+	}
+	baba.learn(func(known *facts) { known.onlyHot = false })
+	return nil
+}
+
+// saveHot saves what an awake baba is now, between its kept changes. While nobody did anything, a missing body and a
+// body of another version stay as they are: only a change writes the first body of a version. A quiet change that does so
+// moves gen on.
+func (v *Voss) saveHot(ctx context.Context, baba *liveBaba, vm contracts.VM) error {
+	known, gen := baba.facts(), v.gen(baba.id)
+	if !known.onlyHot && (known.wroteBy == nil || known.othersBody()) {
+		saved, err := v.saves.Load(ctx, baba.id)
+		if err != nil {
+			return err
+		}
+		return v.save(ctx, baba, baba.envelope(gen, foundIn(saved)))
+	}
+	if known.othersBody() {
+		gen++
+	}
+	if err := v.saveRunning(ctx, baba, vm, gen); err != nil {
+		return err
+	}
+	v.babas.SetGen(baba.id, gen)
+	return nil
+}
+
+// goCold saves what is only hot, and returns the whole state as it lies on disk. saved is what lay there before. A
+// program that cannot answer keeps its last save, which holds every acknowledged change. Caller has the turn.
+func (v *Voss) goCold(ctx context.Context, baba *liveBaba, saved *contracts.SavedBaba) (*contracts.SavedBaba, error) {
+	vm := v.vmOf(baba)
+	if vm == nil {
+		return saved, nil
+	}
+	_ = v.saveHot(ctx, baba, vm)
+	return v.saves.Load(ctx, baba.id)
 }
 
 // saveChange saves what an accepted action changed as the baba's next gen, and returns that gen. Until the change is
@@ -121,7 +182,7 @@ func (v *Voss) saveChange(ctx context.Context, baba *liveBaba, vm contracts.VM, 
 // every acknowledged change.
 func (v *Voss) saveBeforeSleep(ctx context.Context, baba *liveBaba) {
 	if vm := v.vmOf(baba); vm != nil && v.changed(baba) {
-		_ = v.saveRunning(ctx, baba, vm, v.gen(baba.id))
+		_ = v.saveHot(ctx, baba, vm)
 	}
 }
 

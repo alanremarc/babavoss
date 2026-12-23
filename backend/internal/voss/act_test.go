@@ -42,7 +42,7 @@ func TestLastChangeOfAgentAndPerson(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("after a reset", "none")
-	if _, err := b.v.undoReset(context.Background(), id, ""); err != nil {
+	if _, err := b.v.undo(context.Background(), id, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	expect("after the undo", "person add now 3")

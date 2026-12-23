@@ -131,7 +131,7 @@ export interface ApiBabaSummary {
   readonly studioUrl: string
   readonly updatedAt: string
   readonly saved: boolean
-  /** The state cleared by the last reset is still kept. */
+  /** It has a snapshot to put back. */
   readonly canUndo?: boolean
   /** Who the baba is, from its birth. `title` is what it is about now. */
   readonly name?: string
@@ -139,7 +139,7 @@ export interface ApiBabaSummary {
   readonly avatar: string
   readonly blueprintAvatar: string
   readonly change?: BabaChange
-  /** Why this baba stays on its old code: its blueprint's new code did not start or did not accept its state. */
+  /** Why this baba stays on its old code: its blueprint's new code did not start, did not accept its state, or was left by an undo. */
   readonly updateFailed?: string
   /** Another voss runs this baba now. */
   readonly runsElsewhere?: boolean
@@ -254,21 +254,49 @@ export interface ApiResetBabaResponse {
   readonly babaId: string
   readonly skill: string
   readonly gen: number
+  /** It has a snapshot to put back. */
   readonly canUndo: boolean
 }
 
-export interface ApiUndoResetRequest {
+/** What was about to replace the state when a snapshot was taken. `version` is the first write of a new version. */
+export type SnapshotReason = "reset" | "undo" | "version"
+
+/** One snapshot of a baba, without its state. */
+export interface ApiSnapshot {
+  readonly gen: number
+  readonly takenAt: string
+  readonly reason: SnapshotReason
+  /** The firmware that wrote the state, or empty when the state names none. */
+  readonly version: string
+  /** That version can be found now. */
+  readonly found: boolean
+}
+
+/** `GET /__api/babas/<babaId>/snapshots`, the newest snapshot first. */
+export interface ApiSnapshotsResponse {
+  readonly babaId: string
+  readonly snapshots: readonly ApiSnapshot[]
+}
+
+/** `POST /__api/babas/<babaId>/undo`. Without a gen the newest snapshot is put back. */
+export interface ApiUndoRequest {
+  readonly gen?: number
   readonly home?: string
   readonly homeDir?: string
 }
 
-export interface ApiUndoResetResponse {
+export interface ApiUndoResponse {
   readonly ok: true
   readonly babaId: string
   readonly skill: string
   readonly gen: number
-  /** The undo replaced newer work, which another undo brings back. */
+  /** The firmware the baba has now. */
+  readonly version: string
+  readonly snapshot: ApiSnapshot
+  /** The state the undo replaced is kept, so another undo brings it back. */
   readonly canUndo: boolean
+  /** The baba went back to an older version, and does not follow its file by itself. */
+  readonly updateFailed?: string
 }
 
 export interface ApiViewRequest {

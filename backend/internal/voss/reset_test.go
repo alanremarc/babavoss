@@ -1,4 +1,4 @@
-// Tests reset and its undo.
+// Tests reset, and the undo that takes it back.
 package voss
 
 import (
@@ -112,11 +112,11 @@ window.__baba = {
 		}
 		return res
 	}
-	undo := func() contracts.ApiUndoResetResponse {
+	undo := func() contracts.ApiUndoResponse {
 		t.Helper()
-		res, err := v.undoReset(ctx, open1.BabaID, home)
+		res, err := v.undo(ctx, open1.BabaID, home, nil)
 		if err != nil {
-			t.Fatalf("UndoReset: %v", err)
+			t.Fatalf("Undo: %v", err)
 		}
 		return res
 	}
@@ -127,10 +127,10 @@ window.__baba = {
 		t.Fatalf("third reset = %+v, want gen 6 and an undo", again)
 	}
 	if res := undo(); res.CanUndo {
-		t.Fatalf("undo = %+v, want nothing left to undo", res)
+		t.Fatalf("undo = %+v, want no snapshot of a clean baba", res)
 	}
-	value(8, 3, "after undo")
-	if _, err := v.undoReset(ctx, open1.BabaID, home); err == nil || !strings.Contains(err.Error(), "no reset to undo") {
+	value(7, 3, "after undo")
+	if _, err := v.undo(ctx, open2.BabaID, home, nil); err == nil || !strings.Contains(err.Error(), "has no snapshot to put back") {
 		t.Fatalf("expected an undo with nothing kept to be refused, got %v", err)
 	}
 
@@ -158,13 +158,13 @@ window.__baba = {
 	if _, err := v.deleteBaba(ctx, open1.BabaID); err != nil {
 		t.Fatalf("DeleteBaba: %v", err)
 	}
-	if kept, err := v.saves.LoadReset(ctx, open1.BabaID); err != nil || kept != nil {
+	if kept, err := v.saves.Snapshots(ctx, open1.BabaID); err != nil || kept != nil {
 		t.Fatalf("expected no kept state after delete, got (%+v, %v)", kept, err)
 	}
 }
 
 // The gen a reset moved to must outlive the voss, or an agent could act on a state it has not seen.
-func TestUndoResetAfterVossRestart(t *testing.T) {
+func TestUndoAfterVossRestart(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()
 	makeSkill(t, home, "tally", `let n = 0;
@@ -200,8 +200,8 @@ window.__baba = {
 	if again, err := second.resetBaba(ctx, opened.BabaID, home); err != nil || !again.CanUndo || again.Gen != 4 {
 		t.Fatalf("reset after restart = (%+v, %v), want gen 4 and an undo", again, err)
 	}
-	if _, err := second.undoReset(ctx, opened.BabaID, home); err != nil {
-		t.Fatalf("UndoReset after restart: %v", err)
+	if _, err := second.undo(ctx, opened.BabaID, home, nil); err != nil {
+		t.Fatalf("Undo after restart: %v", err)
 	}
 	view, err := second.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/", Full: true, HomeDir: home})
 	if err != nil || view.Result.View.Facts["n"] != float64(2) {

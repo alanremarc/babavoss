@@ -211,3 +211,32 @@ func TestUnreadableStateIsAnErrorAndHidesNothingElse(t *testing.T) {
 		t.Fatalf("listed (%+v, %v)", listed, err)
 	}
 }
+
+func TestSnapshotsAreOneFileEachAndOnlyTheNewestStay(t *testing.T) {
+	ctx, home := context.Background(), t.TempDir()
+	store := NewFileBabaStore(func() []string { return []string{home} })
+	if kept, err := store.Snapshots(ctx, "notes-1"); kept != nil || err != nil {
+		t.Fatalf("snapshots of no baba = (%v, %v)", kept, err)
+	}
+	for gen := 1; gen <= contracts.KeptSnapshots+2; gen++ { // past 9, where names no longer sort like numbers
+		one := contracts.Snapshot{Reason: contracts.SnapshotBeforeReset, TakenAt: "2026-12-17T20:00:00.000Z", SavedBaba: savedIn(home, "notes-1", gen)}
+		if err := store.SaveSnapshot(ctx, one); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept, err := store.Snapshots(ctx, "notes-1")
+	if err != nil || len(kept) != contracts.KeptSnapshots {
+		t.Fatalf("kept %d, %v", len(kept), err)
+	}
+	for i, one := range kept {
+		if one.Gen != contracts.KeptSnapshots+2-i || one.Reason != contracts.SnapshotBeforeReset || !reflect.DeepEqual(one.State, savedIn(home, "notes-1", 1).State) {
+			t.Fatalf("snapshot %d is %+v", i, one)
+		}
+	}
+	if removed, err := store.RemoveUnchanged(ctx, home, "notes-1"); removed || err != nil {
+		t.Fatalf("a baba with snapshots was removed (%v)", err)
+	}
+	if list, err := store.List(ctx); err != nil || len(list) != 1 || !list[0].CanUndo {
+		t.Fatalf("listed %+v, %v", list, err)
+	}
+}

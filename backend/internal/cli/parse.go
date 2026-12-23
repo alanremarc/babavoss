@@ -17,25 +17,26 @@ import (
 type commandKind string
 
 const (
-	commandHelp     commandKind = "help"
-	commandVersion  commandKind = "version"
-	commandService  commandKind = "service"
-	commandVoss     commandKind = "voss"
-	commandSkills   commandKind = "skills"
-	commandList     commandKind = "list"
-	commandOpen     commandKind = "open"
-	commandGive     commandKind = "give"
-	commandClose    commandKind = "close"
-	commandReload   commandKind = "reload"
-	commandUndo     commandKind = "undo"
-	commandReset    commandKind = "reset"
-	commandRename   commandKind = "rename"
-	commandAvatar   commandKind = "avatar"
-	commandDiagnose commandKind = "diagnose"
-	commandJournal  commandKind = "journal"
-	commandBatch    commandKind = "batch"
-	commandView     commandKind = "view"
-	commandAct      commandKind = "act"
+	commandHelp      commandKind = "help"
+	commandVersion   commandKind = "version"
+	commandService   commandKind = "service"
+	commandVoss      commandKind = "voss"
+	commandSkills    commandKind = "skills"
+	commandList      commandKind = "list"
+	commandOpen      commandKind = "open"
+	commandGive      commandKind = "give"
+	commandClose     commandKind = "close"
+	commandReload    commandKind = "reload"
+	commandUndo      commandKind = "undo"
+	commandSnapshots commandKind = "snapshots"
+	commandReset     commandKind = "reset"
+	commandRename    commandKind = "rename"
+	commandAvatar    commandKind = "avatar"
+	commandDiagnose  commandKind = "diagnose"
+	commandJournal   commandKind = "journal"
+	commandBatch     commandKind = "batch"
+	commandView      commandKind = "view"
+	commandAct       commandKind = "act"
 )
 
 // flags holds global and command-shared CLI flags.
@@ -63,7 +64,9 @@ type command struct {
 	Action     string
 	Payload    any
 	Steps      []contracts.ApiBatchStep
-	Flags      flags
+	// SnapshotGen names the snapshot to put back, or is nil for the newest.
+	SnapshotGen *int
+	Flags       flags
 }
 
 var scalarNumberRe = regexp.MustCompile(`^-?\d+(?:\.\d+)?$`)
@@ -440,11 +443,25 @@ func parseArgs(argv []string) (command, error) {
 		}
 		return command{Kind: commandGive, Text: positional[1], BabaID: set.To, Flags: set}, nil
 
-	case "close", "reload", "undo", "reset":
+	case "close", "reload", "reset", "snapshots":
 		if len(positional) < 2 || positional[1] == "" {
 			return command{}, fmt.Errorf("Usage: baba %s <babaId>", head)
 		}
 		return command{Kind: commandKind(head), BabaID: positional[1], Flags: set}, nil
+
+	case "undo":
+		if len(positional) < 2 || len(positional) > 3 || positional[1] == "" {
+			return command{}, errors.New("Usage: baba undo <babaId> [gen]")
+		}
+		cmd := command{Kind: commandUndo, BabaID: positional[1], Flags: set}
+		if len(positional) == 3 {
+			gen, err := strconv.Atoi(positional[2])
+			if err != nil || gen < 0 {
+				return command{}, fmt.Errorf("Not a gen: %s. `baba snapshots %s` lists them", positional[2], positional[1])
+			}
+			cmd.SnapshotGen = &gen
+		}
+		return cmd, nil
 
 	case "rename":
 		if len(positional) < 3 || positional[1] == "" {
