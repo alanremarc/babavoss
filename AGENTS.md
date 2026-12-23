@@ -14,7 +14,7 @@ Build bottom-up. Never import from a higher layer.
 | **1 Core** (no I/O) | `backend/internal/core/`, `backend/internal/salience/`, `sdk/core/` | 0 |
 | **2 Adapters** (the machine) | `backend/internal/adapters/*/` | 0, 1 |
 | **3 Programs** | `backend/internal/voss/`, `backend/internal/cli/`, `sdk/client/`, `sdk/ui/`, `frontend/` | 0, 1, and adapters only in `voss/wire.go` and `backend/cmd/baba/` |
-| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | skills see only `window.__baba*` and `babavoss/*` |
+| **4 Skills and tests** | `skills/`, `.claude/skills/`, `scripts/`, `tests/` | skills see only `window.__baba*` and `babavoss/*` |
 
 - `cli/` never imports `voss/`.
 - In `frontend/`, each folder imports only what stands before it: `core`, `voss`, `tab`, `parts`, then `hud` and `pages`.

@@ -217,7 +217,7 @@ Build bottom-up. A layer never imports from a layer above it.
 | **1 Core** | `backend/internal/core/`, `backend/internal/salience/`, `sdk/core/` | rules without I/O |
 | **2 Adapters** | `backend/internal/adapters/*/` | everything that touches the machine: files, git, skills, saved babas, host calls, the VM, the watcher, the service |
 | **3 Programs** | `backend/internal/voss/`, `backend/internal/cli/`, `sdk/client/`, `sdk/ui/`, `frontend/` | the voss with embedded Studio, the CLI, what a screen uses, the UI kit, Studio |
-| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | the `babavoss` skill, builds, specs |
+| **4 Skills and tests** | `skills/`, `.claude/skills/`, `scripts/`, `tests/` | the `babavoss` skill, this repository's own `author` skill, builds, specs |
 
 - **A program reaches the machine only through ports.** Contracts declare them and adapters fill them. In `voss/` only `wire.go` imports adapters. `cli/` imports none: `backend/cmd/baba/` hands them in.
 - **`cli/` never imports `voss/`.** It talks to the running voss over HTTP.
