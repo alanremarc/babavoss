@@ -3,6 +3,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,9 +19,27 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
+
+const testVersion = "0.95.0-dev"
+
+// testDeps wires the real adapters into deps, as the baba program does.
+func testDeps(deps Deps) Deps {
+	deps.Version = cmp.Or(deps.Version, testVersion)
+	deps.ResolveDataDir = func(flag string) string { return stores.ResolveDataDir(flag).Root }
+	deps.ResolvePort = stores.ResolveVossPort
+	deps.ReadVossInfo = func(dataDir string) (*contracts.VossInfo, error) {
+		return stores.ReadVossInfo(stores.ResolveDataDir(dataDir))
+	}
+	deps.RemoveVossInfo = func(dataDir string) error { return stores.RemoveVossInfo(stores.ResolveDataDir(dataDir)) }
+	deps.NewServiceManager = func(spec contracts.ServiceSpec) contracts.ServiceManager {
+		return service.NewManager(service.Options{ServiceSpec: spec})
+	}
+	return deps
+}
 
 func intPtr(v int) *int {
 	return &v
@@ -29,21 +48,21 @@ func intPtr(v int) *int {
 // --- Parser unit tests and Go CLI integration tests ---
 
 func TestTokenizeExpressionAndPayloadTokens(t *testing.T) {
-	gotTokens := TokenizeExpression(`p-a1 add title="Hello World" pinned=true count=3`)
+	gotTokens := tokenizeExpression(`p-a1 add title="Hello World" pinned=true count=3`)
 	wantTokens := []string{"p-a1", "add", "title=Hello World", "pinned=true", "count=3"}
 	if !reflect.DeepEqual(gotTokens, wantTokens) {
-		t.Fatalf("TokenizeExpression mismatch:\ngot:  %#v\nwant: %#v", gotTokens, wantTokens)
+		t.Fatalf("tokenizeExpression mismatch:\ngot:  %#v\nwant: %#v", gotTokens, wantTokens)
 	}
 
-	gotEscaped := TokenizeExpression(`p-a1 add text="say \"hi\"" note='a\b c'`)
+	gotEscaped := tokenizeExpression(`p-a1 add text="say \"hi\"" note='a\b c'`)
 	wantEscaped := []string{"p-a1", "add", `text=say "hi"`, `note=a\b c`}
 	if !reflect.DeepEqual(gotEscaped, wantEscaped) {
-		t.Fatalf("TokenizeExpression escape/quote mismatch:\ngot:  %#v\nwant: %#v", gotEscaped, wantEscaped)
+		t.Fatalf("tokenizeExpression escape/quote mismatch:\ngot:  %#v\nwant: %#v", gotEscaped, wantEscaped)
 	}
 
-	kvPayload, err := ParsePayloadTokens([]string{"title=Hello", "count=2", "done=false", "meta=null"})
+	kvPayload, err := parsePayloadTokens([]string{"title=Hello", "count=2", "done=false", "meta=null"})
 	if err != nil {
-		t.Fatalf("ParsePayloadTokens k=v error: %v", err)
+		t.Fatalf("parsePayloadTokens k=v error: %v", err)
 	}
 	wantKV := map[string]any{
 		"title": "Hello",
@@ -52,162 +71,162 @@ func TestTokenizeExpressionAndPayloadTokens(t *testing.T) {
 		"meta":  nil,
 	}
 	if !reflect.DeepEqual(kvPayload, wantKV) {
-		t.Fatalf("ParsePayloadTokens k=v mismatch:\ngot:  %#v\nwant: %#v", kvPayload, wantKV)
+		t.Fatalf("parsePayloadTokens k=v mismatch:\ngot:  %#v\nwant: %#v", kvPayload, wantKV)
 	}
 
-	jsonPayload, err := ParsePayloadTokens([]string{`{"title":"JSON Note","tags":["a","b"]}`})
+	jsonPayload, err := parsePayloadTokens([]string{`{"title":"JSON Note","tags":["a","b"]}`})
 	if err != nil {
-		t.Fatalf("ParsePayloadTokens JSON error: %v", err)
+		t.Fatalf("parsePayloadTokens JSON error: %v", err)
 	}
 	wantJSON := map[string]any{
 		"title": "JSON Note",
 		"tags":  []any{"a", "b"},
 	}
 	if !reflect.DeepEqual(jsonPayload, wantJSON) {
-		t.Fatalf("ParsePayloadTokens JSON mismatch:\ngot:  %#v\nwant: %#v", jsonPayload, wantJSON)
+		t.Fatalf("parsePayloadTokens JSON mismatch:\ngot:  %#v\nwant: %#v", jsonPayload, wantJSON)
 	}
 
-	if _, err := ParsePayloadTokens([]string{`{"broken":`}); err == nil {
+	if _, err := parsePayloadTokens([]string{`{"broken":`}); err == nil {
 		t.Fatalf("expected invalid JSON payload error")
 	}
 
-	if _, err := ParsePayloadTokens([]string{"a=1", "bare"}); err == nil {
+	if _, err := parsePayloadTokens([]string{"a=1", "bare"}); err == nil {
 		t.Fatalf("expected error for mixed bare token in k=v payload")
 	}
 }
 
 func TestParseCliArgsAllCommands(t *testing.T) {
 	t.Run("service subcommands", func(t *testing.T) {
-		cmd, err := ParseCliArgs([]string{"service"})
-		if err != nil || cmd.Kind != CommandService || cmd.Subcommand != "status" {
+		cmd, err := parseArgs([]string{"service"})
+		if err != nil || cmd.Kind != commandService || cmd.Subcommand != "status" {
 			t.Fatalf("unexpected service default: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"service", "install"})
-		if err != nil || cmd.Kind != CommandService || cmd.Subcommand != "install" {
+		cmd, err = parseArgs([]string{"service", "install"})
+		if err != nil || cmd.Kind != commandService || cmd.Subcommand != "install" {
 			t.Fatalf("unexpected service install: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"service", "remove"})
-		if err != nil || cmd.Kind != CommandService || cmd.Subcommand != "remove" {
+		cmd, err = parseArgs([]string{"service", "remove"})
+		if err != nil || cmd.Kind != commandService || cmd.Subcommand != "remove" {
 			t.Fatalf("unexpected service remove: %#v, err=%v", cmd, err)
 		}
-		if _, err := ParseCliArgs([]string{"service", "bogus"}); err == nil {
+		if _, err := parseArgs([]string{"service", "bogus"}); err == nil {
 			t.Fatalf("expected error for unknown service subcommand")
 		}
 	})
 
 	t.Run("voss subcommands", func(t *testing.T) {
-		cmd, err := ParseCliArgs([]string{"voss", "start", "--port", "0", "--foreground"})
+		cmd, err := parseArgs([]string{"voss", "start", "--port", "0", "--foreground"})
 		if err != nil {
 			t.Fatalf("voss start parse error: %v", err)
 		}
-		if cmd.Kind != CommandVoss || cmd.Subcommand != "start" || !cmd.Foreground || cmd.Flags.Port == nil || *cmd.Flags.Port != 0 {
+		if cmd.Kind != commandVoss || cmd.Subcommand != "start" || !cmd.Foreground || cmd.Flags.Port == nil || *cmd.Flags.Port != 0 {
 			t.Fatalf("unexpected voss start: %#v", cmd)
 		}
 
-		cmd, err = ParseCliArgs([]string{"voss", "restart"})
-		if err != nil || cmd.Kind != CommandVoss || cmd.Subcommand != "restart" {
+		cmd, err = parseArgs([]string{"voss", "restart"})
+		if err != nil || cmd.Kind != commandVoss || cmd.Subcommand != "restart" {
 			t.Fatalf("unexpected voss restart: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"voss", "stop"})
-		if err != nil || cmd.Kind != CommandVoss || cmd.Subcommand != "stop" {
+		cmd, err = parseArgs([]string{"voss", "stop"})
+		if err != nil || cmd.Kind != commandVoss || cmd.Subcommand != "stop" {
 			t.Fatalf("unexpected voss stop: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"voss", "status"})
-		if err != nil || cmd.Kind != CommandVoss || cmd.Subcommand != "status" {
+		cmd, err = parseArgs([]string{"voss", "status"})
+		if err != nil || cmd.Kind != commandVoss || cmd.Subcommand != "status" {
 			t.Fatalf("unexpected voss status: %#v, err=%v", cmd, err)
 		}
-		if _, err := ParseCliArgs([]string{"voss"}); err == nil {
+		if _, err := parseArgs([]string{"voss"}); err == nil {
 			t.Fatalf("expected error for missing voss subcommand")
 		}
 	})
 
 	t.Run("skills, babas, open, close, reload, diagnose", func(t *testing.T) {
-		cmd, err := ParseCliArgs([]string{"skills"})
-		if err != nil || cmd.Kind != CommandSkills {
+		cmd, err := parseArgs([]string{"skills"})
+		if err != nil || cmd.Kind != commandSkills {
 			t.Fatalf("unexpected skills: %#v, err=%v", cmd, err)
 		}
 
-		cmd, err = ParseCliArgs([]string{"list", "--all"})
-		if err != nil || cmd.Kind != CommandList || !cmd.Flags.All {
+		cmd, err = parseArgs([]string{"list", "--all"})
+		if err != nil || cmd.Kind != commandList || !cmd.Flags.All {
 			t.Fatalf("unexpected babas --all: %#v, err=%v", cmd, err)
 		}
 
-		openStudio, err := ParseCliArgs([]string{"open"})
-		if err != nil || openStudio.Kind != CommandOpen || openStudio.Skill != "" {
+		openStudio, err := parseArgs([]string{"open"})
+		if err != nil || openStudio.Kind != commandOpen || openStudio.Skill != "" {
 			t.Fatalf("unexpected open studio: %#v, err=%v", openStudio, err)
 		}
 
-		openSkill, err := ParseCliArgs([]string{"open", "board"})
-		if err != nil || openSkill.Kind != CommandOpen || openSkill.Skill != "board" {
+		openSkill, err := parseArgs([]string{"open", "board"})
+		if err != nil || openSkill.Kind != commandOpen || openSkill.Skill != "board" {
 			t.Fatalf("unexpected open skill: %#v, err=%v", openSkill, err)
 		}
-		openCustom, err := ParseCliArgs([]string{"open", "board", "--id", "p-custom"})
-		if err != nil || openCustom.Kind != CommandOpen || openCustom.Skill != "board" || openCustom.Flags.ID != "p-custom" {
+		openCustom, err := parseArgs([]string{"open", "board", "--id", "p-custom"})
+		if err != nil || openCustom.Kind != commandOpen || openCustom.Skill != "board" || openCustom.Flags.ID != "p-custom" {
 			t.Fatalf("unexpected open with --id: %#v, err=%v", openCustom, err)
 		}
-		undoCmd, err := ParseCliArgs([]string{"undo", "review"})
-		if err != nil || undoCmd.Kind != CommandUndo || undoCmd.BabaID != "review" {
+		undoCmd, err := parseArgs([]string{"undo", "review"})
+		if err != nil || undoCmd.Kind != commandUndo || undoCmd.BabaID != "review" {
 			t.Fatalf("unexpected undo cmd: %#v, err=%v", undoCmd, err)
 		}
-		resetCmd, err := ParseCliArgs([]string{"reset", "review"})
-		if err != nil || resetCmd.Kind != CommandReset || resetCmd.BabaID != "review" {
+		resetCmd, err := parseArgs([]string{"reset", "review"})
+		if err != nil || resetCmd.Kind != commandReset || resetCmd.BabaID != "review" {
 			t.Fatalf("unexpected reset cmd: %#v, err=%v", resetCmd, err)
 		}
 
-		cmd, err = ParseCliArgs([]string{"close", "p-a1"})
-		if err != nil || cmd.Kind != CommandClose || cmd.BabaID != "p-a1" {
+		cmd, err = parseArgs([]string{"close", "p-a1"})
+		if err != nil || cmd.Kind != commandClose || cmd.BabaID != "p-a1" {
 			t.Fatalf("unexpected close: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"reload", "p-a1"})
-		if err != nil || cmd.Kind != CommandReload || cmd.BabaID != "p-a1" {
+		cmd, err = parseArgs([]string{"reload", "p-a1"})
+		if err != nil || cmd.Kind != commandReload || cmd.BabaID != "p-a1" {
 			t.Fatalf("unexpected reload: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"diagnose", "p-a1"})
-		if err != nil || cmd.Kind != CommandDiagnose || cmd.BabaID != "p-a1" {
+		cmd, err = parseArgs([]string{"diagnose", "p-a1"})
+		if err != nil || cmd.Kind != commandDiagnose || cmd.BabaID != "p-a1" {
 			t.Fatalf("unexpected diagnose p-a1: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"diagnose"})
-		if err != nil || cmd.Kind != CommandDiagnose || cmd.BabaID != "" {
+		cmd, err = parseArgs([]string{"diagnose"})
+		if err != nil || cmd.Kind != commandDiagnose || cmd.BabaID != "" {
 			t.Fatalf("unexpected diagnose all: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"journal"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "" || cmd.Text != "" {
+		cmd, err = parseArgs([]string{"journal"})
+		if err != nil || cmd.Kind != commandJournal || cmd.BabaID != "" || cmd.Text != "" {
 			t.Fatalf("unexpected journal read-all: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"notes", "journal"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "notes" || cmd.Text != "" {
+		cmd, err = parseArgs([]string{"notes", "journal"})
+		if err != nil || cmd.Kind != commandJournal || cmd.BabaID != "notes" || cmd.Text != "" {
 			t.Fatalf("unexpected journal read: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"p-a1", "journal", "add refused me", "twice", "--json"})
-		if err != nil || cmd.Kind != CommandJournal || cmd.BabaID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
+		cmd, err = parseArgs([]string{"p-a1", "journal", "add refused me", "twice", "--json"})
+		if err != nil || cmd.Kind != commandJournal || cmd.BabaID != "p-a1" || cmd.Text != "add refused me twice" || !cmd.Flags.JSON {
 			t.Fatalf("unexpected journal write: %#v, err=%v", cmd, err)
 		}
 	})
 
 	t.Run("view and act forms", func(t *testing.T) {
-		viewCmd, err := ParseCliArgs([]string{"p-a1", "/archive", "--full"})
+		viewCmd, err := parseArgs([]string{"p-a1", "/archive", "--full"})
 		if err != nil {
 			t.Fatalf("view parse error: %v", err)
 		}
-		if viewCmd.Kind != CommandView || viewCmd.BabaID != "p-a1" || viewCmd.Route != "/archive" || !viewCmd.Flags.Full {
+		if viewCmd.Kind != commandView || viewCmd.BabaID != "p-a1" || viewCmd.Route != "/archive" || !viewCmd.Flags.Full {
 			t.Fatalf("unexpected view: %#v", viewCmd)
 		}
 
-		actJSON, err := ParseCliArgs([]string{"p-a1", "add", "--gen", "2", `{"text":"hi"}`})
+		actJSON, err := parseArgs([]string{"p-a1", "add", "--gen", "2", `{"text":"hi"}`})
 		if err != nil {
 			t.Fatalf("act JSON parse error: %v", err)
 		}
-		if actJSON.Kind != CommandAct || actJSON.BabaID != "p-a1" || actJSON.Action != "add" ||
+		if actJSON.Kind != commandAct || actJSON.BabaID != "p-a1" || actJSON.Action != "add" ||
 			actJSON.Flags.Gen == nil || *actJSON.Flags.Gen != 2 ||
 			!reflect.DeepEqual(actJSON.Payload, map[string]any{"text": "hi"}) {
 			t.Fatalf("unexpected act JSON: %#v", actJSON)
 		}
 
-		actRouteKV, err := ParseCliArgs([]string{"p-b2", "/", "add_card", "title=Ship it", "col=todo", "--gen", "4"})
+		actRouteKV, err := parseArgs([]string{"p-b2", "/", "add_card", "title=Ship it", "col=todo", "--gen", "4"})
 		if err != nil {
 			t.Fatalf("act route k=v parse error: %v", err)
 		}
-		if actRouteKV.Kind != CommandAct || actRouteKV.BabaID != "p-b2" || actRouteKV.Route != "/" ||
+		if actRouteKV.Kind != commandAct || actRouteKV.BabaID != "p-b2" || actRouteKV.Route != "/" ||
 			actRouteKV.Action != "add_card" || actRouteKV.Flags.Gen == nil || *actRouteKV.Flags.Gen != 4 ||
 			!reflect.DeepEqual(actRouteKV.Payload, map[string]any{"title": "Ship it", "col": "todo"}) {
 			t.Fatalf("unexpected act route k=v: %#v", actRouteKV)
@@ -215,29 +234,29 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 	})
 
 	t.Run("help, version, and invalid flags", func(t *testing.T) {
-		cmd, err := ParseCliArgs(nil)
-		if err != nil || cmd.Kind != CommandHelp {
+		cmd, err := parseArgs(nil)
+		if err != nil || cmd.Kind != commandHelp {
 			t.Fatalf("empty argv should return help: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"-h"})
-		if err != nil || cmd.Kind != CommandHelp {
+		cmd, err = parseArgs([]string{"-h"})
+		if err != nil || cmd.Kind != commandHelp {
 			t.Fatalf("-h should return help: %#v, err=%v", cmd, err)
 		}
-		cmd, err = ParseCliArgs([]string{"--version", "--json"})
-		if err != nil || cmd.Kind != CommandVersion || !cmd.Flags.JSON {
+		cmd, err = parseArgs([]string{"--version", "--json"})
+		if err != nil || cmd.Kind != commandVersion || !cmd.Flags.JSON {
 			t.Fatalf("--version --json mismatch: %#v, err=%v", cmd, err)
 		}
-		if _, err := ParseCliArgs([]string{"p-a1", "add", "--gen", "-1"}); err == nil {
+		if _, err := parseArgs([]string{"p-a1", "add", "--gen", "-1"}); err == nil {
 			t.Fatalf("expected error for negative --gen")
 		}
-		if _, err := ParseCliArgs([]string{"voss", "start", "--port", "70000"}); err == nil {
+		if _, err := parseArgs([]string{"voss", "start", "--port", "70000"}); err == nil {
 			t.Fatalf("expected error for out-of-range --port")
 		}
 	})
 }
 
 func TestParseCliArgsBatchExpressions(t *testing.T) {
-	parsed, err := ParseCliArgs([]string{
+	parsed, err := parseArgs([]string{
 		"--gen", "0",
 		"-e", `p-a1 add text="first note"`,
 		"-e", `p-a1 add text="second note"`,
@@ -246,7 +265,7 @@ func TestParseCliArgsBatchExpressions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("batch parse error: %v", err)
 	}
-	if parsed.Kind != CommandBatch {
+	if parsed.Kind != commandBatch {
 		t.Fatalf("expected batch kind, got %s", parsed.Kind)
 	}
 	if parsed.Flags.Gen == nil || *parsed.Flags.Gen != 0 {
@@ -262,7 +281,7 @@ func TestParseCliArgsBatchExpressions(t *testing.T) {
 	}
 
 	// Verify --gen and --full inside -e steps
-	inStep, err := ParseCliArgs([]string{
+	inStep, err := parseArgs([]string{
 		"-e", `p-a1 add title=Hello --gen 5`,
 		"-e", `p-a1 /archive --full`,
 	})
@@ -318,7 +337,7 @@ func setupMockVoss(t *testing.T, handler http.HandlerFunc) *testVossEnv {
 	err := stores.WriteVossInfo(paths, contracts.VossInfo{
 		PID:       99999999,
 		Port:      tcpAddr.Port,
-		Version:   DefaultVersion,
+		Version:   testVersion,
 		Token:     token,
 		StartedAt: "2026-01-01T00:00:00.000Z",
 		DataDir:   dataDir,
@@ -338,15 +357,12 @@ func setupMockVoss(t *testing.T, handler http.HandlerFunc) *testVossEnv {
 
 func (e *testVossEnv) runCLI(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	fullArgs := append([]string{"--data", e.dataDir}, args...)
-	code := Run(context.Background(), fullArgs, Deps{
+	fullArgs := append([]string{"--data", e.dataDir, "--home", e.homeDir}, args...)
+	code := Run(context.Background(), fullArgs, testDeps(Deps{
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 		Version: "0.95.0-dev",
-		WorkingDir: func() (string, error) {
-			return e.homeDir, nil
-		},
-	})
+	}))
 	return code, stdout.String(), stderr.String()
 }
 
@@ -392,7 +408,7 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, mode, installed))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/homes":
@@ -483,7 +499,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas":
@@ -636,7 +652,7 @@ func TestViewAndActExitCodes(t *testing.T) {
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/view":
@@ -840,7 +856,7 @@ func TestBatchDiagnose(t *testing.T) {
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/batch":
@@ -980,19 +996,19 @@ func TestVossStatusAndForegroundWiring(t *testing.T) {
 	// Stopped voss status -> exit 1
 	emptyHome := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"voss", "status", "--data", emptyHome}, Deps{
+	code := Run(context.Background(), []string{"voss", "status", "--data", emptyHome}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-	})
+	}))
 	if code != 1 || !strings.Contains(stdout.String(), "voss: stopped") {
 		t.Fatalf("expected stopped voss exit 1, got code=%d out=%q", code, stdout.String())
 	}
 
 	stdout.Reset()
-	code = Run(context.Background(), []string{"voss", "status", "--data", emptyHome, "--json"}, Deps{
+	code = Run(context.Background(), []string{"voss", "status", "--data", emptyHome, "--json"}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-	})
+	}))
 	if code != 1 || !strings.Contains(stdout.String(), `"running": false`) || !strings.Contains(stdout.String(), `"dataDir": `) {
 		t.Fatalf("expected stopped voss JSON exit 1, got code=%d out=%q", code, stdout.String())
 	}
@@ -1001,7 +1017,7 @@ func TestVossStatusAndForegroundWiring(t *testing.T) {
 	var env *testVossEnv
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/__api/ping" {
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 			return
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/__api/status" {
@@ -1034,7 +1050,7 @@ func TestVossStatusAndForegroundWiring(t *testing.T) {
 		"--data", emptyHome,
 		"--home", "/tmp/work",
 		"--port", "8899",
-	}, Deps{
+	}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 		RunForegroundVoss: func(_ context.Context, dataDir, homeDir string, port *int) error {
@@ -1043,7 +1059,7 @@ func TestVossStatusAndForegroundWiring(t *testing.T) {
 			gotPort = port
 			return nil
 		},
-	})
+	}))
 	if code != 0 || stderr.String() != "" {
 		t.Fatalf("voss start --foreground failed: code=%d stderr=%q", code, stderr.String())
 	}
@@ -1053,13 +1069,13 @@ func TestVossStatusAndForegroundWiring(t *testing.T) {
 
 	// Foreground voss error propagation -> exit 1
 	stderr.Reset()
-	code = Run(context.Background(), []string{"voss", "start", "--foreground", "--data", emptyHome}, Deps{
+	code = Run(context.Background(), []string{"voss", "start", "--foreground", "--data", emptyHome}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
 		RunForegroundVoss: func(_ context.Context, _, _ string, _ *int) error {
 			return errors.New("bind failed")
 		},
-	})
+	}))
 	if code != 1 || !strings.Contains(stderr.String(), "bind failed") {
 		t.Fatalf("expected foreground error exit 1, got code=%d stderr=%q", code, stderr.String())
 	}
@@ -1069,10 +1085,10 @@ func TestVossStopAndRestart(t *testing.T) {
 	// Already stopped
 	emptyHome := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"voss", "stop", "--data", emptyHome}, Deps{
+	code := Run(context.Background(), []string{"voss", "stop", "--data", emptyHome}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-	})
+	}))
 	if code != 0 || strings.TrimSpace(stdout.String()) != "voss: already stopped" {
 		t.Fatalf("unexpected voss stop (already stopped): code=%d out=%q", code, stdout.String())
 	}
@@ -1083,7 +1099,7 @@ func TestVossStopAndRestart(t *testing.T) {
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/shutdown":
@@ -1094,7 +1110,7 @@ func TestVossStopAndRestart(t *testing.T) {
 			_ = stores.WriteVossInfo(paths, contracts.VossInfo{
 				PID:       99999998,
 				Port:      env.port,
-				Version:   DefaultVersion,
+				Version:   testVersion,
 				Token:     env.token,
 				StartedAt: "2026-01-01T00:00:01.000Z",
 				DataDir:   env.dataDir,
@@ -1144,7 +1160,7 @@ func TestVossStopFallbackKillsWedgedProcess(t *testing.T) {
 	if err := stores.WriteVossInfo(paths, contracts.VossInfo{
 		PID:       cmd.Process.Pid,
 		Port:      deadPort,
-		Version:   DefaultVersion,
+		Version:   testVersion,
 		Token:     "tok-dead",
 		StartedAt: "2026-01-01T00:00:00.000Z",
 		DataDir:   dataDir,
@@ -1153,10 +1169,10 @@ func TestVossStopFallbackKillsWedgedProcess(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"voss", "stop", "--data", dataDir}, Deps{
+	code := Run(context.Background(), []string{"voss", "stop", "--data", dataDir}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-	})
+	}))
 	wantOut := fmt.Sprintf("voss: stopped (pid=%d)", cmd.Process.Pid)
 	if code != 0 || strings.TrimSpace(stdout.String()) != wantOut || stderr.String() != "" {
 		t.Fatalf("unexpected fallback voss stop: code=%d out=%q stderr=%q", code, stdout.String(), stderr.String())
@@ -1175,29 +1191,29 @@ func TestVossStopFallbackKillsWedgedProcess(t *testing.T) {
 
 func TestVersionAndHelpOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := Run(context.Background(), []string{"--version"}, Deps{
+	code := Run(context.Background(), []string{"--version"}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-	})
+	}))
 	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.95.0-dev" {
 		t.Fatalf("unexpected --version output: code=%d out=%q", code, stdout.String())
 	}
 
 	stdout.Reset()
-	code = Run(context.Background(), []string{"-v", "--json"}, Deps{
+	code = Run(context.Background(), []string{"-v", "--json"}, testDeps(Deps{
 		Stdout:  &stdout,
 		Stderr:  &stderr,
 		Version: "1.2.3",
-	})
+	}))
 	if code != 0 || !strings.Contains(stdout.String(), `"version": "1.2.3"`) {
 		t.Fatalf("unexpected -v --json output: code=%d out=%q", code, stdout.String())
 	}
 
 	stdout.Reset()
-	code = Run(context.Background(), []string{"--help"}, Deps{
+	code = Run(context.Background(), []string{"--help"}, testDeps(Deps{
 		Stdout: &stdout,
 		Stderr: &stderr,
-	})
+	}))
 	if code != 0 || !strings.Contains(stdout.String(), "baba open <skill>") {
 		t.Fatalf("unexpected --help output: code=%d out=%q", code, stdout.String())
 	}
@@ -1222,7 +1238,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/ping":
-			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": DefaultVersion})
+			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/journal":

@@ -1,38 +1,5 @@
-// Manifest schema and discovered skill metadata types for blueprint.json.
+// blueprint.json, and what is known of a skill that has one.
 package contracts
-
-import "slices"
-
-// HostCallName names one host call.
-type HostCallName string
-
-const (
-	CallFsRead         HostCallName = "host.fs.read"
-	CallFsWrite        HostCallName = "host.fs.write"
-	CallFsWatch        HostCallName = "host.fs.watch"
-	CallExec           HostCallName = "host.exec"
-	CallNet            HostCallName = "host.net"
-	CallBlueprintRead  HostCallName = "host.blueprint.read"
-	CallBlueprintWrite HostCallName = "host.blueprint.write"
-	CallBlueprintWatch HostCallName = "host.blueprint.watch"
-)
-
-// HostCallNames lists every host call in fixed order.
-var HostCallNames = []HostCallName{
-	CallFsRead,
-	CallFsWrite,
-	CallFsWatch,
-	CallExec,
-	CallNet,
-	CallBlueprintRead,
-	CallBlueprintWrite,
-	CallBlueprintWatch,
-}
-
-// IsHostCallName reports whether name is a host call.
-func IsHostCallName(name string) bool {
-	return slices.Contains(HostCallNames, HostCallName(name))
-}
 
 // DeclaredPaths holds the path globs a baba may read, write, and watch, declared in blueprint.json. No other host call
 // needs a declaration: they are labelled, recorded, and controlled instead.

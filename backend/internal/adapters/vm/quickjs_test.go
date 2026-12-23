@@ -746,7 +746,7 @@ func TestBundleLoader_InlinesLocalChunksAndGuardsTraversal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadBundle: %v", err)
 	}
-	prepared := PrepareModuleForSandbox(raw)
+	prepared := prepareModuleForSandbox(raw)
 	if strings.Contains(prepared, "export ") || strings.Contains(prepared, "import ") {
 		t.Fatalf("expected imports/exports stripped, got:\n%s", prepared)
 	}

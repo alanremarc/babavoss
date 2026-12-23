@@ -1,4 +1,4 @@
-// Hexagonal port interfaces for the VM, host calls, storage, audit, journal, settings, and discovery.
+// The ports: what the voss and the CLI need from a machine, for adapters to provide.
 package contracts
 
 import "context"
@@ -112,14 +112,18 @@ type HomeStore interface {
 	Remove(ctx context.Context, slug string) (bool, error)
 }
 
-// ServiceInstallResult is returned by ServiceManager.Install.
-type ServiceInstallResult struct {
-	UnitFile string
-	Service  ServiceStatus
+// ServiceSpec is the voss to run as a service: its program and arguments, its data folder, and its port.
+type ServiceSpec struct {
+	Executable string
+	Args       []string
+	DataDir    string
+	Port       int
+	// BeforeStart, when set, runs right before the service starts, to stop the voss that runs now.
+	BeforeStart func() error
 }
 
-// ServiceRemoveResult is returned by ServiceManager.Remove.
-type ServiceRemoveResult struct {
+// ServiceChange is what installing or removing the service leaves behind.
+type ServiceChange struct {
 	UnitFile string
 	Service  ServiceStatus
 }
@@ -127,7 +131,7 @@ type ServiceRemoveResult struct {
 // ServiceManager manages the voss as a service of the OS (systemd / launchd).
 type ServiceManager interface {
 	Inspect(ctx context.Context) (ServiceStatus, error)
-	Install(ctx context.Context) (ServiceInstallResult, error)
-	Remove(ctx context.Context) (ServiceRemoveResult, error)
+	Install(ctx context.Context) (ServiceChange, error)
+	Remove(ctx context.Context) (ServiceChange, error)
 	Restart(ctx context.Context) error
 }

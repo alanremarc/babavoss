@@ -1,7 +1,8 @@
-// Pure merge of the three settings layers: the person's, then the home's (tracked by git), then the checkout's own (local).
+// Pure rules for settings: what a layer may hold, how a change is laid into one, and how the three merge: the person's, then the home's (tracked by git), then the checkout's own (local).
 package core
 
 import (
+	"cmp"
 	"encoding/json"
 	"math"
 
@@ -9,13 +10,7 @@ import (
 )
 
 func clampFloat(value, minVal, maxVal float64) float64 {
-	if value < minVal {
-		return minVal
-	}
-	if value > maxVal {
-		return maxVal
-	}
-	return value
+	return min(max(value, minVal), maxVal)
 }
 
 func isFinite(v float64) bool {
@@ -89,21 +84,62 @@ func SanitizeSettingsPatch(raw *contracts.StudioSettingsPatch) contracts.StudioS
 		out.Scale = &v
 	}
 
-	out.Calls = SanitizeCallControls(raw.Calls)
+	out.Calls = sanitizeCallControls(raw.Calls)
 
 	return out
 }
 
-// SettingsLayerInputs carries optional sparse patches for person, home, and local layers.
-type SettingsLayerInputs struct {
-	Person *contracts.StudioSettingsPatch
-	Home   *contracts.StudioSettingsPatch
-	Local  *contracts.StudioSettingsPatch
+// PatchSettings lays the values set in patch over the ones a layer holds.
+func PatchSettings(held, patch contracts.StudioSettingsPatch) contracts.StudioSettingsPatch {
+	out, set := SanitizeSettingsPatch(&held), SanitizeSettingsPatch(&patch)
+	out.Mode = cmp.Or(set.Mode, out.Mode)
+	out.Theme = cmp.Or(set.Theme, out.Theme)
+	out.Hue = cmp.Or(set.Hue, out.Hue)
+	out.Tint = cmp.Or(set.Tint, out.Tint)
+	out.Vivid = cmp.Or(set.Vivid, out.Vivid)
+	out.Side = cmp.Or(set.Side, out.Side)
+	out.Motion = cmp.Or(set.Motion, out.Motion)
+	out.Scale = cmp.Or(set.Scale, out.Scale)
+	if set.Calls != nil {
+		calls := OverlayCallControls(OverlayCallControls(contracts.CallControls{}, out.Calls), set.Calls)
+		out.Calls = &calls
+	}
+	return out
+}
+
+// ResetSettings drops the values of keys from what a layer holds, or every value when no key is given.
+func ResetSettings(held contracts.StudioSettingsPatch, keys []contracts.StudioSettingKey) contracts.StudioSettingsPatch {
+	if len(keys) == 0 {
+		return contracts.StudioSettingsPatch{}
+	}
+	for _, key := range keys {
+		switch key {
+		case contracts.SettingKeyMode:
+			held.Mode = nil
+		case contracts.SettingKeyTheme:
+			held.Theme = nil
+		case contracts.SettingKeyHue:
+			held.Hue = nil
+		case contracts.SettingKeyTint:
+			held.Tint = nil
+		case contracts.SettingKeyVivid:
+			held.Vivid = nil
+		case contracts.SettingKeySide:
+			held.Side = nil
+		case contracts.SettingKeyMotion:
+			held.Motion = nil
+		case contracts.SettingKeyScale:
+			held.Scale = nil
+		case contracts.SettingKeyCalls:
+			held.Calls = nil
+		}
+	}
+	return SanitizeSettingsPatch(&held)
 }
 
 // MergeSettingsLayers merges settings in default -> person -> home -> local order with per-key provenance.
-func MergeSettingsLayers(layers SettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredSettingsSnapshot {
-	person := SanitizeSettingsPatch(layers.Person)
+func MergeSettingsLayers(layers contracts.SettingsLayers, files contracts.LayerFiles) contracts.LayeredSettingsSnapshot {
+	person := SanitizeSettingsPatch(&layers.Person)
 	var home *contracts.StudioSettingsPatch
 	if layers.Home != nil {
 		p := SanitizeSettingsPatch(layers.Home)
@@ -223,16 +259,30 @@ func SanitizeAuditSettingsPatch(raw *contracts.AuditSettingsPatch) contracts.Aud
 	return out
 }
 
-// AuditSettingsLayerInputs carries optional sparse audit settings patches across layers.
-type AuditSettingsLayerInputs struct {
-	Person *contracts.AuditSettingsPatch
-	Home   *contracts.AuditSettingsPatch
-	Local  *contracts.AuditSettingsPatch
+// PatchAuditSettings lays the values set in patch over the ones a layer holds.
+func PatchAuditSettings(held, patch contracts.AuditSettingsPatch) contracts.AuditSettingsPatch {
+	out := contracts.AuditSettingsPatch{
+		Enabled:    cmp.Or(patch.Enabled, held.Enabled),
+		Thresholds: cmp.Or(held.Thresholds, patch.Thresholds),
+	}
+	if held.Thresholds != nil && patch.Thresholds != nil {
+		was, set := held.Thresholds, patch.Thresholds
+		out.Thresholds = &contracts.DiagnosticThresholdsPatch{
+			MaxViewBytes:        cmp.Or(set.MaxViewBytes, was.MaxViewBytes),
+			RefusalLoopCount:    cmp.Or(set.RefusalLoopCount, was.RefusalLoopCount),
+			ConflictChurnCount:  cmp.Or(set.ConflictChurnCount, was.ConflictChurnCount),
+			SlowViewMs:          cmp.Or(set.SlowViewMs, was.SlowViewMs),
+			SlowActMs:           cmp.Or(set.SlowActMs, was.SlowActMs),
+			SlowCallMs:          cmp.Or(set.SlowCallMs, was.SlowCallMs),
+			UndeclaredPathCount: cmp.Or(set.UndeclaredPathCount, was.UndeclaredPathCount),
+		}
+	}
+	return SanitizeAuditSettingsPatch(&out)
 }
 
 // MergeAuditSettingsLayers merges audit settings & thresholds across person -> home -> local with provenance.
-func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredAuditSettings {
-	person := SanitizeAuditSettingsPatch(layers.Person)
+func MergeAuditSettingsLayers(layers contracts.AuditSettingsLayers, files contracts.LayerFiles) contracts.LayeredAuditSettings {
+	person := SanitizeAuditSettingsPatch(&layers.Person)
 	var home *contracts.AuditSettingsPatch
 	if layers.Home != nil {
 		p := SanitizeAuditSettingsPatch(layers.Home)
@@ -246,7 +296,7 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 
 	enabled := true
 	enabledOrigin := contracts.OriginDefault
-	thresholds := DefaultDiagnosticThresholds
+	thresholds := defaultDiagnosticThresholds
 	thresholdOrigins := map[string]contracts.SettingsLayerOrigin{
 		"maxViewBytes":        contracts.OriginDefault,
 		"refusalLoopCount":    contracts.OriginDefault,
@@ -321,13 +371,6 @@ func MergeAuditSettingsLayers(layers AuditSettingsLayerInputs, files contracts.L
 	}
 }
 
-// SkillSettingsLayerInputs carries optional sparse per-skill settings maps for person, home, and local layers.
-type SkillSettingsLayerInputs struct {
-	Person map[string]any
-	Home   map[string]any
-	Local  map[string]any
-}
-
 func cloneJSONValue(v any) any {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -352,8 +395,49 @@ func CloneSkillSettingsMap(src map[string]any) map[string]any {
 	return out
 }
 
+// SanitizeSkillSettings drops skills that no name rule allows and skills without a value. It returns nil when none is left.
+func SanitizeSkillSettings(raw map[string]map[string]any) map[string]map[string]any {
+	out := make(map[string]map[string]any)
+	for skill, values := range raw {
+		if kept := CloneSkillSettingsMap(values); IsValidSlug(skill) && len(kept) > 0 {
+			out[skill] = kept
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// PatchSkillSettings lays values over the ones a layer holds for one skill. A nil value drops its key.
+func PatchSkillSettings(held, values map[string]any) map[string]any {
+	out := CloneSkillSettingsMap(held)
+	for key, value := range values {
+		switch {
+		case key == "":
+		case value == nil:
+			delete(out, key)
+		default:
+			out[key] = value
+		}
+	}
+	return out
+}
+
+// ResetSkillSettings drops keys from what a layer holds for one skill, or everything when no key is given.
+func ResetSkillSettings(held map[string]any, keys []string) map[string]any {
+	if len(keys) == 0 {
+		return nil
+	}
+	out := CloneSkillSettingsMap(held)
+	for _, key := range keys {
+		delete(out, key)
+	}
+	return out
+}
+
 // MergeSkillSettingsLayers merges per-skill settings in person -> home -> local order with per-key provenance.
-func MergeSkillSettingsLayers(skill string, layers SkillSettingsLayerInputs, files contracts.LayerFiles) contracts.LayeredSkillSettingsSnapshot {
+func MergeSkillSettingsLayers(skill string, layers contracts.SkillSettingsLayers, files contracts.LayerFiles) contracts.LayeredSkillSettingsSnapshot {
 	person := CloneSkillSettingsMap(layers.Person)
 	var home map[string]any
 	if layers.Home != nil {

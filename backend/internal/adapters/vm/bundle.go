@@ -76,8 +76,8 @@ func LoadBundle(dir string) (string, error) {
 	return entry, nil
 }
 
-// PrepareModuleForSandbox converts a built ES module into a script executable inside the QuickJS global sandbox.
-func PrepareModuleForSandbox(code string) string {
+// prepareModuleForSandbox converts a built ES module into a script executable inside the QuickJS global sandbox.
+func prepareModuleForSandbox(code string) string {
 	out := reImportMetaURL.ReplaceAllString(code, `"http://program.local/blueprint.js"`)
 	out = reImportMeta.ReplaceAllString(out, `({ url: "http://program.local/blueprint.js" })`)
 	out = reExportBraces.ReplaceAllString(out, "")

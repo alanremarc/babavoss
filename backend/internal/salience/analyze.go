@@ -8,10 +8,10 @@ import (
 )
 
 const (
-	// RootLineBudget is the maximum recommended line count for SKILL.md before root-bloat warns.
-	RootLineBudget = 120
-	// ApertureLimit is the maximum primitives per framing before aperture-overload warns.
-	ApertureLimit = 14
+	// rootLineBudget is the maximum recommended line count for SKILL.md before root-bloat warns.
+	rootLineBudget = 120
+	// apertureLimit is the maximum primitives per framing before aperture-overload warns.
+	apertureLimit = 14
 )
 
 var (
@@ -77,7 +77,7 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 		title = DisplayTitle(input.Slug)
 	}
 
-	parsed := ParseSkillDocs(input.Slug, title, input.Files)
+	parsed := parseSkillDocs(input.Slug, title, input.Files)
 	annotatedFiles := make([]PromptDoc, 0, len(input.Files))
 	fileLinesByName := make(map[string]int, len(input.Files))
 	foundRoot := false
@@ -174,18 +174,18 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 			Mute:        mute,
 			Suppress:    mute,
 			WindowLines: fileLines,
-			Overloaded:  primitives > ApertureLimit,
+			Overloaded:  primitives > apertureLimit,
 		}
 		enrichedFramings = append(enrichedFramings, f)
 	}
 
 	diagnostics := []Diagnostic{}
 
-	if rootLines > RootLineBudget {
+	if rootLines > rootLineBudget {
 		diagnostics = append(diagnostics, Diagnostic{
 			Code:     DiagRootBloat,
 			Severity: SeverityWarn,
-			Summary:  fmt.Sprintf("SKILL.md is %d lines (budget %d)", rootLines, RootLineBudget),
+			Summary:  fmt.Sprintf("SKILL.md is %d lines (budget %d)", rootLines, rootLineBudget),
 			Detail:   "Move situation-specific material behind references/*.md gates so standing context stays sharp.",
 			File:     "SKILL.md",
 			Line:     1,
@@ -215,7 +215,7 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 				Code:     DiagApertureOverload,
 				Severity: SeverityWarn,
 				Summary:  fmt.Sprintf(`Framing "%s" holds %d primitives`, framing.Name, framing.Metrics.Primitives),
-				Detail:   fmt.Sprintf("Split across finer situational gates so no active lens exceeds %d operators.", ApertureLimit),
+				Detail:   fmt.Sprintf("Split across finer situational gates so no active lens exceeds %d operators.", apertureLimit),
 			}
 			if framing.Source != nil {
 				diag.File = framing.Source.File
@@ -247,7 +247,7 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 			}
 			if m := h2HeadingRE.FindStringSubmatch(trimmed); m != nil {
 				heading := strings.TrimSpace(m[1])
-				if IsDeadHeading(heading) {
+				if isDeadHeading(heading) {
 					diagnostics = append(diagnostics, Diagnostic{
 						Code:     DiagDeadHeading,
 						Severity: SeverityNote,

@@ -101,69 +101,18 @@ func (d *Voss) sampleHealth() contracts.VossHealth {
 	}
 }
 
-type osServiceManagerAdapter struct {
-	mgr *service.OSServiceManager
-}
-
-var _ contracts.ServiceManager = (*osServiceManagerAdapter)(nil)
-
-func toContractServiceStatus(s service.Status) contracts.ServiceStatus {
-	return contracts.ServiceStatus{
-		Supported:      s.Supported,
-		Platform:       s.Platform,
-		Manager:        contracts.ServiceManagerKind(s.Manager),
-		Installed:      s.Installed,
-		Active:         s.Active,
-		UnitFile:       s.UnitFile,
-		InstallCommand: s.InstallCommand,
-		RemoveCommand:  s.RemoveCommand,
-	}
-}
-
-func (a *osServiceManagerAdapter) Inspect(_ context.Context) (contracts.ServiceStatus, error) {
-	return toContractServiceStatus(a.mgr.Inspect()), nil
-}
-
-func (a *osServiceManagerAdapter) Install(_ context.Context) (contracts.ServiceInstallResult, error) {
-	res, err := a.mgr.Install()
-	if err != nil {
-		return contracts.ServiceInstallResult{}, err
-	}
-	return contracts.ServiceInstallResult{
-		UnitFile: res.UnitFile,
-		Service:  toContractServiceStatus(res.Service),
-	}, nil
-}
-
-func (a *osServiceManagerAdapter) Remove(_ context.Context) (contracts.ServiceRemoveResult, error) {
-	res, err := a.mgr.Remove()
-	if err != nil {
-		return contracts.ServiceRemoveResult{}, err
-	}
-	return contracts.ServiceRemoveResult{
-		UnitFile: res.UnitFile,
-		Service:  toContractServiceStatus(res.Service),
-	}, nil
-}
-
-func (a *osServiceManagerAdapter) Restart(_ context.Context) error {
-	return a.mgr.Restart()
-}
-
-func (d *Voss) createOsServiceManager(beforeStart func() error) *osServiceManagerAdapter {
+func (d *Voss) createOsServiceManager(beforeStart func() error) contracts.ServiceManager {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
 		exe = "babavoss"
 	}
-	mgr := service.NewManager(service.Options{
+	return service.NewManager(service.Options{ServiceSpec: contracts.ServiceSpec{
 		Executable:  exe,
 		Args:        []string{"voss", "start", "--foreground"},
 		DataDir:     d.paths.Root,
 		Port:        d.Port(),
-		HomeDir:     d.defaultHomeDir,
 		BeforeStart: beforeStart,
-	})
-	return &osServiceManagerAdapter{mgr: mgr}
+	}})
 }
 
 func (d *Voss) getServiceManager() contracts.ServiceManager {

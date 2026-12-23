@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/skills"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
-	"github.com/alanremarc/babavoss/backend/internal/salience"
 )
 
 type apiErrorEnvelope struct {
@@ -84,14 +84,14 @@ func (d *Voss) promptwareExtraUserHomeDir() string {
 	return ""
 }
 
-func parsePromptwareScope(raw string) salience.PromptwareScope {
+func parsePromptwareScope(raw string) skills.PromptwareScope {
 	switch raw {
 	case "home":
-		return salience.ScopeHome
+		return skills.ScopeHome
 	case "person":
-		return salience.ScopePerson
+		return skills.ScopePerson
 	default:
-		return salience.ScopeAll
+		return skills.ScopeAll
 	}
 }
 
@@ -216,7 +216,7 @@ func (d *Voss) handleAPI(w http.ResponseWriter, r *http.Request) {
 			StartDir string `json:"startDir"`
 		}
 		_ = decodeJSONBody(r, &body)
-		writeJSON(w, http.StatusOK, fspicker.PickNativeFolderContext(ctx, body.StartDir, fspicker.Options{}))
+		writeJSON(w, http.StatusOK, fspicker.PickNativeFolder(ctx, body.StartDir, fspicker.Options{}))
 
 	case r.Method == http.MethodGet && path == "/__api/skills":
 		homeDir := d.resolveRequestHomeDir(ctx, r.URL)
@@ -235,13 +235,13 @@ func (d *Voss) handleAPI(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && path == "/__api/promptware":
 		homeDir := d.resolveRequestHomeDir(ctx, r.URL)
 		scope := parsePromptwareScope(r.URL.Query().Get("scope"))
-		writeJSON(w, http.StatusOK, salience.ListPromptwareHome(homeDir, d.promptwareExtraUserHomeDir(), scope))
+		writeJSON(w, http.StatusOK, skills.ListPromptware(homeDir, d.promptwareExtraUserHomeDir(), scope))
 
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/__api/promptware/"):
 		slug := strings.TrimPrefix(path, "/__api/promptware/")
 		homeDir := d.resolveRequestHomeDir(ctx, r.URL)
 		scope := parsePromptwareScope(r.URL.Query().Get("scope"))
-		detail := salience.GetPromptwareSkillDetail(homeDir, slug, d.promptwareExtraUserHomeDir(), scope)
+		detail := skills.PromptwareDetail(homeDir, slug, d.promptwareExtraUserHomeDir(), scope)
 		if detail == nil {
 			writeJSON(w, http.StatusNotFound, apiErrorBody(contracts.E_NOT_FOUND, fmt.Sprintf(`skill "%s" not found`, slug)))
 			return

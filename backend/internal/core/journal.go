@@ -12,8 +12,8 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// JournalAnchorWindow is how far back an entry may reach for the trouble it is about.
-const JournalAnchorWindow = 15 * time.Minute
+// journalAnchorWindow is how far back an entry may reach for the trouble it is about.
+const journalAnchorWindow = 15 * time.Minute
 
 // NormalizeJournalText folds an entry to one line and caps its length.
 func NormalizeJournalText(raw string) (string, error) {
@@ -37,7 +37,7 @@ func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.
 		if err != nil {
 			continue
 		}
-		if now.Sub(ts) > JournalAnchorWindow {
+		if now.Sub(ts) > journalAnchorWindow {
 			return nil
 		}
 		switch {

@@ -6,23 +6,26 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 const (
-	// DefaultDebounce is the default debounce window for dist/ build artifact updates.
-	DefaultDebounce = 150 * time.Millisecond
+	// defaultDebounce is the default debounce window for dist/ build artifact updates.
+	defaultDebounce = 150 * time.Millisecond
 	// defaultPromptwareDebounce coalesces OS create+write bursts on SKILL.md, blueprint.json, and references/*.md.
 	defaultPromptwareDebounce = 40 * time.Millisecond
 )
 
-// ErrWatcherClosed is returned when attempting to register watches on a closed SkillWatcher.
-var ErrWatcherClosed = errors.New("skill watcher is closed")
+// errWatcherClosed is returned when attempting to register watches on a closed SkillWatcher.
+var errWatcherClosed = errors.New("skill watcher is closed")
 
 type dirRole uint8
 
@@ -85,23 +88,15 @@ func NewSkillWatcher(
 	onDistChange func(skillName string),
 	onPromptwareChange func(skillName string),
 ) (*SkillWatcher, error) {
-	return NewSkillWatcherWithDebounce(onDistChange, onPromptwareChange, DefaultDebounce)
+	return newSkillWatcher(onDistChange, onPromptwareChange, defaultDebounce)
 }
 
-// NewSkillWatcherWithDebounce constructs a SkillWatcher with a custom dist/ debounce duration.
-func NewSkillWatcherWithDebounce(
+// newSkillWatcher constructs a SkillWatcher with a custom dist/ debounce duration.
+func newSkillWatcher(
 	onDistChange func(skillName string),
 	onPromptwareChange func(skillName string),
 	debounce time.Duration,
 ) (*SkillWatcher, error) {
-	if debounce <= 0 {
-		debounce = DefaultDebounce
-	}
-	promptDebounce := defaultPromptwareDebounce
-	if debounce < promptDebounce {
-		promptDebounce = debounce
-	}
-
 	fsw, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
@@ -112,7 +107,7 @@ func NewSkillWatcherWithDebounce(
 		onDistChange:       onDistChange,
 		onPromptwareChange: onPromptwareChange,
 		distDebounce:       debounce,
-		promptDebounce:     promptDebounce,
+		promptDebounce:     min(debounce, defaultPromptwareDebounce),
 		skills:             make(map[string]*watchedSkill),
 		dirBindings:        make(map[string][]dirBinding),
 		fireCh:             make(chan fireEvent, 64),
@@ -133,31 +128,31 @@ func (w *SkillWatcher) WatchSkill(skillName, skillDir, distDir string) error {
 		return errors.New("skillDir is required")
 	}
 
-	cleanSkillDir := cleanAbsPath(skillDir)
-	if !isDir(cleanSkillDir) {
+	cleanSkillDir := files.Abs(skillDir)
+	if !files.IsDir(cleanSkillDir) {
 		return fmt.Errorf("skill directory does not exist: %s", cleanSkillDir)
 	}
 
 	if distDir == "" {
 		distDir = filepath.Join(cleanSkillDir, "dist")
 	}
-	cleanDistDir := cleanAbsPath(distDir)
+	cleanDistDir := files.Abs(distDir)
 	cleanRefsDir := filepath.Join(cleanSkillDir, "references")
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
 	if w.closed {
-		return ErrWatcherClosed
+		return errWatcherClosed
 	}
 
 	if existing, ok := w.skills[skillName]; ok {
 		if existing.skillDir == cleanSkillDir && existing.distDir == cleanDistDir {
 			// Ensure optional directories are attached if they now exist.
-			if isDir(existing.refsDir) {
+			if files.IsDir(existing.refsDir) {
 				_ = w.addDirBindingLocked(existing, existing.refsDir, roleReferences)
 			}
-			if isDir(existing.distDir) {
+			if files.IsDir(existing.distDir) {
 				_ = w.addDirBindingLocked(existing, existing.distDir, roleDist)
 			}
 			return nil
@@ -177,14 +172,14 @@ func (w *SkillWatcher) WatchSkill(skillName, skillDir, distDir string) error {
 		return err
 	}
 
-	if isDir(cleanRefsDir) {
+	if files.IsDir(cleanRefsDir) {
 		if err := w.addDirBindingLocked(skill, cleanRefsDir, roleReferences); err != nil {
 			w.rollbackSkillLocked(skill)
 			return err
 		}
 	}
 
-	if isDir(cleanDistDir) {
+	if files.IsDir(cleanDistDir) {
 		if err := w.addDirBindingLocked(skill, cleanDistDir, roleDist); err != nil {
 			w.rollbackSkillLocked(skill)
 			return err
@@ -286,9 +281,9 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 		switch binding.role {
 		case roleSkillRoot:
 			if evPath == skill.refsDir {
-				if ev.Has(fsnotify.Create) && isDir(skill.refsDir) {
+				if ev.Has(fsnotify.Create) && files.IsDir(skill.refsDir) {
 					_ = w.addDirBindingLocked(skill, skill.refsDir, roleReferences)
-					if dirHasMarkdownFiles(skill.refsDir) {
+					if holdsFile(skill.refsDir, isMarkdown) {
 						w.scheduleLocked(skill, changePromptware)
 					}
 				} else if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
@@ -298,9 +293,9 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 			}
 
 			if evPath == skill.distDir {
-				if ev.Has(fsnotify.Create) && isDir(skill.distDir) {
+				if ev.Has(fsnotify.Create) && files.IsDir(skill.distDir) {
 					_ = w.addDirBindingLocked(skill, skill.distDir, roleDist)
-					if dirHasDistFiles(skill.distDir) {
+					if holdsFile(skill.distDir, func(string) bool { return true }) {
 						w.scheduleLocked(skill, changeDist)
 					}
 				} else if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
@@ -326,7 +321,7 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 			if isIgnoredFilename(base) {
 				continue
 			}
-			if strings.EqualFold(filepath.Ext(base), ".md") {
+			if isMarkdown(base) {
 				w.scheduleLocked(skill, changePromptware)
 			}
 
@@ -393,7 +388,7 @@ func (w *SkillWatcher) dispatchFired(fired fireEvent) {
 			return
 		}
 		skill.distTimer = nil
-		if !isDir(skill.distDir) {
+		if !files.IsDir(skill.distDir) {
 			w.mu.Unlock()
 			return
 		}
@@ -502,63 +497,24 @@ func stopSkillTimersLocked(skill *watchedSkill) {
 	}
 }
 
-func cleanAbsPath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	return filepath.Clean(abs)
-}
-
-func isDir(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && info.IsDir()
-}
-
 func isIgnoredFilename(base string) bool {
-	if base == "" || base == ".DS_Store" {
-		return true
-	}
-	if strings.HasSuffix(base, "~") ||
+	return base == "" || base == ".DS_Store" ||
+		strings.HasSuffix(base, "~") ||
 		strings.HasPrefix(base, ".#") ||
 		strings.HasSuffix(base, ".swp") ||
 		strings.HasSuffix(base, ".swx") ||
 		strings.Contains(base, ".tmp.") ||
-		strings.HasPrefix(base, ".baba-tmp-") {
-		return true
-	}
-	return false
+		strings.HasPrefix(base, ".baba-tmp-")
 }
 
-func dirHasMarkdownFiles(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if !isIgnoredFilename(name) && strings.EqualFold(filepath.Ext(name), ".md") {
-			return true
-		}
-	}
-	return false
+func isMarkdown(name string) bool {
+	return strings.EqualFold(filepath.Ext(name), ".md")
 }
 
-func dirHasDistFiles(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		if !isIgnoredFilename(entry.Name()) {
-			return true
-		}
-	}
-	return false
+// holdsFile says whether a folder holds a file that counts, and that wanted accepts.
+func holdsFile(dir string, wanted func(name string) bool) bool {
+	entries, _ := os.ReadDir(dir)
+	return slices.ContainsFunc(entries, func(entry os.DirEntry) bool {
+		return !entry.IsDir() && !isIgnoredFilename(entry.Name()) && wanted(entry.Name())
+	})
 }

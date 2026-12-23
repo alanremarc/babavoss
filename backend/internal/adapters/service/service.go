@@ -2,520 +2,163 @@
 package service
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/alanremarc/babavoss/backend/internal/adapters/command"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-const (
-	ServiceUnitName     = "babavoss.service"
-	ServiceLaunchdLabel = "org.babavoss.voss"
+const commandTimeout = 15 * time.Second
 
-	defaultInstallCommand = "baba service install"
-	defaultRemoveCommand  = "baba service remove"
-	defaultCommandTimeout = 15 * time.Second
+var (
+	errUnsupported = errors.New("auto-start user services are only supported on Linux (systemd) and macOS (launchd)")
+
+	_ contracts.ServiceManager = (*Manager)(nil)
 )
 
-// VossRunMode says whether the voss runs until it is stopped or as an OS user service.
-type VossRunMode string
-
-const (
-	RunModeTemporary VossRunMode = "temporary"
-	RunModeService   VossRunMode = "service"
-)
-
-// ManagerKind identifies the OS service supervisor.
-type ManagerKind string
-
-const (
-	ManagerSystemd ManagerKind = "systemd"
-	ManagerLaunchd ManagerKind = "launchd"
-	ManagerNone    ManagerKind = "none"
-)
-
-// Status mirrors sdk/contracts/rpc.ts ServiceStatus JSON layout.
-type Status struct {
-	Supported      bool        `json:"supported"`
-	Platform       string      `json:"platform"`
-	Manager        ManagerKind `json:"manager"`
-	Installed      bool        `json:"installed"`
-	Active         bool        `json:"active"`
-	UnitFile       string      `json:"unitFile,omitempty"`
-	InstallCommand string      `json:"installCommand"`
-	RemoveCommand  string      `json:"removeCommand"`
-}
-
-// ActionResult mirrors sdk/contracts/rpc.ts ApiServiceActionResponse JSON layout.
-type ActionResult struct {
-	OK         bool   `json:"ok"`
-	Action     string `json:"action"`
-	UnitFile   string `json:"unitFile,omitempty"`
-	HandingOff *bool  `json:"handingOff,omitempty"`
-	Service    Status `json:"service"`
-	Message    string `json:"message,omitempty"`
-}
-
-// CommandResult captures exit status and output from a service manager CLI invocation.
-type CommandResult struct {
-	Status int
-	Stdout string
-	Stderr string
-}
-
-// CommandRunner executes a service manager command (systemctl/launchctl).
-type CommandRunner func(argv []string) CommandResult
-
-// UnitSpec describes the generated OS service unit file and lifecycle commands.
-type UnitSpec struct {
-	Platform string
-	Manager  ManagerKind
-	File     string
-	Text     string
-	Start    [][]string
-	// startsAt is the first Start command that needs the running voss gone.
-	startsAt int
-	Stop     [][]string
-	Restart  [][]string
-	IsActive []string
-}
-
-// Options configures service unit generation and OSServiceManager execution.
+// Options is the service to install. The other fields replace what is otherwise taken from this machine.
 type Options struct {
-	Platform    string
-	UserHome    string
-	UID         int
-	Executable  string
-	Args        []string
-	DataDir     string
-	Port        int
-	HomeDir     string
-	Env         map[string]string
-	Run         CommandRunner
-	BeforeStart func() error
+	contracts.ServiceSpec
+	Platform string
+	UserHome string
+	UID      int
+	Env      map[string]string
+	Run      func(argv []string) contracts.ExecResult
 }
 
-// DetectRunMode says how the voss runs.
-// Pass a non-nil env map for hermetic testing; pass nil to inspect the current process environment.
-func DetectRunMode(env map[string]string) VossRunMode {
-	if strings.EqualFold(strings.TrimSpace(envLookup(env, "BABAVOSS_MODE")), string(RunModeService)) {
-		return RunModeService
-	}
+// Manager installs, inspects, removes, and restarts the service.
+type Manager struct{ opts Options }
 
-	return RunModeTemporary
+// NewManager creates a Manager for one service.
+func NewManager(opts Options) *Manager {
+	if opts.Run == nil {
+		opts.Run = runCommand
+	}
+	return &Manager{opts: opts}
 }
 
-var systemdReplacer = strings.NewReplacer(
-	`\`, `\\`,
-	`"`, `\"`,
-	`%`, `%%`,
-	`$`, `$$`,
-)
-
-func systemdWord(text string) string {
-	return `"` + systemdReplacer.Replace(text) + `"`
+func runCommand(argv []string) contracts.ExecResult {
+	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
+	defer cancel()
+	result, err := command.Run(ctx, "", argv[0], argv[1:]...)
+	if err != nil {
+		result.ExitCode = 1
+		if result.Stderr == "" {
+			result.Stderr = err.Error()
+		}
+	}
+	return result
 }
 
-var xmlReplacer = strings.NewReplacer(
-	"&", "&#38;",
-	"<", "&#60;",
-	">", "&#62;",
-)
-
-func escapeXML(text string) string {
-	return xmlReplacer.Replace(text)
-}
-
-type envPair struct {
-	key   string
-	value string
-}
-
-func envLookup(env map[string]string, key string) string {
-	if env != nil {
-		return env[key]
-	}
-	return os.Getenv(key)
-}
-
-func resolveAbsPath(p string) string {
-	if p == "" {
-		return ""
-	}
-	if abs, err := filepath.Abs(p); err == nil {
-		return abs
-	}
-	return filepath.Clean(p)
-}
-
-func serviceEnvPairs(opts Options, absDataDir string) []envPair {
-	pairs := []envPair{
-		{key: "BABAVOSS_MODE", value: string(RunModeService)},
-		{key: "BABAVOSS_DATA", value: absDataDir},
-		{key: "BABAVOSS_PORT", value: strconv.Itoa(opts.Port)},
-	}
-	if pathVal := envLookup(opts.Env, "PATH"); pathVal != "" {
-		pairs = append(pairs, envPair{key: "PATH", value: pathVal})
-	}
-	return pairs
-}
-
-// BuildServiceUnit constructs the systemd or launchd unit spec for the configured platform.
-// Returns nil on unsupported platforms (e.g., windows).
-func BuildServiceUnit(opts Options) *UnitSpec {
-	platform := opts.Platform
-	if platform == "" {
-		platform = runtime.GOOS
-	}
-
-	userHome := opts.UserHome
-	if userHome == "" {
-		if h, err := os.UserHomeDir(); err == nil {
-			userHome = h
-		}
-	}
-
-	executable := opts.Executable
-	if executable == "" {
-		if exe, err := os.Executable(); err == nil {
-			executable = exe
-		} else {
-			executable = "babavoss"
-		}
-	}
-
-	absDataDir := resolveAbsPath(opts.DataDir)
-	logFile := filepath.Join(absDataDir, "runtime", "voss.log")
-
-	argv := make([]string, 0, 1+len(opts.Args)+4)
-	argv = append(argv, executable)
-	argv = append(argv, opts.Args...)
-	argv = append(argv, "--data", absDataDir, "--port", strconv.Itoa(opts.Port))
-
-	vars := serviceEnvPairs(opts, absDataDir)
-
-	switch platform {
-	case "linux":
-		var xdgConfig string
-		if opts.Env != nil {
-			xdgConfig = opts.Env["XDG_CONFIG_HOME"]
-		} else if opts.UserHome == "" {
-			xdgConfig = os.Getenv("XDG_CONFIG_HOME")
-		}
-		if xdgConfig == "" {
-			xdgConfig = filepath.Join(userHome, ".config")
-		}
-		file := filepath.Join(xdgConfig, "systemd", "user", ServiceUnitName)
-
-		quotedArgs := make([]string, len(argv))
-		for i, a := range argv {
-			quotedArgs[i] = systemdWord(a)
-		}
-
-		lines := []string{
-			"[Unit]",
-			"Description=voss, which runs the babas of this machine",
-			"After=network.target",
-			"",
-			"[Service]",
-			"ExecStart=" + strings.Join(quotedArgs, " "),
-		}
-		for _, kv := range vars {
-			lines = append(lines, "Environment="+systemdWord(kv.key+"="+kv.value))
-		}
-		lines = append(lines,
-			"StandardOutput=append:"+logFile,
-			"StandardError=append:"+logFile,
-			"Restart=on-failure",
-			"RestartSec=1",
-			// Only the voss stops with the service. What a baba started, like a dev server, goes on.
-			"KillMode=process",
-			"",
-			"[Install]",
-			"WantedBy=default.target",
-			"",
-		)
-
-		return &UnitSpec{
-			Platform: "linux",
-			Manager:  ManagerSystemd,
-			File:     file,
-			Text:     strings.Join(lines, "\n"),
-			Start: [][]string{
-				{"systemctl", "--user", "daemon-reload"},
-				{"systemctl", "--user", "enable", ServiceUnitName},
-				{"systemctl", "--user", "restart", ServiceUnitName},
-			},
-			startsAt: 1,
-			Stop: [][]string{
-				{"systemctl", "--user", "disable", "--now", ServiceUnitName},
-				{"systemctl", "--user", "daemon-reload"},
-			},
-			Restart:  [][]string{{"systemctl", "--user", "restart", ServiceUnitName}},
-			IsActive: []string{"systemctl", "--user", "is-active", ServiceUnitName},
-		}
-
-	case "darwin":
-		file := filepath.Join(userHome, "Library", "LaunchAgents", ServiceLaunchdLabel+".plist")
-		uid := opts.UID
-		if uid <= 0 {
-			uid = os.Getuid()
-		}
-		domain := fmt.Sprintf("gui/%d", uid)
-
-		var argXML strings.Builder
-		for _, v := range argv {
-			argXML.WriteString("<string>")
-			argXML.WriteString(escapeXML(v))
-			argXML.WriteString("</string>")
-		}
-
-		var envXML strings.Builder
-		for _, kv := range vars {
-			envXML.WriteString("<key>")
-			envXML.WriteString(escapeXML(kv.key))
-			envXML.WriteString("</key><string>")
-			envXML.WriteString(escapeXML(kv.value))
-			envXML.WriteString("</string>")
-		}
-
-		lines := []string{
-			`<?xml version="1.0" encoding="UTF-8"?>`,
-			`<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">`,
-			`<plist version="1.0">`,
-			`<dict>`,
-			fmt.Sprintf("  <key>Label</key><string>%s</string>", ServiceLaunchdLabel),
-			fmt.Sprintf("  <key>ProgramArguments</key><array>%s</array>", argXML.String()),
-			fmt.Sprintf("  <key>EnvironmentVariables</key><dict>%s</dict>", envXML.String()),
-			`  <key>RunAtLoad</key><true/>`,
-			`  <key>AbandonProcessGroup</key><true/>`,
-			`  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>`,
-			fmt.Sprintf("  <key>StandardOutPath</key><string>%s</string>", escapeXML(logFile)),
-			fmt.Sprintf("  <key>StandardErrorPath</key><string>%s</string>", escapeXML(logFile)),
-			`</dict>`,
-			`</plist>`,
-			"",
-		}
-
-		return &UnitSpec{
-			Platform: "darwin",
-			Manager:  ManagerLaunchd,
-			File:     file,
-			Text:     strings.Join(lines, "\n"),
-			Start:    [][]string{{"launchctl", "bootstrap", domain, file}},
-			Stop:     [][]string{{"launchctl", "bootout", domain + "/" + ServiceLaunchdLabel}},
-			Restart:  [][]string{{"launchctl", "kickstart", "-k", domain + "/" + ServiceLaunchdLabel}},
-			IsActive: []string{"launchctl", "print", domain + "/" + ServiceLaunchdLabel},
-		}
-
-	default:
+// mustRun runs a command whose failure is an error.
+func (m *Manager) mustRun(argv []string) error {
+	result := m.opts.Run(argv)
+	if result.ExitCode == 0 {
 		return nil
 	}
+	detail := strings.TrimSpace(result.Stderr)
+	if detail == "" {
+		detail = fmt.Sprintf("exit %d", result.ExitCode)
+	}
+	return fmt.Errorf("%s failed: %s", strings.Join(argv, " "), detail)
 }
 
-func defaultCommandRunner(argv []string) CommandResult {
-	if len(argv) == 0 {
-		return CommandResult{Status: 1, Stderr: "empty command"}
+// Inspect says whether this system can have the service, and whether it is installed and active.
+func (m *Manager) Inspect(context.Context) (contracts.ServiceStatus, error) {
+	status := contracts.ServiceStatus{
+		Platform:       "unsupported",
+		Manager:        contracts.ServiceManagerNone,
+		InstallCommand: "baba service install",
+		RemoveCommand:  "baba service remove",
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), defaultCommandTimeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	err := cmd.Run()
-	if err == nil {
-		return CommandResult{
-			Status: 0,
-			Stdout: stdout.String(),
-			Stderr: stderr.String(),
-		}
+	unit := buildUnit(m.opts)
+	if unit == nil {
+		return status, nil
 	}
-
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return CommandResult{
-			Status: exitErr.ExitCode(),
-			Stdout: stdout.String(),
-			Stderr: stderr.String(),
-		}
-	}
-
-	errMsg := stderr.String()
-	if errMsg == "" {
-		errMsg = err.Error()
-	}
-	return CommandResult{
-		Status: 1,
-		Stdout: stdout.String(),
-		Stderr: errMsg,
-	}
+	status.Supported = true
+	status.Platform, status.Manager, status.UnitFile = unit.Platform, unit.Manager, unit.File
+	_, err := os.Stat(unit.File)
+	status.Installed = err == nil
+	status.Active = status.Installed && m.opts.Run(unit.IsActive).ExitCode == 0
+	return status, nil
 }
 
-// OSServiceManager installs, inspects, removes, and restarts the OS user service.
-type OSServiceManager struct {
-	opts Options
-	run  CommandRunner
+func (m *Manager) changed(ctx context.Context, unit *unitSpec) (contracts.ServiceChange, error) {
+	status, err := m.Inspect(ctx)
+	return contracts.ServiceChange{UnitFile: unit.File, Service: status}, err
 }
 
-// NewManager creates an OSServiceManager with the provided options.
-func NewManager(opts Options) *OSServiceManager {
-	runner := opts.Run
-	if runner == nil {
-		runner = defaultCommandRunner
+// Install writes the unit file and starts the service.
+func (m *Manager) Install(ctx context.Context) (contracts.ServiceChange, error) {
+	unit := buildUnit(m.opts)
+	if unit == nil {
+		return contracts.ServiceChange{}, errUnsupported
 	}
-	return &OSServiceManager{
-		opts: opts,
-		run:  runner,
-	}
-}
-
-func (m *OSServiceManager) spec() *UnitSpec {
-	return BuildServiceUnit(m.opts)
-}
-
-// Inspect checks whether the OS user service is supported, installed, and active.
-func (m *OSServiceManager) Inspect() Status {
-	spec := m.spec()
-	if spec == nil {
-		return Status{
-			Supported:      false,
-			Platform:       "unsupported",
-			Manager:        ManagerNone,
-			Installed:      false,
-			Active:         false,
-			InstallCommand: defaultInstallCommand,
-			RemoveCommand:  defaultRemoveCommand,
-		}
-	}
-
-	_, err := os.Stat(spec.File)
-	installed := err == nil
-	active := false
-
-	if installed {
-		check := m.run(spec.IsActive)
-		active = check.Status == 0
-	}
-
-	return Status{
-		Supported:      true,
-		Platform:       spec.Platform,
-		Manager:        spec.Manager,
-		Installed:      installed,
-		Active:         active,
-		UnitFile:       spec.File,
-		InstallCommand: defaultInstallCommand,
-		RemoveCommand:  defaultRemoveCommand,
-	}
-}
-
-// Install writes the OS service unit file and enables/starts it.
-func (m *OSServiceManager) Install() (ActionResult, error) {
-	spec := m.spec()
-	if spec == nil {
-		return ActionResult{}, errors.New("auto-start user services are only supported on Linux (systemd) and macOS (launchd)")
-	}
-
 	if m.opts.Port <= 0 {
-		return ActionResult{}, errors.New("cannot install auto-start service on a port that changes (0); specify a fixed port such as 7777")
+		return contracts.ServiceChange{}, errors.New("cannot install auto-start service on a port that changes (0); specify a fixed port such as 7777")
 	}
 
-	if err := os.MkdirAll(filepath.Dir(spec.File), 0o755); err != nil {
-		return ActionResult{}, err
+	if err := os.MkdirAll(filepath.Dir(unit.File), 0o755); err != nil {
+		return contracts.ServiceChange{}, err
 	}
-	if absDataDir := resolveAbsPath(m.opts.DataDir); absDataDir != "" {
-		if err := os.MkdirAll(filepath.Join(absDataDir, "runtime"), 0o755); err != nil {
-			return ActionResult{}, err
+	if err := os.MkdirAll(filepath.Join(files.Abs(m.opts.DataDir), "runtime"), 0o755); err != nil {
+		return contracts.ServiceChange{}, err
+	}
+	if err := os.WriteFile(unit.File, []byte(unit.Text), 0o644); err != nil {
+		return contracts.ServiceChange{}, err
+	}
+
+	if unit.Platform == "darwin" {
+		for _, argv := range unit.Stop {
+			m.opts.Run(argv)
 		}
 	}
-	if err := os.WriteFile(spec.File, []byte(spec.Text), 0o644); err != nil {
-		return ActionResult{}, err
-	}
-
-	if spec.Platform == "darwin" {
-		for _, argv := range spec.Stop {
-			m.run(argv)
-		}
-	}
-
-	for i, argv := range spec.Start {
+	for i, argv := range unit.Start {
 		// systemd reloads before the running voss is told to stop, so that stop already follows the new unit.
-		if i == spec.startsAt && m.opts.BeforeStart != nil {
+		if i == unit.startsAt && m.opts.BeforeStart != nil {
 			if err := m.opts.BeforeStart(); err != nil {
-				return ActionResult{}, err
+				return contracts.ServiceChange{}, err
 			}
 		}
-		res := m.run(argv)
-		if res.Status != 0 {
-			detail := strings.TrimSpace(res.Stderr)
-			if detail == "" {
-				detail = fmt.Sprintf("exit %d", res.Status)
-			}
-			return ActionResult{}, fmt.Errorf("%s failed: %s", strings.Join(argv, " "), detail)
+		if err := m.mustRun(argv); err != nil {
+			return contracts.ServiceChange{}, err
 		}
 	}
-
-	status := m.Inspect()
-	return ActionResult{
-		OK:       true,
-		Action:   "install",
-		UnitFile: spec.File,
-		Service:  status,
-	}, nil
+	return m.changed(ctx, unit)
 }
 
-// Remove disables/stops the OS service and deletes the unit file.
-func (m *OSServiceManager) Remove() (ActionResult, error) {
-	spec := m.spec()
-	if spec == nil {
-		return ActionResult{}, errors.New("auto-start user services are only supported on Linux (systemd) and macOS (launchd)")
+// Remove stops the service and deletes its unit file.
+func (m *Manager) Remove(ctx context.Context) (contracts.ServiceChange, error) {
+	unit := buildUnit(m.opts)
+	if unit == nil {
+		return contracts.ServiceChange{}, errUnsupported
 	}
-
-	for _, argv := range spec.Stop {
-		m.run(argv)
+	for _, argv := range unit.Stop {
+		m.opts.Run(argv)
 	}
-
-	if err := os.Remove(spec.File); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return ActionResult{}, err
+	if err := files.Remove(unit.File); err != nil {
+		return contracts.ServiceChange{}, err
 	}
-
-	status := m.Inspect()
-	return ActionResult{
-		OK:       true,
-		Action:   "remove",
-		UnitFile: spec.File,
-		Service:  status,
-	}, nil
+	return m.changed(ctx, unit)
 }
 
-// Restart restarts an installed OS service.
-func (m *OSServiceManager) Restart() error {
-	spec := m.spec()
-	if spec == nil {
+// Restart restarts an installed service.
+func (m *Manager) Restart(context.Context) error {
+	unit := buildUnit(m.opts)
+	if unit == nil {
 		return errors.New("no OS service configured on this platform")
 	}
-
-	for _, argv := range spec.Restart {
-		res := m.run(argv)
-		if res.Status != 0 {
-			detail := strings.TrimSpace(res.Stderr)
-			if detail == "" {
-				detail = fmt.Sprintf("exit %d", res.Status)
-			}
-			return fmt.Errorf("%s failed: %s", strings.Join(argv, " "), detail)
+	for _, argv := range unit.Restart {
+		if err := m.mustRun(argv); err != nil {
+			return err
 		}
 	}
-
 	return nil
 }

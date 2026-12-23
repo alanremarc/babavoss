@@ -6,30 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"time"
 
+	"github.com/fsnotify/fsnotify"
+
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
-	"github.com/fsnotify/fsnotify"
 )
 
 // blueprintSettle lets a file that git is still writing come to rest before babas hear of it.
 const blueprintSettle = 50 * time.Millisecond
-
-func readBlueprintFile(file string) ([]byte, error) {
-	content, err := os.ReadFile(file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err == nil && content == nil {
-		content = []byte{}
-	}
-	return content, err
-}
 
 // blueprintCall returns how to run a host.blueprint call, or nil when method is another one.
 func (r *Runner) blueprintCall(
@@ -43,7 +32,7 @@ func (r *Runner) blueprintCall(
 	switch method {
 	case contracts.CallBlueprintRead:
 		return func(context.Context) (any, error) {
-			content, err := readBlueprintFile(file)
+			content, err := files.Read(file)
 			if err != nil {
 				return nil, err
 			}
@@ -80,7 +69,7 @@ func (r *Runner) writeBlueprint(path, file string, params any) (any, error) {
 
 	r.blueprintMu.Lock()
 	defer r.blueprintMu.Unlock()
-	current, err := readBlueprintFile(file)
+	current, err := files.Read(file)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +85,7 @@ func (r *Runner) writeBlueprint(path, file string, params any) (any, error) {
 	}
 	version := core.BlueprintStateVersion(content)
 	if version != now.Version {
-		if err := writeFileAtomic(file, content); err != nil {
+		if err := writeFile(file, content); err != nil {
 			return nil, err
 		}
 	}
@@ -133,7 +122,7 @@ func (r *Runner) watchBlueprint(
 		return nil, err
 	}
 	version := func() string {
-		content, _ := readBlueprintFile(file)
+		content, _ := files.Read(file)
 		return core.BlueprintStateVersion(content)
 	}
 	known := version()
@@ -177,5 +166,5 @@ func (r *Runner) watchBlueprint(
 			}
 		}
 	}()
-	return FsWatchResult{WatchID: watch.watchID}, nil
+	return contracts.FsWatchResult{WatchID: watch.watchID}, nil
 }

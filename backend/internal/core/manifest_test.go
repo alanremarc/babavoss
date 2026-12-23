@@ -1,4 +1,4 @@
-// Tests for reading blueprint.json, skill names, and Host headers.
+// Tests for reading blueprint.json.
 package core
 
 import (
@@ -9,7 +9,7 @@ import (
 )
 
 func TestValidateManifest(t *testing.T) {
-	valid := ValidateManifest(map[string]any{
+	valid := validateManifest(map[string]any{
 		"schemaVersion": 1,
 		"name":          "notes",
 		"version":       "0.1.0",
@@ -35,7 +35,7 @@ func TestValidateManifest(t *testing.T) {
 		t.Fatalf("paths to read = %v, want none", got)
 	}
 
-	invalid := ValidateManifest(map[string]any{
+	invalid := validateManifest(map[string]any{
 		"schemaVersion": 2,
 		"name":          "Bad_Name",
 		"version":       "",
@@ -51,7 +51,7 @@ func TestValidateManifest(t *testing.T) {
 		t.Fatalf("expected 6 errors, got %d: %v", len(invalid.Errors), invalid.Errors)
 	}
 
-	nonObj := ValidateManifest([]any{"not", "an", "object"})
+	nonObj := validateManifest([]any{"not", "an", "object"})
 	if nonObj.OK || len(nonObj.Errors) != 1 {
 		t.Fatalf("expected non-object rejection, got %+v", nonObj)
 	}
@@ -93,32 +93,5 @@ func TestValidateManifestJSON(t *testing.T) {
 	}
 	if len(res.Manifest.Paths.Read) != 1 {
 		t.Fatalf("expected one path to read")
-	}
-}
-
-func TestParseHostHeaderAndSlug(t *testing.T) {
-	if !IsValidSlug("p-a1b2") || IsValidSlug("Bad_Slug") || IsValidSlug("-lead") {
-		t.Fatalf("unexpected IsValidSlug behavior")
-	}
-
-	cases := []struct {
-		header string
-		want   ParsedHostRoute
-	}{
-		{"", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"localhost:7777", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"127.0.0.1:7777", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"[::1]:7777", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRouteBaba, Skill: "board", BabaID: "p-a1b2"}},
-		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRouteBaba, Skill: "board", BabaID: "p-a1b2"}},
-		{"a.b.c.localhost:7777", ParsedHostRoute{Kind: HostRouteInvalid, Host: "a.b.c.localhost"}},
-		{"example.com:80", ParsedHostRoute{Kind: HostRouteInvalid, Host: "example.com"}},
-	}
-
-	for _, tc := range cases {
-		got := ParseHostHeader(tc.header)
-		if got != tc.want {
-			t.Errorf("ParseHostHeader(%q) = %+v, want %+v", tc.header, got, tc.want)
-		}
 	}
 }

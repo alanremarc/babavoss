@@ -1,4 +1,4 @@
-// What a program gives (views, action results), and the parameters and results of its host calls.
+// What a program gives: views, the actions in them, and the results of actions.
 package contracts
 
 // ActionParam describes a single parameter accepted by an action.
@@ -32,82 +32,4 @@ type ActResult struct {
 	Route   string `json:"route,omitempty"`
 	Summary string `json:"summary,omitempty"`
 	Reason  string `json:"reason,omitempty"`
-}
-
-// FsReadParams are parameters for host.fs.read.
-type FsReadParams struct {
-	CallLabel
-	Path     string `json:"path"`
-	Encoding string `json:"encoding,omitempty"`
-	ListDir  bool   `json:"listDir,omitempty"`
-}
-
-// FsReadResult is the result of host.fs.read.
-type FsReadResult struct {
-	Path    string    `json:"path"`
-	Content *string   `json:"content,omitempty"`
-	Entries *[]string `json:"entries,omitempty"`
-}
-
-// FsWriteParams are parameters for host.fs.write.
-type FsWriteParams struct {
-	CallLabel
-	Path     string  `json:"path"`
-	Content  *string `json:"content,omitempty"`
-	Encoding string  `json:"encoding,omitempty"`
-	Remove   bool    `json:"remove,omitempty"`
-}
-
-// FsWriteResult is the result of host.fs.write.
-type FsWriteResult struct {
-	Path         string `json:"path"`
-	BytesWritten *int   `json:"bytesWritten,omitempty"`
-	Removed      bool   `json:"removed,omitempty"`
-}
-
-// FsWatchParams are parameters for host.fs.watch.
-type FsWatchParams struct {
-	CallLabel
-	Path string `json:"path"`
-}
-
-// FsWatchEvent is emitted when a watched path changes or is renamed.
-type FsWatchEvent struct {
-	WatchID   string `json:"watchId"`
-	Path      string `json:"path"`
-	EventType string `json:"eventType"`
-	// Version is set for blueprint state: the version the file has now.
-	Version string `json:"version,omitempty"`
-}
-
-// ExecParams are parameters for host.exec.
-type ExecParams struct {
-	CallLabel
-	Command   string   `json:"command"`
-	Args      []string `json:"args,omitempty"`
-	Cwd       string   `json:"cwd,omitempty"`
-	TimeoutMs int      `json:"timeoutMs,omitempty"`
-}
-
-// ExecResult is the result of host.exec.
-type ExecResult struct {
-	ExitCode int    `json:"exitCode"`
-	Stdout   string `json:"stdout"`
-	Stderr   string `json:"stderr"`
-}
-
-// NetParams are parameters for host.net.
-type NetParams struct {
-	CallLabel
-	URL     string            `json:"url"`
-	Method  string            `json:"method,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Body    *string           `json:"body,omitempty"`
-}
-
-// NetResult is the result of host.net.
-type NetResult struct {
-	Status  int               `json:"status"`
-	Headers map[string]string `json:"headers"`
-	Body    string            `json:"body"`
 }

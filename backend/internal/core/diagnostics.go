@@ -1,107 +1,37 @@
-// Pure audit self-diagnostics analyzer over AuditEvent records.
+// Pure analysis of audit events: what makes a baba hard to use for an agent.
 package core
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"math"
-	"reflect"
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 const (
-	// MaxSingleFactBytes is the size budget for a single fact on an agent route.
-	MaxSingleFactBytes = 1024
-	// MaxFactNestingDepth is the maximum recommended nesting depth for an agent route fact.
-	MaxFactNestingDepth = 3
-	// MinUnscopedRouteBytes ignores trivial empty views when checking identical facts across routes.
-	MinUnscopedRouteBytes = 512
-	// MinDiffAmpViewBytes is the minimum view size before diff amplification is evaluated.
-	MinDiffAmpViewBytes = 1024
-	// DiffAmpRatio flags acts whose diff exceeds this share of the full view.
-	DiffAmpRatio = 0.75
-	// MinRefusalReasonLen flags vague 422 refusal messages shorter than this threshold.
-	MinRefusalReasonLen = 12
-	// ReadStormCount is the threshold for repeated reads at the same gen or repeated --full reads.
-	ReadStormCount = 3
-	// MinEmptySummaryCount is the count of summary-less 200 acts on one action before flagging.
-	MinEmptySummaryCount = 2
-	// MinNoisyGenChurnCount is the count of non-quiet empty-diff 200 acts on one action before flagging.
-	MinNoisyGenChurnCount = 2
+	// maxSingleFactBytes is the size budget for a single fact on an agent route.
+	maxSingleFactBytes = 1024
+	// maxFactNestingDepth is the maximum recommended nesting depth for an agent route fact.
+	maxFactNestingDepth = 3
+	// minUnscopedRouteBytes ignores trivial empty views when checking identical facts across routes.
+	minUnscopedRouteBytes = 512
+	// minDiffAmpViewBytes is the minimum view size before diff amplification is evaluated.
+	minDiffAmpViewBytes = 1024
+	// diffAmpRatio flags acts whose diff exceeds this share of the full view.
+	diffAmpRatio = 0.75
+	// minRefusalReasonLen flags vague 422 refusal messages shorter than this threshold.
+	minRefusalReasonLen = 12
+	// readStormCount is the threshold for repeated reads at the same gen or repeated --full reads.
+	readStormCount = 3
+	// minEmptySummaryCount is the count of summary-less 200 acts on one action before flagging.
+	minEmptySummaryCount = 2
+	// minNoisyGenChurnCount is the count of non-quiet empty-diff 200 acts on one action before flagging.
+	minNoisyGenChurnCount = 2
 )
 
-// ViewQualityMetrics captures lightweight structural metrics of a BabaView without storing payloads.
-type ViewQualityMetrics struct {
-	MaxFactBytes        int
-	MaxFactDepth        int
-	FactsHash           string
-	UndocumentedActions int
-}
-
-// IsUIRoute reports whether route is a dedicated browser UI route excluded from agent-read lints.
-func IsUIRoute(route string) bool {
-	return route == "/ui" || strings.HasPrefix(route, "/ui/")
-}
-
-func valueNestingDepth(v any) int {
-	if v == nil {
-		return 0
-	}
-	rv := reflect.ValueOf(v)
-	switch rv.Kind() {
-	case reflect.Slice, reflect.Array:
-		maxChild := 0
-		for i := range rv.Len() {
-			if d := valueNestingDepth(rv.Index(i).Interface()); d > maxChild {
-				maxChild = d
-			}
-		}
-		return 1 + maxChild
-	case reflect.Map:
-		maxChild := 0
-		iter := rv.MapRange()
-		for iter.Next() {
-			if d := valueNestingDepth(iter.Value().Interface()); d > maxChild {
-				maxChild = d
-			}
-		}
-		return 1 + maxChild
-	default:
-		return 0
-	}
-}
-
-// InspectViewMetrics computes deterministic baba-output quality metrics from a BabaView.
-func InspectViewMetrics(view contracts.BabaView) ViewQualityMetrics {
-	var out ViewQualityMetrics
-	if len(view.Facts) > 0 {
-		for _, v := range view.Facts {
-			if raw, err := json.Marshal(v); err == nil && len(raw) > out.MaxFactBytes {
-				out.MaxFactBytes = len(raw)
-			}
-			if d := valueNestingDepth(v); d > out.MaxFactDepth {
-				out.MaxFactDepth = d
-			}
-		}
-		if raw, err := json.Marshal(view.Facts); err == nil && len(raw) > 0 {
-			sum := sha256.Sum256(raw)
-			out.FactsHash = hex.EncodeToString(sum[:6])
-		}
-	}
-	for _, h := range view.Actions {
-		if strings.TrimSpace(h.Description) == "" {
-			out.UndocumentedActions++
-		}
-	}
-	return out
-}
-
-// DefaultDiagnosticThresholds are the built-in self-diagnostic detection thresholds.
-var DefaultDiagnosticThresholds = contracts.DiagnosticThresholds{
+// defaultDiagnosticThresholds are the built-in self-diagnostic detection thresholds.
+var defaultDiagnosticThresholds = contracts.DiagnosticThresholds{
 	MaxViewBytes:        8 * 1024,
 	RefusalLoopCount:    3,
 	ConflictChurnCount:  3,
@@ -117,7 +47,7 @@ type DiagnoseOptions struct {
 }
 
 func resolveThresholds(patch *contracts.DiagnosticThresholdsPatch) contracts.DiagnosticThresholds {
-	t := DefaultDiagnosticThresholds
+	t := defaultDiagnosticThresholds
 	if patch == nil {
 		return t
 	}
@@ -263,11 +193,8 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	stormBySkill := make(map[string]*actionCountEntry)
 	stormOrder := make([]string, 0)
 
-	observedSkills := make(map[string]struct{})
-
 	for _, event := range events {
 		byKind[event.Kind]++
-		observedSkills[event.Skill] = struct{}{}
 
 		switch event.Kind {
 		case contracts.AuditKindView:
@@ -309,8 +236,8 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 			}
 
-			if event.Actor == contracts.AuditActorAgent && !IsUIRoute(event.Route) {
-				if event.MaxFactBytes > MaxSingleFactBytes || event.MaxFactDepth > MaxFactNestingDepth {
+			if event.Actor == contracts.AuditActorAgent && !isUIRoute(event.Route) {
+				if event.MaxFactBytes > maxSingleFactBytes || event.MaxFactDepth > maxFactNestingDepth {
 					key := event.Skill + "\x00" + event.Route
 					existing, ok := unstructuredByRoute[key]
 					if !ok {
@@ -333,7 +260,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 				}
 
-				if event.FactsHash != "" && event.ViewBytes >= MinUnscopedRouteBytes {
+				if event.FactsHash != "" && event.ViewBytes >= minUnscopedRouteBytes {
 					hKey := fmt.Sprintf("%s\x00%s\x00%d\x00%s", event.Skill, event.BabaID, event.Gen, event.FactsHash)
 					if firstRoute, seen := routeHashFirst[hKey]; !seen {
 						routeHashFirst[hKey] = event.Route
@@ -371,7 +298,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 				rgKey := routeGenKey{skill: event.Skill, babaID: event.BabaID, gen: event.Gen}
 				viewsPerBabaGen[rgKey]++
-				if viewsPerBabaGen[rgKey] == ReadStormCount {
+				if viewsPerBabaGen[rgKey] == readStormCount {
 					existing, ok := stormBySkill[event.Skill]
 					if !ok {
 						stormOrder = append(stormOrder, event.Skill)
@@ -379,12 +306,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 							skill:      event.Skill,
 							target:     event.Route,
 							count:      viewsPerBabaGen[rgKey],
-							lastReason: fmt.Sprintf("gen %d read %d+ times without acting", event.Gen, ReadStormCount),
+							lastReason: fmt.Sprintf("gen %d read %d+ times without acting", event.Gen, readStormCount),
 						}
 					} else {
 						existing.count++
 					}
-				} else if viewsPerBabaGen[rgKey] > ReadStormCount {
+				} else if viewsPerBabaGen[rgKey] > readStormCount {
 					if existing, ok := stormBySkill[event.Skill]; ok {
 						if viewsPerBabaGen[rgKey] > existing.count {
 							existing.count = viewsPerBabaGen[rgKey]
@@ -466,7 +393,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						}
 					}
 
-					if len(strings.TrimSpace(event.Reason)) < MinRefusalReasonLen {
+					if len(strings.TrimSpace(event.Reason)) < minRefusalReasonLen {
 						vExisting, ok := vagueRefusalByAction[key]
 						if !ok {
 							vagueRefusalOrder = append(vagueRefusalOrder, key)
@@ -516,9 +443,9 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 				}
 
-				if event.ViewBytes >= MinDiffAmpViewBytes && event.DiffBytes > 0 {
+				if event.ViewBytes >= minDiffAmpViewBytes && event.DiffBytes > 0 {
 					ratio := float64(event.DiffBytes) / float64(event.ViewBytes)
-					if ratio >= DiffAmpRatio {
+					if ratio >= diffAmpRatio {
 						dExisting, ok := diffAmpByAction[key]
 						if !ok {
 							diffAmpOrder = append(diffAmpOrder, key)
@@ -691,11 +618,11 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		item := unstructuredByRoute[key]
 		parts := make([]string, 0, 2)
 		var metric float64
-		if item.maxBytes > MaxSingleFactBytes {
+		if item.maxBytes > maxSingleFactBytes {
 			parts = append(parts, fmt.Sprintf("single fact peaked at %d bytes", item.maxBytes))
 			metric = float64(item.maxBytes)
 		}
-		if item.maxDepth > MaxFactNestingDepth {
+		if item.maxDepth > maxFactNestingDepth {
 			parts = append(parts, fmt.Sprintf("nesting depth %d", item.maxDepth))
 			if metric == 0 {
 				metric = float64(item.maxDepth)
@@ -790,7 +717,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 	for _, key := range emptySummaryOrder {
 		item := emptySummaryByAction[key]
-		if item.count >= MinEmptySummaryCount {
+		if item.count >= minEmptySummaryCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticVagueAnswer,
 				Severity: contracts.SeverityWarn,
@@ -804,7 +731,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 	for _, key := range noisyGenOrder {
 		item := noisyGenByAction[key]
-		if item.count >= MinNoisyGenChurnCount {
+		if item.count >= minNoisyGenChurnCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticNoisyGenChurn,
 				Severity: contracts.SeverityWarn,
@@ -830,7 +757,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 	for _, key := range fullReadOrder {
 		item := fullReadsByRoute[key]
-		if item.count >= ReadStormCount {
+		if item.count >= readStormCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticReadStorm,
 				Severity: contracts.SeverityWarn,
@@ -847,30 +774,4 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		ByKind:      byKind,
 		Findings:    findings,
 	}
-}
-
-// FormatDiagnosticReport renders a DiagnosticReport as compact human/CLI text.
-func FormatDiagnosticReport(report contracts.DiagnosticReport) string {
-	lines := []string{
-		fmt.Sprintf(
-			"audit events: %d (view=%d, act=%d, call=%d, baba=%d)",
-			report.TotalEvents,
-			report.ByKind[contracts.AuditKindView],
-			report.ByKind[contracts.AuditKindAct],
-			report.ByKind[contracts.AuditKindCall],
-			report.ByKind[contracts.AuditKindBaba],
-		),
-	}
-
-	if len(report.Findings) == 0 {
-		lines = append(lines, "health: clean (no issues flagged)")
-		return strings.Join(lines, "\n")
-	}
-
-	lines = append(lines, fmt.Sprintf("findings (%d):", len(report.Findings)))
-	for _, f := range report.Findings {
-		lines = append(lines, fmt.Sprintf("  [%s] %s (%s): %s", f.Severity, f.Skill, f.Kind, f.Message))
-	}
-
-	return strings.Join(lines, "\n")
 }

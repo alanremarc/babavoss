@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sort"
 	"sync"
-	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -42,13 +41,8 @@ type BabaRegistry struct {
 	now     func() string
 }
 
-// NewBabaRegistry creates a new BabaRegistry with an optional clock function.
+// NewBabaRegistry starts with no babas. now names the time of every change.
 func NewBabaRegistry(now func() string) *BabaRegistry {
-	if now == nil {
-		now = func() string {
-			return time.Now().UTC().Format(time.RFC3339Nano)
-		}
-	}
 	return &BabaRegistry{
 		babas:   make(map[string]*babaRecord),
 		notices: make([]contracts.BabaNotice, 0),

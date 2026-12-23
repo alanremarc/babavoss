@@ -88,7 +88,7 @@ func (d *Voss) GetLayeredAuditSettings(ctx context.Context, homeDir string) (con
 	if err != nil {
 		return contracts.LayeredAuditSettings{}, err
 	}
-	inputs := core.AuditSettingsLayerInputs{Person: &person}
+	inputs := contracts.AuditSettingsLayers{Person: person}
 	if homeDir != "" {
 		if home, hErr := d.auditSettings.LoadLayer(ctx, contracts.LayerHome, homeDir); hErr == nil {
 			inputs.Home = &home

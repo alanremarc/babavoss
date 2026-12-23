@@ -1,4 +1,4 @@
-// Agent journal contracts: free-text testimony about a skill, anchored by the voss to the trouble that preceded it.
+// What agents write in the journal of a home about a skill, and the trouble each entry was written after.
 package contracts
 
 const (

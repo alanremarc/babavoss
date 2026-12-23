@@ -28,7 +28,7 @@ func (d *Voss) GetLayeredSettings(ctx context.Context, homeDir string) (contract
 	if err != nil {
 		return contracts.LayeredSettingsSnapshot{}, err
 	}
-	inputs := core.SettingsLayerInputs{Person: &person}
+	inputs := contracts.SettingsLayers{Person: person}
 	if homeDir != "" {
 		if home, hErr := d.settings.LoadLayer(ctx, contracts.LayerHome, homeDir); hErr == nil {
 			inputs.Home = &home
@@ -121,7 +121,7 @@ func (d *Voss) GetLayeredSkillSettings(ctx context.Context, skill, homeDir strin
 	if err != nil {
 		return contracts.LayeredSkillSettingsSnapshot{}, err
 	}
-	inputs := core.SkillSettingsLayerInputs{Person: person}
+	inputs := contracts.SkillSettingsLayers{Person: person}
 	if homeDir != "" {
 		if home, hErr := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerHome, homeDir); hErr == nil && home != nil {
 			inputs.Home = home

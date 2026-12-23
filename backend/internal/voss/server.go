@@ -22,6 +22,7 @@ import (
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/hostcalls"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/skills"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/vm"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/watcher"
@@ -534,7 +535,7 @@ func New(opts Options) *Voss {
 	if opts.SkillRegistry != nil {
 		d.registry = opts.SkillRegistry
 	} else {
-		reg := stores.NewFileSkillRegistry(paths.GlobalSkillDirs...)
+		reg := skills.NewRegistry(paths.GlobalSkillDirs...)
 		reg.OnManifestWarning = func(manifestPath string, errs []string) {
 			d.logf("invalid manifest %s: %s", manifestPath, strings.Join(errs, "; "))
 		}
@@ -1009,7 +1010,7 @@ func (d *Voss) serveStudio(w http.ResponseWriter, r *http.Request) {
 		if statusRes, statusErr := d.GetStatus(ctx); statusErr == nil {
 			initial.Status = &statusRes
 		}
-		pw := salience.ListPromptwareHome(homeDir, d.promptwareExtraUserHomeDir(), salience.ScopeHome)
+		pw := skills.ListPromptware(homeDir, d.promptwareExtraUserHomeDir(), skills.ScopeHome)
 		initial.Promptware = &pw
 	}
 	initial.Calls = d.waitingCalls().Calls
@@ -1285,7 +1286,7 @@ func (d *Voss) logf(format string, args ...any) {
 }
 
 func (d *Voss) invalidateSkillRegistryCache() {
-	if fr, ok := d.registry.(*stores.FileSkillRegistry); ok {
+	if fr, ok := d.registry.(*skills.Registry); ok {
 		fr.InvalidateAll()
 	}
 }

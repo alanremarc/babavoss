@@ -1,4 +1,4 @@
-// Host call contracts: the label an author gives a call, what caused it, and the person's control over it.
+// What a person sees and decides of a host call: its label, its cause, the control over it, and the check before it runs.
 package contracts
 
 import (
@@ -100,4 +100,23 @@ type ApiHeldCallsResponse struct {
 // ApiAnswerCallRequest is sent to POST /__api/calls/<id>.
 type ApiAnswerCallRequest struct {
 	Approve bool `json:"approve"`
+}
+
+// CallCheck carries all inputs needed to check a host call before it runs.
+type CallCheck struct {
+	Skill               string
+	Call                HostCallName
+	HomeDir             string
+	Declared            *DeclaredPaths
+	TargetPath          string
+	CanonicalTargetPath string
+	Command             string
+	NetURL              string
+}
+
+// CallVerdict is the verdict returned by CheckCall.
+type CallVerdict struct {
+	Allowed bool
+	Code    ErrorCode
+	Reason  string
 }

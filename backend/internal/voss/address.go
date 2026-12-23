@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/git"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -23,7 +23,7 @@ func vossAddress() string {
 
 // homeWord is a home as an address writes it: its slug, or for a git worktree "repository@branch".
 func homeWord(rec contracts.HomeRecord) string {
-	git := fspicker.InspectGit(absCleanPath(rec.Path))
+	git := git.Inspect(absCleanPath(rec.Path))
 	if git.IsWorktree && git.RepoRoot != "" {
 		repo, branch := core.AddressWord(filepath.Base(git.RepoRoot)), core.AddressWord(git.Branch)
 		if repo != "" && branch != "" {

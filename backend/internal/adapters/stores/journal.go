@@ -5,15 +5,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
+
+var _ contracts.JournalStore = (*FileJournalStore)(nil)
 
 // FileJournalStore keeps each journal as one small schema-versioned JSON file in the data folder, so an entry
 // neither dirties a repository nor disappears with the worktree it was written in.
@@ -32,18 +33,15 @@ func (s *FileJournalStore) File(homeDir string) string {
 	if strings.TrimSpace(homeDir) == "" {
 		return s.paths.JournalFile
 	}
-	dir := absPath(homeDir)
+	dir := files.Abs(homeDir)
 	sum := sha256.Sum256([]byte(dir))
 	return filepath.Join(s.paths.JournalsDir, fmt.Sprintf("%s-%x.json", filepath.Base(dir), sum[:4]))
 }
 
 func (s *FileJournalStore) load(filePath string) (contracts.JournalFile, error) {
 	empty := contracts.JournalFile{SchemaVersion: 1, Entries: []contracts.JournalEntry{}}
-	raw, err := os.ReadFile(filePath)
+	raw, err := files.Read(filePath)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return empty, nil
-		}
 		return empty, err
 	}
 	if strings.TrimSpace(string(raw)) == "" {
@@ -63,7 +61,7 @@ func (s *FileJournalStore) load(filePath string) (contracts.JournalFile, error) 
 
 // Append adds entry to the journal for homeDir, dropping the oldest entries past MaxJournalEntries.
 func (s *FileJournalStore) Append(ctx context.Context, homeDir string, entry contracts.JournalEntry) error {
-	if err := checkCtx(ctx); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -79,16 +77,12 @@ func (s *FileJournalStore) Append(ctx context.Context, homeDir string, entry con
 	if over := len(file.Entries) - contracts.MaxJournalEntries; over > 0 {
 		file.Entries = file.Entries[over:]
 	}
-	bytes, err := marshalIndentedLine(file)
-	if err != nil {
-		return err
-	}
-	return WriteFileAtomic(filePath, bytes)
+	return writeJSON(filePath, file)
 }
 
 // Read returns the journal for homeDir, oldest first.
 func (s *FileJournalStore) Read(ctx context.Context, homeDir string) ([]contracts.JournalEntry, error) {
-	if err := checkCtx(ctx); err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()

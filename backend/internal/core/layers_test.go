@@ -17,8 +17,8 @@ func TestMergeSettingsLayers(t *testing.T) {
 	hue210 := 210.0
 
 	merged := MergeSettingsLayers(
-		SettingsLayerInputs{
-			Person: &contracts.StudioSettingsPatch{Mode: &modeDark, Theme: &themeOcean, Scale: &scale105},
+		contracts.SettingsLayers{
+			Person: contracts.StudioSettingsPatch{Mode: &modeDark, Theme: &themeOcean, Scale: &scale105},
 			Home:   &contracts.StudioSettingsPatch{Theme: &themeAbs, Hue: &hue210},
 			Local:  &contracts.StudioSettingsPatch{Scale: &scale115},
 		},
@@ -92,8 +92,8 @@ func TestMergeAuditSettingsLayers(t *testing.T) {
 	disabled := false
 
 	merged := MergeAuditSettingsLayers(
-		AuditSettingsLayerInputs{
-			Person: &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxPerson}},
+		contracts.AuditSettingsLayers{
+			Person: contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxPerson}},
 			Home:   &contracts.AuditSettingsPatch{Thresholds: &contracts.DiagnosticThresholdsPatch{MaxViewBytes: &maxProj, SlowViewMs: &slowProj}},
 			Local:  &contracts.AuditSettingsPatch{Enabled: &disabled},
 		},
@@ -135,7 +135,7 @@ func TestMergeSkillSettingsLayers(t *testing.T) {
 
 	merged := MergeSkillSettingsLayers(
 		"explorer",
-		SkillSettingsLayerInputs{Person: person, Home: home, Local: local},
+		contracts.SkillSettingsLayers{Person: person, Home: home, Local: local},
 		contracts.LayerFiles{
 			Person: "/home/u/.program/settings.json",
 			Home:   "/repo/.baba/settings.json",

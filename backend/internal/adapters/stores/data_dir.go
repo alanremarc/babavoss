@@ -1,23 +1,21 @@
-// Where the files of the data folder lie, which port the voss takes, and how a file is written so that a crash cannot break it.
+// Where the files of the data folder lie, and which port the voss takes.
 package stores
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
 )
 
-// DefaultVossPort is the default TCP port for the voss.
-const DefaultVossPort = 7777
+// defaultVossPort is the default TCP port for the voss.
+const defaultVossPort = 7777
 
 // DataPaths holds the paths of the data folder (~/.babavoss).
 type DataPaths struct {
 	Root              string
-	ConfigDir         string
-	StateDir          string
-	RuntimeDir        string
 	VossFile          string
 	VossLogFile       string
 	SettingsFile      string
@@ -29,15 +27,6 @@ type DataPaths struct {
 	JournalsDir       string
 	GlobalSkillsDir   string
 	GlobalSkillDirs   []string
-	IsDefaultDataDir  bool
-}
-
-func absPath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	return abs
 }
 
 // ResolveDataDir resolves the data folder from override, BABAVOSS_DATA, or ~/.babavoss.
@@ -46,7 +35,7 @@ func ResolveDataDir(override string) DataPaths {
 	if err != nil || userHomeDir == "" {
 		userHomeDir = os.Getenv("HOME")
 	}
-	defaultRoot := absPath(filepath.Join(userHomeDir, ".babavoss"))
+	defaultRoot := files.Abs(filepath.Join(userHomeDir, ".babavoss"))
 
 	raw := strings.TrimSpace(override)
 	if raw == "" {
@@ -56,15 +45,14 @@ func ResolveDataDir(override string) DataPaths {
 		raw = defaultRoot
 	}
 
-	root := absPath(raw)
-	isDefault := root == defaultRoot
+	root := files.Abs(raw)
 	configDir := filepath.Join(root, "config")
 	stateDir := filepath.Join(root, "state")
 	runtimeDir := filepath.Join(root, "runtime")
 	globalSkillsDir := filepath.Join(root, "skills")
 
 	var globalSkillDirs []string
-	if isDefault {
+	if root == defaultRoot {
 		globalSkillDirs = []string{
 			filepath.Join(userHomeDir, ".agents", "skills"),
 			filepath.Join(userHomeDir, ".claude", "skills"),
@@ -75,9 +63,6 @@ func ResolveDataDir(override string) DataPaths {
 
 	return DataPaths{
 		Root:              root,
-		ConfigDir:         configDir,
-		StateDir:          stateDir,
-		RuntimeDir:        runtimeDir,
 		VossFile:          filepath.Join(runtimeDir, "voss.json"),
 		VossLogFile:       filepath.Join(runtimeDir, "voss.log"),
 		SettingsFile:      filepath.Join(configDir, "settings.json"),
@@ -89,7 +74,6 @@ func ResolveDataDir(override string) DataPaths {
 		JournalsDir:       filepath.Join(stateDir, "journals"),
 		GlobalSkillsDir:   globalSkillsDir,
 		GlobalSkillDirs:   globalSkillDirs,
-		IsDefaultDataDir:  isDefault,
 	}
 }
 
@@ -105,56 +89,5 @@ func ResolveVossPort(override *int) int {
 			return parsed
 		}
 	}
-	return DefaultVossPort
-}
-
-// WriteFileAtomic writes content to a sibling 0600 temp file, fsyncs, and atomically renames into place.
-func WriteFileAtomic(path string, content []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create parent directory %q: %w", dir, err)
-	}
-
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp.*")
-	if err != nil {
-		return fmt.Errorf("create temp file in %q: %w", dir, err)
-	}
-	tmpPath := tmp.Name()
-	closed := false
-
-	cleanup := func() {
-		if !closed {
-			_ = tmp.Close()
-		}
-		_ = os.Remove(tmpPath)
-	}
-
-	if err := tmp.Chmod(0o600); err != nil {
-		cleanup()
-		return fmt.Errorf("chmod temp file %q: %w", tmpPath, err)
-	}
-
-	if _, err := tmp.Write(content); err != nil {
-		cleanup()
-		return fmt.Errorf("write temp file %q: %w", tmpPath, err)
-	}
-
-	if err := tmp.Sync(); err != nil {
-		cleanup()
-		return fmt.Errorf("sync temp file %q: %w", tmpPath, err)
-	}
-
-	if err := tmp.Close(); err != nil {
-		closed = true
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("close temp file %q: %w", tmpPath, err)
-	}
-	closed = true
-
-	if err := os.Rename(tmpPath, path); err != nil {
-		_ = os.Remove(tmpPath)
-		return fmt.Errorf("rename temp file %q to %q: %w", tmpPath, path, err)
-	}
-
-	return nil
+	return defaultVossPort
 }

@@ -780,21 +780,21 @@ func (f *fakeServiceManager) Inspect(_ context.Context) (contracts.ServiceStatus
 	return f.statusLocked(), nil
 }
 
-func (f *fakeServiceManager) Install(_ context.Context) (contracts.ServiceInstallResult, error) {
+func (f *fakeServiceManager) Install(_ context.Context) (contracts.ServiceChange, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.installed = true
-	return contracts.ServiceInstallResult{
+	return contracts.ServiceChange{
 		UnitFile: "/tmp/babavoss.service",
 		Service:  f.statusLocked(),
 	}, nil
 }
 
-func (f *fakeServiceManager) Remove(_ context.Context) (contracts.ServiceRemoveResult, error) {
+func (f *fakeServiceManager) Remove(_ context.Context) (contracts.ServiceChange, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.installed = false
-	return contracts.ServiceRemoveResult{
+	return contracts.ServiceChange{
 		UnitFile: "/tmp/babavoss.service",
 		Service:  f.statusLocked(),
 	}, nil

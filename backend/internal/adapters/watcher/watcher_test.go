@@ -127,7 +127,7 @@ func TestSkillWatcherDynamicDistAndReferencesCreation(t *testing.T) {
 	distCh := make(chan string, 16)
 	promptCh := make(chan string, 16)
 
-	w, err := NewSkillWatcherWithDebounce(
+	w, err := newSkillWatcher(
 		func(skillName string) { distCh <- skillName },
 		func(skillName string) { promptCh <- skillName },
 		60*time.Millisecond,
@@ -195,7 +195,7 @@ func TestSkillWatcherMovedSkillAndConcurrentClose(t *testing.T) {
 
 	distCh := make(chan string, 16)
 
-	w, err := NewSkillWatcherWithDebounce(
+	w, err := newSkillWatcher(
 		func(name string) {
 			select {
 			case distCh <- name:
@@ -246,8 +246,8 @@ func TestSkillWatcherMovedSkillAndConcurrentClose(t *testing.T) {
 	}
 	wg.Wait()
 
-	// Calling WatchSkill after Close returns ErrWatcherClosed.
-	if err := w.WatchSkill("beta", skillB, filepath.Join(skillB, "dist")); err != ErrWatcherClosed {
-		t.Fatalf("expected ErrWatcherClosed after Close, got %v", err)
+	// Calling WatchSkill after Close returns errWatcherClosed.
+	if err := w.WatchSkill("beta", skillB, filepath.Join(skillB, "dist")); err != errWatcherClosed {
+		t.Fatalf("expected errWatcherClosed after Close, got %v", err)
 	}
 }

@@ -2,6 +2,7 @@
 package salience
 
 import (
+	"cmp"
 	"regexp"
 	"strings"
 	"unicode"
@@ -330,20 +331,27 @@ func ParseFrontmatter(text string) Frontmatter {
 	return out
 }
 
+// compareNames orders names as a person reads them, without regard to case first.
 func compareNames(a, b string) int {
-	la := strings.ToLower(a)
-	lb := strings.ToLower(b)
-	if la < lb {
-		return -1
+	return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
+}
+
+// FirstHeading returns the first top heading of a document, or "" when it has none.
+func FirstHeading(text string) string {
+	body := frontmatterRE.ReplaceAllString(text, "")
+	inFence := false
+	for _, raw := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+		line := strings.TrimSpace(raw)
+		if fenceMarkRE.MatchString(line) {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if m := h1RE.FindStringSubmatch(line); m != nil {
+			return strings.TrimSpace(m[1])
+		}
 	}
-	if la > lb {
-		return 1
-	}
-	if a < b {
-		return -1
-	}
-	if a > b {
-		return 1
-	}
-	return 0
+	return ""
 }

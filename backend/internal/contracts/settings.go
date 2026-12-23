@@ -1,4 +1,4 @@
-// Studio appearance, theme numbers, and layout settings across person, home, and local layers.
+// The settings of Studio and of skills, and the three layers they lie in.
 package contracts
 
 // AppearanceMode selects light, dark, or system appearance.
@@ -138,3 +138,12 @@ var DefaultStudioSettings = StudioSettings{
 	Motion:        MotionFull,
 	Scale:         1,
 }
+
+// ConfigLayer identifies one of the three scoped configuration layers.
+type ConfigLayer string
+
+const (
+	LayerPerson ConfigLayer = "person"
+	LayerHome   ConfigLayer = "home"
+	LayerLocal  ConfigLayer = "local"
+)

@@ -1,4 +1,4 @@
-// Per-route net-diff and optimistic concurrency view/response contracts.
+// What changed between two views of a route, and the answers to a view and an action that carry it.
 package contracts
 
 import "encoding/json"

@@ -1,7 +1,10 @@
-// Package contracts defines Layer 0 pure Go protocol types, error codes, and port interfaces.
+// Package contracts holds the types that cross a boundary, and the ports. This file holds the errors and how a time is written.
 package contracts
 
 import "errors"
+
+// TimeLayout is how a time is written in files and messages: UTC, to the millisecond.
+const TimeLayout = "2006-01-02T15:04:05.000Z"
 
 // ErrHomeGone says the folder a baba should be written to no longer exists, so nothing was written.
 var ErrHomeGone = errors.New("the home folder no longer exists")

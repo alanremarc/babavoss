@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// ParsedSkill holds all deterministic Salience GFM structures parsed from a skill's markdown docs.
-type ParsedSkill struct {
+// parsedSkill holds all deterministic Salience GFM structures parsed from a skill's markdown docs.
+type parsedSkill struct {
 	Thesis     string                      `json:"thesis"`
 	Boundary   string                      `json:"boundary"`
 	Framings   []Framing                   `json:"framings"`
@@ -19,17 +19,6 @@ type ParsedSkill struct {
 	Taste      []TasteAxis                 `json:"taste"`
 	LineKinds  map[string]map[int]LineKind `json:"lineKinds"`
 	FileKinds  map[string][]LineKind       `json:"fileKinds"`
-}
-
-// SalientLineKinds is the set of line classifications representing Salience GFM primitives.
-var SalientLineKinds = map[LineKind]bool{
-	LineKindFraming:  true,
-	LineKindGate:     true,
-	LineKindAttend:   true,
-	LineKindMute:     true,
-	LineKindLeap:     true,
-	LineKindTaste:    true,
-	LineKindBoundary: true,
 }
 
 var (
@@ -56,9 +45,9 @@ var (
 	deadHeadingTokRE  = regexp.MustCompile(`(?i)^(?:salience|field|map|cues?|signals?|winces?|detectors?|attend|mute|leaps?|judgements?|judgments?|taste|axes|pairs?|sacrifices?|primitives?|operators?|standing|invariants?|rules?|guidelines?|notes?|principles?|heuristics?)$`)
 )
 
-// IsDeadHeading reports whether an H2 heading merely repeats syntax/operator bucket labels
+// isDeadHeading reports whether an H2 heading merely repeats syntax/operator bucket labels
 // instead of naming a concrete domain situation.
-func IsDeadHeading(heading string) bool {
+func isDeadHeading(heading string) bool {
 	stripped := mdMarkupRE.ReplaceAllString(heading, "")
 	rawWords := deadHeadingSepRE.Split(stripped, -1)
 	words := make([]string, 0, len(rawWords))
@@ -325,8 +314,8 @@ func collectGates(ordered []PromptDoc) (map[string]string, map[string]SourceAnch
 	return refTriggers, refGateSource
 }
 
-// ParseSkillDocs deterministically parses Salience GFM primitives and per-line kinds from a skill's markdown docs.
-func ParseSkillDocs(slug, fallbackTitle string, files []PromptDoc) ParsedSkill {
+// parseSkillDocs deterministically parses Salience GFM primitives and per-line kinds from a skill's markdown docs.
+func parseSkillDocs(slug, fallbackTitle string, files []PromptDoc) parsedSkill {
 	ordered := make([]PromptDoc, len(files))
 	copy(ordered, files)
 	sort.SliceStable(ordered, func(i, j int) bool {
@@ -375,7 +364,7 @@ func ParseSkillDocs(slug, fallbackTitle string, files []PromptDoc) ParsedSkill {
 		seenRootBlockquote := false
 
 		activeSituation := func() string {
-			if currentH2 == "" || IsDeadHeading(currentH2) {
+			if currentH2 == "" || isDeadHeading(currentH2) {
 				return ""
 			}
 			sectionKey := fmt.Sprintf("%s::%s::%d", doc.File, activeFramingID, currentH2Line)
@@ -772,7 +761,7 @@ func ParseSkillDocs(slug, fallbackTitle string, files []PromptDoc) ParsedSkill {
 		fileKinds[doc.File] = kinds
 	}
 
-	return ParsedSkill{
+	return parsedSkill{
 		Thesis:     thesis,
 		Boundary:   boundary,
 		Framings:   framings,

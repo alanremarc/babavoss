@@ -51,7 +51,7 @@ func TestParseAndAnalyzeSampleSkill(t *testing.T) {
 		{File: "references/ui.md", Lines: CountLines(sampleRefMD), Text: sampleRefMD},
 	}
 
-	parsed := ParseSkillDocs("sample-craft", "Sample Craft", files)
+	parsed := parseSkillDocs("sample-craft", "Sample Craft", files)
 
 	if len(parsed.Framings) < 2 {
 		t.Fatalf("expected >= 2 framings, got %d", len(parsed.Framings))
@@ -216,7 +216,7 @@ description: 'Covers every parser construct.'
 		{File: "SKILL.md", Lines: CountLines(skillMD), Text: skillMD},
 	}
 
-	parsed := ParseSkillDocs("edge-craft", "Edge Craft", files)
+	parsed := parseSkillDocs("edge-craft", "Edge Craft", files)
 
 	if parsed.Thesis != "Every seam is explicit. Never hide I/O behind pure helpers." {
 		t.Fatalf("unexpected thesis: %q", parsed.Thesis)
@@ -443,10 +443,10 @@ func TestHelpers(t *testing.T) {
 	if fm.Name != "alpha" || fm.Description != "beta" {
 		t.Fatalf("ParseFrontmatter mismatch: %+v", fm)
 	}
-	if !IsDeadHeading("Salience Cues & Rules") {
+	if !isDeadHeading("Salience Cues & Rules") {
 		t.Fatalf("expected dead heading")
 	}
-	if IsDeadHeading("Design Discipline") {
+	if isDeadHeading("Design Discipline") {
 		t.Fatalf("expected non-dead heading")
 	}
 }

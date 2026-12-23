@@ -1,4 +1,4 @@
-// Tests for view diffs, the gen check, and their text form.
+// Tests for the difference between two views.
 package core
 
 import (
@@ -33,7 +33,7 @@ var (
 )
 
 func TestComputeViewDiff(t *testing.T) {
-	diff := ComputeViewDiff(testViewA, testViewB)
+	diff := computeViewDiff(testViewA, testViewB)
 	if diff.Empty {
 		t.Fatalf("expected non-empty diff")
 	}
@@ -58,7 +58,7 @@ func TestComputeViewDiff(t *testing.T) {
 		t.Fatalf("unexpected links.added: %+v", diff.Links.Added)
 	}
 
-	same := ComputeViewDiff(testViewA, testViewA)
+	same := computeViewDiff(testViewA, testViewA)
 	if !same.Empty {
 		t.Fatalf("expected empty diff for identical views, got %+v", same)
 	}
@@ -117,102 +117,14 @@ func TestRouteCursorStoreAndFormatting(t *testing.T) {
 	}
 }
 
-func TestCheckGen(t *testing.T) {
-	if got := CheckGen(3, 3); !got.OK {
-		t.Fatalf("expected OK for matching gen, got %+v", got)
-	}
-	got := CheckGen(2, 3)
-	if got.OK || got.ExpectedGen != 2 || got.CurrentGen != 3 {
-		t.Fatalf("unexpected CheckGen mismatch result: %+v", got)
-	}
-}
-
 func TestDeepEqualNumericParity(t *testing.T) {
-	if !DeepEqual(1, float64(1)) {
-		t.Fatalf("expected int 1 and float64 1 to be DeepEqual")
+	if !deepEqual(1, float64(1)) {
+		t.Fatalf("expected int 1 and float64 1 to be deepEqual")
 	}
-	if !DeepEqual([]string{"a", "b"}, []any{"a", "b"}) {
-		t.Fatalf("expected []string and []any with same elements to be DeepEqual")
+	if !deepEqual([]string{"a", "b"}, []any{"a", "b"}) {
+		t.Fatalf("expected []string and []any with same elements to be deepEqual")
 	}
-	if DeepEqual(map[string]any{"a": 1}, map[string]any{"a": 2}) {
-		t.Fatalf("expected differing maps not to be DeepEqual")
-	}
-}
-
-func TestOpinionatedAgentFormatting(t *testing.T) {
-	view := contracts.BabaView{
-		Route: "/1",
-		Title: "Baba",
-		Facts: map[string]any{
-			"count": 2,
-			"items": []map[string]any{
-				{"id": 1, "title": "First"},
-				{"id": 2, "title": "Second"},
-			},
-			"summary": map[string]any{
-				"alpha": strings.Repeat("a", 40),
-				"beta":  strings.Repeat("b", 40),
-			},
-		},
-		Actions: []contracts.ActionDescriptor{
-			{
-				Name:        "record",
-				Description: "Record item",
-				Params: map[string]contracts.ActionParam{
-					"by":       {Type: "string", Required: false},
-					"summary":  {Type: "string", Required: true},
-					"severity": {Type: "blocker|should", Required: true},
-					"note":     {Type: "string", Required: false},
-				},
-			},
-		},
-	}
-
-	got := FormatView("demo (T)", 1, view)
-	wantLines := []string{
-		"  count: 2",
-		"  items:",
-		`    - {"id":1,"title":"First"}`,
-		`    - {"id":2,"title":"Second"}`,
-		"  summary:",
-		`    alpha: "` + strings.Repeat("a", 40) + `"`,
-		"  - record(severity:blocker|should, summary:string, by?:string, note?:string) — Record item",
-	}
-	for _, want := range wantLines {
-		if !strings.Contains(got, want) {
-			t.Fatalf("expected the text to contain %q:\n%s", want, got)
-		}
-	}
-
-	// Large changed fact omits old value in diff; added action includes full signature.
-	prev := contracts.BabaView{
-		Route: "/1",
-		Title: "Baba",
-		Facts: map[string]any{"blob": strings.Repeat("x", 80)},
-	}
-	next := contracts.BabaView{
-		Route: "/1",
-		Title: "Baba",
-		Facts: map[string]any{"blob": strings.Repeat("y", 80)},
-		Actions: []contracts.ActionDescriptor{
-			{
-				Name:        "sign",
-				Description: "Sign it",
-				Params: map[string]contracts.ActionParam{
-					"by":   {Type: "string", Required: false},
-					"note": {Type: "string", Required: true},
-				},
-			},
-		},
-	}
-	diffText := FormatViewDiff("demo (T)", 1, 2, ComputeViewDiff(prev, next))
-	if strings.Contains(diffText, strings.Repeat("x", 80)) {
-		t.Fatalf("expected large changed fact diff to omit old value:\n%s", diffText)
-	}
-	if !strings.Contains(diffText, `  ~ blob: "`+strings.Repeat("y", 80)+`"`) {
-		t.Fatalf("expected large changed fact diff to show new value:\n%s", diffText)
-	}
-	if !strings.Contains(diffText, "  + sign(note:string, by?:string) — Sign it") {
-		t.Fatalf("expected added action diff to include signature:\n%s", diffText)
+	if deepEqual(map[string]any{"a": 1}, map[string]any{"a": 2}) {
+		t.Fatalf("expected differing maps not to be deepEqual")
 	}
 }

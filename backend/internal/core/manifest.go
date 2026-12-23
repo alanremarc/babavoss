@@ -1,11 +1,10 @@
-// Package core holds the rules of a voss, without I/O.
+// Pure check of blueprint.json, the manifest of a skill with a blueprint.
 package core
 
 import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -14,36 +13,9 @@ import (
 
 // ManifestValidationResult is the outcome of validating a raw blueprint.json document.
 type ManifestValidationResult struct {
-	OK       bool                         `json:"ok"`
-	Manifest *contracts.BlueprintManifest `json:"manifest,omitempty"`
-	Errors   []string                     `json:"errors,omitempty"`
-}
-
-// HostRouteKind classifies a parsed HTTP Host header.
-type HostRouteKind string
-
-const (
-	HostRouteStudio  HostRouteKind = "studio"
-	HostRouteBaba    HostRouteKind = "baba"
-	HostRouteInvalid HostRouteKind = "invalid"
-)
-
-// ParsedHostRoute is the result of parsing a Host header into studio, baba, or invalid.
-type ParsedHostRoute struct {
-	Kind   HostRouteKind `json:"kind"`
-	Skill  string        `json:"skill,omitempty"`
-	BabaID string        `json:"babaId,omitempty"`
-	Host   string        `json:"host,omitempty"`
-}
-
-var (
-	slugRe         = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-	trailingPortRe = regexp.MustCompile(`:\d+$`)
-)
-
-// IsValidSlug reports whether value is a valid lowercase skill or babaId slug.
-func IsValidSlug(value string) bool {
-	return slugRe.MatchString(value)
+	OK       bool
+	Manifest *contracts.BlueprintManifest
+	Errors   []string
 }
 
 func asMap(value any) (map[string]any, bool) {
@@ -126,8 +98,8 @@ func declaredPaths(raw any, errors *[]string) *contracts.DeclaredPaths {
 	return out
 }
 
-// ValidateManifest validates a decoded JSON value as a BlueprintManifest.
-func ValidateManifest(raw any) ManifestValidationResult {
+// validateManifest validates a decoded JSON value as a BlueprintManifest.
+func validateManifest(raw any) ManifestValidationResult {
 	obj, ok := asMap(raw)
 	if !ok {
 		return ManifestValidationResult{
@@ -231,40 +203,5 @@ func ValidateManifestJSON(data []byte) ManifestValidationResult {
 			Errors: []string{"manifest must be valid JSON: " + err.Error()},
 		}
 	}
-	return ValidateManifest(raw)
-}
-
-// ParseHostHeader parses an HTTP Host header into studio, <skill>.<babaId>.localhost baba, or invalid.
-func ParseHostHeader(hostHeader string) ParsedHostRoute {
-	if hostHeader == "" {
-		return ParsedHostRoute{Kind: HostRouteStudio}
-	}
-
-	withoutPort := trailingPortRe.ReplaceAllString(strings.ToLower(strings.TrimSpace(hostHeader)), "")
-
-	if withoutPort == "localhost" || withoutPort == "127.0.0.1" || withoutPort == "[::1]" {
-		return ParsedHostRoute{Kind: HostRouteStudio}
-	}
-
-	const suffix = ".localhost"
-	if strings.HasSuffix(withoutPort, suffix) {
-		prefix := withoutPort[:len(withoutPort)-len(suffix)]
-		parts := strings.Split(prefix, ".")
-		if len(parts) == 2 {
-			skill := parts[0]
-			babaID := parts[1]
-			if slugRe.MatchString(skill) && slugRe.MatchString(babaID) {
-				return ParsedHostRoute{
-					Kind:   HostRouteBaba,
-					Skill:  skill,
-					BabaID: babaID,
-				}
-			}
-		}
-	}
-
-	return ParsedHostRoute{
-		Kind: HostRouteInvalid,
-		Host: withoutPort,
-	}
+	return validateManifest(raw)
 }

@@ -8,7 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/git"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/skills"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/salience"
@@ -28,7 +29,7 @@ func journalHome(dir string) string {
 		return ""
 	}
 	for at := dir; ; at = filepath.Dir(at) {
-		if git := fspicker.InspectGit(at); git.IsGit {
+		if git := git.Inspect(at); git.IsGit {
 			if git.RepoRoot != "" {
 				return git.RepoRoot
 			}
@@ -67,7 +68,7 @@ func (d *Voss) resolveJournalTarget(ctx context.Context, target, homeDir string)
 		return journalTarget{skill: skill.Name, homeDir: resolvedDir}, nil
 	}
 	slug := salience.ToSlug(target)
-	if _, ok := salience.ScanPromptwareSkills(resolvedDir, d.paths.GlobalSkillsDir, salience.ScopeAll)[slug]; ok {
+	if _, ok := skills.ScanPromptware(resolvedDir, d.paths.GlobalSkillsDir, skills.ScopeAll)[slug]; ok {
 		return journalTarget{skill: slug, homeDir: resolvedDir}, nil
 	}
 	return journalTarget{}, fmt.Errorf(`"%s" is not an open or saved babaId, nor a skill (see baba list --all, baba skills)`, target)

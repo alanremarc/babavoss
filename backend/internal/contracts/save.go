@@ -89,3 +89,23 @@ type VossInfo struct {
 	StartedAt string `json:"startedAt"`
 	DataDir   string `json:"dataDir"`
 }
+
+// HomeRecord is a registered home entry persisted by Baba Studio.
+type HomeRecord struct {
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	AddedAt    string `json:"addedAt"`
+	LastSeenAt string `json:"lastSeenAt"`
+}
+
+// OpenBabaRecord persists a baba that was open, so that it is open again after the voss restarts.
+type OpenBabaRecord struct {
+	BabaID   string `json:"babaId"`
+	Skill    string `json:"skill"`
+	HomeDir  string `json:"homeDir"`
+	Title    string `json:"title,omitempty"`
+	OpenedAt string `json:"openedAt"`
+	// Birth is kept here for a baba in which nothing changed yet, since it has no save.
+	Birth
+}

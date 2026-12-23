@@ -10,9 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/fspicker"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/git"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 func (d *Voss) resolveHomeDirFromParams(ctx context.Context, homeSlug, homeDir string) string {
@@ -148,14 +150,14 @@ func (d *Voss) listHomesIn(ctx context.Context, onlyDir string) (contracts.ApiHo
 			}
 		}
 
-		var gitMeta fspicker.GitMetadata
+		var gitMeta git.Checkout
 		if exists {
-			gitMeta = fspicker.InspectGit(normalized)
+			gitMeta = git.Inspect(normalized)
 		}
 
 		summaries = append(summaries, contracts.ApiHomeSummary{
 			HomeRecord:  rec,
-			DisplayPath: fspicker.ShortenHomePath(normalized, userHomeDir),
+			DisplayPath: core.ShortenHomePath(normalized, userHomeDir),
 			IsGit:       gitMeta.IsGit,
 			IsWorktree:  gitMeta.IsWorktree,
 			Branch:      gitMeta.Branch,
@@ -182,7 +184,7 @@ func (d *Voss) AddHome(ctx context.Context, req contracts.ApiAddHomeRequest) (co
 	}
 
 	userHomeDir, _ := os.UserHomeDir()
-	normalized := fspicker.ExpandUserPath(rawPath, userHomeDir)
+	normalized := files.ExpandUser(rawPath, userHomeDir)
 	info, err := os.Stat(normalized)
 	if err != nil || !info.IsDir() {
 		return contracts.ApiHomeSummary{}, fmt.Errorf("Directory not found: %s", normalized)

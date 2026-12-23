@@ -77,14 +77,7 @@ func BlueprintCallLabel(call contracts.HostCallName) (contracts.CallLabel, bool)
 	}
 }
 
-// BlueprintClientJS is host.blueprint in the VM bootstrap, which defines call and watchHandlers around it.
-const BlueprintClientJS = `    blueprint: {
-      read: () => call("host.blueprint.read", {}),
-      write: ({ state, version }) => call("host.blueprint.write", { state, version }),
-      watch: async (onChange) => {
-        const { watchId } = await call("host.blueprint.watch", {});
-        watchHandlers.set(watchId, (event) => onChange({ version: event.version || "" }));
-        return { close: async () => { watchHandlers.delete(watchId); } };
-      }
-    }
-`
+// SkippedInBuild says whether a file or folder of a dist folder is no part of the program.
+func SkippedInBuild(name string) bool {
+	return name == "node_modules" || name == ".git"
+}

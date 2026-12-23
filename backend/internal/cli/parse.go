@@ -13,32 +13,32 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// CommandKind identifies the parsed top-level CLI command.
-type CommandKind string
+// commandKind identifies the parsed top-level CLI command.
+type commandKind string
 
 const (
-	CommandHelp     CommandKind = "help"
-	CommandVersion  CommandKind = "version"
-	CommandService  CommandKind = "service"
-	CommandVoss     CommandKind = "voss"
-	CommandSkills   CommandKind = "skills"
-	CommandList     CommandKind = "list"
-	CommandOpen     CommandKind = "open"
-	CommandClose    CommandKind = "close"
-	CommandReload   CommandKind = "reload"
-	CommandUndo     CommandKind = "undo"
-	CommandReset    CommandKind = "reset"
-	CommandRename   CommandKind = "rename"
-	CommandAvatar   CommandKind = "avatar"
-	CommandDiagnose CommandKind = "diagnose"
-	CommandJournal  CommandKind = "journal"
-	CommandBatch    CommandKind = "batch"
-	CommandView     CommandKind = "view"
-	CommandAct      CommandKind = "act"
+	commandHelp     commandKind = "help"
+	commandVersion  commandKind = "version"
+	commandService  commandKind = "service"
+	commandVoss     commandKind = "voss"
+	commandSkills   commandKind = "skills"
+	commandList     commandKind = "list"
+	commandOpen     commandKind = "open"
+	commandClose    commandKind = "close"
+	commandReload   commandKind = "reload"
+	commandUndo     commandKind = "undo"
+	commandReset    commandKind = "reset"
+	commandRename   commandKind = "rename"
+	commandAvatar   commandKind = "avatar"
+	commandDiagnose commandKind = "diagnose"
+	commandJournal  commandKind = "journal"
+	commandBatch    commandKind = "batch"
+	commandView     commandKind = "view"
+	commandAct      commandKind = "act"
 )
 
-// CommonCliFlags holds global and command-shared CLI flags.
-type CommonCliFlags struct {
+// flags holds global and command-shared CLI flags.
+type flags struct {
 	JSON    bool
 	Full    bool
 	All     bool
@@ -49,9 +49,9 @@ type CommonCliFlags struct {
 	HomeDir string
 }
 
-// ParsedCliCommand is the structured result of parsing CLI arguments.
-type ParsedCliCommand struct {
-	Kind       CommandKind
+// command is the structured result of parsing CLI arguments.
+type command struct {
+	Kind       commandKind
 	Subcommand string
 	Foreground bool
 	Skill      string
@@ -61,13 +61,13 @@ type ParsedCliCommand struct {
 	Action     string
 	Payload    any
 	Steps      []contracts.ApiBatchStep
-	Flags      CommonCliFlags
+	Flags      flags
 }
 
 var scalarNumberRe = regexp.MustCompile(`^-?\d+(?:\.\d+)?$`)
 
-// TokenizeExpression splits a shell-like -e expression into tokens respecting single/double quotes and backslash escapes.
-func TokenizeExpression(expr string) []string {
+// tokenizeExpression splits a shell-like -e expression into tokens respecting single/double quotes and backslash escapes.
+func tokenizeExpression(expr string) []string {
 	tokens := make([]string, 0)
 	var current strings.Builder
 	var quote rune
@@ -139,8 +139,8 @@ func parseScalarValue(raw string) any {
 	return raw
 }
 
-// ParsePayloadTokens parses JSON object/array payloads, key=value pairs, or single scalar values.
-func ParsePayloadTokens(tokens []string) (any, error) {
+// parsePayloadTokens parses JSON object/array payloads, key=value pairs, or single scalar values.
+func parsePayloadTokens(tokens []string) (any, error) {
 	if len(tokens) == 0 {
 		return nil, nil
 	}
@@ -179,8 +179,8 @@ func ParsePayloadTokens(tokens []string) (any, error) {
 	return nil, nil
 }
 
-// ParseBabaInvocation parses a single baba view or act invocation into an ApiBatchStep.
-func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, error) {
+// parseBabaInvocation parses a single baba view or act invocation into an ApiBatchStep.
+func parseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, error) {
 	if len(tokens) == 0 || tokens[0] == "" {
 		return contracts.ApiBatchStep{}, errors.New("Missing babaId in expression")
 	}
@@ -206,7 +206,7 @@ func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 			}, nil
 		}
 
-		payload, err := ParsePayloadTokens(tokens[3:])
+		payload, err := parsePayloadTokens(tokens[3:])
 		if err != nil {
 			return contracts.ApiBatchStep{}, err
 		}
@@ -219,7 +219,7 @@ func ParseBabaInvocation(tokens []string, full bool) (contracts.ApiBatchStep, er
 		}, nil
 	}
 
-	payload, err := ParsePayloadTokens(tokens[2:])
+	payload, err := parsePayloadTokens(tokens[2:])
 	if err != nil {
 		return contracts.ApiBatchStep{}, err
 	}
@@ -239,16 +239,24 @@ func parseNonNegativeInt(raw, flagName string) (int, error) {
 	return parsed, nil
 }
 
-// ParseCliArgs parses argv (excluding executable name) into a structured ParsedCliCommand.
-func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
-	var flags CommonCliFlags
+// parseArgs parses argv (excluding executable name) into a structured command.
+func parseArgs(argv []string) (command, error) {
+	var set flags
 	foreground := false
 	showHelp := false
 	showVersion := false
 	var batchExpressions []string
 	var positional []string
 
-	for i := 0; i < len(argv); i++ {
+	i := 0
+	next := func(missing string) (string, error) {
+		i++
+		if i >= len(argv) || argv[i] == "" {
+			return "", errors.New("Missing " + missing)
+		}
+		return argv[i], nil
+	}
+	for ; i < len(argv); i++ {
 		arg := argv[i]
 		switch arg {
 		case "--help", "-h":
@@ -256,74 +264,74 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		case "--version", "-v":
 			showVersion = true
 		case "--json":
-			flags.JSON = true
+			set.JSON = true
 		case "--full":
-			flags.Full = true
+			set.Full = true
 		case "--all":
-			flags.All = true
+			set.All = true
 		case "--foreground":
 			foreground = true
 		case "--id":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --id")
-			}
-			flags.ID = argv[i+1]
-			i++
-		case "--gen":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --gen")
-			}
-			parsed, err := parseNonNegativeInt(argv[i+1], "--gen")
+			value, err := next("value for --id")
 			if err != nil {
-				return ParsedCliCommand{}, err
+				return command{}, err
 			}
-			flags.Gen = &parsed
-			i++
+			set.ID = value
+		case "--gen":
+			value, err := next("value for --gen")
+			if err != nil {
+				return command{}, err
+			}
+			parsed, err := parseNonNegativeInt(value, "--gen")
+			if err != nil {
+				return command{}, err
+			}
+			set.Gen = &parsed
 		case "--data":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --data")
+			value, err := next("value for --data")
+			if err != nil {
+				return command{}, err
 			}
-			flags.DataDir = argv[i+1]
-			i++
+			set.DataDir = value
 		case "--port":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --port")
+			value, err := next("value for --port")
+			if err != nil {
+				return command{}, err
 			}
-			parsed, err := strconv.Atoi(argv[i+1])
+			parsed, err := strconv.Atoi(value)
 			if err != nil || parsed < 0 || parsed > 65535 {
-				return ParsedCliCommand{}, fmt.Errorf("Invalid --port value: %s", argv[i+1])
+				return command{}, fmt.Errorf("Invalid --port value: %s", value)
 			}
-			flags.Port = &parsed
-			i++
+			set.Port = &parsed
 		case "--home":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing value for --home")
+			value, err := next("value for --home")
+			if err != nil {
+				return command{}, err
 			}
-			flags.HomeDir = argv[i+1]
-			i++
+			set.HomeDir = value
 		case "-e":
-			if i+1 >= len(argv) || argv[i+1] == "" {
-				return ParsedCliCommand{}, errors.New("Missing expression for -e")
+			value, err := next("expression for -e")
+			if err != nil {
+				return command{}, err
 			}
-			batchExpressions = append(batchExpressions, argv[i+1])
-			i++
+			batchExpressions = append(batchExpressions, value)
 		default:
 			positional = append(positional, arg)
 		}
 	}
 
 	if showHelp {
-		return ParsedCliCommand{Kind: CommandHelp, Flags: flags}, nil
+		return command{Kind: commandHelp, Flags: set}, nil
 	}
 	if showVersion {
-		return ParsedCliCommand{Kind: CommandVersion, Flags: flags}, nil
+		return command{Kind: commandVersion, Flags: set}, nil
 	}
 
 	if len(batchExpressions) > 0 {
 		steps := make([]contracts.ApiBatchStep, 0, len(batchExpressions))
 		for _, expr := range batchExpressions {
-			tokens := TokenizeExpression(expr)
-			stepFull := flags.Full
+			tokens := tokenizeExpression(expr)
+			stepFull := set.Full
 			filtered := make([]string, 0, len(tokens))
 
 			for j := 0; j < len(tokens); j++ {
@@ -334,14 +342,14 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 				}
 				if tok == "--gen" {
 					if j+1 >= len(tokens) || tokens[j+1] == "" {
-						return ParsedCliCommand{}, errors.New("Missing value for --gen in -e expression")
+						return command{}, errors.New("Missing value for --gen in -e expression")
 					}
 					parsed, err := parseNonNegativeInt(tokens[j+1], "--gen")
 					if err != nil {
-						return ParsedCliCommand{}, err
+						return command{}, err
 					}
-					if flags.Gen == nil {
-						flags.Gen = &parsed
+					if set.Gen == nil {
+						set.Gen = &parsed
 					}
 					j++
 					continue
@@ -349,31 +357,31 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 				filtered = append(filtered, tok)
 			}
 
-			step, err := ParseBabaInvocation(filtered, stepFull)
+			step, err := parseBabaInvocation(filtered, stepFull)
 			if err != nil {
-				return ParsedCliCommand{}, err
+				return command{}, err
 			}
 			steps = append(steps, step)
 		}
 
-		return ParsedCliCommand{
-			Kind:  CommandBatch,
+		return command{
+			Kind:  commandBatch,
 			Steps: steps,
-			Flags: flags,
+			Flags: set,
 		}, nil
 	}
 
 	if len(positional) == 0 {
-		return ParsedCliCommand{Kind: CommandHelp, Flags: flags}, nil
+		return command{Kind: commandHelp, Flags: set}, nil
 	}
 
 	head := positional[0]
 	switch head {
 	case "list":
-		return ParsedCliCommand{Kind: CommandList, Flags: flags}, nil
+		return command{Kind: commandList, Flags: set}, nil
 
 	case "skills":
-		return ParsedCliCommand{Kind: CommandSkills, Flags: flags}, nil
+		return command{Kind: commandSkills, Flags: set}, nil
 
 	case "service":
 		sub := "status"
@@ -381,12 +389,12 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			sub = positional[1]
 		}
 		if sub != "status" && sub != "install" && sub != "remove" {
-			return ParsedCliCommand{}, fmt.Errorf("Unknown service subcommand: %s. Expected status | install | remove", sub)
+			return command{}, fmt.Errorf("Unknown service subcommand: %s. Expected status | install | remove", sub)
 		}
-		return ParsedCliCommand{
-			Kind:       CommandService,
+		return command{
+			Kind:       commandService,
 			Subcommand: sub,
-			Flags:      flags,
+			Flags:      set,
 		}, nil
 
 	case "voss":
@@ -398,13 +406,13 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 			if sub == "" {
 				sub = "(missing)"
 			}
-			return ParsedCliCommand{}, fmt.Errorf("Unknown voss subcommand: %s. Expected start | stop | status | restart", sub)
+			return command{}, fmt.Errorf("Unknown voss subcommand: %s. Expected start | stop | status | restart", sub)
 		}
-		return ParsedCliCommand{
-			Kind:       CommandVoss,
+		return command{
+			Kind:       commandVoss,
 			Subcommand: sub,
 			Foreground: foreground,
-			Flags:      flags,
+			Flags:      set,
 		}, nil
 
 	case "open":
@@ -412,68 +420,34 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		if len(positional) > 1 {
 			skill = positional[1]
 		}
-		return ParsedCliCommand{
-			Kind:  CommandOpen,
+		return command{
+			Kind:  commandOpen,
 			Skill: skill,
-			Flags: flags,
+			Flags: set,
 		}, nil
 
-	case "close":
+	case "close", "reload", "undo", "reset":
 		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba close <babaId>")
+			return command{}, fmt.Errorf("Usage: baba %s <babaId>", head)
 		}
-		return ParsedCliCommand{
-			Kind:   CommandClose,
-			BabaID: positional[1],
-			Flags:  flags,
-		}, nil
-
-	case "reload":
-		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reload <babaId>")
-		}
-		return ParsedCliCommand{
-			Kind:   CommandReload,
-			BabaID: positional[1],
-			Flags:  flags,
-		}, nil
-
-	case "undo":
-		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba undo <babaId>")
-		}
-		return ParsedCliCommand{
-			Kind:   CommandUndo,
-			BabaID: positional[1],
-			Flags:  flags,
-		}, nil
-
-	case "reset":
-		if len(positional) < 2 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba reset <babaId>")
-		}
-		return ParsedCliCommand{
-			Kind:   CommandReset,
-			BabaID: positional[1],
-			Flags:  flags,
-		}, nil
+		return command{Kind: commandKind(head), BabaID: positional[1], Flags: set}, nil
 
 	case "rename":
 		if len(positional) < 3 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New(`Usage: baba rename <babaId> "<name>" ("" brings back the name from birth)`)
+			return command{}, errors.New(`Usage: baba rename <babaId> "<name>" ("" brings back the name from birth)`)
 		}
-		return ParsedCliCommand{
-			Kind:   CommandRename,
+		return command{
+			Kind:   commandRename,
 			BabaID: positional[1],
 			Text:   strings.Join(positional[2:], " "),
-			Flags:  flags,
+			Flags:  set,
 		}, nil
 
 	case "avatar":
 		if len(positional) < 2 || len(positional) > 3 || positional[1] == "" {
-			return ParsedCliCommand{}, errors.New("Usage: baba avatar <babaId> [file.svg] (without a file it draws a new one)")
+			return command{}, errors.New("Usage: baba avatar <babaId> [file.svg] (without a file it draws a new one)")
 		}
-		cmd := ParsedCliCommand{Kind: CommandAvatar, BabaID: positional[1], Flags: flags}
+		cmd := command{Kind: commandAvatar, BabaID: positional[1], Flags: set}
 		if len(positional) == 3 {
 			cmd.Text = positional[2]
 		}
@@ -484,46 +458,46 @@ func ParseCliArgs(argv []string) (ParsedCliCommand, error) {
 		if len(positional) > 1 {
 			babaID = positional[1]
 		}
-		return ParsedCliCommand{
-			Kind:   CommandDiagnose,
+		return command{
+			Kind:   commandDiagnose,
 			BabaID: babaID,
-			Flags:  flags,
+			Flags:  set,
 		}, nil
 	}
 
 	// `baba journal` reads the home journal; `baba <babaId|skill> journal [text...]` reads or appends.
 	if head == "journal" && len(positional) == 1 {
-		return ParsedCliCommand{Kind: CommandJournal, Flags: flags}, nil
+		return command{Kind: commandJournal, Flags: set}, nil
 	}
 	if len(positional) >= 2 && positional[1] == "journal" {
-		return ParsedCliCommand{
-			Kind:   CommandJournal,
+		return command{
+			Kind:   commandJournal,
 			BabaID: head,
 			Text:   strings.Join(positional[2:], " "),
-			Flags:  flags,
+			Flags:  set,
 		}, nil
 	}
 
-	step, err := ParseBabaInvocation(positional, flags.Full)
+	step, err := parseBabaInvocation(positional, set.Full)
 	if err != nil {
-		return ParsedCliCommand{}, err
+		return command{}, err
 	}
 
 	if step.Kind == "view" {
-		return ParsedCliCommand{
-			Kind:   CommandView,
+		return command{
+			Kind:   commandView,
 			BabaID: step.BabaID,
 			Route:  step.Route,
-			Flags:  flags,
+			Flags:  set,
 		}, nil
 	}
 
-	return ParsedCliCommand{
-		Kind:    CommandAct,
+	return command{
+		Kind:    commandAct,
 		BabaID:  step.BabaID,
 		Action:  step.Action,
 		Route:   step.Route,
 		Payload: step.Payload,
-		Flags:   flags,
+		Flags:   set,
 	}, nil
 }

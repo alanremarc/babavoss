@@ -2,10 +2,8 @@
 package stores
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -19,9 +17,6 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	wantRoot := filepath.Join(fakeHome, ".babavoss")
 	if def.Root != wantRoot {
 		t.Fatalf("default Root = %q, want %q", def.Root, wantRoot)
-	}
-	if !def.IsDefaultDataDir {
-		t.Fatalf("expected IsDefaultDataDir=true for default ~/.babavoss")
 	}
 	wantDefaultGlobals := []string{
 		filepath.Join(fakeHome, ".agents", "skills"),
@@ -41,9 +36,6 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	if fromEnv.Root != envRoot {
 		t.Fatalf("BABAVOSS_DATA Root = %q, want %q", fromEnv.Root, envRoot)
 	}
-	if fromEnv.IsDefaultDataDir {
-		t.Fatalf("expected IsDefaultDataDir=false when BABAVOSS_DATA is overridden")
-	}
 	wantOverrideGlobals := []string{filepath.Join(envRoot, "skills")}
 	if !reflect.DeepEqual(fromEnv.GlobalSkillDirs, wantOverrideGlobals) {
 		t.Fatalf("override GlobalSkillDirs = %v, want %v", fromEnv.GlobalSkillDirs, wantOverrideGlobals)
@@ -54,9 +46,6 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	fromExplicit := ResolveDataDir(explicitRoot)
 	if fromExplicit.Root != explicitRoot {
 		t.Fatalf("explicit Root = %q, want %q", fromExplicit.Root, explicitRoot)
-	}
-	if fromExplicit.IsDefaultDataDir {
-		t.Fatalf("expected IsDefaultDataDir=false for explicit override")
 	}
 	if fromExplicit.VossFile != filepath.Join(explicitRoot, "runtime", "voss.json") ||
 		fromExplicit.VossLogFile != filepath.Join(explicitRoot, "runtime", "voss.log") ||
@@ -96,46 +85,6 @@ func TestResolveVossPort(t *testing.T) {
 		t.Setenv("BABAVOSS_PORT", bad)
 		if got := ResolveVossPort(nil); got != 7777 {
 			t.Fatalf("BABAVOSS_PORT=%q -> %d, want fallback 7777", bad, got)
-		}
-	}
-}
-
-func TestWriteFileAtomic(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "nested", "dir")
-	target := filepath.Join(dir, "state.json")
-
-	if err := WriteFileAtomic(target, []byte(`{"v":1}`+"\n")); err != nil {
-		t.Fatalf("WriteFileAtomic first write failed: %v", err)
-	}
-
-	info, err := os.Stat(target)
-	if err != nil {
-		t.Fatalf("stat target failed: %v", err)
-	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("file mode = %o, want 0600", perm)
-	}
-
-	// Overwrite atomically
-	if err := WriteFileAtomic(target, []byte(`{"v":2}`+"\n")); err != nil {
-		t.Fatalf("WriteFileAtomic overwrite failed: %v", err)
-	}
-	raw, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatalf("read target failed: %v", err)
-	}
-	if string(raw) != "{\"v\":2}\n" {
-		t.Fatalf("content = %q, want %q", string(raw), "{\"v\":2}\n")
-	}
-
-	// Ensure no leftover .tmp.* sibling files
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("readdir failed: %v", err)
-	}
-	for _, e := range entries {
-		if strings.Contains(e.Name(), ".tmp.") {
-			t.Fatalf("unexpected leftover temp file %q", e.Name())
 		}
 	}
 }
