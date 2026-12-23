@@ -43,7 +43,7 @@ Three rules hold them together:
 | **Body** | what the baba is about | the firmware: only it knows the meaning, and only it writes here |
 
 - **The form is the shape of the body,** by name and number, such as `canvas/2`. The version says who wrote the body, and the form says how to read it. Many versions can share one form.
-- **A version is named by the hash of its content.** The number its author gives it is only a label.
+- **A version is named by the hash of its content,** the same hash git gives that file. The number its author gives it is only a label.
 - **The voss carries the form's name and never checks the body.** The firmware's own types describe the form.
 - **The body outlives every version that wrote it.** So its form is what an author changes with the most care.
 
@@ -65,7 +65,7 @@ A baba lives in **runs**. A run is the time from waking to sleeping: one state, 
 
 - **Only cold state is moved, copied, or given other firmware.** Awake, the parts are one. Asleep, each can be replaced.
 - **There is no hot swap.** New firmware ends one run and starts the next.
-- **A snapshot is a cold copy of the whole state at one `gen`.** The voss takes one before anything replaces the body: a reset, an undo, or the first write of a new version. Any of them can be put back.
+- **A snapshot is a cold copy of the whole state at one `gen`.** The voss takes one before anything replaces the body: a reset, an undo, or the first write of a new version. Any of them can be put back. It names the version that wrote it, and that version opens it exactly.
 - **A crash is a sleep nobody planned.** It loses only what never went cold: quiet changes (§4).
 
 ### Boot
@@ -84,6 +84,23 @@ Firmware meets the body at **boot**. After boot it only ever sees its own form.
 - **Reading costs nothing. The first write is the commitment,** because from then on the body has the new firmware's form. So the host takes a snapshot just before it.
 - **The firmware migrates, and the host rescues.** Only the firmware knows what the body means. Firmware that fails to boot cannot save itself, so the host puts the old version back.
 - **Going back is the risky direction.** An older version may accept a newer body and misread it. The snapshot is the safe way back, and it loses what came after.
+
+### Firmware Is One File
+
+A version of firmware is one JavaScript file. The file says everything about itself: its name, what it is for, when to make a baba, its form, and the calls it names.
+
+- **Loading only describes and registers.** The host runs the file, and the file says what it is and which entries it has. It changes nothing and calls nothing before boot. So one hash always says the same thing.
+- **Firmware is given, never searched for.** An operator gives a file to a baba, or to nothing. Given to nothing, it makes a baba. Given to a state another version wrote, it is an update. Given to a stuck state, it is a rescue. All three pass through boot.
+- **How the file came to be is its author's business:** written by hand or built from source, tracked by git or not.
+- **Only the host calls firmware.** An operator asks the host, and the host calls one entry at a time. So the order of the log is the order of the work.
+
+| Entry | Who causes it | Changes the state |
+| --- | --- | --- |
+| boot | the host, once in every run | maybe |
+| view, text | a person's screen, an agent's read | never |
+| act | a person, an agent, or the host | yes |
+
+- **Everything from outside enters as an action the host sends:** a timer, a watched file, the answer to a call. So the log holds all that ever entered.
 
 ### The Picture
 
@@ -127,6 +144,9 @@ A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is th
 | **records** what passes | one audit log per baba |
 
 - **A voss owns no baba.** Babas live in their homes. A new voss that is shown the same homes runs the same babas.
+- **A voss keeps paths, and no firmware of its own.** It remembers each path it was given, names the file there by its hash, and remembers what each hash said of itself. That is all it knows of what can be made. It has no catalogue.
+- **A baba keeps the version it runs,** in its own folder, with the path that version came from. At wake the voss compares hashes, and gives the baba the file at the path if it differs.
+- **An older version is looked for in three places:** the baba's folder, the path, and the git repository around the path. Git is the memory here, and the voss needs none of its own. A version that was never committed is gone once another replaced it. Then the version at hand has to read the old state at boot.
 - **A voss does not judge.** It runs the firmware, saves what the firmware accepted, and knows nothing about the work.
 - **"Host" is the baba's word for whatever runs it.** A program calls `host.*`. Everywhere else, our host is called the voss.
 
@@ -138,7 +158,8 @@ A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is th
 | **State** | What a baba remembers. It makes the baba the same one over time. |
 | **Envelope, body** | The two layers of a state: what the voss knows of every baba, and what only its firmware understands. |
 | **Form** | The shape of a body, by name and number. |
-| **Firmware** | The program a baba runs, in versions that git usually keeps. It also says when to make a baba, and may have rules for its name and avatar. |
+| **Firmware** | The program a baba runs: one file for each version, named by the hash of its content. It also says when to make a baba, and may have rules for its name and avatar. |
+| **Give** | To hand a firmware file to a baba, or to nothing: an update, a rescue, or a birth. |
 | **Runtime** | Where the host runs a baba's firmware: a VM of its own. |
 | **Run** | The time from waking to sleeping: one state, one version, one runtime, one lock. |
 | **Cold, hot** | Where a state is: on disk, or in memory. |
@@ -328,6 +349,8 @@ Build bottom-up. A layer never imports from a layer above it.
 ## 10. Not Built Yet
 
 - **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
+- **Firmware as one file.** Today a firmware is a folder that the voss finds in a home's skill folders. `blueprint.json` beside the program holds its name, its purpose, and its declared paths. The voss names a version by a hash of its own, and a baba keeps no path.
+- **Entries from the host.** A watched file reaches the program through a callback, and the answer to a call through `await`. Neither is an action, and no timer exists.
 - **Form and version.** `state.json` holds the envelope and the body, but names neither the version nor the form. So `load(state)` has to tell an old form by its looks, and a first body comes from `initial`, apart from boot.
 - **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
