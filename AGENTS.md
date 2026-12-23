@@ -1,6 +1,6 @@
 # babavoss
 
-A **baba** is one folder with a program and its state, and only a host runs it. The **voss** is that host.
+**babavoss** is one skill: it teaches an agent to write skills that carry firmware. A **baba** is one session with such a tool, and the **voss** is the host that keeps it and runs it.
 
 Read [docs/DESIGN.md](./docs/DESIGN.md) before you change architecture, protocol, file layout, or wording that a person or an agent reads. Design leads code: if a rule changes, change DESIGN.md first. Use the words of its §3 and no others.
 
