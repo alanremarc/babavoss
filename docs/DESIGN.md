@@ -1,14 +1,14 @@
 # babavoss
 
-> **A baba is a state that goes on. Firmware gives it meaning and changes it, and only a host runs that firmware.**
+> **A baba is a stateful tool: a person and an agent both use it, and it holds the work between them.**
 >
-> **A voss is that host: the program that runs the babas of one machine.**
+> **A voss is its host: the program that runs the babas of one machine.**
 
 This document says what a baba is, what it is not, and what the voss does for it. Design leads code: code and docs use the words of §3 and no others, and this document changes first when a rule changes.
 
 ## 1. What a Baba Is
 
-A baba is a state that goes on. Three parts keep it going, and they change at different speeds.
+A tool is used, and never decides. This one remembers: its state is the work itself, not a setting. So underneath, a baba is a state that goes on. Three parts keep it going, and they change at different speeds.
 
 | Part | What it does | Over a baba's life |
 | --- | --- | --- |
@@ -86,19 +86,19 @@ Firmware meets the body at **boot**. After boot it only ever sees its own form.
 
 ### The Picture
 
-A baba is a digital robot. People and agents operate it to get something out of the world.
+A baba is a digital device: one unit, made for one piece of work, plugged into a host.
 
-| Part | In a baba |
+| Device | In a baba |
 | --- | --- |
-| Memory core | its state |
-| Cartridge | its firmware |
-| Chassis | the runtime, lent to it while it is awake |
-| Dock with a lock | the host, which keeps the core and lets it into one chassis at a time |
-| Face and buttons | its view and its actions, told two ways: as text for an agent, as a screen for a person |
-| Hands and senses | host calls |
-| Operator | a person or an agent |
+| A unit with its own memory | one baba: its state |
+| Firmware | its logic, in versions |
+| The socket that powers and connects it | the host: it runs the firmware and carries every call outside |
+| Two panels on one unit | its view told two ways: a screen for a person, text for an agent. Both lead to the same actions. |
+| Backup and restore | snapshots |
+| Unplugged | asleep: whole, and nothing runs |
+| Its operators | a person and an agent |
 
-**The robot is its memory core.** The picture misleads in one place: a robot seems to have a will. A baba does only what its firmware says.
+**The device is its memory.** It has no hardware: copy the memory, and there are two units. It differs from a bought device in two ways: it is made for one piece of work, and its operators can change its firmware.
 
 ### What Follows
 
@@ -131,7 +131,7 @@ A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is th
 
 | Word | Meaning |
 | --- | --- |
-| **Baba** | One state that goes on, with the firmware it runs now, in one folder under one `babaId`. |
+| **Baba** | A stateful tool: one state that goes on, with the firmware it runs now, in one folder under one `babaId`. |
 | **State** | What a baba remembers. It makes the baba the same one over time. |
 | **Envelope, body** | The two layers of a state: what the voss knows of every baba, and what only its firmware understands. |
 | **Form** | The shape of a body, by name and number. |
