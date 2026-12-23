@@ -22,14 +22,7 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()
 
-	makeSkill(t, home, "themed", map[string]any{
-		"schemaVersion": 1,
-		"name":          "themed",
-		"version":       "0.1.0",
-		"description":   "Themed skill",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	makeSkill(t, home, "themed", `window.__baba = { form: "test/1", about: { name: "themed", description: "Themed skill" }, view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,
@@ -170,26 +163,10 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()
 
-	alphaDir := makeSkill(t, home, "alpha", map[string]any{
-		"schemaVersion": 1,
-		"name":          "alpha",
-		"version":       "0.1.0",
-		"description":   "Alpha skill with settings",
-		"entry":         "./blueprint.ts",
-		"ui":            "./ui/index.tsx",
-		"settings":      true,
-		"dist":          "./dist",
-	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
-	writeFile(t, filepath.Join(alphaDir, "ui", "index.tsx"), []byte("// stub ui\n"))
+	alphaDir := makeSkill(t, home, "alpha", `window.__baba = { form: "test/1", about: { name: "alpha", description: "Alpha skill", settings: true }, view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	writeFile(t, filepath.Join(alphaDir, "dist", "ui.js"), []byte("// stub ui\n"))
 
-	makeSkill(t, home, "beta", map[string]any{
-		"schemaVersion": 1,
-		"name":          "beta",
-		"version":       "0.1.0",
-		"description":   "Beta skill without settings",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	makeSkill(t, home, "beta", `window.__baba = { form: "test/1", about: { name: "beta", description: "Beta skill" }, view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,

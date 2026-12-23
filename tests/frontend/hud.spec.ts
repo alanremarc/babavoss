@@ -8,7 +8,7 @@ import { babaPlace, parseRoute, settingsScopeOf, skillPlace } from "../../fronte
 import type { ApiBabaSummary, ApiSkillSummary, BabaStatus, SkillSummary } from "../../sdk/contracts/index.ts"
 
 const skill = (name: string, more: Partial<ApiSkillSummary> = {}): ApiSkillSummary =>
-  ({ name, description: "", version: "1", hasUi: true, bundleSha256: "", paths: {}, ...more }) as ApiSkillSummary
+  ({ name, description: "", version: "1", hasUi: true, path: "", paths: {}, ...more }) as ApiSkillSummary
 const promptware = (slug: string, hasBlueprint = false): SkillSummary =>
   ({ at: `/skills/${slug}`, slug, title: slug, thesis: `What ${slug} is for`, posture: "", hasBlueprint }) as SkillSummary
 const baba = (babaId: string, of: string): ApiBabaSummary =>

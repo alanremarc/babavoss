@@ -24,14 +24,14 @@ const (
 
 // AuditEvent is the tagged union of view, act, call, and baba audit events.
 type AuditEvent struct {
-	TS           string         `json:"ts"`
-	BabaID       string         `json:"babaId"`
-	Skill        string         `json:"skill"`
-	Actor        AuditActor     `json:"actor"`
-	HomeDir      string         `json:"homeDir,omitempty"`
-	Scope        string         `json:"scope,omitempty"`
-	BundleSha256 string         `json:"bundleSha256,omitempty"`
-	Kind         AuditEventKind `json:"kind"`
+	TS      string         `json:"ts"`
+	BabaID  string         `json:"babaId"`
+	Skill   string         `json:"skill"`
+	Actor   AuditActor     `json:"actor"`
+	HomeDir string         `json:"homeDir,omitempty"`
+	Scope   string         `json:"scope,omitempty"`
+	Version string         `json:"version,omitempty"`
+	Kind    AuditEventKind `json:"kind"`
 
 	// View fields (Kind == AuditKindView; ViewBytes/DiffBytes/Route also optional on AuditKindAct)
 	Route               string `json:"route,omitempty"`
@@ -78,21 +78,21 @@ type AuditEvent struct {
 
 // auditHead is what every kind of event starts with.
 type auditHead struct {
-	TS           string         `json:"ts"`
-	BabaID       string         `json:"babaId"`
-	Skill        string         `json:"skill"`
-	Actor        AuditActor     `json:"actor"`
-	HomeDir      string         `json:"homeDir,omitempty"`
-	Scope        string         `json:"scope,omitempty"`
-	BundleSha256 string         `json:"bundleSha256,omitempty"`
-	Kind         AuditEventKind `json:"kind"`
+	TS      string         `json:"ts"`
+	BabaID  string         `json:"babaId"`
+	Skill   string         `json:"skill"`
+	Actor   AuditActor     `json:"actor"`
+	HomeDir string         `json:"homeDir,omitempty"`
+	Scope   string         `json:"scope,omitempty"`
+	Version string         `json:"version,omitempty"`
+	Kind    AuditEventKind `json:"kind"`
 }
 
 // MarshalJSON emits the exact field set for each AuditEvent kind, preserving zero values.
 func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	head := auditHead{
 		TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
-		HomeDir: e.HomeDir, Scope: e.Scope, BundleSha256: e.BundleSha256, Kind: e.Kind,
+		HomeDir: e.HomeDir, Scope: e.Scope, Version: e.Version, Kind: e.Kind,
 	}
 	switch e.Kind {
 	case AuditKindView:

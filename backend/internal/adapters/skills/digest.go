@@ -1,4 +1,4 @@
-// The name of a build: the digest of what a dist folder holds, computed again only when a file in it changed.
+// The digest of what a dist folder holds, which tells that a file in it changed. It is computed again only then.
 package skills
 
 import (

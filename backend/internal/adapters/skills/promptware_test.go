@@ -31,9 +31,7 @@ func writeSkillFixture(t *testing.T, dir, skillMD string, refs map[string]string
 		}
 	}
 	if withBlueprint {
-		if err := os.WriteFile(filepath.Join(dir, "blueprint.json"), []byte(`{"schemaVersion":1,"name":"test"}`), 0o644); err != nil {
-			t.Fatalf("write blueprint.json: %v", err)
-		}
+		putFile(t, BuiltFirmware(dir), "")
 	}
 }
 

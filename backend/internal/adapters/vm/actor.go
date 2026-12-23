@@ -80,7 +80,7 @@ func (inst *qjsInstance) runActor() {
 		return
 	}
 	if evalErr != nil {
-		inst.evaluated <- fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, evalErr)
+		inst.evaluated <- explainFailure(inst.spec.Code, fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, evalErr))
 		return
 	}
 

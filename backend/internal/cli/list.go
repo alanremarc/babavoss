@@ -28,14 +28,14 @@ func (s *session) skills(ctx context.Context) (int, error) {
 	})
 }
 
-// skillLine says which blueprint a home has and, in the blueprint's own words, when to make a baba from it.
+// skillLine says which firmware a home can use and, in its own words, when to make a baba from it, or why it is broken.
 func skillLine(skill contracts.ApiSkillSummary) string {
 	line := "  " + skill.Name
 	if what := strings.TrimSpace(skill.Description); what != "" {
 		line += " — " + what
 	}
-	if skill.BundleSha256 == "" {
-		line += "  (not built)"
+	if skill.Broken != "" {
+		line += "  (broken) " + strings.Join(strings.Fields(skill.Broken), " ") + "  " + skill.Path
 	}
 	return line
 }

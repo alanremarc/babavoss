@@ -20,6 +20,7 @@ function createNames(host: Host) {
 
   return defineBlueprint<Record<string, never>>({
     form: "names/1",
+    about: { name: "names", description: "A test" },
     boot: () => ({}),
     view: async (_state, route) => ({
       route,

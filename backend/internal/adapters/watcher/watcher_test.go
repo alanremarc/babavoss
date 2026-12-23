@@ -83,15 +83,7 @@ func TestSkillWatcherDistDebounceAndPromptware(t *testing.T) {
 	}
 	assertNoSignal(t, distCh, 200*time.Millisecond, "unexpected dist on SKILL.md edit")
 
-	// 3. Editing blueprint.json triggers onPromptwareChange.
-	if err := os.WriteFile(filepath.Join(skillDir, "blueprint.json"), []byte(`{"name":"notes"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := waitForSignal(t, promptCh, 2*time.Second, "blueprint.json promptware"); got != "notes" {
-		t.Fatalf("expected notes, got %q", got)
-	}
-
-	// 4. Editing references/*.md triggers onPromptwareChange; non-.md in references/ is ignored.
+	// 3. Editing references/*.md triggers onPromptwareChange; non-.md in references/ is ignored.
 	if err := os.WriteFile(filepath.Join(refsDir, "ignored.txt"), []byte("nope"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +96,7 @@ func TestSkillWatcherDistDebounceAndPromptware(t *testing.T) {
 		t.Fatalf("expected notes, got %q", got)
 	}
 
-	// 5. Unconventional files inside skillDir (e.g. blueprint.ts, temp files) are ignored.
+	// 4. Unconventional files inside skillDir (e.g. blueprint.ts, temp files) are ignored.
 	if err := os.WriteFile(filepath.Join(skillDir, "blueprint.ts"), []byte("export {}"), 0o600); err != nil {
 		t.Fatal(err)
 	}

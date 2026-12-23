@@ -1,4 +1,4 @@
-// Manifest schema and discovered skill metadata types for blueprint.json
+// What a firmware says of itself, and the names of the host calls
 
 /** Every call a baba can make to its host. */
 export const HOST_CALL_NAMES = [
@@ -24,28 +24,19 @@ export interface DeclaredPaths {
   readonly watch?: readonly string[]
 }
 
-export interface BlueprintManifest {
-  readonly schemaVersion: 1
+/** What a firmware says of itself beside its form. */
+export interface About {
+  /** Lowercase letters, digits, and hyphens. It names the blueprint, its home state, and its page's address. */
   readonly name: string
-  readonly version: string
+  /** What a baba of it is for, and when to make one. */
   readonly description: string
-  readonly entry: string
-  readonly ui?: string
-  readonly settings?: boolean
-  readonly dist: string
-  readonly coopCoep?: boolean
+  /** The author's own label. The voss names a version by the hash of the file. */
+  readonly version?: string
   readonly paths?: DeclaredPaths
+  /** The screen also has a page for settings. */
+  readonly settings?: boolean
+  /** The voss serves the page cross-origin isolated. */
+  readonly coopCoep?: boolean
 }
 
 export type SkillSourceKind = "home" | "global"
-
-export interface DiscoveredSkill {
-  readonly name: string
-  readonly dir: string
-  readonly distDir: string
-  readonly entryPath: string
-  readonly uiPath?: string
-  readonly manifest: BlueprintManifest
-  readonly source: SkillSourceKind
-  readonly bundleSha256: string
-}

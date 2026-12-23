@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "name": "canvas",
-  "version": "0.1.0",
-  "description": "Make one to draft and explore an idea in space: cards, groups of cards, and links between them",
-  "entry": "./blueprint.ts",
-  "ui": "./ui/index.tsx",
-  "dist": "./dist"
-}

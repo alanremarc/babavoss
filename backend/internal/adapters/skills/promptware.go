@@ -186,7 +186,7 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 			if title == "" {
 				title = salience.DisplayTitle(slug)
 			}
-			hasBlueprint := files.IsFile(filepath.Join(candidateDir, contracts.BlueprintManifestName))
+			hasBlueprint := files.IsFile(BuiltFirmware(candidateDir))
 
 			var relPath string
 			if root.userHome {

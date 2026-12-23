@@ -37,8 +37,8 @@ export function skillEntriesOf(
       return {
         skill: name,
         title: pw?.title || name,
-        description: skill?.description || pw?.posture || pw?.thesis || "",
-        opensBabas: Boolean(skill?.hasUi),
+        description: (skill?.broken && `Its firmware cannot be used: ${skill.broken}`) || skill?.description || pw?.posture || pw?.thesis || "",
+        opensBabas: Boolean(skill?.hasUi && !skill.broken),
         hasBlueprint: Boolean(skill || pw?.hasBlueprint),
         hasSettings: Boolean(skill?.hasSettings),
         avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,

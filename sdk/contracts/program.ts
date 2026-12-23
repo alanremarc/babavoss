@@ -2,6 +2,7 @@
 
 import type { CallLabel } from "./calls.ts"
 import type { HostErrorShape } from "./errors.ts"
+import type { About } from "./firmware.ts"
 import type { Birth, BlueprintState } from "./save.ts"
 import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
@@ -78,6 +79,8 @@ export interface Found {
 export interface BabaProgram {
   /** The form of the body this program writes, by name and number: "canvas/1". */
   readonly form: string
+  /** What the program is and what it is for. Without a usable name and description it does not start. */
+  readonly about: About
   view(route: string): BabaView | Promise<BabaView>
   /**
    * Optional. Tells a view in words for an agent: ordered parts, each with the actions that belong to it. It may only

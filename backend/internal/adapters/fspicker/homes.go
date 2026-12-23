@@ -90,7 +90,7 @@ func countDirSkills(dir string) (skillCount int, babaCount int) {
 			if files.IsFile(filepath.Join(skillDir, "SKILL.md")) {
 				seenSkills[name] = struct{}{}
 			}
-			if files.IsFile(filepath.Join(skillDir, contracts.BlueprintManifestName)) {
+			if files.IsFile(skills.BuiltFirmware(skillDir)) {
 				seenBabas[name] = struct{}{}
 			}
 		}

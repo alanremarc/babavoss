@@ -24,7 +24,7 @@ func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) 
 		if saved != nil {
 			skill = saved.Skill
 		} else if code, _ := v.saves.Code(home, babaID); code != nil {
-			skill = code.Manifest.Name
+			skill = code.About.Name
 		}
 		if skill != "" {
 			baba := v.meet(babaID, skill, home)

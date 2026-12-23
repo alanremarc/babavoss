@@ -7,6 +7,7 @@ import { defineBlueprint, story } from "../../sdk/core/index.ts"
 function createCounterBlueprint(host: Host) {
   return defineBlueprint<{ count: number; lastExport?: string }>({
     form: "counter/1",
+    about: { name: "counter", description: "A test" },
     boot: (found) => (found ? (found.body as { count: number }) : { count: 0 }),
     enforceOfferedActions: true,
     view: (state, route) => ({
@@ -115,6 +116,7 @@ describe("defineBlueprint + story()", () => {
           },
           dump: () => n,
           form: "quiet/1",
+          about: { name: "quiet", description: "A test" },
           boot: (found) => void (n = found ? (found.body as number) : 0),
         }
       },

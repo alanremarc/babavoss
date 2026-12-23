@@ -60,18 +60,23 @@ type RuntimeClaim struct {
 	Port      int    `json:"port"`
 }
 
-// BabaCode names the program in a baba's code folder.
+// BabaCode says what a baba's code folder holds: the copy of its firmware, and what the file said of itself.
 type BabaCode struct {
-	BundleSha256 string            `json:"bundleSha256"`
-	Manifest     BlueprintManifest `json:"manifest"`
+	Version string `json:"version"`
+	// Files is a digest of the folder the copy was made from, and tells when files beside the firmware changed.
+	Files string `json:"files,omitempty"`
+	// Path is where the firmware came from. Inside the home it is written relative to the home, so it moves along.
+	Path  string `json:"path"`
+	Form  string `json:"form"`
+	About About  `json:"about"`
 	// Avatar is the blueprint's own square SVG, or empty when its author drew none.
 	Avatar string `json:"avatar,omitempty"`
 }
 
-// FailedUpdate names blueprint code a baba could not take, so that only different code is tried again.
+// FailedUpdate names the version a baba could not take, so that only different code is tried again.
 type FailedUpdate struct {
-	BundleSha256 string `json:"bundleSha256"`
-	Reason       string `json:"reason"`
+	Version string `json:"version"`
+	Reason  string `json:"reason"`
 }
 
 // StoredBaba is one baba folder, as a list needs it. Save is nil for a baba that never saved.

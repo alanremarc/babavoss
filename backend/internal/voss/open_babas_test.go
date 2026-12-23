@@ -12,16 +12,10 @@ func TestOpenBabasPersistAcrossVossRestart(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()
 
-	makeSkill(t, home, "tally", map[string]any{
-		"schemaVersion": 1,
-		"name":          "tally",
-		"version":       "0.1.0",
-		"description":   "Restart persistence tally",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, `let n = 0;
+	makeSkill(t, home, "tally", `let n = 0;
 window.__baba = {
   form: "test/1",
+  about: { name: "tally", description: "A tally" },
   view: (route) => ({ route, title: "Tally " + n, facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (h) => {
     if (h !== "inc") return { ok: false, status: 422, reason: "bad action" };

@@ -45,7 +45,7 @@ func TestDiscoverLocalHomes(t *testing.T) {
 
 	mustWriteFile(t, filepath.Join(repoB, ".git", "HEAD"), "ref: refs/heads/develop\n")
 	mustWriteFile(t, filepath.Join(repoB, ".agents", "skills", "imagine", "SKILL.md"), "# Imagine\n")
-	mustWriteFile(t, filepath.Join(repoB, ".agents", "skills", "imagine", "blueprint.json"), "{}\n")
+	mustWriteFile(t, filepath.Join(repoB, ".agents", "skills", "imagine", "dist", "blueprint.js"), "\n")
 
 	mustWriteFile(t, filepath.Join(fakeGitDir, "HEAD"), "ref: refs/heads/t3/feat-ui\n")
 	mustWriteFile(t, filepath.Join(wtDir, ".git"), "gitdir: "+fakeGitDir+"\n")

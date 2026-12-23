@@ -41,12 +41,12 @@ func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) erro
 		return nil
 	}
 
-	event.BundleSha256 = cmp.Or(event.BundleSha256, known.bundleSha())
+	event.Version = cmp.Or(event.Version, known.version())
 	source := known.source
 	if event.Scope == "" && source == "" && event.HomeDir != "" {
 		if skill, err := v.skills.Find(ctx, event.HomeDir, event.Skill); err == nil && skill != nil {
 			source = skill.Source
-			event.BundleSha256 = cmp.Or(event.BundleSha256, skill.BundleSha256)
+			event.Version = cmp.Or(event.Version, skill.Version)
 		}
 	}
 	if event.Scope == "" && source != "" {

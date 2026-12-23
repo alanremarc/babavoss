@@ -67,7 +67,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(saved1.skill).toBe("notes")
     expect(saved1.gen).toBe(1)
     expect(saved1.form).toBe("notes/1")
-    expect(saved1.version).toMatch(/^[0-9a-f]{64}$/)
+    expect(saved1.version).toMatch(/^[0-9a-f]{40}$/)
     expect((saved1.state as { notes: string[] }).notes).toEqual(["Architecture"])
 
     // A second baba of the skill works on its own, with -e batching and a quiet pick
@@ -213,21 +213,10 @@ describe("Baba Studio Go binary E2E runtime", () => {
     // 7. Live reload triggered by editing a watched skill's dist/blueprint.js preserves state & gen
     const probeDir = join(home, "skills", "probe")
     await mkdir(join(probeDir, "dist"), { recursive: true })
-    await writeFile(
-      join(probeDir, "blueprint.json"),
-      JSON.stringify({
-        schemaVersion: 1,
-        name: "probe",
-        version: "0.1.0",
-        description: "Probe live reload",
-        entry: "./blueprint.ts",
-        dist: "./dist",
-      }),
-      "utf8",
-    )
     const makeProbeBundle = (ver: string) => `let count = 0;
 window.__baba = {
   form: "test/1",
+  about: { name: "probe", description: "Probe live reload" },
   view: (route) => ({ route, title: "Probe ${ver}", facts: { count, ver: "${ver}" }, actions: [{ name: "bump", description: "Bump" }] }),
   act: (action) => { if (action !== "bump") return { ok: false, status: 422, reason: "bad" }; count += 1; return { ok: true }; },
   dump: () => ({ count }),
@@ -433,22 +422,11 @@ window.__baba = {
     const skillDir = join(home, "skills", "picky")
     await mkdir(join(skillDir, "dist"), { recursive: true })
     await writeFile(
-      join(skillDir, "blueprint.json"),
-      JSON.stringify({
-        schemaVersion: 1,
-        name: "picky",
-        version: "0.1.0",
-        description: "Refuses everything but ok",
-        entry: "./blueprint.ts",
-        dist: "./dist",
-      }),
-      "utf8",
-    )
-    await writeFile(
       join(skillDir, "dist", "blueprint.js"),
       `let count = 0;
 window.__baba = {
   form: "test/1",
+  about: { name: "picky", description: "Refuses everything but ok" },
   view: (route) => ({ route, title: "Picky", facts: { count }, actions: [{ name: "ok", description: "Ok" }, { name: "save", description: "Save" }] }),
   act: (action) => { if (action !== "ok") return { ok: false, status: 422, reason: "title is required" }; count += 1; return { ok: true }; },
   dump: () => ({ count }),
@@ -520,13 +498,13 @@ window.__baba = {
     const dir = join(home, ".agents", "skills", "count")
     await mkdir(join(dir, "dist"), { recursive: true })
     await writeFile(join(dir, "SKILL.md"), "---\nname: count\ndescription: count\n---\n\n# Count\n")
-    await writeFile(join(dir, "blueprint.json"), JSON.stringify({ schemaVersion: 1, name: "count", version: "0.1.0", description: "Count", entry: "./blueprint.ts", dist: "./dist" }))
     await writeFile(join(dir, "dist", "index.html"), `<!doctype html><html><head></head><body></body></html>`)
     await writeFile(
       join(dir, "dist", "blueprint.js"),
       `let n = 0
 window.__baba = {
   form: "test/1",
+  about: { name: "count", description: "Count" },
   view: (route) => ({ route, title: "Count", facts: { n }, actions: [{ name: "inc", description: "Add one" }] }),
   act: (name) => name === "inc" ? (n++, { ok: true, summary: "n=" + n }) : { ok: false, status: 422, reason: "no such action" },
   dump: () => ({ n }),

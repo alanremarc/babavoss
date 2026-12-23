@@ -4,7 +4,7 @@ import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, La
 import type { HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { HostErrorShape } from "./errors.ts"
-import type { DeclaredPaths, SkillSourceKind } from "./manifest.ts"
+import type { DeclaredPaths, SkillSourceKind } from "./firmware.ts"
 import type { BabaNotice, BabaStatus } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
 import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
@@ -67,12 +67,18 @@ export type VossToScreen =
 export interface ApiSkillSummary {
   readonly name: string
   readonly description: string
+  /** Git's hash of the firmware file. */
   readonly version: string
+  /** What its author calls the version. */
+  readonly versionLabel?: string
+  /** The firmware file. */
+  readonly path: string
   readonly source?: SkillSourceKind
   readonly hasUi: boolean
   readonly hasSettings?: boolean
-  readonly bundleSha256: string
   readonly paths: DeclaredPaths
+  /** Why the file cannot be used. */
+  readonly broken?: string
   /** Where the blueprint's image is served. */
   readonly avatar: string
 }
@@ -196,6 +202,19 @@ export interface ApiOpenBabaResponse {
   readonly resumed: boolean
 }
 
+/** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one in the home. */
+export interface ApiGiveRequest {
+  /** An absolute path. */
+  readonly file: string
+  readonly to?: string
+  readonly home?: string
+  readonly homeDir?: string
+}
+
+export interface ApiGiveResponse extends ApiOpenBabaResponse {
+  readonly version: string
+}
+
 /** `POST /__api/babas/<babaId>/close`. */
 export interface ApiCloseBabaRequest {
   readonly home?: string
@@ -220,7 +239,7 @@ export interface ApiReloadBabaResponse {
   readonly babaId: string
   readonly skill: string
   readonly gen: number
-  readonly bundleSha256: string
+  readonly version: string
   /** Why the baba was reloaded on its old code. */
   readonly updateFailed?: string
 }

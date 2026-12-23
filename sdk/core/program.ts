@@ -1,6 +1,6 @@
 // What a program is written with: `registerBaba` gives it to the voss, `getHost` reaches outside, `defineBlueprint` keeps its state
 
-import type { ActContext, ActResult, BabaProgram, BabaView, Found, Host } from "../contracts/index.ts"
+import type { About, ActContext, ActResult, BabaProgram, BabaView, Found, Host } from "../contracts/index.ts"
 import { getScope } from "./global-scope.ts"
 import { cloneJson, withActions } from "./json.ts"
 
@@ -25,6 +25,8 @@ export function getHost(): Host {
 export interface BlueprintSpec<TState> {
   /** The form of the body this program writes, by name and number: "canvas/1". */
   readonly form: string
+  /** What the blueprint is called, and what a baba of it is for. */
+  readonly about: About
   /** Returns the state to run with: the first one when `found` is null, or the one found. Throws to refuse it. */
   readonly boot: (found: Found | null) => TState
   readonly view: (state: Readonly<TState>, route: string) => BabaView | Promise<BabaView>
@@ -53,6 +55,7 @@ export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgra
 
   return {
     form: spec.form,
+    about: spec.about,
 
     boot(found: Found | null): void {
       current = { state: spec.boot(cloneJson(found)) }

@@ -1,4 +1,4 @@
-// Watches the folders of skills: dist/ for new builds, and SKILL.md, references/, blueprint.json, and avatar.svg for the rest.
+// Watches the folders of skills: dist/ for new builds, and SKILL.md and references/ for what agents read.
 package watcher
 
 import (
@@ -14,13 +14,12 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 const (
 	// defaultDebounce is the default debounce window for dist/ build artifact updates.
 	defaultDebounce = 150 * time.Millisecond
-	// defaultPromptwareDebounce coalesces OS create+write bursts on SKILL.md, blueprint.json, and references/*.md.
+	// defaultPromptwareDebounce coalesces OS create+write bursts on SKILL.md and references/*.md.
 	defaultPromptwareDebounce = 40 * time.Millisecond
 )
 
@@ -313,7 +312,7 @@ func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
 				continue
 			}
 
-			if base == "SKILL.md" || base == contracts.BlueprintManifestName || base == contracts.BlueprintAvatarFile {
+			if base == "SKILL.md" {
 				w.scheduleLocked(skill, changePromptware)
 			}
 

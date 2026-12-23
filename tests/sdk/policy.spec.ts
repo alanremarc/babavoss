@@ -18,7 +18,7 @@ describe("checkCall", () => {
     expect(matchesPathPattern("/work/secret.env", "$BABA_HOME/notes/**", "/work")).toBe(false)
   })
 
-  it("allows what blueprint.json declares and nothing else", () => {
+  it("allows what the firmware declares and nothing else", () => {
     const undeclared = checkCall({
       skill: "notes",
       call: "host.fs.watch",

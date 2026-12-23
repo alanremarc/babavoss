@@ -164,10 +164,13 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	}
 
 	notFound := pageErrorf(http.StatusNotFound, "Asset not found: %s", r.URL.Path)
-	if path.Clean(name) == contracts.BlueprintBundleName { // a page gets no program
+	if path.Clean(name) == contracts.FirmwareFile { // a page gets no program
 		return notFound
 	}
-	data, err := v.files.ReadInside(program.DistDir, name)
+	if program.Folder == "" { // the file stands alone, without a screen
+		return notFound
+	}
+	data, err := v.files.ReadInside(program.Folder, name)
 	switch {
 	case errors.Is(err, contracts.ErrOutside):
 		return pageErrorf(http.StatusForbidden, "Forbidden")
@@ -180,7 +183,7 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	header := w.Header()
 	header.Set("Content-Type", studioembed.ContentType(name))
 	header.Set("Cache-Control", "no-store")
-	if program.Manifest.CoopCoep != nil && *program.Manifest.CoopCoep {
+	if program.About.CoopCoep {
 		header.Set("Cross-Origin-Opener-Policy", "same-origin")
 		header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 	}
@@ -221,18 +224,14 @@ func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage
 	return addPageScript(html, script)
 }
 
-func notBuiltPage(skill string) error {
-	return pageErrorf(http.StatusServiceUnavailable, `Skill "%s" has not built dist/ yet — build dist/blueprint.js and dist/index.html with your skill toolchain first.`, skill)
-}
-
 // settingsProgram returns the code of the skill itself, since a settings page belongs to no baba.
 func (v *Voss) settingsProgram(ctx context.Context, homeDir, name string) (*contracts.DiscoveredSkill, error) {
 	skill, err := v.findSkill(ctx, homeDir, name)
 	if err != nil || skill == nil {
 		return nil, pageErrorf(http.StatusNotFound, `Skill "%s" not found`, name)
 	}
-	if !skill.Built() {
-		return nil, notBuiltPage(name)
+	if skill.Broken != "" {
+		return nil, pageError{http.StatusUnprocessableEntity, cannotUse(skill)}
 	}
 	return skill, nil
 }
@@ -252,8 +251,9 @@ func (v *Voss) pageProgram(ctx context.Context, babaID, skillName string, loadin
 		return nil, "", pageErrorf(http.StatusNotFound, `Skill "%s" not found`, skillName)
 	}
 	if loading {
-		if err := v.prepareForPage(ctx, baba); errors.Is(err, errNotBuilt) {
-			return nil, "", notBuiltPage(skillName)
+		var refused refusal
+		if err := v.prepareForPage(ctx, baba); errors.As(err, &refused) {
+			return nil, "", pageError{refused.status, err}
 		} else if err != nil {
 			return nil, "", pageError{errorStatus(errorShape(err)), err}
 		}

@@ -20,6 +20,7 @@ let n = 0;
 const boots = [];
 window.__baba = {
   form: "boots/%s",
+  about: { name: "counter", description: "c" },
   view: (route) => ({ route, title: "Boots", facts: { n, boots }, actions: [{ name: "inc" }] }),
   act: () => { n += 1; return { ok: true }; },
   dump: () => ({ n }),
@@ -64,7 +65,7 @@ func TestEveryRunBootsOnceOnWhatWasSaved(t *testing.T) {
 	id := b.open(b.v, "")
 	b.expectBoots(id, "a new baba:", `[null]`)
 	b.act(b.v, id, "inc", 0)
-	v1 := b.v.liveBaba(id).facts().bundleSha()
+	v1 := b.v.liveBaba(id).facts().version()
 	if v1 == "" {
 		t.Fatal("the running code has no hash")
 	}
@@ -78,7 +79,7 @@ func TestEveryRunBootsOnceOnWhatWasSaved(t *testing.T) {
 	b.expectBoots(id, "with new code", fmt.Sprintf(`["boots/1 %s 101"]`, v1))
 	b.expectSaved(id, "boots/1", v1, map[string]any{"n": 101})
 	b.act(b.v, id, "inc", 1)
-	v2 := b.v.liveBaba(id).facts().bundleSha()
+	v2 := b.v.liveBaba(id).facts().version()
 	if v2 == v1 {
 		t.Fatal("the new code has the hash of the old one")
 	}
@@ -120,7 +121,7 @@ func TestStateWithoutAFormStillOpens(t *testing.T) {
 
 	b.expectBoots(id, "on an old state", `["  101"]`)
 	b.act(b.v, id, "inc", 1)
-	b.expectSaved(id, "boots/1", b.v.liveBaba(id).facts().bundleSha(), map[string]any{"n": 102})
+	b.expectSaved(id, "boots/1", b.v.liveBaba(id).facts().version(), map[string]any{"n": 102})
 }
 
 func TestRefusalAtBootLeavesTheStateAndIsReported(t *testing.T) {

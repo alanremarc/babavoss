@@ -12,13 +12,14 @@ func printHelp(w io.Writer) {
 Usage:
   baba open                                          Open Baba Studio on this home
   baba open <skill> [--id <babaId>]                  Create a baba, or wake the one with this babaId
+  baba give <file> [--to <babaId>]                   Make a baba from a firmware file, or put the file into this baba
   baba list [--all]                                  List open babas (add --all for every saved one)
-  baba skills                                        List the skills that have a blueprint
+  baba skills                                        List the firmware this home can make a baba from
   baba <babaId> [route] [--full]                     Read a baba: what changed since your last read
   baba <babaId> [route] <action> [k=v] --gen N       Run an action on the state you read at gen N
   baba -e "<expr>" -e "<expr>" [--gen N]             Read and act in several steps, one after another
   baba close <babaId>                                Save a baba and put it to sleep
-  baba reload <babaId>                               Save a baba and start it again from its blueprint's newest code
+  baba reload <babaId>                               Save a baba and start it again from its blueprint's newest version
   baba reset <babaId>                                Give a baba a clean state
   baba undo <babaId>                                 Undo the last reset of a baba
   baba rename <babaId> "<name>"                      Name a baba ("" brings back the name from its birth)
@@ -33,6 +34,7 @@ A <babaId> may be the baba's address instead: name, home/name, or voss/home/name
 
 Flags:
   --id <babaId>      The babaId to create or wake
+  --to <babaId>      The baba that takes the firmware file
   --all              Also list saved babas that are closed
   --gen <N>          The gen you read. An older one gets 409 and the changes since, and does not run
   --full             Read the whole view instead of what changed

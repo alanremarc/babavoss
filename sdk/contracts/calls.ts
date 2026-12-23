@@ -1,7 +1,7 @@
 // Host call contracts: the label an author gives a call, what caused it, and the person's control over it
 
 import type { AuditActor } from "./audit.ts"
-import type { HostCallName } from "./manifest.ts"
+import type { HostCallName } from "./firmware.ts"
 
 // read: looks at something. change: alters something local. send: others will see it. run: starts something.
 export type CallKind = "read" | "change" | "send" | "run"

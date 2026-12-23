@@ -524,6 +524,11 @@ function boot(found: Found | null): CanvasState {
 export const createCanvas = (): BabaProgram =>
   defineBlueprint<CanvasState>({
     form: FORM,
+    about: {
+      name: "canvas",
+      description: "Make one to draft and explore an idea in space: cards, groups of cards, and links between them",
+      version: "0.1.0",
+    },
     boot,
     view,
     text: tellCanvas,

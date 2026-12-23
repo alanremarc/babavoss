@@ -26,16 +26,18 @@ func (v *Voss) listSkills(ctx context.Context, homeDir string, scope contracts.S
 		}
 		summary := contracts.ApiSkillSummary{
 			Name:         skill.Name,
-			Description:  skill.Manifest.Description,
-			Version:      skill.Manifest.Version,
+			Description:  skill.About.Description,
+			Version:      skill.Version,
+			VersionLabel: skill.About.Version,
+			Path:         skill.File,
 			Source:       skill.Source,
-			HasUI:        skill.UIPath != "",
-			HasSettings:  skill.Manifest.Settings && skill.UIPath != "",
-			BundleSha256: skill.BundleSha256,
+			HasUI:        skill.HasUI,
+			HasSettings:  skill.About.Settings && skill.HasUI,
+			Broken:       skill.Broken,
 			Avatar:       blueprintAvatarURL(homeDir, skill.Name, skill.Avatar),
 		}
-		if skill.Manifest.Paths != nil {
-			summary.Paths = *skill.Manifest.Paths
+		if skill.About.Paths != nil {
+			summary.Paths = *skill.About.Paths
 		}
 		skills = append(skills, summary)
 	}

@@ -47907,8 +47907,8 @@ function skillEntriesOf(skills, promptware, babas) {
     return {
       skill: name,
       title: pw?.title || name,
-      description: skill?.description || pw?.posture || pw?.thesis || "",
-      opensBabas: Boolean(skill?.hasUi),
+      description: skill?.broken && `Its firmware cannot be used: ${skill.broken}` || skill?.description || pw?.posture || pw?.thesis || "",
+      opensBabas: Boolean(skill?.hasUi && !skill.broken),
       hasBlueprint: Boolean(skill || pw?.hasBlueprint),
       hasSettings: Boolean(skill?.hasSettings),
       avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,
@@ -53469,9 +53469,9 @@ function SkillSettingsPanel({ skill }) {
                   label: "Name",
                   value: title !== skill ? `${title} (${skill})` : skill
                 }, undefined, false, undefined, this),
-                apiSkill?.version && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
+                apiSkill?.versionLabel && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
                   label: "Version",
-                  value: apiSkill.version,
+                  value: apiSkill.versionLabel,
                   mono: true
                 }, undefined, false, undefined, this),
                 /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
@@ -53491,10 +53491,19 @@ function SkillSettingsPanel({ skill }) {
                   label: "Promptware",
                   value: pw.mapped ? `Mapped · ${pw.budget.rootLines} root / ${pw.budget.gatedLines} gated lines` : `Plain prose · ${pw.budget.rootLines} lines`
                 }, undefined, false, undefined, this),
-                apiSkill?.bundleSha256 && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
-                  label: "Bundle SHA-256",
-                  value: apiSkill.bundleSha256.slice(0, 16),
+                apiSkill && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
+                  label: "Firmware",
+                  value: apiSkill.path,
                   mono: true
+                }, undefined, false, undefined, this),
+                apiSkill && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
+                  label: "Firmware hash",
+                  value: apiSkill.version.slice(0, 16),
+                  mono: true
+                }, undefined, false, undefined, this),
+                apiSkill?.broken && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
+                  label: "Broken",
+                  value: apiSkill.broken
                 }, undefined, false, undefined, this),
                 apiSkill && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(AboutRow, {
                   label: "File access",

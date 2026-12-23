@@ -83,11 +83,11 @@ func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 		Gen:     target.gen,
 	}
 	if skill, err := v.skills.Find(ctx, target.homeDir, target.skill); err == nil && skill != nil {
-		entry.BundleSha256 = skill.BundleSha256
+		entry.Version = skill.Version
 	}
 	if target.babaID != "" {
 		if code, _ := v.saves.Code(target.homeDir, target.babaID); code != nil {
-			entry.BundleSha256 = code.BundleSha256 // the code the agent met, which may be older than its blueprint's
+			entry.Version = code.Version // the code the agent met, which may be older than its firmware's
 		}
 		if events, err := v.audit.Read(ctx, target.babaID); err == nil {
 			entry.After = core.FindJournalAnchor(events, time.Now())
@@ -125,21 +125,21 @@ func (v *Voss) journalEntries(ctx context.Context, homeDir, skill, babaID string
 	if err != nil {
 		return nil, err
 	}
-	builds := map[[2]string]string{} // by home and skill, the bundleSha256 of its code now
+	builds := map[[2]string]string{} // by home and skill, the version of its code now
 	entries := make([]contracts.JournalEntry, 0, len(all))
 	for _, entry := range all {
 		if (babaID != "" && entry.BabaID != babaID) || (skill != "" && entry.Skill != skill) {
 			continue
 		}
 		key := [2]string{cmp.Or(entry.HomeDir, homeDir), entry.Skill}
-		sha, seen := builds[key]
+		version, seen := builds[key]
 		if !seen {
 			if found, err := v.skills.Find(ctx, key[0], key[1]); err == nil && found != nil {
-				sha = found.BundleSha256
+				version = found.Version
 			}
-			builds[key] = sha
+			builds[key] = version
 		}
-		entry.Stale = entry.BundleSha256 != "" && sha != "" && entry.BundleSha256 != sha
+		entry.Stale = entry.Version != "" && version != "" && entry.Version != version
 		entries = append(entries, entry)
 	}
 	return entries, nil

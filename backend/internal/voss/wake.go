@@ -58,7 +58,7 @@ func (v *Voss) prepare(ctx context.Context, baba *liveBaba) (*contracts.SavedBab
 		return nil, err
 	}
 	v.giveBirth(ctx, baba)
-	_, err = v.followBlueprint(ctx, baba, func() (*contracts.Found, error) { return foundIn(saved), nil }, false)
+	_, err = v.followFirmware(ctx, baba, func() (*contracts.Found, error) { return foundIn(saved), nil }, false)
 	return saved, err
 }
 
@@ -117,7 +117,7 @@ func (v *Voss) wakeFromFolder(ctx context.Context, baba *liveBaba) (contracts.VM
 // startVM gives a sleeping baba to a new VM and returns once its program is ready to boot. Caller has the turn; stopVM ends the
 // start without it.
 func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.DiscoveredSkill) (contracts.VM, error) {
-	code, err := v.vms.ReadProgram(program.DistDir)
+	code, err := v.codeOf(program)
 	if err != nil {
 		return nil, err
 	}
@@ -194,6 +194,12 @@ func (v *Voss) restartVM(ctx context.Context, baba *liveBaba) error {
 	if _, err := v.wake(ctx, baba); err != nil {
 		return err
 	}
+	v.reloadScreens(baba)
+	return nil
+}
+
+// reloadScreens has a baba's pages load again.
+func (v *Voss) reloadScreens(baba *liveBaba) {
 	screens := baba.openScreens()
 	if len(screens) > 0 {
 		baba.mu.Lock()
@@ -203,7 +209,6 @@ func (v *Voss) restartVM(ctx context.Context, baba *liveBaba) error {
 	for _, s := range screens {
 		s.send(contracts.VossToScreen{Type: "reload"})
 	}
-	return nil
 }
 
 // stopVM ends the VM that runs a baba, also one that is still starting. Its screens stay connected.

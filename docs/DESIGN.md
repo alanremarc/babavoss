@@ -145,6 +145,7 @@ A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is th
 
 - **A voss owns no baba.** Babas live in their homes. A new voss that is shown the same homes runs the same babas.
 - **A voss keeps paths, and no firmware of its own.** It remembers each path it was given, names the file there by its hash, and remembers what each hash said of itself. That is all it knows of what can be made. It has no catalogue.
+- **For convenience, a home's skill folders count as given.** The voss treats every firmware file that was built there, or in the skill folders for every home, as a path it was given. Of two with one name, a path an operator gave wins.
 - **A baba keeps the version it runs,** in its own folder, with the path that version came from. At wake the voss compares hashes, and gives the baba the file at the path if it differs.
 - **An older version is looked for in three places:** the baba's folder, the path, and the git repository around the path. Git is the memory here, and the voss needs none of its own. A version that was never committed is gone once another replaced it. Then the version at hand has to read the old state at boot.
 - **A voss does not judge.** It runs the firmware, saves what the firmware accepted, and knows nothing about the work.
@@ -190,12 +191,20 @@ The program is one file, `blueprint.js`. It sets one global:
 ```ts
 window.__baba = {
   form: string                                // the form of the body it writes, such as "canvas/1"
+  about: About                                // what it is, and what a baba of it is for
   boot(found): void                           // meet the body at the start of a run: make the first one, take it, or refuse it
   view(route): View                           // what is true at a route, and what can be done; changes nothing
   text?(view): Part[]                         // that view told in words for an agent
   act(action, payload?, context?): ActResult  // accept and change, or refuse
   dump(): unknown                             // the whole state, as JSON
   birth?(input): { name?, avatar? }           // optional: name and avatar of a new baba
+}
+
+About = {
+  name, description: string                   // the description says when to make a baba
+  version?: string                            // the author's label
+  paths?: { read?, write?, watch? }           // the files its babas may reach
+  settings?, coopCoep?: boolean               // its screen has a settings page; its page needs cross-origin isolation
 }
 
 found = { form, version, body } | null        // null for a new baba. form and version are "" when the state names none
@@ -248,22 +257,24 @@ Part = { key, text, actions? }                // in the order an agent should re
 ├── settings.local.json        # ignored: settings of this checkout
 ├── blueprints/<firmware>.json # tracked: home state, written only by the voss
 └── babas/<babaId>/            # ignored: one baba, whole
-    ├── code/                  #   the firmware it runs, and its screen
+    ├── code/                  #   the firmware it runs and its screen; .baba.json: version, path, and what the file said
     ├── state.json             #   the state: envelope and body
     ├── reset.json             #   what the last reset cleared, for one undo
     ├── update-failed.json     #   which new version it refused, and why
     └── runtime.json           #   which voss runs it, only while awake
 
 <firmware>/                    # in <home>/skills/, <home>/.agents/skills/, or <home>/.claude/skills/
-├── blueprint.json             # name, when to make one, entry, dist, declared file paths
-├── blueprint.ts               # the program: state, view, act
+├── blueprint.ts               # the program: what it is, state, view, act
 ├── text.ts                    # the view told for an agent (optional)
 ├── ui/                        # the view drawn for a person (optional)
+├── avatar.svg                 # its image (optional)
 ├── dist/                      # built by its author; the voss never compiles
+│   ├── blueprint.js           #   the firmware: one file
+│   └── index.html, ui.js, …   #   its screen, and a copy of its image
 └── SKILL.md                   # optional: for whoever changes the firmware
 
 ~/.babavoss/                   # the data folder: what belongs to no home
-├── config/                    # the person's settings, the list of homes
+├── config/                    # the person's settings, the list of homes, given.json: the paths given to each home
 ├── state/                     # audit logs, agent journals, sessions, what was open
 └── runtime/                   # the running voss: pid, port, token, log
 ```
@@ -315,7 +326,7 @@ The person trusts the babas they run. The boundary exists to label, measure, and
 - **A held call waits in memory.** The agent gets `202`. The call is dropped, never run, when the voss restarts or the baba closes.
 - **Every call is recorded** with its outcome and its cause in the baba's audit log. The log also holds views, actions, and when the baba woke and slept.
 - **The log is read for three things:** how the work came to its state; what is out of the ordinary, such as an unnamed call, a count that jumps, or an agent refused again and again; and what to improve, such as actions that always come in the same order or a call that costs too much.
-- **File paths stay inside what `blueprint.json` declares.** That catches mistakes. It is not a security gate.
+- **File paths stay inside what the firmware declares.** That catches mistakes. It is not a security gate.
 - **An agent can leave a note** about a baba that got in its way: the journal, kept beside the audit log.
 
 ## 8. Conventions
@@ -352,7 +363,7 @@ Build bottom-up. A layer never imports from a layer above it.
 ## 10. Not Built Yet
 
 - **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
-- **Firmware as one file.** Today a firmware is a folder that the voss finds in a home's skill folders. `blueprint.json` beside the program holds its name, its purpose, and its declared paths. The voss names a version by a hash of its own, and a baba keeps no path.
+- **Firmware as one file.** The voss looks for a version in the baba's folder and at the path. It does not look for an older one in the git repository around the path.
 - **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
 - **Named calls.** An author labels a call where it is made, and no firmware lists its calls up front. So the log cannot mark a call as unnamed.

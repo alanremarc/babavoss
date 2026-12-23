@@ -28,15 +28,15 @@ type facts struct {
 	title   string // what it is about now
 	change  *contracts.BabaChange
 	program *contracts.DiscoveredSkill // the baba's own code, as its VM runs it
-	source  contracts.SkillSourceKind  // where its blueprint comes from
+	source  contracts.SkillSourceKind  // where its firmware comes from
 }
 
-// bundleSha names the code the baba runs, or "" before it first woke.
-func (f facts) bundleSha() string {
+// version names the code the baba runs, or "" before it first woke.
+func (f facts) version() string {
 	if f.program == nil {
 		return ""
 	}
-	return f.program.BundleSha256
+	return f.program.Version
 }
 
 // liveBaba is a baba this voss has met. It stays while the baba sleeps, until nothing of the baba is left.

@@ -19,20 +19,14 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 
 	const program = `window.__baba = {
   form: "test/1",
+  about: { name: "picky", description: "Refuses everything but ok" },
   view: (route) => ({ route, title: "Picky", facts: {}, actions: [{ name: "ok", description: "Works" }] }),
   act: (h) => (h === "ok" ? { ok: true } : { ok: false, status: 422, reason: "needs an open review" }),
   dump: () => ({}),
   boot: () => {},
 };
 `
-	skillDir := makeSkill(t, home, "picky", map[string]any{
-		"schemaVersion": 1,
-		"name":          "picky",
-		"version":       "0.1.0",
-		"description":   "Refuses everything but ok",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, program)
+	skillDir := makeSkill(t, home, "picky", program)
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,
@@ -92,7 +86,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	if entry.Text != "record refused me; facts never say a review must be open" {
 		t.Fatalf("text not folded to one line: %q", entry.Text)
 	}
-	if entry.BundleSha256 == "" {
+	if entry.Version == "" {
 		t.Fatal("entry must carry the skill's bundle hash")
 	}
 	if entry.After == nil || entry.After.Target != "record" || entry.After.Outcome != "422" || entry.After.Reason != "needs an open review" {

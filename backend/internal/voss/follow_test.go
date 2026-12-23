@@ -26,6 +26,7 @@ func TestSkillWatcherAutoReloadAndPromptwareSSE(t *testing.T) {
 		return fmt.Sprintf(`let n = 0;
 window.__baba = {
   form: "test/1",
+  about: { name: "live", description: "Live reload skill" },
   view: (route) => ({ route, title: "Live %s", facts: { tag: "%s", n }, actions: [{ name: "inc", description: "Inc" }] }),
   act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "no" }; n += 1; return { ok: true }; },
   dump: () => ({ n }),
@@ -34,14 +35,7 @@ window.__baba = {
 `, tag, tag)
 	}
 
-	skillDir := makeSkill(t, home, "live", map[string]any{
-		"schemaVersion": 1,
-		"name":          "live",
-		"version":       "0.1.0",
-		"description":   "Live reload skill",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, makeSrc("rev1"))
+	skillDir := makeSkill(t, home, "live", makeSrc("rev1"))
 	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: live\ndescription: Live v1\n---\n# Live\n"))
 
 	v, info := startTestVoss(t, Options{

@@ -17,9 +17,9 @@ func TestBlueprintAvatarFollowsItsFile(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	plain := *b.row(b.v, id)
 
-	file := filepath.Join(filepath.Dir(b.dist), contracts.BlueprintAvatarFile)
+	file := filepath.Join(b.dist, contracts.BlueprintAvatarFile)
 	writeFile(t, file, []byte(svgCalled("drawn")))
-	b.v.promptwareChanged("counter")
+	b.v.codeChanged("counter")
 	row := b.row(b.v, id)
 	if row.BlueprintAvatar == plain.BlueprintAvatar || b.avatar(row.BlueprintAvatar) != svgCalled("drawn") || row.Avatar != plain.Avatar {
 		t.Fatalf("shown as %+v", row)

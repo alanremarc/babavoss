@@ -23,7 +23,7 @@ func (v *Voss) dumpBody(ctx context.Context, baba *liveBaba, vm contracts.VM) (*
 	if err != nil {
 		return nil, err
 	}
-	return &contracts.Found{Form: vm.Describe().Form, Version: baba.facts().bundleSha(), Body: body}, nil
+	return &contracts.Found{Form: vm.Describe().Form, Version: baba.facts().version(), Body: body}, nil
 }
 
 // takeTurn waits for a baba's turn and reads its folder, for work that this voss may do only while no other runs the

@@ -12,7 +12,7 @@ type VMSpec struct {
 	ID     string // names this run
 	BabaID string
 	Skill  DiscoveredSkill
-	Code   string // the built program
+	Code   string // the whole program: one file that imports nothing
 	Calls  VMCalls
 }
 
@@ -48,8 +48,6 @@ type VM interface {
 // VMRunner starts VMs (embedded QuickJS). Launch returns when the program has described itself and is ready to boot; ctx bounds only the start.
 type VMRunner interface {
 	Name() string
-	// ReadProgram reads the built program in a dist or code folder, whole, for VMSpec.Code.
-	ReadProgram(dir string) (string, error)
 	Launch(ctx context.Context, spec VMSpec) (VM, error)
 }
 
@@ -89,10 +87,9 @@ type BabaStore interface {
 
 	// Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
 	Code(homeDir, babaID string) (*BabaCode, string)
-	// StageCode copies a skill's built program next to the baba's code, to be tried before AdoptCode swaps it in.
+	// StageCode copies a firmware and the files beside it next to the baba's code, for AdoptCode to swap in.
 	StageCode(homeDir, babaID string, skill DiscoveredSkill) (string, error)
 	AdoptCode(homeDir, babaID string) error
-	DropStagedCode(homeDir, babaID string) error
 	FailedUpdate(homeDir, babaID string) *FailedUpdate
 	SetFailedUpdate(homeDir, babaID string, failed *FailedUpdate) error
 
@@ -141,14 +138,25 @@ type VossStore interface {
 	SetOpenBabas(babas []OpenBabaRecord) error
 }
 
-// SkillRegistry discovers skills in a home and in the folders for every home.
+// SkillRegistry knows the firmware a home can use: what was given to it, and what lies in its skill folders and in the
+// folders for every home. Of two with one name, a given one comes first, and the one given last before the others.
 type SkillRegistry interface {
+	// Discover lists the firmware, also files that cannot be described, which say why in Broken.
 	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
+	// Read describes the firmware at a path, or returns nil when no file is there.
+	Read(ctx context.Context, homeDir, file string) (*DiscoveredSkill, error)
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
 	// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
 	Avatars(ctx context.Context, homeDir string) (map[string]string, error)
 	// Refresh forgets what was read before, so that the next look sees code that was just built.
 	Refresh()
+}
+
+// GivenStore remembers the firmware files a home was given, as absolute paths.
+type GivenStore interface {
+	// Paths returns the paths given to a home, the last one first.
+	Paths(homeDir string) ([]string, error)
+	Give(homeDir, file string) error
 }
 
 // SkillWatcher tells when the files of a skill change. key names the skill to whoever is told.

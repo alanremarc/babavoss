@@ -59,7 +59,7 @@ func (r *Runner) prepare(
 		Skill:    callCtx.Skill.Name,
 		Call:     method,
 		HomeDir:  filepath.ToSlash(home),
-		Declared: callCtx.Skill.Manifest.Paths,
+		Declared: callCtx.Skill.About.Paths,
 	}}
 
 	resolveTarget := func(target string) (string, error) {

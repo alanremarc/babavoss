@@ -24,6 +24,7 @@ const (
 	commandSkills   commandKind = "skills"
 	commandList     commandKind = "list"
 	commandOpen     commandKind = "open"
+	commandGive     commandKind = "give"
 	commandClose    commandKind = "close"
 	commandReload   commandKind = "reload"
 	commandUndo     commandKind = "undo"
@@ -43,6 +44,7 @@ type flags struct {
 	Full    bool
 	All     bool
 	ID      string
+	To      string
 	Gen     *int
 	DataDir string
 	Port    *int
@@ -277,6 +279,12 @@ func parseArgs(argv []string) (command, error) {
 				return command{}, err
 			}
 			set.ID = value
+		case "--to":
+			value, err := next("value for --to")
+			if err != nil {
+				return command{}, err
+			}
+			set.To = value
 		case "--gen":
 			value, err := next("value for --gen")
 			if err != nil {
@@ -425,6 +433,12 @@ func parseArgs(argv []string) (command, error) {
 			Skill: skill,
 			Flags: set,
 		}, nil
+
+	case "give":
+		if len(positional) != 2 || positional[1] == "" {
+			return command{}, errors.New("Usage: baba give <file> [--to <babaId>]")
+		}
+		return command{Kind: commandGive, Text: positional[1], BabaID: set.To, Flags: set}, nil
 
 	case "close", "reload", "undo", "reset":
 		if len(positional) < 2 || positional[1] == "" {

@@ -498,6 +498,7 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	var env *testVossEnv
 	var lastOpenReq contracts.ApiOpenBabaRequest
+	var lastGiveReq contracts.ApiGiveRequest
 	var lastBabasQuery string
 
 	env = setupMockVoss(t, func(w http.ResponseWriter, r *http.Request) {
@@ -542,7 +543,14 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 						HasUI:       true,
 						Paths:       contracts.DeclaredPaths{Read: []string{"**"}},
 					},
+					{Name: "torn", Path: "/x/torn.js", Broken: "it names\nno form"},
 				},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/give":
+			_ = json.NewDecoder(r.Body).Decode(&lastGiveReq)
+			writeJSONResp(w, http.StatusOK, contracts.ApiGiveResponse{
+				ApiOpenBabaResponse: contracts.ApiOpenBabaResponse{BabaID: "notes-1", Skill: "notes", Status: contracts.BabaAwake, StudioURL: "http://localhost:7777/p/notes-1"},
+				Version:             "abc123",
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/rename":
 			var body contracts.ApiRenameBabaRequest
@@ -568,7 +576,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/p-1/close":
 			writeJSONResp(w, http.StatusOK, contracts.ApiCloseBabaResponse{OK: true, BabaID: "p-1", Gen: 3, Saved: true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/p-1/reload":
-			writeJSONResp(w, http.StatusOK, contracts.ApiReloadBabaResponse{OK: true, BabaID: "p-1", Skill: "imagine", Gen: 3, BundleSha256: "abc123"})
+			writeJSONResp(w, http.StatusOK, contracts.ApiReloadBabaResponse{OK: true, BabaID: "p-1", Skill: "imagine", Gen: 3, Version: "abc123"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -584,6 +592,26 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	}
 	if strings.TrimSpace(out) != "p-custom  board  [awake]  gen=0  http://localhost:7777/p/p-custom" {
 		t.Fatalf("unexpected open skill output: %q", out)
+	}
+
+	// give <file>, to nothing and to a baba
+	firmware, err := filepath.Abs("notes.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, to := range []string{"", "review"} {
+		args, want := []string{"give", "notes.js"}, contracts.ApiGiveRequest{File: firmware, HomeDir: env.homeDir}
+		if to != "" {
+			args, want.To = append(args, "--to", to), to
+		}
+		lastGiveReq = contracts.ApiGiveRequest{}
+		c, o, e := env.runCLI(args...)
+		if c != 0 || o != "notes-1  notes  [awake]  gen=0  http://localhost:7777/p/notes-1\nversion: abc123\n" || lastGiveReq != want {
+			t.Fatalf("%v: code=%d out=%q err=%q asked %+v", args, c, o, e, lastGiveReq)
+		}
+	}
+	if c, _, e := env.runCLI("give"); c == 0 || !strings.Contains(e, "Usage: baba give <file>") {
+		t.Fatalf("give without a file: code=%d err=%q", c, e)
 	}
 
 	// reset / undo
@@ -635,7 +663,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("skills failed: code=%d", code)
 	}
-	if !strings.Contains(out, "  imagine — Make one to lay out what prose hides  (not built)") {
+	if !strings.Contains(out, "  imagine — Make one to lay out what prose hides\n  torn  (broken) it names no form  /x/torn.js\n") {
 		t.Fatalf("unexpected skills output:\n%s", out)
 	}
 
@@ -645,7 +673,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 		t.Fatalf("unexpected close output: code=%d out=%q", code, out)
 	}
 	code, out, _ = env.runCLI("reload", "p-1")
-	if code != 0 || strings.TrimSpace(out) != "reloaded p-1 (imagine, gen 3, sha=abc123)" {
+	if code != 0 || strings.TrimSpace(out) != "reloaded p-1 (imagine, gen 3, version=abc123)" {
 		t.Fatalf("unexpected reload output: code=%d out=%q", code, out)
 	}
 }

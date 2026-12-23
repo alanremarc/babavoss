@@ -30,15 +30,19 @@ type ApiAddHomeRequest struct {
 
 // ApiSkillSummary is a skill entry returned by /__api/skills.
 type ApiSkillSummary struct {
-	Name         string          `json:"name"`
-	Description  string          `json:"description"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Version is git's hash of the firmware file. VersionLabel is what its author calls it.
 	Version      string          `json:"version"`
+	VersionLabel string          `json:"versionLabel,omitempty"`
+	Path         string          `json:"path"`
 	Source       SkillSourceKind `json:"source,omitempty"`
 	HasUI        bool            `json:"hasUi"`
 	Avatar       string          `json:"avatar"`
 	HasSettings  bool            `json:"hasSettings,omitempty"`
-	BundleSha256 string          `json:"bundleSha256"`
 	Paths        DeclaredPaths   `json:"paths"`
+	// Broken says why the file cannot be used, or is empty.
+	Broken string `json:"broken,omitempty"`
 }
 
 // ApiSkillsResponse is returned by GET /__api/skills.

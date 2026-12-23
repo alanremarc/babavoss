@@ -45,6 +45,9 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 		if skill == nil {
 			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, homeDir)
 		}
+		if skill.Broken != "" {
+			return contracts.ApiOpenBabaResponse{}, cannotUse(skill)
+		}
 		if baba == nil {
 			if babaID == "" {
 				babaID = v.newBabaID(ctx, skill.Name)
@@ -65,20 +68,24 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 		}
 	}
 
-	known := baba.facts()
-	info, _ := v.babas.Get(babaID)
 	v.noteOpen(baba)
 	v.tellStatusChanged(babaID)
+	return v.openAnswer(ctx, baba, resumed), nil
+}
+
+// openAnswer says how a baba stands and where to reach it.
+func (v *Voss) openAnswer(ctx context.Context, baba *liveBaba, resumed bool) contracts.ApiOpenBabaResponse {
+	known := baba.facts()
 	return contracts.ApiOpenBabaResponse{
-		BabaID:    babaID,
+		BabaID:    baba.id,
 		Skill:     baba.skill,
 		Name:      known.name,
-		Status:    info.Status,
-		Gen:       info.Gen,
-		URL:       v.babaURL(baba.skill, babaID),
-		StudioURL: v.studioBabaURL(ctx, known.homeDir, babaID),
+		Status:    v.status(baba.id),
+		Gen:       v.gen(baba.id),
+		URL:       v.babaURL(baba.skill, baba.id),
+		StudioURL: v.studioBabaURL(ctx, known.homeDir, baba.id),
 		Resumed:   resumed,
-	}, nil
+	}
 }
 
 // newBabaID makes an id no baba has: the skill's name and a few random letters.

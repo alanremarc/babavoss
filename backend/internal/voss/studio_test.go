@@ -95,10 +95,7 @@ func TestServeStudioHydratesTheHomeInTheURL(t *testing.T) {
 func TestStudioTabSeesOnlyItsHome(t *testing.T) {
 	dataDir, homeA, homeB := t.TempDir(), t.TempDir(), t.TempDir()
 	for dir, name := range map[string]string{homeA: "alpha", homeB: "beta"} {
-		makeSkill(t, dir, name, map[string]any{
-			"schemaVersion": 1, "name": name, "version": "0.1.0", "description": name,
-			"entry": "./blueprint.ts", "dist": "./dist",
-		}, scopeProgramJS)
+		makeSkill(t, dir, name, scopeJS(name))
 	}
 	v, info := startTestVoss(t, Options{
 		DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: homeA,

@@ -79,25 +79,25 @@ func (v *Voss) namesBeside(ctx context.Context, baba *liveBaba) []string {
 // askBirthRule runs the blueprint's birth rule in a VM of its own. It answers nothing when the program has no rule.
 func (v *Voss) askBirthRule(ctx context.Context, baba *liveBaba, input contracts.BirthInput) (contracts.Birth, error) {
 	program := v.ownProgram(baba)
-	if skill, _ := v.findSkill(ctx, baba.facts().homeDir, baba.skill); skill != nil && skill.Built() {
+	if skill, _ := v.firmwareFor(ctx, baba); skill != nil && skill.Broken == "" {
 		program = skill
 	}
 	if program == nil {
 		return contracts.Birth{}, nil
 	}
-	if sha, _ := v.withoutBirthRule.Load(baba.skill); sha == program.BundleSha256 {
+	if version, _ := v.withoutBirthRule.Load(baba.skill); version == program.Version {
 		return contracts.Birth{}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, birthTimeout)
 	defer cancel()
-	trial, err := v.startTrial(ctx, baba.id, program)
+	trial, err := v.startTrial(ctx, "trial", baba.id, program)
 	if err != nil {
 		return contracts.Birth{}, err
 	}
 	defer endVM(trial.vm)
 	birth, rule, err := trial.vm.Birth(ctx, input)
 	if err == nil && !rule {
-		v.withoutBirthRule.Store(baba.skill, program.BundleSha256)
+		v.withoutBirthRule.Store(baba.skill, program.Version)
 	}
 	return birth, err
 }

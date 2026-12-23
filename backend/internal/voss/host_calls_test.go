@@ -32,6 +32,7 @@ const acts = {
 };
 window.__baba = {
   form: "test/1",
+  about: { name: "mail", description: "Mail" },
   view: async (route) => {
     if (route === "/fresh") await sh("true", { label: "Refresh", kind: "read" });
     return { route, title: "Mail", facts: { log }, actions: Object.keys(acts).map((name) => ({ name, description: name })) };
@@ -57,10 +58,7 @@ type mailBench struct {
 func newMailBench(t *testing.T, dataDir string) *mailBench {
 	t.Helper()
 	home := t.TempDir()
-	makeSkill(t, home, "mail", map[string]any{
-		"schemaVersion": 1, "name": "mail", "version": "0.1.0", "description": "Mail",
-		"entry": "./blueprint.ts", "dist": "./dist",
-	}, mailSource)
+	makeSkill(t, home, "mail", mailSource)
 	v, info := startTestVoss(t, Options{DataDir: dataDir, DefaultHomeDir: home, WatchSkills: boolPtr(false)})
 	opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "mail", HomeDir: home})
 	if err != nil {

@@ -47,21 +47,12 @@ func strPtr(s string) *string { return &s }
 
 func makeTestSkill(home string, declared *contracts.DeclaredPaths) contracts.DiscoveredSkill {
 	return contracts.DiscoveredSkill{
-		Name:         "notes",
-		Dir:          filepath.Join(home, "skills", "notes"),
-		DistDir:      filepath.Join(home, "skills", "notes", "dist"),
-		EntryPath:    filepath.Join(home, "skills", "notes", "blueprint.ts"),
-		Source:       contracts.SkillSourceHome,
-		BundleSha256: "sha-v1",
-		Manifest: contracts.BlueprintManifest{
-			SchemaVersion: 1,
-			Name:          "notes",
-			Version:       "0.1.0",
-			Description:   "Notes",
-			Entry:         "./blueprint.ts",
-			Dist:          "./dist",
-			Paths:         declared,
-		},
+		Name:    "notes",
+		Dir:     filepath.Join(home, "skills", "notes"),
+		Folder:  filepath.Join(home, "skills", "notes", "dist"),
+		Source:  contracts.SkillSourceHome,
+		Version: "v1",
+		About:   contracts.About{Name: "notes", Description: "Notes", Paths: declared},
 	}
 }
 

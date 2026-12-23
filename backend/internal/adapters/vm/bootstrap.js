@@ -343,7 +343,7 @@
             if (typeof form !== "string" || !form) {
               throw new Error('the program names no form: give it a form, the name and number of its body\'s shape, such as "canvas/1"');
             }
-            result = { form };
+            result = { form, about: programRef.about };
           } else if (msg.type === "view") {
             result = await descend(msg.cause, async () => {
               const view = await programRef.view(msg.route);

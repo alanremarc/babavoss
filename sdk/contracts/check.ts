@@ -1,7 +1,7 @@
 // The check of a host call before it runs: what is asked, and the verdict
 
 import type { ErrorCode } from "./errors.ts"
-import type { DeclaredPaths, HostCallName } from "./manifest.ts"
+import type { DeclaredPaths, HostCallName } from "./firmware.ts"
 
 export interface CallCheck {
   readonly skill: string

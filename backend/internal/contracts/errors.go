@@ -16,7 +16,7 @@ var ErrOutside = errors.New("the path leads out of its folder")
 type ErrorCode string
 
 const (
-	E_NOT_DECLARED    ErrorCode = "E_NOT_DECLARED" // the blueprint does not declare the path
+	E_NOT_DECLARED    ErrorCode = "E_NOT_DECLARED" // the firmware does not declare the path
 	E_DECLINED        ErrorCode = "E_DECLINED"     // the person declined a held host call
 	E_OFF             ErrorCode = "E_OFF"          // the person turned this host call off
 	E_WAITING         ErrorCode = "E_WAITING"      // the operation waits on the person's answer to a held host call

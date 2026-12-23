@@ -98,6 +98,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 			return s.openStudio(ctx)
 		}
 		return s.openSkill(ctx)
+	case commandGive:
+		return s.give(ctx)
 	case commandClose:
 		return s.closeBaba(ctx)
 	case commandReload:

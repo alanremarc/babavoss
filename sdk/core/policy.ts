@@ -1,4 +1,4 @@
-// Pure check of host calls: file paths against what blueprint.json declares, and well-formed commands and URLs
+// Pure check of host calls: file paths against what the firmware declares, and well-formed commands and URLs
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
@@ -115,7 +115,7 @@ function checkPath(req: CallCheck, declared: readonly string[] | undefined): Cal
     return {
       allowed: false,
       code: ERROR_CODES.E_NOT_DECLARED,
-      reason: `skill "${req.skill}" did not declare ${req.call} in blueprint.json`,
+      reason: `skill "${req.skill}" did not declare ${req.call}`,
     }
   }
 
@@ -175,7 +175,7 @@ function checkNet(rawUrl = ""): CallVerdict {
     : invalid(`invalid URL "${rawUrl}": host.net takes an absolute http or https URL`)
 }
 
-/** Checks that a host call is well formed, and that a file path stays inside what blueprint.json declares. */
+/** Checks that a host call is well formed, and that a file path stays inside what the firmware declares. */
 export function checkCall(req: CallCheck): CallVerdict {
   switch (req.call) {
     case "host.exec":

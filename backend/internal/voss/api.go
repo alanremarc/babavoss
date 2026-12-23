@@ -39,6 +39,7 @@ func (v *Voss) api() http.Handler {
 	route("POST /__api/babas/{babaId}/undo", babaRoute(v, v.undoReset))
 	route("POST /__api/babas/{babaId}/rename", v.apiRenameBaba)
 	route("POST /__api/babas/{babaId}/avatar", v.apiChangeAvatar)
+	route("POST /__api/give", v.apiGive)
 	route("GET /__api/address", v.apiAddress)
 	route("POST /__api/view", v.apiView)
 	route("POST /__api/act", v.apiAct)

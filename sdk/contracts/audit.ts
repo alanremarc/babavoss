@@ -2,7 +2,7 @@
 
 import type { CallKind, CallOutcome } from "./calls.ts"
 import type { ErrorCode } from "./errors.ts"
-import type { HostCallName } from "./manifest.ts"
+import type { HostCallName } from "./firmware.ts"
 import type { BabaStatus, BabaTransitionReason } from "./baba.ts"
 import type { ConfigLayer } from "./settings.ts"
 
@@ -15,7 +15,7 @@ export interface AuditEventBase {
   readonly actor: AuditActor
   readonly homeDir?: string
   readonly scope?: "person" | "home"
-  readonly bundleSha256?: string
+  readonly version?: string
 }
 
 export interface AuditViewEvent extends AuditEventBase {
@@ -104,7 +104,7 @@ export interface JournalEntry {
   // The agent session that wrote the entry, as "<harness>:<id>".
   readonly session?: string
   readonly gen?: number
-  readonly bundleSha256?: string
+  readonly version?: string
   readonly after?: JournalAnchor
   // Derived on read: the skill has been rebuilt since this entry was written.
   readonly stale?: boolean

@@ -39,18 +39,14 @@ func writeFile(t *testing.T, path string, data []byte) {
 	}
 }
 
-func makeSkill(t *testing.T, homeDir, name string, manifest map[string]any, programJS string) string {
+// makeSkill puts a built skill into a home. The program says its own name, which is the folder's here.
+func makeSkill(t *testing.T, homeDir, name, programJS string) string {
 	t.Helper()
 	skillDir := filepath.Join(homeDir, "skills", name)
 	distDir := filepath.Join(skillDir, "dist")
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		t.Fatalf("mkdir dist: %v", err)
 	}
-	rawManifest, err := json.Marshal(manifest)
-	if err != nil {
-		t.Fatalf("marshal manifest: %v", err)
-	}
-	writeFile(t, filepath.Join(skillDir, "blueprint.json"), rawManifest)
 	writeFile(t, filepath.Join(skillDir, "blueprint.ts"), []byte(programJS))
 	writeFile(t, filepath.Join(distDir, "blueprint.js"), []byte(programJS))
 	writeFile(t, filepath.Join(distDir, "index.html"), []byte(fmt.Sprintf(`<!doctype html>
@@ -171,15 +167,19 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-const scopeProgramJS = `
+// scopeJS is a program called name that counts its actions.
+func scopeJS(name string) string {
+	return fmt.Sprintf(`
 let n = 0
 window.__baba = {
   form: "test/1",
+  about: { name: %q, description: "Counts its actions" },
   view: () => ({ route: "/", title: "Scope", facts: { n }, actions: [{ name: "peek", description: "quiet" }] }),
   act: (name) => { n += 1; return { ok: true, quiet: name === "peek" } },
   dump: () => ({ n }),
   boot: (found) => { n = found?.body.n || 0 }
-}`
+}`, name)
+}
 
 // counterJS is a program that says which version it is. takes is what boot does with a saved state s, and can make a
 // version that refuses it.
@@ -187,6 +187,7 @@ func counterJS(version, takes string) string {
 	return fmt.Sprintf(`let n = 0;
 window.__baba = {
   form: "test/1",
+  about: { name: "counter", description: "c" },
   view: (route) => ({ route, title: "Counter", facts: { n, version: %q }, actions: [{ name: "inc" }, { name: "peek" }] }),
   act: (name) => { n += 1; return { ok: true, quiet: name === "peek", summary: "now " + n }; },
   dump: () => ({ n }),
@@ -213,9 +214,7 @@ func newCounterBench(t *testing.T) *counterBench {
 // newCounterBenchWith starts the bench's voss with its own timing.
 func newCounterBenchWith(t *testing.T, opts Options) *counterBench {
 	b := &counterBench{t: t, home: t.TempDir(), logs: &syncBuffer{}, opts: opts}
-	b.dist = filepath.Join(makeSkill(t, b.home, "counter", map[string]any{
-		"schemaVersion": 1, "name": "counter", "version": "0.1.0", "description": "c", "entry": "./blueprint.ts", "dist": "./dist",
-	}, counterJS("v1", takesState)), "dist")
+	b.dist = filepath.Join(makeSkill(t, b.home, "counter", counterJS("v1", takesState)), "dist")
 	b.v, b.info = b.start(t.TempDir())
 	return b
 }

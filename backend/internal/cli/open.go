@@ -1,4 +1,4 @@
-// `baba open`: Studio on this home, or one baba of a skill.
+// `baba open` and `baba give`: Studio on this home, one baba of a skill, or one of a firmware file.
 package cli
 
 import (
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"sync"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -81,10 +82,24 @@ func (s *session) openStudio(ctx context.Context) (int, error) {
 
 func (s *session) openSkill(ctx context.Context) (int, error) {
 	req := contracts.ApiOpenBabaRequest{Skill: s.Skill, BabaID: s.Flags.ID, HomeDir: s.homeDir}
-	return ask(ctx, s, http.MethodPost, "/__api/babas", req, "Failed to open "+s.Skill, func(data contracts.ApiOpenBabaResponse) {
-		fmt.Fprintf(s.Stdout, "%s  %s  [%s]  gen=%d  %s\n", data.BabaID, data.Skill, data.Status, data.Gen, data.StudioURL)
-		if data.Name != "" {
-			fmt.Fprintf(s.Stdout, "name: %s\n", data.Name)
-		}
+	return ask(ctx, s, http.MethodPost, "/__api/babas", req, "Failed to open "+s.Skill, s.showOpened)
+}
+
+func (s *session) give(ctx context.Context) (int, error) {
+	file, err := filepath.Abs(s.Text)
+	if err != nil {
+		return 1, err
+	}
+	req := contracts.ApiGiveRequest{File: file, To: s.BabaID, HomeDir: s.homeDir}
+	return ask(ctx, s, http.MethodPost, "/__api/give", req, "Failed to give "+file, func(data contracts.ApiGiveResponse) {
+		s.showOpened(data.ApiOpenBabaResponse)
+		fmt.Fprintf(s.Stdout, "version: %s\n", data.Version)
 	})
+}
+
+func (s *session) showOpened(data contracts.ApiOpenBabaResponse) {
+	fmt.Fprintf(s.Stdout, "%s  %s  [%s]  gen=%d  %s\n", data.BabaID, data.Skill, data.Status, data.Gen, data.StudioURL)
+	if data.Name != "" {
+		fmt.Fprintf(s.Stdout, "name: %s\n", data.Name)
+	}
 }

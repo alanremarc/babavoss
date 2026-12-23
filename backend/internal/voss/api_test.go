@@ -17,17 +17,10 @@ func TestControlPlaneHTTPBatchAuditAndTraversal(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()
 
-	makeSkill(t, home, "vault", map[string]any{
-		"schemaVersion": 1,
-		"name":          "vault",
-		"version":       "0.1.0",
-		"description":   "Vault skill with fs.read",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-		"paths":         map[string]any{"read": []string{"$BABA_HOME/**"}},
-	}, `let items = [];
+	makeSkill(t, home, "vault", `let items = [];
 window.__baba = {
   form: "test/1",
+  about: { name: "vault", description: "Vault skill with fs.read", paths: { read: ["$BABA_HOME/**"] } },
   view: (route) => ({ route, title: "Vault", facts: { count: items.length }, actions: [{ name: "add", description: "Add item" }] }),
   act: (h, p) => {
     if (h !== "add") return { ok: false, status: 422, reason: "unknown action" };
@@ -46,8 +39,8 @@ window.__baba = {
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	// Path traversal on *.localhost must never leak blueprint.json outside dist/.
-	travResp := doReq(t, http.MethodGet, baseURL(v)+"/%2e%2e/blueprint.json", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
+	// Path traversal on *.localhost must never leak a file outside dist/.
+	travResp := doReq(t, http.MethodGet, baseURL(v)+"/%2e%2e/blueprint.ts", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
 	if travResp.StatusCode != 403 && travResp.StatusCode != 404 {
 		t.Fatalf("path traversal: expected 403/404, got %d body=%s", travResp.StatusCode, readBodyString(t, travResp))
 	}

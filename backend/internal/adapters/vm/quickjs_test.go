@@ -120,11 +120,11 @@ var notesDist = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "note
 // builtProgram reads a dist folder as the voss does before it starts a VM.
 func builtProgram(t *testing.T, distDir string) string {
 	t.Helper()
-	code, err := NewQuickJS().ReadProgram(distDir)
+	code, err := os.ReadFile(filepath.Join(distDir, contracts.FirmwareFile))
 	if err != nil {
-		t.Fatalf("ReadProgram: %v", err)
+		t.Fatal(err)
 	}
-	return code
+	return string(code)
 }
 
 func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
@@ -210,7 +210,7 @@ func TestQuickJS_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 		console.log("isolated log should not break anything", probe.skill);
 
 		window.__baba = {
-			form: "test/1",
+			form: "test/1", about: { name: "test", description: "A test" },
 			view(route) {
 				return { route, title: "Probe", facts: probe, actions: [] };
 			},
@@ -297,7 +297,7 @@ func TestQuickJS_AsyncHostCallsAndErrorShapePropagation(t *testing.T) {
 	bundle := `
 		let lastWatchEvent = null;
 		window.__baba = {
-			form: "test/1",
+			form: "test/1", about: { name: "test", description: "A test" },
 			view(route) {
 				return { route, title: "CallTest", facts: { lastWatchEvent }, actions: [] };
 			},
@@ -417,7 +417,7 @@ func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 	const program = `
 		let count = 0;
 		window.__baba = {
-			form: "test/1",
+			form: "test/1", about: { name: "test", description: "A test" },
 			view(route) { return { route, title: "Counter", facts: { count }, actions: [] }; },
 			act(h) { count += 1; return { ok: true, summary: String(count) }; },
 			dump() { return { count }; },
@@ -471,38 +471,24 @@ func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 	}
 }
 
-func TestBundleLoader_InlinesLocalChunksAndGuardsTraversal(t *testing.T) {
-	dir := t.TempDir()
-	chunk := "export const greeting = \"hello chunk\";\n"
-	entry := "import { greeting } from \"./chunk-a.js\";\nwindow.__baba = { view() { return greeting; } };\nexport { greeting };\n"
-
-	if err := os.WriteFile(filepath.Join(dir, "chunk-a.js"), []byte(chunk), 0o600); err != nil {
-		t.Fatal(err)
+func TestProgramIsOneFile(t *testing.T) {
+	program := `window.__baba = ` + quietProgram + ";\n"
+	for _, line := range []string{
+		`import { greeting } from "./chunk-a.js";`,
+		`import "./chunk-a.js"`,
+		`import*as x from'./chunk-a.js';`,
+		`export { greeting } from "./chunk-a.js";`,
+		"import {\n  greeting,\n} from \"./chunk-a.js\"",
+	} {
+		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
+			Skill: contracts.DiscoveredSkill{Name: "split"}, Calls: fakeCalls(nil), Code: line + "\n" + program,
+		})
+		if err == nil || !strings.Contains(err.Error(), `it imports "./chunk-a.js"`) {
+			t.Errorf("launch of a program with %s: %v", line, err)
+		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "blueprint.js"), []byte(entry), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	raw, err := NewQuickJS().ReadProgram(dir)
-	if err != nil {
-		t.Fatalf("ReadProgram: %v", err)
-	}
-	prepared := prepareModuleForSandbox(raw)
-	if strings.Contains(prepared, "export ") || strings.Contains(prepared, "import ") {
-		t.Fatalf("expected imports/exports stripped, got:\n%s", prepared)
-	}
-	if !strings.Contains(prepared, `const greeting = "hello chunk"`) {
-		t.Fatalf("expected inlined chunk code, got:\n%s", prepared)
-	}
-
-	// Traversal outside dist dir must be rejected.
-	badDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(badDir, "blueprint.js"), []byte(`import { x } from "./../outside.js";`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := NewQuickJS().ReadProgram(badDir); err == nil {
-		t.Fatal("expected error for escaping relative import")
-	}
+	// The same words in a string are no import.
+	launch(t, NewQuickJS(), "quoting", "const help = `\nimport { x } from \"./x.js\"\n`;\n"+program+"export { help };\n", nil)
 }
 
 func TestQjsInfiniteLoopAbort(t *testing.T) {
@@ -513,7 +499,7 @@ func TestQjsInfiniteLoopAbort(t *testing.T) {
 	}
 	bundle := `
 window.__baba = {
-  form: "test/1",
+  form: "test/1", about: { name: "test", description: "A test" },
   view() { return { title: "Loop", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
@@ -547,7 +533,7 @@ func TestQjsMemoryBombAbort(t *testing.T) {
 	// Allocate until stopped (capped at 1M strings of 1KB so test can never use up the memory).
 	bundle := `
 window.__baba = {
-  form: "test/1",
+  form: "test/1", about: { name: "test", description: "A test" },
   view() { return { title: "Mem", facts: {}, actions: [{ name: "alloc", description: "alloc" }] }; },
   act(h) {
     if (h === "alloc") {
@@ -585,7 +571,7 @@ func TestQuickJS_TrafficDoesNotGrowMemory(t *testing.T) {
 	}
 	bundle := `
 window.__baba = {
-  form: "test/1",
+  form: "test/1", about: { name: "test", description: "A test" },
   view() { return { title: "Echo", facts: {}, actions: [{ name: "echo", description: "echo" }] }; },
   async act(h, p, ctx) {
     const res = await window.__babaHost.exec({ command: "echo", args: [p.text] });
@@ -616,14 +602,14 @@ window.__baba = {
 	}
 }
 
-func TestLaunchNeedsABuiltProgram(t *testing.T) {
+func TestLaunchNeedsAProgram(t *testing.T) {
 	_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{Skill: contracts.DiscoveredSkill{Name: "unbuilt"}})
-	if err == nil || !strings.Contains(err.Error(), "has no built program") {
+	if err == nil || !strings.Contains(err.Error(), "is empty") {
 		t.Fatalf("launch without a program: %v", err)
 	}
 }
 
-const quietProgram = `{ form: "quiet/1", view: (route) => ({ route, title: "Late", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => null, boot: () => {} }`
+const quietProgram = `{ form: "quiet/1", about: { name: "quiet", description: "Says nothing" }, view: (route) => ({ route, title: "Late", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => null, boot: () => {} }`
 
 func TestLaunchReturnsWhenTheProgramIsReady(t *testing.T) {
 	late := launch(t, NewQuickJS(), "late", `setTimeout(() => { window.__baba = `+quietProgram+`; }, 20);`, nil)
@@ -647,7 +633,7 @@ func TestLaunchReturnsWhenTheProgramIsReady(t *testing.T) {
 	}
 }
 
-func TestLaunchNeedsAFormAndDescribesIt(t *testing.T) {
+func TestLaunchNeedsAFormAndAnAboutAndDescribesThem(t *testing.T) {
 	for _, form := range []string{``, `form: "",`, `form: 1,`} {
 		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
 			Skill: contracts.DiscoveredSkill{Name: "formless"}, Calls: fakeCalls(nil), Code: `window.__baba = { ` + form + ` view() {}, boot() {} }`,
@@ -656,8 +642,16 @@ func TestLaunchNeedsAFormAndDescribesIt(t *testing.T) {
 			t.Fatalf("launch of a program with %q: %v", form, err)
 		}
 	}
+	for _, about := range []string{``, `about: 1,`, `about: { name: "quiet" },`, `about: { name: "Not Usable", description: "x" },`} {
+		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
+			Skill: contracts.DiscoveredSkill{Name: "nameless"}, Calls: fakeCalls(nil), Code: `window.__baba = { form: "x/1", ` + about + ` view() {}, boot() {} }`,
+		})
+		if err == nil || !strings.Contains(err.Error(), "about") {
+			t.Fatalf("launch of a program with %q: %v", about, err)
+		}
+	}
 	inst := launch(t, NewQuickJS(), "quiet", `window.__baba = `+quietProgram, nil)
-	if got := inst.Describe(); got.Form != "quiet/1" {
+	if got := inst.Describe(); got.Form != "quiet/1" || got.About.Name != "quiet" || got.About.Description != "Says nothing" {
 		t.Fatalf("description = %+v", got)
 	}
 }
@@ -666,7 +660,7 @@ func TestProgramGetsExactlyWhatItWasAsked(t *testing.T) {
 	inst := launch(t, NewQuickJS(), "echo", `
 		const seen = [];
 		window.__baba = {
-			form: "test/1",
+			form: "test/1", about: { name: "test", description: "A test" },
 			view(route) { return { route, title: "Seen", facts: { seen }, actions: [] }; },
 			act(...args) { seen.push(args.map((arg) => arg === undefined ? "undefined" : JSON.stringify(arg)).join(" ")); return { ok: true }; },
 			dump() { return undefined; },
@@ -727,7 +721,7 @@ func TestSeveralHostCallsInFlightAndTheirCauses(t *testing.T) {
 	inst := launch(t, NewQuickJS(), "parallel", `
 		const run = (command) => window.__babaHost.exec({ command });
 		window.__baba = {
-			form: "test/1",
+			form: "test/1", about: { name: "test", description: "A test" },
 			view(route) { return { route, title: "Still answers", facts: {}, actions: [] }; },
 			async act() {
 				const both = await Promise.all([run("first"), run("second")]);

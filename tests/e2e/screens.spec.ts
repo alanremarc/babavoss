@@ -27,21 +27,10 @@ describe("screens", () => {
     const skillDir = join(home, "skills", "counter")
     const distDir = join(skillDir, "dist")
     await mkdir(distDir, { recursive: true })
-    await writeFile(
-      join(skillDir, "blueprint.json"),
-      JSON.stringify({
-        schemaVersion: 1,
-        name: "counter",
-        version: "0.1.0",
-        description: "Counter",
-        entry: "./blueprint.ts",
-        dist: "./dist",
-      }),
-      "utf8",
-    )
     const programJs = `let n = 0
 window.__baba = {
   form: "test/1",
+  about: { name: "counter", description: "Counter" },
   view: (route) => ({ route, title: "Counter", facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (action) => {
     if (action !== "inc") return { ok: false, status: 422, reason: "unknown" }

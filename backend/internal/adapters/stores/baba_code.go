@@ -1,4 +1,4 @@
-// The code a baba runs, kept as its own copy in its folder, and swapped whole.
+// The firmware a baba runs, kept as its own copy in its folder with the files beside it, and swapped whole.
 package stores
 
 import (
@@ -36,10 +36,22 @@ func (s *FileBabaStore) Code(homeDir, babaID string) (*contracts.BabaCode, strin
 	if found, err := readNamedJSON(filepath.Join(dir, codeFile), &code); err != nil || !found {
 		return nil, ""
 	}
+	if code.Path != "" && !filepath.IsAbs(code.Path) {
+		code.Path = filepath.Join(files.Abs(homeDir), filepath.FromSlash(code.Path))
+	}
 	return &code, dir
 }
 
-// StageCode copies a skill's built program next to the baba's code. It never links: build tools rewrite dist files in
+// pathFrom writes a path inside a home relative to it, so that a home that is moved or copied keeps its own files.
+func pathFrom(homeDir, path string) string {
+	home := files.Abs(homeDir)
+	if rel, err := filepath.Rel(home, path); err == nil && files.IsBelow(home, path) {
+		return filepath.ToSlash(rel)
+	}
+	return path
+}
+
+// StageCode copies a firmware and the files beside it next to the baba's code. It never links: build tools rewrite dist files in
 // place, which would change a linked copy too. Where the file system can share blocks, the copy costs no space.
 func (s *FileBabaStore) StageCode(homeDir, babaID string, skill contracts.DiscoveredSkill) (string, error) {
 	s.mu.Lock()
@@ -55,10 +67,26 @@ func (s *FileBabaStore) StageCode(homeDir, babaID string, skill contracts.Discov
 	if err := os.RemoveAll(staged); err != nil {
 		return "", err
 	}
-	if err := copyDir(skill.DistDir, staged); err != nil {
-		return "", fmt.Errorf("copy the code of %s: %w", skill.Name, err)
+	if err := os.MkdirAll(staged, 0o755); err != nil {
+		return "", err
 	}
-	meta, err := indentJSON(contracts.BabaCode{BundleSha256: skill.BundleSha256, Manifest: skill.Manifest, Avatar: skill.Avatar})
+	if skill.Folder != "" {
+		if err := copyDir(skill.Folder, staged); err != nil {
+			return "", fmt.Errorf("copy the code of %s: %w", skill.Name, err)
+		}
+	}
+	// The bytes that were hashed and described, whatever a build wrote since.
+	if err := os.WriteFile(filepath.Join(staged, contracts.FirmwareFile), []byte(skill.Code), 0o644); err != nil {
+		return "", err
+	}
+	meta, err := indentJSON(contracts.BabaCode{
+		Version: skill.Version,
+		Files:   skill.Files,
+		Path:    pathFrom(homeDir, skill.File),
+		Form:    skill.Form,
+		About:   skill.About,
+		Avatar:  skill.Avatar,
+	})
 	if err != nil {
 		return "", err
 	}
@@ -82,11 +110,6 @@ func (s *FileBabaStore) AdoptCode(homeDir, babaID string) error {
 		return err
 	}
 	return os.RemoveAll(old)
-}
-
-// DropStagedCode deletes code that was tried and not taken.
-func (s *FileBabaStore) DropStagedCode(homeDir, babaID string) error {
-	return os.RemoveAll(filepath.Join(BabaDir(homeDir, babaID), stagedCodeDir))
 }
 
 func copyDir(from, to string) error {

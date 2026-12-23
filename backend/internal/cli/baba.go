@@ -27,7 +27,7 @@ func (s *session) closeBaba(ctx context.Context) (int, error) {
 
 func (s *session) reload(ctx context.Context) (int, error) {
 	return change(ctx, s, "reload", contracts.ApiHomeRequest{HomeDir: s.homeDir}, "reload", func(data contracts.ApiReloadBabaResponse) {
-		fmt.Fprintf(s.Stdout, "reloaded %s (%s, gen %d, sha=%s)\n", data.BabaID, data.Skill, data.Gen, data.BundleSha256)
+		fmt.Fprintf(s.Stdout, "reloaded %s (%s, gen %d, version=%s)\n", data.BabaID, data.Skill, data.Gen, data.Version)
 		if data.UpdateFailed != "" {
 			fmt.Fprintln(s.Stdout, "Runs its old code. "+data.UpdateFailed)
 		}

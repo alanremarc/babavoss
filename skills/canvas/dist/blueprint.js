@@ -43,6 +43,7 @@ function defineBlueprint(spec) {
   };
   return {
     form: spec.form,
+    about: spec.about,
     boot(found) {
       current = { state: spec.boot(cloneJson(found)) };
     },
@@ -548,6 +549,11 @@ function boot(found) {
 }
 var createCanvas = () => defineBlueprint({
   form: FORM,
+  about: {
+    name: "canvas",
+    description: "Make one to draft and explore an idea in space: cards, groups of cards, and links between them",
+    version: "0.1.0"
+  },
   boot,
   view,
   text: tellCanvas,

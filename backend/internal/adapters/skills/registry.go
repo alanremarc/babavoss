@@ -1,4 +1,5 @@
-// Package skills finds the skills on this machine. This file finds the ones with a blueprint, in a home and in the folders for every home.
+// Package skills finds the skills on this machine. This file finds the firmware a home can use: what was given to it, and
+// what lies in its skill folders and in the folders for every home.
 package skills
 
 import (
@@ -15,86 +16,31 @@ import (
 
 var _ contracts.SkillRegistry = (*Registry)(nil)
 
-func (r *Registry) readValidManifest(skillDir string) (*contracts.BlueprintManifest, bool) {
-	manifestPath := filepath.Join(skillDir, contracts.BlueprintManifestName)
-	rawBytes, err := os.ReadFile(manifestPath)
-	if err != nil {
-		return nil, false
-	}
-
-	validated := core.ValidateManifestJSON(rawBytes)
-	if !validated.OK || validated.Manifest == nil {
-		if r.OnManifestWarning != nil {
-			r.OnManifestWarning(manifestPath, validated.Errors)
-		}
-		return nil, false
-	}
-	return validated.Manifest, true
-}
-
-func (r *Registry) buildDiscoveredSkill(skillDir string, source contracts.SkillSourceKind, manifest contracts.BlueprintManifest) (*contracts.DiscoveredSkill, error) {
-	absDir := files.Abs(skillDir)
-	distDir := within(absDir, manifest.Dist)
-	entryPath := within(absDir, manifest.Entry)
-	uiPath := ""
-	if manifest.UI != "" {
-		uiPath = within(absDir, manifest.UI)
-	}
-
-	bundleSha256 := ""
-	if files.IsFile(filepath.Join(distDir, contracts.BlueprintBundleName)) {
-		hash, err := r.digests.of(distDir)
-		if err != nil {
-			return nil, err
-		}
-		bundleSha256 = hash
-	}
-
-	return &contracts.DiscoveredSkill{
-		Avatar:       r.readAvatar(absDir),
-		Name:         manifest.Name,
-		Dir:          absDir,
-		DistDir:      distDir,
-		EntryPath:    entryPath,
-		UIPath:       uiPath,
-		Manifest:     manifest,
-		Source:       source,
-		BundleSha256: bundleSha256,
-	}, nil
-}
-
-// Registry finds the skills of a home, and the ones for every home.
+// Registry finds the firmware of a home, and what each file says of itself.
 type Registry struct {
-	globalSkillDirs   []string
-	OnManifestWarning func(manifestPath string, errs []string)
+	given           contracts.GivenStore
+	globalSkillDirs []string
+	warn            func(file, problem string)
 
-	digests digests
+	described descriptions
+	digests   digests
 }
 
-// NewRegistry creates a registry that looks into globalSkillDirs after the folders of a home.
-func NewRegistry(globalSkillDirs ...string) *Registry {
-	dirs := make([]string, 0, len(globalSkillDirs))
-	for _, d := range globalSkillDirs {
-		if trimmed := strings.TrimSpace(d); trimmed != "" {
-			dirs = append(dirs, trimmed)
+// NewRegistry creates a registry. given holds what homes were given; globalSkillDirs are looked into after the folders of
+// a home; warn hears of files that cannot be used.
+func NewRegistry(describe contracts.DescribeProgram, given contracts.GivenStore, warn func(file, problem string), globalSkillDirs ...string) *Registry {
+	r := &Registry{given: given, warn: warn, described: descriptions{describe: describe}}
+	for _, dir := range globalSkillDirs {
+		if dir = strings.TrimSpace(dir); dir != "" {
+			r.globalSkillDirs = append(r.globalSkillDirs, dir)
 		}
 	}
-	return &Registry{
-		globalSkillDirs: dirs,
-	}
+	return r
 }
 
-// Refresh forgets the digests of all dist folders.
+// Refresh forgets the digests of all folders.
 func (r *Registry) Refresh() {
 	r.digests.forget()
-}
-
-// within resolves a path of blueprint.json, which is relative to the skill's folder.
-func within(skillDir, path string) string {
-	if filepath.IsAbs(path) {
-		return filepath.Clean(path)
-	}
-	return filepath.Join(skillDir, path)
 }
 
 // HomeSkillDirs lists the folders of a home that hold skills. Of two skills with one name, the one in the earlier folder wins.
@@ -106,142 +52,198 @@ func HomeSkillDirs(homeDir string) []string {
 	}
 }
 
-type skillRoot struct {
-	dir    string
-	source contracts.SkillSourceKind
+// BuiltFirmware is where the build of a skill folder puts its firmware.
+func BuiltFirmware(skillDir string) string {
+	return filepath.Join(skillDir, "dist", contracts.FirmwareFile)
 }
 
-func (r *Registry) walkCandidateSkills(
-	ctx context.Context,
-	homeDir string,
-	visit func(candidateDir string, source contracts.SkillSourceKind, manifest contracts.BlueprintManifest) (stop bool, err error),
-) error {
-	if err := ctx.Err(); err != nil {
-		return err
+// firmwareIn lists the built firmware in a folder of skills.
+func firmwareIn(skillsDir string) []string {
+	entries, _ := os.ReadDir(skillsDir)
+	var found []string
+	for _, entry := range entries {
+		if file := BuiltFirmware(filepath.Join(skillsDir, entry.Name())); files.IsFile(file) {
+			found = append(found, file)
+		}
 	}
+	return found
+}
 
-	roots := make([]skillRoot, 0, 3+len(r.globalSkillDirs))
+// paths lists every firmware file a home can use, the one that wins a name first.
+func (r *Registry) paths(homeDir string) ([]string, error) {
+	var all []string
 	if strings.TrimSpace(homeDir) != "" {
+		given, err := r.given.Paths(homeDir)
+		if err != nil {
+			return nil, err
+		}
+		all = given
 		for _, dir := range HomeSkillDirs(homeDir) {
-			roots = append(roots, skillRoot{dir: dir, source: contracts.SkillSourceHome})
+			all = append(all, firmwareIn(dir)...)
 		}
 	}
 	for _, dir := range r.globalSkillDirs {
-		roots = append(roots, skillRoot{dir: dir, source: contracts.SkillSourceGlobal})
+		all = append(all, firmwareIn(dir)...)
 	}
 
-	seenDirs := make(map[string]struct{})
-
-	for _, root := range roots {
-		entries, err := os.ReadDir(root.dir)
-		if err != nil {
+	seen := make(map[string]bool) // a file can be reached by several links
+	once := all[:0:0]
+	for _, file := range all {
+		real, err := filepath.EvalSymlinks(file)
+		if err != nil || seen[real] {
 			continue
 		}
+		seen[real] = true
+		once = append(once, file)
+	}
+	return once, nil
+}
 
-		for _, entry := range entries {
-			candidateDir := filepath.Join(root.dir, entry.Name())
-			if !files.IsDirEntry(entry, candidateDir) {
-				continue
-			}
-
-			canonicalDir := files.Abs(candidateDir)
-			if resolved, symErr := filepath.EvalSymlinks(candidateDir); symErr == nil {
-				canonicalDir = filepath.Clean(resolved)
-			}
-			if _, seen := seenDirs[canonicalDir]; seen {
-				continue
-			}
-			seenDirs[canonicalDir] = struct{}{}
-
-			manifest, ok := r.readValidManifest(candidateDir)
-			if !ok {
-				continue
-			}
-
-			stop, visitErr := visit(candidateDir, root.source, *manifest)
-			if visitErr != nil {
-				return visitErr
-			}
-			if stop {
-				return nil
-			}
+// walk visits the firmware of a home until visit is done. Of two with one name it visits the first.
+func (r *Registry) walk(ctx context.Context, homeDir string, visit func(skill contracts.DiscoveredSkill) (done bool)) error {
+	paths, err := r.paths(homeDir)
+	if err != nil {
+		return err
+	}
+	named := make(map[string]bool)
+	for _, file := range paths {
+		skill, err := r.Read(ctx, homeDir, file)
+		if err != nil {
+			return err
+		}
+		if skill == nil || named[skill.Name] {
+			continue
+		}
+		named[skill.Name] = true
+		if visit(*skill) {
+			return nil
 		}
 	}
-
 	return nil
 }
 
+// Read describes the firmware at a path, or returns nil when no file is there.
+func (r *Registry) Read(ctx context.Context, homeDir, file string) (*contracts.DiscoveredSkill, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	file = files.Abs(file)
+	if !files.IsFile(file) {
+		return nil, nil
+	}
+	code, err := files.Read(file)
+	if err != nil || code == nil {
+		return nil, err
+	}
+
+	dir := filepath.Dir(file)
+	skill := &contracts.DiscoveredSkill{
+		File:    file,
+		Code:    string(code),
+		Dir:     dir,
+		Source:  r.sourceOf(homeDir, file),
+		Version: core.BlobHash(code),
+	}
+	built := filepath.Base(dir) == "dist"
+	if built {
+		skill.Dir = filepath.Dir(dir)
+	}
+	// Any other folder may hold anything, so a file in it is taken alone.
+	if filepath.Base(file) == contracts.FirmwareFile && (built || files.IsFile(filepath.Join(dir, "index.html"))) {
+		skill.Folder = dir
+		skill.HasUI = files.IsFile(filepath.Join(dir, contracts.ScreenFile))
+		skill.Avatar = r.readAvatar(dir)
+		if skill.Files, err = r.digests.of(dir); err != nil {
+			return nil, err
+		}
+	}
+
+	said, first, err := r.described.of(ctx, skill.Version, nameByPlace(skill), skill.Code)
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case err != nil:
+		skill.Name, skill.Broken = nameByPlace(skill), err.Error()
+		if first {
+			r.warn(file, skill.Broken)
+		}
+	default:
+		skill.Name, skill.Form, skill.About = said.About.Name, said.Form, said.About
+	}
+	return skill, nil
+}
+
+// nameByPlace is what a firmware is called that has not said its name: the folder it was built in, or its file.
+func nameByPlace(skill *contracts.DiscoveredSkill) string {
+	place := skill.Dir
+	if file := filepath.Base(skill.File); file != contracts.FirmwareFile {
+		place = strings.TrimSuffix(file, filepath.Ext(file))
+	}
+	name := core.AddressWord(filepath.Base(place))
+	if !core.IsValidSlug(name) {
+		return "unnamed"
+	}
+	return name
+}
+
+// sourceOf says whose a firmware is: every home's when it lies in a folder for every home, or else this home's.
+func (r *Registry) sourceOf(homeDir, file string) contracts.SkillSourceKind {
+	for _, dir := range HomeSkillDirs(files.Abs(homeDir)) {
+		if homeDir != "" && files.IsBelow(dir, file) {
+			return contracts.SkillSourceHome
+		}
+	}
+	for _, dir := range r.globalSkillDirs {
+		if files.IsBelow(files.Abs(dir), file) {
+			return contracts.SkillSourceGlobal
+		}
+	}
+	return contracts.SkillSourceHome
+}
+
 // readAvatar reads the image a blueprint's author drew, or "" when there is none that can be used.
-func (r *Registry) readAvatar(skillDir string) string {
-	file := filepath.Join(skillDir, contracts.BlueprintAvatarFile)
+func (r *Registry) readAvatar(folder string) string {
+	file := filepath.Join(folder, contracts.BlueprintAvatarFile)
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		return ""
 	}
 	svg, err := core.CleanAvatar(string(raw))
-	if err != nil && r.OnManifestWarning != nil {
-		r.OnManifestWarning(file, []string{err.Error()})
+	if err != nil {
+		r.warn(file, err.Error())
 	}
 	return svg
 }
 
-// Avatars reads the images of a home's blueprints by skill name, without looking at their code.
+// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
 func (r *Registry) Avatars(ctx context.Context, homeDir string) (map[string]string, error) {
 	drawn := make(map[string]string)
-	err := r.walkCandidateSkills(ctx, homeDir, func(candidateDir string, _ contracts.SkillSourceKind, manifest contracts.BlueprintManifest) (bool, error) {
-		if _, exists := drawn[manifest.Name]; !exists {
-			drawn[manifest.Name] = r.readAvatar(candidateDir)
-		}
-		return false, nil
+	err := r.walk(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
+		drawn[skill.Name] = skill.Avatar
+		return false
 	})
 	return drawn, err
 }
 
-// Discover scans home roots first, then global roots, deduplicating by skill name and sorting by name.
+// Discover lists the firmware a home can use, sorted by name. A broken file is listed with its reason.
 func (r *Registry) Discover(ctx context.Context, homeDir string) ([]contracts.DiscoveredSkill, error) {
-	found := make(map[string]contracts.DiscoveredSkill)
-	err := r.walkCandidateSkills(ctx, homeDir, func(candidateDir string, source contracts.SkillSourceKind, manifest contracts.BlueprintManifest) (bool, error) {
-		if _, exists := found[manifest.Name]; exists {
-			return false, nil
-		}
-		skill, err := r.buildDiscoveredSkill(candidateDir, source, manifest)
-		if err != nil {
-			return false, err
-		}
-		found[skill.Name] = *skill
-		return false, nil
+	found := []contracts.DiscoveredSkill{}
+	err := r.walk(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
+		found = append(found, skill)
+		return false
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	result := make([]contracts.DiscoveredSkill, 0, len(found))
-	for _, s := range found {
-		result = append(result, s)
-	}
-	sort.Slice(result, func(i, j int) bool {
-		return result[i].Name < result[j].Name
-	})
-
-	return result, nil
+	sort.Slice(found, func(i, j int) bool { return found[i].Name < found[j].Name })
+	return found, err
 }
 
-// Find scans candidate roots in precedence order and hashes only the skill matching skillName, or returns nil.
+// Find returns the firmware of a name, or nil.
 func (r *Registry) Find(ctx context.Context, homeDir string, skillName string) (*contracts.DiscoveredSkill, error) {
 	var match *contracts.DiscoveredSkill
-	err := r.walkCandidateSkills(ctx, homeDir, func(candidateDir string, source contracts.SkillSourceKind, manifest contracts.BlueprintManifest) (bool, error) {
-		if manifest.Name != skillName {
-			return false, nil
+	err := r.walk(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
+		if skill.Name == skillName {
+			match = &skill
 		}
-		skill, err := r.buildDiscoveredSkill(candidateDir, source, manifest)
-		if err != nil {
-			return false, err
-		}
-		match = skill
-		return true, nil
+		return match != nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return match, nil
+	return match, err
 }

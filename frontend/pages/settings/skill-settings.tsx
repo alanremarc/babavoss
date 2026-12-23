@@ -56,7 +56,7 @@ export function SkillSettingsPanel({ skill }: { readonly skill: string }) {
 
           <div className="border-t border-border-subtle">
             <AboutRow label="Name" value={title !== skill ? `${title} (${skill})` : skill} />
-            {apiSkill?.version && <AboutRow label="Version" value={apiSkill.version} mono />}
+            {apiSkill?.versionLabel && <AboutRow label="Version" value={apiSkill.versionLabel} mono />}
             <AboutRow label="Blueprint" value={blueprintLabel} />
             <AboutRow label="Source" value="Home" />
             {pw?.path && <AboutRow label="Path" value={pw.path} mono />}
@@ -70,9 +70,9 @@ export function SkillSettingsPanel({ skill }: { readonly skill: string }) {
                 }
               />
             )}
-            {apiSkill?.bundleSha256 && (
-              <AboutRow label="Bundle SHA-256" value={apiSkill.bundleSha256.slice(0, 16)} mono />
-            )}
+            {apiSkill && <AboutRow label="Firmware" value={apiSkill.path} mono />}
+            {apiSkill && <AboutRow label="Firmware hash" value={apiSkill.version.slice(0, 16)} mono />}
+            {apiSkill?.broken && <AboutRow label="Broken" value={apiSkill.broken} />}
             {apiSkill && (
               <AboutRow
                 label="File access"

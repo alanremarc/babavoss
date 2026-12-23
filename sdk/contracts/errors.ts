@@ -1,7 +1,7 @@
 // Canonical protocol error codes and error shapes
 
 export const ERROR_CODES = {
-  // blueprint.json does not declare the file path a call reaches for.
+  // The firmware does not declare the file path a call reaches for.
   E_NOT_DECLARED: "E_NOT_DECLARED",
   // The person declined a held host call.
   E_DECLINED: "E_DECLINED",

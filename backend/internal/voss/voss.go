@@ -47,6 +47,7 @@ type Voss struct {
 	journal       contracts.JournalStore
 	self          contracts.VossStore
 	skills        contracts.SkillRegistry
+	given         contracts.GivenStore
 	promptware    promptware
 	watchSkills   contracts.WatchSkills // nil when nothing is watched
 	newService    contracts.NewServiceManager
@@ -66,7 +67,7 @@ type Voss struct {
 
 	birthMu          sync.Mutex
 	bearing          atomic.Bool // one bearUnborn at a time
-	withoutBirthRule sync.Map    // by skill, the bundleSha256 of its last program known to have no birth rule
+	withoutBirthRule sync.Map    // by skill, the version of its last program known to have no birth rule
 	stillborn        sync.Map    // ids of babas that could not be given a birth
 
 	settingsPagesMu sync.Mutex

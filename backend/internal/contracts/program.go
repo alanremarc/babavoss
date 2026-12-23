@@ -1,11 +1,5 @@
-// What a program gives: its form, views, the actions in them, and the results of actions.
+// What a program gives: views, the actions in them, and the results of actions. And what boot finds.
 package contracts
-
-// Description is what a program says of itself when it is loaded, before boot.
-type Description struct {
-	// Form is the shape of the body the program writes, by name and number, such as "canvas/1".
-	Form string `json:"form"`
-}
 
 // Found is what boot finds: a body, and what the envelope says of it.
 type Found struct {

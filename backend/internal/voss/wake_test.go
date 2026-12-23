@@ -16,48 +16,22 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func TestUnbuiltSkillAndClosingAStuckVM(t *testing.T) {
+func TestBrokenFirmwareAndClosingAStuckVM(t *testing.T) {
 	dataDir := t.TempDir()
 	home := t.TempDir()
 	var logs syncBuffer
 
-	// Unbuilt .ts skill without dist/
-	tsSkillDir := filepath.Join(home, "skills", "unbuilt")
-	if err := os.MkdirAll(tsSkillDir, 0o755); err != nil {
-		t.Fatalf("mkdir unbuilt: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(tsSkillDir, "blueprint.json"), []byte(`{
-		"schemaVersion": 1,
-		"name": "unbuilt",
-		"version": "0.1.0",
-		"description": "Unbuilt TS skill",
-		"entry": "./blueprint.ts",
-		"dist": "./dist"
-	}`), 0o600); err != nil {
-		t.Fatalf("write blueprint.json: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(tsSkillDir, "blueprint.ts"), []byte("const x: number = 1\n"), 0o600); err != nil {
-		t.Fatalf("write blueprint.ts: %v", err)
-	}
+	makeSkill(t, home, "broken", `throw new Error("half a build")`)
 
 	// A program that never returns
 	loopDist := filepath.Join(home, "skills", "loopy", "dist")
 	if err := os.MkdirAll(loopDist, 0o755); err != nil {
 		t.Fatalf("mkdir loopy dist: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "skills", "loopy", "blueprint.json"), []byte(`{
-		"schemaVersion": 1,
-		"name": "loopy",
-		"version": "0.1.0",
-		"description": "Loop skill",
-		"entry": "./blueprint.ts",
-		"dist": "./dist"
-	}`), 0o600); err != nil {
-		t.Fatalf("write loopy blueprint.json: %v", err)
-	}
 	if err := os.WriteFile(filepath.Join(loopDist, "blueprint.js"), []byte(`
 window.__baba = {
   form: "test/1",
+  about: { name: "loopy", description: "Loop skill" },
   view() { return { title: "Loopy", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
@@ -77,30 +51,24 @@ window.__baba = {
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	// 1. Browser GET / on unbuilt skill returns 503 explaining dist/ needs building.
-	babaResp := doReq(t, http.MethodGet, baseURL(v)+"/", fmt.Sprintf("unbuilt.p-u1.localhost:%d", info.Port), nil, nil)
-	babaBody := readBodyString(t, babaResp)
-	if babaResp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503 on unbuilt skill browser GET /, got %d body=%s", babaResp.StatusCode, babaBody)
+	// 1. A broken firmware is listed with its reason, and neither its page nor a baba of it opens.
+	listed, err := v.listSkills(context.Background(), home, contracts.ScopeAll)
+	if err != nil || len(listed.Skills) != 2 || listed.Skills[0].Name != "broken" || !strings.Contains(listed.Skills[0].Broken, "half a build") || listed.Skills[1].Broken != "" {
+		t.Fatalf("listed %+v, %v", listed, err)
 	}
-	if !strings.Contains(babaBody, "has not built dist/ yet") {
-		t.Fatalf("expected helpful build message on 503, got %q", babaBody)
+	page := doReq(t, http.MethodGet, baseURL(v)+"/", fmt.Sprintf("broken.p-u1.localhost:%d", info.Port), nil, nil)
+	if body := readBodyString(t, page); page.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "half a build") {
+		t.Fatalf("page of a broken firmware: %d %s", page.StatusCode, body)
 	}
-
-	// 2. Opening an unbuilt skill returns clear error and logs to LogWriter.
-	openBadResp := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{
-		"skill":  "unbuilt",
-		"babaId": "p-u2",
-	})
-	openBadBody := readBodyString(t, openBadResp)
-	if openBadResp.StatusCode != http.StatusInternalServerError || !strings.Contains(openBadBody, "has not built dist/blueprint.js yet") {
-		t.Fatalf("expected 500 with dist/blueprint.js message, got %d body=%s", openBadResp.StatusCode, openBadBody)
+	open := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{"skill": "broken", "babaId": "p-u2"})
+	if body := readBodyString(t, open); open.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "half a build") {
+		t.Fatalf("opening a broken firmware: %d %s", open.StatusCode, body)
 	}
-	if !strings.Contains(logs.String(), "[voss]") || !strings.Contains(logs.String(), "has not built dist/blueprint.js yet") {
-		t.Fatalf("expected structured voss error log in LogWriter, got:\n%s", logs.String())
+	if told := strings.Count(logs.String(), "blueprint.js cannot be used: "); told != 1 {
+		t.Fatalf("the voss logged the broken file %d times:\n%s", told, logs.String())
 	}
 
-	// 3. CloseBaba unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
+	// 2. CloseBaba unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
 	openLoopResp := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{
 		"skill": "loopy",
 	})
@@ -149,9 +117,19 @@ type stuckRunner struct{ ended chan error }
 
 func (stuckRunner) Name() string { return "stuck" }
 
-func (stuckRunner) ReadProgram(string) (string, error) { return "1;", nil }
+// describedVM is a VM that is only asked what its program is.
+type describedVM struct{ contracts.VM }
+
+func (describedVM) Describe() contracts.Description {
+	return contracts.Description{Form: "stuck/1", About: contracts.About{Name: "stuck", Description: "Stuck"}}
+}
+
+func (describedVM) Stop(context.Context) error { return nil }
 
 func (r stuckRunner) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.VM, error) {
+	if strings.HasPrefix(spec.ID, "describe-") {
+		return describedVM{}, nil
+	}
 	if strings.HasPrefix(spec.ID, "trial-") {
 		return nil, errors.New("no trials here")
 	}
@@ -162,10 +140,7 @@ func (r stuckRunner) Launch(ctx context.Context, spec contracts.VMSpec) (contrac
 
 func TestClosingEndsAStartThatIsStuck(t *testing.T) {
 	home := t.TempDir()
-	makeSkill(t, home, "stuck", map[string]any{
-		"schemaVersion": 1, "name": "stuck", "version": "0.1.0", "description": "Stuck",
-		"entry": "./blueprint.ts", "dist": "./dist",
-	}, "1;")
+	makeSkill(t, home, "stuck", "1;")
 	runner := stuckRunner{ended: make(chan error, 1)}
 	v, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false), VMRunner: runner})
 

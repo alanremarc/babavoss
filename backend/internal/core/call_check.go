@@ -1,4 +1,4 @@
-// Pure check of host calls: file paths against what blueprint.json declares, and well-formed commands and URLs.
+// Pure check of host calls: file paths against what the firmware declares, and well-formed commands and URLs.
 package core
 
 import (
@@ -172,7 +172,7 @@ func checkNet(rawURL string) contracts.CallVerdict {
 	return contracts.CallVerdict{Allowed: true}
 }
 
-// CheckCall checks that a host call is well formed and that a file path stays inside what blueprint.json declares.
+// CheckCall checks that a host call is well formed and that a file path stays inside what the firmware declares.
 func CheckCall(req contracts.CallCheck) contracts.CallVerdict {
 	switch req.Call {
 	case contracts.CallExec:
@@ -184,7 +184,7 @@ func CheckCall(req contracts.CallCheck) contracts.CallVerdict {
 	}
 	globs := req.Declared.For(req.Call)
 	if len(globs) == 0 {
-		return notDeclared(fmt.Sprintf(`skill "%s" declares no paths for %s in blueprint.json`, req.Skill, req.Call))
+		return notDeclared(fmt.Sprintf(`skill "%s" declares no paths for %s`, req.Skill, req.Call))
 	}
 	return checkPath(req, globs)
 }

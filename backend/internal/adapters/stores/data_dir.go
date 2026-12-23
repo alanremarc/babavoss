@@ -20,6 +20,7 @@ type DataPaths struct {
 	VossLogFile       string
 	SettingsFile      string
 	HomesFile         string
+	GivenFile         string
 	OpenBabasFile     string
 	AuditDir          string
 	AuditSettingsFile string
@@ -67,6 +68,7 @@ func ResolveDataDir(override string) DataPaths {
 		VossLogFile:       filepath.Join(runtimeDir, "voss.log"),
 		SettingsFile:      filepath.Join(configDir, "settings.json"),
 		HomesFile:         filepath.Join(configDir, "homes.json"),
+		GivenFile:         filepath.Join(configDir, "given.json"),
 		OpenBabasFile:     filepath.Join(stateDir, "open.json"),
 		AuditDir:          filepath.Join(stateDir, "audit"),
 		AuditSettingsFile: filepath.Join(configDir, "audit.json"),

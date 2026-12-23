@@ -1,8 +1,7 @@
-// Builds skills, and the test programs in tests/fixtures/, into dist/blueprint.js (the program) and dist/ui.js + styles.css (its UI)
+// Builds skills, and the test programs in tests/fixtures/: blueprint.ts into dist/blueprint.js, the firmware, and ui/index.tsx into its screen beside it
 
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
-import type { BlueprintManifest } from "../sdk/contracts/index.ts"
+import { basename, dirname, join, resolve } from "node:path"
 import {
   collectTailwindScanFiles,
   compileTailwindSheet,
@@ -13,10 +12,12 @@ import {
   type ImportedCssSheet,
 } from "./build-utils.ts"
 
-const MANIFEST = "blueprint.json"
+const ENTRY = "blueprint.ts"
+const SCREEN = join("ui", "index.tsx")
+const AVATAR = "avatar.svg"
 
 /** The page of a screen loads `ui.js` alone: the voss runs the program, and connects the page to it. */
-function buildPageHtml(manifest: BlueprintManifest, cssFiles: readonly string[], hasUiScript: boolean): string {
+function buildPageHtml(title: string, cssFiles: readonly string[], hasUiScript: boolean): string {
   const head = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />\n`).join("")
   const script = hasUiScript ? `  <script type="module" src="/ui.js"></script>\n` : ""
 
@@ -25,7 +26,7 @@ function buildPageHtml(manifest: BlueprintManifest, cssFiles: readonly string[],
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${manifest.name}</title>
+  <title>${title}</title>
 ${head}</head>
 <body>
   <div id="app"></div>
@@ -34,39 +35,14 @@ ${script}</body>
 `
 }
 
-const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
-
-function parseSkillManifest(raw: unknown, file: string): BlueprintManifest {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error(`Invalid ${file}: expected JSON object`)
-  }
-  const rec = raw as Record<string, unknown>
-  const errors: string[] = []
-  if (rec.schemaVersion !== 1) errors.push("schemaVersion must equal 1")
-  if (typeof rec.name !== "string" || !SLUG_RE.test(rec.name)) errors.push("name must be a lowercase slug")
-  for (const field of ["version", "description", "entry", "dist"] as const) {
-    if (typeof rec[field] !== "string" || rec[field].trim() === "") errors.push(`${field} must be a non-empty string`)
-  }
-  if (rec.ui !== undefined && (typeof rec.ui !== "string" || rec.ui.trim() === "")) {
-    errors.push("ui must be a non-empty string when provided")
-  }
-  if (rec.settings !== undefined && typeof rec.settings !== "boolean") {
-    errors.push("settings must be a boolean when provided")
-  }
-  if (errors.length > 0) {
-    throw new Error(`Invalid ${file}: ${errors.join("; ")}`)
-  }
-  return rec as unknown as BlueprintManifest
-}
-
 export async function buildSplitSkill(skillDir: string): Promise<{ name: string; files: string[] }> {
-  const manifestPath = join(skillDir, MANIFEST)
-  if (!(await pathExists(manifestPath))) {
-    throw new Error(`No ${MANIFEST} in ${skillDir}`)
+  const entryPath = resolve(skillDir, ENTRY)
+  if (!(await pathExists(entryPath))) {
+    throw new Error(`No ${ENTRY} in ${skillDir}`)
   }
-  const manifest = parseSkillManifest(JSON.parse(await readFile(manifestPath, "utf8")), manifestPath)
-  const entryPath = resolve(skillDir, manifest.entry)
-  const distDir = resolve(skillDir, manifest.dist)
+  const name = basename(resolve(skillDir))
+  const distDir = resolve(skillDir, "dist")
+  const uiPath = resolve(skillDir, SCREEN)
 
   await rm(distDir, { recursive: true, force: true })
   await mkdir(distDir, { recursive: true })
@@ -86,13 +62,12 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
 
   if (!phase1Result.success) {
     const logs = phase1Result.logs.map((l) => l.message).join("\n")
-    throw new Error(`Bun.build Phase 1 failed for ${manifest.name}: ${logs}`)
+    throw new Error(`Bun.build Phase 1 failed for ${name}: ${logs}`)
   }
 
   const emittedCssFiles: string[] = []
 
-  if (manifest.ui) {
-    const uiPath = resolve(skillDir, manifest.ui)
+  if (await pathExists(uiPath)) {
     const uiDir = dirname(uiPath)
     const importedCss: ImportedCssSheet[] = []
 
@@ -113,7 +88,7 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
 
     if (!phase2Result.success) {
       const logs = phase2Result.logs.map((l) => l.message).join("\n")
-      throw new Error(`Bun.build Phase 2 UI failed for ${manifest.name}: ${logs}`)
+      throw new Error(`Bun.build Phase 2 UI failed for ${name}: ${logs}`)
     }
 
     const extraScripts = collectTailwindScanFiles(phase2Result.metafile?.inputs)
@@ -158,16 +133,22 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
       }
       await writeFile(join(distDir, "index.html"), html, "utf8")
     } else {
-      await writeFile(join(distDir, "index.html"), buildPageHtml(manifest, emittedCssFiles, true), "utf8")
+      await writeFile(join(distDir, "index.html"), buildPageHtml(name, emittedCssFiles, true), "utf8")
     }
   } else {
-    await writeFile(join(distDir, "index.html"), buildPageHtml(manifest, [], false), "utf8")
+    await writeFile(join(distDir, "index.html"), buildPageHtml(name, [], false), "utf8")
+  }
+
+  const avatar = join(skillDir, AVATAR)
+
+  if (await pathExists(avatar)) {
+    await cp(avatar, join(distDir, AVATAR))
   }
 
   const entries = await readdir(distDir, { withFileTypes: true })
 
   return {
-    name: manifest.name,
+    name,
     files: entries.filter((e) => e.isFile()).map((e) => e.name).sort(),
   }
 }
@@ -180,7 +161,7 @@ export async function buildAllBundledSkills(): Promise<void> {
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const skillDir = join(REPO_ROOT, root, entry.name)
 
-      if (!entry.isDirectory() || !(await pathExists(join(skillDir, MANIFEST)))) {
+      if (!entry.isDirectory() || !(await pathExists(join(skillDir, ENTRY)))) {
         continue
       }
       const result = await buildSplitSkill(skillDir)

@@ -97,11 +97,10 @@ func New(opts Options) *Voss {
 	v.open.restore(v.self)
 	v.hostCalls = hostcalls.NewRunner(v.appendAudit, v.gateCall)
 
-	registry := skills.NewRegistry(paths.GlobalSkillDirs...)
-	registry.OnManifestWarning = func(manifestPath string, errs []string) {
-		v.logf("invalid manifest %s: %s", manifestPath, strings.Join(errs, "; "))
-	}
-	v.skills = registry
+	v.given = stores.NewFileGivenStore(paths)
+	v.skills = skills.NewRegistry(v.describe, v.given, func(file, problem string) {
+		v.logf("%s cannot be used: %s", file, problem)
+	}, paths.GlobalSkillDirs...)
 
 	if opts.WatchSkills == nil || *opts.WatchSkills {
 		v.watchSkills = func(onCode, onPromptware func(key string)) (contracts.SkillWatcher, error) {

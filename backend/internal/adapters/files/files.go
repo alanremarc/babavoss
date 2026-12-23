@@ -131,7 +131,7 @@ func (Disk) UserHome() string {
 // ReadInside reads a file below dir, and nothing a path or a link leads to outside of it.
 func (Disk) ReadInside(dir, path string) ([]byte, error) {
 	full := filepath.Join(dir, path)
-	if !isBelow(dir, full) {
+	if !IsBelow(dir, full) {
 		return nil, contracts.ErrOutside
 	}
 	info, err := os.Stat(full)
@@ -140,13 +140,14 @@ func (Disk) ReadInside(dir, path string) ([]byte, error) {
 	}
 	realDir, errDir := filepath.EvalSymlinks(dir)
 	realFull, errFull := filepath.EvalSymlinks(full)
-	if errDir == nil && errFull == nil && !isBelow(realDir, realFull) {
+	if errDir == nil && errFull == nil && !IsBelow(realDir, realFull) {
 		return nil, contracts.ErrOutside
 	}
 	return os.ReadFile(full)
 }
 
-func isBelow(dir, path string) bool {
+// IsBelow says whether path is dir or lies in it, by their names alone.
+func IsBelow(dir, path string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && filepath.IsLocal(rel)
 }

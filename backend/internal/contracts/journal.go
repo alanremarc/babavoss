@@ -27,10 +27,10 @@ type JournalEntry struct {
 	// HomeDir is the checkout the author worked in. One journal serves every worktree of a repository.
 	HomeDir string `json:"homeDir,omitempty"`
 	// Session names the agent session that wrote the entry, as "<harness>:<id>", so a reader can open its transcript.
-	Session      string         `json:"session,omitempty"`
-	Gen          int            `json:"gen,omitempty"`
-	BundleSha256 string         `json:"bundleSha256,omitempty"`
-	After        *JournalAnchor `json:"after,omitempty"`
+	Session string         `json:"session,omitempty"`
+	Gen     int            `json:"gen,omitempty"`
+	Version string         `json:"version,omitempty"`
+	After   *JournalAnchor `json:"after,omitempty"`
 	// Stale is derived on read, never stored: the skill has been rebuilt since this entry was written.
 	Stale bool `json:"stale,omitempty"`
 }

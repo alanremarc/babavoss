@@ -36,7 +36,7 @@ func TestFileJournalStore(t *testing.T) {
 
 	first := contracts.JournalEntry{
 		TS: "2026-12-19T12:00:00.000Z", Skill: "review", Text: "refused thrice", Actor: contracts.AuditActorAgent,
-		BabaID: "review-1", Gen: 4, BundleSha256: "abc", Stale: true,
+		BabaID: "review-1", Gen: 4, Version: "abc", Stale: true,
 		After: &contracts.JournalAnchor{TS: "2026-12-19T11:59:00.000Z", Kind: contracts.AuditKindAct, Target: "sign", Outcome: "422"},
 	}
 	if err := store.Append(ctx, home, first); err != nil {
@@ -59,7 +59,7 @@ func TestFileJournalStore(t *testing.T) {
 	if entries[0].Stale {
 		t.Fatal("Stale is derived on read and must never be stored")
 	}
-	if entries[0].After == nil || entries[0].After.Target != "sign" || entries[0].BundleSha256 != "abc" {
+	if entries[0].After == nil || entries[0].After.Target != "sign" || entries[0].Version != "abc" {
 		t.Fatalf("anchor or bundle hash lost: %+v", entries[0])
 	}
 	personEntries, err := store.Read(ctx, "")

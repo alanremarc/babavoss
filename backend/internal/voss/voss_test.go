@@ -62,10 +62,7 @@ func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 
 func TestStopSavesQuietState(t *testing.T) {
 	dataDir, home := t.TempDir(), t.TempDir()
-	makeSkill(t, home, "alpha", map[string]any{
-		"schemaVersion": 1, "name": "alpha", "version": "0.1.0", "description": "alpha",
-		"entry": "./blueprint.ts", "dist": "./dist",
-	}, scopeProgramJS)
+	makeSkill(t, home, "alpha", scopeJS("alpha"))
 	v, _ := startTestVoss(t, Options{
 		DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home,
 		WatchSkills: boolPtr(false), VMRunner: vm.NewQuickJS(),

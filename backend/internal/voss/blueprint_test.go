@@ -26,6 +26,7 @@ let first = null;
 const ready = () => (first ??= bp.watch(({ version }) => { if (version !== seen.version) void pull(); }).then(pull));
 window.__baba = {
   form: "test/1",
+  about: { name: "board", description: "Board" },
   view: async (route) => { await ready(); return { route, title: "Board", facts: { shared: seen.state, trouble }, actions: [{ name: "write", description: "write" }] }; },
   act: async (_, p) => {
     await ready();
@@ -39,9 +40,7 @@ window.__baba = {
 
 func boardSkill(t *testing.T, home string) {
 	t.Helper()
-	makeSkill(t, home, "board", map[string]any{
-		"schemaVersion": 1, "name": "board", "version": "0.1.0", "description": "Board", "entry": "./blueprint.ts", "dist": "./dist",
-	}, boardSource)
+	makeSkill(t, home, "board", boardSource)
 }
 
 func TestBabasShareBlueprintState(t *testing.T) {
@@ -106,6 +105,7 @@ let first = null;
 const ready = () => (first ??= window.__babaHost.blueprint.watch(({ version }) => { heard = version; }));
 window.__baba = {
   form: "test/1",
+  about: { name: "board", description: "Board" },
   view: async (route) => { await ready(); return { route, title: "Board", facts: { heard }, actions: [] }; },
   act: () => ({ ok: true }),
   dump: () => ({}),
@@ -114,9 +114,7 @@ window.__baba = {
 
 func TestBlueprintChangeIsShownOnOpenPages(t *testing.T) {
 	home := t.TempDir()
-	makeSkill(t, home, "board", map[string]any{
-		"schemaVersion": 1, "name": "board", "version": "0.1.0", "description": "Board", "entry": "./blueprint.ts", "dist": "./dist",
-	}, hearingSource)
+	makeSkill(t, home, "board", hearingSource)
 	v, info := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
 	opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "board", HomeDir: home})
 	if err != nil {

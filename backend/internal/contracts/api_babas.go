@@ -71,6 +71,21 @@ type ApiOpenBabaResponse struct {
 	Resumed   bool       `json:"resumed"`
 }
 
+// ApiGiveRequest is sent to POST /__api/give. File is the absolute path of a firmware. Without To, the voss makes a new
+// baba from it in the home; with To, that baba takes it as its firmware.
+type ApiGiveRequest struct {
+	File    string `json:"file"`
+	To      string `json:"to,omitempty"`
+	Home    string `json:"home,omitempty"`
+	HomeDir string `json:"homeDir,omitempty"`
+}
+
+// ApiGiveResponse is returned by POST /__api/give: the baba that has the firmware now.
+type ApiGiveResponse struct {
+	ApiOpenBabaResponse
+	Version string `json:"version"`
+}
+
 // ApiCloseBabaResponse is returned by POST /__api/babas/<babaId>/close.
 type ApiCloseBabaResponse struct {
 	OK     bool   `json:"ok"`
@@ -81,11 +96,11 @@ type ApiCloseBabaResponse struct {
 
 // ApiReloadBabaResponse is returned by POST /__api/babas/<babaId>/reload.
 type ApiReloadBabaResponse struct {
-	OK           bool   `json:"ok"`
-	BabaID       string `json:"babaId"`
-	Skill        string `json:"skill"`
-	Gen          int    `json:"gen"`
-	BundleSha256 string `json:"bundleSha256"`
+	OK      bool   `json:"ok"`
+	BabaID  string `json:"babaId"`
+	Skill   string `json:"skill"`
+	Gen     int    `json:"gen"`
+	Version string `json:"version"`
 	// UpdateFailed says why the baba was reloaded on its old code.
 	UpdateFailed string `json:"updateFailed,omitempty"`
 }

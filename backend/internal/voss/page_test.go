@@ -31,6 +31,7 @@ const sandboxReport = {
 };
 window.__baba = {
   form: "test/1",
+  about: { name: "probe", description: "Sandbox probe skill", coopCoep: true },
   view(route) {
     return {
       route,
@@ -50,15 +51,7 @@ window.__baba = {
 `, versionLabel, versionLabel)
 	}
 
-	skillDir := makeSkill(t, home, "probe", map[string]any{
-		"schemaVersion": 1,
-		"name":          "probe",
-		"version":       "0.1.0",
-		"description":   "Sandbox probe skill",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-		"coopCoep":      true,
-	}, makeSource("v1"))
+	skillDir := makeSkill(t, home, "probe", makeSource("v1"))
 	writeFile(t, filepath.Join(skillDir, "dist", "engine.wasm"), []byte{0x00, 0x61, 0x73, 0x6d})
 
 	v, info := startTestVoss(t, Options{
@@ -315,7 +308,7 @@ description: Sandbox probe promptware.
 	if err != nil {
 		t.Fatalf("ReloadBaba: %v", err)
 	}
-	if !reloaded.OK || reloaded.Gen != 1 || reloaded.BundleSha256 == "" {
+	if !reloaded.OK || reloaded.Gen != 1 || reloaded.Version == "" {
 		t.Fatalf("unexpected ReloadBaba result: %+v", reloaded)
 	}
 

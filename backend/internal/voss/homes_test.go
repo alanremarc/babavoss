@@ -18,24 +18,10 @@ func TestMultiHomeIsolationAndBabaDelete(t *testing.T) {
 	homeA := t.TempDir()
 	homeB := t.TempDir()
 
-	skillADir := makeSkill(t, homeA, "alpha", map[string]any{
-		"schemaVersion": 1,
-		"name":          "alpha",
-		"version":       "0.1.0",
-		"description":   "Alpha skill",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "A", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	skillADir := makeSkill(t, homeA, "alpha", `window.__baba = { form: "test/1", about: { name: "alpha", description: "Alpha skill" }, view: (r) => ({ route: r, title: "A", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 	writeFile(t, filepath.Join(skillADir, "SKILL.md"), []byte("---\nname: alpha\ndescription: Alpha promptware\n---\n# Alpha\n"))
 
-	skillBDir := makeSkill(t, homeB, "beta", map[string]any{
-		"schemaVersion": 1,
-		"name":          "beta",
-		"version":       "0.1.0",
-		"description":   "Beta skill",
-		"entry":         "./blueprint.ts",
-		"dist":          "./dist",
-	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "B", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	skillBDir := makeSkill(t, homeB, "beta", `window.__baba = { form: "test/1", about: { name: "beta", description: "Beta skill" }, view: (r) => ({ route: r, title: "B", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 	writeFile(t, filepath.Join(skillBDir, "SKILL.md"), []byte("---\nname: beta\ndescription: Beta promptware\n---\n# Beta\n"))
 
 	v, info := startTestVoss(t, Options{

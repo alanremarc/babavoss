@@ -1,4 +1,4 @@
-// The API routes about babas: to list, open, change, view, and act on them, and to answer the calls they wait on.
+// The API routes about babas: to list, open, give firmware to, change, view, and act on them, and to answer the calls they wait on.
 package voss
 
 import (
@@ -41,6 +41,15 @@ func (v *Voss) apiOpenBaba(r *http.Request) (any, error) {
 		body.HomeDir = homeDir
 	}
 	return v.openBaba(r.Context(), body)
+}
+
+func (v *Voss) apiGive(r *http.Request) (any, error) {
+	body, homeDir, err := decode[contracts.ApiGiveRequest](v, r)
+	if err != nil {
+		return nil, err
+	}
+	body.HomeDir = homeDir
+	return v.give(r.Context(), body)
 }
 
 func (v *Voss) apiDeleteBaba(r *http.Request) (any, error) {

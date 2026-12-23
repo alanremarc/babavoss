@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
+	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 const (
@@ -76,7 +77,7 @@ func (r *QuickJS) Name() string {
 // Launch evaluates the program in a new VM and returns once it described itself.
 func (r *QuickJS) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.VM, error) {
 	if spec.Code == "" {
-		return nil, fmt.Errorf("skill %q has no built program", spec.Skill.Name)
+		return nil, fmt.Errorf("the firmware of %q is empty", spec.Skill.Name)
 	}
 	sandboxDir, err := os.MkdirTemp("", "babavoss-qjs-sandbox-*")
 	if err != nil {
@@ -116,8 +117,15 @@ func (inst *qjsInstance) start(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, inst.limits.bootTimeout)
 	defer cancel()
-	description, err := ask[contracts.Description](ctx, inst, message{Type: "describe"})
-	inst.description = description
+	said, err := ask[struct {
+		Form  string `json:"form"`
+		About any    `json:"about"`
+	}](ctx, inst, message{Type: "describe"})
+	if err != nil {
+		return err
+	}
+	about, err := core.CheckAbout(said.About)
+	inst.description = contracts.Description{Form: said.Form, About: about}
 	return err
 }
 

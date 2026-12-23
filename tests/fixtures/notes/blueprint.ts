@@ -103,6 +103,7 @@ function createNotes(): BabaProgram {
 
   return {
     form: "notes/1",
+    about: { name: "notes", description: "A test program: notes of one baba, and notes shared by the babas of a home", version: "0.1.0" },
 
     async view(route: string): Promise<BabaView> {
       await shared.pull()
