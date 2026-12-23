@@ -1,6 +1,6 @@
-# Baba VOSS
+# babavoss
 
-**A baba is living software that you and AI share.** It opens in a browser tab beside your chat. You click, your agent types, and both of you change the same thing.
+**A baba is one folder with a program and its state.** You use it as a screen, and your agent uses the same baba as text. A **voss** is the program that runs the babas of your machine.
 
 ![Without baba you describe a visual change in a long chat message; with baba you click it](site/point.svg)
 
@@ -10,35 +10,32 @@
 
 [babavoss.org](https://babavoss.org)
 
-A chat message is a slow way to say "move this left", and your agent cannot see what you do in a static HTML preview. A baba has one state with two sides: a screen for you, and compact text for your agent. Clicking never starts an agent turn. When you reply in chat, your agent reads what you changed and builds on it. If you need another view or control, ask for it, and your agent changes the baba without losing your work.
+A chat message is a slow way to say "move this left", and your agent cannot see what you do in a static HTML preview. In a baba you both change one state. Clicking never starts an agent turn. When you reply in chat, your agent reads what you changed and builds on it.
 
-babavoss is what keeps babas alive: it wakes them, saves them, updates them, and connects them to you, your agents, and your computer.
-
-## Who this is for
-
-- **Use it if** you work in Claude Code, Codex, or Antigravity and some work does not fit a chat: diagrams, side-by-side comparisons, timelines, tuning values, or sorting many items.
-- **Skip it if** plain chat and file edits already cover everything you need.
+**Use it if** you work with an agent and some work does not fit a chat: diagrams, comparisons, tuning values, or sorting many items. **Skip it if** plain chat and file edits cover what you need.
 
 ## Install
 
-One `baba` binary for macOS or Linux runs everything. You need Bun 1.4+ only to write skills with the UI kit. It works with Claude Code, Codex, Antigravity, and any [Agent Skills](https://agentskills.io) harness.
-
-Install user-wide via [skills.sh](https://skills.sh) (leave out `-g` for one project):
+You need macOS or Linux, and Claude Code, Codex, Antigravity, or another [Agent Skills](https://agentskills.io) harness. Install the `babavoss` skill with [skills.sh](https://skills.sh) (leave out `-g` for one project):
 
 ```sh
 npx skills add alanremarc/babavoss -g
 ```
 
-Pick **`babavoss`**. The first time your agent uses `babavoss`, it downloads the binary from GitHub Releases, or builds it from source, and opens Baba Studio on your project. If the host does not start by itself yet, your agent gives you a link to `Settings`, where you can turn that on.
+Then ask your agent to open Baba Studio on your project:
+
+1. It downloads the `baba` binary from GitHub Releases, starts the voss, and gives you a link.
+2. If the voss does not start by itself yet, your agent also gives you a link to `Settings`, where you can turn that on.
+3. Studio starts empty, because babavoss brings no babas of its own. Ask your agent to write a skill with a **blueprint**, which is what babas are made from. Writing one with the UI kit needs Bun 1.4+.
 
 ## How it works
 
-- **A skill brings a blueprint, and the blueprint spawns babas.** Each baba has its own code and state, and a name that says what it is about. Close it, and it sleeps on disk until you or an agent need it again.
-- **Babas live in your project,** in `.baba/babas/`, which git ignores. A git worktree is a home of its own.
-- **What the project should keep goes into git.** A skill can share state between all its babas in `.baba/blueprints/<skill>.json`, so it is reviewed, merged, and cloned like code.
-- **Everything stays on your computer.** The host listens on `127.0.0.1:7777`. Your settings and audit logs live in `~/.babavoss/`.
-- **Every baba has its own browser origin** and reaches your computer only through the host. Each call is labelled and recorded, and you choose which ones ask you first.
+- **Babas live in your project,** in `.baba/babas/`, which git ignores. Each git worktree has its own.
+- **A baba sleeps on disk** until you or an agent need it, and goes on where it stopped.
+- **What the project should keep goes into git.** The babas of one blueprint can share state in `.baba/blueprints/<skill>.json`.
+- **The voss runs on your computer,** at `127.0.0.1:7777`. Your settings and audit logs live in `~/.babavoss/`.
+- **A baba reaches files, programs, and the network only through the voss,** in your name. Each call is recorded, and you choose which ones ask you first.
 
 ---
 
-[Demo](https://babavoss.org) · [Agent manual & SDK](skills/babavoss/SKILL.md) · [Architecture](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0
+[Demo](https://babavoss.org) · [Agent manual & SDK](skills/babavoss/SKILL.md) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0

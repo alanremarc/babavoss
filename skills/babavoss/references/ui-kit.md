@@ -14,10 +14,10 @@ Use `babavoss/ui` with `babavoss/styles.css` for a screen unless something else 
 - `ui/index.tsx`:
   ```tsx
   import "./styles.css"
-  import { Frame, Header, Content, mountBabaUi, useBaba } from "babavoss/ui"
+  import { Frame, Header, Content, mountScreen, useBaba } from "babavoss/ui"
 
   function Page() {
-    const { view, offered, act } = useBaba("/") // or "/ui", if agents read "/" in parts
+    const { view, offered, act } = useBaba("/")
     return (
       <Frame.Sheet headerNav={<Header.Title>{view?.title ?? ""}</Header.Title>}>
         <Content.Prose>{/* draw view.facts, and show a control only if offered.has("its action") */}</Content.Prose>
@@ -25,18 +25,16 @@ Use `babavoss/ui` with `babavoss/styles.css` for a screen unless something else 
     )
   }
 
-  if (typeof window !== "undefined" && !window.__BABA_HEADLESS) {
-    mountBabaUi(Page)
-  }
+  mountScreen(Page)
   ```
-- **Settings of the skill (optional):** set `"settings": true` in `blueprint.json` and call `mountBabaUi(Page, { settings: SettingsPage })`. Studio shows that component in the skill's `Settings`. Values are saved under `skills.<name>` for the person, the home, or this computer only (`User > Home > Local`), and open babas get them at once:
+- **Settings of the skill (optional):** set `"settings": true` in `blueprint.json` and call `mountScreen(Page, { settings: SettingsPage })`. Studio shows that component in the skill's `Settings`. Values are saved under `skills.<name>` for the person, the home, or this checkout. `local` wins over `home`, and `home` over `person`. Open screens get a change at once:
   ```tsx
   import { Input, SkillSettingRow, SkillSettingsSheet, useSkillSettings } from "babavoss/ui"
 
   const DEFAULTS = { defaultBase: "main" } as const
   function SettingsPage() {
     const { snapshot, isHomeScoped, patch, reset } = useSkillSettings({ ...DEFAULTS })
-    const [layer, setLayer] = useState<"user" | "home" | "local">(isHomeScoped ? "local" : "user")
+    const [layer, setLayer] = useState<"person" | "home" | "local">(isHomeScoped ? "local" : "person")
     return (
       <SkillSettingsSheet title="Settings" snapshot={snapshot} defaults={DEFAULTS} activeLayer={layer} onActiveLayerChange={setLayer} onReset={reset}>
         <SkillSettingRow settingKey="defaultBase" label="Default base branch">
@@ -51,7 +49,7 @@ Use `babavoss/ui` with `babavoss/styles.css` for a screen unless something else 
 
 ## 2. One Subject, One Frame
 
-Studio already has the list of babas, tabs, and a menu for each. So a screen shows **one subject**: one review, one board, one run. Add no list of babas and no second navigation. If a baba holds several items, a quiet dropdown is enough.
+Studio already lists the babas and gives each a menu. So a screen shows **one subject**, and adds no list of babas and no second navigation. If a baba holds several items, a quiet dropdown is enough.
 
 Pick **one** `Frame.*`, or a plain full-height scroll sheet, and fill it with `Content.*`, `Sidebar.*`, `Header.*`, and `Toolbar.*`:
 
@@ -77,7 +75,7 @@ Import directly from `babavoss/ui` — never hand-roll raw unstyled `<select>`, 
 
 ## 4. Theme Tokens & Taste Rules (Tailwind v4)
 
-Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint, and later changes arrive as the `window` event `babastudio:appearance`.
+The voss puts the person's persisted OKLCH theme (`Neutral`, `Absolutely`, `Ocean`, or custom `hue`/`tint`/`vivid`, plus `dark`/`light`, `data-side`, `data-motion`, `--scale`) into every page before first paint, and later changes arrive as the `window` event `baba:appearance`.
 
 **Never write literal hex/rgb colors, custom fonts, or arbitrary pixel sizes where a token fits:**
 
@@ -91,4 +89,4 @@ Baba Studio injects the person's persisted OKLCH theme (`Neutral`, `Absolutely`,
 | **Charts & categories** | `chart-1` .. `chart-5` (auto-derived accent ramp), `cat-1` .. `cat-6` (fixed-hue categorical ramp) |
 | **Conventions** | `dark:`, `side-left:`, `side-right:`, `motion-safe:`, `motion-reduce:` |
 
-**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("babastudio:appearance", repaint)` so your drawing follows when the person changes the theme.
+**Custom Canvas / WebGL stages:** Read `getComputedStyle(document.documentElement)` (`--background`, `--sidebar`, `--card`, `--border`, `--foreground`, `--muted-foreground`, `--primary`) and listen to `window.addEventListener("baba:appearance", repaint)` so your drawing follows when the person changes the theme.

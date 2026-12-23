@@ -16,8 +16,8 @@ Call `act()` when the person clicks, submits, presses a key, or drops something.
 ### Rule 4 — Keep No Copy of the State
 The state lives in `blueprint.ts`. The screen may keep what is only about the screen: hover, an open menu, camera position, a draft that is not submitted yet. Never keep a copy of the work in React state, a store, or `localStorage`.
 
-### Rule 5 — The Host Runs It, Not Your Tab
-No tab runs a baba: the host does, and every tab shows that one run. Read and act only through `useBaba` or the bridge. Keep in the tab only what belongs to that one screen, such as scroll or half-typed text. What an agent should know belongs in the state.
+### Rule 5 — The Voss Runs It, Not Your Tab
+No tab runs a baba: the voss does, and every tab shows that one run. Read and act only through `useBaba` or `window.__babaScreen`. A screen makes no host calls. Keep in the tab only what belongs to that one screen, such as scroll or half-typed text. What an agent should know belongs in the state.
 
 ### Rule 6 — Spatial Invariance (Zero Layout Jumps)
 Conditional state must never alter intrinsic box geometry; reserve the envelope or render out-of-flow.
@@ -34,7 +34,7 @@ Conditional state must never alter intrinsic box geometry; reserve the envelope 
 - **Scrollbars or dynamic readouts resizing containers**
   - *Naive:* Let an `8px` scrollbar pop in/out or proportional digits (`95%` → `100%`) shift centered columns and neighboring controls.
   - *Leap:* Put `stable-gutter` (`scrollbar-gutter: stable`) on primary scroll sheets and `tabular-nums` + `min-w-[Xch]` on live readouts.
-- **Verification Wince:** Toggle every tab, filter, override, and hover state while watching unchanged siblings — any `1px` movement in an unrelated element fails the layout contract.
+- **Verification:** Toggle every tab, filter, override, and hover state while watching unchanged siblings — any `1px` movement in an unrelated element fails the layout contract.
 
 ### Rule 7 — Read-First, Act-on-Demand (No CRUD Form Walls)
 Agents fill a baba through the CLI. People open it to see what is true, to judge, and to change one thing.
@@ -50,6 +50,5 @@ Agents fill a baba through the CLI. People open it to see what is true, to judge
 
 ## Also
 
-- Mount only if `!window.__BABA_HEADLESS`, so a baba without a tab never loads the screen.
 - Follow the route: when the agent works on a route, the person should reach the same one in one click.
 - Show the `reason` of a `422` next to the control that caused it, and let changes by the agent appear while the person watches.

@@ -11,17 +11,18 @@
 
 - **The program > a rule in `SKILL.md`:** A rule competes for attention in every turn.
   - **Reject:** A line that tells agents not to forget a param.
-  - **Prefer:** Not offering the action yet, taking the id from the route, or a refusal that names every gap.
+  - **Prefer:** Not offering the action yet, taking the id from `context.route`, or a refusal that names every gap.
 
 ```text
 finding                                     where           what to do
 offered_action_refused, refusal_loop        blueprint.ts    offer the action only when it can succeed; say in facts what blocks it
-unstructured_fact, view_bloat               blueprint.ts    flatten facts, split long lists by route, move the screen's data to /ui
+unstructured_fact                           blueprint.ts    flatten the fact or split it; if only the screen needs it, serve it on /ui, which is not checked for this
+view_bloat                                  blueprint.ts    return less on that route
 unscoped_route, diff_amplification          blueprint.ts    give each route its own facts; split one big fact into small ones
 undocumented_action, vague_answer           blueprint.ts    describe actions and params; say what changed; name every gap
-noisy_gen_churn, conflict_churn             blueprint.ts    quiet: true for looking around; smaller actions, so people and agents collide less
-read_storm                                  blueprint.ts    put the missing fact on the first route
-capability_denied                           blueprint.json  declare the path, or stop reaching for it
+noisy_gen_churn, conflict_churn             blueprint.ts    quiet: true for what is not worth keeping; smaller actions, so people and agents collide less
+read_storm                                  blueprint.ts    put the missing fact on the route agents read
+undeclared_path                             blueprint.json  declare the path, or stop reaching for it
 slow_path                                   blueprint.ts    read less, or keep a result between views
 wrong skill loaded, or a habit to break     SKILL.md        sharpen the description, or add one line and cut another
 ```

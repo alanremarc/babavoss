@@ -4,11 +4,38 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 
 ## 0.95.0
 
-**Breaking: the skills `explorer`, `imagine`, `review`, and `verification` are gone from this repository.** They were written before the baba model, each as one app per home. New skills will follow, written from scratch for it.
+**Breaking: everything old is gone.** A baba is one folder with a program and its state, and only a host runs it. The voss is that host. `docs/DESIGN.md` is rewritten from that sentence, and the code now uses its words only. Nothing from before this version is read any more.
 
-- **Their last version is in the tag `v0.94.0`.**
-- **A baba one of them made keeps its own code and goes on working.** Without the skill, no new one can be started.
-- **For skill authors:** the complete example of blueprint state moved to `tests/fixtures/notes/blueprint.ts`.
+**Every skill must be rebuilt, and most need small edits.**
+
+- **A baba made by an older build does not run.** Rebuild its skill with this version, then `baba reload <babaId>`. Its state is kept.
+- **`blueprint.json` declares `paths`, not `capabilities`:** `"paths": { "read": [...], "write": [...], "watch": [...] }`. `host.exec` and `host.net` need no entry. `$WORKSPACE`, `surface.json`, and `dist/surface.js` are no longer read.
+- **A screen is mounted with `mountScreen`** (was `mountBabaUi`). Its page loads only `ui.js`, and it makes no host calls: it reaches the program through `useBaba` or `window.__babaScreen` (was `__babaBridge`).
+- **`registerBaba`, `getHost`, and `defineBlueprint` come from `babavoss/core`.** The four `legacy` files, `role`, `stealLease`, `isHeadless`, and `mountWhenInteractive` are gone.
+- **`story()` returns `calls`** (was `syscalls`) and takes `homeDir` and `declaredPaths`.
+- **Error codes:** `E_LEASE_LOST` is `E_RUNS_ELSEWHERE` (always `423`), `E_CAPABILITY_DENIED` is `E_NOT_DECLARED`, `E_RUNTIME_FAILED` is `E_PROGRAM_FAILED`.
+- **The appearance event is `baba:appearance`,** and the settings page is `?__page=settings` with `window.__BABA_PAGE`.
+
+**For agents and scripts.**
+
+- **`baba voss start|stop|restart|status`** replaces `baba daemon …`. `ls`, `tasks`, `pack`, `--project`, and `--headless` are gone: `baba open <skill>` always wakes the baba without a screen.
+- **A baba is `asleep`, `awake`, or `shown`.** `baba list` prints these words, and JSON has them in `status` (was `runtime`).
+- **API:** `POST /__api/babas` starts a baba (was `/__api/open`), and `POST /__api/babas/<babaId>/close|reload` replace the old routes. The token header is `X-Baba-Token`.
+- **Audit lines say `kind: "call"` with the field `call`.** Studio skips older lines.
+- **Environment:** `BABAVOSS_MODE` replaces `BABAVOSS_HOST_MODE`. `BABAVOSS_HOME` and all `SURFACE_*` names are no longer read.
+
+**On your machine.**
+
+- **Remove the service with the old `baba` before you upgrade:** `baba service remove`, install this version, then `baba service install`. The unit is now `babavoss.service`.
+- **Saves from before 0.94.0 are no longer moved.** Start 0.94.0 once if you still have some.
+
+**Fixed.**
+
+- **A host call made while a view is built keeps its cause.** An agent's `send` made there was judged by the person's rule.
+- **A screen's action that could not be saved says so.** It used to be acknowledged.
+- **A screen cannot make host calls.** Only the program in the voss can.
+
+**The skills `explorer`, `imagine`, `review`, and `verification` are gone from this repository.** They were written before the baba model. Their last version is in the tag `v0.94.0`. New skills will follow, written from scratch.
 
 ## 0.94.0
 
