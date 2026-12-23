@@ -25,6 +25,8 @@ export function getHost(): Host {
 export interface BlueprintSpec<TState> {
   readonly initial: () => TState
   readonly view: (state: Readonly<TState>, route: string) => BabaView | Promise<BabaView>
+  /** Tells a view in words for an agent. It gets the view alone, never the state. */
+  readonly text?: BabaProgram["text"]
   readonly act: (
     state: TState,
     action: string,
@@ -75,6 +77,7 @@ export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgra
       state = spec.load ? spec.load(cloneJson(saved)) : cloneJson(saved as TState)
     },
 
+    ...(spec.text ? { text: spec.text } : {}),
     ...(spec.birth ? { birth: spec.birth } : {}),
   }
 }

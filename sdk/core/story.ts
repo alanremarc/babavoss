@@ -195,7 +195,11 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
     saved = cloneJson(options.initialState)
   }
 
-  const show = async (route: string): Promise<BabaView> => withActions(await program.view(route))
+  const show = async (route: string): Promise<BabaView> => {
+    const view = withActions(await program.view(route))
+
+    return program.text ? { ...view, text: await program.text(view) } : view
+  }
   const cursors = new RouteCursorStore()
   const skillName = options.skill ?? "story-skill"
 

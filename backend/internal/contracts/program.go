@@ -22,6 +22,18 @@ type BabaView struct {
 	Facts   map[string]any     `json:"facts"`
 	Actions []ActionDescriptor `json:"actions"`
 	Links   []string           `json:"links,omitempty"`
+	// Text is what the program tells an agent of this view, in the order to read it. Without it an agent gets the
+	// facts and the actions as a listing.
+	Text []TextPart `json:"text,omitempty"`
+}
+
+// TextPart is one part of what a baba tells an agent: its words, and the offered actions that stand with them.
+type TextPart struct {
+	// Key names the part from one read to the next. A later read carries only the parts that changed.
+	Key  string `json:"key"`
+	Text string `json:"text"`
+	// Actions names offered actions. One that the view does not offer is left out.
+	Actions []string `json:"actions,omitempty"`
 }
 
 // ActResult is the union result of window.__baba.act(action, payload) (success or 422 refusal).

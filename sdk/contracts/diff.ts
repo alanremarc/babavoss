@@ -22,9 +22,19 @@ export interface LinkDiff {
   readonly removed: readonly string[]
 }
 
+/** One part of a view's text that reads differently now. `said` is the part whole, with its actions. */
+export interface TextChange {
+  readonly key: string
+  readonly kind: FactChangeKind
+  readonly said?: string
+}
+
 export interface ViewDiff {
   readonly route: string
   readonly titleChanged?: { readonly before: string; readonly after: string }
+  /** The view is told in text: `text` holds what changed, and `facts` and `actions` stay empty. */
+  readonly told?: boolean
+  readonly text?: readonly TextChange[]
   readonly facts: readonly FactChange[]
   readonly actions: ActionDiff
   readonly links: LinkDiff

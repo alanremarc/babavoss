@@ -17,13 +17,26 @@ export interface ActionDescriptor {
   readonly params?: Readonly<Record<string, ActionParam>>
 }
 
-/** What a baba shows for one route. */
+/**
+ * One part of a view told in words for an agent. A later read sends a part again only when its words changed, so
+ * `key` must stay the same while the part is about the same thing.
+ */
+export interface TextPart {
+  readonly key: string
+  readonly text: string
+  /** Names of offered actions to list under this part. An action the view does not offer is left out. */
+  readonly actions?: readonly string[]
+}
+
+/** What a baba shows for one route: what is true there and what can be done. */
 export interface BabaView {
   readonly route: string
   readonly title: string
   readonly facts: Readonly<Record<string, unknown>>
   readonly actions: readonly ActionDescriptor[]
   readonly links?: readonly string[]
+  /** The view told for an agent. The host sets it from the program's `text`. */
+  readonly text?: readonly TextPart[]
 }
 
 export interface ActSuccess {
@@ -55,6 +68,11 @@ export interface BirthInput {
 
 export interface BabaProgram {
   view(route: string): BabaView | Promise<BabaView>
+  /**
+   * Optional. Tells a view in words for an agent: ordered parts, each with the actions that belong to it. It may only
+   * say what the view holds. Without it an agent reads the facts and the actions as a listing.
+   */
+  text?(view: BabaView): readonly TextPart[] | Promise<readonly TextPart[]>
   act(action: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
   load(state: unknown): void | Promise<void>

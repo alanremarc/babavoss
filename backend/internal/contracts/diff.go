@@ -64,14 +64,26 @@ type LinkDiff struct {
 	Removed []string `json:"removed"`
 }
 
+// TextChange is one part of a baba's text that an agent has not read in this form: new, changed, or gone.
+type TextChange struct {
+	Key  string         `json:"key"`
+	Kind FactChangeKind `json:"kind"`
+	// Said is the part as an agent reads it now, with its actions. It is empty for a part that is gone.
+	Said string `json:"said,omitempty"`
+}
+
 // ViewDiff is the structured net-diff between two BabaViews on the same route.
 type ViewDiff struct {
 	Route        string       `json:"route"`
 	TitleChanged *TitleChange `json:"titleChanged,omitempty"`
-	Facts        []FactChange `json:"facts"`
-	Actions      ActionDiff   `json:"actions"`
-	Links        LinkDiff     `json:"links"`
-	Empty        bool         `json:"empty"`
+	// Told is set for a view with a text of its own. Then Text holds what changed, and Facts and Actions stay empty:
+	// an agent reads the text, not the facts.
+	Told    bool         `json:"told,omitempty"`
+	Text    []TextChange `json:"text,omitempty"`
+	Facts   []FactChange `json:"facts"`
+	Actions ActionDiff   `json:"actions"`
+	Links   LinkDiff     `json:"links"`
+	Empty   bool         `json:"empty"`
 }
 
 // RouteCursor stores the last observed view and generation for a baba route.

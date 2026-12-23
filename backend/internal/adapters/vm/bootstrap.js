@@ -339,7 +339,13 @@
           }
           let result;
           if (msg.type === "view") {
-            result = await descend(msg.cause, () => programRef.view(msg.route));
+            result = await descend(msg.cause, async () => {
+              const view = await programRef.view(msg.route);
+              if (typeof programRef.text !== "function" || !view || typeof view !== "object") {
+                return view;
+              }
+              return { ...view, text: await programRef.text(view) };
+            });
           } else if (msg.type === "act") {
             result = await descend(msg.cause, () => programRef.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
           } else if (msg.type === "dump") {

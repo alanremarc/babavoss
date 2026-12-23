@@ -128,3 +128,81 @@ func TestDeepEqualNumericParity(t *testing.T) {
 		t.Fatalf("expected differing maps not to be deepEqual")
 	}
 }
+
+var (
+	toldViewA = contracts.BabaView{
+		Route: "/",
+		Title: "Canvas",
+		Facts: map[string]any{"cards": 1},
+		Actions: []contracts.ActionDescriptor{
+			{Name: "add", Description: "Add a card", Params: map[string]contracts.ActionParam{"title": {Type: "string", Required: true}}},
+			{Name: "remove", Description: "Remove a card", Params: map[string]contracts.ActionParam{"id": {Type: "string", Required: true}}},
+		},
+		Links: []string{"/card/c1"},
+		Text: []contracts.TextPart{
+			{Key: "how", Text: "A canvas holds cards.\n", Actions: []string{"add", "clear"}},
+			{Key: "card c1", Text: "c1 First"},
+		},
+	}
+
+	toldViewB = contracts.BabaView{
+		Route:   "/",
+		Title:   "Canvas",
+		Facts:   map[string]any{"cards": 1},
+		Actions: toldViewA.Actions,
+		Links:   []string{"/card/c2"},
+		Text: []contracts.TextPart{
+			{Key: "how", Text: "A canvas holds cards.", Actions: []string{"add"}},
+			{Key: "card c2", Text: "c2 Second"},
+		},
+	}
+)
+
+func TestToldViewIsReadAsItsText(t *testing.T) {
+	full := FormatView("canvas", 3, toldViewA)
+	wantFull := strings.Join([]string{
+		"canvas / (gen 3) — Canvas",
+		"",
+		"A canvas holds cards.",
+		"  - add(title:string) — Add a card",
+		"",
+		"c1 First",
+		"",
+		"You can also:",
+		"  - remove(id:string) — Remove a card",
+		"",
+		"links: /card/c1",
+	}, "\n")
+	if full != wantFull {
+		t.Fatalf("FormatView =\n%s\nwant\n%s", full, wantFull)
+	}
+
+	diff := computeViewDiff(toldViewA, toldViewB)
+	if !diff.Told || diff.Empty || len(diff.Facts) != 0 {
+		t.Fatalf("unexpected diff: %+v", diff)
+	}
+	wantText := []contracts.TextChange{
+		{Key: "card c2", Kind: contracts.FactAdded, Said: "c2 Second"},
+		{Key: "card c1", Kind: contracts.FactRemoved},
+	}
+	if !reflect.DeepEqual(diff.Text, wantText) {
+		t.Fatalf("diff.Text = %#v, want %#v", diff.Text, wantText)
+	}
+	got := FormatViewDiff("canvas", 3, 4, diff)
+	want := strings.Join([]string{
+		"canvas / (diff gen 3 -> 4)",
+		"",
+		"c2 Second",
+		"",
+		"no longer said: card c1",
+		"",
+		"links: +/card/c2, -/card/c1",
+	}, "\n")
+	if got != want {
+		t.Fatalf("FormatViewDiff =\n%s\nwant\n%s", got, want)
+	}
+
+	if same := computeViewDiff(toldViewA, toldViewA); !same.Empty {
+		t.Fatalf("expected an empty diff for the same text, got %+v", same)
+	}
+}

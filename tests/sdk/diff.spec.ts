@@ -134,4 +134,63 @@ describe("diff & concurrency guard", () => {
     expect(computeViewDiff(view, view).empty).toBe(true)
     expect(formatView("notes (p-1)", 1, view)).toContain("count: 1")
   })
+
+  it("reads a view that has text as its text, and later only the parts that changed", () => {
+    const actions: BabaView["actions"] = [
+      { name: "add", description: "Add a card", params: { title: { type: "string", required: true } } },
+      { name: "remove", description: "Remove a card", params: { id: { type: "string", required: true } } },
+    ]
+    const before: BabaView = {
+      route: "/",
+      title: "Canvas",
+      facts: { cards: 1 },
+      actions,
+      links: ["/card/c1"],
+      text: [
+        { key: "how", text: "A canvas holds cards.\n", actions: ["add", "clear"] },
+        { key: "card c1", text: "c1 First" },
+      ],
+    }
+    const after: BabaView = {
+      ...before,
+      links: ["/card/c2"],
+      text: [
+        { key: "how", text: "A canvas holds cards.", actions: ["add"] },
+        { key: "card c2", text: "c2 Second" },
+      ],
+    }
+
+    expect(formatView("canvas", 3, before)).toBe([
+      "canvas / (gen 3) — Canvas",
+      "",
+      "A canvas holds cards.",
+      "  - add(title:string) — Add a card",
+      "",
+      "c1 First",
+      "",
+      "You can also:",
+      "  - remove(id:string) — Remove a card",
+      "",
+      "links: /card/c1",
+    ].join("\n"))
+
+    const diff = computeViewDiff(before, after)
+
+    expect(diff.told).toBe(true)
+    expect(diff.facts).toEqual([])
+    expect(diff.text).toEqual([
+      { key: "card c2", kind: "added", said: "c2 Second" },
+      { key: "card c1", kind: "removed" },
+    ])
+    expect(formatViewDiff("canvas", 3, 4, diff)).toBe([
+      "canvas / (diff gen 3 -> 4)",
+      "",
+      "c2 Second",
+      "",
+      "no longer said: card c1",
+      "",
+      "links: +/card/c2, -/card/c1",
+    ].join("\n"))
+    expect(computeViewDiff(before, before).empty).toBe(true)
+  })
 })

@@ -232,6 +232,20 @@ func computeViewDiff(prev, next contracts.BabaView) contracts.ViewDiff {
 		Removed: removedLinks,
 	}
 
+	if len(next.Text) > 0 {
+		text := textChanges(prev, next)
+		return contracts.ViewDiff{
+			Route:        next.Route,
+			TitleChanged: titleChanged,
+			Told:         true,
+			Text:         text,
+			Facts:        []contracts.FactChange{},
+			Actions:      contracts.ActionDiff{Added: []contracts.ActionDescriptor{}, Removed: []string{}, Changed: []contracts.ActionDescriptor{}},
+			Links:        links,
+			Empty:        titleChanged == nil && len(text) == 0 && len(addedLinks) == 0 && len(removedLinks) == 0,
+		}
+	}
+
 	empty := titleChanged == nil &&
 		len(facts) == 0 &&
 		len(addedActions) == 0 &&
@@ -248,4 +262,30 @@ func computeViewDiff(prev, next contracts.BabaView) contracts.ViewDiff {
 		Links:        links,
 		Empty:        empty,
 	}
+}
+
+// textChanges lists the parts of next's text that prev did not say in the same words, and the parts that are gone.
+func textChanges(prev, next contracts.BabaView) []contracts.TextChange {
+	before := make(map[string]string)
+	for _, part := range SaidParts(prev) {
+		before[part.Key] = part.Said
+	}
+	changes := make([]contracts.TextChange, 0)
+	now := make(map[string]struct{})
+	for _, part := range SaidParts(next) {
+		now[part.Key] = struct{}{}
+		was, known := before[part.Key]
+		switch {
+		case !known:
+			changes = append(changes, contracts.TextChange{Key: part.Key, Kind: contracts.FactAdded, Said: part.Said})
+		case was != part.Said:
+			changes = append(changes, contracts.TextChange{Key: part.Key, Kind: contracts.FactChanged, Said: part.Said})
+		}
+	}
+	for _, part := range SaidParts(prev) {
+		if _, still := now[part.Key]; !still {
+			changes = append(changes, contracts.TextChange{Key: part.Key, Kind: contracts.FactRemoved})
+		}
+	}
+	return changes
 }

@@ -7,6 +7,7 @@ import type {
   LinkDiff,
   BabaNotice,
   RouteCursor,
+  TextChange,
   ViewDiff,
   ViewReadResult,
   BabaView,
@@ -136,6 +137,21 @@ export function computeViewDiff(before: BabaView, after: BabaView): ViewDiff {
     removed: removedLinks,
   }
 
+  if (next.text && next.text.length > 0) {
+    const text = textChanges(prev, next)
+
+    return {
+      route: next.route,
+      ...(titleChanged ? { titleChanged } : {}),
+      told: true,
+      text,
+      facts: [],
+      actions: { added: [], removed: [], changed: [] },
+      links,
+      empty: titleChanged === undefined && text.length === 0 && addedLinks.length === 0 && removedLinks.length === 0,
+    }
+  }
+
   const empty =
     titleChanged === undefined &&
     facts.length === 0 &&
@@ -153,6 +169,33 @@ export function computeViewDiff(before: BabaView, after: BabaView): ViewDiff {
     links,
     empty,
   }
+}
+
+/** The parts of `next`'s text that `prev` did not say in the same words, and the parts that are gone. */
+function textChanges(prev: BabaView, next: BabaView): TextChange[] {
+  const before = new Map(saidParts(prev).map((part) => [part.key, part.said]))
+  const now = saidParts(next)
+  const changes: TextChange[] = []
+
+  for (const part of now) {
+    const was = before.get(part.key)
+
+    if (was === undefined) {
+      changes.push({ key: part.key, kind: "added", said: part.said })
+    } else if (was !== part.said) {
+      changes.push({ key: part.key, kind: "changed", said: part.said })
+    }
+  }
+
+  const kept = new Set(now.map((part) => part.key))
+
+  for (const key of before.keys()) {
+    if (!kept.has(key)) {
+      changes.push({ key, kind: "removed" })
+    }
+  }
+
+  return changes
 }
 
 export function checkGen(expectedGen: number, currentGen: number): GenCheckResult {
@@ -308,11 +351,75 @@ export function formatNotices(notices: readonly BabaNotice[]): string {
     .join("\n")
 }
 
+/** One part of a view's text as an agent reads it: its words, then the offered actions it places. */
+export interface SaidPart {
+  readonly key: string
+  readonly said: string
+}
+
+/** The key of the part that lists the offered actions no part of the text placed. */
+export const OTHER_ACTIONS_KEY = "other actions"
+
+/**
+ * Turns the text of a view into what an agent reads. An action a part names but the view does not offer is left out,
+ * and an offered action that no part names is listed in a last part, so the text can neither promise nor hide an action.
+ */
+export function saidParts(shown: BabaView): SaidPart[] {
+  const view = withActions(shown)
+
+  if (!view.text || view.text.length === 0) {
+    return []
+  }
+
+  const offered = new Map(view.actions.map((action) => [action.name, action]))
+  const placed = new Set<string>()
+  const parts: SaidPart[] = []
+
+  for (const part of view.text) {
+    const lines = [part.text.replace(/[\n ]+$/, "")]
+
+    for (const name of part.actions ?? []) {
+      const action = offered.get(name)
+
+      if (action) {
+        lines.push(formatActionLine(action))
+        placed.add(name)
+      }
+    }
+    parts.push({ key: part.key, said: lines.join("\n") })
+  }
+
+  const rest = view.actions.filter((action) => !placed.has(action.name)).map(formatActionLine)
+
+  if (rest.length > 0) {
+    parts.push({ key: OTHER_ACTIONS_KEY, said: ["You can also:", ...rest].join("\n") })
+  }
+
+  return parts
+}
+
+function formatText(view: BabaView): string[] {
+  const lines: string[] = []
+
+  for (const part of saidParts(view)) {
+    lines.push("", part.said)
+  }
+  if (view.links && view.links.length > 0) {
+    lines.push("", `links: ${view.links.join(", ")}`)
+  }
+
+  return lines
+}
+
 export function formatView(label: string, gen: number, shown: BabaView): string {
   const view = withActions(shown)
   const lines: string[] = [
     `${label} ${view.route} (gen ${gen}) — ${view.title}`,
   ]
+
+  if (view.text && view.text.length > 0) {
+    return [...lines, ...formatText(view)].join("\n")
+  }
 
   const factEntries = Object.entries(view.facts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 
@@ -348,6 +455,22 @@ export function formatViewDiff(label: string, fromGen: number, gen: number, diff
 
   if (diff.titleChanged) {
     lines.push(`title: ${JSON.stringify(diff.titleChanged.before)} -> ${JSON.stringify(diff.titleChanged.after)}`)
+  }
+
+  const gone: string[] = []
+
+  for (const part of diff.text ?? []) {
+    if (part.kind === "removed") {
+      gone.push(part.key)
+    } else {
+      lines.push("", part.said ?? "")
+    }
+  }
+  if (gone.length > 0) {
+    lines.push("", `no longer said: ${gone.join(", ")}`)
+  }
+  if (diff.told && (diff.links.added.length > 0 || diff.links.removed.length > 0)) {
+    lines.push("")
   }
 
   if (diff.facts.length > 0) {

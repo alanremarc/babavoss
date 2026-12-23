@@ -1,4 +1,4 @@
-// Pure measures of a view: how big and how deep its facts are, and which actions lack a description.
+// Pure measures of a view as an agent reads it: how big and how deep its facts or the parts of its text are, and which actions lack a description.
 package core
 
 import (
@@ -55,7 +55,17 @@ func valueNestingDepth(v any) int {
 // InspectViewMetrics computes deterministic baba-output quality metrics from a BabaView.
 func InspectViewMetrics(view contracts.BabaView) ViewQualityMetrics {
 	var out ViewQualityMetrics
-	if len(view.Facts) > 0 {
+	if said := SaidParts(view); len(said) > 0 {
+		// An agent reads the text of such a view, not its facts: a part is what a later read sends again whole.
+		sum := sha256.New()
+		for _, part := range said {
+			if len(part.Said) > out.MaxFactBytes {
+				out.MaxFactBytes = len(part.Said)
+			}
+			sum.Write([]byte(part.Key + "\x00" + part.Said + "\x00"))
+		}
+		out.FactsHash = hex.EncodeToString(sum.Sum(nil)[:6])
+	} else if len(view.Facts) > 0 {
 		for _, v := range view.Facts {
 			if raw, err := json.Marshal(v); err == nil && len(raw) > out.MaxFactBytes {
 				out.MaxFactBytes = len(raw)

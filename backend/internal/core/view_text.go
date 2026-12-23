@@ -153,10 +153,69 @@ func FormatHeldCall(call contracts.HeldCall) string {
 	return fmt.Sprintf("the person must approve %q → %s\n  they approve or decline it in Baba Studio: %s", name, call.Target, call.StudioURL)
 }
 
+// SaidPart is one part of a view's text as an agent reads it: its words, then the offered actions it places.
+type SaidPart struct {
+	Key  string
+	Said string
+}
+
+// OtherActionsKey names the part that lists the offered actions no part of the text placed.
+const OtherActionsKey = "other actions"
+
+// SaidParts turns the text of a view into what an agent reads. An action a part names but the view does not offer is
+// left out, and an offered action that no part names is listed in a last part, so the text can neither promise nor
+// hide an action.
+func SaidParts(view contracts.BabaView) []SaidPart {
+	if len(view.Text) == 0 {
+		return nil
+	}
+	offered := make(map[string]contracts.ActionDescriptor, len(view.Actions))
+	for _, action := range view.Actions {
+		offered[action.Name] = action
+	}
+	placed := make(map[string]struct{})
+	parts := make([]SaidPart, 0, len(view.Text)+1)
+	for _, part := range view.Text {
+		lines := []string{strings.TrimRight(part.Text, "\n ")}
+		for _, name := range part.Actions {
+			if action, ok := offered[name]; ok {
+				lines = append(lines, formatActionLine(action))
+				placed[name] = struct{}{}
+			}
+		}
+		parts = append(parts, SaidPart{Key: part.Key, Said: strings.Join(lines, "\n")})
+	}
+	rest := []string{"You can also:"}
+	for _, action := range view.Actions {
+		if _, ok := placed[action.Name]; !ok {
+			rest = append(rest, formatActionLine(action))
+		}
+	}
+	if len(rest) > 1 {
+		parts = append(parts, SaidPart{Key: OtherActionsKey, Said: strings.Join(rest, "\n")})
+	}
+	return parts
+}
+
+// formatText renders the text of a view: its parts in their order, a blank line between two.
+func formatText(view contracts.BabaView) []string {
+	lines := make([]string, 0)
+	for _, part := range SaidParts(view) {
+		lines = append(lines, "", part.Said)
+	}
+	if len(view.Links) > 0 {
+		lines = append(lines, "", "links: "+strings.Join(view.Links, ", "))
+	}
+	return lines
+}
+
 // FormatView renders a full BabaView as compact CLI text.
 func FormatView(label string, gen int, view contracts.BabaView) string {
 	lines := []string{
 		fmt.Sprintf("%s %s (gen %d) — %s", label, view.Route, gen, view.Title),
+	}
+	if len(view.Text) > 0 {
+		return strings.Join(append(lines, formatText(view)...), "\n")
 	}
 
 	if len(view.Facts) > 0 {
@@ -200,6 +259,21 @@ func FormatViewDiff(label string, fromGen, gen int, diff contracts.ViewDiff) str
 			formatCompactValue(diff.TitleChanged.Before),
 			formatCompactValue(diff.TitleChanged.After),
 		))
+	}
+
+	gone := make([]string, 0)
+	for _, part := range diff.Text {
+		if part.Kind == contracts.FactRemoved {
+			gone = append(gone, part.Key)
+			continue
+		}
+		lines = append(lines, "", part.Said)
+	}
+	if len(gone) > 0 {
+		lines = append(lines, "", "no longer said: "+strings.Join(gone, ", "))
+	}
+	if diff.Told && (len(diff.Links.Added) > 0 || len(diff.Links.Removed) > 0) {
+		lines = append(lines, "")
 	}
 
 	if len(diff.Facts) > 0 {
