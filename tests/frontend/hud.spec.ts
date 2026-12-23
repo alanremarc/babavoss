@@ -1,12 +1,11 @@
 // Unit specs for what the HUD's sheets list, their arrow keys, and the addresses they lead to
 
 import { describe, expect, test } from "bun:test"
-import { awakeByHome } from "../../frontend/hud/use-voss.ts"
-import { stepOption, type Spot } from "../../frontend/list-row.ts"
-import { skillEntriesOf, skillPageOf } from "../../frontend/skill-entry.ts"
-import type { SkillSummary } from "../../frontend/skills/salience/index.ts"
-import { babaPlace, parseRoute, settingsScopeOf, skillPlace } from "../../frontend/studio-routes.ts"
-import type { ApiBabaSummary, ApiSkillSummary, BabaStatus } from "../../sdk/contracts/index.ts"
+import { awakeByHome } from "../../frontend/core/babas.ts"
+import { type Spot, stepOption } from "../../frontend/core/keys.ts"
+import { skillEntriesOf, skillPageOf } from "../../frontend/core/skill-entry.ts"
+import { babaPlace, parseRoute, settingsScopeOf, skillPlace } from "../../frontend/core/studio-routes.ts"
+import type { ApiBabaSummary, ApiSkillSummary, BabaStatus, SkillSummary } from "../../sdk/contracts/index.ts"
 
 const skill = (name: string, more: Partial<ApiSkillSummary> = {}): ApiSkillSummary =>
   ({ name, description: "", version: "1", hasUi: true, bundleSha256: "", paths: {}, ...more }) as ApiSkillSummary

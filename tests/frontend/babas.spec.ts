@@ -11,8 +11,8 @@ import {
   isOpen,
   listBabas,
   readableAction,
-  timeAgo,
-} from "../../frontend/babas.ts"
+} from "../../frontend/core/babas.ts"
+import { timeAgo } from "../../frontend/core/figures.ts"
 import type { ApiBabaSummary, BabaChange } from "../../sdk/contracts/index.ts"
 
 const NOW = Date.parse("2026-12-22T12:00:00Z")

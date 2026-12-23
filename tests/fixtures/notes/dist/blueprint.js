@@ -15,10 +15,12 @@ var ERROR_CODES = {
 };
 // sdk/core/calls.ts
 var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_NOT_DECLARED];
-// sdk/core/program.ts
+// sdk/core/global-scope.ts
 function getScope() {
   return typeof window !== "undefined" ? window : globalThis;
 }
+
+// sdk/core/program.ts
 function registerBaba(program) {
   getScope().__baba = program;
   return program;

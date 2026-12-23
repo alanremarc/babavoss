@@ -2,12 +2,14 @@
 
 import { useState } from "react"
 import { Button } from "babavoss/ui"
-import type { ApiAnswerCallRequest, ApiBabaSummary, ApiHeldCallsResponse, HeldCall } from "../../sdk/contracts/index.ts"
-import { BabaAvatar } from "../baba-avatar.tsx"
-import { homeOfUrl } from "../homes.ts"
-import type { VossApi } from "../voss-connection.ts"
-import { CALL_KIND_LABEL, describeCause } from "../host-calls.ts"
-import { babaHint } from "./baba-row.tsx"
+import type { ApiBabaSummary, HeldCall } from "../../sdk/contracts/index.ts"
+import { babaHint } from "../core/babas.ts"
+import { homeOfUrl, homePath, pathOfUrl } from "../core/homes.ts"
+import { CALL_KIND_LABEL, describeCause } from "../core/host-calls.ts"
+import { isModified } from "../core/keys.ts"
+import { BabaAvatar } from "../parts/baba-face.tsx"
+import type { VossApi } from "../voss/connection.ts"
+import { answerCall } from "../voss/requests.ts"
 
 interface Around {
   readonly api: VossApi
@@ -28,11 +30,7 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
 
   const answer = async (approve: boolean) => {
     setAnswering(true)
-    const body: ApiAnswerCallRequest = { approve }
-    const res = await api<ApiHeldCallsResponse & { error?: { message: string } }>(
-      `/__api/calls/${encodeURIComponent(call.id)}`,
-      { method: "POST", body: JSON.stringify(body) },
-    ).catch(() => ({ error: { message: "Could not reach the voss" } }))
+    const res = await answerCall(api, call.id, approve).catch(() => ({ error: { message: "Could not reach the voss" } }))
 
     if (res.error) {
       setAnswering(false)
@@ -48,12 +46,12 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
     >
       <div className="flex min-w-0 flex-1 gap-2.5">
         <a
-          href={new URL(call.studioUrl, location.href).pathname}
+          href={pathOfUrl(call.studioUrl)}
           data-baba-id={call.babaId}
           aria-label="Show the baba that asks"
           title={baba ? babaHint(baba) : call.skill}
           onClick={(e) => {
-            if (baba && onPick && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+            if (baba && onPick && !isModified(e)) {
               e.preventDefault()
               onPick(baba)
             }
@@ -75,7 +73,7 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
             {elsewhere && (
               <>
                 In{" "}
-                <a href={`/${encodeURIComponent(elsewhere)}`} className="text-foreground/80 underline-offset-2 hover:underline">
+                <a href={homePath(elsewhere)} className="text-foreground/80 underline-offset-2 hover:underline">
                   {elsewhere}
                 </a>
                 {" · "}

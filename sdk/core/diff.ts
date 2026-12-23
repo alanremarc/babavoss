@@ -11,7 +11,7 @@ import type {
   ViewReadResult,
   BabaView,
 } from "../contracts/index.ts"
-import { withActions } from "./json.ts"
+import { sortKeys, withActions } from "./json.ts"
 
 export type GenCheckResult =
   | { readonly ok: true }
@@ -232,24 +232,8 @@ export class RouteCursorStore {
 const INLINE_FACT_MAX_LEN = 88
 const INLINE_DIFF_MAX_LEN = 120
 
-function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(canonicalize)
-  }
-  if (value !== null && typeof value === "object") {
-    const out: Record<string, unknown> = {}
-    for (const k of Object.keys(value as Record<string, unknown>).sort()) {
-      out[k] = canonicalize((value as Record<string, unknown>)[k])
-    }
-
-    return out
-  }
-
-  return value
-}
-
 function formatCompactValue(value: unknown): string {
-  return JSON.stringify(canonicalize(value))
+  return JSON.stringify(sortKeys(value))
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

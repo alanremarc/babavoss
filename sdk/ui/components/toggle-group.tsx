@@ -1,3 +1,5 @@
+// A group of toggles, shadcn's, in the kit's type scale
+
 "use client"
 
 import * as React from "react"

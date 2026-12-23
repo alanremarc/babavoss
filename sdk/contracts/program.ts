@@ -1,10 +1,9 @@
-// What a program is: its view, its actions, its state, and the host calls it can make
+// What a program is: its view, its actions, its state, the host calls it can make, and what its screen reaches it through
 
 import type { CallLabel } from "./calls.ts"
 import type { HostErrorShape } from "./errors.ts"
 import type { Birth, BlueprintState } from "./save.ts"
-import type { ConfigLayer } from "./scope.ts"
-import type { LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
+import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
 export interface ActionParam {
   readonly type: string
@@ -166,6 +165,33 @@ export interface SkillSettingsBridge {
   reset(layer: ConfigLayer, keys?: readonly string[]): Promise<LayeredSkillSettingsSnapshot>
 }
 
+export interface ViewChange {
+  readonly gen: number
+  readonly view: BabaView
+}
+
+export interface ActAnswer {
+  readonly gen: number
+  readonly result: ActResult
+  readonly view?: BabaView
+}
+
+export interface ViewAnswer {
+  readonly gen: number
+  readonly view: BabaView
+}
+
+/**
+ * A page as a screen of its baba. The voss runs the program: the page asks for views, sends actions, and hears when the
+ * view changes.
+ */
+export interface BabaScreen {
+  readonly gen: number
+  view(route?: string): Promise<ViewAnswer>
+  act(action: string, payload?: unknown, route?: string): Promise<ActAnswer>
+  subscribe(listener: (change: ViewChange) => void): () => void
+}
+
 /** What the voss sets on `window`, in a page of a baba and in the VM that runs its program. */
 export interface BabaBootstrapEnv {
   readonly __BABA_ID?: string
@@ -177,5 +203,7 @@ export interface BabaBootstrapEnv {
   __baba?: BabaProgram
   /** Only in the VM: a page makes no host calls. */
   __babaHost?: Host
+  /** The page's connection to its baba. Only a page has it. */
+  readonly __babaScreen?: BabaScreen
   __babaSkillSettings?: SkillSettingsBridge
 }

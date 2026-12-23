@@ -1,43 +1,22 @@
-// Pages of one skill: its promptware at five levels of zoom, with breadcrumbs, scrubbable Ladder, keyboard zoom, and Baba launcher
+// The pages of one skill: its promptware at five levels of zoom, from the skill to its source
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { PlayIcon, RefreshCwIcon } from "lucide-react"
-import { Button, cn, Content, usePref } from "babavoss/ui"
-import {
-  docOf,
-  framingKey,
-  headlineOf,
-  kindOf,
-  parseZoom,
-  pathOf,
-  paths,
-  primitiveOf,
-  scopeOf,
-  sequenceOf,
-  trailOf,
-  UNSCOPED,
-  type Level,
-  type SkillDetailView,
-  type Zoom,
-} from "./salience/index.ts"
-import { useStudio } from "../context.tsx"
+import { useMemo, useState, type ReactNode } from "react"
+import { Content, usePref } from "babavoss/ui"
+import { cameFromOf, primitivePlaceOf, stepsOf, targetsOf } from "../../core/skill-steps.ts"
+import { docOf, parseZoom, scopeOf, type Zoom } from "../../core/zoom.ts"
+import { useStudio } from "../../tab/context.ts"
+import { useSkill } from "../../voss/use-skill.ts"
 import { Crumb, PageBar } from "../studio-page.tsx"
 import { FramingLevel } from "./framing.tsx"
-import { Ladder, type Step } from "./ladder.tsx"
 import { CameFromContext, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
 import { SkillLevel } from "./skill.tsx"
+import { SkillTools } from "./skill-tools.tsx"
 import { SourceLevel } from "./source.tsx"
+import { useZoomKeys } from "./use-zoom-keys.ts"
 
-const ROOT_STEP: Step = { level: 1, route: "/", label: "Home" }
-const NOWHERE: ReadonlySet<string> = new Set()
-const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
-
-function isTyping(el: Element | null): boolean {
-  return el instanceof HTMLElement && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")
-}
-
+/** The route the person came from. */
 function usePrevious(route: string): string | undefined {
   const [seen, setSeen] = useState<{ route: string; previous?: string }>({ route })
 
@@ -49,193 +28,19 @@ function usePrevious(route: string): string | undefined {
 }
 
 export function SkillPage() {
-  const { skillEntries, continueSkill, refreshCore, route, navigate, api, home } = useStudio()
-  const [detailCache, setDetailCache] = useState<Record<string, SkillDetailView>>({})
+  const { api, home, navigate, refreshHome, route, skillEntries } = useStudio()
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const previous = usePrevious(route)
   const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "home", level: 1 }, [route])
   const slug = zoom.kind === "home" ? undefined : zoom.slug
-  const homeQuery = `?home=${encodeURIComponent(home.slug)}&scope=home`
-  const skill = slug ? detailCache[slug] : undefined
-  const detailRef = useRef(detailCache)
-  detailRef.current = detailCache
+  const { skill, refresh } = useSkill(api, home.slug, slug)
 
-  const refreshSkill = async (targetSlug: string) => {
-    try {
-      const det = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(targetSlug)}${homeQuery}`)
-      if (det && "slug" in det) {
-        setDetailCache((prev) => ({ ...prev, [targetSlug]: det }))
-      }
-    } catch {
-      // Ignore missing skill
-    }
-  }
-
-  useEffect(() => {
-    if (slug && !detailRef.current[slug]) {
-      void refreshSkill(slug)
-    }
-  }, [slug, homeQuery])
-
-  // Build magnification trail and reachable 5-slot targets
-  const trail = useMemo(() => trailOf(zoom, skill), [zoom, skill])
-  const steps: Step[] = useMemo(() => {
-    return trail.map((z) => {
-      if (z.kind === "home") {
-        return ROOT_STEP
-      }
-      if (z.kind === "skill") {
-        return { level: 2, route: pathOf(z), label: skill?.title ?? z.slug }
-      }
-      if (z.kind === "framing") {
-        const f = skill?.framings.find((x) => x.id === z.framing)
-
-        return { level: 3, route: pathOf(z), label: f?.name ?? (z.framing === UNSCOPED ? "Unscoped" : z.framing) }
-      }
-      if (z.kind === "rethink") {
-        return { level: 3, route: pathOf(z), label: "Rethink" }
-      }
-      if (z.kind === "primitive") {
-        const p = skill && primitiveOf(skill, z.section, z.id)
-
-        return { level: 4, route: pathOf(z), label: p ? KIND_TITLE[kindOf(p)] : z.id }
-      }
-
-      return { level: 5, route: pathOf(z), label: z.line ? `${z.doc}:${z.line}` : z.doc }
-    })
-  }, [trail, skill])
-
-  const targets: (Step | undefined)[] = useMemo(() => {
-    const slots: (Step | undefined)[] = [undefined, undefined, undefined, undefined, undefined]
-
-    for (const s of steps) {
-      slots[s.level - 1] = s
-    }
-    if (skill) {
-      if (!slots[2] && skill.framings[0]) {
-        const f = skill.framings[0]
-        slots[2] = { level: 3, route: paths.framing(skill.slug, f.id), label: f.name }
-      }
-      if (!slots[3] && skill.framings[0]) {
-        const sc = scopeOf(skill, skill.framings[0].id)
-        const firstP = sc && sequenceOf(sc)[0]
-
-        if (firstP) {
-          slots[3] = { level: 4, route: paths.primitive(skill.slug, firstP.section, firstP.item.id), label: headlineOf(firstP) }
-        }
-      }
-      if (!slots[4] && skill.files[0]) {
-        slots[4] = { level: 5, route: paths.source(skill.slug, skill.files[0].file), label: skill.files[0].file }
-      }
-    }
-
-    return slots
-  }, [steps, skill])
-
-  const cameFrom = useMemo<ReadonlySet<string>>(() => {
-    if (!previous) {
-      return NOWHERE
-    }
-    const prevZoom = parseZoom(previous)
-
-    if (!prevZoom || prevZoom.level <= zoom.level) {
-      return NOWHERE
-    }
-
-    return new Set([previous, ...trailOf(prevZoom, skill).map(pathOf)])
-  }, [previous, zoom.level, skill])
-
-  // Sibling navigation for Primitive level
-  const primitiveCtx = useMemo(() => {
-    if (zoom.kind !== "primitive" || !skill) {
-      return null
-    }
-    const p = primitiveOf(skill, zoom.section, zoom.id)
-
-    if (!p) {
-      return null
-    }
-    const sc = scopeOf(skill, framingKey(skill, p.item.framing))
-    const seq = sc ? sequenceOf(sc) : [p]
-    const idx = seq.findIndex((x) => x.section === p.section && x.item.id === p.item.id)
-    const prevP = idx > 0 ? seq[idx - 1] : undefined
-    const nextP = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : undefined
-
-    return {
-      primitive: p,
-      position: { n: Math.max(1, idx + 1), of: seq.length },
-      previous: prevP ? paths.primitive(skill.slug, prevP.section, prevP.item.id) : undefined,
-      next: nextP ? paths.primitive(skill.slug, nextP.section, nextP.item.id) : undefined,
-    }
-  }, [zoom, skill])
-
-  // Keyboard zoom grammar: Escape / ArrowLeft zooms out, ArrowRight zooms in, ArrowUp / ArrowDown moves siblings or rows
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(document.activeElement)) {
-        return
-      }
-      // An open menu or dialog owns the keys.
-      if (document.querySelector('[role="menu"], [role="dialog"]')) {
-        return
-      }
-      const parentStep = steps.length > 1 ? steps[steps.length - 2] : undefined
-
-      if (event.key === "Escape" || event.key === "ArrowLeft") {
-        if (parentStep) {
-          event.preventDefault()
-          navigate(parentStep.route)
-        }
-
-        return
-      }
-      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-        if (primitiveCtx) {
-          const target = event.key === "ArrowUp" ? primitiveCtx.previous : primitiveCtx.next
-
-          if (target) {
-            event.preventDefault()
-            navigate(target)
-          }
-
-          return
-        }
-        const rows = [...(stageEl?.querySelectorAll<HTMLElement>("[data-zoom-row]") ?? [])]
-
-        if (rows.length > 0) {
-          event.preventDefault()
-          const cur = rows.indexOf(document.activeElement as HTMLElement)
-          const delta = event.key === "ArrowDown" ? 1 : -1
-          const nextIdx = cur < 0 ? (delta > 0 ? 0 : rows.length - 1) : (cur + delta + rows.length) % rows.length
-          rows[nextIdx]?.focus()
-        }
-
-        return
-      }
-      if (event.key === "ArrowRight") {
-        const focusedRoute = (document.activeElement as HTMLElement | null)?.dataset?.route
-
-        if (focusedRoute) {
-          event.preventDefault()
-          navigate(focusedRoute)
-
-          return
-        }
-        const deeper = targets[zoom.level]
-
-        if (deeper) {
-          event.preventDefault()
-          navigate(deeper.route)
-        }
-      }
-    }
-    window.addEventListener("keydown", onKeyDown, true)
-
-    return () => window.removeEventListener("keydown", onKeyDown, true)
-  }, [steps, targets, zoom.level, primitiveCtx, stageEl, navigate])
-
-  const entry = skillEntries.find((e) => e.skill === slug)
+  const steps = useMemo(() => stepsOf(zoom, skill), [zoom, skill])
+  const targets = useMemo(() => targetsOf(steps, skill), [steps, skill])
+  const cameFrom = useMemo(() => cameFromOf(previous, zoom, skill), [previous, zoom, skill])
+  const place = useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill])
+  useZoomKeys({ steps, targets, level: zoom.level, primitive: place, stageEl })
 
   // Zoom crumbs below the skill; the page bar already names the home and the skill.
   const subSteps = steps.slice(2)
@@ -251,53 +56,22 @@ export function SkillPage() {
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
 
   const headerTools: ReactNode = zoom.level > 1 && (
-    <div className="flex items-center gap-1.5">
-      {zoom.kind === "source" && skill && skill.files.length > 1 && (
-        <div className="hidden items-center gap-1 md:flex">
-          {skill.files.map((f) => {
-            const active = doc?.file === f.file
-
-            return (
-              <Button
-                key={f.file}
-                size="xs"
-                variant={active ? "secondary" : "ghost"}
-                onClick={() => navigate(paths.source(skill.slug, f.file))}
-              >
-                {f.file.replace(/^references\//, "")}
-              </Button>
-            )
-          })}
-        </div>
-      )}
-      {zoom.kind === "source" && (
-        <Button size="xs" variant={dim ? "secondary" : "ghost"} onClick={() => setDim(!dim)}>
-          Dim mechanics
-        </Button>
-      )}
-      {entry?.opensBabas && (
-        <Button size="xs" variant="default" onClick={() => continueSkill(entry)}>
-          <PlayIcon className="size-3" />
-          <span className="max-sm:sr-only">Open baba</span>
-        </Button>
-      )}
-      <span className="flex max-sm:hidden">
-        <Ladder targets={targets} level={zoom.level as Level} />
-      </span>
-      <Button
-        size="icon-xs"
-        variant="ghost"
-        tip="Rescan skills"
-        onClick={() => {
-          void refreshCore()
-          if (slug) {
-            void refreshSkill(slug)
-          }
-        }}
-      >
-        <RefreshCwIcon className="size-3.5" />
-      </Button>
-    </div>
+    <SkillTools
+      skill={skill}
+      entry={skillEntries.find((e) => e.skill === slug)}
+      isSource={zoom.kind === "source"}
+      doc={doc}
+      dim={dim}
+      targets={targets}
+      level={zoom.level}
+      onDim={setDim}
+      onRescan={() => {
+        void refreshHome()
+        if (slug) {
+          void refresh(slug)
+        }
+      }}
+    />
   )
 
   let body: ReactNode
@@ -322,13 +96,13 @@ export function SkillPage() {
       <Content.Error title="Framing not found" message={`No framing "${zoom.framing}" in ${skill.slug}`} />
     )
   } else if (zoom.kind === "primitive") {
-    body = primitiveCtx ? (
+    body = place ? (
       <PrimitiveLevel
         skill={skill}
-        primitive={primitiveCtx.primitive}
-        position={primitiveCtx.position}
-        previous={primitiveCtx.previous}
-        next={primitiveCtx.next}
+        primitive={place.primitive}
+        position={place.position}
+        previous={place.previous}
+        next={place.next}
       />
     ) : (
       <Content.Error title="Primitive not found" message={`No primitive "${zoom.id}" in ${skill.slug}`} />
@@ -345,7 +119,7 @@ export function SkillPage() {
     <CameFromContext.Provider value={cameFrom}>
       <PageBar nav={headerNav} tools={headerTools} />
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        <div ref={setStageEl} className={cn("flex min-h-0 flex-1 flex-col overflow-hidden")}>
+        <div ref={setStageEl} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {body}
         </div>
       </div>

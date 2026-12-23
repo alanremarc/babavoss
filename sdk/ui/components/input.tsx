@@ -1,3 +1,5 @@
+// A one-line text field, shadcn's, in the kit's type scale
+
 import * as React from "react"
 import { cn } from "../cn.ts"
 

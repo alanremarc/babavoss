@@ -1,7 +1,8 @@
 // Unit tests for the frontend Salience 5-level zoom grammar and ancestor trail builder
 
 import { describe, expect, it } from "bun:test"
-import { parseZoom, pathOf, trailOf, type SkillDetailView } from "../../frontend/skills/salience/index.ts"
+import { parseZoom, pathOf, trailOf } from "../../frontend/core/zoom.ts"
+import type { SkillDetailView } from "../../sdk/contracts/index.ts"
 
 const SAMPLE_DETAIL: SkillDetailView = {
   at: "/skills/sample-craft",

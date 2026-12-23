@@ -3,8 +3,9 @@
 import type { ReactNode } from "react"
 import { ArrowDownIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Button, cn, Content } from "babavoss/ui"
-import { kindOf, paths, type Primitive, type SkillDetailView } from "./salience/index.ts"
-import { useStudio } from "../context.tsx"
+import type { SkillDetailView } from "../../../sdk/contracts/index.ts"
+import { kindOf, paths, type Primitive } from "../../core/zoom.ts"
+import { useStudio } from "../../tab/context.ts"
 import { Column, Kicker, Label, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 
 const KICKER = {

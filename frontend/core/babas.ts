@@ -1,6 +1,8 @@
-// Pure rules of a baba as Studio lists it: its name, the order, its last change in words, and finding one by typing
+// A baba as Studio lists it: its name, its status and last change in words, the order, and finding one by typing
 
-import type { ApiBabaSummary, AuditActor, BabaChange } from "../sdk/contracts/index.ts"
+import type { ApiBabaSummary, AuditActor, BabaChange } from "../../sdk/contracts/index.ts"
+import { homeOfUrl } from "./homes.ts"
+import { matcherOf } from "./words.ts"
 
 /** The program's title, without the skill's own name in front of it. */
 function plainTitle(baba: ApiBabaSummary): string {
@@ -10,23 +12,18 @@ function plainTitle(baba: ApiBabaSummary): string {
   return raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim() || raw
 }
 
-/** What the baba is called while it has no name yet. */
-export function unnamedLabel(baba: ApiBabaSummary): string {
+/** What the baba is about now: its program's title, or its skill until it has one. It stands in for a missing name. */
+export function babaAbout(baba: ApiBabaSummary): string {
   return plainTitle(baba) || baba.skill
 }
 
-/** What the baba is about now, as its face says it beside the pill: its program's title, or its skill until it has one. */
-export function babaAbout(baba: ApiBabaSummary): string {
-  return unnamedLabel(baba)
-}
-
 export function babaName(baba: ApiBabaSummary): string {
-  return baba.name?.trim() || unnamedLabel(baba)
+  return baba.name?.trim() || babaAbout(baba)
 }
 
-/** What the baba is about now, beside its name: its program's title, or its skill until it has one. */
+/** What the baba is about, beside its name. Null where the name says it already. */
 export function babaSubject(baba: ApiBabaSummary): string | null {
-  const subject = unnamedLabel(baba)
+  const subject = babaAbout(baba)
 
   return subject.toLowerCase() === babaName(baba).toLowerCase() ? null : subject
 }
@@ -50,11 +47,26 @@ export function changedAt(baba: ApiBabaSummary): string {
   return baba.change?.at ?? baba.updatedAt
 }
 
+/** Newest change first. */
+const byChange = (a: ApiBabaSummary, b: ApiBabaSummary): number =>
+  Date.parse(changedAt(b)) - Date.parse(changedAt(a)) || a.babaId.localeCompare(b.babaId)
+
 /** The babas worth listing, newest change first. */
 export function listBabas(babas: readonly ApiBabaSummary[], opening: ReadonlySet<string> = new Set()): readonly ApiBabaSummary[] {
-  return babas
-    .filter((baba) => isOpen(baba) || baba.saved || opening.has(baba.babaId))
-    .sort((a, b) => Date.parse(changedAt(b)) - Date.parse(changedAt(a)) || a.babaId.localeCompare(b.babaId))
+  return babas.filter((baba) => isOpen(baba) || baba.saved || opening.has(baba.babaId)).sort(byChange)
+}
+
+/** The awake babas of every home by the home's slug, newest change first. */
+export function awakeByHome(babas: readonly ApiBabaSummary[]): ReadonlyMap<string, readonly ApiBabaSummary[]> {
+  const byHome = new Map<string, ApiBabaSummary[]>()
+  for (const baba of babas.filter(isAwake).sort(byChange)) {
+    const slug = homeOfUrl(baba.studioUrl)
+    if (slug) {
+      byHome.set(slug, [...(byHome.get(slug) ?? []), baba])
+    }
+  }
+
+  return byHome
 }
 
 export const ACTOR_NAME: Readonly<Record<AuditActor, string>> = {
@@ -96,44 +108,24 @@ export function changeSentence(change: BabaChange): string {
   return startsWithPastVerb(summary) ? `${who} ${summary[0]!.toLowerCase()}${summary.slice(1)}` : `${who}: ${summary}`
 }
 
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
+/** The state of a baba in a word or two. */
+export function statusOf(baba: ApiBabaSummary): string {
+  return baba.runsElsewhere ? "Awake in another voss" : isAwake(baba) ? "Awake" : "Asleep"
+}
 
-export function timeAgo(iso: string, now = Date.now()): string {
-  const at = Date.parse(iso)
-  if (!Number.isFinite(at)) {
-    return ""
-  }
-  const past = now - at
-  if (past < MINUTE) {
-    return "now"
-  }
-  if (past < HOUR) {
-    return `${Math.floor(past / MINUTE)} min ago`
-  }
-  if (past < DAY) {
-    return `${Math.floor(past / HOUR)} h ago`
-  }
-  if (past < 7 * DAY) {
-    return `${Math.floor(past / DAY)} d ago`
-  }
-  const date = new Date(at)
-  const sameYear = date.getFullYear() === new Date(now).getFullYear()
+/** What changed in a baba last, in words. */
+export function changeOf(baba: ApiBabaSummary): string {
+  return baba.change ? changeSentence(baba.change) : baba.gen === 0 ? "Nothing changed yet" : ""
+}
 
-  return date.toLocaleDateString("en", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) })
+/** Who a baba is in words, for whoever cannot see its pill or wants more than it shows. */
+export function babaHint(baba: ApiBabaSummary): string {
+  return [babaName(baba), `${baba.skill} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
 }
 
 /** Keeps the babas whose row shows every word of the query. */
 export function filterBabas(babas: readonly ApiBabaSummary[], query: string): readonly ApiBabaSummary[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) {
-    return babas
-  }
+  const matches = matcherOf(query)
 
-  return babas.filter((baba) => {
-    const text = `${babaLabel(baba)} ${baba.skill} ${baba.babaId} ${baba.change ? changeSentence(baba.change) : ""}`.toLowerCase()
-
-    return words.every((word) => text.includes(word))
-  })
+  return babas.filter((baba) => matches(`${babaLabel(baba)} ${baba.skill} ${baba.babaId} ${baba.change ? changeSentence(baba.change) : ""}`))
 }

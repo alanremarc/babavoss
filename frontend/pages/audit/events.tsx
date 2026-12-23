@@ -2,27 +2,22 @@
 
 import { useMemo, useState } from "react"
 import { cn, Input, Segmented } from "babavoss/ui"
-import type { AuditEvent, DiagnosticThresholds } from "../sdk/contracts/index.ts"
-import { type AuditFilter, type AuditLine, filterLines, linesByDay, linesOf, type Severity } from "./audit-record.ts"
-import { BabaAvatar } from "./baba-avatar.tsx"
-import { babaName } from "./babas.ts"
-import { useStudio } from "./context.tsx"
-import { Heading } from "./section.tsx"
-import { RING } from "./skills/parts.tsx"
+import type { AuditEvent, DiagnosticThresholds } from "../../../sdk/contracts/index.ts"
+import { type AuditFilter, type AuditLine, filterLines, linesByDay, linesOf, type Severity } from "../../core/audit-record.ts"
+import { babaName } from "../../core/babas.ts"
+import { clockTime } from "../../core/figures.ts"
+import { BabaAvatar } from "../../parts/baba-face.tsx"
+import { Heading } from "../../parts/heading.tsx"
+import { RING } from "../../parts/ring.ts"
+import { useStudio } from "../../tab/context.ts"
 
 const PAGE = 80
 
-export const SEVERITY_TEXT: Readonly<Record<Severity, string>> = { error: "text-destructive", warn: "text-warning" }
+const SEVERITY_TEXT: Readonly<Record<Severity, string>> = { error: "text-destructive", warn: "text-warning" }
 
 /** The columns of the list of events. */
 const GRID =
   "grid min-h-7 w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body max-sm:py-1.5 sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,3fr)_auto]"
-
-function clock(at: string): string {
-  const date = new Date(at)
-
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("en", { hour12: false, hour: "2-digit", minute: "2-digit" })
-}
 
 function EventRow({ line, name, onOpen }: { readonly line: AuditLine; readonly name: string; readonly onOpen?: () => void }) {
   const Tag = onOpen ? "button" : "div"
@@ -51,7 +46,7 @@ function EventRow({ line, name, onOpen }: { readonly line: AuditLine; readonly n
         title={new Date(line.at).toLocaleString()}
         className="w-9 text-right text-meta text-subtle-foreground tabular-nums max-sm:col-start-3 max-sm:row-start-1"
       >
-        {clock(line.at)}
+        {clockTime(line.at)}
       </time>
     </Tag>
   )

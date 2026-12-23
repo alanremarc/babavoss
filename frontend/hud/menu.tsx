@@ -1,23 +1,19 @@
 // The menu of one object: opened beside its face by a right click, a long press, the menu key or its dots, and what every such menu is made of
 
-import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react"
+import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, useContext, useRef, useState } from "react"
 import { EllipsisIcon } from "lucide-react"
 import { cn, Popover, PopoverAnchor, PopoverContent } from "babavoss/ui"
-import { isStepKey, stepOption } from "../list-row.ts"
-import { RING } from "../skills/parts.tsx"
-import { MARK, SHEET_ROW, SHEET_ROW_HOVER, TwiceButton } from "./parts.tsx"
+import { isStepKey, stepOption } from "../core/keys.ts"
+import { spotsOf } from "../parts/dom.ts"
+import { RING } from "../parts/ring.ts"
+import { useBriefly } from "../parts/use-briefly.ts"
+import { MARK, SHEET_ROW, SHEET_ROW_HOVER } from "./sheet.tsx"
 
 /** How wide a menu is, in pixels: 17rem. */
 const MENU_WIDTH = 272
 
+/** Opens or shuts the menu of the object this is drawn in. Null outside any. */
 const MenuContext = createContext<((open: boolean) => void) | null>(null)
-
-/** Opens the menu of the object this is drawn in. Null outside any. */
-export function useMenu(): (() => void) | null {
-  const set = useContext(MenuContext)
-
-  return set && (() => set(true))
-}
 
 /** What is inside a menu. `close` shuts it after an action that leaves nothing more to do here. */
 export type MenuOf = (close: () => void) => ReactNode
@@ -31,12 +27,7 @@ function Body({ render, close }: { readonly render: MenuOf; readonly close: () =
       return
     }
     const items = [...(ref.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])]
-    const spots = items.map((el) => {
-      const { left, top } = el.getBoundingClientRect()
-
-      return { x: left, y: top }
-    })
-    const next = items[stepOption(spots, items.indexOf(document.activeElement as HTMLElement), e.key)]
+    const next = items[stepOption(spotsOf(items), items.indexOf(document.activeElement as HTMLElement), e.key)]
     if (next) {
       e.preventDefault()
       next.focus()
@@ -130,7 +121,7 @@ export function Menu({
 
 /** The visible way into the menu, for touch and for whoever does not right click. */
 export function MenuDots({ label, className }: { readonly label: string; readonly className?: string }) {
-  const openMenu = useMenu()
+  const change = useContext(MenuContext)
 
   return (
     <button
@@ -142,7 +133,7 @@ export function MenuDots({ label, className }: { readonly label: string; readonl
       title="Its menu"
       onClick={(e) => {
         e.stopPropagation()
-        openMenu?.()
+        change?.(true)
       }}
       className={cn("grid size-8 shrink-0 cursor-pointer place-items-center rounded-[7px] text-muted-foreground hover:text-foreground", RING, className)}
     >
@@ -167,16 +158,7 @@ export function MenuNote({ className, children }: { readonly className?: string;
 }
 
 function Address({ text }: { readonly text: string }) {
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) {
-      return
-    }
-    const timer = setTimeout(() => setCopied(false), 1_500)
-
-    return () => clearTimeout(timer)
-  }, [copied])
+  const [copied, setCopied] = useBriefly(1_500)
 
   return (
     <button
@@ -239,13 +221,23 @@ export function MenuActionTwice({
   children,
 }: {
   readonly action: string
+  /** What it says while it waits for the second click. */
   readonly sure: string
   readonly onRun: () => void
   readonly children: ReactNode
 }) {
+  const [asked, setAsked] = useBriefly(4_000)
+
   return (
-    <TwiceButton action={action} sure={sure} onRun={onRun} className={ACTION}>
-      {children}
-    </TwiceButton>
+    <button
+      type="button"
+      data-action={action}
+      data-state={asked ? "asked" : "idle"}
+      onClick={() => (asked ? onRun() : setAsked(true))}
+      onBlur={() => setAsked(false)}
+      className={cn(ACTION, asked && "text-destructive")}
+    >
+      {asked ? sure : children}
+    </button>
   )
 }

@@ -1,12 +1,11 @@
-// Press-and-drag scrubbable 5-bar magnification zoom ladder (1 · Home through 5 · Source)
+// The ladder of a skill's pages: five bars, from its home to its source, to click, drag over, or step with the arrow keys
 
 import { useEffect, useRef, useState } from "react"
 import { cn } from "babavoss/ui"
-import { LEVEL_NAMES, snapLevel, type Level } from "./salience/index.ts"
-import { useStudio } from "../context.tsx"
-import { RING } from "./parts.tsx"
-
-export type Step = { readonly level: Level; readonly route: string; readonly label: string }
+import type { Step } from "../../core/skill-steps.ts"
+import { LEVEL_NAMES, snapLevel, type Level } from "../../core/zoom.ts"
+import { RING } from "../../parts/ring.ts"
+import { useStudio } from "../../tab/context.ts"
 
 const HEIGHTS = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"] as const
 

@@ -2,20 +2,17 @@
 
 import { cn } from "babavoss/ui"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
-import { BabaAvatar } from "../baba-avatar.tsx"
-import { babaAbout, babaName, changedAt, isAwake, timeAgo } from "../babas.ts"
-import { useStudio } from "../context.tsx"
-import { homePath } from "../homes.ts"
-import { HIGHLIGHT } from "../list-row.ts"
-import { babaPlace } from "../studio-routes.ts"
-import { BabaMenu, changeOf, statusOf } from "./baba-menu.tsx"
+import { babaAbout, babaHint, babaName, changedAt, changeOf, isAwake, statusOf } from "../core/babas.ts"
+import { timeAgo } from "../core/figures.ts"
+import { homePath } from "../core/homes.ts"
+import { isModified } from "../core/keys.ts"
+import { babaPlace } from "../core/studio-routes.ts"
+import { BabaAvatar } from "../parts/baba-face.tsx"
+import { useStudio } from "../tab/context.ts"
+import { BabaMenu } from "./baba-menu.tsx"
 import { Menu, MenuDots } from "./menu.tsx"
-import { SHEET_ROW } from "./parts.tsx"
-
-/** Who a baba is in words, for whoever cannot see its pill or wants more than it shows. */
-export function babaHint(baba: ApiBabaSummary): string {
-  return [babaName(baba), `${baba.skill} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
-}
+import { RetryUpdate } from "./retry-update.tsx"
+import { HIGHLIGHT, SHEET_ROW } from "./sheet.tsx"
 
 export function BabaRow({
   baba,
@@ -31,10 +28,9 @@ export function BabaRow({
   readonly now: number
   readonly onPick: (baba: ApiBabaSummary) => void
 }) {
-  const { closingIds, home, loadingIds, pendingIds, reloadBaba, unreadIds } = useStudio()
+  const { closingIds, home, pendingIds, unreadIds } = useStudio()
   const awake = isAwake(baba) || Boolean(baba.runsElsewhere)
   const busy = pendingIds.has(baba.babaId) || closingIds.has(baba.babaId)
-  const retrying = loadingIds.has(baba.babaId)
   const about = babaAbout(baba)
   const at = changedAt(baba)
 
@@ -59,7 +55,7 @@ export function BabaRow({
           aria-label={`${babaName(baba)}, ${about}, ${statusOf(baba)}. ${changeOf(baba)}`}
           title={babaHint(baba)}
           onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+            if (isModified(e)) {
               return
             }
             e.preventDefault()
@@ -91,15 +87,7 @@ export function BabaRow({
               <span className="min-w-0 truncate text-muted-foreground" title={baba.updateFailed}>
                 <span className="text-warning">Runs its old code.</span> {baba.updateFailed}
               </span>
-              <button
-                type="button"
-                data-action="retry-update"
-                disabled={retrying}
-                onClick={() => void reloadBaba(baba.babaId)}
-                className="shrink-0 cursor-pointer rounded-[3px] text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground"
-              >
-                {retrying ? "Trying again" : "Try again"}
-              </button>
+              <RetryUpdate babaId={baba.babaId} />
             </>
           ) : (
             <span className="truncate text-muted-foreground">Another voss runs it now</span>

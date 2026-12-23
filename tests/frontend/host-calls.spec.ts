@@ -1,7 +1,7 @@
 // Unit specs for grouping audited host calls and editing their controls
 
 import { describe, expect, it } from "bun:test"
-import { editControls, groupHostCalls } from "../../frontend/host-calls.ts"
+import { editControls, groupHostCalls } from "../../frontend/core/host-calls.ts"
 import type { AuditCallEvent } from "../../sdk/contracts/index.ts"
 
 function call(over: Partial<AuditCallEvent>): AuditCallEvent {

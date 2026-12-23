@@ -1,9 +1,7 @@
-// Settings layers, and the check of a host call before it runs
+// The check of a host call before it runs: what is asked, and the verdict
 
 import type { ErrorCode } from "./errors.ts"
 import type { DeclaredPaths, HostCallName } from "./manifest.ts"
-
-export type ConfigLayer = "person" | "home" | "local"
 
 export interface CallCheck {
   readonly skill: string

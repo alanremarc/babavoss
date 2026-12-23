@@ -1,3 +1,5 @@
+// A dialog over the page, shadcn's, in the kit's type scale
+
 "use client"
 
 import * as React from "react"

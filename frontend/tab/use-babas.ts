@@ -1,47 +1,14 @@
-// The babas of one home as this browser tab holds them: which are listed, have a screen here, load, or changed, and what the person does to them
+// The babas of one home as this tab holds them: which are listed, on their way in or out, or changed, and what the person does to them
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import type {
-  ApiBabasResponse,
-  ApiAvatarBabaResponse,
-  ApiCloseBabaResponse,
-  ApiOpenBabaResponse,
-  ApiReloadBabaResponse,
-  ApiRenameBabaRequest,
-  ApiRenameBabaResponse,
-  ApiResetBabaResponse,
-  ApiUndoResetResponse,
-} from "../sdk/contracts/index.ts"
-import { babaName, isOpen } from "./babas.ts"
-import type { StudioBootstrap } from "./context.tsx"
-import type { VossApi } from "./voss-connection.ts"
-import { babaPlace } from "./studio-routes.ts"
-
-type Refusable<T> = T & { readonly error?: { readonly message: string } }
-
-const screensKey = (slug: string): string => `studio.screens.${slug}`
-
-function loadScreenIds(slug: string): readonly string[] {
-  try {
-    const parsed = JSON.parse(sessionStorage.getItem(screensKey(slug)) ?? "[]") as unknown
-
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string" && id.length > 0) : []
-  } catch {
-    return []
-  }
-}
-
-/** A set of ids that keeps its identity while nothing in it changes. */
-function useIds() {
-  const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set())
-  const add = useCallback((id: string) => setIds((cur) => (cur.has(id) ? cur : new Set(cur).add(id))), [])
-  const drop = useCallback(
-    (id: string) => setIds((cur) => (cur.has(id) ? new Set([...cur].filter((other) => other !== id)) : cur)),
-    [],
-  )
-
-  return [ids, add, drop] as const
-}
+import type { ApiBabaSummary, StudioBootstrap } from "../../sdk/contracts/index.ts"
+import { babaName, isOpen } from "../core/babas.ts"
+import { babaPlace } from "../core/studio-routes.ts"
+import { errorText } from "../core/words.ts"
+import type { VossApi } from "../voss/connection.ts"
+import * as requests from "../voss/requests.ts"
+import { useIds } from "./use-ids.ts"
+import { useScreens } from "./use-screens.ts"
 
 export function useBabas({
   bootstrap,
@@ -64,9 +31,20 @@ export function useBabas({
   readonly refresh: () => Promise<void>
 }) {
   const [babas, setBabas] = useState(bootstrap.initial.babas)
-  /** The babas whose frames stay in this tab, in the order they were opened here. */
-  const [screenIds, setScreenIds] = useState<readonly string[]>(() => loadScreenIds(slug))
-  const [readyIds, addReady, dropReady] = useIds()
+  const {
+    screenIds,
+    readyIds,
+    loadingIds,
+    addLoading,
+    dropLoading,
+    keepScreen,
+    keepScreens,
+    dropScreen,
+    isReady,
+    isAtHand,
+    whenReady,
+    frameLoaded,
+  } = useScreens({ slug, port: bootstrap.port })
   /** Asked for by id, and not in view yet. */
   const [pendingIds, addPending, dropPending] = useIds()
   const [closingIds, addClosing, dropClosing] = useIds()
@@ -74,21 +52,14 @@ export function useBabas({
   const [openingSkills, addOpeningSkill, dropOpeningSkill] = useIds()
   /** Opened here, and perhaps still asleep in what the voss reports. */
   const [openingIds, addOpening, dropOpening] = useIds()
-  const [loadingIds, addLoading, dropLoading] = useIds()
   const [unreadIds, addUnread, dropUnread] = useIds()
 
   const babasRef = useRef(babas)
   babasRef.current = babas
   const activeRef = useRef(activeId)
   activeRef.current = activeId
-  const readyRef = useRef(readyIds)
-  readyRef.current = readyIds
   const closingRef = useRef(closingIds)
   closingRef.current = closingIds
-  const screensRef = useRef(screenIds)
-  screensRef.current = screenIds
-  const waiters = useRef(new Map<string, (() => void)[]>())
-  const loadTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const reopened = useRef(new Set<string>())
   const seenGens = useRef<Map<string, number> | null>(null)
   seenGens.current ??= new Map(babas.map((baba) => [baba.babaId, baba.gen]))
@@ -99,80 +70,9 @@ export function useBabas({
     return baba ? babaName(baba) : babaId
   }, [])
 
-  const keepScreen = useCallback((babaId: string) => setScreenIds((cur) => (cur.includes(babaId) ? cur : [...cur, babaId])), [])
-
-  const settle = useCallback((babaId: string) => {
-    clearTimeout(loadTimers.current.get(babaId))
-    loadTimers.current.delete(babaId)
-    const done = waiters.current.get(babaId) ?? []
-    waiters.current.delete(babaId)
-    done.forEach((resolve) => resolve())
-  }, [])
-
-  const markReady = useCallback(
-    (babaId: string) => {
-      addReady(babaId)
-      dropLoading(babaId)
-      settle(babaId)
-    },
-    [addReady, dropLoading, settle],
-  )
-
-  /** Resolves when the baba's frame says it is ready, or after `timeoutMs`, whichever is first. */
-  const whenReady = useCallback(
-    (babaId: string, timeoutMs = 2_500): Promise<void> => {
-      if (readyRef.current.has(babaId)) {
-        return Promise.resolve()
-      }
-
-      return new Promise<void>((resolve) => {
-        const timer = setTimeout(() => markReady(babaId), timeoutMs)
-        const done = () => {
-          clearTimeout(timer)
-          resolve()
-        }
-        waiters.current.set(babaId, [...(waiters.current.get(babaId) ?? []), done])
-      })
-    },
-    [markReady],
-  )
-
-  /** A screen that never announces itself counts as ready shortly after its document loaded. */
-  const frameLoaded = useCallback(
-    (babaId: string) => {
-      if (readyRef.current.has(babaId)) {
-        return
-      }
-      clearTimeout(loadTimers.current.get(babaId))
-      loadTimers.current.set(babaId, setTimeout(() => markReady(babaId), 180))
-    },
-    [markReady],
-  )
-
-  useEffect(() => {
-    const onMessage = (ev: MessageEvent) => {
-      const allowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${bootstrap.port}`)
-      if (!allowed || !ev.data || typeof ev.data !== "object") {
-        return
-      }
-      const msg = ev.data as { type?: unknown; babaId?: unknown }
-      if (msg.type === "baba:ready" && typeof msg.babaId === "string" && msg.babaId.length > 0) {
-        markReady(msg.babaId)
-      }
-    }
-    window.addEventListener("message", onMessage)
-    const timers = loadTimers.current
-
-    return () => {
-      window.removeEventListener("message", onMessage)
-      timers.forEach((timer) => clearTimeout(timer))
-      timers.clear()
-    }
-  }, [bootstrap.port, markReady])
-
   /** Takes the list the voss just gave, and marks what changed out of view. */
   const receive = useCallback(
-    (next: ApiBabasResponse["babas"]) => {
+    (next: readonly ApiBabaSummary[]) => {
       const gens = seenGens.current!
       for (const baba of next) {
         const seen = gens.get(baba.babaId)
@@ -188,7 +88,7 @@ export function useBabas({
 
   const show = useCallback(
     async (babaId: string) => {
-      if (!screensRef.current.includes(babaId) || !readyRef.current.has(babaId)) {
+      if (!isAtHand(babaId)) {
         addPending(babaId)
         keepScreen(babaId)
         await whenReady(babaId)
@@ -196,7 +96,7 @@ export function useBabas({
       }
       navigate(babaPlace(babaId))
     },
-    [addPending, dropPending, navigate, keepScreen, whenReady],
+    [addPending, dropPending, isAtHand, keepScreen, navigate, whenReady],
   )
 
   /** Opens the baba named by `babaId`, or a new one. */
@@ -211,15 +111,7 @@ export function useBabas({
       const key = babaId ?? skill
       begin(key)
       try {
-        const res = await api<Refusable<ApiOpenBabaResponse>>("/__api/babas", {
-          method: "POST",
-          body: JSON.stringify({ skill, ...(babaId ? { babaId } : {}), home: slug }),
-        })
-        if (res.error) {
-          notify(res.error.message)
-
-          return
-        }
+        const res = await requests.openBaba(api, slug, skill, babaId)
         const opened = {
           status: "shown",
           gen: res.gen,
@@ -242,7 +134,7 @@ export function useBabas({
         await whenReady(res.babaId)
         navigate(babaPlace(res.babaId))
       } catch (err) {
-        notify(err instanceof Error ? err.message : String(err))
+        notify(errorText(err))
       } finally {
         end(key)
       }
@@ -281,7 +173,7 @@ export function useBabas({
               (b) => b.babaId !== babaId && b.skill === leaving.skill && isOpen(b) && !closingRef.current.has(b.babaId),
             )
           : []
-      const sibling = siblings.find((b) => readyRef.current.has(b.babaId)) ?? siblings[0]
+      const sibling = siblings.find((b) => isReady(b.babaId)) ?? siblings[0]
 
       try {
         if (sibling) {
@@ -292,38 +184,29 @@ export function useBabas({
         if (activeRef.current === babaId) {
           navigate(sibling ? babaPlace(sibling.babaId) : "/")
         }
-        settle(babaId)
         setBabas((cur) =>
           stays
             ? cur.map((b) => (b.babaId === babaId ? { ...b, status: "asleep", open: false, saved: true } : b))
             : cur.filter((b) => b.babaId !== babaId),
         )
-        setScreenIds((cur) => cur.filter((id) => id !== babaId))
-        dropReady(babaId)
+        dropScreen(babaId)
         dropOpening(babaId)
-        dropLoading(babaId)
         void refresh()
       } catch (err) {
-        notify(err instanceof Error ? err.message : String(err))
+        notify(errorText(err))
       } finally {
         dropClosing(babaId)
       }
     },
-    [addClosing, dropClosing, dropLoading, dropOpening, dropReady, navigate, notify, refresh, settle, keepScreen, whenReady],
+    [addClosing, dropClosing, dropOpening, dropScreen, isReady, keepScreen, navigate, notify, refresh, whenReady],
   )
 
   const closeBaba = useCallback(
     (babaId: string) =>
       leave(babaId, async () => {
-        const res = await api<Refusable<ApiCloseBabaResponse>>(`/__api${babaPlace(babaId)}/close`, {
-          method: "POST",
-          body: JSON.stringify({ home: slug }),
-        })
-        if (res.error) {
-          throw new Error(res.error.message)
-        }
+        const { saved } = await requests.closeBaba(api, slug, babaId)
 
-        return { stays: res.saved }
+        return { stays: saved }
       }),
     [api, leave, slug],
   )
@@ -333,10 +216,7 @@ export function useBabas({
       const name = nameOf(babaId)
 
       return leave(babaId, async () => {
-        const res = await api<Refusable<object>>(`/__api${babaPlace(babaId)}`, { method: "DELETE" })
-        if (res.error) {
-          throw new Error(res.error.message)
-        }
+        await requests.deleteBaba(api, babaId)
         notify(`Deleted ${name}`)
 
         return { stays: false }
@@ -345,26 +225,23 @@ export function useBabas({
     [api, leave, nameOf, notify],
   )
 
-  /** Sends one request about a baba. Null when the voss refused it, which the person has then read. */
-  const ask = useCallback(
-    async <T extends object>(path: string, body: object): Promise<T | null> => {
-      const res = await api<Refusable<T>>(path, { method: "POST", body: JSON.stringify(body) }).catch((err: unknown) => ({
-        error: { message: err instanceof Error ? err.message : String(err) },
-      }))
-      if (res.error) {
-        notify(res.error.message)
+  /** The answer to a request, or null when it failed, which the person has then read. */
+  const answerOf = useCallback(
+    async <T>(request: Promise<T>): Promise<T | null> => {
+      try {
+        return await request
+      } catch (err) {
+        notify(errorText(err))
 
         return null
       }
-
-      return res as T
     },
-    [api, notify],
+    [notify],
   )
 
   const resetBaba = useCallback(
     async (babaId: string) => {
-      const res = await ask<ApiResetBabaResponse>(`/__api${babaPlace(babaId)}/reset`, { home: slug })
+      const res = await answerOf(requests.resetBaba(api, slug, babaId))
       if (!res) {
         return
       }
@@ -374,12 +251,12 @@ export function useBabas({
       }
       await refresh()
     },
-    [addLoading, ask, nameOf, notify, refresh, slug],
+    [addLoading, answerOf, api, nameOf, notify, refresh, slug],
   )
 
   const undoReset = useCallback(
     async (babaId: string) => {
-      const res = await ask<ApiUndoResetResponse>(`/__api${babaPlace(babaId)}/undo`, { home: slug })
+      const res = await answerOf(requests.undoReset(api, slug, babaId))
       if (!res) {
         return
       }
@@ -389,29 +266,29 @@ export function useBabas({
       }
       await refresh()
     },
-    [addLoading, ask, nameOf, notify, refresh, slug],
+    [addLoading, answerOf, api, nameOf, notify, refresh, slug],
   )
 
   /** Wakes the baba on its blueprint's code of now. A failed update is tried again the same way. */
   const reloadBaba = useCallback(
     async (babaId: string) => {
       addLoading(babaId)
-      await ask<ApiReloadBabaResponse>(`/__api${babaPlace(babaId)}/reload`, { home: slug })
+      await answerOf(requests.reloadBaba(api, slug, babaId))
       dropLoading(babaId)
       await refresh()
     },
-    [addLoading, ask, dropLoading, refresh, slug],
+    [addLoading, answerOf, api, dropLoading, refresh, slug],
   )
 
   const redrawBaba = useCallback(
     async (babaId: string) => {
-      const res = await ask<ApiAvatarBabaResponse>(`/__api${babaPlace(babaId)}/avatar`, {})
+      const res = await answerOf(requests.redrawBaba(api, babaId))
       if (res?.problem) {
         notify(`${nameOf(babaId)}: ${res.problem}`)
       }
       await refresh()
     },
-    [ask, nameOf, notify, refresh],
+    [answerOf, api, nameOf, notify, refresh],
   )
 
   /** An empty name gives the baba back the one it was born with. */
@@ -434,11 +311,10 @@ export function useBabas({
           }),
         )
       rename(next)
-      const body: ApiRenameBabaRequest = { name: next, homeDir: baba.homeDir }
-      const res = await ask<ApiRenameBabaResponse>(`/__api${babaPlace(babaId)}/rename`, body)
+      const res = await answerOf(requests.renameBaba(api, babaId, { name: next, homeDir: baba.homeDir }))
       rename(res ? res.name : baba.name)
     },
-    [ask],
+    [answerOf, api],
   )
 
   /** The voss put new code into an open baba. */
@@ -459,14 +335,6 @@ export function useBabas({
   }, [activeId, dropUnread, keepScreen])
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(screensKey(slug), JSON.stringify(screenIds))
-    } catch {
-      // Without storage, the frames only do not come back after a reload.
-    }
-  }, [slug, screenIds])
-
-  useEffect(() => {
     const open = new Set(babas.filter(isOpen).map((b) => b.babaId))
     // A refresh racing the open can still report the baba asleep, so it counts as opening until its frame is ready too.
     for (const id of openingIds) {
@@ -474,12 +342,8 @@ export function useBabas({
         dropOpening(id)
       }
     }
-    setScreenIds((cur) => {
-      const next = cur.filter((id) => open.has(id) || openingIds.has(id) || pendingIds.has(id) || closingIds.has(id))
-
-      return next.length === cur.length ? cur : next
-    })
-  }, [babas, closingIds, dropOpening, openingIds, pendingIds, readyIds])
+    keepScreens((id) => open.has(id) || openingIds.has(id) || pendingIds.has(id) || closingIds.has(id))
+  }, [babas, closingIds, dropOpening, keepScreens, openingIds, pendingIds, readyIds])
 
   // The address can name a sleeping baba, which wakes, or one that is gone, which leads home.
   useEffect(() => {
@@ -520,4 +384,5 @@ export function useBabas({
   }
 }
 
-export type Babas = ReturnType<typeof useBabas>
+/** What the parts of the tab read of the babas, and can ask for. The rest is for whoever listens to the voss. */
+export type Babas = Omit<ReturnType<typeof useBabas>, "receive" | "wasReloaded">

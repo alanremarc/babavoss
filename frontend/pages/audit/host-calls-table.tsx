@@ -13,9 +13,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "babavoss/ui"
-import type { AuditEvent, CallControl, CallControls, CallKind, CallRule, ConfigLayer } from "../sdk/contracts/index.ts"
-import { resolveCallControl } from "../sdk/core/calls.ts"
-import { formatMs } from "./audit-record.ts"
+import type { AuditEvent, CallControl, CallControls, CallKind, CallRule, ConfigLayer } from "../../../sdk/contracts/index.ts"
+import { resolveCallControl } from "../../../sdk/core/calls.ts"
+import { formatMs } from "../../core/figures.ts"
 import {
   CALL_KIND_LABEL,
   CONTROL_LABEL,
@@ -24,7 +24,7 @@ import {
   ruleOf,
   type CallStats,
   type CallTarget,
-} from "./host-calls.ts"
+} from "../../core/host-calls.ts"
 
 /** A narrow page keeps the count and the controls. */
 const COLUMNS =
@@ -68,9 +68,9 @@ export function HostCallsTable({
   onChange,
 }: {
   readonly events: readonly AuditEvent[]
-  // What applies here, all layers merged.
+  /** What applies here, all layers merged. */
   readonly controls: CallControls | undefined
-  // The layer an edit is written to, and what it already holds.
+  /** The layer an edit is written to, and what it already holds. */
   readonly layer: ConfigLayer
   readonly layerControls: CallControls | undefined
   readonly onChange: (next: CallControls) => void

@@ -1,11 +1,8 @@
 // What a program is written with: `registerBaba` gives it to the voss, `getHost` reaches outside, `defineBlueprint` keeps its state
 
-import type { ActContext, ActResult, BabaBootstrapEnv, BabaProgram, BabaView, Host } from "../contracts/index.ts"
+import type { ActContext, ActResult, BabaProgram, BabaView, Host } from "../contracts/index.ts"
+import { getScope } from "./global-scope.ts"
 import { cloneJson, withActions } from "./json.ts"
-
-function getScope(): BabaBootstrapEnv {
-  return (typeof window !== "undefined" ? window : globalThis) as unknown as BabaBootstrapEnv
-}
 
 /** Sets `window.__baba`: the program the voss runs. */
 export function registerBaba<T extends BabaProgram>(program: T): T {

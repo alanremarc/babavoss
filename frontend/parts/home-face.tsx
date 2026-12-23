@@ -1,39 +1,50 @@
-// Home monogram, its avatar, and the quiet look of a git worktree's branch
+// The face of a home: the letters of its name with a badge for a git worktree, its name, and its branch
 
+import { GitBranchIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
+import { homeMonogram, hueOf, type Place, placeParts } from "../core/homes.ts"
 
-export function homeMonogram(name: string): string {
-  const cleaned = name.trim()
-  const tokens = cleaned
-    .split(/[\s\-_/.()[\]]+/)
-    .map((t) => t.replace(/[^A-Za-z0-9]/g, ""))
-    .filter(Boolean)
+/**
+ * The avatar of a home: the letters of its name. A git worktree wears its repository's letters and a badge in a colour
+ * of its branch, so two worktrees of one repository are told apart at a glance.
+ */
+export function HomeMark({ place, round = false, className }: { readonly place: Place; readonly round?: boolean; readonly className?: string }) {
+  const { name, branch } = placeParts(place)
 
-  if (tokens.length >= 2) {
-    return `${tokens[0]![0]!}${tokens[1]![0]!}`.toUpperCase()
-  }
-
-  const single = tokens[0] ?? cleaned
-  const camelMatch = /^[a-z0-9]+([A-Z])/.exec(single)
-
-  if (camelMatch) {
-    return `${single[0]!}${camelMatch[1]!}`.toUpperCase()
-  }
-
-  return single.slice(0, 2).toUpperCase()
+  return (
+    <span aria-hidden data-slot="home-mark" className="relative grid size-5 shrink-0">
+      <span
+        aria-hidden
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center bg-foreground/[0.08] font-semibold tracking-tight text-foreground uppercase select-none size-5 text-[8.5px]",
+          round ? "rounded-full" : "rounded-[5px]",
+          className,
+        )}
+      >
+        {homeMonogram(name)}
+      </span>
+      {branch && (
+        <span
+          data-slot="branch-badge"
+          className="absolute -right-[3px] -bottom-[3px] grid size-[10px] place-items-center rounded-full text-black/75 ring-[1.5px] ring-popover"
+          style={{ background: `hsl(${hueOf(branch)} 58% 62%)` }}
+        >
+          <GitBranchIcon strokeWidth={3} style={{ width: 7, height: 7 }} />
+        </span>
+      )}
+    </span>
+  )
 }
 
-export function HomeAvatar({ name, className }: { readonly name: string; readonly className?: string }) {
+/** A home's name, and for a git worktree its branch beside it. */
+export function HomeName({ place }: { readonly place: Place }) {
+  const { name, branch } = placeParts(place)
+
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] bg-foreground/[0.08] text-[8px] leading-none font-semibold tracking-tight text-foreground uppercase select-none",
-        className,
-      )}
-    >
-      {homeMonogram(name)}
-    </span>
+    <>
+      <span className="truncate">{name}</span>
+      {branch && <BranchName branch={branch} className="truncate" />}
+    </>
   )
 }
 

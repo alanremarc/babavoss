@@ -1,8 +1,7 @@
-// Shared React context of one home's tab: the home, its babas and skills, the voss's API, and settings sync
+// What every part of a home's tab shares: the home, its babas and skills, the settings, and how to ask the voss
 
 import { createContext, useContext } from "react"
 import type {
-  ApiBabaSummary,
   ApiHomeSummary,
   ApiServiceActionResponse,
   ApiSkillSummary,
@@ -10,51 +9,23 @@ import type {
   ConfigLayer,
   HeldCall,
   LayeredSettingsSnapshot,
+  StudioBootstrap,
   StudioSettings,
   StudioSettingsPatch,
-} from "../sdk/contracts/index.ts"
-import type { SkillEntry } from "./skill-entry.ts"
-import type { SkillsView } from "./skills/salience/index.ts"
+} from "../../sdk/contracts/index.ts"
+import type { SkillEntry } from "../core/skill-entry.ts"
+import type { VossApi } from "../voss/connection.ts"
 import type { Babas } from "./use-babas.ts"
-
-/** What the voss put in the page: the home `homeSlug`, or its own sheet when there is none. */
-export interface StudioInitialState {
-  readonly homeSlug?: string
-  /** The address named a home that is not registered. */
-  readonly unknownHome?: string
-  readonly homes: readonly ApiHomeSummary[]
-  readonly skills: readonly ApiSkillSummary[]
-  readonly babas: readonly ApiBabaSummary[]
-  /** Every call that waits, whichever home its baba lives in. */
-  readonly calls: readonly HeldCall[]
-  readonly status?: ApiStatusResponse
-  readonly layeredSettings?: LayeredSettingsSnapshot
-  readonly promptware?: SkillsView
-}
-
-export interface StudioBootstrap {
-  readonly port: number
-  readonly token: string
-  readonly bootId?: string
-  /** What the person calls this voss: the machine's name. */
-  readonly vossName: string
-  /** The voss as an address writes it: the first part of `voss/home/baba`. */
-  readonly vossAddress?: string
-  readonly version: string
-  readonly settings: StudioSettings
-  readonly initial: StudioInitialState
-}
 
 /** Everything a part of the tab can read or ask for. The babas and what is done to them come from `useBabas`. */
 export interface StudioContextValue extends Babas {
   readonly bootstrap: StudioBootstrap
   /** The place in view, without the home segment of the address. */
   readonly route: string
-  readonly navigate: (to: string) => void
+  readonly navigate: (to: string, opts?: { readonly replace?: boolean }) => void
   /** The one home this browser tab shows. */
   readonly home: ApiHomeSummary
   readonly skills: readonly ApiSkillSummary[]
-  readonly promptware: SkillsView | null
   /** One entry per skill of the home, with its babas. */
   readonly skillEntries: readonly SkillEntry[]
   readonly status: ApiStatusResponse | null
@@ -63,7 +34,7 @@ export interface StudioContextValue extends Babas {
   readonly settings: StudioSettings
   readonly layeredSettings: LayeredSettingsSnapshot | null
   readonly resolvedDark: boolean
-  readonly api: <T>(path: string, init?: RequestInit) => Promise<T>
+  readonly api: VossApi
   readonly previewSettings: (patch: StudioSettingsPatch) => void
   readonly updateSettings: (
     patch: StudioSettingsPatch,
@@ -76,7 +47,8 @@ export interface StudioContextValue extends Babas {
   readonly removeVossService: () => Promise<ApiServiceActionResponse>
   readonly restartVoss: () => Promise<void>
   readonly notify: (text: string) => void
-  readonly refreshCore: () => Promise<void>
+  /** Reads the home again: its babas, its skills, the status and the settings. */
+  readonly refreshHome: () => Promise<void>
 }
 
 export const StudioContext = createContext<StudioContextValue | null>(null)

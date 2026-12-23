@@ -1,7 +1,9 @@
-// Pure reading of the audit log: one plain line per event, its trouble, repeats folded together, and days
+// How the audit log reads: one plain line per event, its trouble, repeats folded together, and days
 
-import type { AuditBabaEvent, AuditEvent, AuditCallEvent, DiagnosticThresholds } from "../sdk/contracts/index.ts"
+import type { AuditBabaEvent, AuditEvent, AuditCallEvent, DiagnosticThresholds } from "../../sdk/contracts/index.ts"
 import { ACTOR_NAME, readableAction } from "./babas.ts"
+import { formatKB, formatMs } from "./figures.ts"
+import { matcherOf } from "./words.ts"
 
 export type AuditWindow = "all" | "24h" | "1h"
 export type AuditFilter = "all" | "changes" | "trouble"
@@ -39,19 +41,9 @@ export interface AuditLine {
   readonly count: number
 }
 
-export interface AuditDay {
+interface AuditDay {
   readonly label: string
   readonly lines: readonly AuditLine[]
-}
-
-export function formatKB(bytes: number): string {
-  const kb = bytes / 1024
-
-  return kb >= 10 ? String(Math.round(kb)) : kb.toFixed(1)
-}
-
-export function formatMs(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`
 }
 
 /** The most serious thing wrong with an event. A host call takes as long as what it runs, so its time is no trouble. */
@@ -224,15 +216,14 @@ export function filterLines(
   query: string,
   nameOf: (babaId: string) => string,
 ): readonly AuditLine[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const matches = matcherOf(query)
 
   return lines.filter((line) => {
     if ((filter === "changes" && !line.changed) || (filter === "trouble" && !line.trouble)) {
       return false
     }
-    const text = `${nameOf(line.babaId)} ${line.skill} ${line.babaId} ${line.text} ${line.detail} ${line.trouble?.text ?? ""}`.toLowerCase()
 
-    return words.every((word) => text.includes(word))
+    return matches(`${nameOf(line.babaId)} ${line.skill} ${line.babaId} ${line.text} ${line.detail} ${line.trouble?.text ?? ""}`)
   })
 }
 

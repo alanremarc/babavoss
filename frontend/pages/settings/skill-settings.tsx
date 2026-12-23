@@ -1,28 +1,8 @@
-// Settings of one skill: its own registered panel in a frame, or plain facts about the skill when it declares none
+// The settings of one skill: its own page in a frame, or plain facts about the skill when it has none
 
 import { cn } from "babavoss/ui"
-import type { ApiSkillSummary } from "../sdk/contracts/index.ts"
-import type { SkillEntry } from "./skill-entry.ts"
-
-function settingsHostLabel(homeSlug?: string): string {
-  if (!homeSlug) {
-    return "baba-settings"
-  }
-  const clean = homeSlug
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 49)
-
-  return clean ? `baba-settings-${clean}` : "baba-settings"
-}
-
-/** The host calls that reach the file paths a skill declares. */
-function fileAccessOf(apiSkill?: ApiSkillSummary): readonly string[] {
-  const { read, write, watch } = apiSkill?.paths ?? {}
-
-  return [read && "host.fs.read", write && "host.fs.write", watch && "host.fs.watch"].filter((call) => call !== undefined)
-}
+import { fileAccessOf, settingsPageUrl } from "../../core/skill-settings.ts"
+import { useStudio } from "../../tab/context.ts"
 
 function AboutRow({ label, value, mono = false }: { readonly label: string; readonly value: string; readonly mono?: boolean }) {
   return (
@@ -35,35 +15,19 @@ function AboutRow({ label, value, mono = false }: { readonly label: string; read
   )
 }
 
-export function SkillSettingsPanel({
-  skill,
-  entry,
-  apiSkill,
-  hasSettings,
-  port,
-  homeSlug,
-  resolvedDark,
-}: {
-  readonly skill: string
-  readonly entry?: SkillEntry
-  readonly apiSkill?: ApiSkillSummary
-  readonly hasSettings: boolean
-  readonly port: number
-  readonly homeSlug?: string
-  readonly resolvedDark: boolean
-}) {
-  const hostLabel = settingsHostLabel(homeSlug)
-  const query = homeSlug ? `&__home=${encodeURIComponent(homeSlug)}` : ""
-  const src = `http://${encodeURIComponent(skill)}.${hostLabel}.localhost:${port}/?__page=settings${query}`
+export function SkillSettingsPanel({ skill }: { readonly skill: string }) {
+  const { bootstrap, home, resolvedDark, skillEntries, skills } = useStudio()
+  const entry = skillEntries.find((e) => e.skill === skill)
+  const apiSkill = skills.find((s) => s.name === skill)
 
-  if (hasSettings) {
+  if (apiSkill?.hasSettings) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
         <iframe
-          key={`${skill}:${homeSlug ?? "person"}`}
+          key={`${skill}:${home.slug}`}
           title={`${skill} settings`}
           data-skill-settings-frame={skill}
-          src={src}
+          src={settingsPageUrl(skill, home.slug, bootstrap.port)}
           style={{ colorScheme: resolvedDark ? "dark" : "light" }}
           className="block h-full w-full flex-1 border-0 bg-background"
         />

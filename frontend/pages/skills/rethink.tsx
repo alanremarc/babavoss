@@ -1,7 +1,8 @@
 // Level 3 · Rethink: Salience GFM diagnostics with clickable grounded source anchors
 
 import { Content } from "babavoss/ui"
-import { paths, type SkillDetailView } from "./salience/index.ts"
+import type { SkillDetailView } from "../../../sdk/contracts/index.ts"
+import { paths } from "../../core/zoom.ts"
 import { Column, Head, Label, Rows, ZoomRow } from "./parts.tsx"
 
 export function RethinkLevel({ skill }: { readonly skill: SkillDetailView }) {

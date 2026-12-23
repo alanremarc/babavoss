@@ -1,11 +1,13 @@
 // The small pieces every page of a skill is made of
 
-import { useState, type ReactNode } from "react"
-import { createContext, useContext } from "react"
+import { createContext, useContext, useState, type ReactNode } from "react"
 import { cn, Content } from "babavoss/ui"
-import { paths, type GateKind, type SourceAnchor } from "./salience/index.ts"
-import { useStudio } from "../context.tsx"
+import type { GateKind, SourceAnchor } from "../../../sdk/contracts/index.ts"
+import { paths } from "../../core/zoom.ts"
+import { RING } from "../../parts/ring.ts"
+import { useStudio } from "../../tab/context.ts"
 
+/** The routes the person zoomed out of, so the rows that lead back there are marked. */
 export const CameFromContext = createContext<ReadonlySet<string>>(new Set())
 
 export const Run = ({ text, className }: { readonly text: string; readonly className?: string }) => (
@@ -44,7 +46,6 @@ export function Gate({ gate, colliding }: { readonly gate: GateKind; readonly co
   return <Label tone={gate === "always" ? (colliding ? "text-warning" : "text-foreground/80") : undefined}>{gate}</Label>
 }
 
-export const RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const GROUND = "group relative flex rounded-md transition-colors hover:bg-accent/60 has-[[data-zoom-row]:focus-visible]:bg-accent"
 
 export function ZoomRow({
@@ -117,22 +118,4 @@ export function Clamp({ text }: { readonly text: string }) {
       <Run text={text} />
     </button>
   )
-}
-
-export function firstSentence(text: string): string {
-  const cut = /^(.+?[.!?])\s+(?=[A-Z`"“(])/.exec(text)
-
-  return cut ? cut[1]! : text
-}
-
-export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
-
-/** What a skill's promptware suffers from, in a few words. */
-export function hurtNote(counts: { readonly warnings: number; readonly flagged: number }): string {
-  return [
-    counts.warnings > 0 ? plural(counts.warnings, "warning") : "",
-    counts.flagged > 0 ? `${counts.flagged} flagged` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ")
 }

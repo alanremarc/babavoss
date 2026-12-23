@@ -1,3 +1,5 @@
+// A popover beside what opened it, shadcn's, in the kit's type scale
+
 import * as React from "react"
 import { cn } from "../cn.ts"
 import { Popover as PopoverPrimitive } from "radix-ui"

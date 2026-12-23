@@ -2,8 +2,10 @@
 
 import type { ReactNode } from "react"
 import { cn, Content, usePref } from "babavoss/ui"
-import { headlineOf, kindOf, paths, sequenceOf, situationsOf, type GateKind, type Primitive, type Scope, type SkillDetailView } from "./salience/index.ts"
-import { Anchor, Column, Head, Kicker, Label, RING, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
+import type { GateKind, SkillDetailView } from "../../../sdk/contracts/index.ts"
+import { headlineOf, kindOf, paths, sequenceOf, situationsOf, type Primitive, type Scope } from "../../core/zoom.ts"
+import { RING } from "../../parts/ring.ts"
+import { Anchor, Column, Head, Kicker, Label, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 
 const GATE_KICKER: Record<GateKind, string> = {
   always: "Standing framing · always loaded",
@@ -53,7 +55,7 @@ function AxisToggle({ axis, onChange }: { readonly axis: FramingAxis; readonly o
   )
 }
 
-export function Headline({ primitive }: { readonly primitive: Primitive }): ReactNode {
+function Headline({ primitive }: { readonly primitive: Primitive }): ReactNode {
   if (primitive.section !== "taste") {
     return <Run text={headlineOf(primitive)} />
   }

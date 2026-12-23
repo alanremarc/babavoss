@@ -1,25 +1,21 @@
-// Connection to the voss shared by its own page and the tab of a home: authorized API calls, the event stream, and restart recovery
+// The connection of one browser tab to the voss: requests with its token, the event stream, and coming back after a restart
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { StudioBootstrap } from "./context.tsx"
+import type { StudioBootstrap, StudioEvent } from "../../sdk/contracts/index.ts"
+import { eventOf, openEvents } from "./events.ts"
 
 export type VossApi = <T>(path: string, init?: RequestInit) => Promise<T>
 
-export interface VossEvent {
-  readonly type: string
-  readonly payload?: unknown
-}
-
-export interface VossConnection {
+interface VossConnection {
   readonly api: VossApi
   readonly lostConnection: boolean
   readonly recoverFromVossRestart: (opts?: { forceReload?: boolean; requireNewBoot?: boolean }) => Promise<void>
 }
 
-export interface VossListeners {
+interface VossListeners {
   /** The stream is up again. Whatever changed while it was down was not sent. */
   readonly onOpen: () => void
-  readonly onEvent: (event: VossEvent) => void
+  readonly onEvent: (event: StudioEvent) => void
 }
 
 /** With a home slug the event stream carries only that home. */
@@ -109,8 +105,7 @@ export function useVossConnection(
   )
 
   useEffect(() => {
-    const home = slug ? `&home=${encodeURIComponent(slug)}` : ""
-    const es = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}${home}`)
+    const es = openEvents(bootstrap.token, slug)
     let lostTimer: ReturnType<typeof setTimeout> | undefined
     let wasUp = false
 
@@ -137,10 +132,9 @@ export function useVossConnection(
       }
     }
     es.onmessage = (ev) => {
-      try {
-        listenersRef.current.onEvent(JSON.parse(ev.data) as VossEvent)
-      } catch {
-        // Ignore malformed SSE frame
+      const event = eventOf(ev)
+      if (event) {
+        listenersRef.current.onEvent(event)
       }
     }
 

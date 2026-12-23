@@ -7,8 +7,7 @@ import type { HostErrorShape } from "./errors.ts"
 import type { DeclaredPaths, HostCallName, SkillSourceKind } from "./manifest.ts"
 import type { BabaNotice, BabaStatus } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
-import type { ConfigLayer } from "./scope.ts"
-import type { LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
+import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
 import type { ActResult, BabaView, BirthInput, FsWatchEvent } from "./program.ts"
 
 interface Failed {

@@ -1,262 +1,23 @@
-// The sheet of the voss: every home with the babas awake in it, and the way to add a home or browse to a folder
+// The sheet of the voss: every home with the babas awake in it, and one field to find a home or add one
 
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react"
-import {
-  ChevronRightIcon,
-  CornerLeftUpIcon,
-  FolderIcon,
-  FolderOpenIcon,
-  FolderSearchIcon,
-  Loader2Icon,
-  PlusIcon,
-  SearchIcon,
-} from "lucide-react"
+import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { PlusIcon, SearchIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
-import type {
-  ApiBabaSummary,
-  ApiFsBrowseResponse,
-  ApiFsDiscoverResponse,
-  ApiFsPickResponse,
-  ApiHomeSummary,
-  FsDirectoryEntry,
-} from "../../sdk/contracts/index.ts"
-import { BabaAvatar } from "../baba-avatar.tsx"
-import type { StudioBootstrap } from "../context.tsx"
-import { folderQuery, homePath, isPathQuery, type Place, placeParts, placeRows } from "../homes.ts"
-import type { VossApi } from "../voss-connection.ts"
-import { BranchName } from "../icons.tsx"
-import { HIGHLIGHT } from "../list-row.ts"
-import { plural } from "../skills/parts.tsx"
-import { BabaMenuElsewhere } from "./baba-menu.tsx"
-import { babaHint } from "./baba-row.tsx"
+import type { ApiBabaSummary, ApiHomeSummary, StudioBootstrap } from "../../sdk/contracts/index.ts"
+import { homePath, isPathQuery, placeRows } from "../core/homes.ts"
+import { vossFacts } from "../core/voss-facts.ts"
+import { VossMark } from "../parts/voss-face.tsx"
+import type { VossApi } from "../voss/connection.ts"
+import { useVoss } from "../voss/use-voss.ts"
+import { useAddHome } from "./add-home.tsx"
+import { HomeMenu } from "./home-menu.tsx"
+import { type OwnHome, PlaceName, placeMark, type Row, SheetRow } from "./home-row.tsx"
 import { Menu, MenuDots, type MenuOf } from "./menu.tsx"
-import { HomeMenu, type VossFacts, vossFacts, VossMenu } from "./menus.tsx"
-import { Head, HomeMark, MARK, SHEET_ROW, VossMark } from "./parts.tsx"
-import { useVoss } from "./use-voss.ts"
+import { Head, MARK } from "./sheet.tsx"
+import { VossMenu } from "./voss-menu.tsx"
 
 /** With more homes than this, the field to find one shows before anything is typed. */
 const FIELD_FROM = 8
-/** A home shows this many of its awake babas, and counts the rest. */
-const PILLS = 5
-
-/** One line of the sheet. Whatever it stands for, a click and Enter do the same thing. */
-interface Row {
-  readonly key: string
-  readonly mark: ReactNode
-  readonly label: ReactNode
-  readonly note?: ReactNode
-  /** Said in the last line while the row is highlighted. */
-  readonly detail?: string
-  readonly quiet?: boolean
-  /** A git worktree under its repository, set in by one step. */
-  readonly nested?: boolean
-  /** The home the row opens, which makes it a real link. */
-  readonly home?: ApiHomeSummary
-  /** The babas awake in that home. */
-  readonly awake?: readonly ApiBabaSummary[]
-  readonly run: () => void
-  /** Goes inside the folder instead: Tab, or the arrow at the end of the row. */
-  readonly enter?: () => void
-}
-
-/** The home this browser tab shows. Going to it, or to one of its babas, needs no new page. */
-export interface OwnHome {
-  readonly home: ApiHomeSummary
-  readonly babas: readonly ApiBabaSummary[]
-  readonly onOpen: () => void
-  readonly onOpenBaba: (babaId: string) => void
-  /** Shows a page of this home or of the voss, in this tab. */
-  readonly onGo: (place: string) => void
-  /** The menu of one of its babas. */
-  readonly babaMenu: (baba: ApiBabaSummary) => MenuOf
-}
-
-function PlaceName({ place, nested }: { readonly place: Place; readonly nested: boolean }) {
-  const { name, branch } = placeParts(place)
-
-  return (
-    <>
-      {!nested && <span className="font-medium">{name}</span>}
-      {branch && <BranchName branch={branch} className={cn("text-body text-foreground/80", !nested && "ml-2")} />}
-    </>
-  )
-}
-
-/** The avatar of a home. One that is not in the list yet is drawn in outline. */
-function placeMark(place: Place, listed: boolean): ReactNode {
-  return <HomeMark place={place} className={cn(!listed && "bg-transparent text-muted-foreground ring-1 ring-border ring-inset")} />
-}
-
-function foundDetail(entry: FsDirectoryEntry): string {
-  const skills = entry.babaCount || entry.skillCount
-
-  return skills > 0 ? `${entry.displayPath} · ${plural(skills, "skill")}` : entry.displayPath
-}
-
-/** Folders on this computer that look like homes, read once. Null until known. */
-function useFound(api: VossApi): ApiFsDiscoverResponse | null {
-  const [found, setFound] = useState<ApiFsDiscoverResponse | null>(null)
-
-  useEffect(() => {
-    let gone = false
-    api<ApiFsDiscoverResponse>("/__api/fs/discover").then(
-      (res) => !gone && setFound(res),
-      () => !gone && setFound({ userHomeDir: "", nativePickerSupported: false, homes: [] }),
-    )
-
-    return () => {
-      gone = true
-    }
-  }, [api])
-
-  return found
-}
-
-/** The folder a path in the field leads to. While the next one is read, the last one stays and is `stale`. */
-function useFolder(api: VossApi, path: string | null): { readonly folder: ApiFsBrowseResponse | null; readonly stale: boolean } {
-  const [read, setRead] = useState<{ readonly path: string; readonly folder: ApiFsBrowseResponse } | null>(null)
-
-  useEffect(() => {
-    if (path === null) {
-      setRead(null)
-
-      return
-    }
-    let stale = false
-    const timer = setTimeout(() => {
-      api<ApiFsBrowseResponse>(`/__api/fs/browse?path=${encodeURIComponent(path)}`).then(
-        (folder) => !stale && setRead({ path, folder }),
-        () => {},
-      )
-    }, 60)
-
-    return () => {
-      stale = true
-      clearTimeout(timer)
-    }
-  }, [api, path])
-
-  return { folder: read?.folder ?? null, stale: path !== null && read?.path !== path }
-}
-
-/** The babas awake in one home. Each opens with one click, from any home, and has its menu here too. */
-function AwakePills({ babas, own }: { readonly babas: readonly ApiBabaSummary[]; readonly own?: OwnHome | undefined }) {
-  const shown = babas.slice(0, PILLS)
-
-  return (
-    <span data-slot="home-awake" className="flex shrink-0 items-center gap-1 pr-1.5">
-      {shown.map((baba) => (
-        <Menu key={baba.babaId} side="bottom" menu={own ? own.babaMenu(baba) : () => <BabaMenuElsewhere baba={baba} />} className="flex">
-          <a
-            href={new URL(baba.studioUrl, location.href).pathname}
-            tabIndex={-1}
-            title={babaHint(baba)}
-            aria-label={babaHint(baba)}
-            data-baba-id={baba.babaId}
-            onClick={(e) => {
-              if (own && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-                e.preventDefault()
-                own.onOpenBaba(baba.babaId)
-              }
-            }}
-            className="block rounded-full outline-none hover:ring-[1.5px] hover:ring-foreground hover:ring-offset-2 hover:ring-offset-popover"
-          >
-            <BabaAvatar baba={baba} className="h-4.5" />
-          </a>
-        </Menu>
-      ))}
-      {babas.length > shown.length && <span className="pl-0.5 text-meta text-muted-foreground tabular-nums">+{babas.length - shown.length}</span>}
-    </span>
-  )
-}
-
-function SheetRow({
-  row,
-  index,
-  highlighted,
-  busy,
-  own,
-  homeMenu,
-  onHighlight,
-}: {
-  readonly row: Row
-  readonly index: number
-  readonly highlighted: boolean
-  readonly busy: boolean
-  readonly own?: OwnHome | undefined
-  /** The menu of the home a row stands for. */
-  readonly homeMenu: (home: ApiHomeSummary) => MenuOf
-  readonly onHighlight: () => void
-}) {
-  const { home } = row
-  const isOwn = Boolean(home && own && home.slug === own.home.slug)
-  const className = cn(SHEET_ROW, row.quiet ? "text-muted-foreground" : "text-foreground", row.nested && "pl-5")
-  const content = (
-    <>
-      <span aria-hidden className={cn(MARK, "text-muted-foreground [&_svg]:size-3.5")}>
-        {busy ? <Loader2Icon className="animate-spin" /> : row.mark}
-      </span>
-      <span className={cn("min-w-0 flex-1 truncate", home && !home.exists && "line-through opacity-60")}>{row.label}</span>
-      {row.note && <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{row.note}</span>}
-    </>
-  )
-
-  const line = {
-    id: `home-row-${index}`,
-    role: "option",
-    "aria-selected": highlighted,
-    "aria-current": isOwn || undefined,
-    "data-slot": "home-row",
-    "data-row": row.key,
-    onPointerMove: onHighlight,
-    className: cn("flex items-center rounded-[7px] data-menu-open:bg-foreground/[0.07]", highlighted && HIGHLIGHT),
-  } as const
-  const inside = (
-    <>
-      {home ? (
-        <a
-          href={homePath(home.slug)}
-          tabIndex={-1}
-          title={home.displayPath ?? home.path}
-          onClick={(e) => {
-            if (isOwn && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
-              e.preventDefault()
-              row.run()
-            }
-          }}
-          className={className}
-        >
-          {content}
-        </a>
-      ) : (
-        <button type="button" tabIndex={-1} onClick={row.run} className={className}>
-          {content}
-        </button>
-      )}
-      {row.awake && row.awake.length > 0 && <AwakePills babas={row.awake} own={isOwn ? own : undefined} />}
-      {row.enter && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Look inside"
-          title="Look inside (Tab)"
-          onClick={row.enter}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-[7px] text-muted-foreground hover:text-foreground"
-        >
-          <ChevronRightIcon className="size-3.5" aria-hidden />
-        </button>
-      )}
-    </>
-  )
-
-  return home ? (
-    <Menu menu={homeMenu(home)} {...line}>
-      {inside}
-    </Menu>
-  ) : (
-    <div {...line}>{inside}</div>
-  )
-}
 
 export function VossSheet({
   bootstrap,
@@ -281,7 +42,6 @@ export function VossSheet({
   const [addingAsked, setAddingAsked] = useState(false)
   /** Null until the person moves, so the sheet can propose a row of its own. */
   const [highlight, setHighlight] = useState<number | null>(null)
-  const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -289,9 +49,6 @@ export function VossSheet({
 
   const browsing = isPathQuery(query)
   const adding = addingAsked || homes.length === 0
-  const found = useFound(api)
-  const { folder, stale } = useFolder(api, browsing ? query.trim() : null)
-  const listed = new Map(homes.map((p) => [p.path, p]))
 
   // The field owns the keys of this sheet, shown or not.
   useEffect(() => {
@@ -314,48 +71,8 @@ export function VossSheet({
     }
   }
 
-  const add = async (key: string, path: string, name?: string) => {
-    const known = listed.get(path)
-    if (known) {
-      open(known)
-
-      return
-    }
-    setBusyKey(key)
-    setError(null)
-    try {
-      open(
-        await api<ApiHomeSummary>("/__api/homes", {
-          method: "POST",
-          body: JSON.stringify({ path, ...(name ? { name } : {}) }),
-        }),
-      )
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-      setBusyKey(null)
-    }
-  }
-
-  const askSystem = async () => {
-    setBusyKey("system")
-    setError(null)
-    try {
-      const picked = await api<ApiFsPickResponse>("/__api/fs/pick", {
-        method: "POST",
-        headers: { "x-baba-consent": "user-confirmed" },
-        body: "{}",
-      })
-      if (picked.path) {
-        await add("system", picked.path)
-      } else if (!picked.supported) {
-        setError(picked.message ?? "This computer has no folder dialog to open")
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusyKey(null)
-    }
-  }
+  const adder = useAddHome({ api, homes, query, onType: type, onOpen: open, onProblem: setError })
+  const { folder, stale, foundRows, byHand } = adder
 
   const homeRows = (): readonly Row[] =>
     placeRows(homes, query).map(({ place, nested }) => ({
@@ -369,88 +86,11 @@ export function VossSheet({
       run: () => open(place),
     }))
 
-  const missing = (found?.homes ?? []).filter((entry) => !listed.has(entry.path))
-  const foundRows = (): readonly Row[] =>
-    placeRows(missing, query).map(({ place, nested }) => ({
-      key: place.path,
-      mark: placeMark(place, false),
-      label: <PlaceName place={place} nested={nested} />,
-      note: adding ? undefined : "add",
-      detail: foundDetail(place),
-      nested,
-      run: () => void add(place.path, place.path, place.name),
-      enter: () => type(folderQuery(place.path, found?.userHomeDir ?? "")),
-    }))
-
-  const folderRows = (): readonly Row[] => {
-    if (!folder) {
-      return []
-    }
-    const { current, entries, userHomeDir, parentDir, prefix } = folder
-
-    return [
-      ...(current && !prefix
-        ? [
-            {
-              key: "here",
-              mark: listed.has(current.path) ? <FolderOpenIcon /> : <PlusIcon />,
-              label: `${listed.has(current.path) ? "Open" : "Add"} ${placeParts(current).name}`,
-              detail: foundDetail(current),
-              run: () => void add("here", current.path, current.name),
-            },
-          ]
-        : []),
-      ...(parentDir && !prefix
-        ? [
-            {
-              key: "up",
-              mark: <CornerLeftUpIcon />,
-              label: "Up",
-              detail: folderQuery(parentDir, userHomeDir),
-              quiet: true,
-              run: () => type(folderQuery(parentDir, userHomeDir)),
-            },
-          ]
-        : []),
-      ...entries.map((entry): Row => {
-        const enter = () => type(folderQuery(entry.path, userHomeDir))
-        const isHome = entry.isGit || entry.babaCount > 0 || entry.skillCount > 0
-        const known = listed.has(entry.path)
-
-        return {
-          key: entry.path,
-          mark: isHome ? placeMark(entry, known) : <FolderIcon />,
-          label: isHome ? <PlaceName place={entry} nested={false} /> : entry.name,
-          note: isHome ? (known ? "open" : "add") : undefined,
-          detail: foundDetail(entry),
-          run: isHome ? () => void add(entry.path, entry.path, entry.name) : enter,
-          enter,
-        }
-      }),
-    ]
-  }
-
-  const browseRow: Row = {
-    key: "browse",
-    mark: <FolderSearchIcon />,
-    label: "Browse folders",
-    detail: "Or type a path, like ~/Work",
-    quiet: true,
-    run: () => type("~/"),
-  }
-  const systemRow: Row = {
-    key: "system",
-    mark: <FolderOpenIcon />,
-    label: "Choose in the system dialog",
-    detail: "Opens this computer's own folder dialog",
-    quiet: true,
-    run: () => void askSystem(),
-  }
   const addRow: Row = {
     key: "add",
     mark: <PlusIcon />,
     label: "Add home",
-    note: missing.length > 0 ? `${missing.length} found` : undefined,
+    note: adder.missing > 0 ? `${adder.missing} found` : undefined,
     detail: "Homes on this computer that are not in the list yet",
     quiet: true,
     run: () => {
@@ -458,13 +98,12 @@ export function VossSheet({
       type("")
     },
   }
-  const byHand = [browseRow, ...(found?.nativePickerSupported ? [systemRow] : [])]
   const rows: readonly Row[] = browsing
-    ? folderRows()
+    ? adder.folderRows()
     : adding
       ? [...foundRows(), ...byHand]
       : query.trim()
-        ? [...homeRows(), ...foundRows(), browseRow]
+        ? [...homeRows(), ...foundRows("add"), adder.browseRow]
         : [...homeRows(), addRow]
 
   // An untouched list proposes the tab's own home, or the home used last. Anything typed proposes its first match.
@@ -509,7 +148,7 @@ export function VossSheet({
     type("")
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing || busyKey) {
+    if (e.nativeEvent.isComposing || adder.busyKey) {
       return
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -528,7 +167,7 @@ export function VossSheet({
     }
   }
 
-  const voss: VossFacts = vossFacts(bootstrap)
+  const voss = vossFacts(bootstrap)
   // The pages of the voss are shown inside a home: this tab's own, or from the voss's own page the one used last.
   const goVoss = own?.onGo ?? (lastUsed ? (place: string) => location.assign(homePath(lastUsed.slug, place)) : undefined)
   const homeMenu =
@@ -559,7 +198,7 @@ export function VossSheet({
         : folder.exists
           ? rows.length === 0 && "No folder starts with that"
           : "There is no such folder"
-      : adding && !found
+      : adding && !adder.searched
         ? "Looking for homes"
         : query.trim() && rows.length === (adding ? byHand.length : 1) && "Nothing matches"
   const detail =
@@ -636,7 +275,7 @@ export function VossSheet({
             row={row}
             index={i}
             highlighted={i === highlighted}
-            busy={busyKey === row.key}
+            busy={adder.busyKey === row.key}
             own={own}
             homeMenu={homeMenu}
             onHighlight={() => setHighlight(i)}

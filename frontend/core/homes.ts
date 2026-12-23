@@ -1,4 +1,7 @@
-// Pure home rules: the URL segment that names one, how it is labelled, and the rows of the voss's sheet
+// A home as Studio lists it: the part of an address that names it, its name, its letters and colour, and the rows of the voss's sheet
+
+import type { FsDirectoryEntry } from "../../sdk/contracts/index.ts"
+import { matcherOf, plural } from "./words.ts"
 
 /** The address of a place inside a home. Places start with "/", and "/" is the list of its babas. */
 export function homePath(slug: string, place = "/"): string {
@@ -13,10 +16,15 @@ export function placeOf(slug: string, url: string): string {
   return rest.startsWith("/") && rest.length > 1 ? rest : "/"
 }
 
+/** The path of an address the voss gave, for a link inside this Studio. */
+export function pathOfUrl(url: string): string {
+  return new URL(url, "http://localhost").pathname
+}
+
 /** The home a Studio address leads into: its first segment. Null for the voss's own page, or for no address at all. */
 export function homeOfUrl(url: string): string | null {
   try {
-    const first = new URL(url, "http://localhost").pathname.split("/").find(Boolean)
+    const first = pathOfUrl(url).split("/").find(Boolean)
 
     return first ? decodeURIComponent(first) : null
   } catch {
@@ -54,7 +62,7 @@ export function placeLabel(place: Place): string {
   return branch ? `${name} / ${branch}` : name
 }
 
-export interface PlaceRow<P extends Place> {
+interface PlaceRow<P extends Place> {
   readonly place: P
   /** A git worktree listed right under the repository it belongs to, so its branch alone names it. */
   readonly nested: boolean
@@ -65,12 +73,8 @@ export interface PlaceRow<P extends Place> {
  * where the person last saw it. A query keeps only the rows that match every word, so the first row is always a match.
  */
 export function placeRows<P extends Place>(places: readonly P[], query = ""): readonly PlaceRow<P>[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = (place: P): boolean => {
-    const text = `${placeLabel(place)} ${place.name} ${place.displayPath ?? place.path}`.toLowerCase()
-
-    return words.every((word) => text.includes(word))
-  }
+  const typed = matcherOf(query)
+  const matches = (place: P): boolean => typed(`${placeLabel(place)} ${place.name} ${place.displayPath ?? place.path}`)
   const sorted = [...places].sort((a, b) => placeLabel(a).localeCompare(placeLabel(b)))
   const repos = new Map(sorted.filter((p) => !p.isWorktree).map((p) => [p.path, p]))
   const repoOf = (place: P): P | undefined =>
@@ -99,4 +103,43 @@ export function folderQuery(path: string, userHomeDir: string): string {
   const short = path === userHomeDir || path.startsWith(`${userHomeDir}/`) ? `~${path.slice(userHomeDir.length)}` : path
 
   return short.endsWith("/") ? short : `${short}/`
+}
+
+/** What is known of a folder that looks like a home: where it is, and how many skills it has. */
+export function folderDetail(entry: FsDirectoryEntry): string {
+  const skills = entry.babaCount || entry.skillCount
+
+  return skills > 0 ? `${entry.displayPath} · ${plural(skills, "skill")}` : entry.displayPath
+}
+
+/** The letters of a home's avatar: two at most. */
+export function homeMonogram(name: string): string {
+  const cleaned = name.trim()
+  const tokens = cleaned
+    .split(/[\s\-_/.()[\]]+/)
+    .map((t) => t.replace(/[^A-Za-z0-9]/g, ""))
+    .filter(Boolean)
+
+  if (tokens.length >= 2) {
+    return `${tokens[0]![0]!}${tokens[1]![0]!}`.toUpperCase()
+  }
+
+  const single = tokens[0] ?? cleaned
+  const camelMatch = /^[a-z0-9]+([A-Z])/.exec(single)
+
+  if (camelMatch) {
+    return `${single[0]!}${camelMatch[1]!}`.toUpperCase()
+  }
+
+  return single.slice(0, 2).toUpperCase()
+}
+
+/** A hue that follows from a text alone, so the same branch wears the same colour everywhere. */
+export function hueOf(text: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
+  }
+
+  return (hash >>> 0) % 360
 }

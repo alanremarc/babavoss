@@ -1,3 +1,5 @@
+// A tooltip, shadcn's, in the kit's type scale
+
 import * as React from "react"
 import { cn } from "../cn.ts"
 import { Tooltip as TooltipPrimitive } from "radix-ui"

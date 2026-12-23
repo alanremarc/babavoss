@@ -4,15 +4,11 @@ import { createContext, useContext, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { ActivityIcon, SettingsIcon } from "lucide-react"
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from "babavoss/ui"
-import { useStudio } from "./context.tsx"
-import { placeLabel } from "./homes.ts"
-import { RING } from "./skills/parts.tsx"
-import { parseZoom } from "./skills/salience/index.ts"
-
-export type PageScope =
-  | { readonly kind: "voss"; readonly view: "audit" }
-  | { readonly kind: "home"; readonly view: "audit" }
-  | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" }
+import { placeLabel } from "../core/homes.ts"
+import { type PageScope, skillPlace } from "../core/studio-routes.ts"
+import { parseZoom } from "../core/zoom.ts"
+import { RING } from "../parts/ring.ts"
+import { useStudio } from "../tab/context.ts"
 
 const PageBarContext = createContext<{ readonly nav: HTMLElement | null; readonly tools: HTMLElement | null }>({
   nav: null,
@@ -112,7 +108,6 @@ export function StudioPage({ scope, children }: { readonly scope: PageScope; rea
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined
   const skill = skillEntries.find((e) => e.skill === skillSlug)
-  const skillBase = skillSlug ? `/skills/${encodeURIComponent(skillSlug)}` : ""
   // Deeper levels of the Promptware add their own steps.
   const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2
 
@@ -128,7 +123,7 @@ export function StudioPage({ scope, children }: { readonly scope: PageScope; rea
               <Crumb
                 first
                 label={skill?.title ?? skillSlug}
-                onClick={atSkill ? undefined : () => navigate(skill?.promptware?.at ?? skillBase)}
+                onClick={atSkill ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))}
               />
               {scope.view === "audit" && <Crumb label="Audit" />}
             </>
@@ -144,13 +139,13 @@ export function StudioPage({ scope, children }: { readonly scope: PageScope; rea
             label={`${skill.title} audit`}
             slot="skill-audit"
             current={scope.view === "audit"}
-            onClick={() => navigate(`${skillBase}/audit`)}
+            onClick={() => navigate(skillPlace(skillSlug, "/audit"))}
           >
             <ActivityIcon aria-hidden />
           </IconButton>
         )}
         {skillSlug && (
-          <IconButton label={`${skill?.title ?? skillSlug} settings`} slot="settings" onClick={() => navigate(`${skillBase}/settings`)}>
+          <IconButton label={`${skill?.title ?? skillSlug} settings`} slot="settings" onClick={() => navigate(skillPlace(skillSlug, "/settings"))}>
             <SettingsIcon aria-hidden />
           </IconButton>
         )}

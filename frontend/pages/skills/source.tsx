@@ -2,73 +2,10 @@
 
 import { useEffect, useMemo, useRef } from "react"
 import { cn, Content } from "babavoss/ui"
-import {
-  framingKey,
-  groundedPath,
-  headlineOf,
-  type Grounded,
-  type LineKind,
-  type PromptDoc,
-  type SkillDetailView,
-} from "./salience/index.ts"
-import { useStudio } from "../context.tsx"
-import { RING } from "./parts.tsx"
-
-const SALIENT: ReadonlySet<LineKind> = new Set<LineKind>(["framing", "gate", "attend", "mute", "leap", "taste", "boundary"])
-const CONTINUES = /^(?:\s{2,}|\t)/
-
-function splitLines(text: string): string[] {
-  if (!text) {
-    return []
-  }
-  const lines = text.replace(/\r\n/g, "\n").split("\n")
-
-  return lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines
-}
-
-function anchorsOf(skill: SkillDetailView, file: string): Map<number, { to: string; label: string }> {
-  const anchors = new Map<number, { to: string; label: string }>()
-  const add = (source: { readonly file: string; readonly line?: number } | undefined, grounded: Grounded, label: string) => {
-    if (source?.file === file && source.line !== undefined) {
-      anchors.set(source.line, { to: groundedPath(skill.slug, grounded), label })
-    }
-  }
-
-  for (const framing of skill.framings) {
-    add(framing.source, { kind: "framing", id: framing.id }, framing.name)
-  }
-  for (const sit of skill.situations ?? []) {
-    add(sit.source, { kind: "framing", id: framingKey(skill, sit.framing) }, sit.when)
-  }
-  for (const item of skill.cues) {
-    add(item.source, { kind: "primitive", section: "cue", id: item.id }, headlineOf({ section: "cue", item }))
-  }
-  for (const item of skill.leaps) {
-    add(item.source, { kind: "primitive", section: "leap", id: item.id }, headlineOf({ section: "leap", item }))
-  }
-  for (const item of skill.taste) {
-    add(item.source, { kind: "primitive", section: "taste", id: item.id }, headlineOf({ section: "taste", item }))
-  }
-
-  return anchors
-}
-
-function blockFrom(lines: string[], kinds: LineKind[] | undefined, line: number | undefined): [number, number] | undefined {
-  if (line === undefined || line < 1 || line > lines.length) {
-    return undefined
-  }
-  const kind = kinds?.[line - 1]
-  let end = line
-
-  if (!kind || !SALIENT.has(kind)) {
-    return [line, end]
-  }
-  while (end < lines.length && kinds?.[end] === kind && (kind === "framing" || kind === "boundary" || CONTINUES.test(lines[end]!))) {
-    end += 1
-  }
-
-  return [line, end]
-}
+import type { PromptDoc, SkillDetailView } from "../../../sdk/contracts/index.ts"
+import { anchorsOf, blockFrom, SALIENT, splitLines } from "../../core/promptware-source.ts"
+import { RING } from "../../parts/ring.ts"
+import { useStudio } from "../../tab/context.ts"
 
 export function SourceLevel({
   skill,

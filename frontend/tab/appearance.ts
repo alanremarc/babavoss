@@ -1,7 +1,7 @@
 // Applies the Studio appearance settings to the document root and tracks the system color scheme
 
 import { useEffect, useMemo, useState } from "react"
-import type { StudioSettings } from "../sdk/contracts/index.ts"
+import type { StudioSettings } from "../../sdk/contracts/index.ts"
 
 function applyRootSettings(s: StudioSettings, prefersDark: boolean): boolean {
   const dark = s.mode === "dark" || (s.mode !== "light" && prefersDark)

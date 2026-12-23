@@ -1,8 +1,7 @@
 // One skill of a home as Studio shows it: its promptware, its blueprint, and its babas
 
-import type { ApiBabaSummary, ApiSkillSummary } from "../sdk/contracts/index.ts"
+import type { ApiBabaSummary, ApiSkillSummary, SkillSummary } from "../../sdk/contracts/index.ts"
 import { listBabas } from "./babas.ts"
-import type { SkillSummary } from "./skills/salience/index.ts"
 import { skillPlace } from "./studio-routes.ts"
 
 export interface SkillEntry {

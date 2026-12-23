@@ -4,7 +4,7 @@ import type { CallKind, CallOutcome } from "./calls.ts"
 import type { ErrorCode } from "./errors.ts"
 import type { HostCallName } from "./manifest.ts"
 import type { BabaStatus, BabaTransitionReason } from "./baba.ts"
-import type { ConfigLayer } from "./scope.ts"
+import type { ConfigLayer } from "./settings.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 

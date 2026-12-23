@@ -1,25 +1,16 @@
 // The menu of one baba: who it is, what changed in it last, how an agent addresses it, and everything the person can do to it
 
 import { type ReactNode, useState } from "react"
-import { cn } from "babavoss/ui"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
-import { BabaAvatar } from "../baba-avatar.tsx"
-import { BabaNameField } from "../baba-name-field.tsx"
-import { babaName, babaSubject, changedAt, changeSentence, isAwake, isOpen, timeAgo } from "../babas.ts"
-import { useStudio } from "../context.tsx"
-import { skillPageOf } from "../skill-entry.ts"
-import { RING } from "../skills/parts.tsx"
+import { babaName, babaSubject, changedAt, changeOf, isAwake, isOpen, statusOf } from "../core/babas.ts"
+import { timeAgo } from "../core/figures.ts"
+import { pathOfUrl } from "../core/homes.ts"
+import { skillPageOf } from "../core/skill-entry.ts"
+import { BabaAvatar } from "../parts/baba-face.tsx"
+import { useStudio } from "../tab/context.ts"
+import { BabaNameField } from "./baba-name-field.tsx"
 import { MenuAction, MenuActions, MenuActionTwice, MenuAddresses, MenuHead, MenuNote } from "./menu.tsx"
-
-/** The state of a baba in a word or two. */
-export function statusOf(baba: ApiBabaSummary): string {
-  return baba.runsElsewhere ? "Awake in another voss" : isAwake(baba) ? "Awake" : "Asleep"
-}
-
-/** What changed in a baba last, in words. */
-export function changeOf(baba: ApiBabaSummary): string {
-  return baba.change ? changeSentence(baba.change) : baba.gen === 0 ? "Nothing changed yet" : ""
-}
+import { RetryUpdate } from "./retry-update.tsx"
 
 /** What every menu of a baba says before its actions. `name` stands in for the name while the person edits it. */
 function About({ baba, name, old }: { readonly baba: ApiBabaSummary; readonly name?: ReactNode; readonly old?: ReactNode }) {
@@ -62,10 +53,9 @@ export function BabaMenu({
   readonly onPick: (baba: ApiBabaSummary) => void
   readonly close: () => void
 }) {
-  const { closeBaba, deleteBaba, loadingIds, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoReset } = useStudio()
+  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoReset } = useStudio()
   const [renaming, setRenaming] = useState(false)
   const skill = skillEntries.find((entry) => entry.skill === baba.skill)
-  const retrying = loadingIds.has(baba.babaId)
 
   const then = (run: () => unknown) => () => {
     close()
@@ -83,15 +73,7 @@ export function BabaMenu({
               <span className="min-w-0 truncate" title={baba.updateFailed}>
                 <span className="text-warning">Runs its old code.</span> {baba.updateFailed}
               </span>
-              <button
-                type="button"
-                data-action="retry-update"
-                disabled={retrying}
-                onClick={() => void reloadBaba(baba.babaId)}
-                className={cn("shrink-0 cursor-pointer rounded-[3px] text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground", RING)}
-              >
-                {retrying ? "Trying again" : "Try again"}
-              </button>
+              <RetryUpdate babaId={baba.babaId} />
             </MenuNote>
           )
         }
@@ -148,7 +130,7 @@ export function BabaMenuElsewhere({ baba }: { readonly baba: ApiBabaSummary }) {
     <div data-slot="baba-menu" data-baba-id={baba.babaId} className="flex flex-col">
       <About baba={baba} />
       <MenuActions>
-        <MenuAction action="open" onRun={() => location.assign(new URL(baba.studioUrl, location.href).pathname)}>
+        <MenuAction action="open" onRun={() => location.assign(pathOfUrl(baba.studioUrl))}>
           Open
         </MenuAction>
         <MenuAction action="pop-out" onRun={() => window.open(baba.url, "_blank", "noopener")}>

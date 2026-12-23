@@ -1,7 +1,7 @@
 // Unit specs for the audit record: what an event says, its trouble, folded repeats, days, and filters
 
 import { describe, expect, test } from "bun:test"
-import { filterLines, linesByDay, lineOf, linesOf, troubleOf, withinWindow } from "../../frontend/audit-record.ts"
+import { filterLines, linesByDay, lineOf, linesOf, troubleOf, withinWindow } from "../../frontend/core/audit-record.ts"
 import type { AuditActEvent, AuditBabaEvent, AuditEvent, AuditCallEvent, AuditViewEvent } from "../../sdk/contracts/index.ts"
 
 // Local noon, so that days do not depend on where the spec runs.

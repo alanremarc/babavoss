@@ -1,27 +1,11 @@
 // What the voss holds, for its sheet: every home, and the babas awake in each
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import type { ApiBabasResponse, ApiBabaSummary, ApiHomesResponse } from "../../sdk/contracts/index.ts"
-import { changedAt, isAwake } from "../babas.ts"
-import type { StudioBootstrap } from "../context.tsx"
-import { homeOfUrl } from "../homes.ts"
-import type { VossApi } from "../voss-connection.ts"
-
-/** The awake babas of every home by the home's slug, newest change first. */
-export function awakeByHome(babas: readonly ApiBabaSummary[]): ReadonlyMap<string, readonly ApiBabaSummary[]> {
-  const byHome = new Map<string, ApiBabaSummary[]>()
-  const newestFirst = [...babas]
-    .filter(isAwake)
-    .sort((a, b) => Date.parse(changedAt(b)) - Date.parse(changedAt(a)) || a.babaId.localeCompare(b.babaId))
-  for (const baba of newestFirst) {
-    const slug = homeOfUrl(baba.studioUrl)
-    if (slug) {
-      byHome.set(slug, [...(byHome.get(slug) ?? []), baba])
-    }
-  }
-
-  return byHome
-}
+import type { StudioBootstrap } from "../../sdk/contracts/index.ts"
+import { awakeByHome } from "../core/babas.ts"
+import type { VossApi } from "./connection.ts"
+import { openEvents } from "./events.ts"
+import { listAwakeBabas, listHomes } from "./requests.ts"
 
 /**
  * Reads the voss while its sheet is open. A tab inside a home hears only that home, so with `changed` null the
@@ -33,10 +17,7 @@ export function useVoss(bootstrap: StudioBootstrap, api: VossApi, changed: numbe
 
   const refresh = useCallback(async () => {
     try {
-      const [listed, awake] = await Promise.all([
-        api<ApiHomesResponse>("/__api/homes"),
-        api<ApiBabasResponse>("/__api/babas?peek=1"),
-      ])
+      const [listed, awake] = await Promise.all([listHomes(api), listAwakeBabas(api)])
       if (Array.isArray(listed?.homes)) {
         setHomes(listed.homes)
       }
@@ -61,7 +42,7 @@ export function useVoss(bootstrap: StudioBootstrap, api: VossApi, changed: numbe
       return
     }
     let timer: ReturnType<typeof setTimeout> | undefined
-    const stream = new EventSource(`/__api/events?token=${encodeURIComponent(bootstrap.token)}`)
+    const stream = openEvents(bootstrap.token)
     stream.onmessage = () => {
       clearTimeout(timer)
       timer = setTimeout(() => void refresh(), 80)
@@ -75,5 +56,5 @@ export function useVoss(bootstrap: StudioBootstrap, api: VossApi, changed: numbe
 
   const awake = useMemo(() => awakeByHome(babas), [babas])
 
-  return { homes, awake, refresh }
+  return { homes, awake }
 }

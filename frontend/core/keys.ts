@@ -1,6 +1,4 @@
-// The highlight and keyboard steps the lists of the HUD's sheets share
-
-export const HIGHLIGHT = "bg-foreground/[0.07]"
+// Keys and clicks: where an arrow key leads among options on the page, and whether a click asks for another tab
 
 /** Where an option stands on the page. */
 export interface Spot {
@@ -8,7 +6,7 @@ export interface Spot {
   readonly y: number
 }
 
-export type StepKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight"
+type StepKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight"
 
 export function isStepKey(key: string): key is StepKey {
   return key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight"
@@ -51,4 +49,9 @@ export function stepOption(spots: readonly Spot[], current: number, key: StepKey
   })
 
   return best
+}
+
+/** A click with a modifier key belongs to the browser: it opens a link in another tab or window. */
+export function isModified(e: { readonly metaKey: boolean; readonly ctrlKey: boolean; readonly shiftKey: boolean; readonly altKey: boolean }): boolean {
+  return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
 }

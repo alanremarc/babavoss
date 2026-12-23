@@ -1,15 +1,14 @@
-// The pieces every sheet of the HUD is made of: the sheet itself, a head, the edge of the sheet above, rows, and the faces of the voss and of a home
+// What the sheets of the HUD are made of: where the HUD stands, the sheet, its head, the edge of the sheet above, and rows
 
-import { type ReactNode, useEffect, useState } from "react"
-import { GitBranchIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import { cn } from "babavoss/ui"
-import { type Place, placeParts } from "../homes.ts"
-import { BranchName, HomeAvatar } from "../icons.tsx"
-import { RING } from "../skills/parts.tsx"
+import { RING } from "../parts/ring.ts"
 
 /** One row of a sheet: an icon column, then text. */
 export const SHEET_ROW = "flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[7px] px-2 text-left text-body outline-none"
 export const SHEET_ROW_HOVER = "hover:bg-foreground/[0.08]"
+/** The row the arrow keys and the pointer are on. */
+export const HIGHLIGHT = "bg-foreground/[0.07]"
 /** Where a row or a head shows its mark. */
 export const MARK = "grid h-5 min-w-5 shrink-0 place-items-center"
 
@@ -79,101 +78,4 @@ export function Edge({
 
 export function Label({ children }: { readonly children: ReactNode }) {
   return <div className="px-2 pt-2.5 pb-1 text-meta text-muted-foreground">{children}</div>
-}
-
-/** Asks once more before it runs: the first click only changes what the button says. */
-export function TwiceButton({
-  action,
-  sure,
-  className,
-  onRun,
-  children,
-}: {
-  readonly action: string
-  /** What the button says when it waits for the second click. */
-  readonly sure: string
-  readonly className?: string
-  readonly onRun: () => void
-  readonly children: ReactNode
-}) {
-  const [asked, setAsked] = useState(false)
-
-  useEffect(() => {
-    if (!asked) {
-      return
-    }
-    const timer = setTimeout(() => setAsked(false), 4_000)
-
-    return () => clearTimeout(timer)
-  }, [asked])
-
-  return (
-    <button
-      type="button"
-      data-action={action}
-      data-state={asked ? "asked" : "idle"}
-      onClick={() => (asked ? onRun() : setAsked(true))}
-      onBlur={() => setAsked(false)}
-      className={cn(className, asked && "text-destructive")}
-    >
-      {asked ? sure : children}
-    </button>
-  )
-}
-
-/** The mark of the voss: babas held in one ring. */
-export function VossMark() {
-  return (
-    <svg aria-hidden viewBox="0 0 22 22" className="size-5 shrink-0">
-      <circle cx="11" cy="11" r="9.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="11" cy="7.4" r="2" fill="currentColor" />
-      <circle cx="7.8" cy="13" r="2" fill="currentColor" />
-      <circle cx="14.2" cy="13" r="2" fill="currentColor" />
-    </svg>
-  )
-}
-
-/** A hue that follows from a text alone, so the same branch wears the same colour everywhere. */
-function hueOf(text: string): number {
-  let hash = 2166136261
-  for (let i = 0; i < text.length; i++) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
-  }
-
-  return (hash >>> 0) % 360
-}
-
-/**
- * The avatar of a home: the letters of its name. A git worktree wears its repository's letters and a badge in a colour
- * of its branch, so two worktrees of one repository are told apart at a glance.
- */
-export function HomeMark({ place, round = false, className }: { readonly place: Place; readonly round?: boolean; readonly className?: string }) {
-  const { name, branch } = placeParts(place)
-
-  return (
-    <span aria-hidden data-slot="home-mark" className="relative grid size-5 shrink-0">
-      <HomeAvatar name={name} className={cn("size-5 text-[8.5px]", round ? "rounded-full" : "rounded-[5px]", className)} />
-      {branch && (
-        <span
-          data-slot="branch-badge"
-          className="absolute -right-[3px] -bottom-[3px] grid size-[10px] place-items-center rounded-full text-black/75 ring-[1.5px] ring-popover"
-          style={{ background: `hsl(${hueOf(branch)} 58% 62%)` }}
-        >
-          <GitBranchIcon strokeWidth={3} style={{ width: 7, height: 7 }} />
-        </span>
-      )}
-    </span>
-  )
-}
-
-/** A home's name, and for a git worktree its branch beside it. */
-export function HomeName({ place }: { readonly place: Place }) {
-  const { name, branch } = placeParts(place)
-
-  return (
-    <>
-      <span className="truncate">{name}</span>
-      {branch && <BranchName branch={branch} className="truncate" />}
-    </>
-  )
 }

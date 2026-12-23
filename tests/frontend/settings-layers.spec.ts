@@ -9,7 +9,7 @@ import {
   inspectSettingGroup,
   resolveSettingsAtLayer,
   shortenConfigPath,
-} from "../../frontend/settings-layers.ts"
+} from "../../frontend/core/settings-layers.ts"
 
 const SNAPSHOT: LayeredSettingsSnapshot = {
   effective: {

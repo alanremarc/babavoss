@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test"
 import type { ApiHomeSummary } from "../../sdk/contracts/index.ts"
-import { folderQuery, homeOfUrl, isPathQuery, placeOf, placeParts, placeRows, homePath } from "../../frontend/homes.ts"
+import { folderQuery, homeOfUrl, isPathQuery, placeOf, placeParts, placeRows, homePath } from "../../frontend/core/homes.ts"
 
 function home(name: string, more: Partial<ApiHomeSummary> = {}): ApiHomeSummary {
   return {

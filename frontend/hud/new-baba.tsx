@@ -3,29 +3,18 @@
 import { useState } from "react"
 import { ChevronRightIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
-import { BlueprintAvatar } from "../baba-avatar.tsx"
-import { useStudio } from "../context.tsx"
-import { HIGHLIGHT } from "../list-row.ts"
-import { type SkillEntry, skillPageOf } from "../skill-entry.ts"
-import { RING } from "../skills/parts.tsx"
+import { type SkillEntry, skillPageOf } from "../core/skill-entry.ts"
+import { RING } from "../parts/ring.ts"
+import { SkillFace } from "../parts/skill-face.tsx"
+import { useStudio } from "../tab/context.ts"
 import { Menu, MenuDots } from "./menu.tsx"
-import { SkillMenu } from "./menus.tsx"
-import { SHEET_ROW, SHEET_ROW_HOVER } from "./parts.tsx"
+import { HIGHLIGHT, SHEET_ROW, SHEET_ROW_HOVER } from "./sheet.tsx"
+import { SkillMenu } from "./skill-menu.tsx"
 
 const CELLS = "grid grid-cols-3 max-[26rem]:grid-cols-2"
 
 export function newBabaKey(skill: string): string {
   return `new-${skill}`
-}
-
-/** The face of a skill: the left half of the pill of its babas, and its name. */
-function SkillFace({ entry, wide = false }: { readonly entry: SkillEntry; readonly wide?: boolean }) {
-  return (
-    <>
-      <BlueprintAvatar src={entry.avatar} className="h-5" />
-      <span className={cn("truncate", wide && "w-24 shrink-0 font-medium")}>{entry.skill}</span>
-    </>
-  )
 }
 
 function NewBabaOption({
@@ -80,12 +69,12 @@ function NewBabaOption({
 
 export function NewBabaOptions({
   entries,
-  described = false,
+  described,
   highlight,
 }: {
   readonly entries: readonly SkillEntry[]
   /** One row per skill with what it is for, where there is no baba yet to show it. */
-  readonly described?: boolean
+  readonly described: boolean
   readonly highlight: string | null
 }) {
   return (

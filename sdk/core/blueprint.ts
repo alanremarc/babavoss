@@ -2,6 +2,7 @@
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type { BlueprintState, HostCallName, HostBlueprint, HostErrorShape } from "../contracts/index.ts"
+import { sortKeys } from "./json.ts"
 
 export interface MockBlueprintState {
   readonly current: BlueprintState
@@ -10,21 +11,6 @@ export interface MockBlueprintState {
   /** Makes the file unreadable, as an unresolved merge conflict does. The next `set` repairs it. */
   break(): void
   client(record: (method: HostCallName, params: unknown) => void): HostBlueprint
-}
-
-function sorted(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(sorted)
-  }
-  if (typeof value !== "object" || value === null) {
-    return value
-  }
-
-  return Object.fromEntries(
-    Object.entries(value)
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, item]) => [key, sorted(item)]),
-  )
 }
 
 function versionOf(text: string): string {
@@ -49,7 +35,7 @@ export function mockBlueprintState(initial?: unknown): MockBlueprintState {
   const current = (): BlueprintState => ({ state: text === null ? null : JSON.parse(text), version: text === null ? "" : versionOf(text) })
 
   function put(state: unknown): string {
-    const next = JSON.stringify(sorted(state))
+    const next = JSON.stringify(sortKeys(state))
 
     if (next !== text || broken) {
       text = next

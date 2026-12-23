@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from "react"
 import { cn } from "babavoss/ui"
-import type { ApiBabaSummary } from "../sdk/contracts/index.ts"
-import { babaName, unnamedLabel } from "./babas.ts"
-import { useStudio } from "./context.tsx"
+import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
+import { babaAbout, babaName } from "../core/babas.ts"
+import { useStudio } from "../tab/context.ts"
 
 export function BabaNameField({
   baba,
@@ -36,7 +36,7 @@ export function BabaNameField({
     over.current = true
     const value = ref.current?.value.trim() ?? ""
     // A title shown because there is no name yet is not a name until it is changed.
-    if (keep && (baba.name || value !== unnamedLabel(baba))) {
+    if (keep && (baba.name || value !== babaAbout(baba))) {
       void renameBaba(baba.babaId, value)
     }
     onDone()
@@ -49,7 +49,7 @@ export function BabaNameField({
       aria-label="Name"
       data-slot="baba-name-field"
       defaultValue={babaName(baba)}
-      placeholder={unnamedLabel(baba)}
+      placeholder={babaAbout(baba)}
       autoComplete="off"
       spellCheck={false}
       onBlur={() => finish(true)}

@@ -1,4 +1,4 @@
-// Pure 3-layer settings inheritance helpers: layer-resolved values, grouped provenance, shadowing detection, and cascade traces
+// Settings in three layers: the value each layer gives, where it comes from, and what overrides it
 
 import {
   DEFAULT_STUDIO_SETTINGS,
@@ -8,18 +8,18 @@ import {
   type StudioSettingKey,
   type StudioSettings,
   type StudioSettingsPatch,
-} from "../sdk/contracts/index.ts"
-import { matchCuratedTheme } from "../sdk/ui/theme.ts"
+} from "../../sdk/contracts/index.ts"
+import { matchCuratedTheme } from "../../sdk/ui/theme.ts"
 
 export type SettingGroupId = "mode" | "theme" | "scale" | "side" | "motion"
 
-export interface SettingGroupDef {
+interface SettingGroupDef {
   readonly id: SettingGroupId
   readonly label: string
   readonly keys: readonly StudioSettingKey[]
 }
 
-export const SETTING_GROUPS: Readonly<Record<SettingGroupId, SettingGroupDef>> = {
+const SETTING_GROUPS: Readonly<Record<SettingGroupId, SettingGroupDef>> = {
   mode: { id: "mode", label: "Mode", keys: ["mode"] },
   theme: { id: "theme", label: "Theme", keys: ["theme", "hue", "tint", "vivid"] },
   scale: { id: "scale", label: "Text size", keys: ["scale"] },
@@ -55,20 +55,6 @@ export function layerShortTag(origin: SettingsLayerOrigin): string {
   }
 }
 
-export function layerPatchOf(snapshot: LayeredSettingsSnapshot | null, layer: ConfigLayer): StudioSettingsPatch | undefined {
-  if (!snapshot) {
-    return undefined
-  }
-  if (layer === "person") {
-    return snapshot.layers.person
-  }
-  if (layer === "home") {
-    return snapshot.layers.home
-  }
-
-  return snapshot.layers.local
-}
-
 function hasKey(patch: StudioSettingsPatch | undefined, key: StudioSettingKey): boolean {
   if (!patch) {
     return false
@@ -77,8 +63,8 @@ function hasKey(patch: StudioSettingsPatch | undefined, key: StudioSettingKey): 
   return Object.prototype.hasOwnProperty.call(patch, key) && patch[key] !== undefined
 }
 
-export function hasGroupInLayer(snapshot: LayeredSettingsSnapshot | null, layer: ConfigLayer, groupId: SettingGroupId): boolean {
-  const patch = layerPatchOf(snapshot, layer)
+function hasGroupInLayer(snapshot: LayeredSettingsSnapshot | null, layer: ConfigLayer, groupId: SettingGroupId): boolean {
+  const patch = snapshot?.layers[layer]
   if (!patch) {
     return false
   }
@@ -150,7 +136,7 @@ export function formatGroupValue(groupId: SettingGroupId, settings: StudioSettin
   }
 }
 
-export interface CascadeStep {
+interface CascadeStep {
   readonly origin: SettingsLayerOrigin
   readonly defined: boolean
   readonly isEffective: boolean
@@ -158,7 +144,7 @@ export interface CascadeStep {
   readonly summary: string
 }
 
-export interface ShadowedInfo {
+interface ShadowedInfo {
   readonly layer: ConfigLayer
   readonly summary: string
 }
@@ -186,7 +172,7 @@ export function extractGroupPatch(
   layer: ConfigLayer,
   groupId: SettingGroupId,
 ): StudioSettingsPatch {
-  const patch = layerPatchOf(snapshot, layer)
+  const patch = snapshot?.layers[layer]
   if (!patch) {
     return {}
   }
@@ -324,4 +310,17 @@ export function shortenConfigPath(fullPath: string | undefined, fallback: string
   }
 
   return normalized
+}
+
+/** The part of a change made in `layer` that shows at once: what no layer above it overrides. */
+export function shownPatch(
+  snapshot: LayeredSettingsSnapshot | null,
+  layer: ConfigLayer,
+  patch: StudioSettingsPatch,
+): StudioSettingsPatch {
+  const above = LAYER_ORDER.slice(LAYER_ORDER.indexOf(layer) + 1)
+
+  return Object.fromEntries(
+    Object.entries(patch).filter(([key]) => !above.some((other) => hasKey(snapshot?.layers[other], key as StudioSettingKey))),
+  )
 }

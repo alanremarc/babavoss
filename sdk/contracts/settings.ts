@@ -1,7 +1,9 @@
-// Studio appearance, theme numbers, and layout convention settings in three layers: the person's, the home's (tracked by git), and local
+// Settings of Baba Studio and of skills in three layers: the person's, the home's (tracked by git), and local
 
 import type { CallControls } from "./calls.ts"
-import type { ConfigLayer } from "./scope.ts"
+
+/** Whose settings: the person's, the home's, or this checkout's alone. */
+export type ConfigLayer = "person" | "home" | "local"
 
 export type AppearanceMode = "system" | "light" | "dark"
 

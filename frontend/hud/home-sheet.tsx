@@ -4,14 +4,16 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronDownIcon, SearchIcon } from "lucide-react"
 import { cn } from "babavoss/ui"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
-import { filterBabas, isAwake, listBabas } from "../babas.ts"
-import { useStudio } from "../context.tsx"
-import { HIGHLIGHT, isStepKey, stepOption } from "../list-row.ts"
-import { RING } from "../skills/parts.tsx"
+import { filterBabas, isAwake, listBabas } from "../core/babas.ts"
+import { isStepKey, stepOption } from "../core/keys.ts"
+import { isOverlayOpen, spotsOf } from "../parts/dom.ts"
+import { HomeMark, HomeName } from "../parts/home-face.tsx"
+import { RING } from "../parts/ring.ts"
+import { useStudio } from "../tab/context.ts"
 import { BabaRow } from "./baba-row.tsx"
-import { newBabaKey, NewBabaOptions, OtherSkills } from "./new-baba.tsx"
 import { Menu, MenuDots, type MenuOf } from "./menu.tsx"
-import { Head, HomeMark, HomeName, Label, MARK, SHEET_ROW } from "./parts.tsx"
+import { newBabaKey, NewBabaOptions, OtherSkills } from "./new-baba.tsx"
+import { Head, HIGHLIGHT, Label, MARK, SHEET_ROW } from "./sheet.tsx"
 
 /** With more babas than this, the sheet gets a field to find one. */
 const FIELD_FROM = 12
@@ -88,7 +90,7 @@ export function HomeSheet({
     const inField = target === fieldRef.current && target !== null
     const elsewhere =
       !inField && target?.closest("button, a, input, textarea, select, [contenteditable]") && target !== listRef.current
-    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role="menu"], [role="dialog"]')) {
+    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || isOverlayOpen()) {
       return
     }
     const selected = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
@@ -100,13 +102,8 @@ export function HomeSheet({
         return
       }
       const options = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-option]") ?? [])]
-      const spots = options.map((el) => {
-        const { left, top } = el.getBoundingClientRect()
-
-        return { x: left, y: top }
-      })
       const current = options.findIndex((el) => el.dataset.option === highlight)
-      const next = options[stepOption(spots, current, e.key)]
+      const next = options[stepOption(spotsOf(options), current, e.key)]
       if (next) {
         e.preventDefault()
         setPicked(next.dataset.option ?? null)

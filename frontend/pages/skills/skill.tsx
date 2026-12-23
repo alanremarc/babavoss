@@ -2,14 +2,20 @@
 
 import { useContext } from "react"
 import { cn, Content } from "babavoss/ui"
-import { flaggedOf, paths, scopeOf, sequenceOf, UNSCOPED, type Framing, type SkillDetailView } from "./salience/index.ts"
-import { useStudio } from "../context.tsx"
-import { CameFromContext, Clamp, Column, firstSentence, Gate, Head, hurtNote, Kicker, Label, plural, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
+import type { Framing, SkillDetailView } from "../../../sdk/contracts/index.ts"
+import { firstSentence, plural } from "../../core/words.ts"
+import { countIn, flaggedOf, paths, UNSCOPED } from "../../core/zoom.ts"
+import { useStudio } from "../../tab/context.ts"
+import { CameFromContext, Clamp, Column, Gate, Head, Kicker, Label, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 
-function countIn(skill: SkillDetailView, id: string): number {
-  const scope = scopeOf(skill, id)
-
-  return scope ? sequenceOf(scope).length : 0
+/** What a skill's promptware suffers from, in a few words. */
+function hurtNote(counts: { readonly warnings: number; readonly flagged: number }): string {
+  return [
+    counts.warnings > 0 ? plural(counts.warnings, "warning") : "",
+    counts.flagged > 0 ? `${counts.flagged} flagged` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ")
 }
 
 function Standing({ skill, framing, colliding }: { readonly skill: SkillDetailView; readonly framing: Framing; readonly colliding: boolean }) {

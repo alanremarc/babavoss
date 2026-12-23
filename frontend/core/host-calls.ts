@@ -1,4 +1,4 @@
-// Pure host call helpers: grouping audited calls by kind and label, editing one control value, and describing a cause
+// Host calls as Studio shows them: grouped by kind and label, the person's controls over them, and who caused one
 
 import type {
   AuditEvent,
@@ -8,9 +8,9 @@ import type {
   CallKind,
   CallRule,
   HeldCall,
-} from "../sdk/contracts/index.ts"
+} from "../../sdk/contracts/index.ts"
 
-export const CALL_KINDS: readonly CallKind[] = ["read", "change", "send", "run"]
+const CALL_KINDS: readonly CallKind[] = ["read", "change", "send", "run"]
 
 export const CALL_KIND_LABEL: Readonly<Record<CallKind, string>> = {
   read: "Read",
@@ -34,13 +34,13 @@ export interface CallStats {
   readonly typicalMs: number | null
 }
 
-export interface CallRow extends CallStats {
+interface CallRow extends CallStats {
   readonly name: string
   // Absent when the author gave the call no label. Such a row has no control of its own.
   readonly label?: string
 }
 
-export interface CallGroup extends CallStats {
+interface CallGroup extends CallStats {
   // Null gathers the calls whose author gave no kind.
   readonly kind: CallKind | null
   readonly rows: readonly CallRow[]

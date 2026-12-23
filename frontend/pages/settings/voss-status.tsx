@@ -3,42 +3,12 @@
 import { useEffect, useState } from "react"
 import { CheckIcon, CopyIcon, DownloadIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "babavoss/ui"
-import { useStudio } from "./context.tsx"
-import { RING } from "./skills/parts.tsx"
+import { formatBytes, formatUptime } from "../../core/figures.ts"
+import { RING } from "../../parts/ring.ts"
+import { useBriefly } from "../../parts/use-briefly.ts"
+import { useStudio } from "../../tab/context.ts"
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  }
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function formatUptime(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000))
-  const days = Math.floor(totalSec / 86_400)
-  const hours = Math.floor((totalSec % 86_400) / 3600)
-  const mins = Math.floor((totalSec % 3600) / 60)
-  const secs = totalSec % 60
-
-  if (days > 0) {
-    return `${days}d ${hours}h`
-  }
-  if (hours > 0) {
-    return `${hours}h ${mins}m`
-  }
-  if (mins > 0) {
-    return `${mins}m ${String(secs).padStart(2, "0")}s`
-  }
-
-  return `${secs}s`
-}
-
-export function VossStatus({
-  popoverSide = "bottom",
-}: {
-  readonly popoverSide?: "top" | "right" | "bottom" | "left"
-} = {}) {
+export function VossStatus() {
   const {
     bootstrap,
     status,
@@ -48,7 +18,7 @@ export function VossStatus({
     restartVoss,
   } = useStudio()
   const [open, setOpen] = useState(false)
-  const [copiedCmd, setCopiedCmd] = useState(false)
+  const [copiedCmd, setCopiedCmd] = useBriefly(1_800)
   const [busyAction, setBusyAction] = useState<"install" | "remove" | "restart" | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -64,15 +34,6 @@ export function VossStatus({
 
     return () => window.clearInterval(timer)
   }, [open, refreshStatus])
-
-  useEffect(() => {
-    if (!copiedCmd) {
-      return
-    }
-    const timer = window.setTimeout(() => setCopiedCmd(false), 1800)
-
-    return () => window.clearTimeout(timer)
-  }, [copiedCmd])
 
   const isConfigured = Boolean(status && (status.mode === "service" || status.service?.installed))
   const isHealthy = isConfigured && status?.health.status === "healthy"
@@ -140,7 +101,7 @@ export function VossStatus({
           {status && !isConfigured && <span className="opacity-70">temp</span>}
         </button>
       </PopoverTrigger>
-      <PopoverContent side={popoverSide} align="end" sideOffset={8} className="w-80 p-3">
+      <PopoverContent side="top" align="end" sideOffset={8} className="w-80 p-3">
         {!status ? (
           <p className="text-meta text-muted-foreground">Loading the status of the voss…</p>
         ) : !isConfigured ? (

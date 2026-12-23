@@ -2,7 +2,7 @@
 
 import { GitBranchIcon, LaptopIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react"
 import { Button, Input, Popover, PopoverContent, PopoverTrigger, Segmented, Switch } from "babavoss/ui"
-import type { AuditSettingsPatch, ConfigLayer, DiagnosticThresholds, LayeredAuditSettings } from "../sdk/contracts/index.ts"
+import type { AuditSettingsPatch, ConfigLayer, DiagnosticThresholds, LayeredAuditSettings } from "../../../sdk/contracts/index.ts"
 
 export type AuditConfigPatch = AuditSettingsPatch & { readonly reset?: boolean }
 

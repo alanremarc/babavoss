@@ -1,5 +1,6 @@
-// Zoom grammar of a skill's pages: their five magnification levels, the route of each, and what a route's lens holds.
-import type { Cue, Framing, Leap, PromptDoc, Situation, SourceAnchor, TasteAxis } from "./types.ts"
+// Zoom grammar of a skill's pages: their five magnification levels, the route of each, and what a route's lens holds
+
+import type { Cue, Framing, Leap, PromptDoc, Situation, SourceAnchor, TasteAxis } from "../../sdk/contracts/index.ts"
 
 export type Section = "cue" | "leap" | "taste"
 export type Level = 1 | 2 | 3 | 4 | 5
@@ -26,7 +27,7 @@ export type Primitive = { section: "cue"; item: Cue } | { section: "leap"; item:
 export type Scope = { id: string; framing?: Framing; situations: Situation[]; cues: Cue[]; leaps: Leap[]; taste: TasteAxis[] }
 
 /** One situational moment inside a framing, with the sparse operators active when that moment holds. */
-export type SituationGroup = { id: string; when: string; source?: SourceAnchor; primitives: Primitive[] }
+type SituationGroup = { id: string; when: string; source?: SourceAnchor; primitives: Primitive[] }
 
 /** What a source line grounds: a framing or one primitive. */
 export type Grounded = { kind: "framing"; id: string } | { kind: "primitive"; section: Section; id: string }
@@ -35,7 +36,7 @@ const SEGMENT: Record<Section, string> = { cue: "cues", leap: "leaps", taste: "t
 const SECTION: Record<string, Section> = { cues: "cue", leaps: "leap", taste: "taste" }
 
 /** A promptware file's one-segment key in a route: `SKILL` for SKILL.md, a reference's stem for references/NAME.md. */
-export function docKey(file: string): string {
+function docKey(file: string): string {
   if (file === "SKILL.md") return "SKILL"
 
   const stem = (file.split("/").pop() ?? file).replace(/\.md$/i, "").replace(/[^A-Za-z0-9._-]+/g, "-")
@@ -207,7 +208,7 @@ export const headlineOf = (p: Primitive): string =>
 export const kindOf = (p: Primitive): "attend" | "mute" | "leap" | "taste" => (p.section === "cue" ? p.item.kind : p.section)
 
 /** What the line of a file grounds, where a framing or a primitive is anchored at it. */
-export function groundedAt(skill: Mapped, file: string, line: number): Grounded | undefined {
+function groundedAt(skill: Mapped, file: string, line: number): Grounded | undefined {
   const at = (item: { source?: { file: string; line?: number } }) => item.source?.file === file && item.source.line === line
   const cue = skill.cues.find(at)
 
@@ -298,4 +299,11 @@ export function snapLevel<T>(wanted: Level, current: Level, targets: readonly (T
   }
 
   return best
+}
+
+/** How many primitives one framing's lens holds. */
+export function countIn(skill: Mapped, id: string): number {
+  const scope = scopeOf(skill, id)
+
+  return scope ? sequenceOf(scope).length : 0
 }

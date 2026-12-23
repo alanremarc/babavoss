@@ -4,9 +4,9 @@ import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import { Button, TooltipProvider } from "babavoss/ui"
-import type { StudioBootstrap } from "./context.tsx"
+import type { StudioBootstrap } from "../sdk/contracts/index.ts"
 import { Studio } from "./studio.tsx"
-import { VossPage } from "./hud/voss-page.tsx"
+import { VossPage } from "./voss-page.tsx"
 
 declare global {
   interface Window {
