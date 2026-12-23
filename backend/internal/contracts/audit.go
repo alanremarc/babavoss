@@ -24,6 +24,7 @@ const (
 
 // AuditEvent is the tagged union of view, act, call, and baba audit events.
 type AuditEvent struct {
+	// TS is when it happened. For a view, an action, and the start of a run, it is the very time the program was given.
 	TS      string         `json:"ts"`
 	BabaID  string         `json:"babaId"`
 	Skill   string         `json:"skill"`
@@ -59,6 +60,7 @@ type AuditEvent struct {
 	Call        HostCallName `json:"call,omitempty"`
 	Label       string       `json:"label,omitempty"`
 	CallKind    CallKind     `json:"callKind,omitempty"`
+	Unnamed     bool         `json:"unnamed,omitempty"` // the firmware does not name this call
 	Target      string       `json:"target,omitempty"`
 	Outcome     CallOutcome  `json:"outcome,omitempty"`
 	Code        ErrorCode    `json:"code,omitempty"`
@@ -70,6 +72,7 @@ type AuditEvent struct {
 	// Baba fields (Kind == AuditKindBaba)
 	From BabaStatus `json:"from,omitempty"`
 	To   BabaStatus `json:"to,omitempty"`
+	Seed string     `json:"seed,omitempty"` // of the run that starts here
 
 	// Shared fields (act, call, and baba: Reason; view, act, and call: LatencyMs)
 	Reason    string  `json:"reason,omitempty"`
@@ -144,6 +147,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			Call        HostCallName `json:"call"`
 			Label       string       `json:"label,omitempty"`
 			CallKind    CallKind     `json:"callKind,omitempty"`
+			Unnamed     bool         `json:"unnamed,omitempty"`
 			Target      string       `json:"target"`
 			Action      string       `json:"action,omitempty"`
 			Route       string       `json:"route,omitempty"`
@@ -157,7 +161,7 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			LatencyMs   float64      `json:"latencyMs"`
 		}{
 			auditHead: head,
-			Call:      e.Call, Label: e.Label, CallKind: e.CallKind, Target: e.Target,
+			Call:      e.Call, Label: e.Label, CallKind: e.CallKind, Unnamed: e.Unnamed, Target: e.Target,
 			Action: e.Action, Route: e.Route, Outcome: e.Outcome, Code: e.Code, ExitCode: e.ExitCode,
 			HTTPStatus: e.HTTPStatus, ResultBytes: e.ResultBytes, Reason: e.Reason,
 			WaitMs: e.WaitMs, LatencyMs: e.LatencyMs,
@@ -168,9 +172,10 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 			From   BabaStatus `json:"from"`
 			To     BabaStatus `json:"to"`
 			Reason string     `json:"reason"`
+			Seed   string     `json:"seed,omitempty"`
 		}{
 			auditHead: head,
-			From:      e.From, To: e.To, Reason: e.Reason,
+			From:      e.From, To: e.To, Reason: e.Reason, Seed: e.Seed,
 		})
 	default:
 		type alias AuditEvent

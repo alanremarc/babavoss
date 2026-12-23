@@ -204,6 +204,7 @@ About = {
   name, description: string                   // the description says when to make a baba
   version?: string                            // the author's label
   paths?: { read?, write?, watch? }           // the files its babas may reach
+  calls?: { call, label, kind, sensitive? }[] // every host call it can make, by name (§7)
   settings?, coopCoep?: boolean               // its screen has a settings page; its page needs cross-origin isolation
 }
 
@@ -237,6 +238,8 @@ Part = { key, text, actions? }                // in the order an agent should re
 | `host.exec` | runs one executable with arguments |
 | `host.net` | makes one HTTP request |
 | `host.blueprint.read`, `write`, `watch` | the home state of the baba's own firmware |
+
+A program makes a call by its label. The kind and `sensitive` come from the entry in `calls` with that label.
 
 ### Rules of the Voss
 
@@ -323,7 +326,8 @@ Studio is one HUD over the baba in view. It exists to open the screens of runnin
 The person trusts the babas they run. The boundary exists to label, measure, and control what a baba does outside.
 
 - **Firmware names its calls up front:** every call it can make, each with a `label`, a `kind` (`read`, `change`, `send`, `run`), and `sensitive`. The voss never guesses.
-- **A call the firmware never named still runs,** and the log marks it as unnamed. The list is a statement to check against. It is not a gate.
+- **A call the firmware never named still runs,** and the log marks it as unnamed. The list is a statement to check against. It is not a gate. An unnamed call has no kind and follows no control, so it always runs.
+- **Calls on the home state need no name.** The voss names them itself.
 - **The person controls them:** `auto`, `ask`, or `off`, per kind or label, for calls an agent caused and for all others. By default only an agent's `send` asks.
 - **A held call waits in memory.** The agent gets `202`. The call is dropped, never run, when the voss restarts or the baba closes.
 - **Every call is recorded** with its outcome and its cause in the baba's audit log. The log also holds views, actions, and when the baba woke and slept.
@@ -366,8 +370,14 @@ Build bottom-up. A layer never imports from a layer above it.
 
 - **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
-- **Named calls.** An author labels a call where it is made, and no firmware lists its calls up front. So the log cannot mark a call as unnamed.
-- **Time and chance.** Firmware can read the clock and chance straight from the VM, so the log does not hold them.
+- **A log that holds a whole run.** Time and chance come through the host, and the log has the seed of each run and the time the program was given for its start, each action, and each read by an agent. To run it all again, the log still lacks:
+  - the body and the time the program got at boot
+  - what an action was sent with
+  - the answer of a host call, and when the program got it: the log has only its outcome, size, and time of ending
+  - every timer that fired, and every event of a watched file
+  - every view a person's screen asked for, the view after an action, and every dump: each can draw from chance
+  - a view or an action in which the firmware itself failed
+- **The runtime's own modules.** A program can import `qjs:os` and `qjs:std` by name. They reach no file of the machine, no program, and no environment. They do give a clock of their own, a sleep, and an exit, past the host.
 - **Sessions.** §3 and §6 say them as they should be. The code still has one memory per baba and route of what "the agent" read, and `--gen` on every action. So an agent is told a route's text once, but the same guidance again on another route.
 - **Time.** A baba cannot ask to be called later or on a schedule, so it cannot act by itself.
 - **Inference.** There is no host call for asking a model.

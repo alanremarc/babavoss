@@ -36,12 +36,12 @@ export interface CallStats {
 
 interface CallRow extends CallStats {
   readonly name: string
-  // Absent when the author gave the call no label. Such a row has no control of its own.
+  // Absent when the firmware does not name the call. Such a row has no control of its own.
   readonly label?: string
 }
 
 interface CallGroup extends CallStats {
-  // Null gathers the calls whose author gave no kind.
+  // Null gathers the unnamed calls, which have no kind.
   readonly kind: CallKind | null
   readonly rows: readonly CallRow[]
 }
@@ -58,11 +58,11 @@ function statsOf(calls: readonly AuditCallEvent[]): CallStats {
   }
 }
 
-// Every kind is listed, called or not, so its control can be set before the first call. A labelled rule is listed
+// Every kind is listed, called or not, so its control can be set before the first call. A label's rule is listed
 // the same way, under "no kind" until a call shows where it belongs.
 export function groupHostCalls(events: readonly AuditEvent[], controls: CallControls | undefined): readonly CallGroup[] {
   const calls = events.filter((ev) => ev.kind === "call")
-  const seenLabels = new Set(calls.map((c) => c.label))
+  const seenLabels = new Set(calls.filter((c) => !c.unnamed).map((c) => c.label))
   const ruledLabels = Object.keys(controls?.labels ?? {}).filter((label) => !seenLabels.has(label))
 
   return [...CALL_KINDS, null].flatMap((kind) => {
@@ -70,16 +70,16 @@ export function groupHostCalls(events: readonly AuditEvent[], controls: CallCont
     const byName = new Map<string, AuditCallEvent[]>()
 
     for (const call of mine) {
-      const key = call.label ? `label:${call.label}` : `none:${call.call}`
+      const key = `${call.unnamed ? call.call : "named"}:${call.label ?? call.call}`
       byName.set(key, [...(byName.get(key) ?? []), call])
     }
 
     const rows: CallRow[] = [...byName.values()].map((group) => {
       const first = group[0]!
 
-      return first.label
+      return first.label && !first.unnamed
         ? { name: first.label, label: first.label, ...statsOf(group) }
-        : { name: first.call.replace(/^host\./, ""), ...statsOf(group) }
+        : { name: first.call.replace(/^host\./, "") + (first.label ? `, ${first.label}` : ""), ...statsOf(group) }
     })
     rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     if (kind === null) {

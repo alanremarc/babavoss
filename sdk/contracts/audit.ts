@@ -9,6 +9,7 @@ import type { ConfigLayer } from "./settings.ts"
 export type AuditActor = "agent" | "person" | "system"
 
 export interface AuditEventBase {
+  // For a view, an action, and the start of a run, this is the very time the program was given.
   readonly ts: string
   readonly babaId: string
   readonly skill: string
@@ -55,6 +56,8 @@ export interface AuditCallEvent extends AuditEventBase {
   readonly call: HostCallName
   readonly label?: string
   readonly callKind?: CallKind
+  // The firmware does not name this call. `label` is then only what the call said of itself.
+  readonly unnamed?: boolean
   readonly target: string
   // The act or view that caused the call. Absent when the cause is unknown.
   readonly action?: string
@@ -75,6 +78,8 @@ export interface AuditBabaEvent extends AuditEventBase {
   readonly from: BabaStatus
   readonly to: BabaStatus
   readonly reason: BabaTransitionReason
+  // On the event that starts a run: what every chance value of the run follows from.
+  readonly seed?: string
 }
 
 export type AuditEvent =
@@ -116,6 +121,7 @@ export type DiagnosticKind =
   | "conflict_churn"
   | "slow_path"
   | "undeclared_path"
+  | "unnamed_call"
   | "unstructured_fact"
   | "unscoped_route"
   | "diff_amplification"

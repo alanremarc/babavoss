@@ -9,9 +9,9 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// record writes down what somebody did to a baba.
+// record writes down what somebody did to a baba, now unless the event names its time.
 func (v *Voss) record(ctx context.Context, baba *liveBaba, event contracts.AuditEvent) {
-	event.TS, event.BabaID, event.Skill = nowISO(), baba.id, baba.skill
+	event.TS, event.BabaID, event.Skill = cmp.Or(event.TS, nowISO()), baba.id, baba.skill
 	_ = v.appendAudit(ctx, event)
 }
 

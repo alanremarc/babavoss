@@ -58,6 +58,10 @@ func CheckAbout(raw any) (contracts.About, error) {
 		paths, wrong := declaredPaths(raw)
 		about.Paths, problems = paths, append(problems, wrong...)
 	}
+	if raw, given := said["calls"]; given {
+		calls, wrong := namedCalls(raw)
+		about.Calls, problems = calls, append(problems, wrong...)
+	}
 	if len(problems) > 0 {
 		return contracts.About{}, errors.New(strings.Join(problems, "; "))
 	}
@@ -87,6 +91,66 @@ func declaredPaths(raw any) (*contracts.DeclaredPaths, []string) {
 		*field = globs
 	}
 	return paths, problems
+}
+
+// namedCalls reads the host calls a firmware says it can make.
+func namedCalls(raw any) ([]contracts.NamedCall, []string) {
+	items, ok := raw.([]any)
+	if !ok {
+		return nil, []string{"about.calls must be an array of { call, label, kind, sensitive? }"}
+	}
+	var problems []string
+	calls := make([]contracts.NamedCall, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for i, item := range items {
+		at := fmt.Sprintf("about.calls[%d]", i)
+		said, ok := item.(map[string]any)
+		if !ok {
+			problems = append(problems, at+" must be an object: { call, label, kind, sensitive? }")
+			continue
+		}
+		for _, key := range slices.Sorted(maps.Keys(said)) {
+			if !slices.Contains([]string{"call", "label", "kind", "sensitive"}, key) {
+				problems = append(problems, fmt.Sprintf("%s has no key %q: it takes call, label, kind, and sensitive", at, key))
+			}
+		}
+		call, _ := said["call"].(string)
+		label, _ := said["label"].(string)
+		kind, _ := said["kind"].(string)
+		one := contracts.NamedCall{Call: contracts.HostCallName(call), Label: label, Kind: contracts.CallKind(kind)}
+
+		if _, own := blueprintCallName(one.Call); own {
+			problems = append(problems, fmt.Sprintf("%s names %s, which needs no name: leave it out", at, one.Call))
+		} else if !slices.Contains(contracts.NameableCalls, one.Call) {
+			problems = append(problems, fmt.Sprintf("%s.call must be one of %s, not %q", at, listOf(contracts.NameableCalls), call))
+		}
+		if !slices.Contains(contracts.CallKinds, one.Kind) {
+			problems = append(problems, fmt.Sprintf("%s.kind must be one of %s, not %q", at, listOf(contracts.CallKinds), kind))
+		}
+		switch {
+		case label == "" || CleanCallLabel(label) != label:
+			problems = append(problems, fmt.Sprintf("%s.label must be one line of at most %d characters that says what the call does", at, maxCallLabelRunes))
+		case seen[label]:
+			problems = append(problems, fmt.Sprintf("%s.label %q is taken by another call: every label must be the only one", at, label))
+		}
+		seen[label] = true
+		if raw, given := said["sensitive"]; given {
+			if one.Sensitive, ok = raw.(bool); !ok {
+				problems = append(problems, at+".sensitive must be true or false")
+			}
+		}
+		calls = append(calls, one)
+	}
+	return calls, problems
+}
+
+// listOf writes names as "a, b, c".
+func listOf[T ~string](names []T) string {
+	texts := make([]string, len(names))
+	for i, name := range names {
+		texts[i] = string(name)
+	}
+	return strings.Join(texts, ", ")
 }
 
 // asStrings reads a list that holds at least one string and no empty one.

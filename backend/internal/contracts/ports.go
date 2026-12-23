@@ -14,6 +14,9 @@ type VMSpec struct {
 	Skill  DiscoveredSkill
 	Code   string // the whole program: one file that imports nothing
 	Calls  VMCalls
+	// Seed decides every chance value of the run. StartedAt is the time the program is given while it loads.
+	Seed      string
+	StartedAt time.Time
 }
 
 // VMCalls is a program's only outside: the host calls it makes. Call runs on a goroutine of its own, so several calls of
@@ -24,7 +27,8 @@ type VMCalls interface {
 }
 
 // VM is one running program. It answers its requests in the order they came. A request fails with a ProgramError when the
-// program itself failed. A cause comes back with every host call that descends from the request.
+// program itself failed. A cause comes back with every host call that descends from the request. The program's clock stands
+// at the host's time of whatever reached it last. View and Act return the time the program was given for that request.
 type VM interface {
 	ID() string
 	// Describe returns what the program said of itself when it started.
@@ -32,9 +36,9 @@ type VM interface {
 	// Boot gives the program the body it goes on from, or nil to make the first one. It comes once, before any view, act,
 	// or dump. The program refuses a body by failing.
 	Boot(ctx context.Context, found *Found) error
-	View(ctx context.Context, route string, cause *CallCause) (BabaView, error)
+	View(ctx context.Context, route string, cause *CallCause) (view BabaView, at time.Time, err error)
 	// Act runs an action. route is the one the operator is at, or "".
-	Act(ctx context.Context, action string, payload any, route string, cause *CallCause) (ActResult, error)
+	Act(ctx context.Context, action string, payload any, route string, cause *CallCause) (result ActResult, at time.Time, err error)
 	Dump(ctx context.Context) (any, error)
 	// Birth asks the program's birth rule. rule is false when it has none.
 	Birth(ctx context.Context, input BirthInput) (birth Birth, rule bool, err error)

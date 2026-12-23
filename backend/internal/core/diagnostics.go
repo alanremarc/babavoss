@@ -79,7 +79,7 @@ func intPtr(v int) *int {
 	return &v
 }
 
-// AnalyzeAuditEvents inspects audit events and flags view bloat, refusal loops, conflict churn, slow paths, and undeclared paths.
+// AnalyzeAuditEvents inspects audit events and flags view bloat, refusal loops, conflict churn, slow paths, undeclared paths, and unnamed calls.
 func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) contracts.DiagnosticReport {
 	thresholds := resolveThresholds(opts.Thresholds)
 
@@ -113,6 +113,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		call       contracts.HostCallName
 		count      int
 		lastReason string
+	}
+	type unnamedEntry struct {
+		skill string
+		call  contracts.HostCallName
+		label string
+		count int
 	}
 	type unstructuredEntry struct {
 		skill    string
@@ -160,6 +166,9 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 	deniedByCall := make(map[string]*deniedEntry)
 	deniedOrder := make([]string, 0)
+
+	unnamedByCall := make(map[string]*unnamedEntry)
+	unnamedOrder := make([]string, 0)
 
 	unstructuredByRoute := make(map[string]*unstructuredEntry)
 	unstructuredOrder := make([]string, 0)
@@ -512,6 +521,17 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 			}
 
+			if event.Unnamed {
+				key := event.Skill + "\x00" + string(event.Call) + "\x00" + event.Label
+				existing, ok := unnamedByCall[key]
+				if !ok {
+					unnamedOrder = append(unnamedOrder, key)
+					unnamedByCall[key] = &unnamedEntry{skill: event.Skill, call: event.Call, label: event.Label, count: 1}
+				} else {
+					existing.count++
+				}
+			}
+
 			if event.LatencyMs > float64(thresholds.SlowCallMs) {
 				key := event.Skill + "\x00call:" + string(event.Call)
 				existing, ok := slowPaths[key]
@@ -612,6 +632,25 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				Message:  fmt.Sprintf("%s denied %d time%s (%s)", item.call, item.count, plural, item.lastReason),
 			})
 		}
+	}
+
+	for _, key := range unnamedOrder {
+		item := unnamedByCall[key]
+		plural, carried := "s", "without a label"
+		if item.count == 1 {
+			plural = ""
+		}
+		if item.label != "" {
+			carried = fmt.Sprintf("labelled %q", item.label)
+		}
+		findings = append(findings, contracts.DiagnosticFinding{
+			Kind:     contracts.DiagnosticUnnamedCall,
+			Severity: contracts.SeverityWarn,
+			Skill:    item.skill,
+			Target:   string(item.call),
+			Count:    intPtr(item.count),
+			Message:  fmt.Sprintf("%s %s was made %d time%s, and the firmware does not name it — add it to about.calls", item.call, carried, item.count, plural),
+		})
 	}
 
 	for _, key := range unstructuredOrder {

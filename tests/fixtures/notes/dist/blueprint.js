@@ -111,7 +111,12 @@ function createNotes() {
   const shared = createSharedNotes();
   return {
     form: "notes/1",
-    about: { name: "notes", description: "A test program: notes of one baba, and notes shared by the babas of a home", version: "0.1.0" },
+    about: {
+      name: "notes",
+      description: "A test program: notes of one baba, and notes shared by the babas of a home",
+      version: "0.1.0",
+      calls: [{ call: "host.exec", label: "Read git state", kind: "read" }]
+    },
     async view(route) {
       await shared.pull();
       const one = /^\/own\/(\d+)$/.exec(route);
@@ -173,7 +178,7 @@ function createNotes() {
         return { ok: true, quiet: true, summary: `picked ${n}` };
       }
       if (action === "where") {
-        const git = (...args) => getHost().exec({ command: "git", args, label: "Read git state", kind: "read" });
+        const git = (...args) => getHost().exec({ command: "git", args, label: "Read git state" });
         const head = await git("rev-parse", "--short", "HEAD");
         const branch = await git("rev-parse", "--abbrev-ref", "HEAD");
         const status = await git("status", "--porcelain");

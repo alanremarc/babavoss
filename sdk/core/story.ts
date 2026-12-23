@@ -2,6 +2,7 @@
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
+  CallLabel,
   DeclaredPaths,
   HostCallName,
   ExecParams,
@@ -22,6 +23,7 @@ import type {
   ViewReadResult,
   BabaView,
 } from "../contracts/index.ts"
+import { isNamedCall } from "./calls.ts"
 import { mockBlueprintState, type MockBlueprintState } from "./blueprint.ts"
 import { checkGen, RouteCursorStore } from "./diff.ts"
 import { cloneJson, withActions } from "./json.ts"
@@ -73,6 +75,8 @@ export interface StoryHarness {
   readonly agent: StoryActor
   readonly person: StoryActor
   readonly calls: readonly RecordedCall[]
+  /** The calls so far that `about.calls` does not name. The voss runs them too, and marks them in the log. */
+  readonly unnamedCalls: readonly RecordedCall[]
   readonly gen: number
   /** The state as it was saved after the last accepted action that was not quiet. */
   readonly saved: unknown
@@ -275,6 +279,9 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
     agent,
     person,
     calls,
+    get unnamedCalls(): readonly RecordedCall[] {
+      return calls.filter(({ method, params }) => !isNamedCall(program.about.calls, method, (params as CallLabel).label))
+    },
     get gen(): number {
       return currentGen
     },

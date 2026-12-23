@@ -30,7 +30,8 @@ func NormalizeJournalText(raw string) (string, error) {
 }
 
 // FindJournalAnchor returns the most recent refusal, conflict, or host call that did not go through inside the anchor window before now.
-// Events must be in log order (oldest first), as the AuditLog returns them for one baba.
+// Events must be in log order (oldest first), as the AuditLog returns them for one baba. An action that waited for the person
+// is written late and names the time it began, so an old event says nothing about those before it.
 func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.JournalAnchor {
 	for i := len(events) - 1; i >= 0; i-- {
 		ev := events[i]
@@ -39,7 +40,7 @@ func FindJournalAnchor(events []contracts.AuditEvent, now time.Time) *contracts.
 			continue
 		}
 		if now.Sub(ts) > journalAnchorWindow {
-			return nil
+			continue
 		}
 		switch {
 		case ev.Kind == contracts.AuditKindAct && (ev.Status == 422 || ev.Status == 409):

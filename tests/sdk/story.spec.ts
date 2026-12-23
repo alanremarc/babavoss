@@ -7,7 +7,7 @@ import { defineBlueprint, story } from "../../sdk/core/index.ts"
 function createCounterBlueprint(host: Host) {
   return defineBlueprint<{ count: number; lastExport?: string }>({
     form: "counter/1",
-    about: { name: "counter", description: "A test" },
+    about: { name: "counter", description: "A test", calls: [{ call: "host.fs.write", label: "Export count", kind: "change" }] },
     boot: (found) => (found ? (found.body as { count: number }) : { count: 0 }),
     enforceOfferedActions: true,
     view: (state, route) => ({
@@ -32,7 +32,7 @@ function createCounterBlueprint(host: Host) {
         return { ok: true, summary: `count=${state.count}` }
       }
       if (action === "export") {
-        await host.fs.write({ path: "/home/count.txt", content: String(state.count) })
+        await host.fs.write({ path: "/home/count.txt", content: String(state.count), label: "Export count" })
         state.lastExport = "/home/count.txt"
 
         return { ok: true, summary: "exported" }
@@ -83,6 +83,7 @@ describe("defineBlueprint + story()", () => {
     expect(writes).toEqual([{ path: "/home/count.txt", content: "2" }])
     expect(s.calls).toHaveLength(1)
     expect(s.calls[0]?.allowed).toBe(true)
+    expect(s.unnamedCalls).toEqual([])
 
     const rt = await s.roundTrip("/")
     expect(rt.identical).toBe(true)
@@ -100,6 +101,39 @@ describe("defineBlueprint + story()", () => {
     await s.agent.act("inc", { by: 1 }, { gen: 0 })
     await expect(s.agent.act("export", undefined, { gen: 1 })).rejects.toThrow("outside declared host.fs.write scope")
     expect(s.calls[0]?.allowed).toBe(false)
+  })
+
+  it("lists the calls the program does not name, and runs them", async () => {
+    const s = await story({
+      create: (host) =>
+        defineBlueprint<null>({
+          form: "stray/1",
+          about: { name: "stray", description: "A test", calls: [{ call: "host.exec", label: "Build", kind: "run" }] },
+          boot: () => null,
+          view: (_, route) => ({ route, title: "Stray", facts: {}, actions: [] }),
+          act: async () => {
+            await host.exec({ command: "make", label: "Build" })
+            await host.exec({ command: "make" })
+            await host.exec({ command: "make", label: "Rebuild" })
+            await host.net({ url: "https://x.io", label: "Build" })
+            await host.blueprint.read()
+
+            return { ok: true }
+          },
+        }),
+      host: {
+        exec: () => ({ exitCode: 0, stdout: "", stderr: "" }),
+        net: () => ({ status: 200, headers: {}, body: "" }),
+      },
+    })
+
+    expect((await s.agent.act("go")).ok).toBe(true)
+    expect(s.calls).toHaveLength(5)
+    expect(s.unnamedCalls.map((c) => [c.method, (c.params as { label?: string }).label])).toEqual([
+      ["host.exec", undefined],
+      ["host.exec", "Rebuild"],
+      ["host.net", "Build"],
+    ])
   })
 
   it("reads a view without actions as one that offers none", async () => {

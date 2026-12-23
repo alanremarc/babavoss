@@ -10,6 +10,7 @@ const (
 	DiagnosticConflictChurn        DiagnosticKind = "conflict_churn"
 	DiagnosticSlowPath             DiagnosticKind = "slow_path"
 	DiagnosticUndeclaredPath       DiagnosticKind = "undeclared_path"
+	DiagnosticUnnamedCall          DiagnosticKind = "unnamed_call"
 	DiagnosticUnstructuredFact     DiagnosticKind = "unstructured_fact"
 	DiagnosticUnscopedRoute        DiagnosticKind = "unscoped_route"
 	DiagnosticDiffAmplification    DiagnosticKind = "diff_amplification"

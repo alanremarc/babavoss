@@ -13,7 +13,7 @@ import (
 )
 
 // measure fills the outcome, size, and exit code or HTTP status of a finished call. It never copies a body or output.
-func measure(event *contracts.AuditEvent, result any, err error, label contracts.CallLabel) {
+func measure(event *contracts.AuditEvent, result any, err error, named contracts.NamedCall) {
 	event.Outcome = contracts.CallOK
 	if err != nil {
 		event.Outcome = contracts.CallFailed
@@ -33,7 +33,7 @@ func measure(event *contracts.AuditEvent, result any, err error, label contracts
 				event.Outcome = contracts.CallOff
 			}
 		}
-		event.Reason = core.CallFailureReason(message, label)
+		event.Reason = core.CallFailureReason(message, named)
 		return
 	}
 

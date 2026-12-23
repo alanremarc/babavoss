@@ -48530,18 +48530,18 @@ function statsOf(calls) {
 }
 function groupHostCalls(events, controls) {
   const calls = events.filter((ev) => ev.kind === "call");
-  const seenLabels = new Set(calls.map((c) => c.label));
+  const seenLabels = new Set(calls.filter((c) => !c.unnamed).map((c) => c.label));
   const ruledLabels = Object.keys(controls?.labels ?? {}).filter((label) => !seenLabels.has(label));
   return [...CALL_KINDS, null].flatMap((kind) => {
     const mine = calls.filter((c) => (c.callKind ?? null) === kind);
     const byName = new Map;
     for (const call of mine) {
-      const key = call.label ? `label:${call.label}` : `none:${call.call}`;
+      const key = `${call.unnamed ? call.call : "named"}:${call.label ?? call.call}`;
       byName.set(key, [...byName.get(key) ?? [], call]);
     }
     const rows = [...byName.values()].map((group) => {
       const first = group[0];
-      return first.label ? { name: first.label, label: first.label, ...statsOf(group) } : { name: first.call.replace(/^host\./, ""), ...statsOf(group) };
+      return first.label && !first.unnamed ? { name: first.label, label: first.label, ...statsOf(group) } : { name: first.call.replace(/^host\./, "") + (first.label ? `, ${first.label}` : ""), ...statsOf(group) };
     });
     rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     if (kind === null) {
@@ -50376,7 +50376,10 @@ function troubleOf(ev, limits = DEFAULT_THRESHOLDS) {
     if (ev.code === "E_NOT_DECLARED") {
       return { severity: "error", text: "Not allowed" };
     }
-    return ev.outcome === "failed" ? { severity: "error", text: ev.exitCode ? `Failed, exit ${ev.exitCode}` : ev.httpStatus ? `Failed, ${ev.httpStatus}` : "Failed" } : null;
+    if (ev.outcome === "failed") {
+      return { severity: "error", text: ev.exitCode ? `Failed, exit ${ev.exitCode}` : ev.httpStatus ? `Failed, ${ev.httpStatus}` : "Failed" };
+    }
+    return ev.unnamed ? { severity: "warn", text: "Unnamed" } : null;
   }
   if (ev.kind === "view") {
     if (ev.latencyMs > limits.slowViewMs) {
@@ -51058,6 +51061,7 @@ var FINDING_LABEL = {
   conflict_churn: "Out of date again and again",
   slow_path: "Slow",
   undeclared_path: "Call not allowed",
+  unnamed_call: "Call its firmware does not name",
   unstructured_fact: "One fact holds too much",
   unscoped_route: "Routes repeat the whole state",
   diff_amplification: "Small change, large diff",
@@ -51341,15 +51345,15 @@ function HostCallsTable({
                 children: [
                   /* @__PURE__ */ jsx_dev_runtime42.jsxDEV("span", {
                     className: cn("truncate pl-4 text-body", row.label ? "text-foreground" : "text-muted-foreground"),
-                    title: row.label ? undefined : kind ? `No label, so it follows ${title}` : "No label and no kind, so it always runs",
-                    children: row.label ?? `${row.name} · unlabelled`
+                    title: row.label ? undefined : "The firmware does not name this call, so it always runs",
+                    children: row.label ?? `${row.name} · unnamed`
                   }, undefined, false, undefined, this),
                   /* @__PURE__ */ jsx_dev_runtime42.jsxDEV(Figures, {
                     stats: row
                   }, undefined, false, undefined, this),
                   row.label && CAUSES.map((cause) => control({ label: row.name }, kind, cause, row.name))
                 ]
-              }, `${row.label ? "label" : "none"}:${row.name}`, true, undefined, this))
+              }, `${row.label ? "named" : "unnamed"}:${row.name}`, true, undefined, this))
             ]
           }, title, true, undefined, this);
         })

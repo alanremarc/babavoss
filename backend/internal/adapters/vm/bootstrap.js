@@ -1,14 +1,14 @@
 // Runs first in every VM: gives the program the globals of a browser and window.__babaHost, takes away everything that
 // reaches the machine, and returns the object by which the voss drives window.__baba.
 (function() {
-  const randomUUID = globalThis.__qjsRandomUUID;
+  const runStart = JSON.parse(globalThis.__qjsRunStart);
   const notifyReady = globalThis.__qjsNotifyReady;
   const emitCall = globalThis.__qjsEmitCall;
   const sendReply = globalThis.__qjsSendReply;
   const hostSetTimer = globalThis.__qjsSetTimer;
   const hostClearTimer = globalThis.__qjsClearTimer;
 
-  delete globalThis.__qjsRandomUUID;
+  delete globalThis.__qjsRunStart;
   delete globalThis.__qjsNotifyReady;
   delete globalThis.__qjsEmitCall;
   delete globalThis.__qjsSendReply;
@@ -37,10 +37,46 @@
   globalThis.window = globalThis;
   globalThis.self = globalThis;
 
-  // crypto.randomUUID()
+  // Time comes from the host: the clock stands at the time of the last message until the next one.
+  let now = runStart.now;
+  const RealDate = Date;
+  const HostDate = function Date(...args) {
+    if (!new.target) return new RealDate(now).toString();
+    return Reflect.construct(RealDate, args.length > 0 ? args : [now], new.target);
+  };
+  const hide = (target, key, value) => Object.defineProperty(target, key, { value, writable: true, enumerable: false, configurable: true });
+  Object.defineProperty(HostDate, "prototype", { value: RealDate.prototype, writable: false });
+  Object.defineProperty(HostDate, "length", { value: RealDate.length, configurable: true });
+  hide(HostDate, "now", function() { return now; });
+  hide(HostDate, "parse", RealDate.parse);
+  hide(HostDate, "UTC", RealDate.UTC);
+  hide(RealDate.prototype, "constructor", HostDate);
+  hide(globalThis, "Date", HostDate);
+  if (globalThis.performance) {
+    hide(globalThis, "performance", { timeOrigin: runStart.now, now: () => now - runStart.now });
+  }
+
+  // Chance comes from the seed of the run: one stream (sfc32) that every source draws from, in the order it is asked.
+  let [a, b, c, d] = runStart.seed;
+  function draw() {
+    const out = (a + b + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (((c << 21) | (c >>> 11)) + out) | 0;
+    return out >>> 0;
+  }
+  for (let i = 0; i < 16; i += 1) draw(); // mixes the seed well before its first use
+  hide(Math, "random", function() {
+    return ((draw() >>> 5) * 0x4000000 + (draw() >>> 6)) / 0x20000000000000;
+  });
   globalThis.crypto = {
     randomUUID: function() {
-      return randomUUID();
+      const words = [draw(), draw(), draw(), draw()];
+      words[1] = ((words[1] & 0xffff0fff) | 0x4000) >>> 0; // version 4
+      words[2] = ((words[2] & 0x3fffffff) | 0x80000000) >>> 0; // RFC 4122 variant
+      const hex = words.map((word) => word.toString(16).padStart(8, "0")).join("");
+      return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
     }
   };
 
@@ -294,7 +330,8 @@
     return { code: "E_PROGRAM_FAILED", message };
   }
 
-  function handleMessage(raw) {
+  function handleMessage(at, raw) {
+    now = at;
     let msg;
     try {
       msg = JSON.parse(raw);
@@ -365,15 +402,16 @@
             result = { ok: true };
           }
           const jsonOut = result === undefined ? "null" : JSON.stringify(result);
-          sendReply(reqId, true, jsonOut);
+          sendReply(reqId, true, jsonOut, at);
         } catch (err) {
-          sendReply(reqId, false, JSON.stringify(extractErrorShape(err)));
+          sendReply(reqId, false, JSON.stringify(extractErrorShape(err)), at);
         }
       })();
     }
   }
 
-  function fireTimer(id) {
+  function fireTimer(at, id) {
+    now = at;
     const entry = timers.get(id);
     if (!entry) {
       return;

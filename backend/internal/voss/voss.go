@@ -235,9 +235,12 @@ func (v *Voss) logf(format string, args ...any) {
 	_, _ = fmt.Fprintf(v.logWriter, "[voss] %s %s\n", time.Now().UTC().Format(time.RFC3339), fmt.Sprintf(format, args...))
 }
 
-func nowISO() string {
-	return time.Now().UTC().Format(contracts.TimeLayout)
-}
+func nowISO() string { return iso(time.Now()) }
+
+func iso(at time.Time) string { return at.UTC().Format(contracts.TimeLayout) }
+
+// newSeed chooses the chance of one run.
+func newSeed() string { return randomHex(16) }
 
 func randomHex(numBytes int) string {
 	buf := make([]byte, numBytes)

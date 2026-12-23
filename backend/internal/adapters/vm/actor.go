@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/fastschema/qjs"
 )
@@ -56,6 +57,7 @@ func (inst *qjsInstance) runActor() {
 	global := qctx.Global()
 	global.SetPropertyStr("__BABA_SKILL", newString(qctx, inst.spec.Skill.Name))
 	global.SetPropertyStr("__BABA_ID", newString(qctx, inst.spec.BabaID))
+	global.SetPropertyStr("__qjsRunStart", newString(qctx, inst.runStart()))
 
 	// Evaluate bootstrap harness; returns the private bridge object held only by Go.
 	bridge, err := rt.Eval("<baba-bootstrap>", qjs.Code(bootstrapJS))
@@ -117,12 +119,14 @@ func (inst *qjsInstance) runActor() {
 	}
 }
 
-// dispatch hands one message to the bootstrap and runs what follows from it. It reports false when the VM was aborted.
+// dispatch hands one message to the bootstrap, with the time at which the program's clock stands from now on, and runs what
+// follows from it. It reports false when the VM was aborted.
 func (inst *qjsInstance) dispatch(rt *qjs.Runtime, bridge *qjs.Value, label, method string, newArg func() *qjs.Value) bool {
 	stopWatch := inst.startExecWatchdog(label, inst.limits.execTimeout)
 	panicked := inst.runProtected(label, func() {
-		arg := newArg()
-		res, err := bridge.InvokeJS(method, arg)
+		now, arg := rt.Context().NewInt64(time.Now().UnixMilli()), newArg()
+		res, err := bridge.InvokeJS(method, now, arg)
+		now.Free()
 		arg.Free()
 		if res != nil {
 			res.Free()

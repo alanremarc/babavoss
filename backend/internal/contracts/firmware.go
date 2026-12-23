@@ -4,7 +4,7 @@ package contracts
 import "context"
 
 // DeclaredPaths holds the path globs a baba may read, write, and watch, declared by its firmware. No other host call
-// needs a declaration: they are labelled, recorded, and controlled instead.
+// needs its targets declared.
 type DeclaredPaths struct {
 	Read  []string `json:"read,omitempty"`
 	Write []string `json:"write,omitempty"`
@@ -37,6 +37,8 @@ type About struct {
 	Version string `json:"version,omitempty"`
 	// Paths declares the files its babas may reach.
 	Paths *DeclaredPaths `json:"paths,omitempty"`
+	// Calls names the host calls its babas can make. It is a statement to check against: any other call still runs.
+	Calls []NamedCall `json:"calls,omitempty"`
 	// Settings says that its screen has a page for settings.
 	Settings bool `json:"settings,omitempty"`
 	// CoopCoep has its page served cross-origin isolated.

@@ -6,18 +6,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
 // view asks a baba for its view at route. Its title is what the baba is about from now on.
-func (v *Voss) view(ctx context.Context, op *operation, vm contracts.VM, route string) (contracts.BabaView, error) {
-	view, err := v.askView(ctx, op, vm, route)
+func (v *Voss) view(ctx context.Context, op *operation, vm contracts.VM, route string) (contracts.BabaView, time.Time, error) {
+	view, at, err := v.askView(ctx, op, vm, route)
 	if err == nil {
 		op.baba.setTitle(view.Title)
 	}
-	return view, err
+	return view, at, err
 }
 
 // viewForAgent answers an agent with a view, or with what changed in it since the agent's last read.
@@ -50,7 +51,7 @@ func (v *Voss) readForAgent(ctx context.Context, op *operation, req contracts.Ap
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
-	view, err := v.view(ctx, op, vm, req.Route)
+	view, at, err := v.view(ctx, op, vm, req.Route)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -63,6 +64,7 @@ func (v *Voss) readForAgent(ctx context.Context, op *operation, req contracts.Ap
 	read := v.cursors.Read(baba.id, view, gen, req.Full)
 	metrics := core.InspectViewMetrics(view)
 	v.record(ctx, baba, contracts.AuditEvent{
+		TS:                  iso(at),
 		Actor:               contracts.AuditActorAgent,
 		Kind:                contracts.AuditKindView,
 		Route:               view.Route,
@@ -99,7 +101,7 @@ func (v *Voss) viewForScreen(ctx context.Context, op *operation, s *screen, msg 
 	}
 	gen, route := v.gen(baba.id), cmp.Or(msg.Route, "/")
 	v.babas.SetRoute(baba.id, route)
-	view, err := v.view(ctx, op, vm, route)
+	view, _, err := v.view(ctx, op, vm, route)
 	if err != nil {
 		fail(err)
 		return
@@ -123,7 +125,7 @@ func (v *Voss) showBlueprintChange(ctx context.Context, vm contracts.VM, babaID 
 	if v.vmOf(baba) != vm {
 		return
 	}
-	if view, err := v.view(ctx, op, vm, info.Route); err == nil {
+	if view, _, err := v.view(ctx, op, vm, info.Route); err == nil {
 		v.showOnScreens(baba, info.Gen, view, nil)
 	}
 }

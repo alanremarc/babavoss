@@ -1,4 +1,4 @@
-// Tests babas that cannot start.
+// Tests how a run starts: babas that cannot start, and what the log holds of a run.
 package voss
 
 import (
@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -162,5 +163,84 @@ func TestClosingEndsAStartThatIsStuck(t *testing.T) {
 	}
 	if err := <-runner.ended; !errors.Is(err, context.Canceled) {
 		t.Fatalf("the start ended with %v", err)
+	}
+}
+
+// The log holds what a run began with, and the time each view and action was given.
+func TestTheLogHoldsTheTimeAndTheChanceOfARun(t *testing.T) {
+	const source = `const loaded = [Date.now(), Math.random(), crypto.randomUUID()];
+window.__baba = {
+  form: "test/1", about: { name: "fate", description: "Fate" },
+  view: (route) => ({ route, title: "Fate", facts: { loaded, now: Date.now() }, actions: [] }),
+  act: (action) => action === "no" ? { ok: false, status: 422, reason: String(Date.now()) } : { ok: true, summary: String(Date.now()) },
+  dump: () => null, boot: () => {},
+};`
+	ctx, home := context.Background(), t.TempDir()
+	makeSkill(t, home, "fate", source)
+	v, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
+	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "fate", HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() contracts.ApiViewResponse {
+		t.Helper()
+		res, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Full: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	act := func(action string, gen int) contracts.ApiActResponse {
+		t.Helper()
+		res, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: action, Gen: gen})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	facts := read().Result.View.Facts
+	given := []string{fmt.Sprintf("%.0f", facts["now"]), act("yes", 0).Summary, act("no", 1).Reason}
+	if _, err := v.reloadBaba(ctx, opened.BabaID, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	events, err := v.audit.Read(ctx, opened.BabaID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logged, seeds []string
+	var began time.Time
+	for _, ev := range events {
+		at, err := time.Parse(contracts.TimeLayout, ev.TS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case ev.Kind != contracts.AuditKindBaba:
+			logged = append(logged, fmt.Sprint(at.UnixMilli()))
+		case ev.From == contracts.BabaAsleep:
+			if seeds = append(seeds, ev.Seed); len(seeds) == 1 {
+				began = at
+			}
+		case ev.Seed != "":
+			t.Errorf("only the start of a run has a seed: %+v", ev)
+		}
+	}
+	if !reflect.DeepEqual(logged, given) {
+		t.Fatalf("the log says %v, the program was given %v", logged, given)
+	}
+	if len(seeds) != 2 || seeds[0] == "" || seeds[0] == seeds[1] {
+		t.Fatalf("every run has a seed of its own, got %q", seeds)
+	}
+
+	// What the log holds is enough to start the program in the same way again.
+	again, err := v.vms.Launch(ctx, contracts.VMSpec{ID: "again", Code: source, Seed: seeds[0], StartedAt: began, Calls: &trial{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer endVM(again)
+	view, _, err := again.View(ctx, "/", nil)
+	if err != nil || !reflect.DeepEqual(view.Facts["loaded"], facts["loaded"]) {
+		t.Fatalf("the program loaded with %v, and again with %v (%v)", facts["loaded"], view.Facts["loaded"], err)
 	}
 }

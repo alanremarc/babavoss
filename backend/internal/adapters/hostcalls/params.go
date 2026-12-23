@@ -51,7 +51,7 @@ func notDeclared(message string) error {
 func (r *Runner) prepare(
 	method contracts.HostCallName,
 	params any,
-	label contracts.CallLabel,
+	named contracts.NamedCall,
 	home string,
 	callCtx contracts.CallContext,
 ) (preparedCall, error) {
@@ -63,7 +63,7 @@ func (r *Runner) prepare(
 	}}
 
 	resolveTarget := func(target string) (string, error) {
-		call.target = core.PathTarget(target, label)
+		call.target = core.PathTarget(target, named)
 		if target == "" {
 			return "", nil
 		}
@@ -109,7 +109,7 @@ func (r *Runner) prepare(
 		if err != nil {
 			return call, invalidParams(method, err)
 		}
-		call.target = core.ExecTarget(p.Command, p.Args, label)
+		call.target = core.ExecTarget(p.Command, p.Args, named)
 		canonicalCwd := home
 		if p.Cwd != "" {
 			_, canonicalCwd, err = resolveCanonicalPath(p.Cwd, home)
@@ -126,7 +126,7 @@ func (r *Runner) prepare(
 		if err != nil {
 			return call, invalidParams(method, err)
 		}
-		call.target = core.NetTarget(p.Method, p.URL, label)
+		call.target = core.NetTarget(p.Method, p.URL, named)
 		call.check.NetURL = p.URL
 		call.run = func(ctx context.Context) (any, error) { return r.request(ctx, p) }
 		return call, nil

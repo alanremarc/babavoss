@@ -1,4 +1,4 @@
-// What a person sees and decides of a host call: its label, its cause, the control over it, and the check before it runs.
+// What a person sees and decides of a host call: its name, its cause, the control over it, and the check before it runs.
 package contracts
 
 import (
@@ -19,11 +19,21 @@ const (
 // CallKinds lists the four kinds in display order.
 var CallKinds = []CallKind{CallKindRead, CallKindChange, CallKindSend, CallKindRun}
 
-// CallLabel is the optional part of every host.* params object that a baba author writes for the person.
+// NamedCall is one host call a firmware says it can make. The label tells it from the others.
+type NamedCall struct {
+	Call  HostCallName `json:"call"`
+	Label string       `json:"label"`
+	Kind  CallKind     `json:"kind"`
+	// Sensitive keeps the call's arguments, path, and URL query out of the log.
+	Sensitive bool `json:"sensitive,omitempty"`
+}
+
+// NameableCalls lists the host calls a firmware names. Those on blueprint state need no name.
+var NameableCalls = []HostCallName{CallFsRead, CallFsWrite, CallFsWatch, CallExec, CallNet}
+
+// CallLabel is the part of every host.* params object that says which named call this is.
 type CallLabel struct {
-	Label     string   `json:"label,omitempty"`
-	Kind      CallKind `json:"kind,omitempty"`
-	Sensitive bool     `json:"sensitive,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
 // CallOutcome is how a host call ended.

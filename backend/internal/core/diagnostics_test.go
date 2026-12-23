@@ -116,16 +116,27 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 			Reason:    "not declared",
 			LatencyMs: 2,
 		},
+		{TS: "2026-12-17T20:00:08Z", Skill: "board", Kind: contracts.AuditKindCall, Call: contracts.CallFsRead, Unnamed: true},
+		{TS: "2026-12-17T20:00:09Z", Skill: "board", Kind: contracts.AuditKindCall, Call: contracts.CallFsRead, Unnamed: true},
+		{TS: "2026-12-17T20:00:10Z", Skill: "board", Kind: contracts.AuditKindCall, Call: contracts.CallNet, Label: "Pull", Unnamed: true},
 	}
 
 	report := AnalyzeAuditEvents(events, DiagnoseOptions{})
-	if report.TotalEvents != 8 {
-		t.Fatalf("TotalEvents = %d, want 8", report.TotalEvents)
+	if report.TotalEvents != 11 {
+		t.Fatalf("TotalEvents = %d, want 11", report.TotalEvents)
 	}
 
 	kinds := make(map[contracts.DiagnosticKind]bool)
+	var unnamed []string
 	for _, f := range report.Findings {
 		kinds[f.Kind] = true
+		if f.Kind == contracts.DiagnosticUnnamedCall {
+			unnamed = append(unnamed, f.Message)
+		}
+	}
+	if len(unnamed) != 2 || !strings.HasPrefix(unnamed[0], "host.fs.read without a label was made 2 times,") ||
+		!strings.HasPrefix(unnamed[1], `host.net labelled "Pull" was made 1 time,`) {
+		t.Fatalf("unnamed calls read as %q", unnamed)
 	}
 
 	for _, want := range []contracts.DiagnosticKind{

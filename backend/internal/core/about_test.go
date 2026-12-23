@@ -20,12 +20,22 @@ func TestCheckAbout(t *testing.T) {
 		"settings":    true,
 		"coopCoep":    true,
 		"paths":       map[string]any{"write": []any{"$BABA_HOME/notes/**"}},
+		"calls": []any{
+			map[string]any{"call": "host.fs.write", "label": "Export", "kind": "change"},
+			map[string]any{"call": "host.net", "label": "Post it", "kind": "send", "sensitive": true},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if about.Name != "notes" || about.Description != "Stateful notes" || about.Version != "0.1.0" || !about.Settings || !about.CoopCoep {
 		t.Fatalf("about = %+v", about)
+	}
+	if want := []contracts.NamedCall{
+		{Call: contracts.CallFsWrite, Label: "Export", Kind: contracts.CallKindChange},
+		{Call: contracts.CallNet, Label: "Post it", Kind: contracts.CallKindSend, Sensitive: true},
+	}; !slices.Equal(about.Calls, want) {
+		t.Fatalf("calls = %+v", about.Calls)
 	}
 	if got := about.Paths.For(contracts.CallFsWrite); !slices.Equal(got, []string{"$BABA_HOME/notes/**"}) {
 		t.Fatalf("paths to write = %v", got)
@@ -57,6 +67,32 @@ func TestCheckAbout(t *testing.T) {
 	for _, raw := range []any{nil, "notes", []any{}} {
 		if _, err := CheckAbout(raw); err == nil {
 			t.Errorf("CheckAbout(%v) was taken", raw)
+		}
+	}
+}
+
+func TestCheckAboutTeachesHowToNameACall(t *testing.T) {
+	named := func(more map[string]any) map[string]any {
+		entry := map[string]any{"call": "host.exec", "label": "Build", "kind": "run"}
+		for key, value := range more {
+			entry[key] = value
+		}
+		return entry
+	}
+	for want, calls := range map[string]any{
+		"about.calls must be an array":                    map[string]any{},
+		"about.calls[0] must be an object":                []any{"host.exec"},
+		`about.calls[0].call must be one of host.fs.read`: []any{named(map[string]any{"call": "exec"})},
+		"host.blueprint.read, which needs no name":        []any{named(map[string]any{"call": "host.blueprint.read"})},
+		"kind must be one of read, change, send, run":     []any{named(map[string]any{"kind": "teleport"})},
+		"about.calls[0].label must be one line":           []any{named(map[string]any{"label": " Build\n"})},
+		`about.calls[1].label "Build" is taken`:           []any{named(nil), named(map[string]any{"call": "host.net"})},
+		"about.calls[0].sensitive must be true or false":  []any{named(map[string]any{"sensitive": "yes"})},
+		`about.calls[0] has no key "sensitve": it takes`:  []any{named(map[string]any{"sensitve": true})},
+	} {
+		_, err := CheckAbout(map[string]any{"name": "a", "description": "b", "calls": calls})
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("calls %v: got %v, want %q", calls, err, want)
 		}
 	}
 }

@@ -143,12 +143,12 @@ export function HostCallsTable({
                 {kind && CAUSES.map((cause) => control({ kind }, kind, cause, title))}
               </div>
               {group.rows.map((row) => (
-                <div key={`${row.label ? "label" : "none"}:${row.name}`} data-call-label={row.label} className={cn(COLUMNS, "h-7")}>
+                <div key={`${row.label ? "named" : "unnamed"}:${row.name}`} data-call-label={row.label} className={cn(COLUMNS, "h-7")}>
                   <span
                     className={cn("truncate pl-4 text-body", row.label ? "text-foreground" : "text-muted-foreground")}
-                    title={row.label ? undefined : kind ? `No label, so it follows ${title}` : "No label and no kind, so it always runs"}
+                    title={row.label ? undefined : "The firmware does not name this call, so it always runs"}
                   >
-                    {row.label ?? `${row.name} · unlabelled`}
+                    {row.label ?? `${row.name} · unnamed`}
                   </span>
                   <Figures stats={row} />
                   {row.label && CAUSES.map((cause) => control({ label: row.name }, kind, cause, row.name))}

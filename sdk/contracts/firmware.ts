@@ -1,5 +1,7 @@
 // What a firmware says of itself, and the names of the host calls
 
+import type { NamedCall } from "./calls.ts"
+
 /** Every call a baba can make to its host. */
 export const HOST_CALL_NAMES = [
   "host.fs.read",
@@ -15,8 +17,7 @@ export const HOST_CALL_NAMES = [
 export type HostCallName = (typeof HOST_CALL_NAMES)[number]
 
 /**
- * The file paths a baba may reach. Every other host call needs no declaration: it is labelled, recorded, and controlled
- * instead.
+ * The file paths a baba may reach. No other host call needs its targets declared.
  */
 export interface DeclaredPaths {
   readonly read?: readonly string[]
@@ -33,6 +34,8 @@ export interface About {
   /** The author's own label. The voss names a version by the hash of the file. */
   readonly version?: string
   readonly paths?: DeclaredPaths
+  /** Every host call it can make. It is a statement to check against: any other call still runs, marked as unnamed. */
+  readonly calls?: readonly NamedCall[]
   /** The screen also has a page for settings. */
   readonly settings?: boolean
   /** The voss serves the page cross-origin isolated. */

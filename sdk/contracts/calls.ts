@@ -1,4 +1,4 @@
-// Host call contracts: the label an author gives a call, what caused it, and the person's control over it
+// Host call contracts: the name a firmware gives a call, what caused it, and the person's control over it
 
 import type { AuditActor } from "./audit.ts"
 import type { HostCallName } from "./firmware.ts"
@@ -6,13 +6,21 @@ import type { HostCallName } from "./firmware.ts"
 // read: looks at something. change: alters something local. send: others will see it. run: starts something.
 export type CallKind = "read" | "change" | "send" | "run"
 
-// Optional on every host.* params object. The baba author writes it for the person.
-export interface CallLabel {
-  // A short human name, such as "Post MR comment".
-  readonly label?: string
-  readonly kind?: CallKind
-  // Keeps the call's arguments, path, and URL query out of the log.
+/**
+ * One host call a firmware says it can make. The author writes it for the person. A call on blueprint state needs none.
+ */
+export interface NamedCall {
+  readonly call: Exclude<HostCallName, `host.blueprint.${string}`>
+  /** A short human name on one line, such as "Post MR comment". Every call has one of its own. */
+  readonly label: string
+  readonly kind: CallKind
+  /** Keeps the call's arguments, path, and URL query out of the log. */
   readonly sensitive?: boolean
+}
+
+/** On every host.* params object: the label of the named call this is. A call without one still runs, and the log marks it. */
+export interface CallLabel {
+  readonly label?: string
 }
 
 export type CallOutcome = "ok" | "failed" | "declined" | "off"

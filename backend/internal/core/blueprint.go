@@ -1,4 +1,4 @@
-// Pure rules for blueprint state: where its file lies, how it is written, what its version is, and how its host calls are labelled.
+// Pure rules for blueprint state: where its file lies, how it is written, what its version is, and how its host calls are named.
 package core
 
 import (
@@ -63,17 +63,17 @@ func ParseBlueprintState(path string, content []byte) (contracts.BlueprintState,
 	}
 }
 
-// BlueprintCallLabel is the voss's own label for a call on blueprint state. It reports false for every other call.
-func BlueprintCallLabel(call contracts.HostCallName) (contracts.CallLabel, bool) {
+// blueprintCallName is the voss's own name for a call on blueprint state. It reports false for every other call.
+func blueprintCallName(call contracts.HostCallName) (contracts.NamedCall, bool) {
 	switch call {
 	case contracts.CallBlueprintRead:
-		return contracts.CallLabel{Label: "Read blueprint state", Kind: contracts.CallKindRead}, true
+		return contracts.NamedCall{Call: call, Label: "Read blueprint state", Kind: contracts.CallKindRead}, true
 	case contracts.CallBlueprintWatch:
-		return contracts.CallLabel{Label: "Watch blueprint state", Kind: contracts.CallKindRead}, true
+		return contracts.NamedCall{Call: call, Label: "Watch blueprint state", Kind: contracts.CallKindRead}, true
 	case contracts.CallBlueprintWrite:
-		return contracts.CallLabel{Label: "Change blueprint state", Kind: contracts.CallKindChange}, true
+		return contracts.NamedCall{Call: call, Label: "Change blueprint state", Kind: contracts.CallKindChange}, true
 	default:
-		return contracts.CallLabel{}, false
+		return contracts.NamedCall{}, false
 	}
 }
 

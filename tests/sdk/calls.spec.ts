@@ -2,11 +2,23 @@
 
 import { describe, expect, it } from "bun:test"
 import type { ErrorCode } from "../../sdk/contracts/index.ts"
-import { hostRefusal, resolveCallControl } from "../../sdk/core/calls.ts"
+import { hostRefusal, isNamedCall, resolveCallControl } from "../../sdk/core/calls.ts"
 
 function hostError(code: ErrorCode, message: string): Error {
   return Object.assign(new Error(message), { shape: { code, message } })
 }
+
+describe("isNamedCall", () => {
+  it("needs the label and the host call to match one entry", () => {
+    const named = [{ call: "host.net", label: "Post", kind: "send" }] as const
+
+    expect(isNamedCall(named, "host.net", "Post")).toBe(true)
+    expect(isNamedCall(named, "host.exec", "Post")).toBe(false)
+    expect(isNamedCall(named, "host.net", undefined)).toBe(false)
+    expect(isNamedCall(undefined, "host.net", "Post")).toBe(false)
+    expect(isNamedCall(undefined, "host.blueprint.write", undefined)).toBe(true)
+  })
+})
 
 describe("resolveCallControl", () => {
   it("asks only for an agent's send by default", () => {

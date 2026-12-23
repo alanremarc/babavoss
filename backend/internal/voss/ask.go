@@ -59,16 +59,25 @@ func ask[T any](
 	}
 }
 
-// askView asks for the view at route, "/" when it is empty, and completes what the program left out.
-func (v *Voss) askView(ctx context.Context, op *operation, vm contracts.VM, route string) (contracts.BabaView, error) {
+// timed is an answer with the time the program was given for the request.
+type timed[T any] struct {
+	value T
+	at    time.Time
+}
+
+// askView asks for the view at route, "/" when it is empty, and completes what the program left out. at is the time the
+// program was given for it.
+func (v *Voss) askView(ctx context.Context, op *operation, vm contracts.VM, route string) (view contracts.BabaView, at time.Time, err error) {
 	route = cmp.Or(route, "/")
-	view, err := ask(ctx, v, op, vm, contracts.CallCause{Route: route},
-		func(ctx context.Context, cause *contracts.CallCause) (contracts.BabaView, error) {
-			return vm.View(ctx, route, cause)
+	answer, err := ask(ctx, v, op, vm, contracts.CallCause{Route: route},
+		func(ctx context.Context, cause *contracts.CallCause) (timed[contracts.BabaView], error) {
+			view, at, err := vm.View(ctx, route, cause)
+			return timed[contracts.BabaView]{view, at}, err
 		})
 	if err != nil {
-		return contracts.BabaView{}, err
+		return contracts.BabaView{}, time.Time{}, err
 	}
+	view = answer.value
 	view.Route = cmp.Or(view.Route, route)
 	if view.Facts == nil {
 		view.Facts = map[string]any{}
@@ -76,14 +85,17 @@ func (v *Voss) askView(ctx context.Context, op *operation, vm contracts.VM, rout
 	if view.Actions == nil {
 		view.Actions = []contracts.ActionDescriptor{}
 	}
-	return view, nil
+	return view, answer.at, nil
 }
 
-func (v *Voss) askAct(ctx context.Context, op *operation, vm contracts.VM, req actRequest) (contracts.ActResult, error) {
-	return ask(ctx, v, op, vm, contracts.CallCause{Action: req.action, Route: req.route},
-		func(ctx context.Context, cause *contracts.CallCause) (contracts.ActResult, error) {
-			return vm.Act(ctx, req.action, req.payload, req.route, cause)
+// askAct runs an action. at is the time the program was given for it.
+func (v *Voss) askAct(ctx context.Context, op *operation, vm contracts.VM, req actRequest) (result contracts.ActResult, at time.Time, err error) {
+	answer, err := ask(ctx, v, op, vm, contracts.CallCause{Action: req.action, Route: req.route},
+		func(ctx context.Context, cause *contracts.CallCause) (timed[contracts.ActResult], error) {
+			result, at, err := vm.Act(ctx, req.action, req.payload, req.route, cause)
+			return timed[contracts.ActResult]{result, at}, err
 		})
+	return answer.value, answer.at, err
 }
 
 func (v *Voss) askDump(ctx context.Context, vm contracts.VM) (any, error) {

@@ -59,6 +59,7 @@ describe("trouble", () => {
     expect(troubleOf(act({ latencyMs: 2500 }))?.text).toBe("Slow, 2.5 s")
     expect(troubleOf(view({ viewBytes: 11 * 1024 }))?.text).toBe("Large, 11 KB")
     expect(troubleOf(call({ outcome: "failed", exitCode: 2 }))?.text).toBe("Failed, exit 2")
+    expect(troubleOf(call({ unnamed: true }))).toEqual({ severity: "warn", text: "Unnamed" })
   })
 
   test("a host call takes as long as what it runs", () => {

@@ -117,7 +117,7 @@ func (inst *qjsInstance) start(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, inst.limits.bootTimeout)
 	defer cancel()
-	said, err := ask[struct {
+	said, _, err := ask[struct {
 		Form  string `json:"form"`
 		About any    `json:"about"`
 	}](ctx, inst, message{Type: "describe"})

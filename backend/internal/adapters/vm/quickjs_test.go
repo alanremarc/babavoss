@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -58,7 +60,7 @@ func within(t *testing.T, limit time.Duration) context.Context {
 
 func (v testVM) view(route string) contracts.BabaView {
 	v.t.Helper()
-	view, err := v.View(within(v.t, 5*time.Second), route, nil)
+	view, _, err := v.View(within(v.t, 5*time.Second), route, nil)
 	if err != nil {
 		v.t.Fatalf("view(%q): %v", route, err)
 	}
@@ -67,7 +69,7 @@ func (v testVM) view(route string) contracts.BabaView {
 
 func (v testVM) act(action string, payload any) contracts.ActResult {
 	v.t.Helper()
-	res, err := v.Act(within(v.t, 5*time.Second), action, payload, "", nil)
+	res, _, err := v.Act(within(v.t, 5*time.Second), action, payload, "", nil)
 	if err != nil {
 		v.t.Fatalf("act(%q): %v", action, err)
 	}
@@ -100,7 +102,7 @@ func (v testVM) stop() {
 // aborted waits for a VM to end by itself while it runs action, whose request must fail with it.
 func (v testVM) aborted(action string, limit time.Duration) {
 	v.t.Helper()
-	_, err := v.Act(within(v.t, limit), action, nil, "", nil)
+	_, _, err := v.Act(within(v.t, limit), action, nil, "", nil)
 	select {
 	case <-v.Done():
 	case <-time.After(limit):
@@ -109,7 +111,7 @@ func (v testVM) aborted(action string, limit time.Duration) {
 	if err == nil {
 		v.t.Fatalf("act(%q) succeeded in a VM that was aborted", action)
 	}
-	if _, err := v.View(within(v.t, limit), "/", nil); err == nil || !strings.Contains(err.Error(), "ended") {
+	if _, _, err := v.View(within(v.t, limit), "/", nil); err == nil || !strings.Contains(err.Error(), "ended") {
 		v.t.Fatalf("a view of an ended VM = %v", err)
 	}
 }
@@ -356,7 +358,7 @@ func TestQuickJS_AsyncHostCallsAndErrorShapePropagation(t *testing.T) {
 	}
 
 	// 3. Uncaught denied host call fails the act with exactly its HostErrorShape.
-	_, err := inst.Act(within(t, 5*time.Second), "read_denied_uncaught", nil, "", nil)
+	_, _, err := inst.Act(within(t, 5*time.Second), "read_denied_uncaught", nil, "", nil)
 	var failed contracts.ProgramError
 	if !errors.As(err, &failed) {
 		t.Fatalf("expected a program error for an uncaught denied host call, got %v", err)
@@ -440,7 +442,7 @@ func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 				return
 			}
 			for n := range 5 {
-				res, err := inst.Act(ctx, "inc", nil, "", nil)
+				res, _, err := inst.Act(ctx, "inc", nil, "", nil)
 				if err != nil || !res.OK || res.Summary != fmt.Sprint(n+1) {
 					errCh <- fmt.Errorf("inc %d: %+v, %w", n+1, res, err)
 					return
@@ -670,7 +672,7 @@ func TestProgramGetsExactlyWhatItWasAsked(t *testing.T) {
 	`, nil)
 	inst.boot(nil)
 	inst.act("bare", nil)
-	if _, err := inst.Act(within(t, 5*time.Second), "full", map[string]any{"n": 1}, "/x", nil); err != nil {
+	if _, _, err := inst.Act(within(t, 5*time.Second), "full", map[string]any{"n": 1}, "/x", nil); err != nil {
 		t.Fatal(err)
 	}
 	inst.boot(&contracts.Found{Form: "echo/1", Version: "abc", Body: map[string]any{"n": 1}})
@@ -733,12 +735,144 @@ func TestSeveralHostCallsInFlightAndTheirCauses(t *testing.T) {
 			dump() { return null; }, boot() {},
 		};
 	`, calls)
-	res, err := inst.Act(within(t, 5*time.Second), "go", nil, "", &contracts.CallCause{ID: "a-1", Actor: contracts.AuditActorAgent})
+	res, _, err := inst.Act(within(t, 5*time.Second), "go", nil, "", &contracts.CallCause{ID: "a-1", Actor: contracts.AuditActorAgent})
 	if err != nil || res.Summary != "first second" {
 		t.Fatalf("act = %+v, %v", res, err)
 	}
 	want := map[string]string{"first": "a-1", "second": "a-1", "third": "a-1", "after-timer": "none"}
 	if !reflect.DeepEqual(calls.causes, want) {
 		t.Fatalf("causes = %v, want %v", calls.causes, want)
+	}
+}
+
+const clockProgram = `
+	const seen = { load: Date.now(), timers: 0, watched: null };
+	const read = () => ({
+		now: Date.now(), made: new Date().getTime(), called: Date().slice(0, 15) === new Date().toString().slice(0, 15),
+		escaped: new (new Date(0).constructor)().getTime(), sub: new (class extends Date {})().getTime(),
+		performance: typeof performance === "undefined" ? null : performance.now(),
+	});
+	setInterval(() => { seen.timers += 1; seen.timer = Date.now(); }, 1);
+	window.__baba = {
+		form: "test/1", about: { name: "clock", description: "A test" },
+		view(route) { return { route, title: "Clock", facts: { ...seen, ...read() }, actions: [] }; },
+		async act(action) {
+			const before = Date.now();
+			if (action === "call") await window.__babaHost.exec({ command: "x" });
+			else for (let i = 0; i < 300000; i += 1) Math.sqrt(i);
+			return { ok: true, summary: before + " " + Date.now() };
+		},
+		dump() {
+			const d = new Date(2020, 1, 2, 3);
+			return [
+				new Date(5).getTime(), new Date("1970-01-01T00:00:01Z").getTime(), String(new Date(undefined).getTime()),
+				Date.UTC(1970, 0, 2), Date.parse("1970-01-01T00:00:02Z"), d instanceof Date, d.getMonth(), Date.name, Date.length,
+				Object.keys(globalThis).includes("Date"), typeof __qjsRunStart,
+			].join(" ");
+		},
+		boot() { seen.boot = Date.now(); },
+	};`
+
+func TestTheClockStandsBetweenMessages(t *testing.T) {
+	calls := fakeCalls(func(contracts.HostCallName, json.RawMessage) (any, error) {
+		began := time.Now()
+		for time.Since(began) < 3*time.Millisecond { // the answer comes in a later millisecond than the call
+			runtime.Gosched()
+		}
+		return contracts.ExecResult{}, nil
+	})
+	loaded := time.UnixMilli(1_000_000)
+	started, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
+		ID: "vm-clock", Skill: contracts.DiscoveredSkill{Name: "clock"}, Code: clockProgram, Calls: calls, StartedAt: loaded,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst := testVM{VM: started, t: t}
+	t.Cleanup(inst.stop)
+	before := time.Now().UnixMilli()
+	inst.boot(nil)
+
+	view, at, err := inst.View(within(t, 5*time.Second), "/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	given := float64(at.UnixMilli())
+	for _, key := range []string{"now", "made", "escaped", "sub"} {
+		if view.Facts[key] != given {
+			t.Errorf("%s = %v, the program was given %v", key, view.Facts[key], given)
+		}
+	}
+	if view.Facts["called"] != true || view.Facts["load"] != float64(loaded.UnixMilli()) || view.Facts["boot"].(float64) < float64(before) {
+		t.Fatalf("facts = %v", view.Facts)
+	}
+	if since := view.Facts["performance"]; since != nil && since != given-float64(loaded.UnixMilli()) {
+		t.Fatalf("performance.now() = %v", since)
+	}
+
+	if res, at, err := inst.Act(within(t, 5*time.Second), "work", nil, "", nil); err != nil || res.Summary != fmt.Sprintf("%d %d", at.UnixMilli(), at.UnixMilli()) {
+		t.Fatalf("the clock moved inside an act given %d: %+v, %v", at.UnixMilli(), res, err)
+	}
+	var from, to int64
+	res, at, err := inst.Act(within(t, 5*time.Second), "call", nil, "", nil)
+	if _, scanErr := fmt.Sscan(res.Summary, &from, &to); err != nil || scanErr != nil || from != at.UnixMilli() || to <= from {
+		t.Fatalf("the answer of a host call must bring its own time: %+v, %v", res, err)
+	}
+
+	// Timers still fire, each at its own time.
+	deadline := time.Now().Add(5 * time.Second)
+	for first := inst.view("/").Facts["timer"]; ; {
+		facts := inst.view("/").Facts
+		if facts["timers"].(float64) > 1 && facts["timer"] != first {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no timer moved the clock: %v", facts)
+		}
+	}
+	if got := inst.dump(); got != "5 1000 NaN 86400000 2000 true 1 Date 7 false undefined" {
+		t.Fatalf("the rest of Date changed: %v", got)
+	}
+}
+
+func TestChanceFollowsFromTheSeed(t *testing.T) {
+	program := `
+		const loaded = Math.random();
+		const draws = () => [Math.random(), crypto.randomUUID(), Math.random()];
+		window.__baba = {
+			form: "test/1", about: { name: "chance", description: "A test" },
+			view(route) { return { route, title: "Chance", facts: { loaded, draws: draws() }, actions: [] }; },
+			act() { return { ok: true, summary: draws().join(" ") }; },
+			dump() { let sum = 0; for (let i = 0; i < 10000; i += 1) { const x = Math.random(); if (x < 0 || x >= 1) return -1; sum += x; } return sum / 10000; },
+			boot() {},
+		};`
+	run := func(seed string) (said []any, mean float64) {
+		started, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
+			ID: "vm-" + seed, Skill: contracts.DiscoveredSkill{Name: "chance"}, Code: program, Calls: fakeCalls(nil), Seed: seed,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inst := testVM{VM: started, t: t}
+		defer inst.stop()
+		inst.boot(nil)
+		first := inst.view("/").Facts
+		return []any{first["loaded"], first["draws"], inst.act("go", nil).Summary, inst.view("/").Facts["draws"]}, inst.dump().(float64)
+	}
+	one, mean := run("seed")
+	same, _ := run("seed")
+	other, _ := run("other")
+	if !reflect.DeepEqual(one, same) {
+		t.Fatalf("one seed gave %v and %v", one, same)
+	}
+	if reflect.DeepEqual(one, other) || reflect.DeepEqual(one[1], one[3]) || one[0] == other[0] {
+		t.Fatalf("chance repeats: %v and %v", one, other)
+	}
+	if mean < 0.47 || mean > 0.53 {
+		t.Fatalf("the mean of many draws = %v", mean)
+	}
+	uuid, _ := one[1].([]any)[1].(string)
+	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(uuid) {
+		t.Fatalf("not a v4 UUID: %q", uuid)
 	}
 }

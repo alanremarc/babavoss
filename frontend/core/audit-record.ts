@@ -63,9 +63,11 @@ export function troubleOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT
       return { severity: "error", text: "Not allowed" }
     }
 
-    return ev.outcome === "failed"
-      ? { severity: "error", text: ev.exitCode ? `Failed, exit ${ev.exitCode}` : ev.httpStatus ? `Failed, ${ev.httpStatus}` : "Failed" }
-      : null
+    if (ev.outcome === "failed") {
+      return { severity: "error", text: ev.exitCode ? `Failed, exit ${ev.exitCode}` : ev.httpStatus ? `Failed, ${ev.httpStatus}` : "Failed" }
+    }
+
+    return ev.unnamed ? { severity: "warn", text: "Unnamed" } : null
   }
   if (ev.kind === "view") {
     if (ev.latencyMs > limits.slowViewMs) {

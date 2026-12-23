@@ -2,6 +2,7 @@
 package hostcalls
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -52,18 +53,15 @@ func (r *Runner) Execute(
 ) (any, error) {
 	start := time.Now()
 	home := canonicalizeHome(callCtx.HomeDir)
-	rawLabel, _ := decodeStruct[contracts.CallLabel](params)
-	label := core.NormalizeCallLabel(rawLabel)
-	if own, ok := core.BlueprintCallLabel(method); ok {
-		label = own
-	}
+	given, _ := decodeStruct[contracts.CallLabel](params)
+	named, isNamed := core.NameCall(callCtx.Skill.About.Calls, method, given.Label)
 	cause := callCtx.Cause
 	if cause.Actor == "" {
 		cause.Actor = contracts.AuditActorSystem
 	}
 
 	var waited time.Duration
-	call, err := r.prepare(method, params, label, home, callCtx)
+	call, err := r.prepare(method, params, named, home, callCtx)
 	if err == nil {
 		if verdict := core.CheckCall(call.check); !verdict.Allowed {
 			err = contracts.HostErrorShape{Code: verdict.Code, Message: verdict.Reason}
@@ -75,8 +73,8 @@ func (r *Runner) Execute(
 			Skill:   callCtx.Skill.Name,
 			HomeDir: home,
 			Call:    method,
-			Label:   label.Label,
-			Kind:    label.Kind,
+			Label:   named.Label,
+			Kind:    named.Kind,
 			Target:  call.target,
 			Cause:   cause,
 		})
@@ -95,15 +93,16 @@ func (r *Runner) Execute(
 		Scope:     auditScope(callCtx.Skill.Source),
 		Kind:      contracts.AuditKindCall,
 		Call:      method,
-		Label:     label.Label,
-		CallKind:  label.Kind,
+		Label:     cmp.Or(named.Label, core.CleanCallLabel(given.Label)),
+		CallKind:  named.Kind,
+		Unnamed:   !isNamed,
 		Target:    call.target,
 		Action:    cause.Action,
 		Route:     cause.Route,
 		WaitMs:    roundMs(waited),
 		LatencyMs: roundMs(time.Since(start) - waited),
 	}
-	measure(&event, result, err, label)
+	measure(&event, result, err, named)
 	if r.record != nil {
 		// The call has already happened: a log that cannot be written must not report it as failed.
 		_ = r.record(context.WithoutCancel(ctx), event)

@@ -46,14 +46,14 @@ func (v *Voss) act(ctx context.Context, op *operation, vm contracts.VM, req actR
 	}
 
 	gen := v.gen(baba.id)
-	result, err := v.askAct(ctx, op, vm, req)
+	result, at, err := v.askAct(ctx, op, vm, req)
 	if err != nil {
 		return actOutcome{}, err
 	}
 	if op.held() { // the baba may have moved on while the person decided
 		gen = v.gen(baba.id)
 	}
-	line.GenBefore, line.GenAfter = gen, gen
+	line.TS, line.GenBefore, line.GenAfter = iso(at), gen, gen
 
 	if !result.OK {
 		line.Status, line.Reason, line.LatencyMs = 422, result.Reason, op.latencyMs()
@@ -76,7 +76,7 @@ func (v *Voss) act(ctx context.Context, op *operation, vm contracts.VM, req actR
 
 	route := cmp.Or(result.Route, req.route, "/")
 	v.babas.SetRoute(baba.id, route)
-	view, err := v.view(ctx, op, vm, route)
+	view, _, err := v.view(ctx, op, vm, route)
 	if err != nil {
 		return actOutcome{}, err
 	}
@@ -156,11 +156,12 @@ func (v *Voss) actAtGen(ctx context.Context, op *operation, req contracts.ApiAct
 	res := contracts.ApiActResponse{BabaID: baba.id, Skill: baba.skill}
 
 	if check := core.CheckGen(req.Gen, v.gen(baba.id)); !check.OK {
-		view, err := v.askView(ctx, op, vm, req.Route)
+		view, at, err := v.askView(ctx, op, vm, req.Route)
 		if err != nil {
 			return contracts.ApiActResponse{}, err
 		}
 		v.record(ctx, baba, contracts.AuditEvent{
+			TS:        iso(at), // the program was only asked for its view
 			Actor:     op.actor,
 			Kind:      contracts.AuditKindAct,
 			Action:    req.Action,

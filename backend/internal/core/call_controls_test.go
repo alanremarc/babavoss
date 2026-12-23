@@ -48,6 +48,26 @@ func TestResolveCallControlPrecedence(t *testing.T) {
 	}
 }
 
+func TestNameCall(t *testing.T) {
+	post := contracts.NamedCall{Call: contracts.CallNet, Label: "Post", Kind: contracts.CallKindSend, Sensitive: true}
+	named := []contracts.NamedCall{post}
+	if got, ok := NameCall(named, contracts.CallNet, "Post"); !ok || got != post {
+		t.Fatalf("a named call = %+v, %v", got, ok)
+	}
+	for name, call := range map[string]contracts.NamedCall{
+		"no label":                   {Call: contracts.CallNet},
+		"a label that is not listed": {Call: contracts.CallNet, Label: "Pull"},
+		"a label of another call":    {Call: contracts.CallExec, Label: "Post"},
+	} {
+		if got, ok := NameCall(named, call.Call, call.Label); ok || got != (contracts.NamedCall{}) {
+			t.Errorf("%s: got %+v, %v", name, got, ok)
+		}
+	}
+	if got, ok := NameCall(nil, contracts.CallBlueprintWrite, ""); !ok || got.Kind != contracts.CallKindChange {
+		t.Fatalf("blueprint state needs no name, got %+v, %v", got, ok)
+	}
+}
+
 func TestCallControlLayers(t *testing.T) {
 	rule := func(person, agent contracts.CallControl) *contracts.CallControls {
 		return &contracts.CallControls{Labels: map[string]contracts.CallRule{"Post": {Person: person, Agent: agent}}}

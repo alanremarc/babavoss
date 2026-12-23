@@ -9,30 +9,30 @@ import (
 )
 
 func TestCallTargets(t *testing.T) {
-	labelled := contracts.CallLabel{Label: "Post", Kind: contracts.CallKindSend}
-	sensitive := contracts.CallLabel{Label: "Post", Sensitive: true}
-	none := contracts.CallLabel{}
+	named := contracts.NamedCall{Label: "Post", Kind: contracts.CallKindSend}
+	sensitive := contracts.NamedCall{Label: "Post", Sensitive: true}
+	none := contracts.NamedCall{}
 
 	for name, pair := range map[string][2]string{
-		"labelled exec":        {ExecTarget("glab", []string{"mr", "note", "42", "-m", "hi"}, labelled), "glab mr note 42 -m hi"},
-		"unlabelled exec":      {ExecTarget("glab", []string{"mr", "note", "42", "-m", "hi"}, none), "glab mr note …"},
+		"named exec":           {ExecTarget("glab", []string{"mr", "note", "42", "-m", "hi"}, named), "glab mr note 42 -m hi"},
+		"unnamed exec":         {ExecTarget("glab", []string{"mr", "note", "42", "-m", "hi"}, none), "glab mr note …"},
 		"sensitive exec":       {ExecTarget("glab", []string{"mr", "note"}, sensitive), "glab (arguments hidden)"},
-		"labelled net":         {NetTarget("post", "https://x.io/a?page=2", labelled), "POST https://x.io/a?page=2"},
-		"unlabelled net":       {NetTarget("", "https://x.io/a?page=2", none), "GET https://x.io/a"},
+		"named net":            {NetTarget("post", "https://x.io/a?page=2", named), "POST https://x.io/a?page=2"},
+		"unnamed net":          {NetTarget("", "https://x.io/a?page=2", none), "GET https://x.io/a"},
 		"sensitive net":        {NetTarget("GET", "https://x.io/a?page=2", sensitive), "GET https://x.io/a"},
 		"sensitive path":       {PathTarget("/home/me/diary.md", sensitive), "(path hidden)"},
-		"token flag":           {ExecTarget("cli", []string{"--token", "abc123", "go"}, labelled), "cli --token ••• go"},
-		"token flag inline":    {ExecTarget("cli", []string{"--api-key=abc123"}, labelled), "cli --api-key=•••"},
-		"header argument":      {ExecTarget("curl", []string{"-H", "X-Any: abc123", "u"}, labelled), "curl -H ••• u"},
-		"credential in a url":  {NetTarget("GET", "https://me:pw@x.io/a?token=abc123&page=2", labelled), "GET https://x.io/a?token=•••&page=2"},
-		"flag without a value": {ExecTarget("cli", []string{"--token", "--json"}, labelled), "cli --token --json"},
+		"token flag":           {ExecTarget("cli", []string{"--token", "abc123", "go"}, named), "cli --token ••• go"},
+		"token flag inline":    {ExecTarget("cli", []string{"--api-key=abc123"}, named), "cli --api-key=•••"},
+		"header argument":      {ExecTarget("curl", []string{"-H", "X-Any: abc123", "u"}, named), "curl -H ••• u"},
+		"credential in a url":  {NetTarget("GET", "https://me:pw@x.io/a?token=abc123&page=2", named), "GET https://x.io/a?token=•••&page=2"},
+		"flag without a value": {ExecTarget("cli", []string{"--token", "--json"}, named), "cli --token --json"},
 	} {
 		if pair[0] != pair[1] {
 			t.Errorf("%s: got %q, want %q", name, pair[0], pair[1])
 		}
 	}
 
-	long := ExecTarget("echo", []string{strings.Repeat("a", 5000)}, labelled)
+	long := ExecTarget("echo", []string{strings.Repeat("a", 5000)}, named)
 	if n := len([]rune(long)); n > maxCallTargetRunes || !strings.HasSuffix(long, "…") {
 		t.Fatalf("expected a truncated target, got %d runes", n)
 	}
@@ -52,7 +52,7 @@ func TestRedactCredentials(t *testing.T) {
 			t.Errorf("%q must stay readable, got %q", plain, got)
 		}
 	}
-	if got := CallFailureReason("login failed for password=hunter2", contracts.CallLabel{}); strings.Contains(got, "hunter2") {
+	if got := CallFailureReason("login failed for password=hunter2", contracts.NamedCall{}); strings.Contains(got, "hunter2") {
 		t.Errorf("reason leaks a credential: %q", got)
 	}
 }

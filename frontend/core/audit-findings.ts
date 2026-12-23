@@ -9,6 +9,7 @@ export const FINDING_LABEL: Readonly<Record<DiagnosticKind, string>> = {
   conflict_churn: "Out of date again and again",
   slow_path: "Slow",
   undeclared_path: "Call not allowed",
+  unnamed_call: "Call its firmware does not name",
   unstructured_fact: "One fact holds too much",
   unscoped_route: "Routes repeat the whole state",
   diff_amplification: "Small change, large diff",

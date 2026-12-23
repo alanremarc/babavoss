@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -29,6 +30,7 @@ type message struct {
 }
 
 type programReply struct {
+	at     time.Time // the time the program was given for the request
 	result json.RawMessage
 	err    error
 }
@@ -38,24 +40,25 @@ func (inst *qjsInstance) Describe() contracts.Description {
 }
 
 func (inst *qjsInstance) Boot(ctx context.Context, found *contracts.Found) error {
-	_, err := ask[any](ctx, inst, message{Type: "boot", Found: found})
+	_, _, err := ask[any](ctx, inst, message{Type: "boot", Found: found})
 	return err
 }
 
-func (inst *qjsInstance) View(ctx context.Context, route string, cause *contracts.CallCause) (contracts.BabaView, error) {
+func (inst *qjsInstance) View(ctx context.Context, route string, cause *contracts.CallCause) (contracts.BabaView, time.Time, error) {
 	return ask[contracts.BabaView](ctx, inst, message{Type: "view", Route: route, Cause: cause})
 }
 
-func (inst *qjsInstance) Act(ctx context.Context, action string, payload any, route string, cause *contracts.CallCause) (contracts.ActResult, error) {
+func (inst *qjsInstance) Act(ctx context.Context, action string, payload any, route string, cause *contracts.CallCause) (contracts.ActResult, time.Time, error) {
 	return ask[contracts.ActResult](ctx, inst, message{Type: "act", Action: action, Payload: payload, Route: route, Cause: cause})
 }
 
 func (inst *qjsInstance) Dump(ctx context.Context) (any, error) {
-	return ask[any](ctx, inst, message{Type: "dump"})
+	body, _, err := ask[any](ctx, inst, message{Type: "dump"})
+	return body, err
 }
 
 func (inst *qjsInstance) Birth(ctx context.Context, input contracts.BirthInput) (contracts.Birth, bool, error) {
-	born, err := ask[struct {
+	born, _, err := ask[struct {
 		contracts.Birth
 		Rule bool `json:"rule"`
 	}](ctx, inst, message{Type: "birth", Input: &input})
@@ -89,8 +92,9 @@ func (inst *qjsInstance) post(ctx context.Context, msg message) error {
 	}
 }
 
-// ask sends one request to the program and waits for its answer. A program that answers null gives the zero value.
-func ask[T any](ctx context.Context, inst *qjsInstance, msg message) (T, error) {
+// ask sends one request to the program and waits for its answer, which comes with the time the program was given for the
+// request. A program that answers null gives the zero value.
+func ask[T any](ctx context.Context, inst *qjsInstance, msg message) (T, time.Time, error) {
 	var out, zero T
 	answered := make(chan programReply, 1)
 	inst.requestsMu.Lock()
@@ -105,23 +109,23 @@ func ask[T any](ctx context.Context, inst *qjsInstance, msg message) (T, error) 
 	}()
 
 	if err := inst.post(ctx, msg); err != nil {
-		return zero, err
+		return zero, time.Time{}, err
 	}
 	select {
 	case reply := <-answered:
 		if reply.err != nil {
-			return zero, reply.err
+			return zero, reply.at, reply.err
 		}
 		if len(reply.result) > 0 {
 			if err := json.Unmarshal(reply.result, &out); err != nil {
-				return zero, fmt.Errorf("decode the VM's reply: %w", err)
+				return zero, reply.at, fmt.Errorf("decode the VM's reply: %w", err)
 			}
 		}
-		return out, nil
+		return out, reply.at, nil
 	case <-inst.ctx.Done():
-		return zero, inst.ended()
+		return zero, time.Time{}, inst.ended()
 	case <-ctx.Done():
-		return zero, ctx.Err()
+		return zero, time.Time{}, ctx.Err()
 	}
 }
 

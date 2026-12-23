@@ -27,7 +27,8 @@ describe("groupHostCalls", () => {
         call({ callKind: "send", label: "Post comment", latencyMs: 100 }),
         call({ callKind: "send", label: "Post comment", latencyMs: 300, outcome: "failed" }),
         call({ callKind: "send", label: "Post comment", latencyMs: 0, outcome: "declined" }),
-        call({}),
+        call({ unnamed: true }),
+        call({ unnamed: true, label: "Push branch" }),
       ],
       { labels: { "Push branch": { agent: "off" } } },
     )
@@ -35,7 +36,8 @@ describe("groupHostCalls", () => {
     expect(groups.map((g) => g.kind)).toEqual(["read", "change", "send", "run", null])
     expect(groups[2]).toMatchObject({ count: 3, failed: 1, stopped: 1, typicalMs: 100 })
     expect(groups[2]!.rows.map((r) => r.label)).toEqual(["Post comment"])
-    expect(groups[4]!.rows.map((r) => [r.name, r.count])).toEqual([["exec", 1], ["Push branch", 0]])
+    expect(groups[4]!.rows.map((r) => [r.name, r.count])).toEqual([["exec", 1], ["exec, Push branch", 1], ["Push branch", 0]])
+    expect(groups[4]!.rows.map((r) => r.label)).toEqual([undefined, undefined, "Push branch"])
   })
 })
 

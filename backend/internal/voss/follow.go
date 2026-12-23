@@ -222,6 +222,9 @@ func (v *Voss) startTrial(ctx context.Context, kind, babaID string, program *con
 		Skill:  *program,
 		Code:   code,
 		Calls:  t,
+
+		Seed:      newSeed(),
+		StartedAt: time.Now(),
 	})
 	if err != nil {
 		return nil, err
@@ -273,7 +276,7 @@ func (v *Voss) tryCode(ctx context.Context, baba *liveBaba, program *contracts.D
 		}
 		return failed("did not accept the baba's state", err)
 	}
-	_, err = v.askView(ctx, nil, t.vm, "/")
+	_, _, err = v.askView(ctx, nil, t.vm, "/")
 	if err != nil && !t.madeCall.Load() { // a view that needs a host call cannot be judged without it
 		return failed("could not show the baba", err)
 	}

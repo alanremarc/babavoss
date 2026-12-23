@@ -1,4 +1,4 @@
-// Pure rules for what happens to a host call before it runs: clean labels, and the controls that set auto, ask, or off.
+// Pure rules for what happens to a host call before it runs: the name its firmware gives it, and the controls that set auto, ask, or off.
 package core
 
 import (
@@ -23,13 +23,23 @@ func foldAndCap(text string, limit int) string {
 	return string(runes)
 }
 
-// NormalizeCallLabel folds a label to one short line and drops a kind it does not know.
-func NormalizeCallLabel(raw contracts.CallLabel) contracts.CallLabel {
-	raw.Label = foldAndCap(raw.Label, maxCallLabelRunes)
-	if !slices.Contains(contracts.CallKinds, raw.Kind) {
-		raw.Kind = ""
+// NameCall finds the name of a host call: the entry its firmware lists for the same call and label, or the voss's own for
+// blueprint state. It reports false for a call the firmware never named.
+func NameCall(named []contracts.NamedCall, call contracts.HostCallName, label string) (contracts.NamedCall, bool) {
+	if own, ok := blueprintCallName(call); ok {
+		return own, true
 	}
-	return raw
+	for _, one := range named {
+		if one.Call == call && one.Label == label {
+			return one, true
+		}
+	}
+	return contracts.NamedCall{}, false
+}
+
+// CleanCallLabel folds the label a program gave a call to one short line for the log.
+func CleanCallLabel(label string) string {
+	return foldAndCap(label, maxCallLabelRunes)
 }
 
 // ResolveCallControl decides what happens before a call runs: the label's rule, then the kind's rule, then the default.

@@ -132,13 +132,23 @@ func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.D
 	baba.mu.Lock()
 	baba.cancelStart = cancel
 	baba.mu.Unlock()
-	v.noteStatus(context.WithoutCancel(ctx), baba, effect, contracts.AuditActorSystem)
+	seed, startedAt := newSeed(), time.Now()
+	if effect != nil {
+		v.record(context.WithoutCancel(ctx), baba, contracts.AuditEvent{
+			TS: iso(startedAt), Actor: contracts.AuditActorSystem, Kind: contracts.AuditKindBaba,
+			From: effect.From, To: effect.To, Reason: string(effect.Reason), Seed: seed,
+		})
+		v.tellStatusChanged(baba.id)
+	}
 	vm, err := v.vms.Launch(ctx, contracts.VMSpec{
 		ID:     id,
 		BabaID: baba.id,
 		Skill:  *program,
 		Code:   code,
 		Calls:  babaCalls{v: v, babaID: baba.id},
+
+		Seed:      seed,
+		StartedAt: startedAt,
 	})
 
 	baba.mu.Lock()

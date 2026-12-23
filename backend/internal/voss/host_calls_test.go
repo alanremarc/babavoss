@@ -20,21 +20,26 @@ import (
 
 const mailSource = `let log = [];
 const sh = (script, meta) => window.__babaHost.exec({ command: "sh", args: ["-c", script], ...meta });
-const post = { label: "Post comment", kind: "send" };
+const post = { label: "Post comment" };
 const tick = (ms) => new Promise((r) => setTimeout(r, ms));
 const acts = {
   send: () => sh("echo sent >> sent.txt", post),
   slow_send: async () => { await tick(5); return sh("echo sent >> sent.txt", post); },
-  chain: async () => { await sh("true", { label: "First", kind: "read" }); return sh("true", { label: "Second", kind: "read" }); },
-  background: () => { setTimeout(() => { void sh("true", { label: "Timer", kind: "read" }); }, 1); return tick(40).then(() => sh("true", { label: "After sleep", kind: "read" })); },
+  chain: async () => { await sh("true", { label: "First" }); return sh("true", { label: "Second" }); },
+  background: () => { setTimeout(() => { void sh("true", { label: "Timer" }); }, 1); return tick(40).then(() => sh("true", { label: "After sleep" })); },
   old: () => window.__babaHost.exec({ command: "sh", args: ["-c", "true"] }),
+  astray: async () => { await sh("true", { label: "Elsewhere" }); return sh("true", { label: "Made up", kind: "send" }); },
   note: () => { log.push("note"); },
 };
 window.__baba = {
   form: "test/1",
-  about: { name: "mail", description: "Mail" },
+  about: { name: "mail", description: "Mail", calls: [
+    { call: "host.exec", label: "Post comment", kind: "send" },
+    ...["First", "Second", "Timer", "After sleep", "Refresh"].map((label) => ({ call: "host.exec", label, kind: "read" })),
+    { call: "host.net", label: "Elsewhere", kind: "send" },
+  ] },
   view: async (route) => {
-    if (route === "/fresh") await sh("true", { label: "Refresh", kind: "read" });
+    if (route === "/fresh") await sh("true", { label: "Refresh" });
     return { route, title: "Mail", facts: { log }, actions: Object.keys(acts).map((name) => ({ name, description: name })) };
   },
   act: async (name) => {
@@ -275,6 +280,30 @@ func TestCauseLinks(t *testing.T) {
 	}
 	b.answer(res.Waiting.ID, true)
 	b.notice()
+}
+
+func TestACallThatIsNotNamedRunsAndIsMarked(t *testing.T) {
+	b := newMailBench(t, "")
+	off := contracts.CallControls{Labels: map[string]contracts.CallRule{"Made up": {Agent: contracts.CallControlOff}}}
+	if _, err := b.v.changeSettings(context.Background(), b.home, settingsChange{
+		Layer: contracts.LayerLocal, StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	b.act("chain", 0)
+	b.act("old", 1)
+	// Neither the kind of another call, nor a rule for a label nobody named, says anything about it.
+	if res := b.act("astray", 2); !res.OK {
+		t.Fatalf("an unnamed call must run, got %+v", res)
+	}
+	if ev := b.call("First"); ev.Unnamed || ev.CallKind != contracts.CallKindRead {
+		t.Fatalf("a named call = %+v", ev)
+	}
+	for _, label := range []string{"", "Elsewhere", "Made up"} {
+		if ev := b.call(label); !ev.Unnamed || ev.CallKind != "" || ev.Outcome != contracts.CallOK {
+			t.Errorf("%q must run and be marked: %+v", label, ev)
+		}
+	}
 }
 
 func TestAViewsHostCallsNameTheView(t *testing.T) {

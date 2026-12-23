@@ -2,9 +2,10 @@
 package vm
 
 import (
-	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
-	"fmt"
+	"time"
 
 	"github.com/fastschema/qjs"
 
@@ -13,9 +14,6 @@ import (
 
 // registerBridge gives the bootstrap its native functions. It keeps them to itself and deletes them from globalThis.
 func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
-	qctx.SetFunc("__qjsRandomUUID", func(this *qjs.This) (*qjs.Value, error) {
-		return newString(this.Context(), randomUUIDv4()), nil
-	})
 	setHostFunc(qctx, "__qjsNotifyReady", func(args []*qjs.Value) {
 		close(inst.ready) // the bootstrap says it once
 	})
@@ -36,15 +34,16 @@ func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
 		go inst.runCall(id, name, params, cause)
 	})
 	setHostFunc(qctx, "__qjsSendReply", func(args []*qjs.Value) {
-		if len(args) < 3 {
+		if len(args) < 4 {
 			return
 		}
 		id, ok, payload := readString(args[0]), args[1].Bool(), readString(args[2])
+		at := time.UnixMilli(args[3].Int64())
 		if ok {
 			if payload == "undefined" { // a value that JSON has no form for, such as a function
 				payload = ""
 			}
-			inst.takeReply(id, programReply{result: json.RawMessage(payload)})
+			inst.takeReply(id, programReply{at: at, result: json.RawMessage(payload)})
 			return
 		}
 		shape := contracts.HostErrorShape{Message: "the program failed"}
@@ -52,7 +51,7 @@ func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
 		if shape.Code == "" {
 			shape.Code = contracts.E_PROGRAM_FAILED
 		}
-		inst.takeReply(id, programReply{err: contracts.ProgramError{Shape: shape}})
+		inst.takeReply(id, programReply{at: at, err: contracts.ProgramError{Shape: shape}})
 	})
 	setHostFunc(qctx, "__qjsSetTimer", func(args []*qjs.Value) {
 		if len(args) < 3 {
@@ -68,11 +67,16 @@ func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
 	})
 }
 
-func randomUUIDv4() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:]) // never fails
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
-		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+// runStart is what the bootstrap begins with: the time while the program loads, and the seed of its stream of chance.
+func (inst *qjsInstance) runStart() string {
+	sum := sha256.Sum256([]byte(inst.spec.Seed))
+	start := struct {
+		Now  int64     `json:"now"`
+		Seed [4]uint32 `json:"seed"`
+	}{Now: inst.spec.StartedAt.UnixMilli()}
+	for i := range start.Seed {
+		start.Seed[i] = binary.LittleEndian.Uint32(sum[i*4:])
+	}
+	raw, _ := json.Marshal(start) // never fails
+	return string(raw)
 }
