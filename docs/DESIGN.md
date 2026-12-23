@@ -19,7 +19,7 @@ A tool is used, and never decides. This one remembers: its state is the work its
 Three rules hold them together:
 
 1. **State changes only through the firmware.** Nothing else writes it: no person, no agent, no other program. The host adds only the envelope around it.
-2. **The firmware reaches anything else only through the host.** It has no files, no network, and no machine of its own.
+2. **The firmware reaches anything else only through the host.** It has no files, no network, and no machine of its own. Time and chance count as outside too: they come through the host, so the log holds everything a run depended on.
 3. **A state has one run at a time.** Two runs would make two states, and so two babas.
 
 **That is the whole constraint.** A baba can be tiny or large, keep work or do work, wait to be used or act by itself. How it looks, what it is for, and how its logic is built are its own business.
@@ -43,6 +43,7 @@ Three rules hold them together:
 | **Body** | what the baba is about | the firmware: only it knows the meaning, and only it writes here |
 
 - **The form is the shape of the body,** by name and number, such as `canvas/2`. The version says who wrote the body, and the form says how to read it. Many versions can share one form.
+- **A version is named by the hash of its content.** The number its author gives it is only a label.
 - **The voss carries the form's name and never checks the body.** The firmware's own types describe the form.
 - **The body outlives every version that wrote it.** So its form is what an author changes with the most care.
 
@@ -107,7 +108,7 @@ A baba is a digital device: one unit, made for one piece of work, plugged into a
 - **It explains itself.** Its views say what it is for and how to use it. An operator needs no document beside it.
 - **It keeps its own rules.** Its firmware accepts or refuses every change, so its state is always one its firmware allows.
 - **It carries procedure.** Judgement stays with the operator. What needs no judgement moves into firmware, where it is exact and costs nothing to repeat.
-- **Everything it does is recorded.** Every change passes through its firmware and every call outside passes through the host, so one log holds both.
+- **Everything it does is recorded.** Every change passes through its firmware and every call outside passes through the host, so one log holds both, and each entry names its sender.
 - **Its log shows what to change next.** Actions that always come in the same order are procedure still done by hand: the next thing to move into firmware.
 - **It is not an agent.** It is a program: people and agents shape its state, and its firmware decides what is accepted. An agent already holds all it did in its own context. A baba holds what others changed, and what outlasts that context.
 
@@ -145,7 +146,7 @@ A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is th
 | **Boot** | The moment firmware meets a body, at the start of a run: it writes the first one, takes it, migrates it, or refuses it. |
 | **View** | What a baba shows of its state at a route: what is true there, and the actions it offers. It is told two ways. |
 | **Text** | A view told in words for an agent, in ordered parts: what the baba is for, what is true now, and what to do next. |
-| **Action** | What an operator can do. The firmware accepts it or refuses it. |
+| **Action** | What an operator can do. The firmware accepts it or refuses it. Each one names its sender. |
 | **Gen** | The count of accepted changes. It only grows. |
 | **Host call** | A request from a baba to its host: `host.fs`, `host.exec`, `host.net`, `host.blueprint`. |
 | **Screen** | A baba's page in a browser tab: a view drawn for a person. It draws what the program shows and sends actions. It runs none of the program. |
@@ -331,6 +332,7 @@ Build bottom-up. A layer never imports from a layer above it.
 - **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
 - **Named calls.** An author labels a call where it is made, and no firmware lists its calls up front. So the log cannot mark a call as unnamed.
+- **Time and chance.** Firmware can read the clock and chance straight from the VM, so the log does not hold them.
 - **Sessions.** §3 and §6 say them as they should be. The code still has one memory per baba and route of what "the agent" read, and `--gen` on every action. So an agent is told a route's text once, but the same guidance again on another route.
 - **Time.** A baba cannot ask to be called later or on a schedule, so it cannot act by itself.
 - **Inference.** There is no host call for asking a model.
