@@ -34,6 +34,15 @@ Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` 
 - **A host call made while a view is built keeps its cause.** An agent's `send` made there was judged by the person's rule.
 - **A screen's action that could not be saved says so.** It used to be acknowledged.
 - **A screen cannot make host calls.** Only the program in the voss can.
+- **`gen` moves only after the change is saved.** A failed save used to leave it one ahead of the file.
+- **A temporary voss restarts.** `baba voss restart` and the handover to the login service usually ended it before the new one ran.
+- **A batch step without a `babaId` answers `400`,** not `500`.
+
+**Inside.**
+
+- **The voss calls a baba's program directly.** The socket between the two is gone, and with it the frames, the connection, and the token of a VM.
+- **Skills are looked for in one list of folders:** `skills/` before `.agents/skills/` before `.claude/skills/`, for blueprints and promptware alike.
+- **The code is laid out by layer:** contracts, core, adapters, programs. `docs/DESIGN.md` §9 has the rule.
 
 **The skills `explorer`, `imagine`, `review`, and `verification` are gone from this repository.** They were written before the baba model. Their last version is in the tag `v0.94.0`. New skills will follow, written from scratch.
 
