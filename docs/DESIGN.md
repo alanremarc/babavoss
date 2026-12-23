@@ -1,6 +1,6 @@
 # babavoss
 
-> **A baba is one folder with a program and its state, and only a host runs it.**
+> **A baba is a state that goes on. Firmware gives it meaning and changes it, and only a host runs that firmware.**
 >
 > **A voss is that host: the program that runs the babas of one machine.**
 
@@ -8,21 +8,81 @@ This document says what a baba is, what it is not, and what the voss does for it
 
 ## 1. What a Baba Is
 
-Four things must exist. Without any one of them, it is something else.
+A baba is a state that goes on. Three parts keep it going, and they change at different speeds.
 
-| Must exist | Without it, you have |
-| --- | --- |
-| **Code:** a program the host can call | a file |
-| **State:** what the program remembers, changed only by that program | a function |
-| **One unit:** code and state in one folder under one id. Between two steps the folder is the whole baba. | an app with a database |
-| **A host as its only outside:** the host runs it, calls it, and carries out what it asks | a process |
+| Part | What it does | Over a baba's life |
+| --- | --- | --- |
+| **State:** what the baba remembers | makes it this baba and no other | one, always changing |
+| **Firmware:** a program the host can call, in versions | gives the state its meaning, and changes it | replaced now and then |
+| **Runtime:** where the host runs the firmware | runs one version on the state | any that keeps the contract (§4) |
 
-Two rules hold the four together:
+Three rules hold them together:
 
-1. **State changes only through the code.** Nothing else writes it: no person, no agent, no other program.
-2. **The code reaches anything else only through the host.** It has no files, no network, and no machine of its own.
+1. **State changes only through the firmware.** Nothing else writes it: no person, no agent, no other program. The host adds only the envelope around it.
+2. **The firmware reaches anything else only through the host.** It has no files, no network, and no machine of its own.
+3. **A state has one run at a time.** Two runs would make two states, and so two babas.
 
 **That is the whole constraint.** A baba can be tiny or large, keep work or do work, wait to be used or act by itself. How it looks, what it is for, and how its logic is built are its own business.
+
+### What Makes It the Same Baba
+
+**The same state is the same baba.** Its firmware, its runtime, and its place can all be replaced.
+
+- **A folder is where it is kept.** Move the folder, and the same baba goes on elsewhere. Copy it, and there are two babas with one past.
+- **Asleep,** there is only the state, and nothing runs.
+- **Stuck,** the state is there, but the firmware at hand cannot read it. Firmware that can read it brings the baba back.
+- **Gone,** the state is deleted. The same firmware in the same place starts another baba.
+- **A reset clears the body, not the baba.** Its envelope goes on, and `gen` with it.
+- **Git only remembers.** It can hold the versions of the firmware, and the home state (§3). A baba goes on without either.
+
+### What the State Is Made Of
+
+| Layer | Holds | Belongs to |
+| --- | --- | --- |
+| **Envelope** | id, name, avatar, `gen`, the last change, the firmware and version that last wrote the body, and the name of the body's form | the contract: it is the same for every baba, and the voss reads and writes it |
+| **Body** | what the baba is about | the firmware: only it knows the meaning, and only it writes here |
+
+- **The form is the shape of the body,** by name and number, such as `canvas/2`. The version says who wrote the body, and the form says how to read it. Many versions can share one form.
+- **The voss carries the form's name and never checks the body.** The firmware's own types describe the form.
+- **The body outlives every version that wrote it.** So its form is what an author changes with the most care.
+
+### Runs
+
+A baba lives in **runs**. A run is the time from waking to sleeping: one state, one version of the firmware, one runtime, one lock. The state is what passes from one run to the next.
+
+**A baba is asleep or awake, and its state is cold or hot.** Cold is the state on disk, and hot is the state in memory. An awake baba has both.
+
+| | Cold state | Hot state |
+| --- | --- | --- |
+| **Asleep** | is the whole baba | there is none |
+| **Awake** | follows with every kept change | is what the baba is now |
+
+1. **Load:** the host brings the cold state into memory.
+2. **Boot:** the firmware meets it there.
+3. **Run:** the firmware changes the hot state, and each kept change goes cold before it is acknowledged.
+4. **Sleep:** what is still only hot goes cold, and the run ends.
+
+- **Only cold state is moved, copied, or given other firmware.** Awake, the parts are one. Asleep, each can be replaced.
+- **There is no hot swap.** New firmware ends one run and starts the next.
+- **A snapshot is a cold copy of the whole state at one `gen`.** The voss takes one before anything replaces the body: a reset, an undo, or the first write of a new version. Any of them can be put back.
+- **A crash is a sleep nobody planned.** It loses only what never went cold: quiet changes (§4).
+
+### Boot
+
+Firmware meets the body at **boot**. After boot it only ever sees its own form.
+
+| It finds | It does |
+| --- | --- |
+| nothing | writes the first body: the baba is born |
+| its own form | takes it |
+| an older form | brings it into its own |
+| any other form | tries, or refuses |
+
+- **Firmware makes the first body.** The voss only writes the envelope. So everything the baba remembers has come through its firmware, from the first moment.
+- **The body can then be picked up** by the same version, another version, or other firmware.
+- **Reading costs nothing. The first write is the commitment,** because from then on the body has the new firmware's form. So the host takes a snapshot just before it.
+- **The firmware migrates, and the host rescues.** Only the firmware knows what the body means. Firmware that fails to boot cannot save itself, so the host puts the old version back.
+- **Going back is the risky direction.** An older version may accept a newer body and misread it. The snapshot is the safe way back, and it loses what came after.
 
 ### The Picture
 
@@ -30,58 +90,68 @@ A baba is a digital robot. People and agents operate it to get something out of 
 
 | Part | In a baba |
 | --- | --- |
-| Body | its code |
-| Memory | its state |
-| Senses and hands | host calls |
-| Control panels | its view, told two ways: as text for an agent, as a screen for a person. Both lead to the same actions. |
+| Memory core | its state |
+| Cartridge | its firmware |
+| Chassis | the runtime, lent to it while it is awake |
+| Dock with a lock | the host, which keeps the core and lets it into one chassis at a time |
+| Face and buttons | its view and its actions, told two ways: as text for an agent, as a screen for a person |
+| Hands and senses | host calls |
 | Operator | a person or an agent |
+
+**The robot is its memory core.** The picture misleads in one place: a robot seems to have a will. A baba does only what its firmware says.
 
 ### What Follows
 
-- **It is an individual.** Its id, its code, and its state are its own. Two babas from one blueprint can differ. A copied folder is another baba.
-- **It is whole.** Its folder is all a host needs to run it. Move the folder, and the same baba goes on elsewhere.
+- **It is an individual.** Two babas can share firmware, and never a state.
+- **It is whole.** Its folder is all a host needs to run it.
 - **It explains itself.** Its views say what it is for and how to use it. An operator needs no document beside it.
-- **It exists while nobody runs it.** Running is something a host does to it. Stopped between two steps, it loses nothing.
-- **It keeps its own rules.** Its code accepts or refuses every change, so its state is always one its code allows.
+- **It keeps its own rules.** Its firmware accepts or refuses every change, so its state is always one its firmware allows.
 - **Everything it does outside is seen,** because all of it passes through the host.
-- **It is not an agent.** Its code decides what happens next. An agent decides its own next step.
+- **It is not an agent.** It is a program: people and agents shape its state, and its firmware decides what is accepted. An agent already holds all it did in its own context. A baba holds what others changed, and what outlasts that context.
 
 ## 2. What a Voss Is
 
-A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is the host of every baba there.
+A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is the host of every baba there: it keeps their states, and it gives each one a runtime.
 
 | It | Meaning |
 | --- | --- |
 | **runs** babas | each program in a VM of its own, one run per baba |
-| **saves** them | every accepted change is on disk before it is acknowledged |
+| **saves** them | every kept change is cold before it is acknowledged |
 | **carries out** host calls | files, programs, and the network, in the person's name |
 | **shows** them to a person | Baba Studio, and each baba's own screen |
 | **answers** agents | the `baba` client: each baba's own text, told to each session once |
-| **makes** them | from a blueprint, with an id, a name, and an avatar |
+| **makes** them | from firmware, with an id, a name, and an avatar |
 | **records** what passes | one audit log per baba |
 
 - **A voss owns no baba.** Babas live in their homes. A new voss that is shown the same homes runs the same babas.
-- **A voss does not judge.** It runs the code, saves what the code accepted, and knows nothing about the work.
+- **A voss does not judge.** It runs the firmware, saves what the firmware accepted, and knows nothing about the work.
 - **"Host" is the baba's word for whatever runs it.** A program calls `host.*`. Everywhere else, our host is called the voss.
 
 ## 3. Words
 
 | Word | Meaning |
 | --- | --- |
-| **Baba** | One instance: code and state in one folder under one `babaId`. |
-| **State** | What a baba remembers. |
+| **Baba** | One state that goes on, with the firmware it runs now, in one folder under one `babaId`. |
+| **State** | What a baba remembers. It makes the baba the same one over time. |
+| **Envelope, body** | The two layers of a state: what the voss knows of every baba, and what only its firmware understands. |
+| **Form** | The shape of a body, by name and number. |
+| **Firmware** | The program a baba runs, in versions that git usually keeps. It also says when to make a baba, and may have rules for its name and avatar. |
+| **Runtime** | Where the host runs a baba's firmware: a VM of its own. |
+| **Run** | The time from waking to sleeping: one state, one version, one runtime, one lock. |
+| **Cold, hot** | Where a state is: on disk, or in memory. |
+| **Snapshot** | A cold copy of a whole state at one `gen`, kept to put back. |
+| **Boot** | The moment firmware meets a body, at the start of a run: it writes the first one, takes it, migrates it, or refuses it. |
 | **View** | What a baba shows of its state at a route: what is true there, and the actions it offers. It is told two ways. |
 | **Text** | A view told in words for an agent, in ordered parts: what the baba is for, what is true now, and what to do next. |
-| **Action** | What an operator can do. The code accepts it or refuses it. |
+| **Action** | What an operator can do. The firmware accepts it or refuses it. |
 | **Gen** | The count of accepted changes. It only grows. |
 | **Host call** | A request from a baba to its host: `host.fs`, `host.exec`, `host.net`, `host.blueprint`. |
 | **Screen** | A baba's page in a browser tab: a view drawn for a person. It draws what the program shows and sends actions. It runs none of the program. |
 | **Session** | One agent's context reading babas, as a tab is one person's. The `baba` client keeps what the session has read, where it stands, and the gen it saw. |
 | **Voss** | The host program of one machine. |
 | **Home** | The folder a baba lives in. A git worktree is its own home. |
-| **Blueprint** | What makes babas: the code a new one starts with, one line on when to make one, and optional rules for its name and avatar. |
-| **Blueprint state** | State a home keeps for all babas of one blueprint, tracked by git. |
-| **Skill** | What an agent reads to build or change a blueprint: its design, its intent, and how to debug it. Operating a baba needs none. |
+| **Home state** | What a home keeps for all its babas with the same firmware, tracked by git. |
+| **Skill** | What an agent reads to build or change firmware: its design, its intent, and how to debug it. Operating a baba needs none. |
 | **Baba Studio** | The voss's screen for a person. |
 | **`baba`** | The voss's client for agents. |
 | **Asleep, awake, shown** | Only its folder exists; the voss runs it; the voss runs it and a tab shows it. |
@@ -89,7 +159,7 @@ A voss is one program on one machine (a Go binary on `127.0.0.1:7777`). It is th
 
 ## 4. The Contract
 
-### What the Code Gives
+### What the Firmware Gives
 
 The program is one file, `blueprint.js`. It sets one global:
 
@@ -120,27 +190,27 @@ Part = { key, text, actions? }                // in the order an agent should re
 - **Both tellings are optional.** Without `text` an agent reads the facts and the actions as a listing. A baba without a screen is complete.
 
 - **Accepted:** `{ ok: true, summary? }`. `gen` grows by one and the state is saved.
-- **Accepted quietly:** `{ ok: true, quiet: true }`, for what is not worth keeping, such as a selection. `gen` stays and nothing is saved until the next change.
+- **Accepted quietly:** `{ ok: true, quiet: true }`, for what is not worth keeping, such as a selection. `gen` stays, and the change stays hot until the next kept change or until the baba falls asleep.
 - **Refused:** `{ ok: false, status: 422, reason }`. State and `gen` stay.
 
 ### What the Voss Gives
 
 | Host call | What it does |
 | --- | --- |
-| `host.fs.read`, `write`, `watch` | files inside the paths the blueprint declares |
+| `host.fs.read`, `write`, `watch` | files inside the paths the firmware declares |
 | `host.exec` | runs one executable with arguments |
 | `host.net` | makes one HTTP request |
-| `host.blueprint.read`, `write`, `watch` | the blueprint state of the baba's own blueprint in its own home |
+| `host.blueprint.read`, `write`, `watch` | the home state of the baba's own firmware |
 
 ### Rules of the Voss
 
-1. **Saved before acknowledged.** An accepted, non-quiet action is on disk before the voss answers.
+1. **Saved before acknowledged.** An accepted, non-quiet action is cold before the voss answers.
 2. **An old read never runs.** An agent acts through its session, which knows the `gen` it last read. If the baba moved on, the voss answers `409` with what changed. A person acts on a screen, which always shows the newest view.
-3. **One run.** One voss runs a baba, in one VM. Tabs are screens of that run. A second voss leaves a claimed baba alone.
+3. **One run.** One voss runs a baba, in one VM. Tabs are screens of that run. While it runs a baba, the voss holds an OS lock (`flock`) for it. A second voss is refused, and the OS frees the lock when the first one ends, even by a crash.
 4. **Any request wakes it.** It falls asleep when closed, when the voss stops, or after 15 minutes unseen and unused.
-5. **A state its code refuses is never written over.** The baba stops and says why.
-6. **It follows its blueprint safely.** New code is tried on the baba's state first. If it does not start or does not accept the state, the baba keeps its old code and says so.
-7. **Born once.** The voss gives a new baba an id, a name, and an avatar, by the blueprint's `birth` or its own rule. They stay unless somebody changes them.
+5. **A state its firmware refuses is never written over.** The baba stops and says why.
+6. **It follows its firmware safely.** A new version is tried on the baba's state first. If it does not start or does not accept the state, the baba keeps its old version and says so. If it does, the voss takes a snapshot before the new version first writes.
+7. **Born once.** The voss gives a new baba an id, a name, and an avatar, by the firmware's `birth` or its own rule. They stay unless somebody changes them.
 8. **Kept once changed.** A baba that was only opened leaves no folder behind.
 
 ## 5. On Disk
@@ -149,21 +219,21 @@ Part = { key, text, actions? }                // in the order an agent should re
 <home>/.baba/
 ├── settings.json              # tracked: settings of this home
 ├── settings.local.json        # ignored: settings of this checkout
-├── blueprints/<blueprint>.json # tracked: blueprint state, written only by the voss
+├── blueprints/<firmware>.json # tracked: home state, written only by the voss
 └── babas/<babaId>/            # ignored: one baba, whole
-    ├── code/                  #   the program it runs, and its screen
-    ├── state.json             #   state, gen, name, avatar, last change
+    ├── code/                  #   the firmware it runs, and its screen
+    ├── state.json             #   the state: envelope and body
     ├── reset.json             #   what the last reset cleared, for one undo
-    ├── update-failed.json     #   which new code it refused, and why
+    ├── update-failed.json     #   which new version it refused, and why
     └── runtime.json           #   which voss runs it, only while awake
 
-<blueprint>/                   # in <home>/skills/, <home>/.agents/skills/, or <home>/.claude/skills/
+<firmware>/                    # in <home>/skills/, <home>/.agents/skills/, or <home>/.claude/skills/
 ├── blueprint.json             # name, when to make one, entry, dist, declared file paths
 ├── blueprint.ts               # the program: state, view, act
 ├── text.ts                    # the view told for an agent (optional)
 ├── ui/                        # the view drawn for a person (optional)
 ├── dist/                      # built by its author; the voss never compiles
-└── SKILL.md                   # optional: for whoever changes the blueprint
+└── SKILL.md                   # optional: for whoever changes the firmware
 
 ~/.babavoss/                   # the data folder: what belongs to no home
 ├── config/                    # the person's settings, the list of homes
@@ -182,11 +252,11 @@ Part = { key, text, actions? }                // in the order an agent should re
 | --- | --- | --- |
 | A person | Baba Studio at `http://localhost:7777/<home>` | the baba's screen in a frame |
 | An agent | `baba -s <session> <babaId or address> <route or action>` | the baba's own text: whole on first contact, then only the parts that changed |
-| A screen | its own origin, `<blueprint>.<babaId>.localhost:7777` | what the program shows, and actions, over one WebSocket |
+| A screen | its own origin, `<firmware>.<babaId>.localhost:7777` | what the program shows, and actions, over one WebSocket |
 
 - **Every baba has its own origin,** so browsers keep babas apart and a screen can connect only to its own baba.
-- **An agent always names a baba,** by `babaId` or address (`foru`, `cl/foru`, `rocinante/cl/foru`). A bare blueprint name is refused.
-- **`baba` alone is the start.** It says where the agent is, which babas are there, which blueprints can make more, and how to act. No skill is needed to operate a baba.
+- **An agent always names a baba,** by `babaId` or address (`foru`, `cl/foru`, `rocinante/cl/foru`). A bare firmware name is refused.
+- **`baba` alone is the start.** It says where the agent is, which babas are there, which firmware can make more, and how to act. No skill is needed to operate a baba.
 - **A session is one agent's context.** A read without a session starts one and is whole. It ends with a short handle, and the agent passes that back. An agent that lost its context has lost the handle, so it is told everything again.
 - **Told once.** The client sends a session only the parts it has not read in that form. Guidance a session got long ago is sent again, because a context can forget and still hold its handle.
 - **An agent hears of the person:** its next command says when a person opened or left a baba.
@@ -199,12 +269,12 @@ Studio is one HUD over the baba in view. It exists to open the screens of runnin
 | Object | Its face | A click | In its menu |
 | --- | --- | --- | --- |
 | **Voss** | its mark and name | lists its homes | address, version, `Audit`, `Settings` |
-| **Home** | its avatar, name, and branch | lists its babas and blueprints | address, folder, `Audit`, `Settings`, `Copy path`, `Remove` |
-| **Blueprint** | the left half of the pill, and its name | starts a new baba | what it is for, when to make one, `Audit`, `Settings` |
+| **Home** | its avatar, name, and branch | lists its babas and firmware | address, folder, `Audit`, `Settings`, `Copy path`, `Remove` |
+| **Firmware** | the left half of the pill, and its name | starts a new baba | what it is for, when to make one, `Audit`, `Settings` |
 | **Baba** | its pill, and what it is about | shows its screen | name, address, last change, and every action |
 
 - **One face, one menu.** An object looks the same wherever it shows, and its menu holds everything that can be done to it.
-- **Two sheets, one inside the other:** the voss lists its homes, and a home lists its babas and blueprints.
+- **Two sheets, one inside the other:** the voss lists its homes, and a home lists its babas and firmware.
 - **A waiting host call shows in every tab,** with `Approve` and `Decline`.
 - **Studio reports what happened and never scores it.**
 
@@ -242,7 +312,7 @@ Build bottom-up. A layer never imports from a layer above it.
 | **1 Core** | `backend/internal/core/`, `backend/internal/salience/`, `sdk/core/` | rules without I/O |
 | **2 Adapters** | `backend/internal/adapters/*/` | everything that touches the machine: files, git, skills, saved babas, host calls, the VM, the watcher, the service |
 | **3 Programs** | `backend/internal/voss/`, `backend/internal/cli/`, `sdk/client/`, `sdk/ui/`, `frontend/` | the voss with embedded Studio, the CLI, what a screen uses, the UI kit, Studio |
-| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | the `babavoss` skill, the `canvas` blueprint, builds, specs |
+| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | the `babavoss` skill, the `canvas` firmware, builds, specs |
 
 - **A program reaches the machine only through ports.** Contracts declare them and adapters fill them. In `voss/` only `wire.go` imports adapters. `cli/` imports none: `backend/cmd/baba/` hands them in.
 - **`cli/` never imports `voss/`.** It talks to the running voss over HTTP.
@@ -252,9 +322,13 @@ Build bottom-up. A layer never imports from a layer above it.
 
 ## 10. Not Built Yet
 
-- **Sessions.** §3 and §6 say them as they should be. The code still has one memory per baba and route of what "the agent" read, `--gen` on every action, and `skill` where this document says `blueprint`. So an agent is told a route's text once, but the same guidance again on another route.
+- **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
+- **Form and version.** `state.json` holds the envelope and the body, but names neither the version nor the form. So `load(state)` has to tell an old form by its looks, and a first body comes from `initial`, apart from boot.
+- **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
+- **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
+- **Sessions.** §3 and §6 say them as they should be. The code still has one memory per baba and route of what "the agent" read, and `--gen` on every action. So an agent is told a route's text once, but the same guidance again on another route.
 - **Time.** A baba cannot ask to be called later or on a schedule, so it cannot act by itself.
 - **Inference.** There is no host call for asking a model.
-- **Whole babas.** A program can run scripts from its blueprint's folder through `host.exec`. Those do not travel with the baba.
-- **Source in the baba.** A baba holds built code. Changing one baba alone needs its source.
+- **Whole babas.** A program can run scripts from its firmware's folder through `host.exec`. Those do not travel with the baba.
+- **Source in the baba.** A baba holds built firmware. Changing one baba alone needs its source.
 - **Vosses that connect.** An address with another voss in front is refused.
