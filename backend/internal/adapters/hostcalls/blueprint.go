@@ -93,7 +93,7 @@ func (r *Runner) writeBlueprint(path, file string, params any) (any, error) {
 }
 
 // watchBlueprint reports every new version of a blueprint state file, whoever wrote it, until the baba closes or its
-// connection ends. The folders may not exist yet, and git may delete them, so it watches the deepest one that is there.
+// VM ends. The folders may not exist yet, and git may delete them, so it watches the deepest one that is there.
 func (r *Runner) watchBlueprint(
 	ctx context.Context,
 	path, file, home string,

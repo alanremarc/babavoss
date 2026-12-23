@@ -59,13 +59,7 @@ func (d *Voss) performView(ctx context.Context, op *babaOp, req contracts.ApiVie
 		route = "/"
 	}
 
-	view, err := askVMFor[contracts.BabaView](ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{
-			Type:  "view",
-			ID:    id,
-			Route: route,
-		}
-	})
+	view, err := d.askView(ctx, op, vm, route)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}
@@ -190,13 +184,7 @@ func (d *Voss) performAct(ctx context.Context, op *babaOp, req contracts.ApiActR
 		if route == "" {
 			route = "/"
 		}
-		latestView, viewErr := askVMFor[contracts.BabaView](ctx, d, op, vm, func(id string) contracts.VossToVM {
-			return contracts.VossToVM{
-				Type:  "view",
-				ID:    id,
-				Route: route,
-			}
-		})
+		latestView, viewErr := d.askView(ctx, op, vm, route)
 		if viewErr != nil {
 			return contracts.ApiActResponse{}, viewErr
 		}
@@ -258,15 +246,7 @@ func (d *Voss) performAct(ctx context.Context, op *babaOp, req contracts.ApiActR
 		}
 	}
 
-	result, err := askVMFor[contracts.ActResult](ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{
-			Type:    "act",
-			ID:      id,
-			Action:  req.Action,
-			Payload: req.Payload,
-			Route:   req.Route,
-		}
-	})
+	result, err := d.askAct(ctx, op, vm, req.Action, req.Payload, req.Route)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
@@ -330,13 +310,7 @@ func (d *Voss) performAct(ctx context.Context, op *babaOp, req contracts.ApiActR
 	}
 	d.babas.SetRoute(slot.babaID, targetRoute)
 
-	updatedView, err := askVMFor[contracts.BabaView](ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{
-			Type:  "view",
-			ID:    id,
-			Route: targetRoute,
-		}
-	})
+	updatedView, err := d.askView(ctx, op, vm, targetRoute)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}

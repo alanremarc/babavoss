@@ -346,10 +346,6 @@ func errorStatus(shape contracts.HostErrorShape) int {
 
 // errorShape keeps the typed code of an error on its way to an API response.
 func errorShape(err error) contracts.HostErrorShape {
-	var remote *rpcRemoteError
-	if errors.As(err, &remote) {
-		return remote.shape
-	}
 	var shape contracts.HostErrorShape
 	if errors.As(err, &shape) {
 		return shape

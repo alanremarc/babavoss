@@ -2,17 +2,19 @@
 package voss
 
 import (
+	"context"
+
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 // showBlueprintChange asks the program for its view and shows it on every screen of the baba. The change reached the
-// program first, on the same connection, so the view already knows it.
-func (d *Voss) showBlueprintChange(vm *vmConnection, babaID string) {
+// program first, so the view already knows it.
+func (d *Voss) showBlueprintChange(ctx context.Context, vm contracts.VM, babaID string) {
 	slot := d.getSlot(babaID)
 	if slot == nil || len(slot.openScreens()) == 0 {
 		return
 	}
-	op, err := slot.beginOp(vm.ctx, contracts.AuditActorSystem, func(contracts.HeldCall) {})
+	op, err := slot.beginOp(ctx, contracts.AuditActorSystem, func(contracts.HeldCall) {})
 	if err != nil {
 		return
 	}
@@ -25,9 +27,7 @@ func (d *Voss) showBlueprintChange(vm *vmConnection, babaID string) {
 	if route == "" {
 		route = "/"
 	}
-	view, err := askVMFor[contracts.BabaView](vm.ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "view", ID: id, Route: route}
-	})
+	view, err := d.askView(ctx, op, vm, route)
 	if err != nil {
 		return
 	}

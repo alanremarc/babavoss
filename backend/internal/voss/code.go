@@ -12,8 +12,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/coder/websocket"
-
 	"github.com/alanremarc/babavoss/backend/internal/adapters/vm"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -170,37 +168,37 @@ func (d *Voss) followBlueprint(ctx context.Context, slot *babaRuntimeSlot, state
 
 var errNotBuilt = errors.New("has not built dist/blueprint.js yet")
 
-// codeTrial is one run of a program beside the baba it is meant for. It cannot reach the voss, so nothing outside its VM changes.
+// codeTrial is one run of a program beside the baba it is meant for. Its host calls do not run, so nothing outside its VM changes.
 type codeTrial struct {
-	connected chan *vmConnection
-	vm        *vmConnection
-	madeCall  atomic.Bool
-	stop      func()
+	vm       contracts.VM
+	madeCall atomic.Bool
+	stop     func()
+}
+
+// Call refuses every host call of the program on trial.
+func (t *codeTrial) Call(context.Context, contracts.VM, contracts.HostCallName, json.RawMessage, *contracts.CallCause) (any, error) {
+	t.madeCall.Store(true)
+	return nil, contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: "this is a trial run, so host calls do not run"}
 }
 
 // startTrial runs a program in a VM of its own, until stop.
 func (d *Voss) startTrial(ctx context.Context, slot *babaRuntimeSlot, program *contracts.DiscoveredSkill) (*codeTrial, error) {
-	trial := &codeTrial{connected: make(chan *vmConnection, 1)}
-	token := d.mintLaunchToken(launchTokenRecord{BabaID: slot.babaID, Skill: slot.skill, HomeDir: slot.getHomeDir(), ForVM: true, trial: trial})
-	instance, err := d.launchVM(ctx, slot, program, token)
+	code, err := vm.LoadBundle(program.DistDir)
 	if err != nil {
-		d.dropLaunchToken(token)
 		return nil, err
 	}
-	trial.stop = func() {
-		d.dropLaunchToken(token)
-		d.stopInstance(instance)
-	}
-	select {
-	case trial.vm = <-trial.connected:
-		err = trial.vm.waitReady(ctx)
-	case <-ctx.Done():
-		err = ctx.Err()
-	}
+	trial := &codeTrial{}
+	trial.vm, err = d.vm.Launch(ctx, contracts.VMSpec{
+		ID:     "trial-" + randomHex(4),
+		BabaID: slot.babaID,
+		Skill:  *program,
+		Code:   code,
+		Calls:  trial,
+	})
 	if err != nil {
-		trial.stop()
 		return nil, err
 	}
+	trial.stop = func() { stopInstance(trial.vm) }
 	return trial, nil
 }
 
@@ -223,71 +221,18 @@ func (d *Voss) tryCode(ctx context.Context, slot *babaRuntimeSlot, program *cont
 	defer trial.stop()
 
 	if state != nil {
-		if _, err := askVM[any](ctx, d, trial.vm, func(id string) contracts.VossToVM {
-			return contracts.VossToVM{Type: "load", ID: id, State: state}
-		}); err != nil {
+		if err := d.askLoad(ctx, trial.vm, state); err != nil {
 			return explain("did not accept the baba's state", err)
 		}
 	}
-	_, err = askVM[contracts.BabaView](ctx, d, trial.vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "view", ID: id, Route: "/"}
-	})
+	_, err = d.askView(ctx, nil, trial.vm, "/")
 	if err != nil && !trial.madeCall.Load() { // a view that needs a host call cannot be judged without it
 		return explain("could not show the baba", err)
 	}
 	return ""
 }
 
-// serveTrialWS answers the VM of a code trial. It takes no part in the baba and gets nothing from the voss.
-func (d *Voss) serveTrialWS(conn *websocket.Conn, trial *codeTrial) {
-	vm := newVMConnection("trial-"+randomHex(4), conn)
-	defer vm.failAllPending(fmt.Errorf("the program stopped"))
-	defer vm.close(websocket.StatusNormalClosure, "trial ended")
-	select {
-	case trial.connected <- vm:
-	default:
-		return
-	}
-	for {
-		_, raw, err := conn.Read(vm.ctx)
-		if err != nil {
-			return
-		}
-		var msg vmFrame
-		if json.Unmarshal(raw, &msg) != nil {
-			continue
-		}
-		switch msg.Type {
-		case "ready":
-			vm.markReady()
-		case "reply":
-			vm.takeReply(msg)
-		case "call":
-			trial.madeCall.Store(true)
-			vm.send(contracts.VossToVM{
-				Type:  "call_result",
-				ID:    msg.ID,
-				Error: &contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: "this is a trial run, so host calls do not run"},
-			})
-		}
-	}
-}
-
-func (d *Voss) launchVM(ctx context.Context, slot *babaRuntimeSlot, program *contracts.DiscoveredSkill, token string) (contracts.VM, error) {
-	entry, err := vm.LoadBundle(program.DistDir)
-	if err != nil {
-		return nil, err
-	}
-	return d.vm.Launch(ctx, contracts.VMSpec{
-		BabaID:          slot.babaID,
-		Skill:           *program,
-		RPCURL:          fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=%s&babaId=%s", d.Port(), token, slot.skill, slot.babaID),
-		LaunchToken:     token,
-		EntryBundleCode: entry,
-	})
-}
-
-func (d *Voss) stopInstance(instance contracts.VM) {
+func stopInstance(instance contracts.VM) {
 	if instance == nil {
 		return
 	}
@@ -329,7 +274,7 @@ func (d *Voss) reload(ctx context.Context, slot *babaRuntimeSlot, asked bool) (c
 	}
 	saved := false
 	saveOnce := func() {
-		if vm := d.vmOf(slot); vm != nil && !saved && vm.waitReady(ctx) == nil {
+		if vm := d.vmOf(slot); vm != nil && !saved {
 			_ = d.saveState(ctx, slot, vm, info.Gen)
 			saved = true
 		}
@@ -355,7 +300,7 @@ func (d *Voss) reload(ctx context.Context, slot *babaRuntimeSlot, asked bool) (c
 	}
 
 	saveOnce()
-	if err := d.restartLocked(ctx, slot, "live reload"); err != nil {
+	if err := d.restartLocked(ctx, slot); err != nil {
 		return contracts.ApiReloadBabaResponse{}, err
 	}
 	d.settle(ctx, slot)
@@ -389,11 +334,11 @@ func (d *Voss) reload(ctx context.Context, slot *babaRuntimeSlot, asked bool) (c
 
 // restartLocked starts an awake baba again from its saved state, and has its pages load again. A sleeping one
 // stays asleep.
-func (d *Voss) restartLocked(ctx context.Context, slot *babaRuntimeSlot, reason string) error {
+func (d *Voss) restartLocked(ctx context.Context, slot *babaRuntimeSlot) error {
 	if !d.awake(slot.babaID) {
 		return nil
 	}
-	d.stopVM(ctx, slot, reason)
+	d.stopVM(ctx, slot)
 	d.babas.DropVM(slot.babaID, "", contracts.BabaTransitionReload)
 	if _, err := d.wakeLocked(ctx, slot); err != nil {
 		return err

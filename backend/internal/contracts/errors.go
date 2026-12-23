@@ -38,3 +38,12 @@ type HostErrorShape struct {
 func (e HostErrorShape) Error() string {
 	return string(e.Code) + ": " + e.Message
 }
+
+// ProgramError is what a baba's program answered instead of a result. It reads as the program's own words.
+type ProgramError struct {
+	Shape HostErrorShape
+}
+
+func (e ProgramError) Error() string { return e.Shape.Message }
+
+func (e ProgramError) Unwrap() error { return e.Shape }

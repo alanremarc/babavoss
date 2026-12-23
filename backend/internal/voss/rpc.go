@@ -1,11 +1,10 @@
-// WebSocket /__baba/rpc: the VM that runs a baba, the screens that show it, and the requests between them.
+// What the voss asks of a VM and answers its program, and the WebSocket /__baba/rpc of the screens that show a baba.
 package voss
 
 import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -24,48 +23,24 @@ const (
 	defaultRPCTimeout = 10 * time.Second
 )
 
-type rpcReplyResult struct {
-	raw json.RawMessage
-	err error
-}
-
-type rpcRemoteError struct {
-	shape contracts.HostErrorShape
-}
-
-func (e *rpcRemoteError) Error() string {
-	return e.shape.Message
-}
-
-// vmFrame is a contracts.VMToVoss whose values are not decoded yet.
-type vmFrame struct {
-	Type   string                    `json:"type"`
-	ID     string                    `json:"id,omitempty"`
-	OK     bool                      `json:"ok,omitempty"`
-	Result json.RawMessage           `json:"result,omitempty"`
-	Error  *contracts.HostErrorShape `json:"error,omitempty"`
-	Method contracts.HostCallName    `json:"method,omitempty"`
-	Params any                       `json:"params,omitempty"`
-	Cause  *contracts.CallCause      `json:"cause,omitempty"`
-}
-
-// socket is one WebSocket connection of a VM or a page.
-type socket struct {
-	id     string
-	conn   *websocket.Conn
-	ctx    context.Context
-	cancel context.CancelFunc
+// screen is the connection of a browser tab that shows a baba. Its requests are answered one after another.
+type screen struct {
+	id       string
+	conn     *websocket.Conn
+	ctx      context.Context
+	cancel   context.CancelFunc
+	requests chan contracts.ScreenToVoss
 
 	writeMu   sync.Mutex
 	closeOnce sync.Once
 }
 
-func newSocket(id string, conn *websocket.Conn) *socket {
+func newScreen(id string, conn *websocket.Conn) *screen {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &socket{id: id, conn: conn, ctx: ctx, cancel: cancel}
+	return &screen{id: id, conn: conn, ctx: ctx, cancel: cancel, requests: make(chan contracts.ScreenToVoss, 64)}
 }
 
-func (s *socket) write(frame any) {
+func (s *screen) send(frame contracts.VossToScreen) {
 	data, err := json.Marshal(frame)
 	if err != nil {
 		return
@@ -78,190 +53,95 @@ func (s *socket) write(frame any) {
 	_ = s.conn.Write(writeCtx, websocket.MessageText, data)
 }
 
-func (s *socket) close(code websocket.StatusCode, reason string) {
+func (s *screen) close(code websocket.StatusCode, reason string) {
 	s.closeOnce.Do(func() {
 		s.cancel()
 		_ = s.conn.Close(code, reason)
 	})
 }
 
-// vmConnection is the connection of a VM. The voss asks, and the VM replies. The VM asks only for host calls.
-type vmConnection struct {
-	*socket
-
-	readyOnce sync.Once
-	readyCh   chan struct{}
-
-	pendingMu sync.Mutex
-	pending   map[string]chan rpcReplyResult
-}
-
-func newVMConnection(id string, conn *websocket.Conn) *vmConnection {
-	return &vmConnection{
-		socket:  newSocket(id, conn),
-		readyCh: make(chan struct{}),
-		pending: make(map[string]chan rpcReplyResult),
-	}
-}
-
-func (c *vmConnection) send(frame contracts.VossToVM) { c.write(frame) }
-
-func (c *vmConnection) markReady() {
-	c.readyOnce.Do(func() {
-		close(c.readyCh)
-	})
-}
-
-func (c *vmConnection) waitReady(ctx context.Context) error {
-	select {
-	case <-c.readyCh:
-		return nil
-	case <-c.ctx.Done():
-		return fmt.Errorf("the VM %s ended before it was ready", c.id)
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-func (c *vmConnection) failAllPending(err error) {
-	c.pendingMu.Lock()
-	for id, ch := range c.pending {
-		ch <- rpcReplyResult{err: err}
-		delete(c.pending, id)
-	}
-	c.pendingMu.Unlock()
-}
-
-func (c *vmConnection) forget(id string) {
-	c.pendingMu.Lock()
-	delete(c.pending, id)
-	c.pendingMu.Unlock()
-}
-
-func (c *vmConnection) takeReply(msg vmFrame) {
-	c.pendingMu.Lock()
-	ch, exists := c.pending[msg.ID]
-	delete(c.pending, msg.ID)
-	c.pendingMu.Unlock()
-	if !exists {
-		return
-	}
-	if msg.OK {
-		ch <- rpcReplyResult{raw: msg.Result}
-		return
-	}
-	shape := contracts.HostErrorShape{Code: contracts.E_PROGRAM_FAILED, Message: "the program failed"}
-	if msg.Error != nil {
-		shape = *msg.Error
-	}
-	ch <- rpcReplyResult{err: &rpcRemoteError{shape: shape}}
-}
-
-// screen is the connection of a browser tab that shows a baba. Its requests are answered one after another.
-type screen struct {
-	*socket
-	requests chan contracts.ScreenToVoss
-}
-
-func newScreen(id string, conn *websocket.Conn) *screen {
-	return &screen{socket: newSocket(id, conn), requests: make(chan contracts.ScreenToVoss, 64)}
-}
-
-func (s *screen) send(frame contracts.VossToScreen) { s.write(frame) }
-
 // refuse answers a screen's request with what went wrong. Without an id it says that the baba cannot run.
 func (s *screen) refuse(id string, shape contracts.HostErrorShape) {
 	s.send(contracts.VossToScreen{Type: "error", ID: id, Error: &shape})
 }
 
-func (d *Voss) askVMRaw(
-	ctx context.Context,
-	vm *vmConnection,
-	buildFrame func(id string) contracts.VossToVM,
-	timeout time.Duration,
-	op *babaOp,
-) (json.RawMessage, error) {
-	if timeout <= 0 {
-		timeout = defaultRPCTimeout
-	}
-	id := d.nextRPCID("rpc")
-	ch := make(chan rpcReplyResult, 1)
-
-	vm.pendingMu.Lock()
-	if vm.ctx.Err() != nil {
-		vm.pendingMu.Unlock()
-		return nil, fmt.Errorf("the VM %s ended", vm.id)
-	}
-	vm.pending[id] = ch
-	vm.pendingMu.Unlock()
-
-	if op != nil {
-		op.begin(id)
-		defer op.settle()
-	}
-	vm.send(buildFrame(id))
-
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-
-wait:
-	select {
-	case res := <-ch:
-		return res.raw, res.err
-	case <-vm.ctx.Done():
-		vm.forget(id)
-		return nil, fmt.Errorf("the VM %s ended", vm.id)
-	case <-ctx.Done():
-		vm.forget(id)
-		return nil, ctx.Err()
-	case <-timer.C:
-		if left := op.remaining(timeout); left > 0 {
-			timer.Reset(left)
-			goto wait
-		}
-		vm.forget(id)
-		d.logf("the VM %s did not answer in time", vm.id)
-		return nil, fmt.Errorf("the VM %s did not answer in time", vm.id)
-	}
-}
-
-// askVM sends one request to a VM and waits for its reply.
+// askVM makes one request of a VM and waits for its answer, at most rpcTimeout. On behalf of op, it names the request as
+// the cause of the host calls it leads to, and time spent waiting for the person does not count.
 func askVM[T any](
 	ctx context.Context,
 	d *Voss,
-	vm *vmConnection,
-	buildFrame func(id string) contracts.VossToVM,
+	op *babaOp,
+	vm contracts.VM,
+	cause contracts.CallCause,
+	request func(ctx context.Context, cause *contracts.CallCause) (T, error),
 ) (T, error) {
-	return askVMFor[T](ctx, d, nil, vm, buildFrame)
+	var named *contracts.CallCause
+	if op != nil {
+		cause.ID, cause.Actor = d.nextRPCID("rpc"), op.actor
+		named = &cause
+		op.begin(cause.ID)
+		defer op.settle()
+	}
+	timeout := d.rpcTimeout
+	if timeout <= 0 {
+		timeout = defaultRPCTimeout
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	type answer struct {
+		value T
+		err   error
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		value, err := request(ctx, named)
+		answered <- answer{value, err}
+	}()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	for {
+		select {
+		case got := <-answered:
+			return got.value, got.err
+		case <-timer.C:
+			if left := op.remaining(timeout); left > 0 {
+				timer.Reset(left)
+				continue
+			}
+			d.logf("the VM %s did not answer in time", vm.ID())
+			var none T
+			return none, fmt.Errorf("the VM %s did not answer in time", vm.ID())
+		}
+	}
 }
 
-// askVMFor sends a view or act request on behalf of op, naming op as the cause of the host calls it leads to.
-func askVMFor[T any](
-	ctx context.Context,
-	d *Voss,
-	op *babaOp,
-	vm *vmConnection,
-	buildFrame func(id string) contracts.VossToVM,
-) (T, error) {
-	var zero T
-	raw, err := d.askVMRaw(ctx, vm, func(id string) contracts.VossToVM {
-		frame := buildFrame(id)
-		if op != nil {
-			frame.Cause = &contracts.CallCause{ID: id, Actor: op.actor, Action: frame.Action, Route: frame.Route}
-		}
-		return frame
-	}, d.rpcTimeout, op)
-	if err != nil {
-		return zero, err
-	}
-	if len(raw) == 0 || string(raw) == "null" {
-		return zero, nil
-	}
-	var out T
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return zero, fmt.Errorf("decode the VM's reply: %w", err)
-	}
-	return out, nil
+func (d *Voss) askView(ctx context.Context, op *babaOp, vm contracts.VM, route string) (contracts.BabaView, error) {
+	return askVM(ctx, d, op, vm, contracts.CallCause{Route: route},
+		func(ctx context.Context, cause *contracts.CallCause) (contracts.BabaView, error) {
+			return vm.View(ctx, route, cause)
+		})
+}
+
+func (d *Voss) askAct(ctx context.Context, op *babaOp, vm contracts.VM, action string, payload any, route string) (contracts.ActResult, error) {
+	return askVM(ctx, d, op, vm, contracts.CallCause{Action: action, Route: route},
+		func(ctx context.Context, cause *contracts.CallCause) (contracts.ActResult, error) {
+			return vm.Act(ctx, action, payload, route, cause)
+		})
+}
+
+func (d *Voss) askDump(ctx context.Context, vm contracts.VM) (any, error) {
+	return askVM(ctx, d, nil, vm, contracts.CallCause{},
+		func(ctx context.Context, _ *contracts.CallCause) (any, error) { return vm.Dump(ctx) })
+}
+
+func (d *Voss) askLoad(ctx context.Context, vm contracts.VM, state any) error {
+	_, err := askVM(ctx, d, nil, vm, contracts.CallCause{},
+		func(ctx context.Context, _ *contracts.CallCause) (struct{}, error) {
+			return struct{}{}, vm.Load(ctx, state)
+		})
+	return err
 }
 
 func (d *Voss) handleWS(w http.ResponseWriter, r *http.Request, parsedHost core.ParsedHostRoute) {
@@ -295,59 +175,11 @@ func (d *Voss) handleWS(w http.ResponseWriter, r *http.Request, parsedHost core.
 	}
 	conn.SetReadLimit(wsReadLimitBytes)
 
-	if record.trial != nil {
-		d.serveTrialWS(conn, record.trial)
-		return
-	}
-
-	switch {
-	case record.ForVM:
-		d.serveVM(newVMConnection("vm-"+randomHex(4), conn), record)
-	case record.ForSettings:
+	if record.ForSettings {
 		d.serveSettingsPage(newScreen("settings-"+randomHex(4), conn), record)
-	default:
-		d.serveScreen(newScreen("screen-"+randomHex(4), conn), record)
-	}
-}
-
-// serveVM takes a baba's VM until its connection ends. The voss started it, and whoever did so holds the slot.
-func (d *Voss) serveVM(vm *vmConnection, record launchTokenRecord) {
-	slot := d.getOrCreateSlot(record.BabaID, record.Skill, record.HomeDir)
-	if err := d.vmConnected(vm, slot); err != nil {
-		d.logf("the VM of %s (%s) was turned away: %v", slot.babaID, slot.skill, err)
-		vm.close(websocket.StatusPolicyViolation, "turned away")
 		return
 	}
-
-	for {
-		_, raw, err := vm.conn.Read(vm.ctx)
-		if err != nil {
-			break
-		}
-		var msg vmFrame
-		if json.Unmarshal(raw, &msg) != nil {
-			continue
-		}
-		switch msg.Type {
-		case "ready":
-			vm.markReady()
-		case "reply":
-			vm.takeReply(msg)
-		case "call":
-			go d.handleCall(vm, slot.babaID, msg)
-		}
-	}
-
-	vm.cancel()
-	slot.mu.Lock()
-	if slot.vm == vm {
-		slot.vm = nil // the next request must not find a VM that ended
-	}
-	slot.mu.Unlock()
-	vm.failAllPending(fmt.Errorf("the VM %s ended", vm.id))
-	if d.getSlot(slot.babaID) == slot && !d.isStopped() {
-		d.vmLeft(slot, vm)
-	}
+	d.serveScreen(newScreen("screen-"+randomHex(4), conn), record)
 }
 
 // serveScreen lets a browser tab show a baba until its connection ends.
@@ -408,18 +240,23 @@ func (d *Voss) answerScreen(tab *screen, record launchTokenRecord, msg contracts
 	}
 }
 
-// vmOf returns the VM that runs the baba, or nil while it sleeps.
-func (d *Voss) vmOf(slot *babaRuntimeSlot) *vmConnection {
+// vmOf returns the VM that runs the baba, or nil while it sleeps or starts, and when the VM ended.
+func (d *Voss) vmOf(slot *babaRuntimeSlot) contracts.VM {
 	info, ok := d.babas.Get(slot.babaID)
 	if !ok || info.VMID == nil {
 		return nil
 	}
 	slot.mu.Lock()
 	defer slot.mu.Unlock()
-	if slot.vm == nil || slot.vm.id != *info.VMID {
+	if slot.vm == nil || slot.vm.ID() != *info.VMID {
 		return nil
 	}
-	return slot.vm
+	select {
+	case <-slot.vm.Done():
+		return nil
+	default:
+		return slot.vm
+	}
 }
 
 // openScreens returns the browser tabs that show the baba now.
@@ -463,36 +300,6 @@ func (d *Voss) noteStatus(ctx context.Context, slot *babaRuntimeSlot, effect *co
 	})
 	d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": slot.babaID})
 	d.emitStudioEvent(contracts.StudioEventHomesChanged, map[string]any{"babaId": slot.babaID})
-}
-
-// vmConnected gives a sleeping baba to the VM the voss started for it.
-func (d *Voss) vmConnected(vm *vmConnection, slot *babaRuntimeSlot) error {
-	ctx := context.Background()
-	defer func() {
-		slot.mu.Lock()
-		waiters := slot.vmWaiters
-		slot.vmWaiters = nil
-		slot.mu.Unlock()
-		for _, ch := range waiters {
-			close(ch)
-		}
-	}()
-
-	if _, err := d.hydrate(ctx, slot); err != nil {
-		return err
-	}
-	if d.awake(slot.babaID) {
-		return errors.New("another VM runs the baba")
-	}
-	effect, _, err := d.babas.Wake(slot.babaID, vm.id)
-	if err != nil {
-		return err
-	}
-	slot.mu.Lock()
-	slot.vm = vm
-	slot.mu.Unlock()
-	d.noteStatus(ctx, slot, effect, contracts.AuditActorSystem)
-	return nil
 }
 
 // screenConnected wakes the baba for a browser tab. The tab runs none of the program: it asks for views, sends actions,
@@ -571,10 +378,14 @@ func (d *Voss) screenLeft(tab *screen, babaID string) {
 	slot.mu.Unlock()
 }
 
-// vmLeft handles a VM that ended. One the voss stopped itself has already lost the baba, and nothing is left to do.
+// followVM waits for a VM to end. One the voss stopped itself has already lost the baba, and nothing is left to do.
 // One that ended by itself leaves the baba asleep, with its screens waiting: the next request starts a new VM from the
 // last save.
-func (d *Voss) vmLeft(slot *babaRuntimeSlot, vm *vmConnection) {
+func (d *Voss) followVM(slot *babaRuntimeSlot, vm contracts.VM) {
+	<-vm.Done()
+	if d.getSlot(slot.babaID) != slot || d.isStopped() {
+		return
+	}
 	ctx := context.Background()
 	if err := slot.acquire(ctx); err != nil {
 		return
@@ -583,53 +394,48 @@ func (d *Voss) vmLeft(slot *babaRuntimeSlot, vm *vmConnection) {
 	if d.isStopped() {
 		return
 	}
-	effect := d.babas.DropVM(slot.babaID, vm.id, contracts.BabaTransitionStopped)
+	effect := d.babas.DropVM(slot.babaID, vm.ID(), contracts.BabaTransitionStopped)
 	if effect == nil {
 		return
 	}
 	d.logf("the program of %s (%s) stopped by itself", slot.babaID, slot.skill)
-	d.stopVM(ctx, slot, "")
+	d.stopVM(ctx, slot)
 	d.noteStatus(ctx, slot, effect, contracts.AuditActorSystem)
 	if len(slot.openScreens()) == 0 {
 		d.settle(ctx, slot)
 	}
 }
 
-func (d *Voss) handleCall(vm *vmConnection, babaID string, msg vmFrame) {
-	fail := func(shape contracts.HostErrorShape) {
-		vm.send(contracts.VossToVM{Type: "call_result", ID: msg.ID, Error: &shape})
-	}
-	slot := d.getSlot(babaID)
+// babaCalls answers the host calls of a baba's program.
+type babaCalls struct {
+	d      *Voss
+	babaID string
+}
+
+func (c babaCalls) Call(ctx context.Context, vm contracts.VM, name contracts.HostCallName, params json.RawMessage, cause *contracts.CallCause) (any, error) {
+	slot := c.d.getSlot(c.babaID)
 	var program *contracts.DiscoveredSkill
 	if slot != nil {
 		program = slot.getProgram()
 	}
 	if program == nil {
-		fail(contracts.HostErrorShape{Code: contracts.E_NOT_FOUND, Message: fmt.Sprintf(`baba "%s" has no code here`, babaID)})
-		return
+		return nil, contracts.HostErrorShape{Code: contracts.E_NOT_FOUND, Message: fmt.Sprintf(`baba "%s" has no code here`, c.babaID)}
 	}
-
-	var cause contracts.CallCause
-	if msg.Cause != nil {
-		cause = *msg.Cause
-	}
-	result, err := d.hostCalls.Execute(vm.ctx, msg.Method, msg.Params, contracts.CallContext{
-		BabaID:  babaID,
+	callCtx := contracts.CallContext{
+		BabaID:  c.babaID,
 		Skill:   *program,
 		HomeDir: slot.getHomeDir(),
-		Cause:   cause,
 		EmitWatchEvent: func(event contracts.FsWatchEvent) {
-			vm.send(contracts.VossToVM{Type: "watch_event", Event: &event})
-			if msg.Method == contracts.CallBlueprintWatch {
-				go d.showBlueprintChange(vm, babaID)
+			vm.WatchEvent(event)
+			if name == contracts.CallBlueprintWatch {
+				go c.d.showBlueprintChange(ctx, vm, c.babaID)
 			}
 		},
-	})
-	if err != nil {
-		fail(errorShape(err))
-		return
 	}
-	vm.send(contracts.VossToVM{Type: "call_result", ID: msg.ID, OK: true, Result: result})
+	if cause != nil {
+		callCtx.Cause = *cause
+	}
+	return c.d.hostCalls.Execute(ctx, name, params, callCtx)
 }
 
 // runScreenOp runs one act or view of a screen. It returns early when the operation waits on a held host call, so the
@@ -677,9 +483,7 @@ func (d *Voss) handleScreenAct(op *babaOp, tab *screen, msg contracts.ScreenToVo
 		genBefore = info.Gen
 	}
 
-	result, err := askVMFor[contracts.ActResult](ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "act", ID: id, Action: msg.Action, Payload: msg.Payload, Route: msg.Route}
-	})
+	result, err := d.askAct(ctx, op, vm, msg.Action, msg.Payload, msg.Route)
 	if err != nil {
 		d.logf("the person's action %s on %s failed: %v", msg.Action, slot.babaID, err)
 		tab.refuse(msg.ID, programFailure(err))
@@ -731,9 +535,7 @@ func (d *Voss) handleScreenAct(op *babaOp, tab *screen, msg contracts.ScreenToVo
 	route := cmp.Or(result.Route, msg.Route, "/")
 	d.babas.SetRoute(slot.babaID, route)
 
-	view, viewErr := askVMFor[contracts.BabaView](ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "view", ID: id, Route: route}
-	})
+	view, viewErr := d.askView(ctx, op, vm, route)
 	if viewErr != nil {
 		tab.refuse(msg.ID, programFailure(viewErr))
 		return
@@ -776,9 +578,7 @@ func (d *Voss) handleScreenView(op *babaOp, tab *screen, msg contracts.ScreenToV
 	route := cmp.Or(msg.Route, "/")
 	d.babas.SetRoute(slot.babaID, route)
 
-	view, err := askVMFor[contracts.BabaView](ctx, d, op, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "view", ID: id, Route: route}
-	})
+	view, err := d.askView(ctx, op, vm, route)
 	if err != nil {
 		d.logf("the person's view of %s failed: %v", slot.babaID, err)
 		tab.refuse(msg.ID, programFailure(err))

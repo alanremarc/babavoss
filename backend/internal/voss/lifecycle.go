@@ -7,13 +7,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/vm"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -86,10 +86,8 @@ func (d *Voss) save(ctx context.Context, slot *babaRuntimeSlot, env contracts.Sa
 }
 
 // saveState asks the VM for the baba's state and saves it at gen.
-func (d *Voss) saveState(ctx context.Context, slot *babaRuntimeSlot, vm *vmConnection, gen int) error {
-	state, err := askVM[any](ctx, d, vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "dump", ID: id}
-	})
+func (d *Voss) saveState(ctx context.Context, slot *babaRuntimeSlot, vm contracts.VM, gen int) error {
+	state, err := d.askDump(ctx, vm)
 	if err != nil {
 		return err
 	}
@@ -161,22 +159,19 @@ func (d *Voss) prepareLocked(ctx context.Context, slot *babaRuntimeSlot) (*contr
 }
 
 // wakeLocked returns the VM that runs the baba, and starts one when the baba sleeps. Caller holds the slot.
-func (d *Voss) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (*vmConnection, error) {
+func (d *Voss) wakeLocked(ctx context.Context, slot *babaRuntimeSlot) (contracts.VM, error) {
 	slot.touch()
 	defer slot.touch() // waking takes time, and the rest time counts from its end
 	if vm := d.vmOf(slot); vm != nil {
-		if err := vm.waitReady(ctx); err != nil {
-			return nil, err
-		}
 		return vm, nil
 	}
-	// A VM whose connection just ended may still be on record.
+	// A VM that just ended may still be on record.
 	d.babas.DropVM(slot.babaID, "", contracts.BabaTransitionStopped)
 
 	vm, err := d.startVMLocked(ctx, slot)
 	if err != nil {
 		d.logf("starting %s (%s) failed: %v", slot.babaID, slot.skill, err)
-		d.stopVM(ctx, slot, "start failed")
+		d.stopVM(ctx, slot)
 		d.babas.DropVM(slot.babaID, "", contracts.BabaTransitionStopped)
 		if len(slot.openScreens()) == 0 {
 			d.settle(ctx, slot)
@@ -210,7 +205,7 @@ func (d *Voss) prepareForPage(ctx context.Context, slot *babaRuntimeSlot) error 
 	return nil
 }
 
-func (d *Voss) startVMLocked(ctx context.Context, slot *babaRuntimeSlot) (*vmConnection, error) {
+func (d *Voss) startVMLocked(ctx context.Context, slot *babaRuntimeSlot) (contracts.VM, error) {
 	saved, err := d.prepareLocked(ctx, slot)
 	if err != nil {
 		return nil, err
@@ -220,53 +215,63 @@ func (d *Voss) startVMLocked(ctx context.Context, slot *babaRuntimeSlot) (*vmCon
 		return nil, fmt.Errorf("baba %s has no code", slot.babaID)
 	}
 
-	waitCh := make(chan struct{})
-	slot.mu.Lock()
-	slot.vmWaiters = append(slot.vmWaiters, waitCh)
-	slot.mu.Unlock()
-	defer func() {
-		slot.mu.Lock()
-		slot.vmWaiters = slices.DeleteFunc(slot.vmWaiters, func(ch chan struct{}) bool { return ch == waitCh })
-		slot.mu.Unlock()
-	}()
-
-	token := d.mintLaunchToken(launchTokenRecord{BabaID: slot.babaID, Skill: slot.skill, HomeDir: slot.getHomeDir(), ForVM: true})
-	instance, err := d.launchVM(ctx, slot, program, token)
+	vm, err := d.launchLocked(ctx, slot, program)
 	if err != nil {
-		return nil, err
-	}
-	slot.mu.Lock()
-	slot.vmInstance = instance
-	slot.mu.Unlock()
-
-	timer := time.NewTimer(10 * time.Second)
-	defer timer.Stop()
-	select {
-	case <-waitCh:
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-timer.C:
-		return nil, fmt.Errorf("Timed out waiting for the VM of %s (%s) to connect", slot.skill, slot.babaID)
-	}
-
-	vm := d.vmOf(slot)
-	if vm == nil {
-		return nil, fmt.Errorf("The VM for %s (%s) connected without taking the baba", slot.skill, slot.babaID)
-	}
-	if err := vm.waitReady(ctx); err != nil {
 		return nil, err
 	}
 	if state := stateOf(saved); state != nil {
 		// A program that refuses its state must not run on: its next action would write over that state.
-		if _, err := askVM[any](ctx, d, vm, func(id string) contracts.VossToVM {
-			return contracts.VossToVM{Type: "load", ID: id, State: state}
-		}); err != nil {
+		if err := d.askLoad(ctx, vm, state); err != nil {
 			shape := errorShape(err)
 			shape.Message = fmt.Sprintf("This baba cannot read its saved state: %s. The state is kept: reload the baba when its blueprint is fixed, or reset it to start over.", shape.Message)
-			return nil, &rpcRemoteError{shape: shape}
+			return nil, contracts.ProgramError{Shape: shape}
 		}
 	}
 	return vm, nil
+}
+
+// launchLocked gives a sleeping baba to a new VM and returns once its program is ready. Caller holds the slot; stopVM
+// ends the start without it.
+func (d *Voss) launchLocked(ctx context.Context, slot *babaRuntimeSlot, program *contracts.DiscoveredSkill) (contracts.VM, error) {
+	code, err := vm.LoadBundle(program.DistDir)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	id := "vm-" + randomHex(4)
+	effect, _, err := d.babas.Wake(slot.babaID, id)
+	if err != nil {
+		return nil, err
+	}
+	slot.mu.Lock()
+	slot.cancelLaunch = cancel
+	slot.mu.Unlock()
+	d.noteStatus(context.WithoutCancel(ctx), slot, effect, contracts.AuditActorSystem)
+	started, err := d.vm.Launch(ctx, contracts.VMSpec{
+		ID:     id,
+		BabaID: slot.babaID,
+		Skill:  *program,
+		Code:   code,
+		Calls:  babaCalls{d: d, babaID: slot.babaID},
+	})
+
+	slot.mu.Lock()
+	slot.cancelLaunch = nil
+	stopped := ctx.Err() != nil || d.isStopped()
+	if err == nil && !stopped {
+		slot.vm = started
+	}
+	slot.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if stopped {
+		stopInstance(started)
+		return nil, fmt.Errorf("the VM %s was stopped while it started", id)
+	}
+	go d.followVM(slot, started)
+	return started, nil
 }
 
 func (d *Voss) generateUniqueBabaID(ctx context.Context, skill string) string {
@@ -379,17 +384,17 @@ func displayName(name, title string) string {
 	return strings.Trim(strings.TrimSpace(name)+" · "+strings.TrimSpace(title), " ·")
 }
 
-// stopVM ends the VM that runs a baba. Its screens stay connected.
-func (d *Voss) stopVM(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
+// stopVM ends the VM that runs a baba, also one that is still starting. Its screens stay connected.
+func (d *Voss) stopVM(ctx context.Context, slot *babaRuntimeSlot) {
 	slot.mu.Lock()
-	instance, vm := slot.vmInstance, slot.vm
-	slot.vmInstance, slot.vm = nil, nil
+	running := slot.vm
+	slot.vm = nil
+	if slot.cancelLaunch != nil {
+		slot.cancelLaunch()
+	}
 	slot.mu.Unlock()
 
-	d.stopInstance(instance)
-	if vm != nil {
-		vm.close(websocket.StatusNormalClosure, closeReason)
-	}
+	stopInstance(running)
 	if d.hostCalls != nil {
 		_ = d.hostCalls.CloseWatches(ctx, slot.babaID)
 	}
@@ -397,7 +402,7 @@ func (d *Voss) stopVM(ctx context.Context, slot *babaRuntimeSlot, closeReason st
 
 // stopVMAndScreens ends the baba's VM and closes the connection of every screen.
 func (d *Voss) stopVMAndScreens(ctx context.Context, slot *babaRuntimeSlot, closeReason string) {
-	d.stopVM(ctx, slot, closeReason)
+	d.stopVM(ctx, slot)
 	slot.mu.Lock()
 	screens := slot.screens
 	slot.screens = make(map[string]*screen)

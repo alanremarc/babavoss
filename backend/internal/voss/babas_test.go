@@ -854,3 +854,47 @@ func TestAScreenCannotMakeHostCalls(t *testing.T) {
 	}
 	page.act(t, "inc") // the screen still works
 }
+
+// stuckRunner starts no program: the VM of a baba stays in its start until the voss gives up on it.
+type stuckRunner struct{ ended chan error }
+
+func (stuckRunner) Name() string { return "stuck" }
+
+func (r stuckRunner) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.VM, error) {
+	if strings.HasPrefix(spec.ID, "trial-") {
+		return nil, errors.New("no trials here")
+	}
+	<-ctx.Done()
+	r.ended <- ctx.Err()
+	return nil, ctx.Err()
+}
+
+func TestClosingEndsAStartThatIsStuck(t *testing.T) {
+	home := t.TempDir()
+	makeSkill(t, home, "stuck", map[string]any{
+		"schemaVersion": 1, "name": "stuck", "version": "0.1.0", "description": "Stuck",
+		"entry": "./blueprint.ts", "dist": "./dist",
+	}, "1;")
+	runner := stuckRunner{ended: make(chan error, 1)}
+	d, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false), VMRunner: runner})
+
+	opened := make(chan error, 1)
+	go func() {
+		_, err := d.OpenBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "stuck", BabaID: "stuck-1", HomeDir: home})
+		opened <- err
+	}()
+	pollUntil(t, 5*time.Second, 5*time.Millisecond, "the start of the VM", func() bool {
+		return d.BabaStatus("stuck-1") == contracts.BabaAwake
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := d.CloseBaba(ctx, "stuck-1", contracts.ApiHomeRequest{HomeDir: home}); err != nil {
+		t.Fatalf("close while the VM starts: %v", err)
+	}
+	if err := <-opened; err == nil {
+		t.Fatal("a baba opened though it was closed while it started")
+	}
+	if err := <-runner.ended; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the start ended with %v", err)
+	}
+}

@@ -83,7 +83,12 @@ func (m VossToScreen) MarshalJSON() ([]byte, error) {
 			}{Type: m.Type, ID: m.ID, OK: true, SkillSettings: m.SkillSettings})
 		}
 
-		return marshalAnswer(m.Type, m.ID, false, nil, m.Error)
+		return json.Marshal(struct {
+			Type  string          `json:"type"`
+			ID    string          `json:"id"`
+			OK    bool            `json:"ok"`
+			Error *HostErrorShape `json:"error"`
+		}{Type: m.Type, ID: m.ID, Error: m.Error})
 	case "error":
 		return json.Marshal(struct {
 			Type  string          `json:"type"`

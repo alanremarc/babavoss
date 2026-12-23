@@ -95,17 +95,11 @@ func (d *Voss) askBirthRule(ctx context.Context, slot *babaRuntimeSlot, input co
 		return contracts.Birth{}, err
 	}
 	defer trial.stop()
-	type answer struct {
-		contracts.Birth
-		Rule bool `json:"rule"`
-	}
-	born, err := askVM[answer](ctx, d, trial.vm, func(id string) contracts.VossToVM {
-		return contracts.VossToVM{Type: "birth", ID: id, Input: input}
-	})
-	if err == nil && !born.Rule {
+	birth, rule, err := trial.vm.Birth(ctx, input)
+	if err == nil && !rule {
 		d.withoutBirthRule.Store(program.BundleSha256, true)
 	}
-	return born.Birth, err
+	return birth, err
 }
 
 // bearUnborn gives a name and an avatar to every baba on disk that has none: a copy, or one whose birth failed.

@@ -261,7 +261,7 @@
     }
   };
 
-  // Track window.__baba registration and send "ready" at most once.
+  // Track window.__baba registration and say that it is ready at most once.
   let programRef = undefined;
   let readySent = false;
   function maybeSendReady() {

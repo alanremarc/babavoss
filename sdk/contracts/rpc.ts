@@ -1,58 +1,14 @@
-// WebSocket frames between the voss, the VM that runs a baba, and the screens that show it, and the HTTP API of the CLI and Studio
+// WebSocket frames between the voss and the screens that show a baba, and the HTTP API of the CLI and Studio
 
 import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
-import type { CallCause, HeldCall } from "./calls.ts"
+import type { HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { HostErrorShape } from "./errors.ts"
-import type { DeclaredPaths, HostCallName, SkillSourceKind } from "./manifest.ts"
+import type { DeclaredPaths, SkillSourceKind } from "./manifest.ts"
 import type { BabaNotice, BabaStatus } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
 import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
-import type { ActResult, BabaView, BirthInput, FsWatchEvent } from "./program.ts"
-
-interface Failed {
-  readonly id: string
-  readonly ok: false
-  readonly error: HostErrorShape
-}
-
-interface Done {
-  readonly id: string
-  readonly ok: true
-  readonly result: unknown
-}
-
-export type VMToVoss =
-  | { readonly type: "ready" }
-  | ({ readonly type: "reply" } & (Done | Failed))
-  | {
-      readonly type: "call"
-      readonly id: string
-      readonly method: HostCallName
-      readonly params: unknown
-      readonly cause?: CallCause
-    }
-
-export type VossToVM =
-  | {
-      readonly type: "view"
-      readonly id: string
-      readonly route: string
-      readonly cause?: CallCause
-    }
-  | {
-      readonly type: "act"
-      readonly id: string
-      readonly action: string
-      readonly payload?: unknown
-      readonly route?: string
-      readonly cause?: CallCause
-    }
-  | { readonly type: "dump"; readonly id: string }
-  | { readonly type: "load"; readonly id: string; readonly state: unknown }
-  | { readonly type: "birth"; readonly id: string; readonly input: BirthInput }
-  | ({ readonly type: "call_result" } & (Done | Failed))
-  | { readonly type: "watch_event"; readonly event: FsWatchEvent }
+import type { ActResult, BabaView } from "./program.ts"
 
 export type ScreenToVoss =
   | {
@@ -100,7 +56,7 @@ export type VossToScreen =
       readonly ok: true
       readonly skillSettings: LayeredSkillSettingsSnapshot
     }
-  | ({ readonly type: "skill_settings_result" } & Failed)
+  | { readonly type: "skill_settings_result"; readonly id: string; readonly ok: false; readonly error: HostErrorShape }
   | {
       // With an id: a request of the screen failed. Without: the baba cannot run, and the connection ends.
       readonly type: "error"

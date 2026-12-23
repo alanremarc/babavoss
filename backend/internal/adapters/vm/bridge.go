@@ -17,72 +17,42 @@ func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
 		return newString(this.Context(), randomUUIDv4()), nil
 	})
 	setHostFunc(qctx, "__qjsNotifyReady", func(args []*qjs.Value) {
-		inst.enqueueWrite(contracts.VMToVoss{Type: "ready"})
+		close(inst.ready) // the bootstrap says it once
 	})
 	setHostFunc(qctx, "__qjsEmitCall", func(args []*qjs.Value) {
-		if len(args) < 3 {
+		if len(args) < 4 {
 			return
 		}
 		id := readString(args[0])
-		method := contracts.HostCallName(readString(args[1]))
-		paramsStr := readString(args[2])
-
-		var params any
-		if paramsStr != "" && paramsStr != "undefined" && paramsStr != "null" {
-			params = json.RawMessage(paramsStr)
+		name := contracts.HostCallName(readString(args[1]))
+		var params json.RawMessage
+		if text := readString(args[2]); text != "" && text != "undefined" && text != "null" {
+			params = json.RawMessage(text)
 		}
 		var cause *contracts.CallCause
-		if len(args) > 3 {
-			if causeStr := readString(args[3]); causeStr != "" {
-				_ = json.Unmarshal([]byte(causeStr), &cause)
-			}
+		if text := readString(args[3]); text != "" {
+			_ = json.Unmarshal([]byte(text), &cause)
 		}
-		inst.enqueueWrite(contracts.VMToVoss{
-			Type:   "call",
-			ID:     id,
-			Method: method,
-			Params: params,
-			Cause:  cause,
-		})
+		go inst.runCall(id, name, params, cause)
 	})
 	setHostFunc(qctx, "__qjsSendReply", func(args []*qjs.Value) {
 		if len(args) < 3 {
 			return
 		}
-		id := readString(args[0])
-		ok := args[1].Bool()
-		payloadStr := readString(args[2])
-
+		id, ok, payload := readString(args[0]), args[1].Bool(), readString(args[2])
 		if ok {
-			var res any
-			if payloadStr != "" && payloadStr != "undefined" {
-				res = json.RawMessage(payloadStr)
+			if payload == "undefined" { // a value that JSON has no form for, such as a function
+				payload = ""
 			}
-			inst.enqueueWrite(contracts.VMToVoss{
-				Type:   "reply",
-				ID:     id,
-				OK:     true,
-				Result: res,
-			})
+			inst.takeReply(id, programReply{result: json.RawMessage(payload)})
 			return
 		}
-
-		shape := contracts.HostErrorShape{
-			Code:    contracts.E_PROGRAM_FAILED,
-			Message: "the program failed",
+		shape := contracts.HostErrorShape{Message: "the program failed"}
+		_ = json.Unmarshal([]byte(payload), &shape)
+		if shape.Code == "" {
+			shape.Code = contracts.E_PROGRAM_FAILED
 		}
-		if payloadStr != "" {
-			_ = json.Unmarshal([]byte(payloadStr), &shape)
-			if shape.Code == "" {
-				shape.Code = contracts.E_PROGRAM_FAILED
-			}
-		}
-		inst.enqueueWrite(contracts.VMToVoss{
-			Type:  "reply",
-			ID:    id,
-			OK:    false,
-			Error: &shape,
-		})
+		inst.takeReply(id, programReply{err: contracts.ProgramError{Shape: shape}})
 	})
 	setHostFunc(qctx, "__qjsSetTimer", func(args []*qjs.Value) {
 		if len(args) < 3 {

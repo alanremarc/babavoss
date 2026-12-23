@@ -62,11 +62,8 @@ type launchTokenRecord struct {
 	BabaID      string
 	Skill       string
 	HomeDir     string
-	ForVM       bool // a VM connects with it, and not a screen
 	ForSettings bool // the page shows the settings of the skill
 	CreatedAt   time.Time
-	// trial marks a VM that only tries out new code.
-	trial *codeTrial
 }
 
 func isSettingsBabaID(babaID string) bool {
@@ -87,22 +84,21 @@ type babaRuntimeSlot struct {
 	// opSem serializes high-level baba operations (view, act, reload, a screen that comes) without holding a mutex across I/O.
 	opSem chan struct{}
 
-	mu          sync.Mutex
-	homeDir     string
-	identity    identity
-	title       string
-	change      *contracts.BabaChange
-	program     *contracts.DiscoveredSkill // the baba's own code, as its VM runs it
-	skillSource contracts.SkillSourceKind
-	screens     map[string]*screen
-	vm          *vmConnection
-	vmInstance  contracts.VM
-	vmWaiters   []chan struct{} // closed when the VM the voss started has connected
-	reloading   bool            // the voss asked the baba's pages to load again, and they have not come back yet
-	forgotten   bool            // nothing of the baba is left, so this slot must not be used again
-	screenTimer *time.Timer     // runs after the last screen left, until the baba no longer counts as shown
-	usedAt      time.Time       // when something was last asked of the baba
-	ops         []*babaOp
+	mu           sync.Mutex
+	homeDir      string
+	identity     identity
+	title        string
+	change       *contracts.BabaChange
+	program      *contracts.DiscoveredSkill // the baba's own code, as its VM runs it
+	skillSource  contracts.SkillSourceKind
+	screens      map[string]*screen
+	vm           contracts.VM
+	cancelLaunch context.CancelFunc // set while a VM starts
+	reloading    bool               // the voss asked the baba's pages to load again, and they have not come back yet
+	forgotten    bool               // nothing of the baba is left, so this slot must not be used again
+	screenTimer  *time.Timer        // runs after the last screen left, until the baba no longer counts as shown
+	usedAt       time.Time          // when something was last asked of the baba
+	ops          []*babaOp
 }
 
 func (s *babaRuntimeSlot) cancelTimers() {
@@ -728,13 +724,6 @@ func (d *Voss) Stop(ctx context.Context) error {
 
 		for _, slot := range slots {
 			slot.cancelTimers()
-			slot.mu.Lock()
-			waiters := slot.vmWaiters
-			slot.vmWaiters = nil
-			slot.mu.Unlock()
-			for _, ch := range waiters {
-				close(ch)
-			}
 			// A baba at rest also saves what its quiet actions changed. A busy one keeps its last save, which holds every
 			// acknowledged change.
 			free := slot.acquireWithTimeout(100 * time.Millisecond)
@@ -1233,12 +1222,6 @@ func (d *Voss) mintLaunchToken(record launchTokenRecord) string {
 	d.launchTokens[record.Token] = record
 	d.tokensMu.Unlock()
 	return record.Token
-}
-
-func (d *Voss) dropLaunchToken(token string) {
-	d.tokensMu.Lock()
-	delete(d.launchTokens, token)
-	d.tokensMu.Unlock()
 }
 
 func (d *Voss) getLaunchToken(token string) (launchTokenRecord, bool) {

@@ -55,10 +55,8 @@ func (d *Voss) identify(ctx context.Context, target, homeDir string, change func
 	before := slot.getIdentity()
 	change(ctx, slot)
 	if vm := d.vmOf(slot); vm != nil {
-		if err = vm.waitReady(ctx); err == nil {
-			info, _ := d.babas.Get(slot.babaID)
-			err = d.saveState(ctx, slot, vm, info.Gen)
-		}
+		info, _ := d.babas.Get(slot.babaID)
+		err = d.saveState(ctx, slot, vm, info.Gen)
 	} else if slot.getIdentity() != before {
 		info, _ := d.babas.Get(slot.babaID)
 		env := slot.envelope(info.Gen, stateOf(saved))

@@ -1,24 +1,46 @@
 // The ports: what the voss and the CLI need from a machine, for adapters to provide.
 package contracts
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 // VMSpec is what a VMRunner needs to start one baba's program.
 type VMSpec struct {
-	BabaID          string
-	Skill           DiscoveredSkill
-	RPCURL          string
-	LaunchToken     string
-	EntryBundleCode string
+	ID     string // names this run
+	BabaID string
+	Skill  DiscoveredSkill
+	Code   string // the built program
+	Calls  VMCalls
 }
 
-// VM is one running baba program.
+// VMCalls is a program's only outside: the host calls it makes. Call runs on a goroutine of its own, so several calls of
+// one program can be in flight, some even before Launch returns. Its ctx ends with the VM. The program gets the result,
+// or the error as a HostErrorShape. vm is the one that calls, and later events of a watch go to its WatchEvent.
+type VMCalls interface {
+	Call(ctx context.Context, vm VM, name HostCallName, params json.RawMessage, cause *CallCause) (any, error)
+}
+
+// VM is one running program. It answers its requests in the order they came. A request fails with a ProgramError when the
+// program itself failed. A cause comes back with every host call that descends from the request.
 type VM interface {
 	ID() string
+	View(ctx context.Context, route string, cause *CallCause) (BabaView, error)
+	// Act runs an action. route is the one the operator is at, or "".
+	Act(ctx context.Context, action string, payload any, route string, cause *CallCause) (ActResult, error)
+	Dump(ctx context.Context) (any, error)
+	Load(ctx context.Context, state any) error
+	// Birth asks the program's birth rule. rule is false when it has none.
+	Birth(ctx context.Context, input BirthInput) (birth Birth, rule bool, err error)
+	// WatchEvent tells the program of a change it watches. A request made after it already knows the change.
+	WatchEvent(event FsWatchEvent)
+	// Done is closed when the VM ended, by Stop or by itself.
+	Done() <-chan struct{}
 	Stop(ctx context.Context) error
 }
 
-// VMRunner starts VMs (embedded QuickJS, or a stub in tests).
+// VMRunner starts VMs (embedded QuickJS). Launch returns when the program is ready for requests; ctx bounds only the start.
 type VMRunner interface {
 	Name() string
 	Launch(ctx context.Context, spec VMSpec) (VM, error)

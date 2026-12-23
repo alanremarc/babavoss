@@ -16,10 +16,8 @@ func (d *Voss) currentLocked(ctx context.Context, slot *babaRuntimeSlot) (contra
 	}
 	info, _ := d.babas.Get(slot.babaID)
 	state := stateOf(saved)
-	if vm := d.vmOf(slot); vm != nil && vm.waitReady(ctx) == nil {
-		if dumped, err := askVM[any](ctx, d, vm, func(id string) contracts.VossToVM {
-			return contracts.VossToVM{Type: "dump", ID: id}
-		}); err == nil {
+	if vm := d.vmOf(slot); vm != nil {
+		if dumped, err := d.askDump(ctx, vm); err == nil {
 			state = dumped
 		}
 	}
@@ -85,7 +83,7 @@ func (d *Voss) replaceStateLocked(ctx context.Context, slot *babaRuntimeSlot, en
 	}
 	d.cursors.ClearBaba(slot.babaID)
 	d.babas.SetGen(slot.babaID, env.Gen)
-	if err := d.restartLocked(ctx, slot, "baba "+string(reason)); err != nil {
+	if err := d.restartLocked(ctx, slot); err != nil {
 		return err
 	}
 	d.settle(ctx, slot)

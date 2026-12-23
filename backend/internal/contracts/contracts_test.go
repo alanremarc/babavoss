@@ -145,15 +145,10 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 }
 
 func TestFramesCarryExactlyTheirOwnFields(t *testing.T) {
-	cause := &CallCause{ID: "v-1", Actor: AuditActorAgent, Route: "/"}
 	for want, frame := range map[string]any{
-		`{"type":"view","id":"v-1","route":"/","cause":{"id":"v-1","actor":"agent","route":"/"}}`: VossToVM{Type: "view", ID: "v-1", Route: "/", Cause: cause},
-		`{"type":"load","id":"l-1","state":null}`:                                                 VossToVM{Type: "load", ID: "l-1"},
-		`{"type":"birth","id":"b-1","input":{"seed":"s","taken":null}}`:                           VossToVM{Type: "birth", ID: "b-1", Input: BirthInput{Seed: "s"}},
-		`{"type":"screen","gen":0}`:                                                               VossToScreen{Type: "screen"},
-		`{"type":"reload"}`:                                                                       VossToScreen{Type: "reload", Gen: 4},
-		`{"type":"act_result","id":"a","gen":2,"result":{"ok":true}}`:                             VossToScreen{Type: "act_result", ID: "a", Gen: 2, Result: &ActResult{OK: true}},
-		`{"type":"call","id":"c-1","method":"host.exec","params":{}}`:                             VMToVoss{Type: "call", ID: "c-1", Method: CallExec, Params: map[string]any{}},
+		`{"type":"screen","gen":0}`: VossToScreen{Type: "screen"},
+		`{"type":"reload"}`:         VossToScreen{Type: "reload", Gen: 4},
+		`{"type":"act_result","id":"a","gen":2,"result":{"ok":true}}`: VossToScreen{Type: "act_result", ID: "a", Gen: 2, Result: &ActResult{OK: true}},
 	} {
 		got, err := json.Marshal(frame)
 		if err != nil || string(got) != want {

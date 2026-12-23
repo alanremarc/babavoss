@@ -13,7 +13,7 @@ import (
 //go:embed bootstrap.js
 var bootstrapJS string
 
-func (inst *qjsInstance) runActor(bootCh chan<- error) {
+func (inst *qjsInstance) runActor() {
 	defer close(inst.actorDone)
 	booted := false
 	defer func() {
@@ -21,7 +21,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 			inst.abort(fmt.Sprintf("actor panicked: %v", r))
 			if !booted {
 				select {
-				case bootCh <- fmt.Errorf("qjs runtime aborted during boot: %v", r):
+				case inst.evaluated <- fmt.Errorf("qjs runtime aborted during boot: %v", r):
 				default:
 				}
 			}
@@ -40,7 +40,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		Stderr:             io.Discard,
 	})
 	if err != nil {
-		bootCh <- fmt.Errorf("create qjs runtime: %w", err)
+		inst.evaluated <- fmt.Errorf("create qjs runtime: %w", err)
 		return
 	}
 	defer func() {
@@ -60,7 +60,7 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 	// Evaluate bootstrap harness; returns the private bridge object held only by Go.
 	bridge, err := rt.Eval("<baba-bootstrap>", qjs.Code(bootstrapJS))
 	if err != nil {
-		bootCh <- fmt.Errorf("evaluate qjs sandbox bootstrap: %w", err)
+		inst.evaluated <- fmt.Errorf("evaluate qjs sandbox bootstrap: %w", err)
 		return
 	}
 	defer bridge.Free()
@@ -76,11 +76,11 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		evalVal.Free()
 	}
 	if panicked {
-		bootCh <- fmt.Errorf("evaluate skill bundle %q aborted", inst.spec.Skill.Name)
+		inst.evaluated <- fmt.Errorf("evaluate skill bundle %q aborted", inst.spec.Skill.Name)
 		return
 	}
 	if evalErr != nil {
-		bootCh <- fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, evalErr)
+		inst.evaluated <- fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, evalErr)
 		return
 	}
 
@@ -91,22 +91,22 @@ func (inst *qjsInstance) runActor(bootCh chan<- error) {
 		}
 		drainMicrotasks(rt)
 	}) {
-		bootCh <- fmt.Errorf("skill bundle %q aborted during ready check", inst.spec.Skill.Name)
+		inst.evaluated <- fmt.Errorf("skill bundle %q aborted during ready check", inst.spec.Skill.Name)
 		return
 	}
 
 	booted = true
-	bootCh <- nil
+	inst.evaluated <- nil
 
 	for {
 		select {
 		case <-inst.ctx.Done():
 			return
-		case ev := <-inst.actorCh:
+		case ev := <-inst.inbox:
 			alive := true
 			switch ev.kind {
-			case actorEventRPC:
-				alive = inst.dispatch(rt, bridge, "rpc dispatch", "handleMessage", func() *qjs.Value { return newString(qctx, ev.rpcRaw) })
+			case actorEventMessage:
+				alive = inst.dispatch(rt, bridge, "rpc dispatch", "handleMessage", func() *qjs.Value { return newString(qctx, ev.message) })
 			case actorEventTimer:
 				alive = inst.dispatch(rt, bridge, "timer callback", "fireTimer", func() *qjs.Value { return qctx.NewInt64(ev.timerID) })
 			}

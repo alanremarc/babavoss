@@ -42,7 +42,7 @@ func (inst *qjsInstance) scheduleTimer(id int64, delayMs int64, repeat bool) {
 		t.mu.Unlock()
 
 		select {
-		case inst.actorCh <- actorEvent{kind: actorEventTimer, timerID: id}:
+		case inst.inbox <- actorEvent{kind: actorEventTimer, timerID: id}:
 		case <-inst.ctx.Done():
 		}
 	}
