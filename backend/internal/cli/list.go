@@ -23,31 +23,21 @@ func (s *session) skills(ctx context.Context) (int, error) {
 			return
 		}
 		for _, skill := range data.Skills {
-			kind := "script"
-			if skill.HasUI {
-				kind = "visual"
-			}
-			note := ""
-			if skill.BundleSha256 == "" {
-				note = "  not built"
-			}
-			fmt.Fprintf(s.Stdout, "  %s  %s  paths=[%s]%s\n", skill.Name, kind, strings.Join(declaredWords(skill.Paths), ","), note)
+			fmt.Fprintln(s.Stdout, skillLine(skill))
 		}
 	})
 }
 
-// declaredWords lists which kinds of paths a blueprint declares.
-func declaredWords(paths contracts.DeclaredPaths) []string {
-	words := make([]string, 0, 3)
-	for _, kind := range []struct {
-		word  string
-		globs []string
-	}{{"read", paths.Read}, {"write", paths.Write}, {"watch", paths.Watch}} {
-		if len(kind.globs) > 0 {
-			words = append(words, kind.word)
-		}
+// skillLine says which blueprint a home has and, in the blueprint's own words, when to make a baba from it.
+func skillLine(skill contracts.ApiSkillSummary) string {
+	line := "  " + skill.Name
+	if what := strings.TrimSpace(skill.Description); what != "" {
+		line += " — " + what
 	}
-	return words
+	if skill.BundleSha256 == "" {
+		line += "  (not built)"
+	}
+	return line
 }
 
 func (s *session) list(ctx context.Context) (int, error) {

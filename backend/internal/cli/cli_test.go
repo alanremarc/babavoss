@@ -537,9 +537,10 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, contracts.ApiSkillsResponse{
 				Skills: []contracts.ApiSkillSummary{
 					{
-						Name:  "imagine",
-						HasUI: true,
-						Paths: contracts.DeclaredPaths{Read: []string{"**"}},
+						Name:        "imagine",
+						Description: "Make one to lay out what prose hides",
+						HasUI:       true,
+						Paths:       contracts.DeclaredPaths{Read: []string{"**"}},
 					},
 				},
 			})
@@ -634,7 +635,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("skills failed: code=%d", code)
 	}
-	if !strings.Contains(out, "  imagine  visual  paths=[read]  not built") {
+	if !strings.Contains(out, "  imagine — Make one to lay out what prose hides  (not built)") {
 		t.Fatalf("unexpected skills output:\n%s", out)
 	}
 
