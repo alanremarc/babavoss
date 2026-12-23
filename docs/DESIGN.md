@@ -98,9 +98,9 @@ A version of firmware is one JavaScript file. The file says everything about its
 | --- | --- | --- |
 | boot | the host, once in every run | maybe |
 | view, text | a person's screen, an agent's read | never |
-| act | a person, an agent, or the host | yes |
+| act | a person or an agent | yes |
 
-- **Everything from outside enters as an action the host sends:** a timer, a watched file, the answer to a call. So the log holds all that ever entered.
+- **The host records every answer it gives the firmware:** to a call, about a watched file, the time, a chance value. So the log holds all that a run depended on.
 
 ### The Picture
 
@@ -350,7 +350,6 @@ Build bottom-up. A layer never imports from a layer above it.
 
 - **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
 - **Firmware as one file.** Today a firmware is a folder that the voss finds in a home's skill folders. `blueprint.json` beside the program holds its name, its purpose, and its declared paths. The voss names a version by a hash of its own, and a baba keeps no path.
-- **Entries from the host.** A watched file reaches the program through a callback, and the answer to a call through `await`. Neither is an action, and no timer exists.
 - **Form and version.** `state.json` holds the envelope and the body, but names neither the version nor the form. So `load(state)` has to tell an old form by its looks, and a first body comes from `initial`, apart from boot.
 - **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
