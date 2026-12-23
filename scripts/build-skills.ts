@@ -172,9 +172,9 @@ export async function buildSplitSkill(skillDir: string): Promise<{ name: string;
   }
 }
 
-/** Builds every skill of this repository, its own in `.claude/skills/` too, and the test programs in `tests/fixtures/`. */
+/** Builds every skill of this repository, and the test programs in `tests/fixtures/`. */
 export async function buildAllBundledSkills(): Promise<void> {
-  for (const root of ["skills", ".claude/skills", "tests/fixtures"]) {
+  for (const root of ["skills", "tests/fixtures"]) {
     const entries = await readdir(join(REPO_ROOT, root), { withFileTypes: true })
 
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
