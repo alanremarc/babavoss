@@ -1,6 +1,6 @@
 {
   "name": "babavoss",
-  "version": "0.95.0-dev",
+  "version": "0.95.0",
   "description": "The SDK and UI kit for babas: programs with their own state that a voss runs.",
   "license": "Apache-2.0",
   "repository": {
