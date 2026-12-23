@@ -55,20 +55,6 @@ func (s *FileSettingsStore) save(layer contracts.ConfigLayer, homeDir string, he
 	return writeJSON(path, held)
 }
 
-// Load returns the settings of the person, with the defaults where they set none.
-func (s *FileSettingsStore) Load(ctx context.Context) (contracts.StudioSettings, error) {
-	if err := ctx.Err(); err != nil {
-		return contracts.DefaultStudioSettings, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var person contracts.StudioSettingsPatch
-	if err := s.read(contracts.LayerPerson, "", &person); err != nil {
-		return contracts.DefaultStudioSettings, err
-	}
-	return core.MergeSettingsLayers(contracts.SettingsLayers{Person: person}, contracts.LayerFiles{}).Effective, nil
-}
-
 // LoadLayer returns the settings one layer holds.
 func (s *FileSettingsStore) LoadLayer(ctx context.Context, layer contracts.ConfigLayer, homeDir string) (contracts.StudioSettingsPatch, error) {
 	if err := ctx.Err(); err != nil {

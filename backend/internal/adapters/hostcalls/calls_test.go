@@ -26,7 +26,7 @@ type callBench struct {
 func newCallBench(t *testing.T, declared *contracts.DeclaredPaths, gate contracts.CallGate) *callBench {
 	home := canonicalizeHome(t.TempDir())
 	audit := newMemAuditLog()
-	calls := NewRunner(audit, gate)
+	calls := NewRunner(audit.Append, gate)
 	t.Cleanup(func() { _ = calls.Close() })
 	return &callBench{t: t, calls: calls, audit: audit, callCtx: contracts.CallContext{
 		BabaID: "p-1", Skill: makeTestSkill(home, declared), HomeDir: home,

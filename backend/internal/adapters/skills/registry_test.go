@@ -282,7 +282,7 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 		t.Fatalf("expected updated BundleSha256 after mtime-bumped dist edit, still got %q", second.BundleSha256)
 	}
 
-	// Same-mtime overwrite caught by InvalidateAll.
+	// Same-mtime overwrite caught by Refresh.
 	origTime := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
 	if err := os.WriteFile(programJS, []byte("export const v = 3;\n"), 0o600); err != nil {
 		t.Fatalf("rewrite blueprint.js v3: %v", err)
@@ -300,12 +300,12 @@ func TestSkillRegistrySymlinkDedupHashCacheAndManifestWarning(t *testing.T) {
 	if err := os.Chtimes(programJS, origTime, origTime); err != nil {
 		t.Fatalf("set fixed chtimes v4: %v", err)
 	}
-	registry.InvalidateAll()
+	registry.Refresh()
 	fourth, err := registry.Find(ctx, homeDir, "alpha")
 	if err != nil || fourth == nil {
 		t.Fatalf("Find(alpha) #4 failed: %+v %v", fourth, err)
 	}
 	if fourth.BundleSha256 == third.BundleSha256 {
-		t.Fatalf("expected updated BundleSha256 after InvalidateAll, still got %q", fourth.BundleSha256)
+		t.Fatalf("expected updated BundleSha256 after Refresh, still got %q", fourth.BundleSha256)
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/machine"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -32,12 +33,15 @@ func testDeps(deps Deps) Deps {
 	deps.ResolveDataDir = func(flag string) string { return stores.ResolveDataDir(flag).Root }
 	deps.ResolvePort = stores.ResolveVossPort
 	deps.ReadVossInfo = func(dataDir string) (*contracts.VossInfo, error) {
-		return stores.ReadVossInfo(stores.ResolveDataDir(dataDir))
+		return stores.NewFileVossStore(stores.ResolveDataDir(dataDir)).Running()
 	}
-	deps.RemoveVossInfo = func(dataDir string) error { return stores.RemoveVossInfo(stores.ResolveDataDir(dataDir)) }
+	deps.RemoveVossInfo = func(dataDir string) error {
+		return stores.NewFileVossStore(stores.ResolveDataDir(dataDir)).ClearRunning()
+	}
 	deps.NewServiceManager = func(spec contracts.ServiceSpec) contracts.ServiceManager {
 		return service.NewManager(service.Options{ServiceSpec: spec})
 	}
+	deps.ProcessAlive = machine.Machine{}.ProcessAlive
 	return deps
 }
 
@@ -334,7 +338,7 @@ func setupMockVoss(t *testing.T, handler http.HandlerFunc) *testVossEnv {
 	}
 
 	paths := stores.ResolveDataDir(dataDir)
-	err := stores.WriteVossInfo(paths, contracts.VossInfo{
+	err := stores.NewFileVossStore(paths).SetRunning(contracts.VossInfo{
 		PID:       99999999,
 		Port:      tcpAddr.Port,
 		Version:   testVersion,
@@ -1107,7 +1111,7 @@ func TestVossStopAndRestart(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, map[string]bool{"ok": true})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/restart":
 			paths := stores.ResolveDataDir(env.dataDir)
-			_ = stores.WriteVossInfo(paths, contracts.VossInfo{
+			_ = stores.NewFileVossStore(paths).SetRunning(contracts.VossInfo{
 				PID:       99999998,
 				Port:      env.port,
 				Version:   testVersion,
@@ -1157,7 +1161,7 @@ func TestVossStopFallbackKillsWedgedProcess(t *testing.T) {
 
 	dataDir := t.TempDir()
 	paths := stores.ResolveDataDir(dataDir)
-	if err := stores.WriteVossInfo(paths, contracts.VossInfo{
+	if err := stores.NewFileVossStore(paths).SetRunning(contracts.VossInfo{
 		PID:       cmd.Process.Pid,
 		Port:      deadPort,
 		Version:   testVersion,
@@ -1184,7 +1188,7 @@ func TestVossStopFallbackKillsWedgedProcess(t *testing.T) {
 		t.Fatal("sleep subprocess did not exit after fallback voss stop")
 	}
 
-	if remaining, err := stores.ReadVossInfo(paths); err != nil || remaining != nil {
+	if remaining, err := stores.NewFileVossStore(paths).Running(); err != nil || remaining != nil {
 		t.Fatalf("expected voss.json removed after fallback stop, got (%+v, %v)", remaining, err)
 	}
 }

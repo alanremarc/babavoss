@@ -47,16 +47,16 @@ func TestBabasShareBlueprintState(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
 	boardSkill(t, home)
-	d, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
+	v, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
 	open := func() string {
-		opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "board", HomeDir: home})
+		opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "board", HomeDir: home})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return opened.BabaID
 	}
 	facts := func(id string) map[string]any {
-		res, err := d.PerformView(ctx, contracts.ApiViewRequest{BabaID: id, Full: true})
+		res, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: id, Full: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,13 +66,13 @@ func TestBabasShareBlueprintState(t *testing.T) {
 	facts(one)
 	facts(two)
 
-	res, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: one, Action: "write", Payload: map[string]any{"state": "from one"}})
+	res, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: one, Action: "write", Payload: map[string]any{"state": "from one"}})
 	if err != nil || !res.OK {
 		t.Fatalf("write: %+v, %v", res, err)
 	}
 	pollUntil(t, 5*time.Second, 10*time.Millisecond, "the sibling to hear", func() bool { return facts(two)["shared"] == "from one" })
 
-	stale, err := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: two, Action: "write", Payload: map[string]any{"state": "x", "version": "old"}})
+	stale, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: two, Action: "write", Payload: map[string]any{"state": "x", "version": "old"}})
 	if err != nil || stale.Status != 422 || !strings.HasPrefix(stale.Reason, "E_STALE") {
 		t.Fatalf("stale write: %+v, %v", stale, err)
 	}
@@ -84,7 +84,7 @@ func TestBabasShareBlueprintState(t *testing.T) {
 		t.Fatalf("the broken file changed: %q", raw)
 	}
 
-	events, err := d.audit.Read(ctx, one)
+	events, err := v.audit.Read(ctx, one)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,12 +115,12 @@ func TestBlueprintChangeIsShownOnOpenPages(t *testing.T) {
 	makeSkill(t, home, "board", map[string]any{
 		"schemaVersion": 1, "name": "board", "version": "0.1.0", "description": "Board", "entry": "./blueprint.ts", "dist": "./dist",
 	}, hearingSource)
-	d, info := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
-	opened, err := d.OpenBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "board", HomeDir: home})
+	v, info := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
+	opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "board", HomeDir: home})
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := doReq(t, http.MethodGet, d.BaseURL()+"/", fmt.Sprintf("board.%s.localhost:%d", opened.BabaID, info.Port), nil, nil)
+	page := doReq(t, http.MethodGet, baseURL(v)+"/", fmt.Sprintf("board.%s.localhost:%d", opened.BabaID, info.Port), nil, nil)
 	_ = page.Body.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

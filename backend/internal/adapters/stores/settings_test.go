@@ -16,12 +16,18 @@ func f64Ptr(v float64) *float64 { return &v }
 
 func boolPtr(v bool) *bool { return &v }
 
+// loadPerson returns the settings of the person, with the defaults where they set none.
+func loadPerson(settings *FileSettingsStore) (contracts.StudioSettings, error) {
+	person, err := settings.LoadLayer(context.Background(), contracts.LayerPerson, "")
+	return core.OverlaySettings(contracts.DefaultStudioSettings, person), err
+}
+
 func TestSettingsStoreClampingAndPersistence(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveDataDir(t.TempDir())
 	settings := NewFileSettingsStore(paths)
 
-	initial, err := settings.Load(ctx)
+	initial, err := loadPerson(settings)
 	if err != nil {
 		t.Fatalf("settings.Load failed: %v", err)
 	}
@@ -43,7 +49,7 @@ func TestSettingsStoreClampingAndPersistence(t *testing.T) {
 	}, ""); err != nil {
 		t.Fatalf("settings.PatchLayer failed: %v", err)
 	}
-	updated, err := settings.Load(ctx)
+	updated, err := loadPerson(settings)
 	if err != nil {
 		t.Fatalf("settings.Load failed: %v", err)
 	}
@@ -144,7 +150,7 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 	if personLayerAfterPartial.Mode != nil || personLayerAfterPartial.Theme == nil || *personLayerAfterPartial.Theme != contracts.ThemeOcean {
 		t.Fatalf("unexpected sparse person layer after partial reset: %+v", personLayerAfterPartial)
 	}
-	personAfterPartial, _ := settings.Load(ctx)
+	personAfterPartial, _ := loadPerson(settings)
 	if personAfterPartial.Mode != contracts.AppearanceSystem || personAfterPartial.Theme != contracts.ThemeOcean {
 		t.Fatalf("unexpected person settings after partial reset: %+v", personAfterPartial)
 	}
@@ -154,7 +160,7 @@ func TestLayeredSettingsAndAuditConfig(t *testing.T) {
 	if _, err := os.Stat(paths.SettingsFile); !os.IsNotExist(err) {
 		t.Fatalf("expected person settings.json to be removed after full reset")
 	}
-	personAfterFull, _ := settings.Load(ctx)
+	personAfterFull, _ := loadPerson(settings)
 	if !reflect.DeepEqual(personAfterFull, contracts.DefaultStudioSettings) {
 		t.Fatalf("expected DefaultStudioSettings after full person reset, got %+v", personAfterFull)
 	}

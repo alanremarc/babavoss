@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/machine"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/service"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/cli"
@@ -22,14 +23,15 @@ func main() {
 		ResolveDataDir: func(flag string) string { return stores.ResolveDataDir(flag).Root },
 		ResolvePort:    stores.ResolveVossPort,
 		ReadVossInfo: func(dataDir string) (*contracts.VossInfo, error) {
-			return stores.ReadVossInfo(stores.ResolveDataDir(dataDir))
+			return stores.NewFileVossStore(stores.ResolveDataDir(dataDir)).Running()
 		},
 		RemoveVossInfo: func(dataDir string) error {
-			return stores.RemoveVossInfo(stores.ResolveDataDir(dataDir))
+			return stores.NewFileVossStore(stores.ResolveDataDir(dataDir)).ClearRunning()
 		},
 		NewServiceManager: func(spec contracts.ServiceSpec) contracts.ServiceManager {
 			return service.NewManager(service.Options{ServiceSpec: spec})
 		},
+		ProcessAlive:      machine.Machine{}.ProcessAlive,
 		RunForegroundVoss: voss.RunForeground,
 	}))
 }

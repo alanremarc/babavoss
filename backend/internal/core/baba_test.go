@@ -2,6 +2,7 @@
 package core
 
 import (
+	"fmt"
 	"reflect"
 	"sort"
 	"sync"
@@ -68,9 +69,7 @@ func TestBabaRegistryStatusFollowsVMAndScreens(t *testing.T) {
 	if again, kept, _ := reg.Wake("p-h9", "hl-2"); again != nil || *kept.VMID != "hl-1" {
 		t.Fatalf("an awake baba keeps its VM: effect=%+v info=%+v", again, kept)
 	}
-	if gen, err := reg.AdvanceGen("p-h9"); err != nil || gen != 1 {
-		t.Fatalf("AdvanceGen = %d, err=%v", gen, err)
-	}
+	reg.SetGen("p-h9", 1)
 
 	// The first tab changes the status, the second does not, and neither touches the VM or the gen.
 	effect, info = reg.SetScreens("p-h9", []string{"br-1"}, true)
@@ -137,7 +136,7 @@ func TestBabaRegistryConcurrentSafety(t *testing.T) {
 			id := "br-" + string(rune('a'+n))
 			_, _, _ = reg.Wake("p-conc", "hl-"+id)
 			reg.SetScreens("p-conc", []string{id}, n%3 == 0)
-			_, _ = reg.AdvanceGen("p-conc")
+			reg.SetGen("p-conc", n)
 			_ = reg.List(true)
 			_ = reg.PeekNotices()
 			reg.DropVM("p-conc", "hl-"+id, contracts.BabaTransitionStopped)
@@ -145,4 +144,15 @@ func TestBabaRegistryConcurrentSafety(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+}
+
+func TestNoticesNobodyReadsDoNotPileUp(t *testing.T) {
+	reg := NewBabaRegistry(fixedClock())
+	for i := range maxNotices + 5 {
+		reg.NoteAnswered("p-1", "board", fmt.Sprint(i))
+	}
+	notices := reg.DrainNotices()
+	if len(notices) != maxNotices || notices[0].Text != "5" || notices[maxNotices-1].Text != fmt.Sprint(maxNotices+4) {
+		t.Fatalf("%d notices, from %q", len(notices), notices[0].Text)
+	}
 }

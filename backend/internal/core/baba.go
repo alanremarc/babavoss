@@ -33,6 +33,9 @@ func (rec *babaRecord) status() contracts.BabaStatus {
 	}
 }
 
+// maxNotices bounds what waits for an agent that never asks. The oldest go first.
+const maxNotices = 200
+
 // BabaRegistry knows every baba the voss has met: its status, its gen, and the notices agents have not read yet.
 type BabaRegistry struct {
 	mu      sync.RWMutex
@@ -77,6 +80,9 @@ func (r *BabaRegistry) pushNoticeLocked(babaID, skill string, kind contracts.Bab
 		Skill:  skill,
 		At:     r.now(),
 	})
+	if extra := len(r.notices) - maxNotices; extra > 0 {
+		r.notices = slices.Delete(r.notices, 0, extra)
+	}
 }
 
 // Register adds a sleeping baba at initialGen, or moves a known one to homeDir.
@@ -160,20 +166,6 @@ func (r *BabaRegistry) SetGen(babaID string, gen int) {
 		rec.gen = gen
 		rec.updatedAt = r.now()
 	}
-}
-
-// AdvanceGen adds one to the gen of a known baba and returns it.
-func (r *BabaRegistry) AdvanceGen(babaID string) (int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	rec, ok := r.babas[babaID]
-	if !ok {
-		return 0, fmt.Errorf("unknown babaId: %s", babaID)
-	}
-	rec.gen++
-	rec.updatedAt = r.now()
-	return rec.gen, nil
 }
 
 // SetRoute sets the route a known baba was last seen on.

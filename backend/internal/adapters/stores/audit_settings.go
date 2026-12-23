@@ -10,6 +10,8 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
+var _ contracts.AuditSettingsStore = (*FileAuditSettingsStore)(nil)
+
 // FileAuditSettingsStore reads and writes audit.json of each layer.
 type FileAuditSettingsStore struct {
 	layerFiles

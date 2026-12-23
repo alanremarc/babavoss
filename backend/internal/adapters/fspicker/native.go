@@ -13,62 +13,63 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// Options replaces what is otherwise taken from this machine: its folders, its system, and its programs.
-type Options struct {
+// Picker offers the folders of this machine. A field that is set replaces the machine's own folders, system, or programs.
+type Picker struct {
 	UserHomeDir string
 	ScanRoots   []string
-	ExtraRoots  []string
 	Platform    string
 	RunNative   func(ctx context.Context, cmd []string) (contracts.ExecResult, error)
 	HasBinary   func(name string) bool
 }
 
+var _ contracts.FolderPicker = Picker{}
+
 // native resolves the system to pick on, and how to look for and run its programs.
-func (o Options) native() Options {
-	if o.Platform == "" {
-		o.Platform = runtime.GOOS
+func (p Picker) native() Picker {
+	if p.Platform == "" {
+		p.Platform = runtime.GOOS
 	}
-	if o.HasBinary == nil {
-		o.HasBinary = func(name string) bool {
+	if p.HasBinary == nil {
+		p.HasBinary = func(name string) bool {
 			_, err := exec.LookPath(name)
 			return err == nil
 		}
 	}
-	if o.RunNative == nil {
-		o.RunNative = func(ctx context.Context, cmd []string) (contracts.ExecResult, error) {
+	if p.RunNative == nil {
+		p.RunNative = func(ctx context.Context, cmd []string) (contracts.ExecResult, error) {
 			return command.Run(ctx, "", cmd[0], cmd[1:]...)
 		}
 	}
-	return o
+	return p
 }
 
-// nativePickerSupported reports whether a native OS folder picker binary is available.
-func nativePickerSupported(opts Options) bool {
-	opts = opts.native()
-	switch opts.Platform {
+// nativeSupported reports whether a native OS folder picker binary is available.
+func (p Picker) nativeSupported() bool {
+	p = p.native()
+	switch p.Platform {
 	case "darwin":
-		return opts.HasBinary("osascript")
+		return p.HasBinary("osascript")
 	case "linux":
-		return opts.HasBinary("zenity") || opts.HasBinary("kdialog")
+		return p.HasBinary("zenity") || p.HasBinary("kdialog")
 	default:
 		return false
 	}
 }
 
-// PickNativeFolder opens the system's own dialog for choosing a folder. Any way it ends without a choice counts as cancelled.
-func PickNativeFolder(ctx context.Context, startDir string, opts Options) contracts.ApiFsPickResponse {
-	opts = opts.native()
-	userHomeDir := resolveUserHomeDir(opts.UserHomeDir)
+// Pick opens the system's own dialog for choosing a folder. Any way it ends without a choice counts as cancelled.
+func (p Picker) Pick(ctx context.Context, startDir string) contracts.ApiFsPickResponse {
+	p = p.native()
+	userHomeDir := resolveUserHomeDir(p.UserHomeDir)
 
 	initial := userHomeDir
 	if strings.TrimSpace(startDir) != "" {
 		initial = files.ExpandUser(startDir, userHomeDir)
 	}
 
-	if opts.Platform == "darwin" && opts.HasBinary("osascript") {
+	if p.Platform == "darwin" && p.HasBinary("osascript") {
 		escaped := strings.ReplaceAll(initial, `"`, `\"`)
 		script := fmt.Sprintf(`POSIX path of (choose folder with prompt "Choose a home folder" default location POSIX file "%s")`, escaped)
-		res, err := opts.RunNative(ctx, []string{"osascript", "-e", script})
+		res, err := p.RunNative(ctx, []string{"osascript", "-e", script})
 		if err != nil || res.ExitCode != 0 {
 			return contracts.ApiFsPickResponse{OK: true, Supported: true, Cancelled: true}
 		}
@@ -79,12 +80,12 @@ func PickNativeFolder(ctx context.Context, startDir string, opts Options) contra
 		return contracts.ApiFsPickResponse{OK: true, Supported: true, Path: chosen}
 	}
 
-	if opts.Platform == "linux" && opts.HasBinary("zenity") {
+	if p.Platform == "linux" && p.HasBinary("zenity") {
 		filename := initial
 		if !strings.HasSuffix(filename, "/") {
 			filename += "/"
 		}
-		res, err := opts.RunNative(ctx, []string{
+		res, err := p.RunNative(ctx, []string{
 			"zenity",
 			"--file-selection",
 			"--directory",
@@ -101,8 +102,8 @@ func PickNativeFolder(ctx context.Context, startDir string, opts Options) contra
 		return contracts.ApiFsPickResponse{OK: true, Supported: true, Path: files.Abs(chosen)}
 	}
 
-	if opts.Platform == "linux" && opts.HasBinary("kdialog") {
-		res, err := opts.RunNative(ctx, []string{
+	if p.Platform == "linux" && p.HasBinary("kdialog") {
+		res, err := p.RunNative(ctx, []string{
 			"kdialog",
 			"--getexistingdirectory",
 			initial,

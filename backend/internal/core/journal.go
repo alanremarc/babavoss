@@ -4,6 +4,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -90,6 +91,14 @@ func (f *FrictionStreaks) ObserveAct(babaID, action string, status, refusalLoop,
 		delete(f.conflicts, babaID)
 		return false
 	}
+}
+
+// Forget drops the streaks of a baba that is gone.
+func (f *FrictionStreaks) Forget(babaID string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.conflicts, babaID)
+	maps.DeleteFunc(f.refusals, func(key string, _ int) bool { return strings.HasPrefix(key, babaID+"\x00") })
 }
 
 // FormatJournalAnchor renders an anchor as "act record_finding 422".

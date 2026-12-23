@@ -1,7 +1,8 @@
-// Layered Studio and per-skill settings, and their live push to open pages.
+// Settings of Studio and of skills: the layers read as one, changed, and shown at once on every open page.
 package voss
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -9,360 +10,213 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// SettingsUpdateRequest extends StudioSettingsPatch with layer, home, and reset controls.
-type SettingsUpdateRequest struct {
-	contracts.StudioSettingsPatch
-	Layer     contracts.ConfigLayer         `json:"layer,omitempty"`
-	Home      string                        `json:"home,omitempty"`
-	HomeDir   string                        `json:"homeDir,omitempty"`
-	ResetKeys *[]contracts.StudioSettingKey `json:"resetKeys,omitempty"`
-}
-
-// GetLayeredSettings merges the person's, the home's, and the local Studio settings layers with provenance.
-func (d *Voss) GetLayeredSettings(ctx context.Context, homeDir string) (contracts.LayeredSettingsSnapshot, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	files := d.settings.LayerFiles(homeDir)
-	person, err := d.settings.LoadLayer(ctx, contracts.LayerPerson, "")
+// layeredSettings merges the person's, the home's, and the local settings of Studio, and says where each comes from.
+func (v *Voss) layeredSettings(ctx context.Context, homeDir string) (contracts.LayeredSettingsSnapshot, error) {
+	person, err := v.settings.LoadLayer(ctx, contracts.LayerPerson, "")
 	if err != nil {
 		return contracts.LayeredSettingsSnapshot{}, err
 	}
-	inputs := contracts.SettingsLayers{Person: person}
+	layers := contracts.SettingsLayers{Person: person}
 	if homeDir != "" {
-		if home, hErr := d.settings.LoadLayer(ctx, contracts.LayerHome, homeDir); hErr == nil {
-			inputs.Home = &home
+		if home, err := v.settings.LoadLayer(ctx, contracts.LayerHome, homeDir); err == nil {
+			layers.Home = &home
 		}
-		if loc, lErr := d.settings.LoadLayer(ctx, contracts.LayerLocal, homeDir); lErr == nil {
-			inputs.Local = &loc
+		if local, err := v.settings.LoadLayer(ctx, contracts.LayerLocal, homeDir); err == nil {
+			layers.Local = &local
 		}
 	}
-	return core.MergeSettingsLayers(inputs, files), nil
+	return core.MergeSettingsLayers(layers, v.settings.LayerFiles(homeDir)), nil
 }
 
-// GetSettings returns the effective StudioSettings (optionally merged for homeDir).
-func (d *Voss) GetSettings(ctx context.Context, homeDir string) (contracts.StudioSettings, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if homeDir == "" {
-		return d.settings.Load(ctx)
-	}
-	layered, err := d.GetLayeredSettings(ctx, homeDir)
+// studioSettings are the settings that count in a home, or the person's own without one.
+func (v *Voss) studioSettings(ctx context.Context, homeDir string) (contracts.StudioSettings, error) {
+	layered, err := v.layeredSettings(ctx, homeDir)
 	if err != nil {
 		return contracts.DefaultStudioSettings, err
 	}
 	return layered.Effective, nil
 }
 
-func (d *Voss) pushAppearance(settings contracts.StudioSettings, onlyHomeDir string) {
-	target := ""
-	if onlyHomeDir != "" {
-		target = absCleanPath(onlyHomeDir)
+// settingsChange is the body of PATCH /__api/settings.
+type settingsChange struct {
+	contracts.StudioSettingsPatch
+	Layer     contracts.ConfigLayer         `json:"layer,omitempty"`
+	ResetKeys *[]contracts.StudioSettingKey `json:"resetKeys,omitempty"`
+}
+
+// changeSettings changes one layer, the person's unless another is named, and shows the result on every page.
+func (v *Voss) changeSettings(ctx context.Context, homeDir string, change settingsChange) (contracts.LayeredSettingsSnapshot, error) {
+	layer, only, err := layerToChange(cmp.Or(change.Layer, contracts.LayerPerson), homeDir, "settings")
+	if err != nil {
+		return contracts.LayeredSettingsSnapshot{}, err
 	}
-
-	d.slotsMu.RLock()
-	slots := make([]*babaRuntimeSlot, 0, len(d.slots))
-	for _, s := range d.slots {
-		slots = append(slots, s)
-	}
-	d.slotsMu.RUnlock()
-
-	for _, slot := range slots {
-		if target != "" && absCleanPath(slot.getHomeDir()) != target {
-			continue
-		}
-
-		for _, tab := range slot.openScreens() {
-			tab.send(contracts.VossToScreen{Type: "appearance_push", Settings: &settings})
+	if change.ResetKeys != nil {
+		if _, err := v.settings.ResetLayer(ctx, layer, *change.ResetKeys, homeDir); err != nil {
+			return contracts.LayeredSettingsSnapshot{}, err
 		}
 	}
-
-	d.settingsPagesMu.Lock()
-	pages := make([]*settingsPage, 0, len(d.settingsPages))
-	for _, page := range d.settingsPages {
-		if target != "" && absCleanPath(page.homeDir) != target {
-			continue
+	if change.StudioSettingsPatch != (contracts.StudioSettingsPatch{}) {
+		if _, err := v.settings.PatchLayer(ctx, layer, change.StudioSettingsPatch, homeDir); err != nil {
+			return contracts.LayeredSettingsSnapshot{}, err
 		}
-		pages = append(pages, page)
 	}
-	d.settingsPagesMu.Unlock()
+	next, err := v.layeredSettings(ctx, homeDir)
+	if err != nil {
+		return contracts.LayeredSettingsSnapshot{}, err
+	}
+	for _, page := range v.shownPages(only) {
+		if own, err := v.studioSettings(ctx, page.homeDir); err == nil {
+			page.send(contracts.VossToScreen{Type: "appearance_push", Settings: &own})
+		}
+	}
+	v.tell(contracts.StudioEventSettingsChanged, nil) // each open Studio reads its own effective settings
+	return next, nil
+}
 
-	for _, page := range pages {
+// previewSettings shows settings on every page without saving them.
+func (v *Voss) previewSettings(ctx context.Context, homeDir string, patch contracts.StudioSettingsPatch) (contracts.StudioSettings, error) {
+	settings, err := v.studioSettings(ctx, homeDir)
+	if err != nil {
+		return settings, err
+	}
+	settings = core.OverlaySettings(settings, patch)
+	for _, page := range v.shownPages(homeDir) {
 		page.send(contracts.VossToScreen{Type: "appearance_push", Settings: &settings})
 	}
+	return settings, nil
 }
 
-func (d *Voss) reloadSettingsPages(skill string) {
-	d.settingsPagesMu.Lock()
-	targets := make([]*settingsPage, 0)
-	for _, page := range d.settingsPages {
-		if page.skill == skill {
-			targets = append(targets, page)
-		}
-	}
-	d.settingsPagesMu.Unlock()
-
-	for _, page := range targets {
-		page.send(contracts.VossToScreen{Type: "reload"})
-	}
-}
-
-// GetLayeredSkillSettings merges per-skill settings in person -> home -> local order with provenance.
-func (d *Voss) GetLayeredSkillSettings(ctx context.Context, skill, homeDir string) (contracts.LayeredSkillSettingsSnapshot, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
+// skillSettings merges the layers of a skill's settings, and says where each comes from.
+func (v *Voss) skillSettings(ctx context.Context, skill, homeDir string) (contracts.LayeredSkillSettingsSnapshot, error) {
 	if !core.IsValidSlug(skill) {
 		return contracts.LayeredSkillSettingsSnapshot{}, fmt.Errorf("invalid skill name %q", skill)
 	}
-	files := d.settings.LayerFiles(homeDir)
-	person, err := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerPerson, "")
+	person, err := v.settings.LoadSkillLayer(ctx, skill, contracts.LayerPerson, "")
 	if err != nil {
 		return contracts.LayeredSkillSettingsSnapshot{}, err
 	}
-	inputs := contracts.SkillSettingsLayers{Person: person}
+	layers := contracts.SkillSettingsLayers{Person: person}
 	if homeDir != "" {
-		if home, hErr := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerHome, homeDir); hErr == nil && home != nil {
-			inputs.Home = home
-		}
-		if loc, lErr := d.settings.LoadSkillLayer(ctx, skill, contracts.LayerLocal, homeDir); lErr == nil && loc != nil {
-			inputs.Local = loc
-		}
+		layers.Home, _ = v.settings.LoadSkillLayer(ctx, skill, contracts.LayerHome, homeDir)
+		layers.Local, _ = v.settings.LoadSkillLayer(ctx, skill, contracts.LayerLocal, homeDir)
 	}
-	return core.MergeSkillSettingsLayers(skill, inputs, files), nil
+	return core.MergeSkillSettingsLayers(skill, layers, v.settings.LayerFiles(homeDir)), nil
 }
 
-func (d *Voss) pushSkillSettings(ctx context.Context, skill, onlyHomeDir string) {
-	target := ""
-	if onlyHomeDir != "" {
-		target = absCleanPath(onlyHomeDir)
-	}
-
-	d.slotsMu.RLock()
-	slots := make([]*babaRuntimeSlot, 0, len(d.slots))
-	for _, s := range d.slots {
-		if s.skill == skill {
-			slots = append(slots, s)
-		}
-	}
-	d.slotsMu.RUnlock()
-
-	cache := make(map[string]contracts.LayeredSkillSettingsSnapshot)
-	resolveFor := func(dir string) (contracts.LayeredSkillSettingsSnapshot, bool) {
-		key := ""
-		if dir != "" {
-			key = absCleanPath(dir)
-		}
-		if merged, ok := cache[key]; ok {
-			return merged, true
-		}
-		merged, err := d.GetLayeredSkillSettings(ctx, skill, key)
-		if err != nil {
-			return contracts.LayeredSkillSettingsSnapshot{}, false
-		}
-		cache[key] = merged
-		return merged, true
-	}
-
-	for _, slot := range slots {
-		slotDir := slot.getHomeDir()
-		normDir := ""
-		if slotDir != "" {
-			normDir = absCleanPath(slotDir)
-		}
-		if target != "" && normDir != target {
-			continue
-		}
-		merged, ok := resolveFor(normDir)
-		if !ok {
-			continue
-		}
-		for _, tab := range slot.openScreens() {
-			tab.send(contracts.VossToScreen{Type: "skill_settings_push", SkillSettings: &merged})
-		}
-	}
-
-	d.settingsPagesMu.Lock()
-	pages := make([]*settingsPage, 0, len(d.settingsPages))
-	for _, page := range d.settingsPages {
-		if page.skill == skill {
-			pages = append(pages, page)
-		}
-	}
-	d.settingsPagesMu.Unlock()
-
-	for _, page := range pages {
-		normDir := ""
-		if page.homeDir != "" {
-			normDir = absCleanPath(page.homeDir)
-		}
-		if target != "" && normDir != target {
-			continue
-		}
-		merged, ok := resolveFor(normDir)
-		if !ok {
-			continue
-		}
-		page.send(contracts.VossToScreen{Type: "skill_settings_push", SkillSettings: &merged})
-	}
-}
-
-// UpdateSkillSettings changes one layer of a skill's settings, as a page asked, and tells every page that shows them.
-func (d *Voss) UpdateSkillSettings(ctx context.Context, skill, homeDir string, req contracts.ScreenToVoss) (contracts.LayeredSkillSettingsSnapshot, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
+// changeSkillSettings changes one layer of a skill's settings, as a page asked, and shows the result on every page of the skill.
+func (v *Voss) changeSkillSettings(ctx context.Context, skill, homeDir string, req contracts.ScreenToVoss) (contracts.LayeredSkillSettingsSnapshot, error) {
 	if !core.IsValidSlug(skill) {
 		return contracts.LayeredSkillSettingsSnapshot{}, fmt.Errorf("invalid skill name %q", skill)
 	}
-	resolvedDir := absCleanPath(homeDir)
-	layer := req.Layer
-	if layer == "" {
-		if resolvedDir != "" {
-			layer = contracts.LayerLocal
-		} else {
-			layer = contracts.LayerPerson
-		}
-	}
-	if layer != contracts.LayerPerson && resolvedDir == "" {
-		return contracts.LayeredSkillSettingsSnapshot{}, fmt.Errorf(`Home is required to update "%s" settings`, layer)
-	}
-
-	if req.Reset {
-		if _, err := d.settings.ResetSkillLayer(ctx, skill, layer, req.Keys, resolvedDir); err != nil {
-			return contracts.LayeredSkillSettingsSnapshot{}, err
-		}
-	} else if len(req.Values) > 0 {
-		if _, err := d.settings.PatchSkillLayer(ctx, skill, layer, req.Values, resolvedDir); err != nil {
-			return contracts.LayeredSkillSettingsSnapshot{}, err
-		}
-	}
-
-	next, err := d.GetLayeredSkillSettings(ctx, skill, resolvedDir)
+	layer, only, err := layerToChange(req.Layer, homeDir, "settings")
 	if err != nil {
 		return contracts.LayeredSkillSettingsSnapshot{}, err
 	}
-	if layer == contracts.LayerPerson {
-		d.pushSkillSettings(ctx, skill, "")
-	} else {
-		d.pushSkillSettings(ctx, skill, resolvedDir)
+	if req.Reset {
+		_, err = v.settings.ResetSkillLayer(ctx, skill, layer, req.Keys, homeDir)
+	} else if len(req.Values) > 0 {
+		_, err = v.settings.PatchSkillLayer(ctx, skill, layer, req.Values, homeDir)
 	}
-	d.emitStudioEvent(contracts.StudioEventSettingsChanged, map[string]any{"skill": skill})
+	if err != nil {
+		return contracts.LayeredSkillSettingsSnapshot{}, err
+	}
+	next, err := v.skillSettings(ctx, skill, homeDir)
+	if err != nil {
+		return contracts.LayeredSkillSettingsSnapshot{}, err
+	}
+	for _, page := range v.shownPages(only) {
+		if page.skill != skill {
+			continue
+		}
+		if own, err := v.skillSettings(ctx, skill, page.homeDir); err == nil {
+			page.send(contracts.VossToScreen{Type: "skill_settings_push", SkillSettings: &own})
+		}
+	}
+	v.tell(contracts.StudioEventSettingsChanged, map[string]any{"skill": skill})
 	return next, nil
 }
 
-func applyPatchInMemory(base contracts.StudioSettings, patch contracts.StudioSettingsPatch) contracts.StudioSettings {
-	clean := core.SanitizeSettingsPatch(&patch)
-	out := base
-	out.SchemaVersion = 1
-	if clean.Mode != nil {
-		out.Mode = *clean.Mode
+// layerToChange is the layer that is meant: the closest one, unless one is named. only is the one home it counts in, or
+// "" for every home.
+func layerToChange(asked contracts.ConfigLayer, homeDir, what string) (layer contracts.ConfigLayer, only string, err error) {
+	layer = asked
+	if layer == "" && homeDir != "" {
+		layer = contracts.LayerLocal
 	}
-	if clean.Theme != nil {
-		out.Theme = *clean.Theme
+	if layer = cmp.Or(layer, contracts.LayerPerson); layer == contracts.LayerPerson {
+		return layer, "", nil
 	}
-	if clean.Hue != nil {
-		out.Hue = *clean.Hue
+	if homeDir == "" {
+		return "", "", fmt.Errorf(`Home is required to update "%s" %s`, layer, what)
 	}
-	if clean.Tint != nil {
-		out.Tint = *clean.Tint
-	}
-	if clean.Vivid != nil {
-		out.Vivid = *clean.Vivid
-	}
-	if clean.Side != nil {
-		out.Side = *clean.Side
-	}
-	if clean.Motion != nil {
-		out.Motion = *clean.Motion
-	}
-	if clean.Scale != nil {
-		out.Scale = *clean.Scale
-	}
-	out.Calls = core.OverlayCallControls(out.Calls, clean.Calls)
-	return out
+	return layer, homeDir, nil
 }
 
-func isSettingsPatchEmpty(p contracts.StudioSettingsPatch) bool {
-	return p.Mode == nil &&
-		p.Theme == nil &&
-		p.Hue == nil &&
-		p.Tint == nil &&
-		p.Vivid == nil &&
-		p.Side == nil &&
-		p.Motion == nil &&
-		p.Scale == nil &&
-		p.Calls == nil
+// shownPage is an open page, and the skill and home whose settings it shows.
+type shownPage struct {
+	*screen
+	skill   string
+	homeDir string
 }
 
-// PreviewSettings shows settings on every page without saving them.
-func (d *Voss) PreviewSettings(ctx context.Context, patch contracts.StudioSettingsPatch, homeDir string) (contracts.StudioSettings, error) {
-	current, err := d.GetSettings(ctx, homeDir)
+// shownPages lists the open pages of one home, or of all when onlyHome is empty.
+func (v *Voss) shownPages(onlyHome string) []shownPage {
+	var pages []shownPage
+	add := func(s *screen, homeDir string) {
+		if onlyHome == "" || homeDir == onlyHome {
+			pages = append(pages, shownPage{s, s.page.skill, homeDir})
+		}
+	}
+	for _, baba := range v.liveBabas() {
+		homeDir := v.abs(baba.facts().homeDir)
+		for _, s := range baba.openScreens() {
+			add(s, homeDir)
+		}
+	}
+	v.settingsPagesMu.Lock()
+	defer v.settingsPagesMu.Unlock()
+	for s := range v.settingsPages {
+		add(s, v.abs(s.page.homeDir))
+	}
+	return pages
+}
+
+// serveSettingsPage answers a page that shows the settings of a skill until its connection ends.
+func (v *Voss) serveSettingsPage(s *screen) {
+	v.settingsPagesMu.Lock()
+	v.settingsPages[s] = true
+	v.settingsPagesMu.Unlock()
+	s.receive(func(msg contracts.ScreenToVoss) { v.answerSkillSettings(s, msg) })
+	v.settingsPagesMu.Lock()
+	delete(v.settingsPages, s)
+	v.settingsPagesMu.Unlock()
+	s.cancel()
+}
+
+func (v *Voss) reloadSettingsPages(skill string) {
+	for _, page := range v.shownPages("") {
+		if page.page.settings && page.skill == skill {
+			page.send(contracts.VossToScreen{Type: "reload"})
+		}
+	}
+}
+
+// answerSkillSettings answers a page that reads or changes the settings of its skill.
+func (v *Voss) answerSkillSettings(s *screen, msg contracts.ScreenToVoss) {
+	ctx, skill, homeDir := context.Background(), s.page.skill, v.abs(s.page.homeDir)
+	var settings contracts.LayeredSkillSettingsSnapshot
+	var err error
+	switch msg.Type {
+	case "skill_settings_get":
+		settings, err = v.skillSettings(ctx, skill, homeDir)
+	case "skill_settings_patch":
+		settings, err = v.changeSkillSettings(ctx, skill, homeDir, msg)
+	default:
+		return
+	}
+	frame := contracts.VossToScreen{Type: "skill_settings_result", ID: msg.ID, OK: err == nil, SkillSettings: &settings}
 	if err != nil {
-		return contracts.DefaultStudioSettings, err
+		frame.Error = &contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
 	}
-	merged := applyPatchInMemory(current, patch)
-	d.pushAppearance(merged, homeDir)
-	return merged, nil
-}
-
-// UpdateSettings persists settings changes in the target layer, shows them on every page, and tells Studio.
-func (d *Voss) UpdateSettings(ctx context.Context, req SettingsUpdateRequest) (contracts.StudioSettings, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	resolvedDir := d.resolveHomeDirFromParams(ctx, req.Home, req.HomeDir)
-	layer := req.Layer
-	if layer == "" {
-		layer = contracts.LayerPerson
-	}
-	if layer != contracts.LayerPerson && resolvedDir == "" {
-		return contracts.DefaultStudioSettings, fmt.Errorf(`Home is required to update "%s" settings`, layer)
-	}
-
-	if req.ResetKeys != nil {
-		if _, err := d.settings.ResetLayer(ctx, layer, *req.ResetKeys, resolvedDir); err != nil {
-			return contracts.DefaultStudioSettings, err
-		}
-	}
-	if !isSettingsPatchEmpty(req.StudioSettingsPatch) {
-		if _, err := d.settings.PatchLayer(ctx, layer, req.StudioSettingsPatch, resolvedDir); err != nil {
-			return contracts.DefaultStudioSettings, err
-		}
-	}
-
-	next, err := d.GetSettings(ctx, resolvedDir)
-	if err != nil {
-		return contracts.DefaultStudioSettings, err
-	}
-
-	if layer == contracts.LayerPerson {
-		seenDirs := make(map[string]struct{})
-		d.slotsMu.RLock()
-		for _, s := range d.slots {
-			seenDirs[absCleanPath(s.getHomeDir())] = struct{}{}
-		}
-		d.slotsMu.RUnlock()
-		d.settingsPagesMu.Lock()
-		for _, page := range d.settingsPages {
-			if page.homeDir == "" {
-				seenDirs[""] = struct{}{}
-			} else {
-				seenDirs[absCleanPath(page.homeDir)] = struct{}{}
-			}
-		}
-		d.settingsPagesMu.Unlock()
-		for dir := range seenDirs {
-			if effectiveForDir, dirErr := d.GetSettings(ctx, dir); dirErr == nil {
-				d.pushAppearance(effectiveForDir, dir)
-			}
-		}
-	} else {
-		d.pushAppearance(next, resolvedDir)
-	}
-	// Each open Studio reads its own effective settings; these belong to one home.
-	d.emitStudioEvent(contracts.StudioEventSettingsChanged, nil)
-	return next, nil
+	s.send(frame)
 }

@@ -15,7 +15,7 @@ import (
 
 // Runner checks, runs, and records host.* calls, and owns file watch lifecycles.
 type Runner struct {
-	audit      contracts.AuditLog
+	record     func(ctx context.Context, event contracts.AuditEvent) error
 	gate       contracts.CallGate
 	httpClient *http.Client
 
@@ -28,12 +28,12 @@ type Runner struct {
 
 var _ contracts.HostCalls = (*Runner)(nil)
 
-// NewRunner creates a Runner that asks gate before running a call and records every call in audit.
+// NewRunner creates a Runner that asks gate before running a call and hands every call to record.
 // Either may be nil.
-func NewRunner(audit contracts.AuditLog, gate contracts.CallGate) *Runner {
+func NewRunner(record func(ctx context.Context, event contracts.AuditEvent) error, gate contracts.CallGate) *Runner {
 	return &Runner{
-		audit: audit,
-		gate:  gate,
+		record: record,
+		gate:   gate,
 		httpClient: &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
@@ -104,9 +104,9 @@ func (r *Runner) Execute(
 		LatencyMs: roundMs(time.Since(start) - waited),
 	}
 	measure(&event, result, err, label)
-	if r.audit != nil {
+	if r.record != nil {
 		// The call has already happened: a log that cannot be written must not report it as failed.
-		_ = r.audit.Append(context.WithoutCancel(ctx), event)
+		_ = r.record(context.WithoutCancel(ctx), event)
 	}
 
 	if err != nil {

@@ -3,29 +3,11 @@ package vm
 
 import (
 	"fmt"
-	"os"
-	"runtime"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
-)
 
-func readProcessRSSBytes() int64 {
-	if runtime.GOOS == "linux" {
-		if data, err := os.ReadFile("/proc/self/statm"); err == nil {
-			fields := strings.Fields(string(data))
-			if len(fields) >= 2 {
-				if pages, parseErr := strconv.ParseInt(fields[1], 10, 64); parseErr == nil && pages > 0 {
-					return pages * int64(os.Getpagesize())
-				}
-			}
-		}
-	}
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-	return int64(m.Sys)
-}
+	"github.com/alanremarc/babavoss/backend/internal/adapters/machine"
+)
 
 // memoryCeiling is how far a VM may grow outside its own heap limit before it is aborted.
 func (inst *qjsInstance) memoryCeiling() int64 {
@@ -34,7 +16,7 @@ func (inst *qjsInstance) memoryCeiling() int64 {
 
 // startExecWatchdog aborts the VM when a run takes too long or takes too much memory. It returns what ends the watch.
 func (inst *qjsInstance) startExecWatchdog(label string, timeout time.Duration) func() {
-	baselineRSS := readProcessRSSBytes()
+	baselineRSS := machine.Machine{}.Memory()
 	rssDeltaLimit := inst.memoryCeiling()
 
 	done := make(chan struct{})
@@ -57,7 +39,7 @@ func (inst *qjsInstance) startExecWatchdog(label string, timeout time.Duration) 
 				inst.abort(fmt.Sprintf("%s timed out after %s", label, timeout))
 				return
 			case <-memTicker.C:
-				curRSS := readProcessRSSBytes()
+				curRSS := machine.Machine{}.Memory()
 				if delta := curRSS - baselineRSS; delta > rssDeltaLimit {
 					inst.abort(fmt.Sprintf("%s RSS spike +%d MiB exceeded limit %d MiB", label, delta/(1024*1024), rssDeltaLimit/(1024*1024)))
 					return

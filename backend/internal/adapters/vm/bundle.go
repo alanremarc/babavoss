@@ -20,8 +20,8 @@ var (
 	reExportDecl    = regexp.MustCompile(`(?m)^\s*export\s+((?:async\s+)?(?:function|const|let|var|class)\b)`)
 )
 
-// LoadBundle reads blueprint.js from a dist or code folder and recursively inlines local relative ESM chunk imports.
-func LoadBundle(dir string) (string, error) {
+// ReadProgram reads blueprint.js from a dist or code folder and recursively inlines local relative ESM chunk imports.
+func (*QuickJS) ReadProgram(dir string) (string, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
 		return "", fmt.Errorf("resolve bundle directory %q: %w", dir, err)

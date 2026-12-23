@@ -4,6 +4,7 @@ package contracts
 import (
 	"context"
 	"encoding/json"
+	"time"
 )
 
 // VMSpec is what a VMRunner needs to start one baba's program.
@@ -43,6 +44,8 @@ type VM interface {
 // VMRunner starts VMs (embedded QuickJS). Launch returns when the program is ready for requests; ctx bounds only the start.
 type VMRunner interface {
 	Name() string
+	// ReadProgram reads the built program in a dist or code folder, whole, for VMSpec.Code.
+	ReadProgram(dir string) (string, error)
 	Launch(ctx context.Context, spec VMSpec) (VM, error)
 }
 
@@ -63,6 +66,8 @@ type HostCalls interface {
 
 // BabaStore keeps each baba as one folder, <home>/.baba/babas/<babaId>/. The folder's place decides the home.
 type BabaStore interface {
+	// HoldsBabas says whether babas live in a folder.
+	HoldsBabas(homeDir string) bool
 	// Find returns the home a baba lives in, or "" when no home has it.
 	Find(ctx context.Context, babaID string) string
 	// Load returns nil when the baba has no state. A state that cannot be read is an error, never a missing one.
@@ -107,7 +112,6 @@ type JournalStore interface {
 
 // SettingsStore reads and writes Studio appearance and layout settings across layers.
 type SettingsStore interface {
-	Load(ctx context.Context) (StudioSettings, error)
 	LoadLayer(ctx context.Context, layer ConfigLayer, homeDir string) (StudioSettingsPatch, error)
 	PatchLayer(ctx context.Context, layer ConfigLayer, patch StudioSettingsPatch, homeDir string) (StudioSettingsPatch, error)
 	ResetLayer(ctx context.Context, layer ConfigLayer, keys []StudioSettingKey, homeDir string) (StudioSettingsPatch, error)
@@ -117,13 +121,40 @@ type SettingsStore interface {
 	LayerFiles(homeDir string) LayerFiles
 }
 
+// AuditSettingsStore reads and writes what is recorded and what counts as trouble, across layers.
+type AuditSettingsStore interface {
+	LoadLayer(ctx context.Context, layer ConfigLayer, homeDir string) (AuditSettingsPatch, error)
+	PatchLayer(ctx context.Context, layer ConfigLayer, patch AuditSettingsPatch, homeDir string) (AuditSettingsPatch, error)
+	ResetLayer(ctx context.Context, layer ConfigLayer, homeDir string) (AuditSettingsPatch, error)
+	LayerFiles(homeDir string) LayerFiles
+}
+
+// VossStore keeps what a voss says of itself: where it runs, and which babas were open.
+type VossStore interface {
+	SetRunning(info VossInfo) error
+	ClearRunning() error
+	OpenBabas() ([]OpenBabaRecord, error)
+	SetOpenBabas(babas []OpenBabaRecord) error
+}
+
 // SkillRegistry discovers skills in a home and in the folders for every home.
 type SkillRegistry interface {
 	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
 	// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
 	Avatars(ctx context.Context, homeDir string) (map[string]string, error)
+	// Refresh forgets what was read before, so that the next look sees code that was just built.
+	Refresh()
 }
+
+// SkillWatcher tells when the files of a skill change. key names the skill to whoever is told.
+type SkillWatcher interface {
+	WatchSkill(key, skillDir, distDir string) error
+	Close() error
+}
+
+// WatchSkills starts a SkillWatcher that reports built code and promptware apart.
+type WatchSkills func(onCode, onPromptware func(key string)) (SkillWatcher, error)
 
 // HomeStore persists the registry of known homes.
 type HomeStore interface {
@@ -156,4 +187,53 @@ type ServiceManager interface {
 	Install(ctx context.Context) (ServiceChange, error)
 	Remove(ctx context.Context) (ServiceChange, error)
 	Restart(ctx context.Context) error
+}
+
+// NewServiceManager gives the manager of one service.
+type NewServiceManager func(spec ServiceSpec) ServiceManager
+
+// Files is what is asked of the file system itself. What the voss keeps there goes through its stores.
+type Files interface {
+	// Abs makes a path absolute and clean.
+	Abs(path string) string
+	// ExpandUser is Abs for a path a person typed, where "~" is their home folder.
+	ExpandUser(typed string) string
+	UserHome() string
+	IsDir(path string) bool
+	// ReadInside reads a file below dir. It fails with ErrOutside when the path or a link leads out of dir, and with
+	// fs.ErrNotExist when no plain file lies there.
+	ReadInside(dir, path string) ([]byte, error)
+}
+
+// Checkout is what git knows of a folder. RepoRoot is the main checkout, also for a linked worktree.
+type Checkout struct {
+	IsGit      bool
+	IsWorktree bool
+	Branch     string
+	RepoRoot   string
+}
+
+// InspectCheckout reads the checkout at dir. A folder that is none gives a zero Checkout.
+type InspectCheckout func(dir string) Checkout
+
+// FolderPicker helps a person choose the folder of a home.
+type FolderPicker interface {
+	// Discover finds folders that look like homes, in the usual places and in roots.
+	Discover(roots []string) ApiFsDiscoverResponse
+	Browse(path string) ApiFsBrowseResponse
+	// Pick opens the system's own dialog.
+	Pick(ctx context.Context, startDir string) ApiFsPickResponse
+}
+
+// Machine is the computer the voss runs on.
+type Machine interface {
+	// Name is what the person calls the computer, or "".
+	Name() string
+	ProcessAlive(pid int) bool
+	// Memory and CPUTime are what this process uses.
+	Memory() int64
+	CPUTime() time.Duration
+	Executable() (string, error)
+	// Relaunch starts this program again, on its own.
+	Relaunch(args, env []string) error
 }

@@ -84,8 +84,8 @@ func NewRegistry(globalSkillDirs ...string) *Registry {
 	}
 }
 
-// InvalidateAll forgets the digests of all dist folders.
-func (r *Registry) InvalidateAll() {
+// Refresh forgets the digests of all dist folders.
+func (r *Registry) Refresh() {
 	r.digests.forget()
 }
 
@@ -95,6 +95,15 @@ func within(skillDir, path string) string {
 		return filepath.Clean(path)
 	}
 	return filepath.Join(skillDir, path)
+}
+
+// HomeSkillDirs lists the folders of a home that hold skills. Of two skills with one name, the one in the earlier folder wins.
+func HomeSkillDirs(homeDir string) []string {
+	return []string{
+		filepath.Join(homeDir, "skills"),
+		filepath.Join(homeDir, ".agents", "skills"),
+		filepath.Join(homeDir, ".claude", "skills"),
+	}
 }
 
 type skillRoot struct {
@@ -113,11 +122,9 @@ func (r *Registry) walkCandidateSkills(
 
 	roots := make([]skillRoot, 0, 3+len(r.globalSkillDirs))
 	if strings.TrimSpace(homeDir) != "" {
-		roots = append(roots,
-			skillRoot{dir: filepath.Join(homeDir, "skills"), source: contracts.SkillSourceHome},
-			skillRoot{dir: filepath.Join(homeDir, ".agents", "skills"), source: contracts.SkillSourceHome},
-			skillRoot{dir: filepath.Join(homeDir, ".claude", "skills"), source: contracts.SkillSourceHome},
-		)
+		for _, dir := range HomeSkillDirs(homeDir) {
+			roots = append(roots, skillRoot{dir: dir, source: contracts.SkillSourceHome})
+		}
 	}
 	for _, dir := range r.globalSkillDirs {
 		roots = append(roots, skillRoot{dir: dir, source: contracts.SkillSourceGlobal})

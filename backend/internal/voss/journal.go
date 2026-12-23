@@ -1,15 +1,14 @@
-// Agent journal: resolves a babaId or skill target, stamps and anchors entries, marks stale ones, and decides friction invites.
+// The journal: what agents write down about babas and skills, stamped with where it was written and what it followed.
 package voss
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/git"
-	"github.com/alanremarc/babavoss/backend/internal/adapters/skills"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 	"github.com/alanremarc/babavoss/backend/internal/salience"
@@ -24,16 +23,13 @@ type journalTarget struct {
 
 // journalHome maps a directory to the home that owns its journal: the main checkout of its repository,
 // so every worktree writes to and reads from one journal. A directory outside git is its own home.
-func journalHome(dir string) string {
+func (v *Voss) journalHome(dir string) string {
 	if dir == "" {
 		return ""
 	}
 	for at := dir; ; at = filepath.Dir(at) {
-		if git := git.Inspect(at); git.IsGit {
-			if git.RepoRoot != "" {
-				return git.RepoRoot
-			}
-			return at
+		if git := v.inspectGit(at); git.IsGit {
+			return cmp.Or(git.RepoRoot, at)
 		}
 		if at == filepath.Dir(at) {
 			return dir
@@ -41,49 +37,37 @@ func journalHome(dir string) string {
 	}
 }
 
-// resolveJournalTarget accepts an open babaId, a saved babaId, or a bare skill name. Unlike view and act, a bare
-// skill is fine here: an entry mutates no baba, and a complaint may come before any baba exists. The skill may be promptware only, without a program.
-func (d *Voss) resolveJournalTarget(ctx context.Context, target, homeDir string) (journalTarget, error) {
+// findJournalTarget accepts an open babaId, a saved babaId, or a bare skill name. Unlike view and act, a bare skill is
+// fine here: an entry changes no baba, and a complaint may come before any baba exists. The skill may be promptware only,
+// without a program.
+func (v *Voss) findJournalTarget(ctx context.Context, target, homeDir string) (journalTarget, error) {
 	target = strings.TrimSpace(target)
 	if target == "" {
 		return journalTarget{}, fmt.Errorf("missing babaId or skill")
 	}
-	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
-	if resolvedDir == "" {
-		resolvedDir = d.defaultHomeDir
+	if baba := v.liveBaba(target); baba != nil {
+		return journalTarget{skill: baba.skill, babaID: baba.id, homeDir: baba.facts().homeDir, gen: v.genNow(ctx, baba.id)}, nil
 	}
-
-	if slot := d.getSlot(target); slot != nil {
-		gen := d.genOf(ctx, slot.babaID)
-		return journalTarget{skill: slot.skill, babaID: slot.babaID, homeDir: slot.getHomeDir(), gen: gen}, nil
+	if saved, err := v.saves.Load(ctx, target); err == nil && saved != nil {
+		return journalTarget{skill: saved.Skill, babaID: saved.BabaID, homeDir: cmp.Or(saved.HomeDir, homeDir), gen: saved.Gen}, nil
 	}
-	if saved, err := d.saves.Load(ctx, target); err == nil && saved != nil {
-		dir := saved.HomeDir
-		if dir == "" {
-			dir = resolvedDir
-		}
-		return journalTarget{skill: saved.Skill, babaID: saved.BabaID, homeDir: dir, gen: saved.Gen}, nil
-	}
-	if skill, err := d.registry.Find(ctx, resolvedDir, target); err == nil && skill != nil {
-		return journalTarget{skill: skill.Name, homeDir: resolvedDir}, nil
+	if skill, err := v.skills.Find(ctx, homeDir, target); err == nil && skill != nil {
+		return journalTarget{skill: skill.Name, homeDir: homeDir}, nil
 	}
 	slug := salience.ToSlug(target)
-	if _, ok := skills.ScanPromptware(resolvedDir, d.paths.GlobalSkillsDir, skills.ScopeAll)[slug]; ok {
-		return journalTarget{skill: slug, homeDir: resolvedDir}, nil
+	if v.promptware.Detail(homeDir, slug, contracts.ScopeAll) != nil {
+		return journalTarget{skill: slug, homeDir: homeDir}, nil
 	}
 	return journalTarget{}, fmt.Errorf(`"%s" is not an open or saved babaId, nor a skill (see baba list --all, baba skills)`, target)
 }
 
-// WriteJournal appends one agent-authored entry, stamped with baba, gen, bundle hash, and the trouble it follows.
-func (d *Voss) WriteJournal(ctx context.Context, req contracts.ApiJournalWriteRequest) (contracts.ApiJournalWriteResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
+// writeJournal appends one entry of an agent, stamped with the baba, its gen and code, and the trouble it follows.
+func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRequest) (contracts.ApiJournalWriteResponse, error) {
 	text, err := core.NormalizeJournalText(req.Text)
 	if err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
-	target, err := d.resolveJournalTarget(ctx, req.Target, req.HomeDir)
+	target, err := v.findJournalTarget(ctx, req.Target, v.homeOrDefault(req.HomeDir))
 	if err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
@@ -98,80 +82,62 @@ func (d *Voss) WriteJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 		Session: strings.TrimSpace(req.Session),
 		Gen:     target.gen,
 	}
-	if skill, findErr := d.registry.Find(ctx, target.homeDir, target.skill); findErr == nil && skill != nil {
+	if skill, err := v.skills.Find(ctx, target.homeDir, target.skill); err == nil && skill != nil {
 		entry.BundleSha256 = skill.BundleSha256
 	}
 	if target.babaID != "" {
-		if code, _ := d.saves.Code(target.homeDir, target.babaID); code != nil {
+		if code, _ := v.saves.Code(target.homeDir, target.babaID); code != nil {
 			entry.BundleSha256 = code.BundleSha256 // the code the agent met, which may be older than its blueprint's
 		}
-		if events, readErr := d.audit.Read(ctx, target.babaID); readErr == nil {
+		if events, err := v.audit.Read(ctx, target.babaID); err == nil {
 			entry.After = core.FindJournalAnchor(events, time.Now())
 		}
 	}
 
-	home := journalHome(target.homeDir)
-	if err := d.journal.Append(ctx, home, entry); err != nil {
+	home := v.journalHome(target.homeDir)
+	if err := v.journal.Append(ctx, home, entry); err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
-	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: d.journal.File(home)}, nil
+	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: v.journal.File(home)}, nil
 }
 
-// ReadJournal returns one home's journal, whichever of its worktrees asks, narrowed to a baba or skill when target is given.
-func (d *Voss) ReadJournal(ctx context.Context, target, homeDir string) (contracts.ApiJournalResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	resolvedDir := absCleanPath(strings.TrimSpace(homeDir))
-	if resolvedDir == "" {
-		resolvedDir = d.defaultHomeDir
-	}
-	skill, babaID := "", ""
-	if strings.TrimSpace(target) != "" {
-		t, err := d.resolveJournalTarget(ctx, target, resolvedDir)
+// readJournal returns one home's journal, whichever of its worktrees asks, narrowed to a baba or skill when target is given.
+func (v *Voss) readJournal(ctx context.Context, target, homeDir string) (contracts.ApiJournalResponse, error) {
+	about := journalTarget{homeDir: v.homeOrDefault(homeDir)}
+	if target = strings.TrimSpace(target); target != "" {
+		found, err := v.findJournalTarget(ctx, target, about.homeDir)
 		if err != nil {
 			return contracts.ApiJournalResponse{}, err
 		}
-		skill, babaID, resolvedDir = t.skill, t.babaID, t.homeDir
+		about = found
 	}
-	entries, err := d.readJournalEntries(ctx, resolvedDir, skill, babaID)
+	entries, err := v.journalEntries(ctx, about.homeDir, about.skill, about.babaID)
 	if err != nil {
 		return contracts.ApiJournalResponse{}, err
 	}
-	return contracts.ApiJournalResponse{
-		Target:  strings.TrimSpace(target),
-		File:    d.journal.File(journalHome(resolvedDir)),
-		Entries: entries,
-	}, nil
+	return contracts.ApiJournalResponse{Target: target, File: v.journal.File(v.journalHome(about.homeDir)), Entries: entries}, nil
 }
 
-// readJournalEntries reads the journal of homeDir's home (the person's own when empty), filters it, and marks
-// entries as stale once the checkout they were written in has a newer build of their skill. Nobody resolves an entry: a rebuild ages it.
-func (d *Voss) readJournalEntries(ctx context.Context, homeDir, skill, babaID string) ([]contracts.JournalEntry, error) {
-	all, err := d.journal.Read(ctx, journalHome(homeDir))
+// journalEntries reads the journal of homeDir's home (the person's own when empty), filters it, and marks entries as
+// stale once the checkout they were written in has a newer build of their skill. Nobody resolves an entry: a rebuild ages it.
+func (v *Voss) journalEntries(ctx context.Context, homeDir, skill, babaID string) ([]contracts.JournalEntry, error) {
+	all, err := v.journal.Read(ctx, v.journalHome(homeDir))
 	if err != nil {
 		return nil, err
 	}
-	currentSha := map[string]string{}
+	builds := map[[2]string]string{} // by home and skill, the bundleSha256 of its code now
 	entries := make([]contracts.JournalEntry, 0, len(all))
 	for _, entry := range all {
-		if babaID != "" && entry.BabaID != babaID {
+		if (babaID != "" && entry.BabaID != babaID) || (skill != "" && entry.Skill != skill) {
 			continue
 		}
-		if skill != "" && entry.Skill != skill {
-			continue
-		}
-		dir := entry.HomeDir
-		if dir == "" {
-			dir = homeDir
-		}
-		key := dir + "\x00" + entry.Skill
-		sha, seen := currentSha[key]
+		key := [2]string{cmp.Or(entry.HomeDir, homeDir), entry.Skill}
+		sha, seen := builds[key]
 		if !seen {
-			if found, findErr := d.registry.Find(ctx, dir, entry.Skill); findErr == nil && found != nil {
+			if found, err := v.skills.Find(ctx, key[0], key[1]); err == nil && found != nil {
 				sha = found.BundleSha256
 			}
-			currentSha[key] = sha
+			builds[key] = sha
 		}
 		entry.Stale = entry.BundleSha256 != "" && sha != "" && entry.BundleSha256 != sha
 		entries = append(entries, entry)
@@ -179,13 +145,13 @@ func (d *Voss) readJournalEntries(ctx context.Context, homeDir, skill, babaID st
 	return entries, nil
 }
 
-// observeAgentAct feeds an agent act outcome to the friction tracker and reports whether to invite a journal entry.
-// The thresholds are the audit's own refusal-loop and conflict-churn settings; a paused audit invites nothing.
-func (d *Voss) observeAgentAct(ctx context.Context, slot *babaRuntimeSlot, action string, status int) bool {
+// observeAgentAct counts how an agent's acts end, and reports whether to invite a journal entry now. The thresholds are
+// the audit's own for refusals and conflicts; a paused audit invites nothing.
+func (v *Voss) observeAgentAct(ctx context.Context, baba *liveBaba, action string, status int) bool {
 	refusalLoop, conflictChurn := 0, 0
-	if cfg, err := d.GetLayeredAuditSettings(ctx, slot.getHomeDir()); err == nil && cfg.Effective.Enabled {
-		refusalLoop = cfg.Effective.Thresholds.RefusalLoopCount
-		conflictChurn = cfg.Effective.Thresholds.ConflictChurnCount
+	if settings, err := v.auditSettingsOf(ctx, baba.facts().homeDir); err == nil && settings.Effective.Enabled {
+		refusalLoop = settings.Effective.Thresholds.RefusalLoopCount
+		conflictChurn = settings.Effective.Thresholds.ConflictChurnCount
 	}
-	return d.friction.ObserveAct(slot.babaID, action, status, refusalLoop, conflictChurn)
+	return v.friction.ObserveAct(baba.id, action, status, refusalLoop, conflictChurn)
 }

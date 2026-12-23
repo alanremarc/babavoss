@@ -103,8 +103,8 @@ func (s *session) restartVoss(ctx context.Context) (int, error) {
 func (s *session) stopVoss(ctx context.Context) (int, error) {
 	if running := s.runningVoss(ctx); running != nil {
 		_, _, _ = apiRequest(ctx, running, http.MethodPost, "/__api/shutdown", nil)
-		if !waitProcessExit(running.PID, vossStopWait) {
-			_ = terminateProcess(running.PID, vossStopWait)
+		if !s.waitProcessExit(running.PID, vossStopWait) {
+			_ = s.terminateProcess(running.PID, vossStopWait)
 			_ = s.RemoveVossInfo(s.dataDir)
 		}
 		fmt.Fprintf(s.Stdout, "voss: stopped (pid=%d)\n", running.PID)
@@ -117,9 +117,9 @@ func (s *session) stopVoss(ctx context.Context) (int, error) {
 		fmt.Fprintln(s.Stdout, "voss: already stopped")
 		return 0, nil
 	}
-	alive := isProcessAlive(info.PID)
+	alive := s.runs(info.PID)
 	if alive {
-		if err := terminateProcess(info.PID, vossStopWait); err != nil {
+		if err := s.terminateProcess(info.PID, vossStopWait); err != nil {
 			return 1, err
 		}
 	}

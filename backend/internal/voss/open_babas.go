@@ -1,93 +1,85 @@
-// The list of open babas, kept across voss restarts.
+// The babas that are open: the voss remembers them, also when it starts again.
 package voss
 
 import (
-	"strings"
+	"cmp"
+	"slices"
+	"sync"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func (d *Voss) recordOpenBaba(slot *babaRuntimeSlot) {
-	babaID, skill, homeDir, title := slot.babaID, slot.skill, slot.getHomeDir(), slot.getTitle()
-	if strings.TrimSpace(babaID) == "" || strings.TrimSpace(skill) == "" {
-		return
-	}
-	d.openBabasMu.Lock()
-	existing, exists := d.openBabas[babaID]
-	rec := contracts.OpenBabaRecord{
-		BabaID:   babaID,
-		Skill:    skill,
-		HomeDir:  absCleanPath(homeDir),
-		Title:    title,
-		OpenedAt: nowISO(),
-		Birth:    contracts.Birth{Name: slot.getName(), Avatar: slot.getAvatar()},
-	}
-	if exists {
-		if rec.HomeDir == "" {
-			rec.HomeDir = existing.HomeDir
-		}
-		if rec.Title == "" {
-			rec.Title = existing.Title
-		}
-		rec.OpenedAt = existing.OpenedAt
-		if rec == existing {
-			d.openBabasMu.Unlock()
-			return
-		}
-	} else {
-		d.openBabaOrder = append(d.openBabaOrder, babaID)
-	}
-	d.openBabas[babaID] = rec
-	ordered := make([]contracts.OpenBabaRecord, 0, len(d.openBabaOrder))
-	for _, id := range d.openBabaOrder {
-		if r, ok := d.openBabas[id]; ok {
-			ordered = append(ordered, r)
-		}
-	}
-	d.openBabasMu.Unlock()
-	_ = stores.WriteOpenBabas(d.paths, ordered)
+// openBabas lists the open babas in the order they were opened, in memory and in the voss's store.
+type openBabas struct {
+	mu    sync.Mutex
+	list  []contracts.OpenBabaRecord
+	store contracts.VossStore
 }
 
-func (d *Voss) removeOpenBaba(babaID string) bool {
-	d.openBabasMu.Lock()
-	if _, exists := d.openBabas[babaID]; !exists {
-		d.openBabasMu.Unlock()
+func (o *openBabas) restore(store contracts.VossStore) {
+	o.store = store
+	o.list, _ = store.OpenBabas()
+}
+
+func (o *openBabas) index(babaID string) int {
+	return slices.IndexFunc(o.list, func(baba contracts.OpenBabaRecord) bool { return baba.BabaID == babaID })
+}
+
+// put adds a baba, or learns what changed about one that is open already.
+func (o *openBabas) put(baba contracts.OpenBabaRecord) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if i := o.index(baba.BabaID); i < 0 {
+		o.list = append(o.list, baba)
+	} else {
+		before := o.list[i]
+		baba.HomeDir, baba.Title = cmp.Or(baba.HomeDir, before.HomeDir), cmp.Or(baba.Title, before.Title)
+		baba.OpenedAt = before.OpenedAt
+		if baba == before {
+			return
+		}
+		o.list[i] = baba
+	}
+	_ = o.store.SetOpenBabas(o.list)
+}
+
+// remove reports whether the baba was open.
+func (o *openBabas) remove(babaID string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	i := o.index(babaID)
+	if i < 0 {
 		return false
 	}
-	delete(d.openBabas, babaID)
-	nextOrder := make([]string, 0, len(d.openBabaOrder))
-	ordered := make([]contracts.OpenBabaRecord, 0, len(d.openBabaOrder))
-	for _, id := range d.openBabaOrder {
-		if id == babaID {
-			continue
-		}
-		if r, ok := d.openBabas[id]; ok {
-			nextOrder = append(nextOrder, id)
-			ordered = append(ordered, r)
-		}
-	}
-	d.openBabaOrder = nextOrder
-	d.openBabasMu.Unlock()
-	_ = stores.WriteOpenBabas(d.paths, ordered)
+	o.list = slices.Delete(o.list, i, i+1)
+	_ = o.store.SetOpenBabas(o.list)
 	return true
 }
 
-func (d *Voss) getOpenBaba(babaID string) (contracts.OpenBabaRecord, bool) {
-	d.openBabasMu.RLock()
-	defer d.openBabasMu.RUnlock()
-	rec, ok := d.openBabas[babaID]
-	return rec, ok
+func (o *openBabas) get(babaID string) (contracts.OpenBabaRecord, bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if i := o.index(babaID); i >= 0 {
+		return o.list[i], true
+	}
+	return contracts.OpenBabaRecord{}, false
 }
 
-func (d *Voss) listOpenBabas() []contracts.OpenBabaRecord {
-	d.openBabasMu.RLock()
-	defer d.openBabasMu.RUnlock()
-	out := make([]contracts.OpenBabaRecord, 0, len(d.openBabaOrder))
-	for _, id := range d.openBabaOrder {
-		if rec, ok := d.openBabas[id]; ok {
-			out = append(out, rec)
-		}
-	}
-	return out
+func (o *openBabas) all() []contracts.OpenBabaRecord {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.list)
+}
+
+// noteOpen remembers a baba as open.
+func (v *Voss) noteOpen(baba *liveBaba) {
+	known := baba.facts()
+	v.open.put(contracts.OpenBabaRecord{
+		BabaID:   baba.id,
+		Skill:    baba.skill,
+		HomeDir:  known.homeDir,
+		Title:    known.title,
+		OpenedAt: nowISO(),
+		Birth:    contracts.Birth{Name: known.name, Avatar: known.avatar},
+	})
 }

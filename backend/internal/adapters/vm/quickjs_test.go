@@ -120,9 +120,9 @@ var notesDist = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "note
 // builtProgram reads a dist folder as the voss does before it starts a VM.
 func builtProgram(t *testing.T, distDir string) string {
 	t.Helper()
-	code, err := LoadBundle(distDir)
+	code, err := NewQuickJS().ReadProgram(distDir)
 	if err != nil {
-		t.Fatalf("LoadBundle: %v", err)
+		t.Fatalf("ReadProgram: %v", err)
 	}
 	return code
 }
@@ -479,9 +479,9 @@ func TestBundleLoader_InlinesLocalChunksAndGuardsTraversal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	raw, err := LoadBundle(dir)
+	raw, err := NewQuickJS().ReadProgram(dir)
 	if err != nil {
-		t.Fatalf("LoadBundle: %v", err)
+		t.Fatalf("ReadProgram: %v", err)
 	}
 	prepared := prepareModuleForSandbox(raw)
 	if strings.Contains(prepared, "export ") || strings.Contains(prepared, "import ") {
@@ -496,7 +496,7 @@ func TestBundleLoader_InlinesLocalChunksAndGuardsTraversal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(badDir, "blueprint.js"), []byte(`import { x } from "./../outside.js";`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadBundle(badDir); err == nil {
+	if _, err := NewQuickJS().ReadProgram(badDir); err == nil {
 		t.Fatal("expected error for escaping relative import")
 	}
 }

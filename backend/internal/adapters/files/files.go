@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 // Abs makes a path absolute and clean.
@@ -108,4 +110,43 @@ func fill(tmp *os.File, content []byte) error {
 		return fmt.Errorf("close temp file %q: %w", tmp.Name(), err)
 	}
 	return nil
+}
+
+// Disk is the file system of this computer.
+type Disk struct{}
+
+var _ contracts.Files = Disk{}
+
+func (Disk) Abs(path string) string { return Abs(path) }
+
+func (Disk) IsDir(path string) bool { return IsDir(path) }
+
+func (d Disk) ExpandUser(typed string) string { return ExpandUser(typed, d.UserHome()) }
+
+func (Disk) UserHome() string {
+	dir, _ := os.UserHomeDir()
+	return dir
+}
+
+// ReadInside reads a file below dir, and nothing a path or a link leads to outside of it.
+func (Disk) ReadInside(dir, path string) ([]byte, error) {
+	full := filepath.Join(dir, path)
+	if !isBelow(dir, full) {
+		return nil, contracts.ErrOutside
+	}
+	info, err := os.Stat(full)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, fs.ErrNotExist
+	}
+	realDir, errDir := filepath.EvalSymlinks(dir)
+	realFull, errFull := filepath.EvalSymlinks(full)
+	if errDir == nil && errFull == nil && !isBelow(realDir, realFull) {
+		return nil, contracts.ErrOutside
+	}
+	return os.ReadFile(full)
+}
+
+func isBelow(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && filepath.IsLocal(rel)
 }

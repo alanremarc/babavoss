@@ -1,0 +1,100 @@
+// What the voss asks of a VM: a view, an action, the state, and to take a state.
+package voss
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
+)
+
+// ask makes one request of a VM and waits for its answer, at most askTimeout. On behalf of op, it names the request as
+// the cause of the host calls it leads to, and time spent waiting for the person does not count.
+func ask[T any](
+	ctx context.Context,
+	v *Voss,
+	op *operation,
+	vm contracts.VM,
+	cause contracts.CallCause,
+	request func(ctx context.Context, cause *contracts.CallCause) (T, error),
+) (T, error) {
+	var named *contracts.CallCause
+	if op != nil {
+		cause.ID, cause.Actor = v.nextID("rpc"), op.actor
+		named = &cause
+		op.asked(cause.ID)
+		defer op.answered()
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	type answer struct {
+		value T
+		err   error
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		value, err := request(ctx, named)
+		answered <- answer{value, err}
+	}()
+
+	timer := time.NewTimer(v.askTimeout)
+	defer timer.Stop()
+	for {
+		select {
+		case got := <-answered:
+			return got.value, got.err
+		case <-timer.C:
+			if left := op.remaining(v.askTimeout); left > 0 {
+				timer.Reset(left)
+				continue
+			}
+			err := fmt.Errorf("the VM %s did not answer in time", vm.ID())
+			v.logf("%v", err)
+			var none T
+			return none, err
+		}
+	}
+}
+
+// askView asks for the view at route, "/" when it is empty, and completes what the program left out.
+func (v *Voss) askView(ctx context.Context, op *operation, vm contracts.VM, route string) (contracts.BabaView, error) {
+	route = cmp.Or(route, "/")
+	view, err := ask(ctx, v, op, vm, contracts.CallCause{Route: route},
+		func(ctx context.Context, cause *contracts.CallCause) (contracts.BabaView, error) {
+			return vm.View(ctx, route, cause)
+		})
+	if err != nil {
+		return contracts.BabaView{}, err
+	}
+	view.Route = cmp.Or(view.Route, route)
+	if view.Facts == nil {
+		view.Facts = map[string]any{}
+	}
+	if view.Actions == nil {
+		view.Actions = []contracts.ActionDescriptor{}
+	}
+	return view, nil
+}
+
+func (v *Voss) askAct(ctx context.Context, op *operation, vm contracts.VM, req actRequest) (contracts.ActResult, error) {
+	return ask(ctx, v, op, vm, contracts.CallCause{Action: req.action, Route: req.route},
+		func(ctx context.Context, cause *contracts.CallCause) (contracts.ActResult, error) {
+			return vm.Act(ctx, req.action, req.payload, req.route, cause)
+		})
+}
+
+func (v *Voss) askDump(ctx context.Context, vm contracts.VM) (any, error) {
+	return ask(ctx, v, nil, vm, contracts.CallCause{},
+		func(ctx context.Context, _ *contracts.CallCause) (any, error) { return vm.Dump(ctx) })
+}
+
+func (v *Voss) askLoad(ctx context.Context, vm contracts.VM, state any) error {
+	_, err := ask(ctx, v, nil, vm, contracts.CallCause{},
+		func(ctx context.Context, _ *contracts.CallCause) (struct{}, error) {
+			return struct{}{}, vm.Load(ctx, state)
+		})
+	return err
+}

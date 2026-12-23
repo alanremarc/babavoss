@@ -1,139 +1,105 @@
-// Audit log enrichment, layered audit settings, and self-diagnostics.
+// The audit log: what happened to babas and who did it, and what it says about trouble.
 package voss
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// ReadAuditOptions configures filtering for ReadAudit.
-type ReadAuditOptions struct {
-	BabaID   string
-	Skill    string
-	HomeDir  string
-	HomeSlug string
-	Scope    string
+// record writes down what somebody did to a baba.
+func (v *Voss) record(ctx context.Context, baba *liveBaba, event contracts.AuditEvent) {
+	event.TS, event.BabaID, event.Skill = nowISO(), baba.id, baba.skill
+	_ = v.appendAudit(ctx, event)
 }
 
-func (d *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) error {
-	if d.isStopped() {
+func (v *Voss) recordStatus(ctx context.Context, baba *liveBaba, from, to contracts.BabaStatus, reason contracts.BabaTransitionReason, actor contracts.AuditActor) {
+	v.record(ctx, baba, contracts.AuditEvent{Actor: actor, Kind: contracts.AuditKindBaba, From: from, To: to, Reason: string(reason)})
+}
+
+// noteStatus records a change of a baba's status, if there was one, and tells Studio.
+func (v *Voss) noteStatus(ctx context.Context, baba *liveBaba, effect *contracts.BabaTransitionEffect, actor contracts.AuditActor) {
+	if effect != nil {
+		v.recordStatus(ctx, baba, effect.From, effect.To, effect.Reason, actor)
+		v.tellStatusChanged(baba.id)
+	}
+}
+
+// appendAudit completes an event with the home, the code, and the scope of its baba, and appends it unless auditing is off.
+func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) error {
+	if v.isStopped() {
 		return nil
 	}
-	if ctx == nil {
-		ctx = context.Background()
+	var known facts
+	if baba := v.liveBaba(event.BabaID); baba != nil {
+		known = baba.facts()
+	}
+	event.HomeDir = cmp.Or(event.HomeDir, known.homeDir)
+	if settings, err := v.auditSettingsOf(ctx, event.HomeDir); err == nil && !settings.Effective.Enabled {
+		return nil
 	}
 
-	homeDir := event.HomeDir
-	if homeDir == "" {
-		if slot := d.getSlot(event.BabaID); slot != nil {
-			homeDir = slot.getHomeDir()
+	event.BundleSha256 = cmp.Or(event.BundleSha256, known.bundleSha())
+	source := known.source
+	if event.Scope == "" && source == "" && event.HomeDir != "" {
+		if skill, err := v.skills.Find(ctx, event.HomeDir, event.Skill); err == nil && skill != nil {
+			source = skill.Source
+			event.BundleSha256 = cmp.Or(event.BundleSha256, skill.BundleSha256)
 		}
 	}
-
-	if auditCfg, err := d.GetLayeredAuditSettings(ctx, homeDir); err == nil {
-		if !auditCfg.Effective.Enabled {
-			return nil
+	if event.Scope == "" && source != "" {
+		event.Scope = string(contracts.ScopeHome)
+		if source == contracts.SkillSourceGlobal {
+			event.Scope = string(contracts.ScopePerson)
 		}
 	}
-
-	scope := event.Scope
-	bundleSha := event.BundleSha256
-	if slot := d.getSlot(event.BabaID); slot != nil && bundleSha == "" {
-		bundleSha = slot.bundleSha()
-	}
-	if scope == "" {
-		if slot := d.getSlot(event.BabaID); slot != nil {
-			switch slot.getSkillSource() {
-			case contracts.SkillSourceGlobal:
-				scope = "person"
-			case contracts.SkillSourceHome:
-				scope = "home"
-			}
-		}
-		if scope == "" && homeDir != "" {
-			if skill, err := d.registry.Find(ctx, homeDir, event.Skill); err == nil && skill != nil {
-				if skill.Source == contracts.SkillSourceGlobal {
-					scope = "person"
-				} else {
-					scope = "home"
-				}
-				if bundleSha == "" {
-					bundleSha = skill.BundleSha256
-				}
-			}
-		}
-	}
-
-	enriched := event
-	enriched.HomeDir = homeDir
-	enriched.Scope = scope
-	enriched.BundleSha256 = bundleSha
-
-	if err := d.audit.Append(ctx, enriched); err != nil {
+	if err := v.audit.Append(ctx, event); err != nil {
 		return err
 	}
-	d.emitStudioEvent(contracts.StudioEventAuditEvent, enriched)
+	v.tell(contracts.StudioEventAuditEvent, event)
 	return nil
 }
 
-// GetLayeredAuditSettings merges the person's, the home's, and local audit settings layers.
-func (d *Voss) GetLayeredAuditSettings(ctx context.Context, homeDir string) (contracts.LayeredAuditSettings, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	person, err := d.auditSettings.LoadLayer(ctx, contracts.LayerPerson, "")
+// auditSettingsOf merges the person's, the home's, and the local audit settings.
+func (v *Voss) auditSettingsOf(ctx context.Context, homeDir string) (contracts.LayeredAuditSettings, error) {
+	person, err := v.auditSettings.LoadLayer(ctx, contracts.LayerPerson, "")
 	if err != nil {
 		return contracts.LayeredAuditSettings{}, err
 	}
-	inputs := contracts.AuditSettingsLayers{Person: person}
+	layers := contracts.AuditSettingsLayers{Person: person}
 	if homeDir != "" {
-		if home, hErr := d.auditSettings.LoadLayer(ctx, contracts.LayerHome, homeDir); hErr == nil {
-			inputs.Home = &home
+		if home, err := v.auditSettings.LoadLayer(ctx, contracts.LayerHome, homeDir); err == nil {
+			layers.Home = &home
 		}
-		if loc, lErr := d.auditSettings.LoadLayer(ctx, contracts.LayerLocal, homeDir); lErr == nil {
-			inputs.Local = &loc
+		if local, err := v.auditSettings.LoadLayer(ctx, contracts.LayerLocal, homeDir); err == nil {
+			layers.Local = &local
 		}
 	}
-	return core.MergeAuditSettingsLayers(inputs, d.auditSettings.LayerFiles(homeDir)), nil
+	return core.MergeAuditSettingsLayers(layers, v.auditSettings.LayerFiles(homeDir)), nil
 }
 
-// UpdateAuditSettings updates or resets a config layer of audit settings.
-func (d *Voss) UpdateAuditSettings(ctx context.Context, req contracts.ApiAuditSettingsPatchRequest) (contracts.LayeredAuditSettings, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	resolvedDir := d.resolveHomeDirFromParams(ctx, req.Home, req.HomeDir)
-	layer := req.Layer
-	if layer == "" {
-		if resolvedDir != "" {
-			layer = contracts.LayerLocal
-		} else {
-			layer = contracts.LayerPerson
-		}
-	}
-	if layer != contracts.LayerPerson && resolvedDir == "" {
-		return contracts.LayeredAuditSettings{}, fmt.Errorf(`Home is required to update "%s" audit settings`, layer)
-	}
-
-	if req.Reset {
-		if _, err := d.auditSettings.ResetLayer(ctx, layer, resolvedDir); err != nil {
-			return contracts.LayeredAuditSettings{}, err
-		}
-	} else {
-		if _, err := d.auditSettings.PatchLayer(ctx, layer, req.AuditSettingsPatch, resolvedDir); err != nil {
-			return contracts.LayeredAuditSettings{}, err
-		}
-	}
-
-	updated, err := d.GetLayeredAuditSettings(ctx, resolvedDir)
+// changeAuditSettings changes or clears one layer of the audit settings.
+func (v *Voss) changeAuditSettings(ctx context.Context, homeDir string, req contracts.ApiAuditSettingsPatchRequest) (contracts.LayeredAuditSettings, error) {
+	layer, _, err := layerToChange(req.Layer, homeDir, "audit settings")
 	if err != nil {
 		return contracts.LayeredAuditSettings{}, err
 	}
-
-	d.emitStudioEvent(contracts.StudioEventAuditEvent, contracts.AuditEvent{
+	if req.Reset {
+		_, err = v.auditSettings.ResetLayer(ctx, layer, homeDir)
+	} else {
+		_, err = v.auditSettings.PatchLayer(ctx, layer, req.AuditSettingsPatch, homeDir)
+	}
+	if err != nil {
+		return contracts.LayeredAuditSettings{}, err
+	}
+	changed, err := v.auditSettingsOf(ctx, homeDir)
+	if err != nil {
+		return contracts.LayeredAuditSettings{}, err
+	}
+	// Studio reads the audit again when it hears of an event, so it hears of one that is not written down.
+	v.tell(contracts.StudioEventAuditEvent, contracts.AuditEvent{
 		TS:     nowISO(),
 		BabaID: "studio",
 		Skill:  "babavoss",
@@ -143,12 +109,71 @@ func (d *Voss) UpdateAuditSettings(ctx context.Context, req contracts.ApiAuditSe
 		To:     contracts.BabaAsleep,
 		Reason: "closed",
 	})
-	return updated, nil
+	return changed, nil
+}
+
+// auditQuery narrows the audit to a baba, a skill, or a home. Without a scope, a home means the home's.
+type auditQuery struct {
+	babaID   string
+	skill    string
+	homeDir  string
+	homeSlug string
+	scope    contracts.SkillScope
+}
+
+// readAudit reads the audit events that are asked for, the journal beside them, and what they say about trouble.
+func (v *Voss) readAudit(ctx context.Context, query auditQuery) (contracts.ApiAuditResponse, error) {
+	all, err := v.audit.Read(ctx, query.babaID)
+	if err != nil {
+		return contracts.ApiAuditResponse{}, err
+	}
+	scope := query.scope
+	switch scope {
+	case contracts.ScopeAll, contracts.ScopeHome, contracts.ScopePerson:
+	default:
+		scope = contracts.ScopeAll
+		if query.homeDir != "" {
+			scope = contracts.ScopeHome
+		}
+	}
+	homeDir := ""
+	if scope == contracts.ScopeHome {
+		homeDir = v.abs(query.homeDir)
+	}
+
+	events := make([]contracts.AuditEvent, 0, len(all))
+	for _, event := range all {
+		if (query.skill != "" && event.Skill != query.skill) ||
+			(scope == contracts.ScopePerson && event.Scope != string(contracts.ScopePerson)) ||
+			(homeDir != "" && v.abs(event.HomeDir) != homeDir) {
+			continue
+		}
+		events = append(events, event)
+	}
+	settings, err := v.auditSettingsOf(ctx, homeDir)
+	if err != nil {
+		return contracts.ApiAuditResponse{}, err
+	}
+	// The journal rides along with its skill's audit: telemetry says what went wrong, the journal says why.
+	journal, err := v.journalEntries(ctx, homeDir, query.skill, query.babaID)
+	if err != nil {
+		return contracts.ApiAuditResponse{}, err
+	}
+	return contracts.ApiAuditResponse{
+		BabaID:   query.babaID,
+		Skill:    query.skill,
+		Scope:    string(scope),
+		HomeSlug: query.homeSlug,
+		Events:   events,
+		Journal:  journal,
+		Report:   core.AnalyzeAuditEvents(events, core.DiagnoseOptions{Thresholds: thresholdsToPatch(settings.Effective.Thresholds)}),
+		Settings: &settings,
+	}, nil
 }
 
 func thresholdsToPatch(t contracts.DiagnosticThresholds) *contracts.DiagnosticThresholdsPatch {
-	f := func(v int) *float64 {
-		x := float64(v)
+	f := func(n int) *float64 {
+		x := float64(n)
 		return &x
 	}
 	return &contracts.DiagnosticThresholdsPatch{
@@ -160,88 +185,4 @@ func thresholdsToPatch(t contracts.DiagnosticThresholds) *contracts.DiagnosticTh
 		SlowCallMs:          f(t.SlowCallMs),
 		UndeclaredPathCount: f(t.UndeclaredPathCount),
 	}
-}
-
-// ReadAudit reads and filters audit events and computes the self-diagnostics report.
-func (d *Voss) ReadAudit(ctx context.Context, opts ReadAuditOptions) (contracts.ApiAuditResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	rawEvents, err := d.audit.Read(ctx, opts.BabaID)
-	if err != nil {
-		return contracts.ApiAuditResponse{}, err
-	}
-
-	scope := opts.Scope
-	if scope == "" {
-		if opts.HomeDir != "" {
-			scope = "home"
-		} else {
-			scope = "all"
-		}
-	}
-	targetHomeDir := ""
-	if opts.HomeDir != "" {
-		targetHomeDir = absCleanPath(opts.HomeDir)
-	}
-
-	events := make([]contracts.AuditEvent, 0, len(rawEvents))
-	for _, ev := range rawEvents {
-		if opts.Skill != "" && ev.Skill != opts.Skill {
-			continue
-		}
-		if scope == "person" {
-			if ev.Scope != "person" {
-				continue
-			}
-		} else if scope == "home" && targetHomeDir != "" {
-			if ev.HomeDir == "" || absCleanPath(ev.HomeDir) != targetHomeDir {
-				continue
-			}
-		}
-		events = append(events, ev)
-	}
-
-	auditHomeDir := ""
-	if scope == "home" {
-		auditHomeDir = targetHomeDir
-	}
-	auditSettings, err := d.GetLayeredAuditSettings(ctx, auditHomeDir)
-	if err != nil {
-		return contracts.ApiAuditResponse{}, err
-	}
-
-	report := core.AnalyzeAuditEvents(events, core.DiagnoseOptions{
-		Thresholds: thresholdsToPatch(auditSettings.Effective.Thresholds),
-	})
-
-	// The journal rides along with its skill's audit: telemetry says what went wrong, the journal says why.
-	journal, err := d.readJournalEntries(ctx, auditHomeDir, opts.Skill, opts.BabaID)
-	if err != nil {
-		return contracts.ApiAuditResponse{}, err
-	}
-
-	return contracts.ApiAuditResponse{
-		BabaID:   opts.BabaID,
-		Skill:    opts.Skill,
-		Scope:    scope,
-		HomeSlug: opts.HomeSlug,
-		Events:   events,
-		Journal:  journal,
-		Report:   report,
-		Settings: &auditSettings,
-	}, nil
-}
-
-// Diagnose runs self-diagnostics over audit events (globally or for a single babaId).
-func (d *Voss) Diagnose(ctx context.Context, babaID string) (contracts.ApiDiagnoseResponse, error) {
-	res, err := d.ReadAudit(ctx, ReadAuditOptions{BabaID: babaID})
-	if err != nil {
-		return contracts.ApiDiagnoseResponse{}, err
-	}
-	return contracts.ApiDiagnoseResponse{
-		BabaID: babaID,
-		Report: res.Report,
-	}, nil
 }

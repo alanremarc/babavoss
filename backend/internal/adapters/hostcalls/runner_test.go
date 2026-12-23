@@ -85,7 +85,7 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	}
 
 	audit := newMemAuditLog()
-	calls := NewRunner(audit, nil)
+	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
 	declared := &contracts.DeclaredPaths{
@@ -184,7 +184,7 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	ctx := context.Background()
 	home := canonicalizeHome(t.TempDir())
 	audit := newMemAuditLog()
-	calls := NewRunner(audit, nil)
+	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
 	declared := &contracts.DeclaredPaths{
@@ -276,7 +276,7 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 	}
 
 	audit := newMemAuditLog()
-	calls := NewRunner(audit, nil)
+	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
 	declared := &contracts.DeclaredPaths{
@@ -352,7 +352,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	}
 
 	audit := newMemAuditLog()
-	calls := NewRunner(audit, nil)
+	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
 	skill := makeTestSkill(home, nil)
@@ -400,7 +400,7 @@ func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 	defer srv.Close()
 
 	audit := newMemAuditLog()
-	calls := NewRunner(audit, nil)
+	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
 	skill := makeTestSkill(home, nil)

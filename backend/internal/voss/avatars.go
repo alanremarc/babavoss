@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
@@ -21,19 +20,18 @@ func avatarVersion(svg string) string {
 	return hex.EncodeToString(sum[:6])
 }
 
-func orDefault(svg string, draw func() string) string {
-	if svg != "" {
-		return svg
-	}
-	return draw()
-}
-
 func avatarOfBaba(babaID, svg string) string {
-	return orDefault(svg, func() string { return core.DefaultAvatar(babaID) })
+	if svg == "" {
+		return core.DefaultAvatar(babaID)
+	}
+	return svg
 }
 
 func avatarOfBlueprint(skill, svg string) string {
-	return orDefault(svg, func() string { return core.DefaultMark(skill) })
+	if svg == "" {
+		return core.DefaultMark(skill)
+	}
+	return svg
 }
 
 func babaAvatarURL(babaID, svg string) string {
@@ -52,12 +50,12 @@ func blueprintAvatarURL(homeDir, skill, svg string) string {
 type blueprintAvatars func(homeDir, skill string) (svg string, found bool)
 
 // blueprintAvatars answers for many babas at once and reads every home's blueprints one time.
-func (d *Voss) blueprintAvatars(ctx context.Context) blueprintAvatars {
+func (v *Voss) blueprintAvatars(ctx context.Context) blueprintAvatars {
 	byHome := make(map[string]map[string]string)
 	return func(homeDir, skill string) (string, bool) {
 		drawn, read := byHome[homeDir]
 		if !read {
-			drawn, _ = d.registry.Avatars(ctx, homeDir)
+			drawn, _ = v.skills.Avatars(ctx, homeDir)
 			byHome[homeDir] = drawn
 		}
 		svg, found := drawn[skill]
@@ -66,31 +64,29 @@ func (d *Voss) blueprintAvatars(ctx context.Context) blueprintAvatars {
 }
 
 // drawnFor is the blueprint's image beside a baba: the blueprint's own as it is now, or the one the baba brought along.
-func (d *Voss) drawnFor(homeDir, babaID, skill string, blueprints blueprintAvatars) string {
+func (v *Voss) drawnFor(homeDir, babaID, skill string, blueprints blueprintAvatars) string {
 	if svg, found := blueprints(homeDir, skill); found {
 		return svg
 	}
-	if code, _ := d.saves.Code(homeDir, babaID); code != nil {
+	if code, _ := v.saves.Code(homeDir, babaID); code != nil {
 		return code.Avatar
 	}
 	return ""
 }
 
 // babaAvatar finds a baba's image, wherever the baba is. One that was deleted still shows the default for its id.
-func (d *Voss) babaAvatar(ctx context.Context, babaID string) string {
-	if slot := d.getSlot(babaID); slot != nil {
-		if svg := slot.getAvatar(); svg != "" {
-			return svg
-		}
+func (v *Voss) babaAvatar(ctx context.Context, babaID string) string {
+	if baba := v.liveBaba(babaID); baba != nil && baba.facts().avatar != "" {
+		return baba.facts().avatar
 	}
-	if saved, err := d.saves.Load(ctx, babaID); err == nil && saved != nil {
+	if saved, err := v.saves.Load(ctx, babaID); err == nil && saved != nil {
 		return avatarOfBaba(babaID, saved.Avatar)
 	}
-	open, _ := d.getOpenBaba(babaID)
+	open, _ := v.open.get(babaID)
 	return avatarOfBaba(babaID, open.Avatar)
 }
 
-func (d *Voss) serveAvatar(w http.ResponseWriter, r *http.Request) {
+func (v *Voss) serveAvatar(w http.ResponseWriter, r *http.Request) {
 	kind, file, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, avatarPath), "/")
 	id, isSVG := strings.CutSuffix(file, ".svg")
 	if !isSVG || !core.IsValidSlug(id) {
@@ -100,10 +96,10 @@ func (d *Voss) serveAvatar(w http.ResponseWriter, r *http.Request) {
 	svg := ""
 	switch kind {
 	case "babas":
-		svg = d.babaAvatar(r.Context(), id)
+		svg = v.babaAvatar(r.Context(), id)
 	case "blueprints":
-		homeDir := absCleanPath(r.URL.Query().Get("homeDir"))
-		svg = avatarOfBlueprint(id, d.drawnFor(homeDir, r.URL.Query().Get("baba"), id, d.blueprintAvatars(r.Context())))
+		homeDir := v.abs(r.URL.Query().Get("homeDir"))
+		svg = avatarOfBlueprint(id, v.drawnFor(homeDir, r.URL.Query().Get("baba"), id, v.blueprintAvatars(r.Context())))
 	default:
 		http.NotFound(w, r)
 		return
@@ -126,35 +122,4 @@ func (d *Voss) serveAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte(svg))
-}
-
-// AvatarBaba gives a baba another image: the one it is handed, or a newly drawn one. The state does not change, so gen stays.
-func (d *Voss) AvatarBaba(ctx context.Context, target string, req contracts.ApiAvatarBabaRequest) (contracts.ApiAvatarBabaResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	given := ""
-	if strings.TrimSpace(req.SVG) != "" {
-		svg, err := core.CleanAvatar(req.SVG)
-		if err != nil {
-			return contracts.ApiAvatarBabaResponse{}, err
-		}
-		given = svg
-	}
-	res := contracts.ApiAvatarBabaResponse{OK: true}
-	slot, err := d.identify(ctx, target, req.HomeDir, func(ctx context.Context, slot *babaRuntimeSlot) {
-		if given == "" {
-			d.birthMu.Lock()
-			defer d.birthMu.Unlock()
-			var birth contracts.Birth
-			birth, res.Problem = d.bear(ctx, slot, slot.babaID+"-"+randomHex(4))
-			given = birth.Avatar
-		}
-		slot.setIdentity(identity{name: slot.getName(), avatar: given, chosen: true})
-	})
-	if err != nil {
-		return contracts.ApiAvatarBabaResponse{}, err
-	}
-	res.BabaID, res.Name = slot.babaID, slot.getName()
-	return res, nil
 }

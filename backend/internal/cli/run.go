@@ -26,7 +26,8 @@ type Deps struct {
 	// ReadVossInfo returns nil when no voss wrote where it runs.
 	ReadVossInfo      func(dataDir string) (*contracts.VossInfo, error)
 	RemoveVossInfo    func(dataDir string) error
-	NewServiceManager func(spec contracts.ServiceSpec) contracts.ServiceManager
+	NewServiceManager contracts.NewServiceManager
+	ProcessAlive      func(pid int) bool
 	RunForegroundVoss func(ctx context.Context, dataDir, homeDir string, port *int) error
 }
 

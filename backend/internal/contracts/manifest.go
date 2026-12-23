@@ -76,3 +76,12 @@ type DiscoveredSkill struct {
 func (s DiscoveredSkill) Built() bool {
 	return s.BundleSha256 != ""
 }
+
+// SkillScope says whose skills are meant: a home's, the person's, or both.
+type SkillScope string
+
+const (
+	ScopeAll    SkillScope = "all"
+	ScopeHome   SkillScope = "home"
+	ScopePerson SkillScope = "person"
+)

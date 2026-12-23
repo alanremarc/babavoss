@@ -10,6 +10,7 @@ import (
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/git"
+	"github.com/alanremarc/babavoss/backend/internal/adapters/skills"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -71,13 +72,7 @@ func resolveUserHomeDir(userHomeDir string) string {
 func countDirSkills(dir string) (skillCount int, babaCount int) {
 	seenSkills := make(map[string]struct{})
 	seenBabas := make(map[string]struct{})
-	candidates := []string{
-		filepath.Join(dir, ".agents", "skills"),
-		filepath.Join(dir, ".claude", "skills"),
-		filepath.Join(dir, "skills"),
-	}
-
-	for _, root := range candidates {
+	for _, root := range skills.HomeSkillDirs(dir) {
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			continue
@@ -152,9 +147,9 @@ func entryScore(e contracts.FsDirectoryEntry) int {
 	return score
 }
 
-// DiscoverLocalHomes scans standard home roots (plus any extra roots) for git repos, worktrees, and skill homes.
-func DiscoverLocalHomes(opts Options) contracts.ApiFsDiscoverResponse {
-	userHomeDir := resolveUserHomeDir(opts.UserHomeDir)
+// Discover scans the usual places, and extraRoots, for git repos, worktrees, and folders with skills.
+func (p Picker) Discover(extraRoots []string) contracts.ApiFsDiscoverResponse {
+	userHomeDir := resolveUserHomeDir(p.UserHomeDir)
 
 	var roots []string
 	seenRoots := make(map[string]struct{})
@@ -169,8 +164,8 @@ func DiscoverLocalHomes(opts Options) contracts.ApiFsDiscoverResponse {
 		}
 	}
 
-	if opts.ScanRoots != nil {
-		for _, r := range opts.ScanRoots {
+	if p.ScanRoots != nil {
+		for _, r := range p.ScanRoots {
 			addRoot(r)
 		}
 	} else {
@@ -179,7 +174,7 @@ func DiscoverLocalHomes(opts Options) contracts.ApiFsDiscoverResponse {
 		}
 	}
 
-	for _, extra := range opts.ExtraRoots {
+	for _, extra := range extraRoots {
 		addRoot(extra)
 	}
 
@@ -257,7 +252,7 @@ func DiscoverLocalHomes(opts Options) contracts.ApiFsDiscoverResponse {
 
 	return contracts.ApiFsDiscoverResponse{
 		UserHomeDir:           userHomeDir,
-		NativePickerSupported: nativePickerSupported(opts),
+		NativePickerSupported: p.nativeSupported(),
 		Homes:                 homes,
 	}
 }
@@ -267,9 +262,9 @@ func looksLikeHome(entry contracts.FsDirectoryEntry) bool {
 	return entry.IsGit || entry.BabaCount > 0 || entry.SkillCount > 0
 }
 
-// BrowseDirectory lists subdirectories for path browsing and prefix completion: homes first, each group by name.
-func BrowseDirectory(rawPath string, opts Options) contracts.ApiFsBrowseResponse {
-	userHomeDir := resolveUserHomeDir(opts.UserHomeDir)
+// Browse lists subdirectories for path browsing and prefix completion: homes first, each group by name.
+func (p Picker) Browse(rawPath string) contracts.ApiFsBrowseResponse {
+	userHomeDir := resolveUserHomeDir(p.UserHomeDir)
 	input := strings.TrimSpace(rawPath)
 
 	var targetDir string

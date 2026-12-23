@@ -137,6 +137,52 @@ func ResetSettings(held contracts.StudioSettingsPatch, keys []contracts.StudioSe
 	return SanitizeSettingsPatch(&held)
 }
 
+// OverlaySettings is settings with the values set in patch instead of their own.
+func OverlaySettings(settings contracts.StudioSettings, patch contracts.StudioSettingsPatch) contracts.StudioSettings {
+	out, _ := applySettings(settings, SanitizeSettingsPatch(&patch))
+	return out
+}
+
+func applySettings(base contracts.StudioSettings, patch contracts.StudioSettingsPatch) (_ contracts.StudioSettings, set []contracts.StudioSettingKey) {
+	if patch.Mode != nil {
+		base.Mode = *patch.Mode
+		set = append(set, contracts.SettingKeyMode)
+	}
+	if patch.Theme != nil {
+		base.Theme = *patch.Theme
+		set = append(set, contracts.SettingKeyTheme)
+	}
+	if patch.Hue != nil {
+		base.Hue = *patch.Hue
+		set = append(set, contracts.SettingKeyHue)
+	}
+	if patch.Tint != nil {
+		base.Tint = *patch.Tint
+		set = append(set, contracts.SettingKeyTint)
+	}
+	if patch.Vivid != nil {
+		base.Vivid = *patch.Vivid
+		set = append(set, contracts.SettingKeyVivid)
+	}
+	if patch.Side != nil {
+		base.Side = *patch.Side
+		set = append(set, contracts.SettingKeySide)
+	}
+	if patch.Motion != nil {
+		base.Motion = *patch.Motion
+		set = append(set, contracts.SettingKeyMotion)
+	}
+	if patch.Scale != nil {
+		base.Scale = *patch.Scale
+		set = append(set, contracts.SettingKeyScale)
+	}
+	if patch.Calls != nil {
+		base.Calls = OverlayCallControls(base.Calls, patch.Calls)
+		set = append(set, contracts.SettingKeyCalls)
+	}
+	return base, set
+}
+
 // MergeSettingsLayers merges settings in default -> person -> home -> local order with per-key provenance.
 func MergeSettingsLayers(layers contracts.SettingsLayers, files contracts.LayerFiles) contracts.LayeredSettingsSnapshot {
 	person := SanitizeSettingsPatch(&layers.Person)
@@ -168,41 +214,10 @@ func MergeSettingsLayers(layers contracts.SettingsLayers, files contracts.LayerF
 		if patch == nil {
 			return
 		}
-		if patch.Mode != nil {
-			effective.Mode = *patch.Mode
-			origins[contracts.SettingKeyMode] = origin
-		}
-		if patch.Theme != nil {
-			effective.Theme = *patch.Theme
-			origins[contracts.SettingKeyTheme] = origin
-		}
-		if patch.Hue != nil {
-			effective.Hue = *patch.Hue
-			origins[contracts.SettingKeyHue] = origin
-		}
-		if patch.Tint != nil {
-			effective.Tint = *patch.Tint
-			origins[contracts.SettingKeyTint] = origin
-		}
-		if patch.Vivid != nil {
-			effective.Vivid = *patch.Vivid
-			origins[contracts.SettingKeyVivid] = origin
-		}
-		if patch.Side != nil {
-			effective.Side = *patch.Side
-			origins[contracts.SettingKeySide] = origin
-		}
-		if patch.Motion != nil {
-			effective.Motion = *patch.Motion
-			origins[contracts.SettingKeyMotion] = origin
-		}
-		if patch.Scale != nil {
-			effective.Scale = *patch.Scale
-			origins[contracts.SettingKeyScale] = origin
-		}
-		if patch.Calls != nil {
-			effective.Calls = OverlayCallControls(effective.Calls, patch.Calls)
-			origins[contracts.SettingKeyCalls] = origin
+		var set []contracts.StudioSettingKey
+		effective, set = applySettings(effective, *patch)
+		for _, key := range set {
+			origins[key] = origin
 		}
 	}
 

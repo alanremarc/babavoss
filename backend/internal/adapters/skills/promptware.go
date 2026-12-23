@@ -15,15 +15,6 @@ import (
 
 const maxDocBytes = 256 * 1024
 
-// PromptwareScope selects which skill roots are scanned.
-type PromptwareScope string
-
-const (
-	ScopeAll    PromptwareScope = "all"
-	ScopeHome   PromptwareScope = "home"
-	ScopePerson PromptwareScope = "person"
-)
-
 func isInside(root, target string) bool {
 	if target == root {
 		return true
@@ -95,29 +86,36 @@ func resolveSkillDirRoot(skillDir string) (string, bool) {
 	return realRoot, true
 }
 
+// Promptware reads the promptware of a home, and of the person.
+type Promptware struct {
+	globalSkillDirs []string
+}
+
+// NewPromptware reads globalSkillDirs as the person's own, before the folders an agent keeps in their home folder.
+func NewPromptware(globalSkillDirs ...string) *Promptware {
+	return &Promptware{globalSkillDirs: globalSkillDirs}
+}
+
 type scanRoot struct {
 	dir      string
 	userHome bool
 }
 
-// ScanPromptware scans home and/or userHome skill roots in precedence order,
-// returning a map keyed by normalized skill slug.
-func ScanPromptware(homeDir, extraUserHomeDir string, scope PromptwareScope) map[string]salience.AnalyzedSkill {
+// scan reads the skills of a scope by slug. Of two with one slug, the one in the earlier folder wins.
+func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string]salience.AnalyzedSkill {
 	absHome := files.Abs(homeDir)
 
 	roots := []scanRoot{}
-	if scope == ScopeAll || scope == ScopeHome {
-		roots = append(roots,
-			scanRoot{dir: filepath.Join(absHome, ".agents", "skills"), userHome: false},
-			scanRoot{dir: filepath.Join(absHome, ".claude", "skills"), userHome: false},
-			scanRoot{dir: filepath.Join(absHome, "skills"), userHome: false},
-		)
+	if scope == contracts.ScopeAll || scope == contracts.ScopeHome {
+		for _, dir := range HomeSkillDirs(absHome) {
+			roots = append(roots, scanRoot{dir: dir})
+		}
 	}
 
 	userHomeDir, _ := os.UserHomeDir()
-	if scope == ScopeAll || scope == ScopePerson {
-		if extraUserHomeDir != "" {
-			roots = append(roots, scanRoot{dir: extraUserHomeDir, userHome: true})
+	if scope == contracts.ScopeAll || scope == contracts.ScopePerson {
+		for _, dir := range p.globalSkillDirs {
+			roots = append(roots, scanRoot{dir: dir, userHome: true})
 		}
 		if userHomeDir != "" {
 			roots = append(roots,
@@ -221,9 +219,9 @@ func ScanPromptware(homeDir, extraUserHomeDir string, scope PromptwareScope) map
 	return found
 }
 
-// ListPromptware builds the Level 1 home payload for GET /__api/promptware.
-func ListPromptware(homeDir, extraUserHomeDir string, scope PromptwareScope) salience.SkillsView {
-	scanned := ScanPromptware(homeDir, extraUserHomeDir, scope)
+// List sums up every skill of a scope.
+func (p *Promptware) List(homeDir string, scope contracts.SkillScope) salience.SkillsView {
+	scanned := p.scan(homeDir, scope)
 	skills := make([]salience.SkillSummary, 0, len(scanned))
 	for _, a := range scanned {
 		skills = append(skills, a.Summary)
@@ -237,7 +235,7 @@ func ListPromptware(homeDir, extraUserHomeDir string, scope PromptwareScope) sal
 
 	title := "Skills"
 	home := "~"
-	if scope == ScopePerson {
+	if scope == contracts.ScopePerson {
 		title = "Your skills"
 	} else {
 		home = core.HomeName(files.Abs(homeDir))
@@ -251,13 +249,12 @@ func ListPromptware(homeDir, extraUserHomeDir string, scope PromptwareScope) sal
 	}
 }
 
-// PromptwareDetail returns the Level 2+ detail payload for GET /__api/promptware/:slug,
-// or nil if the skill does not exist in scope.
-func PromptwareDetail(homeDir, slug, extraUserHomeDir string, scope PromptwareScope) *salience.SkillDetailView {
-	scanned := ScanPromptware(homeDir, extraUserHomeDir, scope)
+// Detail reads one skill, or returns nil when the scope has none of that slug.
+func (p *Promptware) Detail(homeDir, slug string, scope contracts.SkillScope) *salience.SkillDetailView {
+	scanned := p.scan(homeDir, scope)
 	analyzed, ok := scanned[slug]
-	if !ok && slug == "babavoss" && scope == ScopeHome {
-		personScanned := ScanPromptware(homeDir, extraUserHomeDir, ScopePerson)
+	if !ok && slug == "babavoss" && scope == contracts.ScopeHome {
+		personScanned := p.scan(homeDir, contracts.ScopePerson)
 		analyzed, ok = personScanned[slug]
 	}
 	if !ok {

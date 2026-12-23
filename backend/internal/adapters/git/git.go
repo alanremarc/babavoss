@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 var (
@@ -15,14 +16,6 @@ var (
 	refPattern    = regexp.MustCompile(`^ref:\s+refs/heads/(.+)$`)
 	hashPattern   = regexp.MustCompile(`(?i)^[0-9a-f]{7,40}$`)
 )
-
-// Checkout is what git knows of a folder. RepoRoot is the main checkout, also for a linked worktree.
-type Checkout struct {
-	IsGit      bool
-	IsWorktree bool
-	Branch     string
-	RepoRoot   string
-}
 
 func parseHead(raw string) string {
 	trimmed := strings.TrimSpace(raw)
@@ -39,17 +32,17 @@ func parseHead(raw string) string {
 }
 
 // Inspect reads the branch and the repository of the checkout at dir. A folder that is none gives a zero Checkout.
-func Inspect(dir string) Checkout {
+func Inspect(dir string) contracts.Checkout {
 	dir = files.Abs(dir)
 	gitPath := filepath.Join(dir, ".git")
 	info, err := os.Lstat(gitPath)
 	if err != nil {
-		return Checkout{}
+		return contracts.Checkout{}
 	}
 
 	if info.IsDir() {
 		head, _ := os.ReadFile(filepath.Join(gitPath, "HEAD"))
-		return Checkout{
+		return contracts.Checkout{
 			IsGit:    true,
 			Branch:   parseHead(string(head)),
 			RepoRoot: dir,
@@ -102,7 +95,7 @@ func Inspect(dir string) Checkout {
 			}
 		}
 
-		return Checkout{
+		return contracts.Checkout{
 			IsGit:      true,
 			IsWorktree: isWorktree,
 			Branch:     branch,
@@ -110,5 +103,5 @@ func Inspect(dir string) Checkout {
 		}
 	}
 
-	return Checkout{}
+	return contracts.Checkout{}
 }

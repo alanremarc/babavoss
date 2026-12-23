@@ -79,7 +79,7 @@ func (b *blueprintBaba) hears(version string) {
 
 func TestBlueprintStateIsSharedVersionedAndReadable(t *testing.T) {
 	home, audit := t.TempDir(), newMemAuditLog()
-	calls := NewRunner(audit, nil)
+	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 	one := newBlueprintBaba(t, calls, home, "notes", "one")
 	two := newBlueprintBaba(t, calls, home, "notes", "two")

@@ -50,7 +50,7 @@ func BabaDir(homeDir, babaID string) string {
 }
 
 // HoldsBabas says whether babas live in a folder.
-func HoldsBabas(homeDir string) bool {
+func (s *FileBabaStore) HoldsBabas(homeDir string) bool {
 	return files.IsDir(babasDir(homeDir))
 }
 

@@ -1,4 +1,4 @@
-// How a baba gets its name and its avatar: once, at birth, by its blueprint's rule or the default one.
+// Birth: a baba gets its name and its avatar once, by its blueprint's rule or the default one.
 package voss
 
 import (
@@ -15,25 +15,25 @@ import (
 // birthTimeout bounds how long a blueprint's own rule may hold up a birth.
 const birthTimeout = 3 * time.Second
 
-// bornLocked gives a baba its name and avatar, unless it has them. Caller holds the slot.
-func (d *Voss) bornLocked(ctx context.Context, slot *babaRuntimeSlot) {
-	if slot.getAvatar() != "" {
+// giveBirth gives a baba its name and avatar, unless it has them. Caller has the turn.
+func (v *Voss) giveBirth(ctx context.Context, baba *liveBaba) {
+	if baba.facts().avatar != "" {
 		return
 	}
-	d.birthMu.Lock() // two babas born at once must not take the same name
-	defer d.birthMu.Unlock()
-	birth, problem := d.bear(ctx, slot, slot.babaID)
+	v.birthMu.Lock() // two babas born at once must not take the same name
+	defer v.birthMu.Unlock()
+	birth, problem := v.drawBirth(ctx, baba, baba.id)
 	if problem != "" {
-		d.logf("%s (%s): %s", slot.babaID, slot.skill, problem)
+		v.logf("%s (%s): %s", baba.id, baba.skill, problem)
 	}
-	slot.setBirth(birth)
+	baba.setBirth(birth)
 }
 
-// bear draws a name and an avatar from a seed. A rule that fails or answers with something unusable never stops a birth:
+// drawBirth draws a name and an avatar from a seed. A rule that fails or answers with something unusable never stops a birth:
 // the default takes its place, and problem says why. Caller holds birthMu.
-func (d *Voss) bear(ctx context.Context, slot *babaRuntimeSlot, seed string) (birth contracts.Birth, problem string) {
-	taken := d.namesBeside(ctx, slot)
-	own, err := d.askBirthRule(ctx, slot, contracts.BirthInput{Seed: seed, Taken: taken})
+func (v *Voss) drawBirth(ctx context.Context, baba *liveBaba, seed string) (birth contracts.Birth, problem string) {
+	taken := v.namesBeside(ctx, baba)
+	own, err := v.askBirthRule(ctx, baba, contracts.BirthInput{Seed: seed, Taken: taken})
 	problems := []error{err}
 	if own.Name != "" {
 		name, err := core.CleanName(own.Name)
@@ -62,100 +62,101 @@ func (d *Voss) bear(ctx context.Context, slot *babaRuntimeSlot, seed string) (bi
 }
 
 // namesBeside lists the names of the other babas in a baba's home.
-func (d *Voss) namesBeside(ctx context.Context, slot *babaRuntimeSlot) []string {
+func (v *Voss) namesBeside(ctx context.Context, baba *liveBaba) []string {
 	taken := []string{}
-	res, err := d.ListBabas(ctx, true, false)
+	res, err := v.listBabas(ctx, true, false)
 	if err != nil {
 		return taken
 	}
-	for _, baba := range babasIn(res.Babas, absCleanPath(slot.getHomeDir())) {
-		if baba.BabaID != slot.babaID && baba.Name != "" {
-			taken = append(taken, baba.Name)
+	for _, other := range v.babasIn(res.Babas, baba.facts().homeDir) {
+		if other.BabaID != baba.id && other.Name != "" {
+			taken = append(taken, other.Name)
 		}
 	}
 	return taken
 }
 
 // askBirthRule runs the blueprint's birth rule in a VM of its own. It answers nothing when the program has no rule.
-func (d *Voss) askBirthRule(ctx context.Context, slot *babaRuntimeSlot, input contracts.BirthInput) (contracts.Birth, error) {
-	program := d.ownProgram(slot)
-	if skill, _ := d.resolveSkill(ctx, slot.getHomeDir(), slot.skill); skill != nil && skill.Built() {
+func (v *Voss) askBirthRule(ctx context.Context, baba *liveBaba, input contracts.BirthInput) (contracts.Birth, error) {
+	program := v.ownProgram(baba)
+	if skill, _ := v.findSkill(ctx, baba.facts().homeDir, baba.skill); skill != nil && skill.Built() {
 		program = skill
 	}
 	if program == nil {
 		return contracts.Birth{}, nil
 	}
-	if _, known := d.withoutBirthRule.Load(program.BundleSha256); known {
+	if sha, _ := v.withoutBirthRule.Load(baba.skill); sha == program.BundleSha256 {
 		return contracts.Birth{}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, birthTimeout)
 	defer cancel()
-	trial, err := d.startTrial(ctx, slot, program)
+	trial, err := v.startTrial(ctx, baba.id, program)
 	if err != nil {
 		return contracts.Birth{}, err
 	}
-	defer trial.stop()
+	defer endVM(trial.vm)
 	birth, rule, err := trial.vm.Birth(ctx, input)
 	if err == nil && !rule {
-		d.withoutBirthRule.Store(program.BundleSha256, true)
+		v.withoutBirthRule.Store(baba.skill, program.BundleSha256)
 	}
 	return birth, err
 }
 
 // bearUnborn gives a name and an avatar to every baba on disk that has none: a copy, or one whose birth failed.
 // Nothing else about the baba changes, so it keeps its place in every list.
-func (d *Voss) bearUnborn() {
-	if !d.bearing.CompareAndSwap(false, true) {
+func (v *Voss) bearUnborn() {
+	if !v.bearing.CompareAndSwap(false, true) {
 		return
 	}
-	defer d.bearing.Store(false)
+	defer v.bearing.Store(false)
 	ctx := context.Background()
-	stored, err := d.saves.List(ctx)
+	stored, err := v.saves.List(ctx)
 	if err != nil {
 		return
 	}
 	for _, baba := range stored {
-		if d.isStopped() {
+		if v.isStopped() {
 			return
 		}
-		if !d.unborn(baba) {
+		if !v.unborn(baba) {
 			continue
 		}
-		if err := d.bearSaved(ctx, baba.BabaID); err != nil {
-			d.stillborn.Store(baba.BabaID, true)
-			d.logf("%s has no name yet: %v", baba.BabaID, err)
+		if err := v.bearSaved(ctx, baba.BabaID); err != nil {
+			v.stillborn.Store(baba.BabaID, true)
+			v.logf("%s has no name yet: %v", baba.BabaID, err)
 			continue
 		}
-		d.emitStudioEvent(contracts.StudioEventBabasChanged, map[string]any{"babaId": baba.BabaID})
+		v.tellBabaChanged(baba.BabaID)
 	}
 }
 
 // unborn says whether bearUnborn has something to do for a baba. One that failed is left until the voss starts again.
-func (d *Voss) unborn(baba contracts.StoredBaba) bool {
-	if !baba.Save.Changed() || baba.Save.Avatar != "" || d.awake(baba.BabaID) {
+func (v *Voss) unborn(baba contracts.StoredBaba) bool {
+	if !baba.Save.Changed() || baba.Save.Avatar != "" || v.awake(baba.BabaID) {
 		return false
 	}
-	_, failed := d.stillborn.Load(baba.BabaID)
-	return !failed && d.claimElsewhere(baba.HomeDir, baba.BabaID) == nil
+	_, failed := v.stillborn.Load(baba.BabaID)
+	return !failed && v.claimElsewhere(baba.HomeDir, baba.BabaID) == nil
 }
 
-func (d *Voss) bearSaved(ctx context.Context, babaID string) error {
-	slot, err := d.knownBaba(ctx, babaID)
-	if err != nil || slot == nil {
+func (v *Voss) bearSaved(ctx context.Context, babaID string) error {
+	baba, err := v.knownBaba(ctx, babaID)
+	if err != nil || baba == nil {
 		return err
 	}
-	if err := slot.acquire(ctx); err != nil {
+	if err := baba.acquire(ctx); err != nil {
 		return err
 	}
-	defer slot.release()
-	saved, err := d.hydrate(ctx, slot)
+	defer baba.release()
+	saved, err := v.readFolder(ctx, baba)
 	if err != nil {
 		return err
 	}
-	d.bornLocked(ctx, slot)
-	if saved == nil || d.awake(babaID) || d.checkHere(slot) != nil {
+	v.giveBirth(ctx, baba)
+	if saved == nil || v.awake(babaID) || v.checkHere(baba) != nil {
 		return nil // whoever runs it saves it
 	}
-	saved.Name, saved.Avatar = slot.getName(), slot.getAvatar()
-	return d.save(ctx, slot, *saved)
+	known := baba.facts()
+	saved.Name, saved.Avatar = known.name, known.avatar
+	return v.save(ctx, baba, *saved)
 }

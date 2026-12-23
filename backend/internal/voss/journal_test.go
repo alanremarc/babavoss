@@ -33,7 +33,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		"dist":          "./dist",
 	}, program)
 
-	d, info := startTestVoss(t, Options{
+	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,
 		Port:           intPtr(0),
 		DefaultHomeDir: home,
@@ -42,11 +42,11 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	added, err := d.AddHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "journal"})
+	added, err := v.addHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "journal"})
 	if err != nil {
 		t.Fatalf("AddHome: %v", err)
 	}
-	opened, err := d.OpenBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "picky", HomeDir: home})
+	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "picky", HomeDir: home})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	// The invite fires once, on the refusal that completes the streak (default refusal loop = 3).
 	refuse := func() contracts.ApiActResponse {
 		t.Helper()
-		res, actErr := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "record", Gen: 0})
+		res, actErr := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "record", Gen: 0})
 		if actErr != nil || res.Status != 422 {
 			t.Fatalf("expected a 422 refusal, got %+v err=%v", res, actErr)
 		}
@@ -70,10 +70,10 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatal("must not nag after the invite")
 	}
 
-	journalFile := d.journal.File(home)
+	journalFile := v.journal.File(home)
 	post := func(body map[string]any) *http.Response {
 		t.Helper()
-		return doReq(t, http.MethodPost, d.BaseURL()+"/__api/journal", "", auth, body)
+		return doReq(t, http.MethodPost, baseURL(v)+"/__api/journal", "", auth, body)
 	}
 
 	// A baba-addressed entry is normalized, stamped, and anchored to the refusal it follows.
@@ -120,7 +120,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	}
 
 	// The journal rides along with the skill's audit, and narrows to a baba on request.
-	auditURL := d.BaseURL() + "/__api/audit?scope=home&home=" + url.QueryEscape(added.Slug) + "&skill=picky"
+	auditURL := baseURL(v) + "/__api/audit?scope=home&home=" + url.QueryEscape(added.Slug) + "&skill=picky"
 	audit := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(audit.Journal) != 2 || audit.Journal[0].BabaID != opened.BabaID || audit.Journal[1].BabaID != "" {
 		t.Fatalf("expected both entries oldest-first in the skill audit, got %+v", audit.Journal)
@@ -128,23 +128,23 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	if audit.Journal[0].Stale || audit.Journal[1].Stale {
 		t.Fatal("entries written against the current build must not be stale")
 	}
-	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/audit?scope=home&home="+url.QueryEscape(added.Slug)+"&skill=elsewhere", "", auth, nil))
+	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?scope=home&home="+url.QueryEscape(added.Slug)+"&skill=elsewhere", "", auth, nil))
 	if len(other.Journal) != 0 {
 		t.Fatalf("another skill's audit must not show these entries: %+v", other.Journal)
 	}
-	paged := decodeBodyJSON[contracts.ApiJournalResponse](t, doReq(t, http.MethodGet, d.BaseURL()+"/__api/journal?target="+url.QueryEscape(opened.BabaID), "", auth, nil))
+	paged := decodeBodyJSON[contracts.ApiJournalResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/journal?target="+url.QueryEscape(opened.BabaID), "", auth, nil))
 	if len(paged.Entries) != 1 || paged.File != journalFile {
 		t.Fatalf("expected one entry for the baba, got %+v", paged)
 	}
 
 	// A success resets the streak, so the next run of refusals invites again.
-	if ok, actErr := d.PerformAct(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "ok", Gen: 0}); actErr != nil || !ok.OK {
+	if ok, actErr := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "ok", Gen: 0}); actErr != nil || !ok.OK {
 		t.Fatalf("expected ok act, got %+v err=%v", ok, actErr)
 	}
 
 	// Rebuilding the skill ages every entry written against the old build. Nobody resolves anything.
 	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(program+"// rebuilt\n"))
-	d.invalidateSkillRegistryCache()
+	v.skills.Refresh()
 	aged := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(aged.Journal) != 2 || !aged.Journal[0].Stale || !aged.Journal[1].Stale {
 		t.Fatalf("expected both entries stale after a rebuild, got %+v", aged.Journal)
@@ -167,11 +167,11 @@ func TestJournalIsSharedByWorktreesAndTakesPlainSkills(t *testing.T) {
 	git("commit", "-qm", "init")
 	git("worktree", "add", "-q", worktree)
 
-	d, _ := startTestVoss(t, Options{DataDir: t.TempDir(), Port: intPtr(0), DefaultHomeDir: repo, WatchSkills: boolPtr(false)})
+	v, _ := startTestVoss(t, Options{DataDir: t.TempDir(), Port: intPtr(0), DefaultHomeDir: repo, WatchSkills: boolPtr(false)})
 	ctx := context.Background()
 
 	// A skill without a program is a valid target.
-	res, err := d.WriteJournal(ctx, contracts.ApiJournalWriteRequest{
+	res, err := v.writeJournal(ctx, contracts.ApiJournalWriteRequest{
 		Target: "prose", Text: "steps 2 and 5 disagree", HomeDir: worktree, Session: "claude:abc",
 	})
 	if err != nil {
@@ -180,13 +180,13 @@ func TestJournalIsSharedByWorktreesAndTakesPlainSkills(t *testing.T) {
 	if res.Entry.Skill != "prose" || res.Entry.HomeDir != worktree || res.Entry.Session != "claude:abc" {
 		t.Fatalf("entry not stamped with its checkout and session: %+v", res.Entry)
 	}
-	if nested := journalHome(filepath.Join(worktree, ".agents", "skills")); nested != repo {
+	if nested := v.journalHome(filepath.Join(worktree, ".agents", "skills")); nested != repo {
 		t.Fatalf("a folder inside a worktree belongs to %q, want %q", nested, repo)
 	}
 
 	// The entry outlives the worktree it was written in.
 	git("worktree", "remove", "--force", worktree)
-	read, err := d.ReadJournal(ctx, "prose", repo)
+	read, err := v.readJournal(ctx, "prose", repo)
 	if err != nil || len(read.Entries) != 1 || read.Entries[0].Stale {
 		t.Fatalf("the main checkout must see the worktree's entry: %+v err=%v", read, err)
 	}

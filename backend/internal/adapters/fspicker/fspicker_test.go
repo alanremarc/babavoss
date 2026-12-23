@@ -57,11 +57,11 @@ func TestDiscoverLocalHomes(t *testing.T) {
 	// Ignored directory inside node_modules.
 	mustMkdirAll(t, filepath.Join(workDir, "node_modules", "ignored-repo", ".git"))
 
-	res := DiscoverLocalHomes(Options{
+	res := Picker{
 		UserHomeDir: fakeHome,
 		Platform:    "linux",
 		HasBinary:   func(b string) bool { return b == "zenity" },
-	})
+	}.Discover(nil)
 
 	if res.UserHomeDir != fakeHome {
 		t.Fatalf("expected userHomeDir %q, got %q", fakeHome, res.UserHomeDir)
@@ -109,11 +109,11 @@ func TestDiscoverLocalHomes(t *testing.T) {
 	}
 
 	// Empty discovery must serialize homes as [] rather than null.
-	emptyRes := DiscoverLocalHomes(Options{
+	emptyRes := Picker{
 		UserHomeDir: t.TempDir(),
 		ScanRoots:   []string{},
 		Platform:    "windows",
-	})
+	}.Discover(nil)
 	raw, err := json.Marshal(emptyRes)
 	if err != nil {
 		t.Fatalf("marshal empty DiscoverResponse: %v", err)
@@ -145,7 +145,7 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Full directory listing: git repo sorts ahead of plain folder despite alphabetical name.
-	full := BrowseDirectory("~/Work", Options{UserHomeDir: fakeHome})
+	full := Picker{UserHomeDir: fakeHome}.Browse("~/Work")
 	if !full.Exists || full.DisplayDir != "~/Work" {
 		t.Fatalf("unexpected full browse result: %+v", full)
 	}
@@ -162,7 +162,7 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Prefix completion on partial folder name.
-	partial := BrowseDirectory("~/Work/ba", Options{UserHomeDir: fakeHome})
+	partial := Picker{UserHomeDir: fakeHome}.Browse("~/Work/ba")
 	if !partial.Exists || partial.Prefix != "ba" {
 		t.Fatalf("unexpected partial browse result: %+v", partial)
 	}
@@ -171,13 +171,13 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Leading dot prefix reveals hidden dirs.
-	hidden := BrowseDirectory("~/Work/.hi", Options{UserHomeDir: fakeHome})
+	hidden := Picker{UserHomeDir: fakeHome}.Browse("~/Work/.hi")
 	if len(hidden.Entries) != 1 || hidden.Entries[0].Name != ".hidden-dir" {
 		t.Fatalf("expected .hidden-dir for dot prefix, got %+v", hidden.Entries)
 	}
 
 	// Non-existent ancestor serializes entries as [] (never null).
-	missing := BrowseDirectory("~/DoesNotExist/sub", Options{UserHomeDir: fakeHome})
+	missing := Picker{UserHomeDir: fakeHome}.Browse("~/DoesNotExist/sub")
 	if missing.Exists || len(missing.Entries) != 0 {
 		t.Fatalf("unexpected missing browse result: %+v", missing)
 	}
@@ -190,7 +190,7 @@ func TestBrowseDirectory(t *testing.T) {
 	}
 
 	// Root directory serializes parentDir: null.
-	rootBrowse := BrowseDirectory("/", Options{UserHomeDir: fakeHome})
+	rootBrowse := Picker{UserHomeDir: fakeHome}.Browse("/")
 	if rootBrowse.ParentDir != nil {
 		t.Fatalf("expected nil parentDir for /, got %v", *rootBrowse.ParentDir)
 	}
@@ -204,21 +204,21 @@ func TestBrowseDirectory(t *testing.T) {
 }
 
 func TestPickNativeFolderAndSupportCheck(t *testing.T) {
-	if !nativePickerSupported(Options{Platform: "linux", HasBinary: func(b string) bool { return b == "zenity" }}) {
+	if !(Picker{Platform: "linux", HasBinary: func(b string) bool { return b == "zenity" }}.nativeSupported()) {
 		t.Fatal("expected zenity supported on linux")
 	}
-	if !nativePickerSupported(Options{Platform: "linux", HasBinary: func(b string) bool { return b == "kdialog" }}) {
+	if !(Picker{Platform: "linux", HasBinary: func(b string) bool { return b == "kdialog" }}.nativeSupported()) {
 		t.Fatal("expected kdialog supported on linux")
 	}
-	if !nativePickerSupported(Options{Platform: "darwin", HasBinary: func(b string) bool { return b == "osascript" }}) {
+	if !(Picker{Platform: "darwin", HasBinary: func(b string) bool { return b == "osascript" }}.nativeSupported()) {
 		t.Fatal("expected osascript supported on darwin")
 	}
-	if nativePickerSupported(Options{Platform: "windows", HasBinary: func(string) bool { return true }}) {
+	if (Picker{Platform: "windows", HasBinary: func(string) bool { return true }}.nativeSupported()) {
 		t.Fatal("expected unsupported on windows")
 	}
 
 	// Linux zenity success.
-	linuxOk := PickNativeFolder(context.Background(), "/tmp", Options{
+	linuxOk := Picker{
 		Platform:  "linux",
 		HasBinary: func(b string) bool { return b == "zenity" },
 		RunNative: func(_ context.Context, cmd []string) (contracts.ExecResult, error) {
@@ -227,25 +227,25 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 			}
 			return contracts.ExecResult{ExitCode: 0, Stdout: "/tmp/chosen-repo\n"}, nil
 		},
-	})
+	}.Pick(context.Background(), "/tmp")
 	if !linuxOk.OK || !linuxOk.Supported || linuxOk.Cancelled || linuxOk.Path != "/tmp/chosen-repo" {
 		t.Fatalf("unexpected zenity pick result: %+v", linuxOk)
 	}
 
 	// Linux zenity cancellation.
-	cancelled := PickNativeFolder(context.Background(), "/tmp", Options{
+	cancelled := Picker{
 		Platform:  "linux",
 		HasBinary: func(b string) bool { return b == "zenity" },
 		RunNative: func(_ context.Context, _ []string) (contracts.ExecResult, error) {
 			return contracts.ExecResult{ExitCode: 1}, nil
 		},
-	})
+	}.Pick(context.Background(), "/tmp")
 	if !cancelled.OK || !cancelled.Supported || !cancelled.Cancelled || cancelled.Path != "" {
 		t.Fatalf("unexpected cancelled pick result: %+v", cancelled)
 	}
 
 	// Linux kdialog success.
-	kdialogOk := PickNativeFolder(context.Background(), "/tmp", Options{
+	kdialogOk := Picker{
 		Platform:  "linux",
 		HasBinary: func(b string) bool { return b == "kdialog" },
 		RunNative: func(_ context.Context, cmd []string) (contracts.ExecResult, error) {
@@ -254,13 +254,13 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 			}
 			return contracts.ExecResult{ExitCode: 0, Stdout: "/tmp/kde-repo\n"}, nil
 		},
-	})
+	}.Pick(context.Background(), "/tmp")
 	if !kdialogOk.OK || !kdialogOk.Supported || kdialogOk.Path != "/tmp/kde-repo" {
 		t.Fatalf("unexpected kdialog pick result: %+v", kdialogOk)
 	}
 
 	// macOS osascript success strips trailing slash.
-	macOk := PickNativeFolder(context.Background(), "/tmp", Options{
+	macOk := Picker{
 		Platform:  "darwin",
 		HasBinary: func(b string) bool { return b == "osascript" },
 		RunNative: func(_ context.Context, cmd []string) (contracts.ExecResult, error) {
@@ -269,16 +269,16 @@ func TestPickNativeFolderAndSupportCheck(t *testing.T) {
 			}
 			return contracts.ExecResult{ExitCode: 0, Stdout: "/Users/dev/my-app/\n"}, nil
 		},
-	})
+	}.Pick(context.Background(), "/tmp")
 	if !macOk.OK || !macOk.Supported || macOk.Path != "/Users/dev/my-app" {
 		t.Fatalf("unexpected osascript pick result: %+v", macOk)
 	}
 
 	// Unsupported platform.
-	unsupported := PickNativeFolder(context.Background(), "/tmp", Options{
+	unsupported := Picker{
 		Platform:  "linux",
 		HasBinary: func(string) bool { return false },
-	})
+	}.Pick(context.Background(), "/tmp")
 	if unsupported.OK || unsupported.Supported || unsupported.Message == "" {
 		t.Fatalf("unexpected unsupported pick result: %+v", unsupported)
 	}

@@ -8,12 +8,12 @@ import (
 	"math"
 	"path"
 	"strings"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 //go:embed assets/*
 var Assets embed.FS
-
-const defaultStudioVersion = "0.95.0-dev"
 
 var mimeTypes = map[string]string{
 	".html":  "text/html; charset=utf-8",
@@ -33,32 +33,12 @@ var mimeTypes = map[string]string{
 	".txt":   "text/plain; charset=utf-8",
 }
 
-// StudioSettings mirrors sdk/contracts/settings.ts StudioSettings JSON layout.
-type StudioSettings struct {
-	SchemaVersion int     `json:"schemaVersion"`
-	Mode          string  `json:"mode"`
-	Theme         string  `json:"theme"`
-	Hue           float64 `json:"hue"`
-	Tint          float64 `json:"tint"`
-	Vivid         float64 `json:"vivid"`
-	Side          string  `json:"side"`
-	Motion        string  `json:"motion"`
-	Scale         float64 `json:"scale"`
-}
-
-// DefaultStudioSettings returns the default Baba Studio appearance settings.
-func DefaultStudioSettings() StudioSettings {
-	return StudioSettings{
-		SchemaVersion: 1,
-		Mode:          "system",
-		Theme:         "neutral",
-		Hue:           0,
-		Tint:          0,
-		Vivid:         0,
-		Side:          "left",
-		Motion:        "full",
-		Scale:         1,
+// ContentType is the MIME type of a file by its name.
+func ContentType(name string) string {
+	if contentType, ok := mimeTypes[strings.ToLower(path.Ext(name))]; ok {
+		return contentType
 	}
+	return "application/octet-stream"
 }
 
 // RenderOptions configures the bootstrap JSON injected into the Studio HTML shell.
@@ -70,19 +50,25 @@ type RenderOptions struct {
 	// VossAddress is the voss as an address writes it, the first part of "voss/home/baba".
 	VossAddress string
 	Version     string
-	Settings    *StudioSettings
+	Settings    contracts.StudioSettings
 	Initial     any
 }
 
+// appearance is the part of the settings that decides how the page looks. The controls over host calls are not.
+type appearance struct {
+	contracts.StudioSettings
+	Calls *struct{} `json:"calls,omitempty"`
+}
+
 type studioBootstrap struct {
-	Port        int            `json:"port"`
-	Token       string         `json:"token"`
-	BootID      string         `json:"bootId"`
-	VossName    string         `json:"vossName"`
-	VossAddress string         `json:"vossAddress"`
-	Version     string         `json:"version"`
-	Settings    StudioSettings `json:"settings"`
-	Initial     any            `json:"initial,omitempty"`
+	Port        int        `json:"port"`
+	Token       string     `json:"token"`
+	BootID      string     `json:"bootId"`
+	VossName    string     `json:"vossName"`
+	VossAddress string     `json:"vossAddress"`
+	Version     string     `json:"version"`
+	Settings    appearance `json:"settings"`
+	Initial     any        `json:"initial,omitempty"`
 }
 
 // ServeAsset reads an embedded asset under assets/ by filename, rejecting path traversal.
@@ -101,27 +87,21 @@ func ServeAsset(rel string) ([]byte, string, string, bool) {
 		return nil, "", "", false
 	}
 
-	ext := strings.ToLower(path.Ext(rel))
-	contentType, ok := mimeTypes[ext]
-	if !ok {
-		contentType = "application/octet-stream"
-	}
-
-	cacheControl := "no-store"
-	if ext == ".woff2" || ext == ".woff" || ext == ".ttf" {
+	contentType, cacheControl := ContentType(rel), "no-store"
+	if strings.HasPrefix(contentType, "font/") {
 		cacheControl = "public, max-age=31536000, immutable"
 	}
-
 	return data, contentType, cacheControl, true
 }
 
-const prePaintCriticalCSS = `html,body{margin:0;background:var(--background,oklch(0.982 calc(clamp(0,var(--theme-tint,0),100)/100*0.0108) var(--theme-hue,0)));color-scheme:light}` +
+// PrePaintCSS gives a page its background before its own styles load, so that it does not flash.
+const PrePaintCSS = `html,body{margin:0;background:var(--background,oklch(0.982 calc(clamp(0,var(--theme-tint,0),100)/100*0.0108) var(--theme-hue,0)));color-scheme:light}` +
 	`html[data-theme="absolutely"],html[data-theme="absolutely"] body{background:var(--background,oklch(0.978 0.003 106))}` +
 	`html.dark,html.dark body{background:var(--background,oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0)));color-scheme:dark}` +
 	`html.dark[data-theme="absolutely"],html.dark[data-theme="absolutely"] body{background:var(--background,oklch(0.258 0.0036 106))}` +
 	`@media(prefers-color-scheme:dark){html:not(.light),html:not(.light) body{background:var(--background,oklch(0.158 calc(clamp(0,var(--theme-tint,0),100)/100*0.0204) var(--theme-hue,0)));color-scheme:dark}html:not(.light)[data-theme="absolutely"],html:not(.light)[data-theme="absolutely"] body{background:var(--background,oklch(0.258 0.0036 106))}}`
 
-func colorSchemeMeta(mode string) string {
+func colorSchemeMeta(mode contracts.AppearanceMode) string {
 	switch mode {
 	case "dark":
 		return "dark"
@@ -132,7 +112,7 @@ func colorSchemeMeta(mode string) string {
 	}
 }
 
-func safeThemeName(theme string) string {
+func safeThemeName(theme contracts.ThemePresetId) contracts.ThemePresetId {
 	switch theme {
 	case "neutral", "absolutely", "ocean", "dynamic":
 		return theme
@@ -148,7 +128,7 @@ func finiteOr(v, fallback float64) float64 {
 	return v
 }
 
-func htmlThemeAttrs(s StudioSettings) string {
+func htmlThemeAttrs(s contracts.StudioSettings) string {
 	var b strings.Builder
 	switch s.Mode {
 	case "dark":
@@ -169,24 +149,14 @@ func htmlThemeAttrs(s StudioSettings) string {
 
 // RenderStudioHTML renders the zero-flash Baba Studio HTML entrypoint with bootstrap config.
 func RenderStudioHTML(opts RenderOptions) string {
-	settings := DefaultStudioSettings()
-	if opts.Settings != nil {
-		settings = *opts.Settings
-	}
-
-	version := opts.Version
-	if version == "" {
-		version = defaultStudioVersion
-	}
-
 	payload := studioBootstrap{
 		Port:        opts.Port,
 		Token:       opts.Token,
 		BootID:      opts.BootID,
 		VossName:    opts.VossName,
 		VossAddress: opts.VossAddress,
-		Version:     version,
-		Settings:    settings,
+		Version:     opts.Version,
+		Settings:    appearance{StudioSettings: opts.Settings},
 		Initial:     opts.Initial,
 	}
 
@@ -234,5 +204,5 @@ func RenderStudioHTML(opts RenderOptions) string {
   <script type="module" src="/__studio/main.js"></script>
 </body>
 </html>
-`, htmlThemeAttrs(settings), colorSchemeMeta(settings.Mode), prePaintCriticalCSS, bootstrapJSON)
+`, htmlThemeAttrs(opts.Settings), colorSchemeMeta(opts.Settings.Mode), PrePaintCSS, bootstrapJSON)
 }

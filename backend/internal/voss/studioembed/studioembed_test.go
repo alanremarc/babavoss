@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func TestServeAssetEmbeddedFiles(t *testing.T) {
@@ -87,9 +89,11 @@ func TestServeAssetRejectsTraversalAndMissing(t *testing.T) {
 
 func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	html := RenderStudioHTML(RenderOptions{
-		Port:   7777,
-		Token:  "tok-</script><img onerror=alert(1)>",
-		BootID: "boot-123",
+		Port:     7777,
+		Token:    "tok-</script><img onerror=alert(1)>",
+		BootID:   "boot-123",
+		Version:  "0.95.0-dev",
+		Settings: contracts.DefaultStudioSettings,
 	})
 
 	if !strings.HasPrefix(html, "<!doctype html>\n") {
@@ -149,7 +153,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 		t.Fatalf("unexpected bootId: %v", parsed["bootId"])
 	}
 	if parsed["version"] != "0.95.0-dev" {
-		t.Fatalf("unexpected default version: %v", parsed["version"])
+		t.Fatalf("unexpected version: %v", parsed["version"])
 	}
 
 	settings, ok := parsed["settings"].(map[string]any)
@@ -162,7 +166,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 }
 
 func TestRenderStudioHTMLCustomSettings(t *testing.T) {
-	custom := StudioSettings{
+	custom := contracts.StudioSettings{
 		SchemaVersion: 1,
 		Mode:          "dark",
 		Theme:         "ocean",
@@ -178,7 +182,7 @@ func TestRenderStudioHTMLCustomSettings(t *testing.T) {
 		Port:     8888,
 		Token:    "secret",
 		Version:  "1.0.0",
-		Settings: &custom,
+		Settings: custom,
 	})
 
 	if !strings.Contains(html, `"version":"1.0.0"`) {
