@@ -1,7 +1,7 @@
 // The program of a canvas: cards placed in space, the links between them, and the groups that follow from where they stand
 
 import { defineBlueprint, registerBaba } from "babavoss/core"
-import type { ActionDescriptor, ActResult, BabaProgram, BabaView } from "babavoss/contracts"
+import type { ActionDescriptor, ActResult, BabaProgram, BabaView, Found } from "babavoss/contracts"
 import { CARD_WIDTH, rowsOf, SIDES, type CanvasFacts, type CardFact, type Side } from "./facts.ts"
 import { tellCanvas } from "./text.ts"
 
@@ -500,9 +500,19 @@ function act(state: CanvasState, action: string, payload: unknown): ActResult {
   }
 }
 
-/** Takes what an earlier `dump` gave, and refuses anything that is not a canvas. */
-function load(saved: unknown): CanvasState {
-  const state = saved as Partial<CanvasState> | null
+const FORM = "canvas/1"
+
+/** Makes an empty canvas, or takes the one it finds. It refuses another form and anything that is not a canvas. */
+function boot(found: Found | null): CanvasState {
+  if (!found) {
+    return { about: "", cards: [], links: [], nextCard: 1 }
+  }
+  // A canvas saved before forms existed names none, and has the form of canvas/1.
+  if (found.form !== FORM && found.form !== "") {
+    throw new Error(`this state has the form ${found.form}, and this canvas reads only ${FORM}`)
+  }
+
+  const state = found.body as Partial<CanvasState> | null
 
   if (!state || typeof state.about !== "string" || !Array.isArray(state.cards) || !Array.isArray(state.links) || typeof state.nextCard !== "number") {
     throw new Error("this state is not a canvas: it needs about, cards, links and nextCard")
@@ -513,11 +523,11 @@ function load(saved: unknown): CanvasState {
 
 export const createCanvas = (): BabaProgram =>
   defineBlueprint<CanvasState>({
-    initial: () => ({ about: "", cards: [], links: [], nextCard: 1 }),
+    form: FORM,
+    boot,
     view,
     text: tellCanvas,
     act,
-    load,
   })
 
 if (typeof window !== "undefined") {

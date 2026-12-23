@@ -66,6 +66,8 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(saved1.babaId).toBe(notesBabaId)
     expect(saved1.skill).toBe("notes")
     expect(saved1.gen).toBe(1)
+    expect(saved1.form).toBe("notes/1")
+    expect(saved1.version).toMatch(/^[0-9a-f]{64}$/)
     expect((saved1.state as { notes: string[] }).notes).toEqual(["Architecture"])
 
     // A second baba of the skill works on its own, with -e batching and a quiet pick
@@ -225,10 +227,11 @@ describe("Baba Studio Go binary E2E runtime", () => {
     )
     const makeProbeBundle = (ver: string) => `let count = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Probe ${ver}", facts: { count, ver: "${ver}" }, actions: [{ name: "bump", description: "Bump" }] }),
   act: (action) => { if (action !== "bump") return { ok: false, status: 422, reason: "bad" }; count += 1; return { ok: true }; },
   dump: () => ({ count }),
-  load: (s) => { if (s && typeof s.count === "number") count = s.count; },
+  boot: (found) => { const s = found?.body; if (s && typeof s.count === "number") count = s.count; },
 };
 `
     await writeFile(join(probeDir, "dist", "blueprint.js"), makeProbeBundle("v1"), "utf8")
@@ -445,10 +448,11 @@ window.__baba = {
       join(skillDir, "dist", "blueprint.js"),
       `let count = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Picky", facts: { count }, actions: [{ name: "ok", description: "Ok" }, { name: "save", description: "Save" }] }),
   act: (action) => { if (action !== "ok") return { ok: false, status: 422, reason: "title is required" }; count += 1; return { ok: true }; },
   dump: () => ({ count }),
-  load: (s) => { if (s && typeof s.count === "number") count = s.count; },
+  boot: (found) => { const s = found?.body; if (s && typeof s.count === "number") count = s.count; },
 };
 `,
       "utf8",
@@ -522,10 +526,11 @@ window.__baba = {
       join(dir, "dist", "blueprint.js"),
       `let n = 0
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Count", facts: { n }, actions: [{ name: "inc", description: "Add one" }] }),
   act: (name) => name === "inc" ? (n++, { ok: true, summary: "n=" + n }) : { ok: false, status: 422, reason: "no such action" },
   dump: () => ({ n }),
-  load: (s) => { n = s.n },
+  boot: (found) => { if (found) n = found.body.n },
 }
 `,
     )

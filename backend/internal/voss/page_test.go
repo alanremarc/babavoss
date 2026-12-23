@@ -30,6 +30,7 @@ const sandboxReport = {
   osType: typeof os,
 };
 window.__baba = {
+  form: "test/1",
   view(route) {
     return {
       route,
@@ -44,7 +45,7 @@ window.__baba = {
     return { ok: true, summary: "bumped" };
   },
   dump() { return { count: state.count }; },
-  load(saved) { if (saved && typeof saved.count === "number") state.count = saved.count; },
+  boot(found) { const saved = found?.body; if (saved && typeof saved.count === "number") state.count = saved.count; },
 };
 `, versionLabel, versionLabel)
 	}

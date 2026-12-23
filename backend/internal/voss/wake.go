@@ -58,7 +58,7 @@ func (v *Voss) prepare(ctx context.Context, baba *liveBaba) (*contracts.SavedBab
 		return nil, err
 	}
 	v.giveBirth(ctx, baba)
-	_, err = v.followBlueprint(ctx, baba, func() (any, error) { return stateOf(saved), nil }, false)
+	_, err = v.followBlueprint(ctx, baba, func() (*contracts.Found, error) { return foundIn(saved), nil }, false)
 	return saved, err
 }
 
@@ -100,18 +100,21 @@ func (v *Voss) wakeFromFolder(ctx context.Context, baba *liveBaba) (contracts.VM
 	if err != nil {
 		return nil, err
 	}
-	if state := stateOf(saved); state != nil {
-		// A program that refuses its state must not run on: its next action would write over that state.
-		if err := v.askLoad(ctx, vm, state); err != nil {
-			shape := errorShape(err)
+	found := foundIn(saved)
+	// A program that refuses at boot must not run on: its next action would write over the state it refused.
+	if err := v.askBoot(ctx, vm, found); err != nil {
+		shape := errorShape(err)
+		if found == nil {
+			shape.Message = fmt.Sprintf("This baba cannot make its first state: %s. Reload the baba when its blueprint is fixed.", shape.Message)
+		} else {
 			shape.Message = fmt.Sprintf("This baba cannot read its saved state: %s. The state is kept: reload the baba when its blueprint is fixed, or reset it to start over.", shape.Message)
-			return nil, contracts.ProgramError{Shape: shape}
 		}
+		return nil, contracts.ProgramError{Shape: shape}
 	}
 	return vm, nil
 }
 
-// startVM gives a sleeping baba to a new VM and returns once its program is ready. Caller has the turn; stopVM ends the
+// startVM gives a sleeping baba to a new VM and returns once its program is ready to boot. Caller has the turn; stopVM ends the
 // start without it.
 func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.DiscoveredSkill) (contracts.VM, error) {
 	code, err := v.vms.ReadProgram(program.DistDir)

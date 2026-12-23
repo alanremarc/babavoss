@@ -1,5 +1,20 @@
-// What a program gives: views, the actions in them, and the results of actions.
+// What a program gives: its form, views, the actions in them, and the results of actions.
 package contracts
+
+// Description is what a program says of itself when it is loaded, before boot.
+type Description struct {
+	// Form is the shape of the body the program writes, by name and number, such as "canvas/1".
+	Form string `json:"form"`
+}
+
+// Found is what boot finds: a body, and what the envelope says of it.
+type Found struct {
+	// Form is empty when the body was written before forms existed.
+	Form string `json:"form"`
+	// Version is the hash of the firmware that last wrote the body, or empty.
+	Version string `json:"version"`
+	Body    any    `json:"body"`
+}
 
 // ActionParam describes a single parameter accepted by an action.
 type ActionParam struct {

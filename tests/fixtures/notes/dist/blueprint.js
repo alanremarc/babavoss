@@ -110,6 +110,7 @@ function createNotes() {
   let state = empty();
   const shared = createSharedNotes();
   return {
+    form: "notes/1",
     async view(route) {
       await shared.pull();
       const one = /^\/own\/(\d+)$/.exec(route);
@@ -183,7 +184,8 @@ function createNotes() {
     dump() {
       return JSON.parse(JSON.stringify(state));
     },
-    load(saved) {
+    boot(found) {
+      const saved = found?.body;
       state = isRecord(saved) ? {
         notes: texts(saved.notes),
         picked: typeof saved.picked === "number" ? saved.picked : null,

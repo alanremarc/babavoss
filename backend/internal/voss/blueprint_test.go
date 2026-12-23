@@ -25,6 +25,7 @@ const pull = async () => { try { seen = await bp.read(); trouble = ""; } catch (
 let first = null;
 const ready = () => (first ??= bp.watch(({ version }) => { if (version !== seen.version) void pull(); }).then(pull));
 window.__baba = {
+  form: "test/1",
   view: async (route) => { await ready(); return { route, title: "Board", facts: { shared: seen.state, trouble }, actions: [{ name: "write", description: "write" }] }; },
   act: async (_, p) => {
     await ready();
@@ -33,7 +34,7 @@ window.__baba = {
     return { ok: true, summary: "written" };
   },
   dump: () => ({}),
-  load: () => {},
+  boot: () => {},
 };`
 
 func boardSkill(t *testing.T, home string) {
@@ -104,10 +105,11 @@ const hearingSource = `let heard = "";
 let first = null;
 const ready = () => (first ??= window.__babaHost.blueprint.watch(({ version }) => { heard = version; }));
 window.__baba = {
+  form: "test/1",
   view: async (route) => { await ready(); return { route, title: "Board", facts: { heard }, actions: [] }; },
   act: () => ({ ok: true }),
   dump: () => ({}),
-  load: () => {},
+  boot: () => {},
 };`
 
 func TestBlueprintChangeIsShownOnOpenPages(t *testing.T) {

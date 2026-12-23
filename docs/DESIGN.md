@@ -189,13 +189,16 @@ The program is one file, `blueprint.js`. It sets one global:
 
 ```ts
 window.__baba = {
+  form: string                                // the form of the body it writes, such as "canvas/1"
+  boot(found): void                           // meet the body at the start of a run: make the first one, take it, or refuse it
   view(route): View                           // what is true at a route, and what can be done; changes nothing
   text?(view): Part[]                         // that view told in words for an agent
   act(action, payload?, context?): ActResult  // accept and change, or refuse
   dump(): unknown                             // the whole state, as JSON
-  load(state): void                           // take a state back, or refuse it
   birth?(input): { name?, avatar? }           // optional: name and avatar of a new baba
 }
+
+found = { form, version, body } | null        // null for a new baba. form and version are "" when the state names none
 
 View = {
   route, title: string                        // the title says what the baba is about
@@ -342,7 +345,7 @@ Build bottom-up. A layer never imports from a layer above it.
 
 - **A program reaches the machine only through ports.** Contracts declare them and adapters fill them. In `voss/` only `wire.go` imports adapters. `cli/` imports none: `backend/cmd/baba/` hands them in.
 - **`cli/` never imports `voss/`.** It talks to the running voss over HTTP.
-- **The voss calls a baba's program directly.** The VM is a port with `view`, `act`, `dump`, `load`, and `birth`. A view comes out of it with its text. The socket is for screens only.
+- **The voss calls a baba's program directly.** The VM is a port with `boot`, `view`, `act`, `dump`, and `birth`. A view comes out of it with its text. The socket is for screens only.
 - **Studio is built the same way:** `frontend/core` holds rules, `voss` talks to the voss, `tab` holds one browser tab's state, `parts` draws the four objects, and `hud` and `pages` use them. Each imports only what stands before it.
 - **A baba's program sees only `window.__baba*` and `babavoss/*`.**
 
@@ -350,7 +353,6 @@ Build bottom-up. A layer never imports from a layer above it.
 
 - **The word firmware.** The code, its files, and its commands still say `blueprint`, and `skill` in some places. Names in code type here are the ones that work today.
 - **Firmware as one file.** Today a firmware is a folder that the voss finds in a home's skill folders. `blueprint.json` beside the program holds its name, its purpose, and its declared paths. The voss names a version by a hash of its own, and a baba keeps no path.
-- **Form and version.** `state.json` holds the envelope and the body, but names neither the version nor the form. So `load(state)` has to tell an old form by its looks, and a first body comes from `initial`, apart from boot.
 - **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
 - **Named calls.** An author labels a call where it is made, and no firmware lists its calls up front. So the log cannot mark a call as unnamed.

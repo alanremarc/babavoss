@@ -242,11 +242,22 @@ describe("canvas", () => {
     expect(facts.cards.map((card) => card.id).sort()).toEqual(["c1", "c3", "c4", "c5"])
   })
 
-  it("shows the same after it was saved and loaded, and refuses a state that is no canvas", async () => {
+  it("shows the same in its next run, and refuses a state that is no canvas", async () => {
     const a = await drafted()
 
     expect((await a.roundTrip("/")).identical).toBe(true)
     expect((await a.roundTrip("/card/c1")).identical).toBe(true)
-    expect(a.load({ cards: "none" })).rejects.toThrow("this state is not a canvas")
+    await expect(a.boot({ form: "canvas/1", version: "", body: { cards: "none" } })).rejects.toThrow("this state is not a canvas")
+  })
+
+  it("takes a canvas saved before forms existed, and refuses another form by its name", async () => {
+    const a = await drafted()
+    const body = await a.dump()
+
+    await a.boot(null)
+    expect(await a.dump()).toEqual({ about: "", cards: [], links: [], nextCard: 1 })
+    await a.boot({ form: "", version: "", body })
+    expect(await a.dump()).toEqual(body)
+    await expect(a.boot({ form: "canvas/2", version: "", body })).rejects.toThrow("canvas/2")
   })
 })

@@ -10,7 +10,7 @@ test("numbers follow from the seed, the same as the voss draws them", () => {
 })
 
 test("a blueprint can bring its own birth rule", () => {
-  const spec = { initial: () => 0, view: (_: unknown, route: string) => ({ route, title: "", facts: {}, actions: [] }), act: () => ({ ok: true }) as const }
+  const spec = { form: "born/1", boot: () => 0, view: (_: unknown, route: string) => ({ route, title: "", facts: {}, actions: [] }), act: () => ({ ok: true }) as const }
   const program = defineBlueprint({ ...spec, birth: ({ seed, taken }) => ({ name: `${seed} ${taken.length}`, avatar: squareSvg("<g/>") }) })
   expect(program.birth?.({ seed: "a", taken: ["b"] })).toEqual({
     name: "a 1",

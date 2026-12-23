@@ -25,10 +25,11 @@ func TestSkillWatcherAutoReloadAndPromptwareSSE(t *testing.T) {
 	makeSrc := func(tag string) string {
 		return fmt.Sprintf(`let n = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Live %s", facts: { tag: "%s", n }, actions: [{ name: "inc", description: "Inc" }] }),
   act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "no" }; n += 1; return { ok: true }; },
   dump: () => ({ n }),
-  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+  boot: (found) => { const s = found?.body; if (s && typeof s.n === "number") n = s.n; },
 };
 `, tag, tag)
 	}
@@ -157,7 +158,7 @@ func TestAwakeBabaTakesNewCodeAtOnce(t *testing.T) {
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
 	b.act(b.v, id, "peek", 1) // quiet, so only the running program knows it
-	b.built(counterJS("v2", loadsState))
+	b.built(counterJS("v2", takesState))
 	b.expect(b.v, id, "v2", 2, 1)
 }
 
@@ -170,7 +171,7 @@ func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
 	for i, broken := range []struct{ js, says string }{
 		{counterJS("v2", `throw new Error("no field m")`), "did not accept the baba's state: no field m"},
 		{`throw new Error("no such module")`, "did not start"},
-		{strings.Replace(counterJS("v2", loadsState), "({ route", "({ route: missing", 1), "could not show the baba"},
+		{strings.Replace(counterJS("v2", takesState), "({ route", "({ route: missing", 1), "could not show the baba"},
 	} {
 		b.built(broken.js)
 		b.expect(b.v, id, "v1", 1, 1)
@@ -183,7 +184,7 @@ func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
 	}
 
 	// The same code is not tried again by itself, also not by a baba that wakes, but it is when somebody asks.
-	b.built(strings.Replace(counterJS("v2", loadsState), "({ route", "({ route: missing", 1))
+	b.built(strings.Replace(counterJS("v2", takesState), "({ route", "({ route: missing", 1))
 	b.close(b.v, id)
 	b.expect(b.v, id, "v1", 1, 1)
 	if trials() != 3 {
@@ -195,7 +196,7 @@ func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
 	}
 	b.expect(b.v, id, "v1", 1, 1)
 
-	b.built(counterJS("v3", loadsState))
+	b.built(counterJS("v3", takesState))
 	b.expect(b.v, id, "v3", 1, 1)
 	if row := b.row(b.v, id); row.UpdateFailed != "" {
 		t.Fatalf("updateFailed stayed after a good update: %q", row.UpdateFailed)
@@ -218,7 +219,7 @@ func TestSleepingBabaTakesNewCodeWhenItWakes(t *testing.T) {
 	if after, _ := os.ReadFile(filepath.Join(b.folder(id), "state.json")); !strings.Contains(string(after), `"n": 1`) || !strings.Contains(string(state), `"n": 1`) {
 		t.Fatalf("the state changed:\n%s\n%s", state, after)
 	}
-	b.build(counterJS("v3", loadsState))
+	b.build(counterJS("v3", takesState))
 	b.expect(b.v, id, "v3", 1, 1)
 }
 
@@ -240,7 +241,7 @@ func TestTrialMakesNoHostCalls(t *testing.T) {
 		}
 	}
 	b.expect(b.v, id, "v2", 1, 1)
-	if calls > 1 { // the load of the real start
+	if calls > 1 { // the boot of the real start
 		t.Fatalf("%d host calls were logged, so the trial made some", calls)
 	}
 }
@@ -250,7 +251,7 @@ func TestBabaRunsAndServesItsOwnCopy(t *testing.T) {
 	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte(`// screen of v1`))
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	b.build(counterJS("v2", loadsState))
+	b.build(counterJS("v2", takesState))
 	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte(`// screen of v2`))
 	if _, body := b.get(b.info, id, "/ui.js"); body != "// screen of v1" {
 		t.Fatalf("the page got a screen for code the baba does not run: %q", body)
@@ -291,7 +292,7 @@ func TestShownBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
 			t.Fatal("no view came")
 		}
 	}
-	b.built(counterJS("v3", loadsState))
+	b.built(counterJS("v3", takesState))
 	page.wait(t, "reload")
 	b.expect(b.v, id, "v3", 1, 1)
 	// The tab stayed connected through the restart, and shows the new code's baba.

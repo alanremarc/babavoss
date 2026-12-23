@@ -29,7 +29,7 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 		"description":   "Themed skill",
 		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-	}, `window.__baba = { view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,
@@ -179,7 +179,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		"ui":            "./ui/index.tsx",
 		"settings":      true,
 		"dist":          "./dist",
-	}, `window.__baba = { view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 	writeFile(t, filepath.Join(alphaDir, "ui", "index.tsx"), []byte("// stub ui\n"))
 
 	makeSkill(t, home, "beta", map[string]any{
@@ -189,7 +189,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		"description":   "Beta skill without settings",
 		"entry":         "./blueprint.ts",
 		"dist":          "./dist",
-	}, `window.__baba = { view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), load: () => {} };`)
+	}, `window.__baba = { form: "test/1", view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,

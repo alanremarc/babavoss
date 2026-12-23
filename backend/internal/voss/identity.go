@@ -81,7 +81,7 @@ func (v *Voss) identify(
 	if vm := v.vmOf(baba); vm != nil {
 		err = v.saveRunning(ctx, baba, vm, v.gen(baba.id))
 	} else if now != was {
-		state := baba.envelope(v.gen(baba.id), stateOf(saved))
+		state := baba.envelope(v.gen(baba.id), foundIn(saved))
 		if saved != nil { // its work did not change, so it keeps its place in every list
 			state.SavedAt = saved.SavedAt
 		}

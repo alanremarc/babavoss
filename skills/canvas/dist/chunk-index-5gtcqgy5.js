@@ -75,7 +75,7 @@ var __chunks = (base, ids, nodes, entry) => {
   __preload(ids[entry], 1);
 };
 
-// ../../../node_modules/react/cjs/react.development.js
+// node_modules/react/cjs/react.development.js
 var require_react_development = __commonJS(function(exports, module) {
   (function() {
     function defineDeprecationWarning(methodName, info) {
@@ -921,7 +921,7 @@ See https://react.dev/link/invalid-hook-call for tips about how to debug and fix
   })();
 });
 
-// ../../../node_modules/react/index.js
+// node_modules/react/index.js
 var require_react = __commonJS(function(exports, module) {
   var react_development = __toESM(require_react_development());
   if (false) {} else {
@@ -929,7 +929,7 @@ var require_react = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../node_modules/react/cjs/react-jsx-runtime.development.js
+// node_modules/react/cjs/react-jsx-runtime.development.js
 var require_react_jsx_runtime_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -1164,7 +1164,7 @@ React keys must be passed directly to JSX without using spread:
   })();
 });
 
-// ../../../node_modules/react/jsx-runtime.js
+// node_modules/react/jsx-runtime.js
 var require_jsx_runtime = __commonJS(function(exports, module) {
   var react_jsx_runtime_development = __toESM(require_react_jsx_runtime_development());
   if (false) {} else {
@@ -1172,7 +1172,7 @@ var require_jsx_runtime = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../node_modules/react/cjs/react-jsx-dev-runtime.development.js
+// node_modules/react/cjs/react-jsx-dev-runtime.development.js
 var require_react_jsx_dev_runtime_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -1396,7 +1396,7 @@ React keys must be passed directly to JSX without using spread:
   })();
 });
 
-// ../../../node_modules/react/jsx-dev-runtime.js
+// node_modules/react/jsx-dev-runtime.js
 var require_jsx_dev_runtime = __commonJS(function(exports, module) {
   var react_jsx_dev_runtime_development = __toESM(require_react_jsx_dev_runtime_development());
   if (false) {} else {
@@ -1404,7 +1404,7 @@ var require_jsx_dev_runtime = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../node_modules/cn/dist/engine.js
+// node_modules/cn/dist/engine.js
 var IS_JSC = "line" in /* @__PURE__ */ new Error;
 var EXTERNAL = -1;
 var DEAD = -1;

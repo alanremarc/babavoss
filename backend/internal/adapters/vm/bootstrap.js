@@ -330,7 +330,7 @@
       return;
     }
 
-    if (["view", "act", "dump", "load", "birth"].includes(msg.type)) {
+    if (["describe", "boot", "view", "act", "dump", "birth"].includes(msg.type)) {
       const reqId = String(msg.id || "");
       (async () => {
         try {
@@ -338,7 +338,13 @@
             throw new Error("window.__baba was not registered by skill bundle");
           }
           let result;
-          if (msg.type === "view") {
+          if (msg.type === "describe") {
+            const form = programRef.form;
+            if (typeof form !== "string" || !form) {
+              throw new Error('the program names no form: give it a form, the name and number of its body\'s shape, such as "canvas/1"');
+            }
+            result = { form };
+          } else if (msg.type === "view") {
             result = await descend(msg.cause, async () => {
               const view = await programRef.view(msg.route);
               if (typeof programRef.text !== "function" || !view || typeof view !== "object") {
@@ -355,7 +361,7 @@
             const born = rule ? await programRef.birth(msg.input) : null;
             result = { rule, name: born && born.name, avatar: born && born.avatar };
           } else {
-            await programRef.load(msg.state);
+            await programRef.boot(msg.found);
             result = { ok: true };
           }
           const jsonOut = result === undefined ? "null" : JSON.stringify(result);

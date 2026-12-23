@@ -18,10 +18,11 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	home := t.TempDir()
 
 	const program = `window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Picky", facts: {}, actions: [{ name: "ok", description: "Works" }] }),
   act: (h) => (h === "ok" ? { ok: true } : { ok: false, status: 422, reason: "needs an open review" }),
   dump: () => ({}),
-  load: () => {},
+  boot: () => {},
 };
 `
 	skillDir := makeSkill(t, home, "picky", map[string]any{

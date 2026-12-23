@@ -12,6 +12,7 @@ import type {
   FsWatchParams,
   FsWriteParams,
   FsWriteResult,
+  Found,
   Host,
   NetParams,
   NetResult,
@@ -52,8 +53,8 @@ export interface StoryOptions {
   readonly host?: MockHostHandlers
   /** Blueprint state to share: give two stories the same `mockBlueprintState()` and they are babas of one home. */
   readonly blueprint?: MockBlueprintState
-  /** The state the program starts from, as `load` takes it. */
-  readonly initialState?: unknown
+  /** What the program finds at its first boot. Without it the story begins with a new baba. */
+  readonly found?: Found
 }
 
 export type StoryActOutcome =
@@ -76,7 +77,8 @@ export interface StoryHarness {
   /** The state as it was saved after the last accepted action that was not quiet. */
   readonly saved: unknown
   dump(): Promise<unknown>
-  load(state: unknown): Promise<void>
+  /** Ends this run and starts the next: a fresh program boots with `found`, or as a new baba. One that refuses changes nothing. */
+  boot(found: Found | null): Promise<void>
   roundTrip(route?: string): Promise<{ readonly before: BabaView; readonly after: BabaView; readonly identical: boolean }>
 }
 
@@ -186,14 +188,15 @@ function createMockHost(
 export async function story(options: StoryOptions): Promise<StoryHarness> {
   const calls: RecordedCall[] = []
   const host = createMockHost(options, calls, options.blueprint ?? mockBlueprintState())
-  let program = await options.create(host)
-  let currentGen = 0
-  let saved: unknown = undefined
+  const start = async (found: Found | null): Promise<BabaProgram> => {
+    const fresh = await options.create(host)
+    await fresh.boot(cloneJson(found))
 
-  if (options.initialState !== undefined) {
-    await program.load(options.initialState)
-    saved = cloneJson(options.initialState)
+    return fresh
   }
+  let program = await start(options.found ?? null)
+  let currentGen = 0
+  let saved: unknown = options.found ? cloneJson(options.found.body) : undefined
 
   const show = async (route: string): Promise<BabaView> => {
     const view = withActions(await program.view(route))
@@ -281,15 +284,13 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
     async dump(): Promise<unknown> {
       return cloneJson(await program.dump())
     },
-    async load(state: unknown): Promise<void> {
-      await program.load(cloneJson(state))
+    async boot(found: Found | null): Promise<void> {
+      program = await start(found)
     },
     async roundTrip(route = "/"): Promise<{ readonly before: BabaView; readonly after: BabaView; readonly identical: boolean }> {
       const before = await show(route)
       const dumped = cloneJson(await program.dump())
-      const freshProgram = await options.create(host)
-      await freshProgram.load(dumped)
-      program = freshProgram
+      program = await start({ form: program.form, version: "", body: dumped })
       const after = await show(route)
       const identical = JSON.stringify(before) === JSON.stringify(after)
 

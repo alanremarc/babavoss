@@ -73,7 +73,7 @@ func (r *QuickJS) Name() string {
 	return "qjs"
 }
 
-// Launch evaluates the program in a new VM and returns once it can answer requests.
+// Launch evaluates the program in a new VM and returns once it described itself.
 func (r *QuickJS) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.VM, error) {
 	if spec.Code == "" {
 		return nil, fmt.Errorf("skill %q has no built program", spec.Skill.Name)
@@ -100,13 +100,25 @@ func (r *QuickJS) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.
 	}
 	go inst.runActor()
 
-	if err := inst.waitReady(ctx); err != nil {
+	if err := inst.start(ctx); err != nil {
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stopCancel()
 		_ = inst.Stop(stopCtx)
 		return nil, err
 	}
 	return inst, nil
+}
+
+// start waits until the program is ready and has said what it is.
+func (inst *qjsInstance) start(ctx context.Context) error {
+	if err := inst.waitReady(ctx); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, inst.limits.bootTimeout)
+	defer cancel()
+	description, err := ask[contracts.Description](ctx, inst, message{Type: "describe"})
+	inst.description = description
+	return err
 }
 
 // waitReady waits until the program is evaluated and has set window.__baba, which it may do later than at once.

@@ -1,4 +1,4 @@
-// What the voss asks of a VM: a view, an action, the state, and to take a state.
+// What the voss asks of a VM: to boot, a view, an action, and the body.
 package voss
 
 import (
@@ -91,10 +91,11 @@ func (v *Voss) askDump(ctx context.Context, vm contracts.VM) (any, error) {
 		func(ctx context.Context, _ *contracts.CallCause) (any, error) { return vm.Dump(ctx) })
 }
 
-func (v *Voss) askLoad(ctx context.Context, vm contracts.VM, state any) error {
+// askBoot has the program meet the body it goes on from, or make the first one when found is nil.
+func (v *Voss) askBoot(ctx context.Context, vm contracts.VM, found *contracts.Found) error {
 	_, err := ask(ctx, v, nil, vm, contracts.CallCause{},
 		func(ctx context.Context, _ *contracts.CallCause) (struct{}, error) {
-			return struct{}{}, vm.Load(ctx, state)
+			return struct{}{}, vm.Boot(ctx, found)
 		})
 	return err
 }

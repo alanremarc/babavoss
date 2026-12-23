@@ -34,31 +34,39 @@ function registerBaba(program) {
   return program;
 }
 function defineBlueprint(spec) {
-  let state = spec.initial();
+  let current = null;
+  const booted = () => {
+    if (!current) {
+      throw new Error("this program has no state yet: the host must boot it first");
+    }
+    return current;
+  };
   return {
+    form: spec.form,
+    boot(found) {
+      current = { state: spec.boot(cloneJson(found)) };
+    },
     async view(route) {
       const normalizedRoute = route.startsWith("/") ? route : `/${route}`;
-      return spec.view(state, normalizedRoute);
+      return spec.view(booted().state, normalizedRoute);
     },
     async act(action, payload, context) {
+      const run = booted();
       if (spec.enforceOfferedActions) {
-        const { actions } = withActions(await spec.view(state, context?.route ?? "/"));
+        const { actions } = withActions(await spec.view(run.state, context?.route ?? "/"));
         if (!actions.some((offered) => offered.name === action)) {
           return { ok: false, status: 422, reason: `action "${action}" is not offered in current state` };
         }
       }
-      const before = cloneJson(state);
-      const result = await spec.act(state, action, payload, context);
+      const before = cloneJson(run.state);
+      const result = await spec.act(run.state, action, payload, context);
       if (!result.ok) {
-        state = before;
+        run.state = before;
       }
       return result;
     },
     dump() {
-      return cloneJson(state);
-    },
-    load(saved) {
-      state = spec.load ? spec.load(cloneJson(saved)) : cloneJson(saved);
+      return cloneJson(booted().state);
     },
     ...spec.text ? { text: spec.text } : {},
     ...spec.birth ? { birth: spec.birth } : {}
@@ -524,19 +532,26 @@ function act(state, action, payload) {
       return refuse(`"${action}" is not an action of a canvas`);
   }
 }
-function load(saved) {
-  const state = saved;
+var FORM = "canvas/1";
+function boot(found) {
+  if (!found) {
+    return { about: "", cards: [], links: [], nextCard: 1 };
+  }
+  if (found.form !== FORM && found.form !== "") {
+    throw new Error(`this state has the form ${found.form}, and this canvas reads only ${FORM}`);
+  }
+  const state = found.body;
   if (!state || typeof state.about !== "string" || !Array.isArray(state.cards) || !Array.isArray(state.links) || typeof state.nextCard !== "number") {
     throw new Error("this state is not a canvas: it needs about, cards, links and nextCard");
   }
   return state;
 }
 var createCanvas = () => defineBlueprint({
-  initial: () => ({ about: "", cards: [], links: [], nextCard: 1 }),
+  form: FORM,
+  boot,
   view,
   text: tellCanvas,
-  act,
-  load
+  act
 });
 if (typeof window !== "undefined") {
   registerBaba(createCanvas());

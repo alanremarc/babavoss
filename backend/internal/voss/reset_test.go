@@ -22,6 +22,7 @@ func TestMultiInstanceBabasResetAndUndo(t *testing.T) {
 		"dist":          "./dist",
 	}, `let n = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Tally " + n, facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (h) => {
     if (h !== "inc") return { ok: false, status: 422, reason: "bad" };
@@ -29,7 +30,7 @@ window.__baba = {
     return { ok: true };
   },
   dump: () => ({ n }),
-  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+  boot: (found) => { const s = found?.body; if (s && typeof s.n === "number") n = s.n; },
 };`)
 
 	v, _ := startTestVoss(t, Options{
@@ -176,10 +177,11 @@ func TestUndoResetAfterVossRestart(t *testing.T) {
 		"schemaVersion": 1, "name": "tally", "version": "0.1.0", "description": "t", "entry": "./blueprint.ts", "dist": "./dist",
 	}, `let n = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Tally", facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: () => { n += 1; return { ok: true }; },
   dump: () => ({ n }),
-  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+  boot: (found) => { const s = found?.body; if (s && typeof s.n === "number") n = s.n; },
 };`)
 	opts := Options{DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home, WatchSkills: boolPtr(false)}
 	ctx := context.Background()

@@ -174,24 +174,27 @@ func (b *syncBuffer) String() string {
 const scopeProgramJS = `
 let n = 0
 window.__baba = {
+  form: "test/1",
   view: () => ({ route: "/", title: "Scope", facts: { n }, actions: [{ name: "peek", description: "quiet" }] }),
   act: (name) => { n += 1; return { ok: true, quiet: name === "peek" } },
   dump: () => ({ n }),
-  load: (s) => { n = s && s.n || 0 }
+  boot: (found) => { n = found?.body.n || 0 }
 }`
 
-// counterJS is a program that says which version it is. load can be replaced to make a version that refuses its state.
-func counterJS(version, load string) string {
+// counterJS is a program that says which version it is. takes is what boot does with a saved state s, and can make a
+// version that refuses it.
+func counterJS(version, takes string) string {
 	return fmt.Sprintf(`let n = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Counter", facts: { n, version: %q }, actions: [{ name: "inc" }, { name: "peek" }] }),
   act: (name) => { n += 1; return { ok: true, quiet: name === "peek", summary: "now " + n }; },
   dump: () => ({ n }),
-  load: (s) => { %s },
-};`, version, load)
+  boot: (found) => { if (!found) return; const s = found.body; %s },
+};`, version, takes)
 }
 
-const loadsState = `n = s.n`
+const takesState = `n = s.n`
 
 type counterBench struct {
 	t    *testing.T
@@ -212,7 +215,7 @@ func newCounterBenchWith(t *testing.T, opts Options) *counterBench {
 	b := &counterBench{t: t, home: t.TempDir(), logs: &syncBuffer{}, opts: opts}
 	b.dist = filepath.Join(makeSkill(t, b.home, "counter", map[string]any{
 		"schemaVersion": 1, "name": "counter", "version": "0.1.0", "description": "c", "entry": "./blueprint.ts", "dist": "./dist",
-	}, counterJS("v1", loadsState)), "dist")
+	}, counterJS("v1", takesState)), "dist")
 	b.v, b.info = b.start(t.TempDir())
 	return b
 }

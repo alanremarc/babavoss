@@ -18,7 +18,11 @@ type SavedBaba struct {
 	SavedAt string `json:"savedAt"`
 	// Change is the last accepted action that altered the state.
 	Change *BabaChange `json:"change,omitempty"`
-	// State is what the program dumped, or nil for a baba that starts clean.
+	// Form names the shape of the body in State, and Version is the hash of the firmware that wrote it. Both are empty when
+	// the body was written before forms existed, or when there is none.
+	Form    string `json:"form,omitempty"`
+	Version string `json:"version,omitempty"`
+	// State is the body: what the program dumped, or nil for a baba that starts clean.
 	State any `json:"state"`
 }
 

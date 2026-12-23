@@ -1,6 +1,6 @@
 // What a program is written with: `registerBaba` gives it to the voss, `getHost` reaches outside, `defineBlueprint` keeps its state
 
-import type { ActContext, ActResult, BabaProgram, BabaView, Host } from "../contracts/index.ts"
+import type { ActContext, ActResult, BabaProgram, BabaView, Found, Host } from "../contracts/index.ts"
 import { getScope } from "./global-scope.ts"
 import { cloneJson, withActions } from "./json.ts"
 
@@ -23,7 +23,10 @@ export function getHost(): Host {
 }
 
 export interface BlueprintSpec<TState> {
-  readonly initial: () => TState
+  /** The form of the body this program writes, by name and number: "canvas/1". */
+  readonly form: string
+  /** Returns the state to run with: the first one when `found` is null, or the one found. Throws to refuse it. */
+  readonly boot: (found: Found | null) => TState
   readonly view: (state: Readonly<TState>, route: string) => BabaView | Promise<BabaView>
   /** Tells a view in words for an agent. It gets the view alone, never the state. */
   readonly text?: BabaProgram["text"]
@@ -33,48 +36,57 @@ export interface BlueprintSpec<TState> {
     payload: unknown,
     context?: ActContext,
   ) => ActResult | Promise<ActResult>
-  /** Turns what `dump` gave into a state, or throws to refuse it. */
-  readonly load?: (state: unknown) => TState
   /** The blueprint's own rule for the name and the avatar of a new baba. */
   readonly birth?: BabaProgram["birth"]
   readonly enforceOfferedActions?: boolean
 }
 
 export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgram {
-  let state = spec.initial()
+  let current: { state: TState } | null = null
+  const booted = (): { state: TState } => {
+    if (!current) {
+      throw new Error("this program has no state yet: the host must boot it first")
+    }
+
+    return current
+  }
 
   return {
+    form: spec.form,
+
+    boot(found: Found | null): void {
+      current = { state: spec.boot(cloneJson(found)) }
+    },
+
     async view(route: string): Promise<BabaView> {
       const normalizedRoute = route.startsWith("/") ? route : `/${route}`
 
-      return spec.view(state, normalizedRoute)
+      return spec.view(booted().state, normalizedRoute)
     },
 
     async act(action: string, payload?: unknown, context?: ActContext): Promise<ActResult> {
+      const run = booted()
+
       if (spec.enforceOfferedActions) {
-        const { actions } = withActions(await spec.view(state, context?.route ?? "/"))
+        const { actions } = withActions(await spec.view(run.state, context?.route ?? "/"))
 
         if (!actions.some((offered) => offered.name === action)) {
           return { ok: false, status: 422, reason: `action "${action}" is not offered in current state` }
         }
       }
 
-      const before = cloneJson(state)
-      const result = await spec.act(state, action, payload, context)
+      const before = cloneJson(run.state)
+      const result = await spec.act(run.state, action, payload, context)
 
       if (!result.ok) {
-        state = before
+        run.state = before
       }
 
       return result
     },
 
     dump(): unknown {
-      return cloneJson(state)
-    },
-
-    load(saved: unknown): void {
-      state = spec.load ? spec.load(cloneJson(saved)) : cloneJson(saved as TState)
+      return cloneJson(booted().state)
     },
 
     ...(spec.text ? { text: spec.text } : {}),

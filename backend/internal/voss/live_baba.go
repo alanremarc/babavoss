@@ -98,9 +98,12 @@ func (b *liveBaba) take(saved *contracts.SavedBaba) {
 	})
 }
 
-// envelope is the baba's state.json at gen.
-func (b *liveBaba) envelope(gen int, state any) contracts.SavedBaba {
+// envelope is the baba's state.json at gen, around a body, or around none when body is nil.
+func (b *liveBaba) envelope(gen int, body *contracts.Found) contracts.SavedBaba {
 	known := b.facts()
+	if body == nil {
+		body = &contracts.Found{}
+	}
 	return contracts.SavedBaba{
 		SchemaVersion: 1,
 		BabaID:        b.id,
@@ -113,7 +116,9 @@ func (b *liveBaba) envelope(gen int, state any) contracts.SavedBaba {
 		Gen:           gen,
 		SavedAt:       nowISO(),
 		Change:        known.change,
-		State:         state,
+		Form:          body.Form,
+		Version:       body.Version,
+		State:         body.Body,
 	}
 }
 

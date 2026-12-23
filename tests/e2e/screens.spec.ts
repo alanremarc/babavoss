@@ -41,6 +41,7 @@ describe("screens", () => {
     )
     const programJs = `let n = 0
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Counter", facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (action) => {
     if (action !== "inc") return { ok: false, status: 422, reason: "unknown" }
@@ -48,7 +49,7 @@ window.__baba = {
     return { ok: true, summary: "n=" + n }
   },
   dump: () => ({ n }),
-  load: (s) => { n = s.n },
+  boot: (found) => { if (found) n = found.body.n },
 }\n`
     await writeFile(join(skillDir, "blueprint.ts"), programJs, "utf8")
     await writeFile(join(distDir, "blueprint.js"), programJs, "utf8")

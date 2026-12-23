@@ -32,7 +32,11 @@ export interface SavedBaba extends Birth {
   readonly gen: number
   readonly savedAt: string
   readonly change?: BabaChange
-  /** What the program dumped, or `null` for a baba that starts clean. */
+  /** The form of the body in `state`. Missing when the body was written before forms existed, or when there is none. */
+  readonly form?: string
+  /** The hash of the firmware that wrote the body. Missing when `form` is. */
+  readonly version?: string
+  /** The body: what the program dumped, or `null` for a baba that starts clean. */
   readonly state: unknown
 }
 

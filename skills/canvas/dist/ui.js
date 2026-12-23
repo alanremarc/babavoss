@@ -7,10 +7,10 @@ import {
   cn,
   require_jsx_runtime,
   require_jsx_dev_runtime
-} from "./chunk-index-ka0vs3hf.js";
-__chunks(import.meta.url,["rx2fzwzk","twh8xb85","ka0vs3hf"],[["./ui.js",2],["./chunk-markdown-render-twh8xb85.js",2],["./chunk-index-ka0vs3hf.js"]],0);
+} from "./chunk-index-5gtcqgy5.js";
+__chunks(import.meta.url,["d2pz5sxz","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
-// ../../../node_modules/scheduler/cjs/scheduler.development.js
+// node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
   (function() {
     function performWorkUntilDeadline() {
@@ -265,7 +265,7 @@ var require_scheduler_development = __commonJS(function(exports) {
   })();
 });
 
-// ../../../node_modules/scheduler/index.js
+// node_modules/scheduler/index.js
 var require_scheduler = __commonJS(function(exports, module) {
   var scheduler_development = __toESM(require_scheduler_development());
   if (false) {} else {
@@ -273,7 +273,7 @@ var require_scheduler = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../node_modules/react-dom/cjs/react-dom.development.js
+// node_modules/react-dom/cjs/react-dom.development.js
 var require_react_dom_development = __commonJS(function(exports) {
   var React = __toESM(require_react());
   (function() {
@@ -469,7 +469,7 @@ See https://react.dev/link/invalid-hook-call for tips about how to debug and fix
   })();
 });
 
-// ../../../node_modules/react-dom/index.js
+// node_modules/react-dom/index.js
 var require_react_dom = __commonJS(function(exports, module) {
   var react_dom_development = __toESM(require_react_dom_development());
   if (false) {} else {
@@ -477,7 +477,7 @@ var require_react_dom = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../node_modules/react-dom/cjs/react-dom-client.development.js
+// node_modules/react-dom/cjs/react-dom-client.development.js
 var require_react_dom_client_development = __commonJS(function(exports) {
   var Scheduler = __toESM(require_scheduler());
   var React = __toESM(require_react());
@@ -17647,7 +17647,7 @@ You might need to use a local HTTP server (instead of file://): https://react.de
   })();
 });
 
-// ../../../node_modules/react-dom/client.js
+// node_modules/react-dom/client.js
 var require_client = __commonJS(function(exports, module) {
   var react_dom_client_development = __toESM(require_react_dom_client_development());
   if (false) {} else {
@@ -17656,13 +17656,13 @@ var require_client = __commonJS(function(exports, module) {
 });
 // skills/canvas/ui/index.tsx
 var import_react20 = __toESM(require_react(), 1);
-// ../../../node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react3 = __toESM(require_react(), 1);
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
 var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
 function toLucideIconData(iconName, iconNode, aliases = []) {
   if (iconNode == null) {
     throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -17675,7 +17675,7 @@ function toLucideIconData(iconName, iconNode, aliases = []) {
   };
 }
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
 var toCamelCase = (string) => {
   let out = "";
   let upperNext = false;
@@ -17694,16 +17694,16 @@ var toCamelCase = (string) => {
   return out;
 };
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
 var toPascalCase = (string) => {
   const camelCase = toCamelCase(string);
   return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
 };
 
-// ../../../node_modules/lucide-react/dist/esm/Icon.mjs
+// node_modules/lucide-react/dist/esm/Icon.mjs
 var import_react2 = __toESM(require_react(), 1);
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
 var mergeClasses = (...classes) => {
   const tokens = /* @__PURE__ */ new Set;
   for (const cls of classes) {
@@ -17717,7 +17717,7 @@ var mergeClasses = (...classes) => {
   return [...tokens].join(" ");
 };
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
+// node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
 var defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -17730,7 +17730,7 @@ var defaultAttributes = {
   "stroke-linejoin": "round"
 };
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function isDefined(value) {
   return value !== null && value !== undefined;
 }
@@ -17788,7 +17788,7 @@ function buildLucideIconNode(icon, params = {}) {
   ];
 }
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
+// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
 function buildLucideIconForReact(icon, params = {}) {
   return buildLucideIconNode(icon, {
     ...params,
@@ -17803,7 +17803,7 @@ function buildLucideIconForReact(icon, params = {}) {
   });
 }
 
-// ../../../node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
+// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
 var hasA11yProp = (props) => {
   if (props == null || typeof props !== "object") {
     return false;
@@ -17816,13 +17816,13 @@ var hasA11yProp = (props) => {
   return false;
 };
 
-// ../../../node_modules/lucide-react/dist/esm/context.mjs
+// node_modules/lucide-react/dist/esm/context.mjs
 var import_react = __toESM(require_react(), 1);
 "use client";
 var LucideContext = import_react.createContext({});
 var useLucideContext = () => import_react.useContext(LucideContext);
 
-// ../../../node_modules/lucide-react/dist/esm/Icon.mjs
+// node_modules/lucide-react/dist/esm/Icon.mjs
 "use client";
 var Icon = import_react2.forwardRef(({
   color,
@@ -17871,7 +17871,7 @@ var Icon = import_react2.forwardRef(({
   ]);
 });
 
-// ../../../node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
   const Component = import_react3.forwardRef(({ className, ...props }, ref) => import_react3.createElement(Icon, {
@@ -17886,7 +17886,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   return Component;
 }
 
-// ../../../node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
+// node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
 var __iconData = {
   name: "link-horizontal",
   size: 24,
@@ -17899,7 +17899,7 @@ var __iconData = {
 };
 __iconData.node;
 var LinkHorizontal = createLucideIcon(__iconData);
-// ../../../node_modules/lucide-react/dist/esm/icons/panel-left.mjs
+// node_modules/lucide-react/dist/esm/icons/panel-left.mjs
 var __iconData2 = {
   name: "panel-left",
   size: 24,
@@ -17911,7 +17911,7 @@ var __iconData2 = {
 };
 __iconData2.node;
 var PanelLeft = createLucideIcon(__iconData2);
-// ../../../node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
+// node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
 var __iconData3 = {
   name: "arrow-down",
   size: 24,
@@ -17922,7 +17922,7 @@ var __iconData3 = {
 };
 __iconData3.node;
 var ArrowDown = createLucideIcon(__iconData3);
-// ../../../node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
+// node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
 var __iconData4 = {
   name: "arrow-up",
   size: 24,
@@ -17933,7 +17933,7 @@ var __iconData4 = {
 };
 __iconData4.node;
 var ArrowUp = createLucideIcon(__iconData4);
-// ../../../node_modules/lucide-react/dist/esm/icons/check.mjs
+// node_modules/lucide-react/dist/esm/icons/check.mjs
 var __iconData5 = {
   name: "check",
   size: 24,
@@ -17941,7 +17941,7 @@ var __iconData5 = {
 };
 __iconData5.node;
 var Check = createLucideIcon(__iconData5);
-// ../../../node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
+// node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
 var __iconData6 = {
   name: "chevron-down",
   size: 24,
@@ -17949,7 +17949,7 @@ var __iconData6 = {
 };
 __iconData6.node;
 var ChevronDown = createLucideIcon(__iconData6);
-// ../../../node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
+// node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
 var __iconData7 = {
   name: "chevron-right",
   size: 24,
@@ -17957,7 +17957,7 @@ var __iconData7 = {
 };
 __iconData7.node;
 var ChevronRight = createLucideIcon(__iconData7);
-// ../../../node_modules/lucide-react/dist/esm/icons/copy.mjs
+// node_modules/lucide-react/dist/esm/icons/copy.mjs
 var __iconData8 = {
   name: "copy",
   size: 24,
@@ -17968,7 +17968,7 @@ var __iconData8 = {
 };
 __iconData8.node;
 var Copy = createLucideIcon(__iconData8);
-// ../../../node_modules/lucide-react/dist/esm/icons/file.mjs
+// node_modules/lucide-react/dist/esm/icons/file.mjs
 var __iconData9 = {
   name: "file",
   size: 24,
@@ -17985,7 +17985,7 @@ var __iconData9 = {
 };
 __iconData9.node;
 var File = createLucideIcon(__iconData9);
-// ../../../node_modules/lucide-react/dist/esm/icons/folder-open.mjs
+// node_modules/lucide-react/dist/esm/icons/folder-open.mjs
 var __iconData10 = {
   name: "folder-open",
   size: 24,
@@ -18001,7 +18001,7 @@ var __iconData10 = {
 };
 __iconData10.node;
 var FolderOpen = createLucideIcon(__iconData10);
-// ../../../node_modules/lucide-react/dist/esm/icons/folder.mjs
+// node_modules/lucide-react/dist/esm/icons/folder.mjs
 var __iconData11 = {
   name: "folder",
   size: 24,
@@ -18017,7 +18017,7 @@ var __iconData11 = {
 };
 __iconData11.node;
 var Folder = createLucideIcon(__iconData11);
-// ../../../node_modules/lucide-react/dist/esm/icons/panel-right.mjs
+// node_modules/lucide-react/dist/esm/icons/panel-right.mjs
 var __iconData12 = {
   name: "panel-right",
   size: 24,
@@ -18028,7 +18028,7 @@ var __iconData12 = {
 };
 __iconData12.node;
 var PanelRight = createLucideIcon(__iconData12);
-// ../../../node_modules/lucide-react/dist/esm/icons/plus.mjs
+// node_modules/lucide-react/dist/esm/icons/plus.mjs
 var __iconData13 = {
   name: "plus",
   size: 24,
@@ -18039,7 +18039,7 @@ var __iconData13 = {
 };
 __iconData13.node;
 var Plus = createLucideIcon(__iconData13);
-// ../../../node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
+// node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
 var __iconData14 = {
   name: "rotate-ccw",
   size: 24,
@@ -18050,7 +18050,7 @@ var __iconData14 = {
 };
 __iconData14.node;
 var RotateCcw = createLucideIcon(__iconData14);
-// ../../../node_modules/lucide-react/dist/esm/icons/scan.mjs
+// node_modules/lucide-react/dist/esm/icons/scan.mjs
 var __iconData15 = {
   name: "scan",
   size: 24,
@@ -18063,7 +18063,7 @@ var __iconData15 = {
 };
 __iconData15.node;
 var Scan = createLucideIcon(__iconData15);
-// ../../../node_modules/lucide-react/dist/esm/icons/search.mjs
+// node_modules/lucide-react/dist/esm/icons/search.mjs
 var __iconData16 = {
   name: "search",
   size: 24,
@@ -18074,7 +18074,7 @@ var __iconData16 = {
 };
 __iconData16.node;
 var Search = createLucideIcon(__iconData16);
-// ../../../node_modules/lucide-react/dist/esm/icons/x.mjs
+// node_modules/lucide-react/dist/esm/icons/x.mjs
 var __iconData17 = {
   name: "x",
   size: 24,
@@ -18197,7 +18197,7 @@ function connectBaba() {
     subscribe: (listener) => screen.subscribe(listener)
   };
 }
-// ../../../node_modules/@radix-ui/react-compose-refs/dist/index.mjs
+// node_modules/@radix-ui/react-compose-refs/dist/index.mjs
 var React = __toESM(require_react(), 1);
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
@@ -18239,7 +18239,7 @@ function useComposedRefs(...refs) {
 }
 __name(useComposedRefs, "useComposedRefs");
 
-// ../../../node_modules/@radix-ui/react-context/dist/index.mjs
+// node_modules/@radix-ui/react-context/dist/index.mjs
 var React2 = __toESM(require_react(), 1);
 var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
 var __defProp2 = Object.defineProperty;
@@ -18334,10 +18334,10 @@ function composeContextScopes(...scopes) {
 }
 __name2(composeContextScopes, "composeContextScopes");
 
-// ../../../node_modules/@radix-ui/utils/dist/can-use-dom.mjs
+// node_modules/@radix-ui/utils/dist/can-use-dom.mjs
 var canUseDOM = !!(typeof window !== "undefined" && window.document && window.document.createElement);
 
-// ../../../node_modules/@radix-ui/utils/dist/dom.mjs
+// node_modules/@radix-ui/utils/dist/dom.mjs
 var __defProp3 = Object.defineProperty;
 var __name3 = (target, value) => __defProp3(target, "name", { value, configurable: true });
 function composeEventHandlers(originalEventHandler, ourEventHandler, { checkForDefaultPrevented = true } = {}) {
@@ -18388,13 +18388,13 @@ function isFrame(element) {
 }
 __name3(isFrame, "isFrame");
 
-// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React5 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@radix-ui/utils/dist/conditional/is-development.true.mjs
+// node_modules/@radix-ui/utils/dist/conditional/is-development.true.mjs
 var IS_DEVELOPMENT = true;
 
-// ../../../node_modules/@radix-ui/utils/dist/warning.mjs
+// node_modules/@radix-ui/utils/dist/warning.mjs
 var __defProp4 = Object.defineProperty;
 var __name4 = (target, value) => __defProp4(target, "name", { value, configurable: true });
 function warning(condition, message) {
@@ -18410,14 +18410,14 @@ function warning(condition, message) {
 }
 __name4(warning, "warning");
 
-// ../../../node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
+// node_modules/@radix-ui/react-use-layout-effect/dist/index.mjs
 var React3 = __toESM(require_react(), 1);
 var useLayoutEffect2 = globalThis?.document ? React3.useLayoutEffect : () => {};
 
-// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var React22 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
+// node_modules/@radix-ui/react-use-effect-event/dist/index.mjs
 var React4 = __toESM(require_react(), 1);
 var __defProp5 = Object.defineProperty;
 var __name5 = (target, value) => __defProp5(target, "name", { value, configurable: true });
@@ -18443,7 +18443,7 @@ function useEffectEvent(callback) {
 }
 __name5(useEffectEvent, "useEffectEvent");
 
-// ../../../node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
+// node_modules/@radix-ui/react-use-controllable-state/dist/index.mjs
 var __defProp6 = Object.defineProperty;
 var __name6 = (target, value) => __defProp6(target, "name", { value, configurable: true });
 var useInsertionEffect = React5[" useInsertionEffect ".trim().toString()] || useLayoutEffect2;
@@ -18560,7 +18560,7 @@ function useControllableStateReducer(reducer, userArgs, initialArg, init) {
 }
 __name6(useControllableStateReducer, "useControllableStateReducer");
 
-// ../../../node_modules/@radix-ui/react-use-size/dist/index.mjs
+// node_modules/@radix-ui/react-use-size/dist/index.mjs
 var React6 = __toESM(require_react(), 1);
 var __defProp7 = Object.defineProperty;
 var __name7 = (target, value) => __defProp7(target, "name", { value, configurable: true });
@@ -18621,7 +18621,7 @@ function useSize(element) {
 }
 __name7(useSize, "useSize");
 
-// ../../../node_modules/@radix-ui/react-presence/dist/index.mjs
+// node_modules/@radix-ui/react-presence/dist/index.mjs
 var React23 = __toESM(require_react(), 1);
 var React7 = __toESM(require_react(), 1);
 "use client";
@@ -18809,17 +18809,17 @@ function getElementRef(element) {
 }
 __name8(getElementRef, "getElementRef");
 
-// ../../../node_modules/@radix-ui/react-primitive/dist/index.mjs
+// node_modules/@radix-ui/react-primitive/dist/index.mjs
 var React10 = __toESM(require_react(), 1);
 var ReactDOM = __toESM(require_react_dom(), 1);
 
-// ../../../node_modules/@radix-ui/react-slot/dist/index.mjs
+// node_modules/@radix-ui/react-slot/dist/index.mjs
 var React9 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@radix-ui/utils/dist/react.mjs
+// node_modules/@radix-ui/utils/dist/react.mjs
 var React8 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@radix-ui/utils/dist/type-checking.mjs
+// node_modules/@radix-ui/utils/dist/type-checking.mjs
 var __defProp9 = Object.defineProperty;
 var __name9 = (target, value) => __defProp9(target, "name", { value, configurable: true });
 function isFunction2(value) {
@@ -18831,7 +18831,7 @@ function isPromiseLike(value) {
 }
 __name9(isPromiseLike, "isPromiseLike");
 
-// ../../../node_modules/@radix-ui/utils/dist/react.mjs
+// node_modules/@radix-ui/utils/dist/react.mjs
 var __defProp10 = Object.defineProperty;
 var __name10 = (target, value) => __defProp10(target, "name", { value, configurable: true });
 var use = React8[" use ".trim().toString()];
@@ -18849,7 +18849,7 @@ function useUnwrappedLazy(value) {
 }
 __name10(useUnwrappedLazy, "useUnwrappedLazy");
 
-// ../../../node_modules/@radix-ui/react-slot/dist/index.mjs
+// node_modules/@radix-ui/react-slot/dist/index.mjs
 var __defProp11 = Object.defineProperty;
 var __name11 = (target, value) => __defProp11(target, "name", { value, configurable: true });
 var use2 = React9[" use ".trim().toString()];
@@ -18979,7 +18979,7 @@ var createSlottableError = /* @__PURE__ */ __name11((ownerName) => {
   return `${ownerName} failed to slot onto its \`Slottable\`. Expected \`Slottable\` to receive a single React element child.`;
 }, "createSlottableError");
 
-// ../../../node_modules/@radix-ui/react-primitive/dist/index.mjs
+// node_modules/@radix-ui/react-primitive/dist/index.mjs
 var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp12 = Object.defineProperty;
@@ -19021,10 +19021,10 @@ function dispatchDiscreteCustomEvent(target, event) {
     ReactDOM.flushSync(() => target.dispatchEvent(event));
 }
 __name12(dispatchDiscreteCustomEvent, "dispatchDiscreteCustomEvent");
-// ../../../node_modules/@radix-ui/react-menu/dist/index.mjs
+// node_modules/@radix-ui/react-menu/dist/index.mjs
 var React32 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@radix-ui/react-collection/dist/index.mjs
+// node_modules/@radix-ui/react-collection/dist/index.mjs
 var React11 = __toESM(require_react(), 1);
 var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
 var React24 = __toESM(require_react(), 1);
@@ -19611,7 +19611,7 @@ function getChildListObserver(callback) {
 }
 __name13(getChildListObserver, "getChildListObserver");
 
-// ../../../node_modules/@radix-ui/react-direction/dist/index.mjs
+// node_modules/@radix-ui/react-direction/dist/index.mjs
 var React12 = __toESM(require_react(), 1);
 var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -19628,10 +19628,10 @@ function useDirection(localDir) {
 }
 __name14(useDirection, "useDirection");
 
-// ../../../node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var React14 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
+// node_modules/@radix-ui/react-use-callback-ref/dist/index.mjs
 var React13 = __toESM(require_react(), 1);
 var __defProp15 = Object.defineProperty;
 var __name15 = (target, value) => __defProp15(target, "name", { value, configurable: true });
@@ -19651,7 +19651,7 @@ function useCallbackRef(callback) {
 }
 __name15(useCallbackRef, "useCallbackRef");
 
-// ../../../node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
+// node_modules/@radix-ui/react-dismissable-layer/dist/index.mjs
 var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp16 = Object.defineProperty;
@@ -19988,7 +19988,7 @@ function handleAndDispatchCustomEvent(name, handler, detail, { discrete }) {
 }
 __name16(handleAndDispatchCustomEvent, "handleAndDispatchCustomEvent");
 
-// ../../../node_modules/@radix-ui/react-focus-guards/dist/index.mjs
+// node_modules/@radix-ui/react-focus-guards/dist/index.mjs
 var React15 = __toESM(require_react(), 1);
 "use client";
 var __defProp17 = Object.defineProperty;
@@ -20036,7 +20036,7 @@ function createFocusGuard() {
 }
 __name17(createFocusGuard, "createFocusGuard");
 
-// ../../../node_modules/@radix-ui/react-focus-scope/dist/index.mjs
+// node_modules/@radix-ui/react-focus-scope/dist/index.mjs
 var React16 = __toESM(require_react(), 1);
 var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -20338,7 +20338,7 @@ function removeLinks(items) {
 }
 __name18(removeLinks, "removeLinks");
 
-// ../../../node_modules/@radix-ui/react-id/dist/index.mjs
+// node_modules/@radix-ui/react-id/dist/index.mjs
 var React17 = __toESM(require_react(), 1);
 var __defProp19 = Object.defineProperty;
 var __name19 = (target, value) => __defProp19(target, "name", { value, configurable: true });
@@ -20360,10 +20360,10 @@ function useIdLegacy(deterministicId) {
 __name19(useIdLegacy, "useIdLegacy");
 var useId = typeof useReactId === "function" ? useIdModern : useIdLegacy;
 
-// ../../../node_modules/@radix-ui/react-popper/dist/index.mjs
+// node_modules/@radix-ui/react-popper/dist/index.mjs
 var React19 = __toESM(require_react(), 1);
 
-// ../../../node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var sides = ["top", "right", "bottom", "left"];
 var min = Math.min;
 var max = Math.max;
@@ -20493,7 +20493,7 @@ function rectToClientRect(rect) {
   };
 }
 
-// ../../../node_modules/@floating-ui/core/dist/floating-ui.core.mjs
+// node_modules/@floating-ui/core/dist/floating-ui.core.mjs
 function computeCoordsFromPlacement(_ref, placement, rtl) {
   let {
     reference,
@@ -21186,7 +21186,7 @@ var size = function(options) {
   };
 };
 
-// ../../../node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window !== "undefined";
 }
@@ -21335,7 +21335,7 @@ function getFrameElement(win) {
   return win.parent && Object.getPrototypeOf(win.parent) ? win.frameElement : null;
 }
 
-// ../../../node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
+// node_modules/@floating-ui/dom/dist/floating-ui.dom.mjs
 function getCssDimensions(element) {
   const css = getComputedStyle2(element);
   let width = parseFloat(css.width) || 0;
@@ -21943,7 +21943,7 @@ var computePosition2 = (reference, floating, options) => {
   });
 };
 
-// ../../../node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
+// node_modules/@floating-ui/react-dom/dist/floating-ui.react-dom.mjs
 var React18 = __toESM(require_react(), 1);
 var import_react6 = __toESM(require_react(), 1);
 var ReactDOM2 = __toESM(require_react_dom(), 1);
@@ -22252,7 +22252,7 @@ var arrow3 = (options, deps) => {
   };
 };
 
-// ../../../node_modules/@radix-ui/react-popper/dist/index.mjs
+// node_modules/@radix-ui/react-popper/dist/index.mjs
 var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp20 = Object.defineProperty;
@@ -22523,7 +22523,7 @@ function getSideAndAlignFromPlacement(placement) {
 }
 __name20(getSideAndAlignFromPlacement, "getSideAndAlignFromPlacement");
 
-// ../../../node_modules/@radix-ui/react-portal/dist/index.mjs
+// node_modules/@radix-ui/react-portal/dist/index.mjs
 var React20 = __toESM(require_react(), 1);
 var ReactDOM3 = __toESM(require_react_dom(), 1);
 var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
@@ -22558,7 +22558,7 @@ function useIsHydratedLegacy() {
 __name21(useIsHydratedLegacy, "useIsHydratedLegacy");
 var useIsHydrated = typeof useSyncExternalStore2 === "function" ? useIsHydratedModern : useIsHydratedLegacy;
 
-// ../../../node_modules/@radix-ui/react-roving-focus/dist/index.mjs
+// node_modules/@radix-ui/react-roving-focus/dist/index.mjs
 var React21 = __toESM(require_react(), 1);
 var import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -22697,7 +22697,7 @@ function wrapArray(array, startIndex) {
 }
 __name22(wrapArray, "wrapArray");
 
-// ../../../node_modules/@radix-ui/utils/dist/aria-hidden.mjs
+// node_modules/@radix-ui/utils/dist/aria-hidden.mjs
 var __defProp23 = Object.defineProperty;
 var __name23 = (target, value) => __defProp23(target, "name", { value, configurable: true });
 var counterMap = /* @__PURE__ */ new WeakMap;
@@ -22956,7 +22956,7 @@ function suppressOthers(originalTargets, parentNode, markerName = "data-suppress
 }
 __name23(suppressOthers, "suppressOthers");
 
-// ../../../node_modules/tslib/tslib.es6.mjs
+// node_modules/tslib/tslib.es6.mjs
 var __assign = function() {
   __assign = Object.assign || function __assign(t) {
     for (var s, i = 1, n = arguments.length;i < n; i++) {
@@ -22993,21 +22993,21 @@ function __spreadArray(to, from, pack) {
   return to.concat(ar || Array.prototype.slice.call(from));
 }
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/Combination.js
+// node_modules/react-remove-scroll/dist/es2015/Combination.js
 var React31 = __toESM(require_react());
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/UI.js
+// node_modules/react-remove-scroll/dist/es2015/UI.js
 var React27 = __toESM(require_react());
 
-// ../../../node_modules/react-remove-scroll-bar/dist/es2015/constants.js
+// node_modules/react-remove-scroll-bar/dist/es2015/constants.js
 var zeroRightClassName = "right-scroll-bar-position";
 var fullWidthClassName = "width-before-scroll-bar";
 var noScrollbarsClassName = "with-scroll-bars-hidden";
 var removedBarSizeVariable = "--removed-body-scroll-bar-size";
-// ../../../node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var React25 = __toESM(require_react());
 
-// ../../../node_modules/use-callback-ref/dist/es2015/assignRef.js
+// node_modules/use-callback-ref/dist/es2015/assignRef.js
 function assignRef(ref, value) {
   if (typeof ref === "function") {
     ref(value);
@@ -23017,7 +23017,7 @@ function assignRef(ref, value) {
   return ref;
 }
 
-// ../../../node_modules/use-callback-ref/dist/es2015/useRef.js
+// node_modules/use-callback-ref/dist/es2015/useRef.js
 var import_react7 = __toESM(require_react());
 function useCallbackRef2(initialValue, callback) {
   var ref = import_react7.useState(function() {
@@ -23042,7 +23042,7 @@ function useCallbackRef2(initialValue, callback) {
   return ref.facade;
 }
 
-// ../../../node_modules/use-callback-ref/dist/es2015/useMergeRef.js
+// node_modules/use-callback-ref/dist/es2015/useMergeRef.js
 var useIsomorphicLayoutEffect = typeof window !== "undefined" ? React25.useLayoutEffect : React25.useEffect;
 var currentValues = new WeakMap;
 function useMergeRefs(refs, defaultValue) {
@@ -23072,7 +23072,7 @@ function useMergeRefs(refs, defaultValue) {
   }, [refs]);
   return callbackRef;
 }
-// ../../../node_modules/use-sidecar/dist/es2015/medium.js
+// node_modules/use-sidecar/dist/es2015/medium.js
 function ItoI(a) {
   return a;
 }
@@ -23157,7 +23157,7 @@ function createSidecarMedium(options) {
   medium.options = __assign({ async: true, ssr: false }, options);
   return medium;
 }
-// ../../../node_modules/use-sidecar/dist/es2015/exports.js
+// node_modules/use-sidecar/dist/es2015/exports.js
 var React26 = __toESM(require_react());
 var SideCar = function(_a) {
   var sideCar = _a.sideCar, rest = __rest(_a, ["sideCar"]);
@@ -23175,10 +23175,10 @@ function exportSidecar(medium, exported) {
   medium.useMedium(exported);
   return SideCar;
 }
-// ../../../node_modules/react-remove-scroll/dist/es2015/medium.js
+// node_modules/react-remove-scroll/dist/es2015/medium.js
 var effectCar = createSidecarMedium();
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/UI.js
+// node_modules/react-remove-scroll/dist/es2015/UI.js
 var nothing = function() {
   return;
 };
@@ -23205,16 +23205,16 @@ RemoveScroll.classNames = {
   zeroRight: zeroRightClassName
 };
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var React30 = __toESM(require_react());
 
-// ../../../node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var React29 = __toESM(require_react());
 
-// ../../../node_modules/react-style-singleton/dist/es2015/hook.js
+// node_modules/react-style-singleton/dist/es2015/hook.js
 var React28 = __toESM(require_react());
 
-// ../../../node_modules/get-nonce/dist/es2015/index.js
+// node_modules/get-nonce/dist/es2015/index.js
 var currentNonce;
 var getNonce = function() {
   if (currentNonce) {
@@ -23226,7 +23226,7 @@ var getNonce = function() {
   return;
 };
 
-// ../../../node_modules/react-style-singleton/dist/es2015/singleton.js
+// node_modules/react-style-singleton/dist/es2015/singleton.js
 function makeStyleTag() {
   if (!document)
     return null;
@@ -23272,7 +23272,7 @@ var stylesheetSingleton = function() {
   };
 };
 
-// ../../../node_modules/react-style-singleton/dist/es2015/hook.js
+// node_modules/react-style-singleton/dist/es2015/hook.js
 var styleHookSingleton = function() {
   var sheet = stylesheetSingleton();
   return function(styles, isDynamic) {
@@ -23285,7 +23285,7 @@ var styleHookSingleton = function() {
   };
 };
 
-// ../../../node_modules/react-style-singleton/dist/es2015/component.js
+// node_modules/react-style-singleton/dist/es2015/component.js
 var styleSingleton = function() {
   var useStyle = styleHookSingleton();
   var Sheet = function(_a) {
@@ -23295,7 +23295,7 @@ var styleSingleton = function() {
   };
   return Sheet;
 };
-// ../../../node_modules/react-remove-scroll-bar/dist/es2015/utils.js
+// node_modules/react-remove-scroll-bar/dist/es2015/utils.js
 var zeroGap = {
   left: 0,
   top: 0,
@@ -23330,7 +23330,7 @@ var getGapWidth = function(gapMode) {
   };
 };
 
-// ../../../node_modules/react-remove-scroll-bar/dist/es2015/component.js
+// node_modules/react-remove-scroll-bar/dist/es2015/component.js
 var Style = styleSingleton();
 var lockAttribute = "data-scroll-locked";
 var getStyles = function(_a, allowRelative, gapMode, important) {
@@ -23407,7 +23407,7 @@ var RemoveScrollBar = function(_a) {
   return React29.createElement(Style, { styles: getStyles(gap, !noRelative, gapMode, !noImportant ? "!important" : "") });
 };
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
+// node_modules/react-remove-scroll/dist/es2015/aggresiveCapture.js
 var passiveSupported = false;
 if (typeof window !== "undefined") {
   try {
@@ -23426,7 +23426,7 @@ if (typeof window !== "undefined") {
 var options;
 var nonPassive = passiveSupported ? { passive: false } : false;
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/handleScroll.js
+// node_modules/react-remove-scroll/dist/es2015/handleScroll.js
 var alwaysContainsScroll = function(node) {
   return node.tagName === "TEXTAREA";
 };
@@ -23518,7 +23518,7 @@ var handleScroll = function(axis, endTarget, event, sourceDelta, noOverscroll) {
   return shouldCancelScroll;
 };
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/SideEffect.js
+// node_modules/react-remove-scroll/dist/es2015/SideEffect.js
 var getTouchXY = function(event) {
   return "changedTouches" in event ? [event.changedTouches[0].clientX, event.changedTouches[0].clientY] : [0, 0];
 };
@@ -23687,17 +23687,17 @@ function getOutermostShadowParent(node) {
   return shadowParent;
 }
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/sidecar.js
+// node_modules/react-remove-scroll/dist/es2015/sidecar.js
 var sidecar_default = exportSidecar(effectCar, RemoveScrollSideCar);
 
-// ../../../node_modules/react-remove-scroll/dist/es2015/Combination.js
+// node_modules/react-remove-scroll/dist/es2015/Combination.js
 var ReactRemoveScroll = React31.forwardRef(function(props, ref) {
   return React31.createElement(RemoveScroll, __assign({}, props, { ref, sideCar: sidecar_default }));
 });
 ReactRemoveScroll.classNames = RemoveScroll.classNames;
 var Combination_default = ReactRemoveScroll;
 
-// ../../../node_modules/@radix-ui/react-menu/dist/index.mjs
+// node_modules/@radix-ui/react-menu/dist/index.mjs
 var import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
 "use client";
 var __defProp24 = Object.defineProperty;
@@ -24074,7 +24074,7 @@ function whenMouse(handler) {
   return (event) => event.pointerType === "mouse" ? handler(event) : undefined;
 }
 __name24(whenMouse, "whenMouse");
-// ../../../node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
+// node_modules/@radix-ui/react-dropdown-menu/dist/index.mjs
 var React33 = __toESM(require_react(), 1);
 var import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -24192,7 +24192,7 @@ var DropdownMenuContent = /* @__PURE__ */ React33.forwardRef(/* @__PURE__ */ __n
     }
   });
 }, "DropdownMenuContent"));
-// ../../../node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
+// node_modules/@radix-ui/react-visually-hidden/dist/index.mjs
 var React34 = __toESM(require_react(), 1);
 var import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -24217,7 +24217,7 @@ var VisuallyHidden = /* @__PURE__ */ React34.forwardRef(/* @__PURE__ */ __name26
     style: { ...VISUALLY_HIDDEN_STYLES, ...props.style }
   });
 }, "VisuallyHidden"));
-// ../../../node_modules/@radix-ui/react-tooltip/dist/index.mjs
+// node_modules/@radix-ui/react-tooltip/dist/index.mjs
 var React35 = __toESM(require_react(), 1);
 var import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
 "use client";
@@ -24883,7 +24883,7 @@ var SkillSettingsContext = import_react9.createContext(null);
 // sdk/ui/layouts/frame.tsx
 var import_react15 = __toESM(require_react(), 1);
 
-// ../../../node_modules/clsx/dist/clsx.mjs
+// node_modules/clsx/dist/clsx.mjs
 function r(e) {
   var t, f, n = "";
   if (typeof e == "string" || typeof e == "number")
@@ -24904,7 +24904,7 @@ function clsx() {
   return n;
 }
 
-// ../../../node_modules/class-variance-authority/dist/index.mjs
+// node_modules/class-variance-authority/dist/index.mjs
 var falsyToString = (value) => typeof value === "boolean" ? `${value}` : value === 0 ? "0" : value;
 var cx = clsx;
 var cva = (base, config) => (props) => {
@@ -25005,7 +25005,7 @@ function Button({
   }, undefined, true, undefined, this);
 }
 
-// ../../../node_modules/react-resizable-panels/dist/react-resizable-panels.js
+// node_modules/react-resizable-panels/dist/react-resizable-panels.js
 var import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
 var Ua = __toESM(require_react(), 1);
 var import_react10 = __toESM(require_react(), 1);
@@ -28485,7 +28485,7 @@ var renderer;
 var loaded = () => {
   if (renderer && renderer.status !== "rejected")
     return renderer;
-  renderer = tracked((__preload("twh8xb85"), import("./chunk-markdown-render-twh8xb85.js")).catch((error) => {
+  renderer = tracked((__preload("6v0qv2fx"), import("./chunk-markdown-render-6v0qv2fx.js")).catch((error) => {
     try {
       if (Date.now() - Number(sessionStorage.getItem("baba.reloadedForMarkdown") ?? 0) < 1e4)
         throw error;

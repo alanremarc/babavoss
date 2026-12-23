@@ -83,10 +83,10 @@ func (v testVM) dump() any {
 	return state
 }
 
-func (v testVM) load(state any) {
+func (v testVM) boot(found *contracts.Found) {
 	v.t.Helper()
-	if err := v.Load(within(v.t, 5*time.Second), state); err != nil {
-		v.t.Fatalf("load: %v", err)
+	if err := v.Boot(within(v.t, 5*time.Second), found); err != nil {
+		v.t.Fatalf("boot: %v", err)
 	}
 }
 
@@ -163,6 +163,7 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 			// Start a VM from a real dist/blueprint.js: view, act, view, dump.
 			code := builtProgram(t, tc.distDir)
 			first := launch(t, rt, tc.name, code, nil)
+			first.boot(nil)
 			if view := first.view("/"); view.Title == "" {
 				t.Fatalf("%s initial view missing title: %+v", tc.name, view)
 			}
@@ -175,11 +176,11 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 			}
 			first.stop()
 
-			// A fresh VM starts clean and takes the state back through load.
+			// A fresh VM starts clean and takes the state back at boot.
 			second := launch(t, rt, tc.name, code, nil)
-			second.load(dumped)
+			second.boot(&contracts.Found{Form: first.Describe().Form, Body: dumped})
 			if reloadedView := second.view("/"); !reflect.DeepEqual(afterActView, reloadedView) {
-				t.Fatalf("%s view after load differs from the view before dump", tc.name)
+				t.Fatalf("%s view after boot differs from the view before dump", tc.name)
 			}
 		})
 	}
@@ -209,6 +210,7 @@ func TestQuickJS_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 		console.log("isolated log should not break anything", probe.skill);
 
 		window.__baba = {
+			form: "test/1",
 			view(route) {
 				return { route, title: "Probe", facts: probe, actions: [] };
 			},
@@ -220,7 +222,7 @@ func TestQuickJS_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 				return { ok: false, status: 422, reason: "unknown" };
 			},
 			dump() { return probe; },
-			load() {},
+			boot() {},
 		};
 	`
 
@@ -295,6 +297,7 @@ func TestQuickJS_AsyncHostCallsAndErrorShapePropagation(t *testing.T) {
 	bundle := `
 		let lastWatchEvent = null;
 		window.__baba = {
+			form: "test/1",
 			view(route) {
 				return { route, title: "CallTest", facts: { lastWatchEvent }, actions: [] };
 			},
@@ -332,7 +335,7 @@ func TestQuickJS_AsyncHostCallsAndErrorShapePropagation(t *testing.T) {
 				return { ok: false, status: 422, reason: "unknown" };
 			},
 			dump() { return { lastWatchEvent }; },
-			load() {},
+			boot() {},
 		};
 	`
 
@@ -414,10 +417,11 @@ func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 	const program = `
 		let count = 0;
 		window.__baba = {
+			form: "test/1",
 			view(route) { return { route, title: "Counter", facts: { count }, actions: [] }; },
 			act(h) { count += 1; return { ok: true, summary: String(count) }; },
 			dump() { return { count }; },
-			load(s) { count = s.count || 0; },
+			boot(found) { count = found?.body.count || 0; },
 		};
 	`
 	const workers = 3
@@ -509,10 +513,11 @@ func TestQjsInfiniteLoopAbort(t *testing.T) {
 	}
 	bundle := `
 window.__baba = {
+  form: "test/1",
   view() { return { title: "Loop", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
-  load() {}
+  boot() {}
 };
 `
 	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
@@ -542,6 +547,7 @@ func TestQjsMemoryBombAbort(t *testing.T) {
 	// Allocate until stopped (capped at 1M strings of 1KB so test can never use up the memory).
 	bundle := `
 window.__baba = {
+  form: "test/1",
   view() { return { title: "Mem", facts: {}, actions: [{ name: "alloc", description: "alloc" }] }; },
   act(h) {
     if (h === "alloc") {
@@ -554,7 +560,7 @@ window.__baba = {
     return { ok: true };
   },
   dump() { return {}; },
-  load() {}
+  boot() {}
 };
 `
 	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
@@ -579,13 +585,14 @@ func TestQuickJS_TrafficDoesNotGrowMemory(t *testing.T) {
 	}
 	bundle := `
 window.__baba = {
+  form: "test/1",
   view() { return { title: "Echo", facts: {}, actions: [{ name: "echo", description: "echo" }] }; },
   async act(h, p, ctx) {
     const res = await window.__babaHost.exec({ command: "echo", args: [p.text] });
     return { ok: true, summary: res.stdout };
   },
   dump() { return {}; },
-  load() {}
+  boot() {}
 };
 `
 	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
@@ -616,7 +623,7 @@ func TestLaunchNeedsABuiltProgram(t *testing.T) {
 	}
 }
 
-const quietProgram = `{ view: (route) => ({ route, title: "Late", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => null, load: () => {} }`
+const quietProgram = `{ form: "quiet/1", view: (route) => ({ route, title: "Late", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => null, boot: () => {} }`
 
 func TestLaunchReturnsWhenTheProgramIsReady(t *testing.T) {
 	late := launch(t, NewQuickJS(), "late", `setTimeout(() => { window.__baba = `+quietProgram+`; }, 20);`, nil)
@@ -640,23 +647,40 @@ func TestLaunchReturnsWhenTheProgramIsReady(t *testing.T) {
 	}
 }
 
+func TestLaunchNeedsAFormAndDescribesIt(t *testing.T) {
+	for _, form := range []string{``, `form: "",`, `form: 1,`} {
+		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
+			Skill: contracts.DiscoveredSkill{Name: "formless"}, Calls: fakeCalls(nil), Code: `window.__baba = { ` + form + ` view() {}, boot() {} }`,
+		})
+		if err == nil || !strings.Contains(err.Error(), "names no form") {
+			t.Fatalf("launch of a program with %q: %v", form, err)
+		}
+	}
+	inst := launch(t, NewQuickJS(), "quiet", `window.__baba = `+quietProgram, nil)
+	if got := inst.Describe(); got.Form != "quiet/1" {
+		t.Fatalf("description = %+v", got)
+	}
+}
+
 func TestProgramGetsExactlyWhatItWasAsked(t *testing.T) {
 	inst := launch(t, NewQuickJS(), "echo", `
 		const seen = [];
 		window.__baba = {
+			form: "test/1",
 			view(route) { return { route, title: "Seen", facts: { seen }, actions: [] }; },
 			act(...args) { seen.push(args.map((arg) => arg === undefined ? "undefined" : JSON.stringify(arg)).join(" ")); return { ok: true }; },
 			dump() { return undefined; },
-			load(state) { seen.push("load " + JSON.stringify(state)); },
+			boot(found) { seen.push("boot " + JSON.stringify(found)); },
 			birth({ seed, taken }) { return { name: seed + taken.length }; },
 		};
 	`, nil)
+	inst.boot(nil)
 	inst.act("bare", nil)
 	if _, err := inst.Act(within(t, 5*time.Second), "full", map[string]any{"n": 1}, "/x", nil); err != nil {
 		t.Fatal(err)
 	}
-	inst.load(nil)
-	want := []any{`"bare" undefined undefined`, `"full" {"n":1} {"route":"/x"}`, "load null"}
+	inst.boot(&contracts.Found{Form: "echo/1", Version: "abc", Body: map[string]any{"n": 1}})
+	want := []any{"boot null", `"bare" undefined undefined`, `"full" {"n":1} {"route":"/x"}`, `boot {"form":"echo/1","version":"abc","body":{"n":1}}`}
 	if got := inst.view("/").Facts["seen"]; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the program saw %v, want %v", got, want)
 	}
@@ -703,6 +727,7 @@ func TestSeveralHostCallsInFlightAndTheirCauses(t *testing.T) {
 	inst := launch(t, NewQuickJS(), "parallel", `
 		const run = (command) => window.__babaHost.exec({ command });
 		window.__baba = {
+			form: "test/1",
 			view(route) { return { route, title: "Still answers", facts: {}, actions: [] }; },
 			async act() {
 				const both = await Promise.all([run("first"), run("second")]);
@@ -711,7 +736,7 @@ func TestSeveralHostCallsInFlightAndTheirCauses(t *testing.T) {
 				await run("after-timer");
 				return { ok: true, summary: both.map((res) => res.stdout).join(" ") };
 			},
-			dump() { return null; }, load() {},
+			dump() { return null; }, boot() {},
 		};
 	`, calls)
 	res, err := inst.Act(within(t, 5*time.Second), "go", nil, "", &contracts.CallCause{ID: "a-1", Actor: contracts.AuditActorAgent})

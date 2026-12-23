@@ -50,7 +50,7 @@ func writeStubSkill(t *testing.T, dir, name string, ui string) {
 	}
 	if err := os.WriteFile(
 		filepath.Join(dir, "blueprint.ts"),
-		[]byte("window.__baba = { view: () => ({}), act: () => ({ ok: true }), dump: () => ({}), load: () => {} }\n"),
+		[]byte("window.__baba = { form: \"test/1\", view: () => ({}), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} }\n"),
 		0o600,
 	); err != nil {
 		t.Fatalf("write blueprint.ts failed: %v", err)

@@ -15,7 +15,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// trialTimeout bounds how long new code may take to start, take the state, and show it.
+// trialTimeout bounds how long new code may take to start, boot on the state, and show it.
 const trialTimeout = 10 * time.Second
 
 var errNotBuilt = errors.New("has not built dist/blueprint.js yet")
@@ -100,7 +100,7 @@ func programIn(baba *liveBaba, dir, sha string, manifest contracts.BlueprintMani
 // followBlueprint brings a baba's own code up to its blueprint's, and notes the program to run. New code is first tried
 // on the baba's state. When it fails, the baba keeps its old code and the reason is returned. Code that failed before is
 // tried again only when asked. Caller has the turn.
-func (v *Voss) followBlueprint(ctx context.Context, baba *liveBaba, state func() (any, error), asked bool) (failed string, err error) {
+func (v *Voss) followBlueprint(ctx context.Context, baba *liveBaba, found func() (*contracts.Found, error), asked bool) (failed string, err error) {
 	home := baba.facts().homeDir
 	skill, err := v.findSkill(ctx, home, baba.skill)
 	if skill != nil {
@@ -139,7 +139,7 @@ func (v *Voss) followBlueprint(ctx context.Context, baba *liveBaba, state func()
 		return "", err
 	}
 	if current != nil && !sameCode {
-		held, err := state()
+		held, err := found()
 		if err != nil {
 			_ = v.saves.DropStagedCode(home, baba.id)
 			return "", err
@@ -192,9 +192,9 @@ func (v *Voss) startTrial(ctx context.Context, babaID string, program *contracts
 	return t, nil
 }
 
-// tryCode runs new code in a VM of its own, gives it the baba's state, and looks at its first view. It returns what went
-// wrong, or "".
-func (v *Voss) tryCode(ctx context.Context, baba *liveBaba, program *contracts.DiscoveredSkill, state any) string {
+// tryCode runs new code in a VM of its own, boots it on what the baba holds, and looks at its first view. It returns what
+// went wrong, or "".
+func (v *Voss) tryCode(ctx context.Context, baba *liveBaba, program *contracts.DiscoveredSkill, found *contracts.Found) string {
 	ctx, cancel := context.WithTimeout(ctx, trialTimeout)
 	defer cancel()
 	explain := func(what string, err error) string {
@@ -210,10 +210,11 @@ func (v *Voss) tryCode(ctx context.Context, baba *liveBaba, program *contracts.D
 	}
 	defer endVM(t.vm)
 
-	if state != nil {
-		if err := v.askLoad(ctx, t.vm, state); err != nil {
-			return explain("did not accept the baba's state", err)
+	if err := v.askBoot(ctx, t.vm, found); err != nil {
+		if found == nil {
+			return explain("did not make a first state", err)
 		}
+		return explain("did not accept the baba's state", err)
 	}
 	_, err = v.askView(ctx, nil, t.vm, "/")
 	if err != nil && !t.madeCall.Load() { // a view that needs a host call cannot be judged without it
@@ -257,10 +258,10 @@ func (v *Voss) reload(ctx context.Context, baba *liveBaba, asked bool) (contract
 	// A sleeping baba without code has nothing to reload, and takes the newest code when it wakes.
 	if awake || v.ownProgram(baba) != nil {
 		var err error
-		failed, err = v.followBlueprint(ctx, baba, func() (any, error) {
+		failed, err = v.followBlueprint(ctx, baba, func() (*contracts.Found, error) {
 			saveOnce()
 			saved, err := v.saves.Load(ctx, baba.id)
-			return stateOf(saved), err
+			return foundIn(saved), err
 		}, asked)
 		if err != nil {
 			return contracts.ApiReloadBabaResponse{}, err

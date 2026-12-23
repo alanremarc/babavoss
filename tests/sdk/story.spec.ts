@@ -6,7 +6,8 @@ import { defineBlueprint, story } from "../../sdk/core/index.ts"
 
 function createCounterBlueprint(host: Host) {
   return defineBlueprint<{ count: number; lastExport?: string }>({
-    initial: () => ({ count: 0 }),
+    form: "counter/1",
+    boot: (found) => (found ? (found.body as { count: number }) : { count: 0 }),
     enforceOfferedActions: true,
     view: (state, route) => ({
       route,
@@ -113,7 +114,8 @@ describe("defineBlueprint + story()", () => {
             return { ok: true }
           },
           dump: () => n,
-          load: (state) => void (n = state as number),
+          form: "quiet/1",
+          boot: (found) => void (n = found ? (found.body as number) : 0),
         }
       },
     })
@@ -122,8 +124,25 @@ describe("defineBlueprint + story()", () => {
     await s.person.act("bump")
     expect(await s.agent.act("bump", undefined, { gen: 0 })).toMatchObject({ status: 409, diff: { facts: [{ key: "n", after: 1 }] } })
     expect((await s.agent.view("/")).read.kind).toBe("diff")
-    await s.load(5)
+    await s.boot({ form: "quiet/1", version: "", body: 5 })
     expect((await s.roundTrip()).after.facts.n).toBe(5)
     expect(s.saved).toBe(1)
+  })
+
+  it("has no state before boot, and starts from what boot finds", async () => {
+    const program = createCounterBlueprint({} as Host)
+
+    await expect(Promise.resolve(program.view("/"))).rejects.toThrow("must boot it first")
+    await expect(Promise.resolve(program.act("inc"))).rejects.toThrow("must boot it first")
+    expect(() => program.dump()).toThrow("must boot it first")
+
+    const body = { count: 3 }
+    const s = await story({ create: createCounterBlueprint, found: { form: "counter/1", version: "v", body } })
+
+    expect((await s.agent.view("/")).view.facts.count).toBe(3)
+    await s.agent.act("inc")
+    expect(body.count).toBe(3)
+    await s.boot(null)
+    expect((await s.agent.view("/")).view.facts.count).toBe(0)
   })
 })

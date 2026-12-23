@@ -31,6 +31,7 @@ const acts = {
   note: () => { log.push("note"); },
 };
 window.__baba = {
+  form: "test/1",
   view: async (route) => {
     if (route === "/fresh") await sh("true", { label: "Refresh", kind: "read" });
     return { route, title: "Mail", facts: { log }, actions: Object.keys(acts).map((name) => ({ name, description: name })) };
@@ -41,7 +42,7 @@ window.__baba = {
     return { ok: true, summary: name + " done" };
   },
   dump: () => ({ log }),
-  load: (s) => { if (s && s.log) log = s.log; },
+  boot: (found) => { const s = found?.body; if (s && s.log) log = s.log; },
 };`
 
 type mailBench struct {

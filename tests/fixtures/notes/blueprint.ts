@@ -1,7 +1,7 @@
 // A test program, not an example of a baba: its own notes, notes shared through blueprint state, and a few host calls
 
 import { getHost, registerBaba } from "babavoss/core"
-import type { ActResult, BabaProgram, BabaView, HostErrorShape } from "babavoss/contracts"
+import type { ActResult, BabaProgram, BabaView, Found, HostErrorShape } from "babavoss/contracts"
 
 interface NotesState {
   notes: string[]
@@ -102,6 +102,8 @@ function createNotes(): BabaProgram {
   const shared = createSharedNotes()
 
   return {
+    form: "notes/1",
+
     async view(route: string): Promise<BabaView> {
       await shared.pull()
       const one = /^\/own\/(\d+)$/.exec(route)
@@ -190,7 +192,9 @@ function createNotes(): BabaProgram {
       return JSON.parse(JSON.stringify(state))
     },
 
-    load(saved: unknown): void {
+    boot(found: Found | null): void {
+      const saved = found?.body
+
       state = isRecord(saved)
         ? {
             notes: texts(saved.notes),

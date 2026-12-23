@@ -27,6 +27,7 @@ func TestControlPlaneHTTPBatchAuditAndTraversal(t *testing.T) {
 		"paths":         map[string]any{"read": []string{"$BABA_HOME/**"}},
 	}, `let items = [];
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Vault", facts: { count: items.length }, actions: [{ name: "add", description: "Add item" }] }),
   act: (h, p) => {
     if (h !== "add") return { ok: false, status: 422, reason: "unknown action" };
@@ -34,7 +35,7 @@ window.__baba = {
     return { ok: true, summary: "added" };
   },
   dump: () => ({ items }),
-  load: (s) => { if (s && Array.isArray(s.items)) items = s.items.slice(); },
+  boot: (found) => { const s = found?.body; if (s && Array.isArray(s.items)) items = s.items.slice(); },
 };`)
 
 	v, info := startTestVoss(t, Options{

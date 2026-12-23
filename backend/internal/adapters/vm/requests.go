@@ -11,15 +11,15 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// message is what bootstrap.js reads in handleMessage: a request ("view", "act", "dump", "load", "birth"), a
-// "call_result", or a "watch_event".
+// message is what bootstrap.js reads in handleMessage: a request ("describe", "boot", "view", "act", "dump",
+// "birth"), a "call_result", or a "watch_event".
 type message struct {
 	Type    string                    `json:"type"`
 	ID      string                    `json:"id,omitempty"`
 	Route   string                    `json:"route"`
 	Action  string                    `json:"action,omitempty"`
 	Payload any                       `json:"payload,omitempty"` // the program gets undefined for none
-	State   any                       `json:"state"`
+	Found   *contracts.Found          `json:"found"`
 	Input   *contracts.BirthInput     `json:"input,omitempty"`
 	Cause   *contracts.CallCause      `json:"cause,omitempty"`
 	OK      bool                      `json:"ok,omitempty"`
@@ -33,6 +33,15 @@ type programReply struct {
 	err    error
 }
 
+func (inst *qjsInstance) Describe() contracts.Description {
+	return inst.description
+}
+
+func (inst *qjsInstance) Boot(ctx context.Context, found *contracts.Found) error {
+	_, err := ask[any](ctx, inst, message{Type: "boot", Found: found})
+	return err
+}
+
 func (inst *qjsInstance) View(ctx context.Context, route string, cause *contracts.CallCause) (contracts.BabaView, error) {
 	return ask[contracts.BabaView](ctx, inst, message{Type: "view", Route: route, Cause: cause})
 }
@@ -43,11 +52,6 @@ func (inst *qjsInstance) Act(ctx context.Context, action string, payload any, ro
 
 func (inst *qjsInstance) Dump(ctx context.Context) (any, error) {
 	return ask[any](ctx, inst, message{Type: "dump"})
-}
-
-func (inst *qjsInstance) Load(ctx context.Context, state any) error {
-	_, err := ask[any](ctx, inst, message{Type: "load", State: state})
-	return err
 }
 
 func (inst *qjsInstance) Birth(ctx context.Context, input contracts.BirthInput) (contracts.Birth, bool, error) {

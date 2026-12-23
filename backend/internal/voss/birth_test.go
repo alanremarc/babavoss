@@ -25,7 +25,7 @@ func waitFor(t *testing.T, done func() bool) {
 }
 
 func withBirth(rule string) string {
-	return counterJS("v1", loadsState) + "\nwindow.__baba.birth = " + rule + ";"
+	return counterJS("v1", takesState) + "\nwindow.__baba.birth = " + rule + ";"
 }
 
 func TestBirthByDefault(t *testing.T) {

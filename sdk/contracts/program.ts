@@ -66,7 +66,18 @@ export interface BirthInput {
   readonly taken: readonly string[]
 }
 
+/** What boot finds: the body on disk and what the envelope says of it. */
+export interface Found {
+  /** The body's form by name and number, such as "canvas/1". "" when the state names none (it was written before forms existed). */
+  readonly form: string
+  /** The hash of the firmware version that last wrote the body, or "". */
+  readonly version: string
+  readonly body: unknown
+}
+
 export interface BabaProgram {
+  /** The form of the body this program writes, by name and number: "canvas/1". */
+  readonly form: string
   view(route: string): BabaView | Promise<BabaView>
   /**
    * Optional. Tells a view in words for an agent: ordered parts, each with the actions that belong to it. It may only
@@ -74,11 +85,16 @@ export interface BabaProgram {
    */
   text?(view: BabaView): readonly TextPart[] | Promise<readonly TextPart[]>
   act(action: string, payload?: unknown, context?: ActContext): ActResult | Promise<ActResult>
+  /** The whole body, as JSON. */
   dump(): unknown | Promise<unknown>
-  load(state: unknown): void | Promise<void>
+  /**
+   * Meets the body at the start of every run, before any view, act, or dump. `found` is null for a new baba: write the
+   * first body. Throw to refuse. After boot the program only sees its own form.
+   */
+  boot(found: Found | null): void | Promise<void>
   /**
    * Optional. Gives a new baba its name and its avatar, a square SVG. Whatever is left out, taken, or unusable comes
-   * from the voss's own rule. It runs once, before the baba lives, without any state and without host calls.
+   * from the voss's own rule. It runs once, before boot, without any state and without host calls.
    */
   birth?(input: BirthInput): Birth | Promise<Birth>
 }

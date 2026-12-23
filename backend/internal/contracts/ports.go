@@ -27,11 +27,15 @@ type VMCalls interface {
 // program itself failed. A cause comes back with every host call that descends from the request.
 type VM interface {
 	ID() string
+	// Describe returns what the program said of itself when it started.
+	Describe() Description
+	// Boot gives the program the body it goes on from, or nil to make the first one. It comes once, before any view, act,
+	// or dump. The program refuses a body by failing.
+	Boot(ctx context.Context, found *Found) error
 	View(ctx context.Context, route string, cause *CallCause) (BabaView, error)
 	// Act runs an action. route is the one the operator is at, or "".
 	Act(ctx context.Context, action string, payload any, route string, cause *CallCause) (ActResult, error)
 	Dump(ctx context.Context) (any, error)
-	Load(ctx context.Context, state any) error
 	// Birth asks the program's birth rule. rule is false when it has none.
 	Birth(ctx context.Context, input BirthInput) (birth Birth, rule bool, err error)
 	// WatchEvent tells the program of a change it watches. A request made after it already knows the change.
@@ -41,7 +45,7 @@ type VM interface {
 	Stop(ctx context.Context) error
 }
 
-// VMRunner starts VMs (embedded QuickJS). Launch returns when the program is ready for requests; ctx bounds only the start.
+// VMRunner starts VMs (embedded QuickJS). Launch returns when the program has described itself and is ready to boot; ctx bounds only the start.
 type VMRunner interface {
 	Name() string
 	// ReadProgram reads the built program in a dist or code folder, whole, for VMSpec.Code.

@@ -21,6 +21,7 @@ func TestOpenBabasPersistAcrossVossRestart(t *testing.T) {
 		"dist":          "./dist",
 	}, `let n = 0;
 window.__baba = {
+  form: "test/1",
   view: (route) => ({ route, title: "Tally " + n, facts: { n }, actions: [{ name: "inc", description: "Increment" }] }),
   act: (h) => {
     if (h !== "inc") return { ok: false, status: 422, reason: "bad action" };
@@ -28,7 +29,7 @@ window.__baba = {
     return { ok: true, summary: "n=" + n };
   },
   dump: () => ({ n }),
-  load: (s) => { if (s && typeof s.n === "number") n = s.n; },
+  boot: (found) => { const s = found?.body; if (s && typeof s.n === "number") n = s.n; },
 };`)
 
 	ctx := context.Background()

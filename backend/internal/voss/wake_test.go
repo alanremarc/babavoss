@@ -57,10 +57,11 @@ func TestUnbuiltSkillAndClosingAStuckVM(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(loopDist, "blueprint.js"), []byte(`
 window.__baba = {
+  form: "test/1",
   view() { return { title: "Loopy", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
-  load() {}
+  boot() {}
 };
 `), 0o600); err != nil {
 		t.Fatalf("write loopy blueprint.js: %v", err)

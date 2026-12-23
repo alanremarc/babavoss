@@ -28,6 +28,7 @@ type qjsInstance struct {
 	preparedCode string
 	sandboxDir   string
 	limits       *QuickJS
+	description  contracts.Description // set before Launch returns
 
 	ctx    context.Context
 	cancel context.CancelFunc

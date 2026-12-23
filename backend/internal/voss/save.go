@@ -9,11 +9,21 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func stateOf(saved *contracts.SavedBaba) any {
-	if saved == nil {
+// foundIn is the body a saved baba holds, or nil when it holds none and starts clean.
+func foundIn(saved *contracts.SavedBaba) *contracts.Found {
+	if saved == nil || saved.State == nil {
 		return nil
 	}
-	return saved.State
+	return &contracts.Found{Form: saved.Form, Version: saved.Version, Body: saved.State}
+}
+
+// dumpBody asks the VM for the baba's body as it is now, and names the form and the version that wrote it.
+func (v *Voss) dumpBody(ctx context.Context, baba *liveBaba, vm contracts.VM) (*contracts.Found, error) {
+	body, err := v.askDump(ctx, vm)
+	if err != nil {
+		return nil, err
+	}
+	return &contracts.Found{Form: vm.Describe().Form, Version: baba.facts().bundleSha(), Body: body}, nil
 }
 
 // takeTurn waits for a baba's turn and reads its folder, for work that this voss may do only while no other runs the
@@ -81,13 +91,13 @@ func (v *Voss) save(ctx context.Context, baba *liveBaba, state contracts.SavedBa
 	return v.saves.Save(ctx, state)
 }
 
-// saveRunning asks the VM for the baba's state and saves it at gen.
+// saveRunning asks the VM for the baba's body and saves it at gen.
 func (v *Voss) saveRunning(ctx context.Context, baba *liveBaba, vm contracts.VM, gen int) error {
-	state, err := v.askDump(ctx, vm)
+	body, err := v.dumpBody(ctx, baba, vm)
 	if err != nil {
 		return err
 	}
-	return v.save(ctx, baba, baba.envelope(gen, state))
+	return v.save(ctx, baba, baba.envelope(gen, body))
 }
 
 // saveChange saves what an accepted action changed as the baba's next gen, and returns that gen. Until the change is

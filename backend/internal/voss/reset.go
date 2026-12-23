@@ -10,13 +10,13 @@ import (
 
 // current is a baba as it is now: from its VM, or from its folder while it sleeps or cannot answer.
 func (v *Voss) current(ctx context.Context, baba *liveBaba, saved *contracts.SavedBaba) contracts.SavedBaba {
-	state := stateOf(saved)
+	body := foundIn(saved)
 	if vm := v.vmOf(baba); vm != nil {
-		if dumped, err := v.askDump(ctx, vm); err == nil {
-			state = dumped
+		if dumped, err := v.dumpBody(ctx, baba, vm); err == nil {
+			body = dumped
 		}
 	}
-	return baba.envelope(v.gen(baba.id), state)
+	return baba.envelope(v.gen(baba.id), body)
 }
 
 // resetBaba gives a baba a clean state and keeps the one it had for one undo. Its name stays, and gen moves on.
@@ -49,7 +49,7 @@ func (v *Voss) resetBaba(ctx context.Context, target, homeDir string) (contracts
 			return contracts.ApiResetBabaResponse{}, fmt.Errorf("keep the state for undo: %w", err)
 		}
 	}
-	clean := contracts.SavedBaba{Gen: nextGen}
+	clean := contracts.SavedBaba{Gen: nextGen} // it holds no body, so the next run boots with none
 	if err := v.replaceState(ctx, baba, clean, contracts.BabaTransitionReset); err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
@@ -114,11 +114,11 @@ func workedSince(kept *contracts.SavedBaba, gen int) bool {
 	return kept == nil || gen > kept.Gen+1
 }
 
-// replaceState gives a baba the gen, state, title, and last change of next, saves it, and starts the baba again from it.
+// replaceState gives a baba the gen, body, title, and last change of next, saves it, and starts the baba again from it.
 func (v *Voss) replaceState(ctx context.Context, baba *liveBaba, next contracts.SavedBaba, reason contracts.BabaTransitionReason) error {
 	before := baba.facts()
 	baba.learn(func(known *facts) { known.title, known.change = next.Title, next.Change })
-	if err := v.save(ctx, baba, baba.envelope(next.Gen, next.State)); err != nil {
+	if err := v.save(ctx, baba, baba.envelope(next.Gen, foundIn(&next))); err != nil {
 		baba.learn(func(known *facts) { known.title, known.change = before.title, before.change })
 		return err
 	}

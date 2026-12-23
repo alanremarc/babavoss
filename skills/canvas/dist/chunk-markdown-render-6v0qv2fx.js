@@ -6,9 +6,9 @@ import {
   cn,
   require_jsx_runtime,
   require_jsx_dev_runtime
-} from "./chunk-index-ka0vs3hf.js";
+} from "./chunk-index-5gtcqgy5.js";
 
-// ../../../node_modules/ms/index.js
+// node_modules/ms/index.js
 var require_ms = __commonJS(function(exports, module) {
   var s = 1000;
   var m = s * 60;
@@ -118,7 +118,7 @@ var require_ms = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../node_modules/debug/src/common.js
+// node_modules/debug/src/common.js
 var require_common = __commonJS(function(exports, module) {
   function setup(env) {
     createDebug.debug = createDebug;
@@ -293,7 +293,7 @@ var require_common = __commonJS(function(exports, module) {
   module.exports = setup;
 });
 
-// ../../../node_modules/debug/src/browser.js
+// node_modules/debug/src/browser.js
 var require_browser = __commonJS(function(exports, module) {
   exports.formatArgs = formatArgs;
   exports.save = save;
@@ -453,7 +453,7 @@ var require_browser = __commonJS(function(exports, module) {
   };
 });
 
-// ../../../node_modules/extend/index.js
+// node_modules/extend/index.js
 var require_extend = __commonJS(function(exports, module) {
   var hasOwn = Object.prototype.hasOwnProperty;
   var toStr = Object.prototype.toString;
@@ -540,7 +540,7 @@ var require_extend = __commonJS(function(exports, module) {
   };
 });
 
-// ../../../node_modules/property-information/lib/util/types.js
+// node_modules/property-information/lib/util/types.js
 var exports_types = {};
 __export(exports_types, {
   boolean: () => boolean,
@@ -552,7 +552,7 @@ __export(exports_types, {
   spaceSeparated: () => spaceSeparated
 });
 
-// ../../../node_modules/micromark/dev/lib/constructs.js
+// node_modules/micromark/dev/lib/constructs.js
 var exports_constructs = {};
 __export(exports_constructs, {
   attentionMarkers: () => attentionMarkers,
@@ -566,7 +566,7 @@ __export(exports_constructs, {
   text: () => text3
 });
 
-// ../../../node_modules/devlop/lib/development.js
+// node_modules/devlop/lib/development.js
 var codesWarned = new Set;
 
 class AssertionError extends Error {
@@ -595,14 +595,14 @@ function assert(bool, actual, expected, operator, defaultMessage, userMessage) {
   }
 }
 
-// ../../../node_modules/comma-separated-tokens/index.js
+// node_modules/comma-separated-tokens/index.js
 function stringify(values, options) {
   const settings = options || {};
   const input = values[values.length - 1] === "" ? [...values, ""] : values;
   return input.join((settings.padRight ? " " : "") + "," + (settings.padLeft === false ? "" : " ")).trim();
 }
 
-// ../../../node_modules/estree-util-is-identifier-name/lib/index.js
+// node_modules/estree-util-is-identifier-name/lib/index.js
 var nameRe = /^[$_\p{ID_Start}][$_\u{200C}\u{200D}\p{ID_Continue}]*$/u;
 var nameReJsx = /^[$_\p{ID_Start}][-$_\u{200C}\u{200D}\p{ID_Continue}]*$/u;
 var emptyOptions = {};
@@ -611,7 +611,7 @@ function name(name, options) {
   const re = settings.jsx ? nameReJsx : nameRe;
   return re.test(name);
 }
-// ../../../node_modules/hast-util-whitespace/lib/index.js
+// node_modules/hast-util-whitespace/lib/index.js
 var re = /[ \t\n\f\r]/g;
 function whitespace(thing) {
   return typeof thing === "object" ? thing.type === "text" ? empty(thing.value) : false : empty(thing);
@@ -619,7 +619,7 @@ function whitespace(thing) {
 function empty(value) {
   return value.replace(re, "") === "";
 }
-// ../../../node_modules/property-information/lib/util/schema.js
+// node_modules/property-information/lib/util/schema.js
 class Schema {
   constructor(property, normal, space) {
     this.normal = normal;
@@ -633,7 +633,7 @@ Schema.prototype.normal = {};
 Schema.prototype.property = {};
 Schema.prototype.space = undefined;
 
-// ../../../node_modules/property-information/lib/util/merge.js
+// node_modules/property-information/lib/util/merge.js
 function merge(definitions, space) {
   const property = {};
   const normal = {};
@@ -644,12 +644,12 @@ function merge(definitions, space) {
   return new Schema(property, normal, space);
 }
 
-// ../../../node_modules/property-information/lib/normalize.js
+// node_modules/property-information/lib/normalize.js
 function normalize(value) {
   return value.toLowerCase();
 }
 
-// ../../../node_modules/property-information/lib/util/info.js
+// node_modules/property-information/lib/util/info.js
 class Info {
   constructor(property, attribute) {
     this.attribute = attribute;
@@ -669,7 +669,7 @@ Info.prototype.property = "";
 Info.prototype.spaceSeparated = false;
 Info.prototype.space = undefined;
 
-// ../../../node_modules/property-information/lib/util/types.js
+// node_modules/property-information/lib/util/types.js
 var powers = 0;
 var boolean = increment();
 var booleanish = increment();
@@ -682,7 +682,7 @@ function increment() {
   return 2 ** ++powers;
 }
 
-// ../../../node_modules/property-information/lib/util/defined-info.js
+// node_modules/property-information/lib/util/defined-info.js
 var checks = Object.keys(exports_types);
 
 class DefinedInfo extends Info {
@@ -705,7 +705,7 @@ function mark(values, key, value) {
   }
 }
 
-// ../../../node_modules/property-information/lib/util/create.js
+// node_modules/property-information/lib/util/create.js
 function create(definition) {
   const properties = {};
   const normals = {};
@@ -721,7 +721,7 @@ function create(definition) {
   return new Schema(properties, normals, definition.space);
 }
 
-// ../../../node_modules/property-information/lib/aria.js
+// node_modules/property-information/lib/aria.js
 var aria = create({
   properties: {
     ariaActiveDescendant: null,
@@ -779,17 +779,17 @@ var aria = create({
   }
 });
 
-// ../../../node_modules/property-information/lib/util/case-sensitive-transform.js
+// node_modules/property-information/lib/util/case-sensitive-transform.js
 function caseSensitiveTransform(attributes, attribute) {
   return attribute in attributes ? attributes[attribute] : attribute;
 }
 
-// ../../../node_modules/property-information/lib/util/case-insensitive-transform.js
+// node_modules/property-information/lib/util/case-insensitive-transform.js
 function caseInsensitiveTransform(attributes, property) {
   return caseSensitiveTransform(attributes, property.toLowerCase());
 }
 
-// ../../../node_modules/property-information/lib/html.js
+// node_modules/property-information/lib/html.js
 var html = create({
   attributes: {
     acceptcharset: "accept-charset",
@@ -1106,7 +1106,7 @@ var html = create({
   transform: caseInsensitiveTransform
 });
 
-// ../../../node_modules/property-information/lib/svg.js
+// node_modules/property-information/lib/svg.js
 var svg = create({
   attributes: {
     accentHeight: "accent-height",
@@ -1666,7 +1666,7 @@ var svg = create({
   transform: caseSensitiveTransform
 });
 
-// ../../../node_modules/property-information/lib/xlink.js
+// node_modules/property-information/lib/xlink.js
 var xlink = create({
   properties: {
     xLinkActuate: null,
@@ -1683,7 +1683,7 @@ var xlink = create({
   }
 });
 
-// ../../../node_modules/property-information/lib/xmlns.js
+// node_modules/property-information/lib/xmlns.js
 var xmlns = create({
   attributes: { xmlnsxlink: "xmlns:xlink" },
   properties: { xmlnsXLink: null, xmlns: null },
@@ -1691,7 +1691,7 @@ var xmlns = create({
   transform: caseInsensitiveTransform
 });
 
-// ../../../node_modules/property-information/lib/xml.js
+// node_modules/property-information/lib/xml.js
 var xml = create({
   properties: { xmlBase: null, xmlLang: null, xmlSpace: null },
   space: "xml",
@@ -1700,7 +1700,7 @@ var xml = create({
   }
 });
 
-// ../../../node_modules/property-information/lib/hast-to-react.js
+// node_modules/property-information/lib/hast-to-react.js
 var hastToReact = {
   classId: "classID",
   dataType: "datatype",
@@ -1720,7 +1720,7 @@ var hastToReact = {
   xLinkType: "xlinkType",
   xmlnsXLink: "xmlnsXlink"
 };
-// ../../../node_modules/property-information/lib/find.js
+// node_modules/property-information/lib/find.js
 var cap = /[A-Z]/g;
 var dash = /-[a-z]/g;
 var valid = /^data[-\w.:]+$/i;
@@ -1755,16 +1755,16 @@ function kebab($0) {
 function camelcase($0) {
   return $0.charAt(1).toUpperCase();
 }
-// ../../../node_modules/property-information/index.js
+// node_modules/property-information/index.js
 var html2 = merge([aria, html, xlink, xmlns, xml], "html");
 var svg2 = merge([aria, svg, xlink, xmlns, xml], "svg");
 
-// ../../../node_modules/space-separated-tokens/index.js
+// node_modules/space-separated-tokens/index.js
 function stringify2(values) {
   return values.join(" ").trim();
 }
 
-// ../../../node_modules/inline-style-parser/esm/index.mjs
+// node_modules/inline-style-parser/esm/index.mjs
 var COMMENT_REGEX = /\/\*(?:[^*]|\*(?!\/))*\*\//g;
 var NEWLINE_REGEX = /\n/g;
 var WHITESPACE_REGEX = /^\s*/;
@@ -1894,7 +1894,7 @@ function index(style, options) {
   return declarations();
 }
 
-// ../../../node_modules/style-to-object/esm/index.mjs
+// node_modules/style-to-object/esm/index.mjs
 function StyleToObject(style, iterator) {
   let styleObject = null;
   if (!style || typeof style !== "string")
@@ -1915,7 +1915,7 @@ function StyleToObject(style, iterator) {
   return styleObject;
 }
 
-// ../../../node_modules/unist-util-position/lib/index.js
+// node_modules/unist-util-position/lib/index.js
 var pointEnd = point("end");
 var pointStart = point("start");
 function point(type) {
@@ -1938,7 +1938,7 @@ function position(node) {
     return { start, end };
   }
 }
-// ../../../node_modules/unist-util-stringify-position/lib/index.js
+// node_modules/unist-util-stringify-position/lib/index.js
 function stringifyPosition(value) {
   if (!value || typeof value !== "object") {
     return "";
@@ -1963,7 +1963,7 @@ function position2(pos) {
 function index2(value) {
   return value && typeof value === "number" ? value : 1;
 }
-// ../../../node_modules/vfile-message/lib/index.js
+// node_modules/vfile-message/lib/index.js
 class VFileMessage extends Error {
   constructor(causeOrReason, optionsOrParentOrPlace, origin) {
     super();
@@ -2045,7 +2045,7 @@ Object.defineProperties(VFileMessage.prototype, {
   ruleId: { configurable: true, enumerable: true, writable: true },
   source: { configurable: true, enumerable: true, writable: true }
 });
-// ../../../node_modules/hast-util-to-jsx-runtime/lib/index.js
+// node_modules/hast-util-to-jsx-runtime/lib/index.js
 var own = {}.hasOwnProperty;
 var emptyMap = new Map;
 var cap2 = /[A-Z]/g;
@@ -2407,7 +2407,7 @@ function toDash($0) {
 function toCamel(_, $1) {
   return $1.toUpperCase();
 }
-// ../../../node_modules/html-url-attributes/lib/index.js
+// node_modules/html-url-attributes/lib/index.js
 var urlAttributes = {
   action: ["form"],
   cite: ["blockquote", "del", "ins", "q"],
@@ -2431,11 +2431,11 @@ var urlAttributes = {
     "video"
   ]
 };
-// ../../../node_modules/react-markdown/lib/index.js
+// node_modules/react-markdown/lib/index.js
 var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
 var import_react = __toESM(require_react(), 1);
 
-// ../../../node_modules/mdast-util-to-string/lib/index.js
+// node_modules/mdast-util-to-string/lib/index.js
 var emptyOptions2 = {};
 function toString(value, options) {
   const settings = options || emptyOptions2;
@@ -2471,7 +2471,7 @@ function all(values, includeImageAlt, includeHtml) {
 function node(value) {
   return Boolean(value && typeof value === "object");
 }
-// ../../../node_modules/decode-named-character-reference/index.dom.js
+// node_modules/decode-named-character-reference/index.dom.js
 var element2 = document.createElement("i");
 function decodeNamedCharacterReference(value) {
   const characterReference = "&" + value + ";";
@@ -2483,7 +2483,7 @@ function decodeNamedCharacterReference(value) {
   return character === characterReference ? false : character;
 }
 
-// ../../../node_modules/micromark-util-symbol/lib/codes.js
+// node_modules/micromark-util-symbol/lib/codes.js
 var codes = {
   carriageReturn: -5,
   lineFeed: -4,
@@ -2622,7 +2622,7 @@ var codes = {
   byteOrderMarker: 65279,
   replacementCharacter: 65533
 };
-// ../../../node_modules/micromark-util-symbol/lib/constants.js
+// node_modules/micromark-util-symbol/lib/constants.js
 var constants = {
   attentionSideAfter: 2,
   attentionSideBefore: 1,
@@ -2659,7 +2659,7 @@ var constants = {
   thematicBreakMarkerCountMin: 3,
   v8MaxSafeChunkSize: 1e4
 };
-// ../../../node_modules/micromark-util-symbol/lib/types.js
+// node_modules/micromark-util-symbol/lib/types.js
 var types = {
   data: "data",
   whitespace: "whitespace",
@@ -2765,7 +2765,7 @@ var types = {
   chunkText: "chunkText",
   chunkString: "chunkString"
 };
-// ../../../node_modules/micromark-util-symbol/lib/values.js
+// node_modules/micromark-util-symbol/lib/values.js
 var values = {
   ht: "\t",
   lf: `
@@ -2868,7 +2868,7 @@ var values = {
   tilde: "~",
   replacementCharacter: "�"
 };
-// ../../../node_modules/micromark-util-chunked/dev/index.js
+// node_modules/micromark-util-chunked/dev/index.js
 function splice(list, start, remove, items) {
   const end = list.length;
   let chunkStart = 0;
@@ -2903,7 +2903,7 @@ function push(list, items) {
   return items;
 }
 
-// ../../../node_modules/micromark-util-combine-extensions/index.js
+// node_modules/micromark-util-combine-extensions/index.js
 var hasOwnProperty = {}.hasOwnProperty;
 function combineExtensions(extensions) {
   const all = {};
@@ -2939,7 +2939,7 @@ function constructs(existing, list) {
   splice(existing, 0, 0, before);
 }
 
-// ../../../node_modules/micromark-util-decode-numeric-character-reference/dev/index.js
+// node_modules/micromark-util-decode-numeric-character-reference/dev/index.js
 function decodeNumericCharacterReference(value, base) {
   const code = Number.parseInt(value, base);
   if (code < codes.ht || code === codes.vt || code > codes.cr && code < codes.space || code > codes.tilde && code < 160 || code > 55295 && code < 57344 || code > 64975 && code < 65008 || (code & 65535) === 65535 || (code & 65535) === 65534 || code > 1114111) {
@@ -2948,12 +2948,12 @@ function decodeNumericCharacterReference(value, base) {
   return String.fromCodePoint(code);
 }
 
-// ../../../node_modules/micromark-util-normalize-identifier/dev/index.js
+// node_modules/micromark-util-normalize-identifier/dev/index.js
 function normalizeIdentifier(value) {
   return value.replace(/[\t\n\r ]+/g, values.space).replace(/^ | $/g, "").toLowerCase().toUpperCase();
 }
 
-// ../../../node_modules/micromark-util-character/dev/index.js
+// node_modules/micromark-util-character/dev/index.js
 var asciiAlpha = regexCheck(/[A-Za-z]/);
 var asciiAlphanumeric = regexCheck(/[\dA-Za-z]/);
 var asciiAtext = regexCheck(/[#-'*+\--9=?A-Z^-~]/);
@@ -2981,7 +2981,7 @@ function regexCheck(regex) {
   }
 }
 
-// ../../../node_modules/micromark-util-sanitize-uri/dev/index.js
+// node_modules/micromark-util-sanitize-uri/dev/index.js
 function normalizeUri(value) {
   const result = [];
   let index = -1;
@@ -3020,7 +3020,7 @@ function normalizeUri(value) {
   return result.join("") + value.slice(start);
 }
 
-// ../../../node_modules/micromark-factory-space/dev/index.js
+// node_modules/micromark-factory-space/dev/index.js
 function factorySpace(effects, ok, type, max) {
   const limit = max ? max - 1 : Infinity;
   let size = 0;
@@ -3065,7 +3065,7 @@ function factorySpaceMinMax(effects, ok, nok, type, min, max) {
   }
 }
 
-// ../../../node_modules/micromark/dev/lib/initialize/content.js
+// node_modules/micromark/dev/lib/initialize/content.js
 var content = { tokenize: initializeContent };
 function initializeContent(effects) {
   const contentStart = effects.attempt(this.parser.constructs.contentInitial, afterContentStartConstruct, paragraphInitial);
@@ -3115,7 +3115,7 @@ function initializeContent(effects) {
   }
 }
 
-// ../../../node_modules/micromark-util-edit-map/dev/index.js
+// node_modules/micromark-util-edit-map/dev/index.js
 class EditMap {
   constructor() {
     this.index = new Map;
@@ -3174,7 +3174,7 @@ function addImplementation(editMap, at, remove, add, before) {
   editMap.index.set(at, change);
 }
 
-// ../../../node_modules/micromark/dev/lib/initialize/document.js
+// node_modules/micromark/dev/lib/initialize/document.js
 var document2 = { tokenize: initializeDocument };
 var containerConstruct = { tokenize: tokenizeContainer };
 function initializeDocument(effects) {
@@ -3366,7 +3366,7 @@ function tokenizeContainer(effects, ok2, nok) {
   return factorySpace(effects, effects.attempt(this.parser.constructs.document, ok2, nok), types.linePrefix, this.parser.constructs.disable.null.includes("codeIndented") ? undefined : constants.tabSize);
 }
 
-// ../../../node_modules/micromark-util-classify-character/dev/index.js
+// node_modules/micromark-util-classify-character/dev/index.js
 function classifyCharacter(code) {
   if (code === codes.eof || markdownLineEndingOrSpace(code) || unicodeWhitespace(code)) {
     return constants.characterGroupWhitespace;
@@ -3376,7 +3376,7 @@ function classifyCharacter(code) {
   }
 }
 
-// ../../../node_modules/micromark-util-resolve-all/index.js
+// node_modules/micromark-util-resolve-all/index.js
 function resolveAll(constructs, events, context) {
   const called = [];
   let index = -1;
@@ -3390,7 +3390,7 @@ function resolveAll(constructs, events, context) {
   return events;
 }
 
-// ../../../node_modules/micromark-core-commonmark/dev/lib/attention.js
+// node_modules/micromark-core-commonmark/dev/lib/attention.js
 var attention = {
   name: "attention",
   resolveAll: resolveAllAttention,
@@ -3510,7 +3510,7 @@ function movePoint(point, offset) {
   point.offset += offset;
   point._bufferIndex += offset;
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/autolink.js
+// node_modules/micromark-core-commonmark/dev/lib/autolink.js
 var autolink = { name: "autolink", tokenize: tokenizeAutolink };
 function tokenizeAutolink(effects, ok2, nok) {
   let size = 0;
@@ -3608,7 +3608,7 @@ function tokenizeAutolink(effects, ok2, nok) {
     return nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/blank-line.js
+// node_modules/micromark-core-commonmark/dev/lib/blank-line.js
 var blankLine = { partial: true, tokenize: tokenizeBlankLine };
 function tokenizeBlankLine(effects, ok, nok) {
   return start;
@@ -3619,7 +3619,7 @@ function tokenizeBlankLine(effects, ok, nok) {
     return code === codes.eof || markdownLineEnding(code) ? ok(code) : nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/block-quote.js
+// node_modules/micromark-core-commonmark/dev/lib/block-quote.js
 var blockQuote = {
   continuation: { tokenize: tokenizeBlockQuoteContinuation },
   exit,
@@ -3674,7 +3674,7 @@ function tokenizeBlockQuoteContinuation(effects, ok2, nok) {
 function exit(effects) {
   effects.exit(types.blockQuote);
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/character-escape.js
+// node_modules/micromark-core-commonmark/dev/lib/character-escape.js
 var characterEscape = {
   name: "characterEscape",
   tokenize: tokenizeCharacterEscape
@@ -3700,7 +3700,7 @@ function tokenizeCharacterEscape(effects, ok2, nok) {
     return nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/character-reference.js
+// node_modules/micromark-core-commonmark/dev/lib/character-reference.js
 var characterReference = {
   name: "characterReference",
   tokenize: tokenizeCharacterReference
@@ -3765,7 +3765,7 @@ function tokenizeCharacterReference(effects, ok2, nok) {
     return nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/partial-non-lazy-continuation.js
+// node_modules/micromark-core-commonmark/dev/lib/partial-non-lazy-continuation.js
 var nonLazyContinuation = {
   partial: true,
   tokenize: tokenizeNonLazyContinuation
@@ -3788,7 +3788,7 @@ function tokenizeNonLazyContinuation(effects, ok2, nok) {
   }
 }
 
-// ../../../node_modules/micromark-core-commonmark/dev/lib/code-fenced.js
+// node_modules/micromark-core-commonmark/dev/lib/code-fenced.js
 var codeFenced = {
   concrete: true,
   name: "codeFenced",
@@ -3948,7 +3948,7 @@ function tokenizeCodeFenced(effects, ok2, nok) {
     }
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/code-indented.js
+// node_modules/micromark-core-commonmark/dev/lib/code-indented.js
 var codeIndented = {
   name: "codeIndented",
   tokenize: tokenizeCodeIndented
@@ -4003,7 +4003,7 @@ function tokenizeFurtherStart(effects, ok, nok) {
     return markdownLineEnding(code) ? furtherStart(code) : nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/code-text.js
+// node_modules/micromark-core-commonmark/dev/lib/code-text.js
 var codeText = {
   name: "codeText",
   previous,
@@ -4119,7 +4119,7 @@ function tokenizeCodeText(effects, ok2, nok) {
     return data(code);
   }
 }
-// ../../../node_modules/micromark-util-subtokenize/dev/lib/splice-buffer.js
+// node_modules/micromark-util-subtokenize/dev/lib/splice-buffer.js
 class SpliceBuffer {
   constructor(initial) {
     this.left = initial ? [...initial] : [];
@@ -4202,7 +4202,7 @@ function chunkedPush(list, right) {
   }
 }
 
-// ../../../node_modules/micromark-util-subtokenize/dev/index.js
+// node_modules/micromark-util-subtokenize/dev/index.js
 function subtokenize(eventsArray) {
   const jumps = {};
   let index = -1;
@@ -4355,7 +4355,7 @@ function subcontent(events, eventIndex) {
   return gaps;
 }
 
-// ../../../node_modules/micromark-core-commonmark/dev/lib/content.js
+// node_modules/micromark-core-commonmark/dev/lib/content.js
 var content2 = { resolve: resolveContent, tokenize: tokenizeContent };
 var continuationConstruct = { partial: true, tokenize: tokenizeContinuation };
 function resolveContent(events) {
@@ -4424,7 +4424,7 @@ function tokenizeContinuation(effects, ok2, nok) {
     return effects.interrupt(self2.parser.constructs.flow, nok, ok2)(code);
   }
 }
-// ../../../node_modules/micromark-factory-destination/dev/index.js
+// node_modules/micromark-factory-destination/dev/index.js
 function factoryDestination(effects, ok, nok, type, literalType, literalMarkerType, rawType, stringType, max) {
   const limit = max || Number.POSITIVE_INFINITY;
   let balance = 0;
@@ -4512,7 +4512,7 @@ function factoryDestination(effects, ok, nok, type, literalType, literalMarkerTy
   }
 }
 
-// ../../../node_modules/micromark-factory-label/dev/index.js
+// node_modules/micromark-factory-label/dev/index.js
 function factoryLabel(effects, ok2, nok, type, markerType, stringType) {
   const self2 = this;
   let size = 0;
@@ -4568,7 +4568,7 @@ function factoryLabel(effects, ok2, nok, type, markerType, stringType) {
   }
 }
 
-// ../../../node_modules/micromark-factory-title/dev/index.js
+// node_modules/micromark-factory-title/dev/index.js
 function factoryTitle(effects, ok, nok, type, markerType, stringType) {
   let marker;
   return start;
@@ -4628,7 +4628,7 @@ function factoryTitle(effects, ok, nok, type, markerType, stringType) {
   }
 }
 
-// ../../../node_modules/micromark-factory-whitespace/dev/index.js
+// node_modules/micromark-factory-whitespace/dev/index.js
 function factoryWhitespace(effects, ok) {
   let seen;
   return start;
@@ -4647,7 +4647,7 @@ function factoryWhitespace(effects, ok) {
   }
 }
 
-// ../../../node_modules/micromark-core-commonmark/dev/lib/definition.js
+// node_modules/micromark-core-commonmark/dev/lib/definition.js
 var definition = { name: "definition", tokenize: tokenizeDefinition };
 var titleBefore = { partial: true, tokenize: tokenizeTitleBefore };
 function tokenizeDefinition(effects, ok2, nok) {
@@ -4708,7 +4708,7 @@ function tokenizeTitleBefore(effects, ok, nok) {
     return code === codes.eof || markdownLineEnding(code) ? ok(code) : nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/hard-break-escape.js
+// node_modules/micromark-core-commonmark/dev/lib/hard-break-escape.js
 var hardBreakEscape = {
   name: "hardBreakEscape",
   tokenize: tokenizeHardBreakEscape
@@ -4729,7 +4729,7 @@ function tokenizeHardBreakEscape(effects, ok2, nok) {
     return nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/heading-atx.js
+// node_modules/micromark-core-commonmark/dev/lib/heading-atx.js
 var headingAtx = {
   name: "headingAtx",
   resolve: resolveHeadingAtx,
@@ -4823,7 +4823,7 @@ function tokenizeHeadingAtx(effects, ok2, nok) {
     return data;
   }
 }
-// ../../../node_modules/micromark-util-html-tag-name/index.js
+// node_modules/micromark-util-html-tag-name/index.js
 var htmlBlockNames = [
   "address",
   "article",
@@ -4890,7 +4890,7 @@ var htmlBlockNames = [
 ];
 var htmlRawNames = ["pre", "script", "style", "textarea"];
 
-// ../../../node_modules/micromark-core-commonmark/dev/lib/html-flow.js
+// node_modules/micromark-core-commonmark/dev/lib/html-flow.js
 var htmlFlow = {
   concrete: true,
   name: "htmlFlow",
@@ -5251,7 +5251,7 @@ function tokenizeBlankLineBefore(effects, ok2, nok) {
     return effects.attempt(blankLine, ok2, nok);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/html-text.js
+// node_modules/micromark-core-commonmark/dev/lib/html-text.js
 var htmlText = { name: "htmlText", tokenize: tokenizeHtmlText };
 function tokenizeHtmlText(effects, ok2, nok) {
   const self2 = this;
@@ -5557,7 +5557,7 @@ function tokenizeHtmlText(effects, ok2, nok) {
     return returnState(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/label-end.js
+// node_modules/micromark-core-commonmark/dev/lib/label-end.js
 var labelEnd = {
   name: "labelEnd",
   resolveAll: resolveAllLabelEnd,
@@ -5777,7 +5777,7 @@ function tokenizeReferenceCollapsed(effects, ok2, nok) {
     return nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/label-start-image.js
+// node_modules/micromark-core-commonmark/dev/lib/label-start-image.js
 var labelStartImage = {
   name: "labelStartImage",
   resolveAll: labelEnd.resolveAll,
@@ -5814,7 +5814,7 @@ function tokenizeLabelStartImage(effects, ok2, nok) {
     return ok2(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/label-start-link.js
+// node_modules/micromark-core-commonmark/dev/lib/label-start-link.js
 var labelStartLink = {
   name: "labelStartLink",
   resolveAll: labelEnd.resolveAll,
@@ -5842,7 +5842,7 @@ function tokenizeLabelStartLink(effects, ok2, nok) {
     return ok2(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/line-ending.js
+// node_modules/micromark-core-commonmark/dev/lib/line-ending.js
 var lineEnding = { name: "lineEnding", tokenize: tokenizeLineEnding };
 function tokenizeLineEnding(effects, ok2) {
   return start;
@@ -5854,7 +5854,7 @@ function tokenizeLineEnding(effects, ok2) {
     return factorySpace(effects, ok2, types.linePrefix);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/thematic-break.js
+// node_modules/micromark-core-commonmark/dev/lib/thematic-break.js
 var thematicBreak = {
   name: "thematicBreak",
   tokenize: tokenizeThematicBreak
@@ -5894,7 +5894,7 @@ function tokenizeThematicBreak(effects, ok2, nok) {
   }
 }
 
-// ../../../node_modules/micromark-core-commonmark/dev/lib/list.js
+// node_modules/micromark-core-commonmark/dev/lib/list.js
 var list = {
   continuation: { tokenize: tokenizeListContinuation },
   exit: tokenizeListEnd,
@@ -6029,7 +6029,7 @@ function tokenizeListItemPrefixWhitespace(effects, ok2, nok) {
     return !markdownSpace(code) && tail && tail[1].type === types.listItemPrefixWhitespace ? ok2(code) : nok(code);
   }
 }
-// ../../../node_modules/micromark-core-commonmark/dev/lib/setext-underline.js
+// node_modules/micromark-core-commonmark/dev/lib/setext-underline.js
 var setextUnderline = {
   name: "setextUnderline",
   resolveTo: resolveToSetextUnderline,
@@ -6121,7 +6121,7 @@ function tokenizeSetextUnderline(effects, ok2, nok) {
     return nok(code);
   }
 }
-// ../../../node_modules/micromark/dev/lib/initialize/flow.js
+// node_modules/micromark/dev/lib/initialize/flow.js
 var flow = { tokenize: initializeFlow };
 function initializeFlow(effects) {
   const self2 = this;
@@ -6153,7 +6153,7 @@ function initializeFlow(effects) {
   }
 }
 
-// ../../../node_modules/micromark/dev/lib/initialize/text.js
+// node_modules/micromark/dev/lib/initialize/text.js
 var resolver = { resolveAll: createResolver() };
 var string = initializeFactory("string");
 var text2 = initializeFactory("text");
@@ -6292,7 +6292,7 @@ function resolveAllLineSuffixes(events, context) {
   return events;
 }
 
-// ../../../node_modules/micromark/dev/lib/constructs.js
+// node_modules/micromark/dev/lib/constructs.js
 var document3 = {
   [codes.asterisk]: list,
   [codes.plusSign]: list,
@@ -6349,7 +6349,7 @@ var insideSpan = { null: [attention, resolver] };
 var attentionMarkers = { null: [codes.asterisk, codes.underscore] };
 var disable = { null: [] };
 
-// ../../../node_modules/micromark/dev/lib/create-tokenizer.js
+// node_modules/micromark/dev/lib/create-tokenizer.js
 var import_debug = __toESM(require_browser(), 1);
 var debug = import_debug.default("micromark");
 function createTokenizer(parser, initialize, from) {
@@ -6666,7 +6666,7 @@ function serializeChunks(chunks, expandTabs) {
   return result.join("");
 }
 
-// ../../../node_modules/micromark/dev/lib/parse.js
+// node_modules/micromark/dev/lib/parse.js
 function parse(options) {
   const settings = options || {};
   const constructs = combineExtensions([exports_constructs, ...settings.extensions || []]);
@@ -6689,13 +6689,13 @@ function parse(options) {
   }
 }
 
-// ../../../node_modules/micromark/dev/lib/postprocess.js
+// node_modules/micromark/dev/lib/postprocess.js
 function postprocess(events) {
   while (!subtokenize(events)) {}
   return events;
 }
 
-// ../../../node_modules/micromark/dev/lib/preprocess.js
+// node_modules/micromark/dev/lib/preprocess.js
 var search = /[\0\t\n\r]/g;
 function preprocess() {
   let column = 1;
@@ -6774,7 +6774,7 @@ function preprocess() {
     return chunks;
   }
 }
-// ../../../node_modules/micromark-util-decode-string/dev/index.js
+// node_modules/micromark-util-decode-string/dev/index.js
 var characterEscapeOrReference = /\\([!-/:-@[-`{-~])|&(#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/gi;
 function decodeString(value) {
   return value.replace(characterEscapeOrReference, decode);
@@ -6792,7 +6792,7 @@ function decode($0, $1, $2) {
   return decodeNamedCharacterReference($2) || $0;
 }
 
-// ../../../node_modules/mdast-util-from-markdown/dev/lib/index.js
+// node_modules/mdast-util-from-markdown/dev/lib/index.js
 var own2 = {}.hasOwnProperty;
 function fromMarkdown(value, encoding, options) {
   if (encoding && typeof encoding === "object") {
@@ -7551,7 +7551,7 @@ function defaultOnError(left, right) {
   }
   throw new Error("Cannot close document, a token (`" + right.type + "`, " + stringifyPosition({ start: right.start, end: right.end }) + ") is still open");
 }
-// ../../../node_modules/remark-parse/lib/index.js
+// node_modules/remark-parse/lib/index.js
 function remarkParse(options) {
   const self2 = this;
   self2.parser = parser;
@@ -7564,7 +7564,7 @@ function remarkParse(options) {
     });
   }
 }
-// ../../../node_modules/@ungap/structured-clone/esm/types.js
+// node_modules/@ungap/structured-clone/esm/types.js
 var VOID = -1;
 var PRIMITIVE = 0;
 var ARRAY = 1;
@@ -7576,7 +7576,7 @@ var SET = 6;
 var ERROR = 7;
 var BIGINT = 8;
 
-// ../../../node_modules/@ungap/structured-clone/esm/deserialize.js
+// node_modules/@ungap/structured-clone/esm/deserialize.js
 var { defineProperty } = Object;
 var env = typeof self === "object" ? self : globalThis;
 var guard = (name, init) => {
@@ -7667,7 +7667,7 @@ var deserializer = ($, _) => {
 };
 var deserialize = (serialized) => deserializer(new Map, serialized)(0);
 
-// ../../../node_modules/@ungap/structured-clone/esm/serialize.js
+// node_modules/@ungap/structured-clone/esm/serialize.js
 var EMPTY = "";
 var { toString: toString2 } = {};
 var { keys, is } = Object;
@@ -7804,10 +7804,10 @@ var serialize = (value, { json, lossy } = {}) => {
   return serializer(!(json || lossy), !!json, new Map, _)(value), _;
 };
 
-// ../../../node_modules/@ungap/structured-clone/esm/index.js
+// node_modules/@ungap/structured-clone/esm/index.js
 var esm_default = typeof structuredClone === "function" ? (any, options) => options && (("json" in options) || ("lossy" in options)) ? deserialize(serialize(any, options)) : structuredClone(any) : (any, options) => deserialize(serialize(any, options));
 
-// ../../../node_modules/mdast-util-to-hast/lib/footer.js
+// node_modules/mdast-util-to-hast/lib/footer.js
 function defaultFootnoteBackContent(_, rereferenceIndex) {
   const result = [{ type: "text", value: "↩" }];
   if (rereferenceIndex > 1) {
@@ -7925,7 +7925,7 @@ function footer(state) {
   };
 }
 
-// ../../../node_modules/unist-util-is/lib/index.js
+// node_modules/unist-util-is/lib/index.js
 var convert = function(test) {
   if (test === null || test === undefined) {
     return ok2;
@@ -7988,12 +7988,12 @@ function ok2() {
 function looksLikeANode(value) {
   return value !== null && typeof value === "object" && "type" in value;
 }
-// ../../../node_modules/unist-util-visit-parents/lib/color.js
+// node_modules/unist-util-visit-parents/lib/color.js
 function color(d) {
   return d;
 }
 
-// ../../../node_modules/unist-util-visit-parents/lib/index.js
+// node_modules/unist-util-visit-parents/lib/index.js
 var empty2 = [];
 var CONTINUE = true;
 var EXIT = false;
@@ -8091,7 +8091,7 @@ function toResult(value) {
   }
   return value === null || value === undefined ? empty2 : [value];
 }
-// ../../../node_modules/unist-util-visit/lib/index.js
+// node_modules/unist-util-visit/lib/index.js
 function visit(tree, testOrEnterOrVisitors, enterOrVisitorsOrReverse, maybeReverse) {
   let check;
   let visitors;
@@ -8124,7 +8124,7 @@ function wrap(visitor) {
     return visitor(node, index, parents[parents.length - 1]);
   }
 }
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/blockquote.js
+// node_modules/mdast-util-to-hast/lib/handlers/blockquote.js
 function blockquote(state, node) {
   const result = {
     type: "element",
@@ -8136,7 +8136,7 @@ function blockquote(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/break.js
+// node_modules/mdast-util-to-hast/lib/handlers/break.js
 function hardBreak(state, node) {
   const result = { type: "element", tagName: "br", properties: {}, children: [] };
   state.patch(node, result);
@@ -8144,7 +8144,7 @@ function hardBreak(state, node) {
 ` }];
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/code.js
+// node_modules/mdast-util-to-hast/lib/handlers/code.js
 function code(state, node) {
   const value = node.value ? node.value + `
 ` : "";
@@ -8169,7 +8169,7 @@ function code(state, node) {
   return result;
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/delete.js
+// node_modules/mdast-util-to-hast/lib/handlers/delete.js
 function strikethrough(state, node) {
   const result = {
     type: "element",
@@ -8181,7 +8181,7 @@ function strikethrough(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/emphasis.js
+// node_modules/mdast-util-to-hast/lib/handlers/emphasis.js
 function emphasis(state, node) {
   const result = {
     type: "element",
@@ -8193,7 +8193,7 @@ function emphasis(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/footnote-reference.js
+// node_modules/mdast-util-to-hast/lib/handlers/footnote-reference.js
 function footnoteReference(state, node) {
   const clobberPrefix = typeof state.options.clobberPrefix === "string" ? state.options.clobberPrefix : "user-content-";
   const id = String(node.identifier).toUpperCase();
@@ -8232,7 +8232,7 @@ function footnoteReference(state, node) {
   return state.applyData(node, sup);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/heading.js
+// node_modules/mdast-util-to-hast/lib/handlers/heading.js
 function heading(state, node) {
   const result = {
     type: "element",
@@ -8244,7 +8244,7 @@ function heading(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/html.js
+// node_modules/mdast-util-to-hast/lib/handlers/html.js
 function html3(state, node) {
   if (state.options.allowDangerousHtml) {
     const result = { type: "raw", value: node.value };
@@ -8254,7 +8254,7 @@ function html3(state, node) {
   return;
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/revert.js
+// node_modules/mdast-util-to-hast/lib/revert.js
 function revert(state, node) {
   const subtype = node.referenceType;
   let suffix = "]";
@@ -8282,7 +8282,7 @@ function revert(state, node) {
   return contents;
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/image-reference.js
+// node_modules/mdast-util-to-hast/lib/handlers/image-reference.js
 function imageReference(state, node) {
   const id = String(node.identifier).toUpperCase();
   const definition = state.definitionById.get(id);
@@ -8301,7 +8301,7 @@ function imageReference(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/image.js
+// node_modules/mdast-util-to-hast/lib/handlers/image.js
 function image(state, node) {
   const properties = { src: normalizeUri(node.url) };
   if (node.alt !== null && node.alt !== undefined) {
@@ -8315,7 +8315,7 @@ function image(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/inline-code.js
+// node_modules/mdast-util-to-hast/lib/handlers/inline-code.js
 function inlineCode(state, node) {
   const text = { type: "text", value: node.value.replace(/\r?\n|\r/g, " ") };
   state.patch(node, text);
@@ -8329,7 +8329,7 @@ function inlineCode(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/link-reference.js
+// node_modules/mdast-util-to-hast/lib/handlers/link-reference.js
 function linkReference(state, node) {
   const id = String(node.identifier).toUpperCase();
   const definition = state.definitionById.get(id);
@@ -8350,7 +8350,7 @@ function linkReference(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/link.js
+// node_modules/mdast-util-to-hast/lib/handlers/link.js
 function link(state, node) {
   const properties = { href: normalizeUri(node.url) };
   if (node.title !== null && node.title !== undefined) {
@@ -8366,7 +8366,7 @@ function link(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/list-item.js
+// node_modules/mdast-util-to-hast/lib/handlers/list-item.js
 function listItem(state, node, parent) {
   const results = state.all(node);
   const loose = parent ? listLoose(parent) : listItemLoose(node);
@@ -8431,7 +8431,7 @@ function listItemLoose(node) {
   return spread === null || spread === undefined ? node.children.length > 1 : spread;
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/list.js
+// node_modules/mdast-util-to-hast/lib/handlers/list.js
 function list2(state, node) {
   const properties = {};
   const results = state.all(node);
@@ -8456,7 +8456,7 @@ function list2(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/paragraph.js
+// node_modules/mdast-util-to-hast/lib/handlers/paragraph.js
 function paragraph(state, node) {
   const result = {
     type: "element",
@@ -8468,14 +8468,14 @@ function paragraph(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/root.js
+// node_modules/mdast-util-to-hast/lib/handlers/root.js
 function root2(state, node) {
   const result = { type: "root", children: state.wrap(state.all(node)) };
   state.patch(node, result);
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/strong.js
+// node_modules/mdast-util-to-hast/lib/handlers/strong.js
 function strong(state, node) {
   const result = {
     type: "element",
@@ -8487,7 +8487,7 @@ function strong(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/table.js
+// node_modules/mdast-util-to-hast/lib/handlers/table.js
 function table(state, node) {
   const rows = state.all(node);
   const firstRow = rows.shift();
@@ -8525,7 +8525,7 @@ function table(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/table-row.js
+// node_modules/mdast-util-to-hast/lib/handlers/table-row.js
 function tableRow(state, node, parent) {
   const siblings = parent ? parent.children : undefined;
   const rowIndex = siblings ? siblings.indexOf(node) : 1;
@@ -8559,7 +8559,7 @@ function tableRow(state, node, parent) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/table-cell.js
+// node_modules/mdast-util-to-hast/lib/handlers/table-cell.js
 function tableCell(state, node) {
   const result = {
     type: "element",
@@ -8571,7 +8571,7 @@ function tableCell(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/trim-lines/index.js
+// node_modules/trim-lines/index.js
 var tab = 9;
 var space = 32;
 function trimLines(value) {
@@ -8608,14 +8608,14 @@ function trimLine(value, start, end) {
   return endIndex > startIndex ? value.slice(startIndex, endIndex) : "";
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/text.js
+// node_modules/mdast-util-to-hast/lib/handlers/text.js
 function text4(state, node) {
   const result = { type: "text", value: trimLines(String(node.value)) };
   state.patch(node, result);
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/thematic-break.js
+// node_modules/mdast-util-to-hast/lib/handlers/thematic-break.js
 function thematicBreak2(state, node) {
   const result = {
     type: "element",
@@ -8627,7 +8627,7 @@ function thematicBreak2(state, node) {
   return state.applyData(node, result);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/handlers/index.js
+// node_modules/mdast-util-to-hast/lib/handlers/index.js
 var handlers = {
   blockquote,
   break: hardBreak,
@@ -8661,7 +8661,7 @@ function ignore() {
   return;
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/state.js
+// node_modules/mdast-util-to-hast/lib/state.js
 var own3 = {}.hasOwnProperty;
 var emptyOptions3 = {};
 function createState(tree, options) {
@@ -8807,7 +8807,7 @@ function trimMarkdownSpaceStart(value) {
   return value.slice(index);
 }
 
-// ../../../node_modules/mdast-util-to-hast/lib/index.js
+// node_modules/mdast-util-to-hast/lib/index.js
 function toHast(tree, options) {
   const state = createState(tree, options);
   const node = state.one(tree, undefined);
@@ -8820,7 +8820,7 @@ function toHast(tree, options) {
   }
   return result;
 }
-// ../../../node_modules/remark-rehype/lib/index.js
+// node_modules/remark-rehype/lib/index.js
 function remarkRehype(destination, options) {
   if (destination && "run" in destination) {
     return async function(tree, file) {
@@ -8832,17 +8832,17 @@ function remarkRehype(destination, options) {
     return toHast(tree, { file, ...destination || options });
   };
 }
-// ../../../node_modules/bail/index.js
+// node_modules/bail/index.js
 function bail(error) {
   if (error) {
     throw error;
   }
 }
 
-// ../../../node_modules/unified/lib/index.js
+// node_modules/unified/lib/index.js
 var import_extend = __toESM(require_extend(), 1);
 
-// ../../../node_modules/is-plain-obj/index.js
+// node_modules/is-plain-obj/index.js
 function isPlainObject(value) {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -8851,7 +8851,7 @@ function isPlainObject(value) {
   return (prototype === null || prototype === Object.prototype || Object.getPrototypeOf(prototype) === null) && !(Symbol.toStringTag in value) && !(Symbol.iterator in value);
 }
 
-// ../../../node_modules/trough/lib/index.js
+// node_modules/trough/lib/index.js
 function trough() {
   const fns = [];
   const pipeline = { run, use };
@@ -8929,7 +8929,7 @@ function wrap3(middleware, callback) {
     done(null, value);
   }
 }
-// ../../../node_modules/vfile/lib/minpath.browser.js
+// node_modules/vfile/lib/minpath.browser.js
 var minpath = { basename, dirname, extname, join, sep: "/" };
 function basename(path, extname) {
   if (extname !== undefined && typeof extname !== "string") {
@@ -9137,18 +9137,18 @@ function assertPath(path) {
   }
 }
 
-// ../../../node_modules/vfile/lib/minproc.browser.js
+// node_modules/vfile/lib/minproc.browser.js
 var minproc = { cwd };
 function cwd() {
   return "/";
 }
 
-// ../../../node_modules/vfile/lib/minurl.shared.js
+// node_modules/vfile/lib/minurl.shared.js
 function isUrl(fileUrlOrPath) {
   return Boolean(fileUrlOrPath !== null && typeof fileUrlOrPath === "object" && "href" in fileUrlOrPath && fileUrlOrPath.href && "protocol" in fileUrlOrPath && fileUrlOrPath.protocol && fileUrlOrPath.auth === undefined);
 }
 
-// ../../../node_modules/vfile/lib/minurl.browser.js
+// node_modules/vfile/lib/minurl.browser.js
 function urlToPath(path) {
   if (typeof path === "string") {
     path = new URL(path);
@@ -9185,7 +9185,7 @@ function getPathFromURLPosix(url) {
   return decodeURIComponent(pathname);
 }
 
-// ../../../node_modules/vfile/lib/index.js
+// node_modules/vfile/lib/index.js
 var order = [
   "history",
   "path",
@@ -9329,7 +9329,7 @@ function assertPath2(path, name) {
 function isUint8Array(value) {
   return Boolean(value && typeof value === "object" && "byteLength" in value && "byteOffset" in value);
 }
-// ../../../node_modules/unified/lib/callable-instance.js
+// node_modules/unified/lib/callable-instance.js
 var CallableInstance = function(property) {
   const self2 = this;
   const constr = self2.constructor;
@@ -9342,7 +9342,7 @@ var CallableInstance = function(property) {
   return apply;
 };
 
-// ../../../node_modules/unified/lib/index.js
+// node_modules/unified/lib/index.js
 var own4 = {}.hasOwnProperty;
 
 class Processor extends CallableInstance {
@@ -9620,7 +9620,7 @@ function looksLikeAValue(value) {
 function isUint8Array2(value) {
   return Boolean(value && typeof value === "object" && "byteLength" in value && "byteOffset" in value);
 }
-// ../../../node_modules/react-markdown/lib/index.js
+// node_modules/react-markdown/lib/index.js
 var changelog = "https://github.com/remarkjs/react-markdown/blob/main/changelog.md";
 var emptyPlugins = [];
 var emptyRemarkRehypeOptions = { allowDangerousHtml: true };
@@ -9754,7 +9754,7 @@ function defaultUrlTransform(value) {
   }
   return "";
 }
-// ../../../node_modules/ccount/index.js
+// node_modules/ccount/index.js
 function ccount(value, character) {
   const source = String(value);
   if (typeof character !== "string") {
@@ -9769,7 +9769,7 @@ function ccount(value, character) {
   return count;
 }
 
-// ../../../node_modules/escape-string-regexp/index.js
+// node_modules/escape-string-regexp/index.js
 function escapeStringRegexp(string) {
   if (typeof string !== "string") {
     throw new TypeError("Expected a string");
@@ -9777,7 +9777,7 @@ function escapeStringRegexp(string) {
   return string.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&").replace(/-/g, "\\x2d");
 }
 
-// ../../../node_modules/mdast-util-find-and-replace/lib/index.js
+// node_modules/mdast-util-find-and-replace/lib/index.js
 function findAndReplace(tree, list, options) {
   const settings = options || {};
   const ignored = convert(settings.ignore || []);
@@ -9875,7 +9875,7 @@ function toFunction(replace) {
     return replace;
   };
 }
-// ../../../node_modules/mdast-util-gfm-autolink-literal/lib/index.js
+// node_modules/mdast-util-gfm-autolink-literal/lib/index.js
 var inConstruct = "phrasing";
 var notInConstruct = ["autolink", "link", "image", "label"];
 function gfmAutolinkLiteralFromMarkdown() {
@@ -10060,7 +10060,7 @@ function previous2(match) {
   const code = match.input.charCodeAt(match.index - 1);
   return match.index === 0 || unicodeWhitespace(code) || unicodePunctuation(code);
 }
-// ../../../node_modules/mdast-util-gfm-footnote/lib/index.js
+// node_modules/mdast-util-gfm-footnote/lib/index.js
 footnoteReference2.peek = footnoteReferencePeek;
 function enterFootnoteCallString() {
   this.buffer();
@@ -10156,7 +10156,7 @@ function mapExceptFirst(line, index, blank) {
 function mapAll(line, index, blank) {
   return (blank ? "" : "    ") + line;
 }
-// ../../../node_modules/mdast-util-gfm-strikethrough/lib/index.js
+// node_modules/mdast-util-gfm-strikethrough/lib/index.js
 var constructsWithoutStrikethrough = [
   "autolink",
   "destinationLiteral",
@@ -10212,7 +10212,7 @@ function attentionDelete() {
 function peekDelete() {
   return "~";
 }
-// ../../../node_modules/markdown-table/index.js
+// node_modules/markdown-table/index.js
 function defaultStringLength(value) {
   return value.length;
 }
@@ -10348,7 +10348,7 @@ function toAlignment(value) {
   const code = typeof value === "string" ? value.codePointAt(0) : 0;
   return code === 67 || code === 99 ? 99 : code === 76 || code === 108 ? 108 : code === 82 || code === 114 ? 114 : 0;
 }
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/blockquote.js
+// node_modules/mdast-util-to-markdown/lib/handle/blockquote.js
 function blockquote2(node, _, state, info) {
   const exit = state.enter("blockquote");
   const tracker = state.createTracker(info);
@@ -10362,7 +10362,7 @@ function map(line, _, blank) {
   return ">" + (blank ? "" : " ") + line;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/pattern-in-scope.js
+// node_modules/mdast-util-to-markdown/lib/util/pattern-in-scope.js
 function patternInScope(stack, pattern) {
   return listInScope(stack, pattern.inConstruct, true) && !listInScope(stack, pattern.notInConstruct, false);
 }
@@ -10382,7 +10382,7 @@ function listInScope(stack, list, none) {
   return false;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/break.js
+// node_modules/mdast-util-to-markdown/lib/handle/break.js
 function hardBreak2(_, _1, state, info) {
   let index = -1;
   while (++index < state.unsafe.length) {
@@ -10395,7 +10395,7 @@ function hardBreak2(_, _1, state, info) {
   return "\\\n";
 }
 
-// ../../../node_modules/longest-streak/index.js
+// node_modules/longest-streak/index.js
 function longestStreak(value, substring) {
   const source = String(value);
   let index = source.indexOf(substring);
@@ -10419,12 +10419,12 @@ function longestStreak(value, substring) {
   return max;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/format-code-as-indented.js
+// node_modules/mdast-util-to-markdown/lib/util/format-code-as-indented.js
 function formatCodeAsIndented(node, state) {
   return Boolean(state.options.fences === false && node.value && !node.lang && /[^\n\r ]/.test(node.value) && !/^[\t ]*(?:[\n\r]|$)|(?:^|[\n\r])[\t ]*$/.test(node.value));
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-fence.js
+// node_modules/mdast-util-to-markdown/lib/util/check-fence.js
 function checkFence(state) {
   const marker = state.options.fence || "`";
   if (marker !== "`" && marker !== "~") {
@@ -10433,7 +10433,7 @@ function checkFence(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/code.js
+// node_modules/mdast-util-to-markdown/lib/handle/code.js
 function code2(node, _, state, info) {
   const marker = checkFence(state);
   const raw = node.value || "";
@@ -10484,7 +10484,7 @@ function map2(line, _, blank) {
   return (blank ? "" : "    ") + line;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-quote.js
+// node_modules/mdast-util-to-markdown/lib/util/check-quote.js
 function checkQuote(state) {
   const marker = state.options.quote || '"';
   if (marker !== '"' && marker !== "'") {
@@ -10493,7 +10493,7 @@ function checkQuote(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/definition.js
+// node_modules/mdast-util-to-markdown/lib/handle/definition.js
 function definition2(node, _, state, info) {
   const quote = checkQuote(state);
   const suffix = quote === '"' ? "Quote" : "Apostrophe";
@@ -10538,7 +10538,7 @@ function definition2(node, _, state, info) {
   return value;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-emphasis.js
+// node_modules/mdast-util-to-markdown/lib/util/check-emphasis.js
 function checkEmphasis(state) {
   const marker = state.options.emphasis || "*";
   if (marker !== "*" && marker !== "_") {
@@ -10547,7 +10547,7 @@ function checkEmphasis(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/character.js
+// node_modules/mdast-util-to-markdown/lib/util/character.js
 function firstCharacter(value) {
   const code = value.codePointAt(0);
   return code === undefined ? "" : String.fromCodePoint(code);
@@ -10557,12 +10557,12 @@ function lastCharacter(value) {
   return code !== undefined && code > 65535 ? value.slice(-2) : value.slice(-1);
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/encode-character-reference.js
+// node_modules/mdast-util-to-markdown/lib/util/encode-character-reference.js
 function encodeCharacterReference(code) {
   return "&#x" + code.toString(16).toUpperCase() + ";";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/encode-info.js
+// node_modules/mdast-util-to-markdown/lib/util/encode-info.js
 function encodeInfo(outside, inside, marker) {
   const outsideKind = classifyCharacter(outside);
   const insideKind = classifyCharacter(inside);
@@ -10575,7 +10575,7 @@ function encodeInfo(outside, inside, marker) {
   return insideKind === undefined ? { inside: false, outside: false } : insideKind === 1 ? { inside: true, outside: false } : { inside: false, outside: false };
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/html-kind.js
+// node_modules/mdast-util-to-markdown/lib/util/html-kind.js
 function htmlKind(value) {
   let index = 0;
   let code = value.charCodeAt(index);
@@ -10613,7 +10613,7 @@ function htmlKind(value) {
   return htmlBlockNames.includes(name) ? 6 : 7;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/container-phrasing.js
+// node_modules/mdast-util-to-markdown/lib/util/container-phrasing.js
 var builtins = new Map([
   ["*", false],
   ["_", true]
@@ -10964,7 +10964,7 @@ function serialize3(items, before, after) {
   return result;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/emphasis.js
+// node_modules/mdast-util-to-markdown/lib/handle/emphasis.js
 emphasis2.attention = attention2;
 emphasis2.peek = peek;
 function emphasis2(node, _, state, info) {
@@ -10986,7 +10986,7 @@ function peek(_, _1, state) {
   return state.options.emphasis || "*";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/format-heading-as-setext.js
+// node_modules/mdast-util-to-markdown/lib/util/format-heading-as-setext.js
 function formatHeadingAsSetext(node, state) {
   let literalWithBreak = false;
   visit(node, function(node) {
@@ -10998,7 +10998,7 @@ function formatHeadingAsSetext(node, state) {
   return Boolean((!node.depth || node.depth < 3) && toString(node) && (state.options.setext || literalWithBreak));
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/heading.js
+// node_modules/mdast-util-to-markdown/lib/handle/heading.js
 function heading2(node, _, state, info) {
   const rank = Math.max(Math.min(6, node.depth || 1), 1);
   const tracker = state.createTracker(info);
@@ -11041,7 +11041,7 @@ function heading2(node, _, state, info) {
   return value;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/html.js
+// node_modules/mdast-util-to-markdown/lib/handle/html.js
 html4.peek = htmlPeek;
 function html4(node) {
   return node.value || "";
@@ -11050,7 +11050,7 @@ function htmlPeek() {
   return "<";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/image.js
+// node_modules/mdast-util-to-markdown/lib/handle/image.js
 image2.peek = imagePeek;
 function image2(node, _, state, info) {
   const quote = checkQuote(state);
@@ -11095,7 +11095,7 @@ function imagePeek() {
   return "!";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/image-reference.js
+// node_modules/mdast-util-to-markdown/lib/handle/image-reference.js
 imageReference2.peek = imageReferencePeek;
 function imageReference2(node, _, state, info) {
   const type = node.referenceType;
@@ -11136,7 +11136,7 @@ function imageReferencePeek() {
   return "!";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/inline-code.js
+// node_modules/mdast-util-to-markdown/lib/handle/inline-code.js
 inlineCode2.peek = inlineCodePeek;
 function inlineCode2(node, _, state) {
   let value = node.value || "";
@@ -11168,13 +11168,13 @@ function inlineCodePeek() {
   return "`";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/format-link-as-autolink.js
+// node_modules/mdast-util-to-markdown/lib/util/format-link-as-autolink.js
 function formatLinkAsAutolink(node, state) {
   const raw = toString(node);
   return Boolean(!state.options.resourceLink && node.url && !node.title && node.children && node.children.length === 1 && node.children[0].type === "text" && (raw === node.url || "mailto:" + raw === node.url) && /^[a-z][+\-.a-z]+:/i.test(node.url) && !/[\0- <>\u007F]/.test(node.url));
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/link.js
+// node_modules/mdast-util-to-markdown/lib/handle/link.js
 link2.peek = linkPeek;
 function link2(node, _, state, info) {
   const quote = checkQuote(state);
@@ -11253,7 +11253,7 @@ function linkPeek(node, _, state) {
   return formatLinkAsAutolink(node, state) ? "<" : "[";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/link-reference.js
+// node_modules/mdast-util-to-markdown/lib/handle/link-reference.js
 linkReference2.peek = linkReferencePeek;
 function linkReference2(node, _, state, info) {
   const type = node.referenceType;
@@ -11294,7 +11294,7 @@ function linkReferencePeek() {
   return "[";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-bullet.js
+// node_modules/mdast-util-to-markdown/lib/util/check-bullet.js
 function checkBullet(state) {
   const marker = state.options.bullet || "*";
   if (marker !== "*" && marker !== "+" && marker !== "-") {
@@ -11303,7 +11303,7 @@ function checkBullet(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-bullet-other.js
+// node_modules/mdast-util-to-markdown/lib/util/check-bullet-other.js
 function checkBulletOther(state) {
   const bullet = checkBullet(state);
   const bulletOther = state.options.bulletOther;
@@ -11319,7 +11319,7 @@ function checkBulletOther(state) {
   return bulletOther;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-bullet-ordered.js
+// node_modules/mdast-util-to-markdown/lib/util/check-bullet-ordered.js
 function checkBulletOrdered(state) {
   const marker = state.options.bulletOrdered || ".";
   if (marker !== "." && marker !== ")") {
@@ -11328,7 +11328,7 @@ function checkBulletOrdered(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-rule.js
+// node_modules/mdast-util-to-markdown/lib/util/check-rule.js
 function checkRule(state) {
   const marker = state.options.rule || "*";
   if (marker !== "*" && marker !== "-" && marker !== "_") {
@@ -11337,7 +11337,7 @@ function checkRule(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/list.js
+// node_modules/mdast-util-to-markdown/lib/handle/list.js
 function list3(node, parent, state, info) {
   const exit = state.enter("list");
   const bulletCurrent = state.bulletCurrent;
@@ -11371,7 +11371,7 @@ function list3(node, parent, state, info) {
   return value;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-list-item-indent.js
+// node_modules/mdast-util-to-markdown/lib/util/check-list-item-indent.js
 function checkListItemIndent(state) {
   const style = state.options.listItemIndent || "one";
   if (style !== "tab" && style !== "one" && style !== "mixed") {
@@ -11380,7 +11380,7 @@ function checkListItemIndent(state) {
   return style;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/list-item.js
+// node_modules/mdast-util-to-markdown/lib/handle/list-item.js
 function listItem2(node, parent, state, info) {
   const listItemIndent = checkListItemIndent(state);
   let bullet = state.bulletCurrent || checkBullet(state);
@@ -11406,7 +11406,7 @@ function listItem2(node, parent, state, info) {
   }
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/paragraph.js
+// node_modules/mdast-util-to-markdown/lib/handle/paragraph.js
 function paragraph2(node, _, state, info) {
   const exit = state.enter("paragraph");
   const subexit = state.enter("phrasing");
@@ -11416,7 +11416,7 @@ function paragraph2(node, _, state, info) {
   return value;
 }
 
-// ../../../node_modules/mdast-util-phrasing/lib/index.js
+// node_modules/mdast-util-phrasing/lib/index.js
 var phrasing2 = convert([
   "break",
   "delete",
@@ -11435,7 +11435,7 @@ var phrasing2 = convert([
   "text",
   "textDirective"
 ]);
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/root.js
+// node_modules/mdast-util-to-markdown/lib/handle/root.js
 function root3(node, _, state, info) {
   const hasPhrasing = node.children.some(function(d) {
     return phrasing2(d);
@@ -11448,7 +11448,7 @@ function root3(node, _, state, info) {
   return value;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-strong.js
+// node_modules/mdast-util-to-markdown/lib/util/check-strong.js
 function checkStrong(state) {
   const marker = state.options.strong || "*";
   if (marker !== "*" && marker !== "_") {
@@ -11457,7 +11457,7 @@ function checkStrong(state) {
   return marker;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/strong.js
+// node_modules/mdast-util-to-markdown/lib/handle/strong.js
 strong2.attention = attention3;
 strong2.peek = peek2;
 function strong2(node, _, state, info) {
@@ -11479,7 +11479,7 @@ function peek2(_, _1, state) {
   return state.options.strong || "*";
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/text.js
+// node_modules/mdast-util-to-markdown/lib/handle/text.js
 function text5(node, parent, state, info) {
   const siblings = parent ? parent.children : [];
   const index = state.indexStack[state.indexStack.length - 1];
@@ -11490,7 +11490,7 @@ function text5(node, parent, state, info) {
   });
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/util/check-rule-repetition.js
+// node_modules/mdast-util-to-markdown/lib/util/check-rule-repetition.js
 function checkRuleRepetition(state) {
   const repetition = state.options.ruleRepetition || 3;
   if (repetition < 3) {
@@ -11499,13 +11499,13 @@ function checkRuleRepetition(state) {
   return repetition;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/thematic-break.js
+// node_modules/mdast-util-to-markdown/lib/handle/thematic-break.js
 function thematicBreak3(_, _1, state) {
   const value = (checkRule(state) + (state.options.ruleSpaces ? " " : "")).repeat(checkRuleRepetition(state));
   return state.options.ruleSpaces ? value.slice(0, -1) : value;
 }
 
-// ../../../node_modules/mdast-util-to-markdown/lib/handle/index.js
+// node_modules/mdast-util-to-markdown/lib/handle/index.js
 var handle = {
   blockquote: blockquote2,
   break: hardBreak2,
@@ -11528,7 +11528,7 @@ var handle = {
   text: text5,
   thematicBreak: thematicBreak3
 };
-// ../../../node_modules/mdast-util-gfm-table/lib/index.js
+// node_modules/mdast-util-gfm-table/lib/index.js
 function gfmTableFromMarkdown() {
   return {
     enter: {
@@ -11714,7 +11714,7 @@ function formatHeadingAsSetext2(node, state) {
   });
   return Boolean((!node.depth || node.depth < 3) && toString(node) && (state.options.setext || literalWithBreak));
 }
-// ../../../node_modules/mdast-util-gfm-task-list-item/lib/index.js
+// node_modules/mdast-util-gfm-task-list-item/lib/index.js
 function gfmTaskListItemFromMarkdown() {
   return {
     exit: {
@@ -11798,7 +11798,7 @@ function taskListItemParagraph(node) {
     }
   }
 }
-// ../../../node_modules/mdast-util-gfm/lib/index.js
+// node_modules/mdast-util-gfm/lib/index.js
 function gfmFromMarkdown() {
   return [
     gfmAutolinkLiteralFromMarkdown(),
@@ -11819,7 +11819,7 @@ function gfmToMarkdown(options) {
     ]
   };
 }
-// ../../../node_modules/micromark-extension-gfm-autolink-literal/dev/lib/syntax.js
+// node_modules/micromark-extension-gfm-autolink-literal/dev/lib/syntax.js
 var wwwPrefix = { tokenize: tokenizeWwwPrefix, partial: true };
 var domain = { tokenize: tokenizeDomain, partial: true };
 var path = { tokenize: tokenizePath, partial: true };
@@ -12144,7 +12144,7 @@ function previousUnbalanced(events) {
   }
   return result;
 }
-// ../../../node_modules/micromark-extension-gfm-footnote/dev/lib/syntax.js
+// node_modules/micromark-extension-gfm-footnote/dev/lib/syntax.js
 var indent = { tokenize: tokenizeIndent2, partial: true };
 function gfmFootnote() {
   return {
@@ -12398,7 +12398,7 @@ function tokenizeIndent2(effects, ok, nok) {
     return tail && tail[1].type === "gfmFootnoteDefinitionIndent" && tail[2].sliceSerialize(tail[1], true).length === constants.tabSize ? ok(code) : nok(code);
   }
 }
-// ../../../node_modules/micromark-extension-gfm-strikethrough/dev/lib/syntax.js
+// node_modules/micromark-extension-gfm-strikethrough/dev/lib/syntax.js
 function gfmStrikethrough(options) {
   const options_ = options || {};
   let single = options_.singleTilde;
@@ -12497,7 +12497,7 @@ function gfmStrikethrough(options) {
     }
   }
 }
-// ../../../node_modules/micromark-extension-gfm-table/dev/lib/edit-map.js
+// node_modules/micromark-extension-gfm-table/dev/lib/edit-map.js
 class EditMap2 {
   constructor() {
     this.map = [];
@@ -12548,7 +12548,7 @@ function addImplementation2(editMap, at, remove, add) {
   editMap.index.set(at, change);
 }
 
-// ../../../node_modules/micromark-extension-gfm-table/dev/lib/infer.js
+// node_modules/micromark-extension-gfm-table/dev/lib/infer.js
 function gfmTableAlign(events, index) {
   ok(events[index][1].type === "table", "expected table");
   let inDelimiterRow = false;
@@ -12576,7 +12576,7 @@ function gfmTableAlign(events, index) {
   return align;
 }
 
-// ../../../node_modules/micromark-extension-gfm-table/dev/lib/syntax.js
+// node_modules/micromark-extension-gfm-table/dev/lib/syntax.js
 function gfmTable() {
   return {
     flow: {
@@ -12961,7 +12961,7 @@ function getPoint(events, index) {
   const side = event[0] === "enter" ? "start" : "end";
   return event[1][side];
 }
-// ../../../node_modules/micromark-extension-gfm-task-list-item/dev/lib/syntax.js
+// node_modules/micromark-extension-gfm-task-list-item/dev/lib/syntax.js
 var tasklistCheck = { name: "tasklistCheck", tokenize: tokenizeTasklistCheck };
 function gfmTaskListItem() {
   return {
@@ -13023,7 +13023,7 @@ function spaceThenNonSpace(effects, ok, nok) {
     return code === codes.eof ? nok(code) : ok(code);
   }
 }
-// ../../../node_modules/micromark-extension-gfm/index.js
+// node_modules/micromark-extension-gfm/index.js
 function gfm(options) {
   return combineExtensions([
     gfmAutolinkLiteral(),
@@ -13034,7 +13034,7 @@ function gfm(options) {
   ]);
 }
 
-// ../../../node_modules/remark-gfm/lib/index.js
+// node_modules/remark-gfm/lib/index.js
 var emptyOptions4 = {};
 function remarkGfm(options) {
   const self2 = this;
