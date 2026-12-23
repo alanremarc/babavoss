@@ -106,7 +106,9 @@ A baba is a digital device: one unit, made for one piece of work, plugged into a
 - **It is whole.** Its folder is all a host needs to run it.
 - **It explains itself.** Its views say what it is for and how to use it. An operator needs no document beside it.
 - **It keeps its own rules.** Its firmware accepts or refuses every change, so its state is always one its firmware allows.
-- **Everything it does outside is seen,** because all of it passes through the host.
+- **It carries procedure.** Judgement stays with the operator. What needs no judgement moves into firmware, where it is exact and costs nothing to repeat.
+- **Everything it does is recorded.** Every change passes through its firmware and every call outside passes through the host, so one log holds both.
+- **Its log shows what to change next.** Actions that always come in the same order are procedure still done by hand: the next thing to move into firmware.
 - **It is not an agent.** It is a program: people and agents shape its state, and its firmware decides what is accepted. An agent already holds all it did in its own context. A baba holds what others changed, and what outlasts that context.
 
 ## 2. What a Voss Is
@@ -282,10 +284,12 @@ Studio is one HUD over the baba in view. It exists to open the screens of runnin
 
 The person trusts the babas they run. The boundary exists to label, measure, and control what a baba does outside.
 
-- **Authors label calls:** `label`, `kind` (`read`, `change`, `send`, `run`), and `sensitive`. The voss never guesses. An unlabelled call still runs.
+- **Firmware names its calls up front:** every call it can make, each with a `label`, a `kind` (`read`, `change`, `send`, `run`), and `sensitive`. The voss never guesses.
+- **A call the firmware never named still runs,** and the log marks it as unnamed. The list is a statement to check against. It is not a gate.
 - **The person controls them:** `auto`, `ask`, or `off`, per kind or label, for calls an agent caused and for all others. By default only an agent's `send` asks.
 - **A held call waits in memory.** The agent gets `202`. The call is dropped, never run, when the voss restarts or the baba closes.
 - **Every call is recorded** with its outcome and its cause in the baba's audit log. The log also holds views, actions, and when the baba woke and slept.
+- **The log is read for three things:** how the work came to its state; what is out of the ordinary, such as an unnamed call, a count that jumps, or an agent refused again and again; and what to improve, such as actions that always come in the same order or a call that costs too much.
 - **File paths stay inside what `blueprint.json` declares.** That catches mistakes. It is not a security gate.
 - **An agent can leave a note** about a baba that got in its way: the journal, kept beside the audit log.
 
@@ -326,6 +330,7 @@ Build bottom-up. A layer never imports from a layer above it.
 - **Form and version.** `state.json` holds the envelope and the body, but names neither the version nor the form. So `load(state)` has to tell an old form by its looks, and a first body comes from `initial`, apart from boot.
 - **Snapshots.** Only a reset keeps one, in `reset.json`, with room for a single undo. None is taken when a new version takes over.
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives. Two that check at the same moment can both run the baba. With the lock, `runtime.json` only says which voss to visit.
+- **Named calls.** An author labels a call where it is made, and no firmware lists its calls up front. So the log cannot mark a call as unnamed.
 - **Sessions.** §3 and §6 say them as they should be. The code still has one memory per baba and route of what "the agent" read, and `--gen` on every action. So an agent is told a route's text once, but the same guidance again on another route.
 - **Time.** A baba cannot ask to be called later or on a schedule, so it cannot act by itself.
 - **Inference.** There is no host call for asking a model.
