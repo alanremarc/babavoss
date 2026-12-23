@@ -293,7 +293,7 @@ A program makes a call by its label. The kind and `sensitive` come from the entr
 
 | Who | Through | Sees |
 | --- | --- | --- |
-| A person | Baba Studio at `http://localhost:7777/<home>` | the baba's screen in a frame |
+| A person | Baba Studio at `http://localhost:7777/<home>`, and a baba at `/<home>/<name>` | the baba's screen in a frame |
 | An agent | `baba -s <session> <babaId or address> <route or action>` | the baba's own text: whole on first contact, then only the parts that changed |
 | A screen | its own origin, `<firmware>.<babaId>.localhost:7777` | what the program shows, and actions, over one WebSocket |
 
@@ -307,9 +307,18 @@ A program makes a call by its label. The kind and `sensitive` come from the entr
 
 ### Baba Studio
 
-Studio is one HUD over the baba in view. It exists to open the screens of running babas.
+Studio is a bar and a palette over the baba in view. It exists to open the screens of running babas, and to switch between them.
 
-| Object | Its face | A click | In its menu |
+- **The bar is the address at rest:** one small mark for the baba in view, at the bottom left. A person can hide it in the settings.
+- **The palette is that address, open to be changed.** `Ctrl K` or `⌘ K` opens it from anywhere: from inside a baba's screen too, and while the bar is hidden. A click on the bar opens it as well. It opens in the centre, with its field focused.
+- **With a baba in view, the palette is for switching.** The running babas of this home come first, the one used last on top, and the one seen before this one is selected. So the key and then `Enter` lead back and forth between two babas.
+- **Everything else is reached by typing:** a sleeping baba, firmware to make a new baba from, a worktree, another home. The list follows distance: this home, then the worktrees of its repository, then the other homes.
+- **With nothing in view, the palette is the page.** It lists the homes and what runs in them, the one used last on top, and prefers no home.
+- **A path is a place too.** The typed or pasted path of a folder opens that folder as a home. The path of a firmware file makes a baba from it, in the home in view.
+- **A home in a git repository shows its branch, and its worktrees stand under it.** A home without git shows neither, and works the same.
+- **A baba has a link by its name:** `/<home>/<name>`. The link with its `babaId` goes on working.
+
+| Object | Its face | Picking it | In its menu |
 | --- | --- | --- | --- |
 | **Voss** | its mark and name | lists its homes | address, version, `Audit`, `Settings` |
 | **Home** | its avatar, name, and branch | lists its babas and firmware | address, folder, `Audit`, `Settings`, `Copy path`, `Remove` |
@@ -317,8 +326,7 @@ Studio is one HUD over the baba in view. It exists to open the screens of runnin
 | **Baba** | its pill, and what it is about | shows its screen | name, address, last change, and every action |
 
 - **One face, one menu.** An object looks the same wherever it shows, and its menu holds everything that can be done to it.
-- **Two sheets, one inside the other:** the voss lists its homes, and a home lists its babas and firmware.
-- **A waiting host call shows in every tab,** with `Approve` and `Decline`.
+- **A waiting host call shows in every tab,** with `Approve` and `Decline`, also while the bar is hidden.
 - **Studio reports what happened and never scores it.**
 
 ## 7. Host Calls Are Observed, Not Guarded
