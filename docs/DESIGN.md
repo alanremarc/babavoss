@@ -6,7 +6,7 @@
 >
 > **Firmware reaches the world only through the host, so a person in a browser and an agent at a command line use the same baba, and everything it does is on record.**
 
-This document says what each of these is, and what the voss does. Design leads code: code and docs use the words of §3 and no others, and this document changes first when a rule changes. §11 lists where the code does not follow yet.
+This document says what each of these is, and what the voss does. Design leads code: code and docs use the words of §3 and no others, and this document changes first when a rule changes. §11 lists what is not built yet.
 
 ## 1. From Outside: One Skill
 
@@ -263,7 +263,7 @@ The person trusts the tools they run. The boundary exists to label, measure, and
 - **The log is read for three things:** how the work came to its state; what is out of the ordinary, such as an unnamed call or an agent refused again and again; and what to improve, such as actions that always come in the same order.
 - **File paths stay inside what the firmware declares.** That catches mistakes. It is not a security gate.
 - **A program can keep running beside a baba.** The voss starts it when the firmware asks, and stops it when the run ends.
-- **An agent can leave a note** about a tool that got in its way: the journal, kept with the logs.
+- **An agent can leave a note** about a tool that got in its way: the journal.
 
 ## 8. Addresses and Reach
 
@@ -322,6 +322,7 @@ These make a tool good to use. None of them makes it a tool.
 │   ├── log.jsonl              #   what passed: views, actions, calls, waking, sleeping
 │   └── lock                   #   held while the baba runs
 ├── config/                    # the person's settings, and firmware paths given outside any skill
+├── state/                     # which babas are open, and the journal
 └── runtime/                   # the running voss: pid, port, token, log
 ```
 
@@ -344,7 +345,7 @@ Build bottom-up. A layer never imports from a layer above it.
 
 ## 11. Not Built Yet
 
-The code was built for an earlier form of this design. Names in code type are the ones that work today.
+What this document says and the code does not do yet. Names in code type are the ones that work today.
 
 - **A baba's own token, and a voss on another machine.** An address with another voss in front is refused.
 - **A program that keeps running beside a baba.**
