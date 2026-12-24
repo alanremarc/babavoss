@@ -26,6 +26,7 @@
 
 ## Around the firmware
 
-- **`about.description` in `firmware.ts` says in one line when to make a baba.** `baba tools` shows it, and nothing else tells an agent that the tool exists.
-- **`SKILL.md` is for whoever changes the firmware:** its intent, what was decided and why, how to try it. How to operate a baba belongs in its text, never here.
+- **`SKILL.md` tells an agent when to reach for the tool and how to start a baba.** It is all an agent knows before the first baba exists, so it must work for one that never saw babavoss ([protocol.md](protocol.md)). How to operate a baba belongs in its text, never here.
+- **`about.description` in `firmware.ts` is the one line a person reads** where tools are listed. `baba` alone and `baba tools` show it to agents too. Write it as "Make one to …".
+- **Notes for whoever changes the firmware go in an `AGENTS.md` beside it:** its intent, what was decided and why, how to try it.
 - **`skills/canvas` in the babavoss repository is written this way.**

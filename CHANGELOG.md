@@ -2,6 +2,43 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
+## Unreleased
+
+**Breaking: babavoss is one skill outside, and a voss that keeps babas inside.** A tool is a skill with firmware in it. A baba is one session with a tool, and the voss keeps it. `docs/DESIGN.md` is rewritten from that, and the code uses its words: `firmware` (was blueprint, program), `tool` (was skill, where it meant what a baba is made from), `folder` (was home).
+
+**Every tool must be rebuilt and edited.**
+
+- **A tool is `<skill>/SKILL.md`, `<skill>/firmware.js`, and an optional `<skill>/screen/` and `avatar.svg`.** `dist/blueprint.js`, `dist/` and `blueprint.json` are no longer read. The firmware says what it is in `about: { name, description, version?, paths?, calls?, settings?, coopCoep? }`.
+- **`defineFirmware({ form, about, boot, view, text?, act, birth? })`** replaces `defineBlueprint`. `boot(found)` replaces `initial` and `load`: `found` is `null` for a new baba, otherwise `{ form, version, body }`. Return your state, or throw to refuse it. `form` names the shape of the state, such as `counter/1`.
+- **Host calls are named up front** in `about.calls` as `{ call, label, kind, sensitive? }`, and made by `label`. A call that is not named still runs, without any control, and the log marks it.
+- **`host.blueprint.*` is gone.** Babas share no state.
+- **Time and chance come from the voss.** The clock stands still inside one `view` or `act`, and `Math.random()` follows one seed per run.
+- **Names:** `$BABA_FOLDER` (was `$BABA_HOME`), `E_FIRMWARE_FAILED` (was `E_PROGRAM_FAILED`), `useToolSettings`, `ToolSettingsSheet`, `ToolSettingRow` (were `…Skill…`, and take no layer), `story({ tool, folder, found })` with `unnamedCalls`. `E_STALE` and `E_BROKEN_STATE` are gone.
+- **A tool's `SKILL.md` is its promptware:** when an agent reaches for it, how to start a baba, where to get `baba`. Notes for whoever changes the firmware go in an `AGENTS.md` beside it. `skills/babavoss/references/protocol.md` has the form.
+
+**The voss keeps the babas.**
+
+- **A baba lives in `~/.babavoss/babas/<babaId>/`:** `state.json`, `snapshots/`, `log.jsonl`. It only points at a folder, and nothing is written there: no `.baba/`. Deleting a folder or a worktree deletes no baba.
+- **Babas in a `.baba/` folder are not read any more.** Move them before you upgrade.
+- **A baba runs the firmware file at its path.** The voss keeps no copy. A new build ends the run and starts the next one. If the file is gone or `boot` refuses the state, the baba waits, with its state untouched, and says why.
+- **A version of firmware is named by the hash git gives the file.**
+- **Snapshots replace the one reset copy.** The voss keeps the newest 10 states of a baba, taken before a reset, an undo, and the first write of another version. `baba snapshots <baba>` lists them, and `baba undo <baba> [gen]` puts one back.
+- **A name is unique in the voss.** The address is `voss/name` (was `voss/home/name`), and the name alone works from any folder.
+- **Settings have one layer,** the person's. `.baba/settings.json` and `.baba/settings.local.json` are no longer read.
+- **The person's skill folders are `~/.agents/skills` and `~/.claude/skills`.** `~/.babavoss/skills` is no longer searched.
+
+**For agents and scripts.**
+
+- **`baba` alone is the start:** where you are, which babas run, which tools can start more, and how to act. `baba --help` prints the usage.
+- **`baba new <tool or file>`** starts a baba (was `baba open <skill>` and `baba give <file>`). **`baba fork <baba> [gen]`** starts one from another's state. **`baba give <baba> <file>`** hands a baba another firmware file (was `--to`). **`baba open [baba]`** only shows Studio or a baba in the browser. `baba tools` replaces `baba skills`. `--id`, `--to` and `--home` are gone: use `--folder`.
+- **API:** `POST /__api/babas` takes `{ tool }` or `{ file }`. `/__api/babas/<babaId>/open|fork|give`, `/__api/tools`, and `/__api/folders` replace `/__api/give`, `/__api/skills`, and `/__api/homes`. JSON says `tool` and `folder` (were `skill` and `homeDir`), and `waits` (was `updateFailed`).
+
+**Studio is a bar and a palette.**
+
+- **`Ctrl K` or `⌘ K` opens the palette** from anywhere, also from inside a baba's screen. It switches between running babas, starts a baba from a tool, and takes a typed path. The sheets are gone, and the bar can be hidden in the settings.
+- **A baba's link is `/<name>`.** Studio's own pages start with `/-/`: `/-/audit`, `/-/settings`, `/-/tools/<tool>`.
+- **A baba's menu has `Fork`.**
+
 ## 0.95.0
 
 **Breaking: everything old is gone.** A baba is one folder with a program and its state, and only a host runs it. The voss is that host. `docs/DESIGN.md` is rewritten from that sentence, and the code now uses its words only. Nothing from before this version is read any more.

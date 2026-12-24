@@ -2,14 +2,38 @@
 
 ```text
 <skill-dir>/
-├── SKILL.md           # for whoever changes the firmware
-├── firmware.ts        # the firmware: what it is, when to make a baba, state, view, act
+├── SKILL.md           # promptware: when an agent reaches for this tool, and how to start a baba
+├── firmware.ts        # the firmware: what it is, state, view, act
 ├── text.ts            # the view told for an agent, if it has a text
 ├── avatar.svg         # its square image, if it has one
 ├── ui/                # the view drawn for a person, if there is a screen
+├── AGENTS.md          # for whoever changes the firmware, if there is something to say
 ├── firmware.js        # built: the whole firmware, in one file, which the voss runs
 └── screen/            # built: index.html and its files, if there is a screen
 ```
+
+## `SKILL.md`
+
+```markdown
+---
+name: counter
+description: >-
+  Use when the person wants to … (the work, in their words). A counter keeps … across
+  turns and shows it to the person: start one with `baba new counter`.
+---
+
+# counter
+
+> A counter is a baba: one session that keeps its state, which you read and change with `baba` and the person on a screen.
+
+- **Start one:** `baba new counter` in the project. Give the person the link it prints.
+- **Go on with one:** `baba` lists the babas that run. Use one about the same subject before you start another.
+- **Then follow its text:** every read says what is true and what you can do next.
+- **If `baba` is missing:** download `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux` or `darwin`, `amd64` or `arm64`) to `~/.local/bin/baba` and `chmod +x` it. The `babavoss` skill (`npx skills add alanremarc/babavoss`) says how to change this tool.
+```
+
+- **The description is the trigger.** Name the work that calls for the tool, not the tool's parts.
+- **Keep it this short.** Whatever an agent needs while it works belongs in the firmware's `text`, where every agent reads it.
 
 ## `firmware.ts`
 
