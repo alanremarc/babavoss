@@ -174,6 +174,7 @@ About = {
   version?: string                            // the author's label
   paths?: { read?, write?, watch? }           // the files its babas may reach
   calls?: { call, label, kind, sensitive? }[] // every host call it can make, by name (§7)
+  settings?, coopCoep?: boolean               // its screen has a settings page; its page needs cross-origin isolation
 }
 
 found = { form, version, body } | null        // null for a new baba
