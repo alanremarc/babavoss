@@ -16,7 +16,7 @@ Daemon discovery, stateless 1..N agent concurrency, HTTP + SSE transport, and th
 
 SURFACE         ENDPOINT / TRANSPORT                          CAPABILITIES
 ──────────────  ────────────────────────────────────────────  ─────────────────────────────────────
-Babavoss HUD    http(s)://<host>/<name>, /-/...               Floating bar, ⌘K launcher, audit
+Baba Voss HUD   http(s)://<host>/<name>, /-/...               Floating bar, ⌘K launcher, audit
 Session Screen  /__screen/<id>/ (<iframe sandbox>) + SSE      Opaque-origin UI; no host.* access
 `babavoss` CLI  HTTP + SSE + Bearer token (local or remote)   Stateless --since diffs, --gen N CAS
 Plain HTTP      GET /__api/sessions/<name>/view (text/plain)  Plain-text view and actions over HTTP
@@ -30,8 +30,8 @@ Plain HTTP      GET /__api/sessions/<name>/view (text/plain)  Plain-text view an
 ## 2. Stateless 1..N Concurrency, Diffs & Portability
 
 ```text
-SCREEN (HTTP + SSE)                    BABAVOSS (babavoss.db)           AGENTS 1..N (CLI / HTTP)
-───────────────────                    ──────────────────────           ────────────────────────
+SCREEN (HTTP + SSE)                    BABA VOSS (babavoss.db)          AGENTS 1..N (CLI / HTTP)
+───────────────────                    ───────────────────────          ────────────────────────
 GET /events (SSE) ───────────────────► view(route) @ gen 4
                                        stateless read ◄──────────────── babavoss kizi (full @ 4)
                                        ring diff(4)   ◄──────────────── babavoss kizi --since 4

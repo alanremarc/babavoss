@@ -117,7 +117,7 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
 
   useEffect(() => {
     const place = session?.name ?? (route.kind === "session" ? route.name : route.kind === "home" ? "" : route.kind === "audit" ? "Audit" : "Settings")
-    document.title = place ? `${session?.title || place} · Babavoss` : "Babavoss"
+    document.title = place ? `${session?.title || place} · Baba Voss` : "Baba Voss"
   }, [route, session?.name, session?.title])
 
   useEffect(() => {

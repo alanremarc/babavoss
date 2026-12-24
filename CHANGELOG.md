@@ -1,6 +1,6 @@
 # Changelog
 
-Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the Babavoss Skill with `npx skills add alanremarc/babavoss -g`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
+Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the Baba Voss Skill with `npx skills add alanremarc/babavoss -g`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
 ## 0.96.0
 

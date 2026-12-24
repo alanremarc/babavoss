@@ -1,6 +1,6 @@
-# Babavoss — System Design (C4)
+# Baba Voss — System Design (C4)
 
-**Babavoss** (`babavoss`) is a static binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite for humans and coding agents; the **Babavoss Skill** is promptware teaching agents how to operate `babavoss` and author skill programs and screens.
+**Baba Voss** (`babavoss`) is a static binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite for humans and coding agents; the **Baba Voss Skill** is promptware teaching agents how to operate `babavoss` and author skill programs and screens.
 
 ---
 
@@ -14,7 +14,7 @@
            │ http(s)://<host>/<session>                          │ `babavoss` CLI + SKILL.md
            ▼                                                     ▼
   ┌────────────────────────────────────────────────────────────────────────────┐
-  │                                  Babavoss                                  │
+  │                                 Baba Voss                                  │
   └──────────────┬────────────────────────┬────────────────────────┬───────────┘
                  │ loads built dist       │ stores SQLite state    │ audited host.{fs,exec,net}
                  ▼                        ▼                        ▼
@@ -25,9 +25,9 @@
 ```
 
 ```text
-Product + skill   `babavoss` is the binary and daemon; Babavoss Skill is promptware for agents
+Product + skill   `babavoss` is the binary and daemon; Baba Voss Skill is promptware for agents
 Source vs dist    Skills track source and SKILL.md in git; builds output to $BABAVOSS_DIST
-Managed state     Babavoss stores sessions, snapshots, and events in SQLite, portable via JSON
+Managed state     Baba Voss stores sessions, snapshots, and events in SQLite, portable via JSON
 1..N operators    Browser mutates live; agents read stateless --since diffs and write via --gen CAS
 Host boundary     Local programs call audited host.{fs,exec,net} (disabled for untrusted hosts)
 ```
@@ -37,16 +37,16 @@ Host boundary     Local programs call audited host.{fs,exec,net} (disabled for u
 ## 2. C2 — Containers
 
 ```text
-Skill Repo (<skill>/)              Person (Browser)                   1..N Agents (Local / Remote)
-  SKILL.md + TS/UI src               │                                  │
-  │  (Bun / Node / Vite…)            ├─► Babavoss HUD (/<name>, /-/...) ▼
+Skill Repo (<skill>/)              Person (Browser)                    1..N Agents (Local / Remote)
+  SKILL.md + TS/UI src               │                                   │
+  │  (Bun / Node / Vite…)            ├─► Baba Voss HUD (/<name>, /-/...) ▼
   ▼                                  └─► Session Screen (UI + SSE)    ┌──────────────────────────┐
 $BABAVOSS_DIST/<skill>/                    │                          │ `babavoss` CLI / curl    │
   program.js + screen/                     │ HTTP + SSE               └────────────┬─────────────┘
   │                                        └────────────┐        ┌─────────────────┘
   │ watched & loaded by daemon                          ▼        ▼  HTTP (--since N, --gen N, Bearer)
   │                                        ┌──────────────────────────────────────┐
-  └───────────────────────────────────────►│    Babavoss Daemon (127.0.0.1:7777)  │
+  └───────────────────────────────────────►│   Baba Voss Daemon (127.0.0.1:7777)  │
                                            │    login service or ephemeral        │
                                            └─────────┬──────────────────┬─────────┘
                                                      │                  │
@@ -81,8 +81,8 @@ Deep dives:
 
 ```text
 HOST (1 per machine)
-  Babavoss          Static binary (`babavoss`) and daemon (`:7777`): DB, VMs, HUD, CLI, updater
-  Babavoss Skill    Promptware skill teaching agents how to operate `babavoss` and author programs
+  Baba Voss         Static binary (`babavoss`) and daemon (`:7777`): DB, VMs, HUD, CLI, updater
+  Baba Voss Skill   Promptware skill teaching agents how to operate `babavoss` and author programs
   babavoss.db       SQLite database (`~/.babavoss/state/babavoss.db`, WAL + JSON1 + FTS5)
   $BABAVOSS_DIST    Installed dist root (`~/.babavoss/dist/<skill>/`), with `<skill>/dist/` fallback
   HUD               Browser overlay framing Screen: bar, `⌘K` FTS5 launcher, `/-/audit`, `/-/settings`

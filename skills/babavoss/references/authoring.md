@@ -1,4 +1,4 @@
-[← Babavoss Skill](../SKILL.md)
+[← Baba Voss Skill](../SKILL.md)
 
 # Authoring a Skill
 

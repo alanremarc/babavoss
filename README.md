@@ -1,8 +1,8 @@
-# Babavoss
+# Baba Voss
 
 **Father of skills** — build precise, efficient agent skills that keep steering and judgment in your hands.
 
-A Babavoss **skill** pairs a small **program** (its state and rules) with an optional browser **screen**:
+A Baba Voss **skill** pairs a small **program** (its state and rules) with an optional browser **screen**:
 - **Shared interface:** `babavoss` runs **sessions** of the program and saves every accepted change. You see, steer, and decide on screen; one or more agents read and act on the same session as text.
 - **Full auditability:** Every read, action, refusal, host call, and friction note is recorded—so you and your agents can diagnose where a skill stumbled and sharpen it over time.
 
@@ -11,7 +11,7 @@ A Babavoss **skill** pairs a small **program** (its state and rules) with an opt
 Paste this into your coding agent:
 
 ```text
-Install Babavoss (`curl -fsSL https://babavoss.org/install.sh | sh` and
+Install Baba Voss (`curl -fsSL https://babavoss.org/install.sh | sh` and
 `npx skills add alanremarc/babavoss -g`), then read the babavoss skill.
 ```
 

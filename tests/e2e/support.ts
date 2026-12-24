@@ -138,7 +138,7 @@ export interface HostOptions {
   readonly env?: Readonly<Record<string, string>>
 }
 
-/** One machine as Babavoss sees it: a data directory, a home, and a workdir that nothing else uses. */
+/** One machine as Baba Voss sees it: a data directory, a home, and a workdir that nothing else uses. */
 export class Host {
   readonly root: string
   readonly dataDir: string

@@ -76,7 +76,7 @@ func systemd(spec Spec) *unit {
 		file: filepath.Join(spec.HomeDir, ".config", "systemd", "user", systemdUnit),
 		// KillMode: only the daemon stops with the service. What a program started, like a dev server, goes on.
 		text: `[Unit]
-Description=Babavoss daemon
+Description=Baba Voss daemon
 After=network.target
 
 [Service]

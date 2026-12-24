@@ -1,6 +1,6 @@
 # Canvas Example (`examples/canvas/`)
 
-Reference zero-SDK Babavoss skill projecting one spatial model to both `text(view)` and `ui/`.
+Reference zero-SDK Baba Voss skill projecting one spatial model to both `text(view)` and `ui/`.
 
 ```text
 FILE              ROLE                                                 IMPORTS

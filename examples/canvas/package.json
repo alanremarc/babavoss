@@ -2,7 +2,7 @@
   "name": "babavoss-example-canvas",
   "version": "1.0.0",
   "private": true,
-  "description": "Standalone example Babavoss skill: a spatial canvas of cards, groups, and links",
+  "description": "Standalone example Baba Voss skill: a spatial canvas of cards, groups, and links",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

@@ -1,4 +1,4 @@
-// Package domain holds the pure entities and rules of Babavoss, without I/O. This file holds its error codes.
+// Package domain holds the pure entities and rules of Baba Voss, without I/O. This file holds its error codes.
 package domain
 
 import "fmt"

@@ -103,5 +103,5 @@ window.__babavossProgram = {
 ```
 
 - **Type declarations:** `babavoss types` emits `babavoss.d.ts` for `window.__babavossProgram`, `window.__babavossHost`, and `window.__babavossScreen`.
-- **Action truth:** Babavoss splices `part.actions` directly from `view.actions`, drops unoffered names, and appends unplaced offered actions at the bottom.
+- **Action truth:** Baba Voss splices `part.actions` directly from `view.actions`, drops unoffered names, and appends unplaced offered actions at the bottom.
 - **Refs:** [code-and-storage.md](./code-and-storage.md) · [surfaces-and-protocol.md](./surfaces-and-protocol.md)

@@ -71,10 +71,10 @@ function LoginService({ status }: { readonly status: StatusResponse }) {
   }
 
   const about = !supported
-    ? "This system has no login service that Babavoss can use."
+    ? "This system has no login service that Baba Voss can use."
     : installed
-      ? (unitFile ?? "Babavoss starts when you log in.")
-      : "Babavoss now runs until you log out or stop it. Install the service to start it at every login."
+      ? (unitFile ?? "Baba Voss starts when you log in.")
+      : "Baba Voss now runs until you log out or stop it. Install the service to start it at every login."
 
   return (
     <Section title="Login service" isHighlighted={status.ephemeral && supported}>

@@ -1,6 +1,6 @@
-# Babavoss
+# Baba Voss
 
-**Babavoss** (`babavoss`) is a single static Go binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite; the **Babavoss Skill** (`skills/babavoss/`) is code-free promptware teaching agents how to use `babavoss` and author skill programs and screens.
+**Baba Voss** (`babavoss`) is a single static Go binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite; the **Baba Voss Skill** (`skills/babavoss/`) is code-free promptware teaching agents how to use `babavoss` and author skill programs and screens.
 
 ## Design Docs
 

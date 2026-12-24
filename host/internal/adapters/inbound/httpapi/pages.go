@@ -223,22 +223,22 @@ func (s *Server) shellPage() []byte {
 	}
 	body := `<div id="root"></div>`
 	if scripts.Len() == 0 {
-		body = "<p>This babavoss was built without its HUD. The CLI and the API work.</p>"
+		body = "<p>This Baba Voss was built without its HUD. The CLI and the API work.</p>"
 	}
 	return []byte("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
-		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Babavoss</title>\n" +
+		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Baba Voss</title>\n" +
 		styles.String() + "</head>\n<body>\n" + body + "\n" + scripts.String() + "</body>\n</html>\n")
 }
 
 func (s *Server) askForToken(w http.ResponseWriter) {
-	writePage(w, http.StatusUnauthorized, "This Babavoss needs its token: open this address once with ?token= and the token at the end.")
+	writePage(w, http.StatusUnauthorized, "This Baba Voss needs its token: open this address once with ?token= and the token at the end.")
 }
 
 func writePage(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	fmt.Fprintf(w, "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Babavoss</title>\n<p>%s</p>\n", message)
+	fmt.Fprintf(w, "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Baba Voss</title>\n<p>%s</p>\n", message)
 }
 
 // script writes a script element that sets a global and then runs code. JSON escapes "<", so no value can end the element.

@@ -1,4 +1,4 @@
-// The one form of a skill name, session name, and session id, and the names Babavoss makes up for sessions.
+// The one form of a skill name, session name, and session id, and the names Baba Voss makes up for sessions.
 package domain
 
 import (
@@ -38,7 +38,7 @@ func NormalizeSessionName(raw string) (string, error) {
 		return "", NewError(E_INVALID, "%q is no session name: use lowercase letters and digits, with single hyphens between words, %d characters at most", raw, MaxSlugLength)
 	}
 	if IsReservedSessionName(name) {
-		return "", NewError(E_INVALID, "%q is a reserved Babavoss command name", raw)
+		return "", NewError(E_INVALID, "%q is a reserved babavoss command name", raw)
 	}
 	return name, nil
 }

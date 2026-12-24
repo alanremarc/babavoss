@@ -1,14 +1,14 @@
 ---
 name: babavoss
 description: >-
-  Use to operate a Babavoss session, or to author and evolve a stateful skill (program + optional
+  Use to operate a Baba Voss session, or to author and evolve a stateful skill (program + optional
   screen). Covers installing `babavoss`, opening the HUD, `--since` diffs, `--gen` CAS (`409` /
   `422`), and audit/journal evolution. Not for work that plain chat and file edits cover.
 ---
 
-# Babavoss Skill
+# Baba Voss Skill
 
-**Babavoss** (`babavoss`) hosts durable **sessions** of a skill's **program** in SQLite for a person (browser **screen** in the **HUD**) and 1..N coding agents (CLI / HTTP).
+**Baba Voss** (`babavoss`) hosts durable **sessions** of a skill's **program** in SQLite for a person (browser **screen** in the **HUD**) and 1..N coding agents (CLI / HTTP).
 
 ---
 

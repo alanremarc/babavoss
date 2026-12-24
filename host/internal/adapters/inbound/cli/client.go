@@ -194,7 +194,7 @@ func (c *client) call(ctx context.Context, method, path string, query url.Values
 		return err
 	}
 	if err := json.Unmarshal(raw, into); err != nil {
-		return fmt.Errorf("%s gave an answer that is not Babavoss's: %w", c.base, err)
+		return fmt.Errorf("%s gave an answer that is not Baba Voss's: %w", c.base, err)
 	}
 	return nil
 }
