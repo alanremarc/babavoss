@@ -5,5 +5,8 @@ node_modules/
 /.cache/
 /.claude/worktrees/
 /.claude/settings.local.json
-.baba/*.local.json
-/dist/baba
+/dist/
+/host/internal/adapters/inbound/httpapi/dist/*
+!/host/internal/adapters/inbound/httpapi/dist/.gitkeep
+/examples/*/dist/
+/skills/*/dist/

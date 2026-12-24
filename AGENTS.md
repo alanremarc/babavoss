@@ -1,50 +1,58 @@
-# babavoss
+# Babavoss
 
-**babavoss** is one skill: it teaches an agent to write skills that carry firmware. A **baba** is one session with such a tool, and the **voss** is the host that keeps it and runs it.
+**Babavoss** (`babavoss`) is a single static Go binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite; the **Babavoss Skill** (`skills/babavoss/`) is code-free promptware teaching agents how to use `babavoss` and author skill programs and screens.
 
-Read [docs/DESIGN.md](./docs/DESIGN.md) before you change architecture, protocol, file layout, or wording that a person or an agent reads. Design leads code: if a rule changes, change DESIGN.md first. Use the words of its §3 and no others.
+## Design Docs
 
-## Layers
+- Read [docs/DESIGN.md](./docs/DESIGN.md) and the relevant [docs/design/](./docs/design/) slice before changing architecture, protocol, storage schema, or user/agent-facing wording.
+- Design leads code: if a rule changes, update `docs/` first. Use only the terms in [docs/DESIGN.md](./docs/DESIGN.md) §3.
+- Keep `docs/` strictly descriptive (system topology, state machines, and contracts only). Place behavioral rules for humans or agents here or in `skills/babavoss/`, never in design docs.
 
-Build bottom-up. Never import from a higher layer.
+## Hexagonal Rings
 
-| Layer | Path | May import |
+Build inside-out. Never import from an outer ring or across peer adapters.
+
+| Ring | Path | May import |
 | --- | --- | --- |
-| **0 Contracts** (types, ports) | `backend/internal/contracts/`, `sdk/contracts/` | nothing |
-| **1 Core** (no I/O) | `backend/internal/core/`, `backend/internal/salience/`, `sdk/core/` | 0 |
-| **2 Adapters** (the machine) | `backend/internal/adapters/*/` | 0, 1 |
-| **3 Programs** | `backend/internal/voss/`, `backend/internal/cli/`, `sdk/client/`, `sdk/ui/`, `frontend/` | 0, 1, and adapters only in `voss/wire.go` and `backend/cmd/baba/` |
-| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | tools see only `window.__baba*` and `babavoss/*` |
+| **0 Domain** (pure entities & rules, no I/O) | `host/internal/domain/`, `hud/contracts/` | nothing |
+| **1 Ports** (inbound & outbound interfaces) | `host/internal/ports/` (`babavoss.d.ts`) | 0 |
+| **2 Application** (session engine, view-ring, CAS) | `host/internal/app/`, `hud/core/` | 0, 1 |
+| **3 Adapters** (HTTP/SSE, CLI, SQLite, QuickJS, OS) | `host/internal/adapters/{inbound,outbound}/*/`, `hud/{adapters,ui,views}/` | 0, 1 (inbound `httpapi` may call `app` via inbound port) |
+| **4 Composition** (wiring only) | `host/cmd/babavoss/` | 0, 1, 2, 3 |
+| **5 Skills, examples & tests** | `skills/babavoss/`, `examples/canvas/`, `scripts/`, `tests/` | skills use only `window.__babavoss*` (`babavoss types`) + standard npm libs |
 
-- `cli/` never imports `voss/`.
-- In `frontend/`, each folder imports only what stands before it: `core`, `voss`, `tab`, `parts`, then `hud` and `pages`.
+- `adapters/inbound/cli/` never imports `app/` or `adapters/inbound/httpapi/`.
+- In `hud/`, dependency direction is strictly `contracts` → `core` → `adapters` & `ui` → `views`.
+- Never track compiled bundles (`httpapi/dist/*`, `<skill>/dist/*`) or runtime state in git.
 
-## Easy to break
+## Easy to Break
 
-- **Firmware runs without its screen:** `firmware.js` never imports `ui/`. `ui/` reaches the firmware only through `useBaba` or `window.__babaScreen`, and makes no host calls.
-- **The voss never compiles a tool.** It serves, hashes, and watches `firmware.js` and `screen/`.
-- **`gen` only grows,** through `reset` and `undo` too.
-- **When you rename something, rename it everywhere.** Keep no alias and no reader of the old form.
+- **Pure promptware skill, zero-SDK authoring:** `skills/babavoss/` packs zero runtime code, and authored skills depend on no `babavoss` npm package (`babavoss types` emits `babavoss.d.ts`). Track skill source + `SKILL.md` in git, never built bundles (unless publishing `<skill>/dist/`): build tools install into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`), and `babavoss` never compiles.
+- **Headless, pure-load program:** `program.js` never imports `ui/`, declares supported state shapes in `schemas`, and registers `window.__babavossProgram` at top level with no I/O or randomness before `boot`.
+- **Dumb screen:** `ui/` reaches the program only through `window.__babavossScreen` and makes no host calls.
+- **View parity & refusals:** Project both `text(view)` and `screen` from the same `SessionView`, offer only actions that can currently succeed, and list all validation gaps in `422` refusal reasons.
+- **Logical binding & monotonic `gen`:** Sessions bind to logical `skill` + `schema` (never hardcoded `program.js` paths), and `gen` only grows across `act`, `reset`, and `undo`.
+- **Clean renames:** When renaming anything, rename it everywhere—keep no alias and no reader of the old form.
 
-## Code
+## Code & Tests
 
-- **Go** >= 1.25, `CGO_ENABLED=0`. **Bun** >= 1.4 runs all TypeScript.
-- **TypeScript:** erasable syntax only, `.ts` extensions on relative imports, `import type` for types, no `any`, no semicolons, double quotes. SDK sources must also compile under a consumer's own `tsconfig`, so never rely on `sdk/env.d.ts` in them.
-- Every `.ts` and `.go` file opens with one comment line that states its role.
+- **Go** >= 1.25, `CGO_ENABLED=0` (including pure-Go SQLite via `ncruces/go-sqlite3`). **Bun** >= 1.4 runs repo TypeScript builds, checks, and tests.
+- **TypeScript:** erasable syntax only, `.ts` extensions on relative imports, `import type` for types, no `any`, no semicolons, double quotes.
+- Every `.ts` and `.go` file opens with one comment line stating its role.
+- Unit-test skill programs directly as pure state machines in TypeScript; test daemon/CLI/SQLite/VM behavior against Go.
 
 ## Checks
 
 Before every commit:
 
 ```bash
-bun run build:studio && bun run build:skills && bun run build:go
-bun run test:go && bun run check && bun test
+bun run build && bun run test:go && bun run check && bun test
 ```
 
-- **Never touch `~/.babavoss` or port `7777`:** a live voss runs there. Start any process with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.
-- Never wait a fixed time in a test. Poll for the state with a timeout.
+- **Never touch `~/.babavoss` or port `7777`:** a live daemon runs there. Start processes with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.
+- Never wait a fixed duration in a test; poll for the target state with a timeout.
 
 ## Commits
 
-- `type(scope): summary`, imperative and lowercase. Scopes: `contracts`, `core`, `voss`, `cli`, `client`, `skills`, `docs`.
+- `type(scope): summary`, imperative and lowercase. Scopes: `domain`, `ports`, `app`, `httpapi`, `cli`, `sqlite`, `quickjs`, `hud`, `skills`, `examples`, `site`, `docs`.
 - No co-author or tool-credit trailers.

@@ -1,10 +1,12 @@
-# babavoss
+# Babavoss
 
-**babavoss is one skill. It teaches your agent to write skills that carry firmware, which makes them stateful tools.**
+**Shared stateful sessions for you and your coding agents—hosted by `babavoss` in SQLite, taught by the Babavoss Skill.**
 
-A session with such a tool is a **baba**. A **voss**, the host program of your machine, keeps every baba, runs its firmware, and gives it one address. You use a baba on a screen, your agent uses the same one as text, and everything it does is on record.
+Chat is a high-friction way to say *"move that card left"* or *"approve items 3 and 7"*, and static HTML previews are one-way: your agent cannot see what you click. Plain `SKILL.md` files are prose: your agent re-interprets the workflow from scratch every turn and keeps no structured state between turns.
 
-![Without baba you describe a visual change in a long chat message; with baba you click it](site/point.svg)
+With **Babavoss**, an agent compiles repeatable domain rules (a **program**) and optional web UI (a **screen**) from a skill, while the **`babavoss`** daemon hosts durable **sessions** of that program in SQLite. You manipulate the screen directly—**burning zero agent turns**—and one or many agents read stateless diffs and mutate the same session concurrently over CLI or HTTP.
+
+![Without Babavoss you describe a visual change in a long chat message; with Babavoss you click it](site/point.svg)
 
 ![Your agent reads the carousel as text; you use the same carousel as UI](site/faces.svg)
 
@@ -12,34 +14,33 @@ A session with such a tool is a **baba**. A **voss**, the host program of your m
 
 [babavoss.org](https://babavoss.org)
 
-A chat message is a slow way to say "move this left", and your agent cannot see what you do in a static HTML preview. In a baba you both change one state. Clicking never starts an agent turn. When you reply in chat, your agent reads what you changed and builds on it.
+## Overview
 
-A skill alone is prose: your agent repeats the procedure every time, and nothing is kept between turns. Firmware moves what needs no judgement into code that keeps state, refuses what its rules do not allow, and costs nothing to repeat.
+- **`babavoss` (static binary & daemon)** — HTTP/SSE server, QuickJS VM, SQLite store (`~/.babavoss/state/babavoss.db`), browser **`⌘K` HUD**, CLI client, login-service manager, and self-updater (`babavoss update`).
+- **Babavoss Skill (promptware)** — Teaches coding agents how to operate `babavoss` and how to author & compile skill **programs** and **screens** into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`).
 
-**Use it if** you work with an agent and some work does not fit a chat: diagrams, comparisons, tuning values, sorting many items, or a procedure your agent keeps doing by hand. **Skip it if** plain chat and file edits cover what you need.
+**Use it when** work benefits from persistent state or direct manipulation alongside one or more agents: spatial canvases, comparisons, parameter tuning, triage queues, or multi-step state machines. **Skip it when** plain chat and file edits cover the job.
 
 ## Install
 
-You need macOS or Linux, and Claude Code, Codex, Antigravity, or another [Agent Skills](https://agentskills.io) harness. Install the `babavoss` skill with [skills.sh](https://skills.sh) (leave out `-g` for one project):
+On macOS or Linux, install the `babavoss` daemon and add the Babavoss Skill to your [Agent Skills](https://agentskills.io) harness (Claude Code, Codex, Antigravity, etc.):
 
 ```sh
+curl -fsSL https://babavoss.org/install.sh | sh
 npx skills add alanremarc/babavoss -g
 ```
 
-Then ask your agent to open Baba Studio on your project:
+- `install.sh` installs the `babavoss` binary and registers the background login daemon on `127.0.0.1:7777` (upgrade anytime with `babavoss update`).
+- Ask your agent to build a stateful skill for your workflow—or run `babavoss open` to open the browser HUD.
 
-1. It downloads the `baba` binary from GitHub Releases, starts the voss, and gives you a link.
-2. If the voss does not start by itself yet, your agent also gives you a link to `Settings`, where you can turn that on.
-3. Studio starts empty, because babavoss brings no tools of its own. Ask your agent to make a **tool**: a skill with **firmware** in it. You install, update, and share a tool the way you do any skill. Writing one with the UI kit needs Bun 1.4+.
+## How It Works
 
-## How it works
-
-- **A tool is a skill:** `SKILL.md` tells an agent when to reach for it, and `firmware.js` is its logic. The voss finds tools in the skill folders of your project and in your own.
-- **The voss keeps your babas,** in its own data folder. A baba points at a folder of yours, and nothing is written into it. You can fork a baba, and put back an earlier state.
-- **A baba sleeps on disk** until you or an agent need it, and goes on where it stopped.
-- **The voss runs on your computer,** at `127.0.0.1:7777`. Your babas, settings, and logs live in `~/.babavoss/`.
-- **Firmware reaches files, programs, and the network only through the voss,** in your name. Each call is recorded, and you choose which ones ask you first.
+- **Built-in types, any UI stack:** `babavoss types` emits `babavoss.d.ts` (`window.__babavossProgram`, `window.__babavossHost`, `window.__babavossScreen`). Skills keep source in git, use any JS/UI stack (React, Tailwind, Vite, Node, or Bun), and compile into `$BABAVOSS_DIST/<skill>/`.
+- **One view, every interface:** A skill's program projects a view once. Your browser renders it on screen; 1..N agents read it via `babavoss` CLI (`--since <gen>` stateless diffs) or plain HTTP (`Accept: text/plain`).
+- **Multi-agent CAS concurrency:** Screen gestures mutate state immediately. Agent mutations carry `--gen N` optimistic concurrency—stale writes reject with `409` plus the diff of intervening changes.
+- **SQLite persistence & JSON portability:** Sessions, 10-step rollback snapshots, event logs, and full-text search live in `~/.babavoss/state/babavoss.db`. `schemas` declarations govern migrations safely, and `babavoss export` / `import` moves sessions across machines as JSON.
+- **Audited host boundary:** Local programs reach files, subprocesses, and HTTP only through named `host.{fs,exec,net}` calls recorded in `babavoss.db` and inspectable at `/-/audit`.
 
 ---
 
-[Demo](https://babavoss.org) · [Agent manual & SDK](skills/babavoss/SKILL.md) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0
+[Demo](https://babavoss.org) · [Babavoss Skill](skills/babavoss/SKILL.md) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0
