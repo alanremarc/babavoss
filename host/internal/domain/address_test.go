@@ -12,7 +12,7 @@ func TestParseAddress(t *testing.T) {
 		" Kizi ":                           {Ref: "kizi"},
 		"0f8b1c2d-aa":                      {Ref: "0f8b1c2d-aa"},
 		"http://127.0.0.1:7777/kizi":       {BaseURL: "http://127.0.0.1:7777", Ref: "kizi"},
-		"https://Voss.Example.com/Kizi-2/": {BaseURL: "https://voss.example.com", Ref: "kizi-2"},
+		"https://Host.Example.com/Kizi-2/": {BaseURL: "https://host.example.com", Ref: "kizi-2"},
 		"http://[::1]:7777/kizi":           {BaseURL: "http://[::1]:7777", Ref: "kizi"},
 	} {
 		got, err := ParseAddress(target)

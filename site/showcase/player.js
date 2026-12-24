@@ -55,7 +55,7 @@ export function mountShowcase(root, options = {}) {
     menuOpen: false,
     filterQuery: "",
     // the workdirs of the two usable sessions start unfolded
-    collapsedGroups: new Set(["studio-kit", "growth-desk", "cutroom"]),
+    collapsedGroups: new Set(["design-kit", "growth-desk", "cutroom"]),
   }
 
   root.classList.add("sc-root")
@@ -352,7 +352,7 @@ export function mountShowcase(root, options = {}) {
     const orderedWorkdirs = [
       WORKDIRS.find((w) => w.id === "acme-api"),
       WORKDIRS.find((w) => w.id === "ledger"),
-      WORKDIRS.find((w) => w.id === "studio-kit"),
+      WORKDIRS.find((w) => w.id === "design-kit"),
       WORKDIRS.find((w) => w.id === "growth-desk"),
       WORKDIRS.find((w) => w.id === "cutroom"),
     ].filter(Boolean)

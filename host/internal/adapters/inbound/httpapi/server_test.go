@@ -449,7 +449,9 @@ func TestScreenPage(t *testing.T) {
 		t.Fatalf("got %v", page.header)
 	}
 	file := b.want(200, b.send("GET", "/__screen/"+id+"/app.js", "", "Origin: null"))
-	if file.body != "start()" || file.header.Get("Access-Control-Allow-Origin") != "*" || !strings.HasPrefix(file.header.Get("Content-Type"), "text/javascript") {
+	if file.body != "start()" || file.header.Get("Access-Control-Allow-Origin") != "*" ||
+		!strings.HasPrefix(file.header.Get("Content-Type"), "text/javascript") ||
+		!strings.HasPrefix(file.header.Get("Content-Security-Policy"), "sandbox allow-scripts") {
 		t.Fatalf("got %+v", file)
 	}
 	b.want(200, b.send("GET", "/__screen/"+id+"/deep/more.css", ""))

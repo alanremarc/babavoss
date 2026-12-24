@@ -70,11 +70,7 @@ func (e *Engine) replace(ctx context.Context, s *slot, session *domain.Session, 
 	}
 
 	var snapshot *domain.Snapshot
-	switch {
-	case s.prior != nil: // the state as its own build saved it, not as the new one migrated it
-		snapshot = snapshotOf(session, reason, e.cfg.Now())
-		snapshot.Schema, snapshot.Hash, snapshot.State = s.prior.Schema, s.prior.Hash, s.prior.State
-	case hasState(session):
+	if hasState(session) {
 		snapshot = snapshotOf(session, reason, e.cfg.Now())
 	}
 	err := e.commit(ctx, session, next, snapshot, domain.AuditEvent{
@@ -84,9 +80,8 @@ func (e *Engine) replace(ctx context.Context, s *slot, session *domain.Session, 
 	if err != nil {
 		return ports.SessionInfo{}, err
 	}
-	s.prior = nil
 	before := session.Gen
-	e.unload(ctx, s, string(reason), false)
+	e.unload(ctx, s, string(reason))
 
 	next.Status, next.Error = domain.StatusIdle, ""
 	if err := e.boot(ctx, s, &next, true); err != nil {

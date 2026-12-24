@@ -18,30 +18,38 @@ type viewRing struct {
 }
 
 type viewEntry struct {
-	gen   int
-	route string
-	view  domain.SessionView
+	gen    int
+	route  string
+	view   domain.SessionView
+	varied bool // more than one distinct view was rendered at this (gen, route)
 }
 
 func (r *viewRing) index(gen int, route string) int {
 	return slices.IndexFunc(r.entries, func(entry viewEntry) bool { return entry.gen == gen && entry.route == route })
 }
 
-func (r *viewRing) get(gen int, route string) (domain.SessionView, bool) {
+func (r *viewRing) entry(gen int, route string) (viewEntry, bool) {
 	i := r.index(gen, route)
 	if i < 0 {
-		return domain.SessionView{}, false
+		return viewEntry{}, false
 	}
-	return r.entries[i].view, true
+	return r.entries[i], true
+}
+
+func (r *viewRing) get(gen int, route string) (domain.SessionView, bool) {
+	entry, ok := r.entry(gen, route)
+	return entry.view, ok
 }
 
 func (r *viewRing) put(gen int, route string, view domain.SessionView) {
+	varied := false
 	if i := r.index(gen, route); i >= 0 {
+		varied = r.entries[i].varied || !reflect.DeepEqual(r.entries[i].view, view)
 		r.entries = slices.Delete(r.entries, i, i+1)
 	} else if len(r.entries) >= r.size {
 		r.entries = slices.Delete(r.entries, 0, 1)
 	}
-	r.entries = append(r.entries, viewEntry{gen: gen, route: route, view: view})
+	r.entries = append(r.entries, viewEntry{gen: gen, route: route, view: view, varied: varied})
 }
 
 // render asks the program for a view and its text.
@@ -58,17 +66,20 @@ func (e *Engine) render(ctx context.Context, s *slot, route, actor string) (doma
 	return view, nil
 }
 
-// changes tells a view as what changed since a gen, or whole when the view of that gen is no longer known.
+// changes tells a view as what changed since a gen, or whole when that gen is unknown or showed more than one view.
 func changes(s *slot, session *domain.Session, since int, route string, view domain.SessionView) (*domain.ViewDiff, string) {
-	before, known := s.views.get(since, route)
-	if !known && since == session.Gen {
-		before, known = view, true // whoever is at the current gen misses nothing
+	if entry, known := s.views.entry(since, route); known {
+		if entry.varied || (since == session.Gen && !reflect.DeepEqual(entry.view, view)) {
+			return nil, domain.FormatFullViewText(*session, view)
+		}
+		diff := domain.ComputeViewDiff(since, entry.view, session.Gen, view)
+		return &diff, domain.FormatDiffViewText(*session, view, diff)
 	}
-	if !known {
-		return nil, domain.FormatFullViewText(*session, view)
+	if since == session.Gen {
+		diff := domain.ComputeViewDiff(since, view, session.Gen, view)
+		return &diff, domain.FormatDiffViewText(*session, view, diff)
 	}
-	diff := domain.ComputeViewDiff(since, before, session.Gen, view)
-	return &diff, domain.FormatDiffViewText(*session, view, diff)
+	return nil, domain.FormatFullViewText(*session, view)
 }
 
 // View answers with a view, whole or as what changed since a gen.
@@ -145,8 +156,9 @@ func (e *Engine) viewEvent(ctx context.Context, s *slot, session *domain.Session
 	}
 	var diff *domain.ViewDiff
 	text := domain.FormatFullViewText(*session, view)
-	if _, seen := s.views.get(since, route); seen {
-		diff, text = changes(s, session, since, route, view)
+	if before, seen := s.views.get(since, route); seen {
+		computed := domain.ComputeViewDiff(since, before, session.Gen, view)
+		diff, text = &computed, domain.FormatDiffViewText(*session, view, computed)
 	}
 	s.views.put(session.Gen, route, view)
 	return viewChange(session.Gen, view, text, diff), true

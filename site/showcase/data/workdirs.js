@@ -2,10 +2,10 @@
 
 export const WORKDIRS = [
   {
-    id: "studio-kit",
-    name: "studio-kit",
+    id: "design-kit",
+    name: "design-kit",
     domain: "Design",
-    badge: "SK",
+    badge: "DK",
     tone: "violet",
     branch: "tokens-v2",
     isGit: true,

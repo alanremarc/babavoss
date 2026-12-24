@@ -50,14 +50,13 @@ type vm struct {
 	actorDone chan struct{}
 	wake      chan struct{} // the inbox has something
 
-	mu       sync.Mutex
-	inbox    []string // messages for the actor, in order
-	turnSeq  int
-	waiting  []*turn // requests that wait for the current one
-	current  *turn   // the request the program works on
-	calls    int     // host calls in flight
-	lastCall time.Time
-	timers   map[int64]*time.Timer
+	mu      sync.Mutex
+	inbox   []string // messages for the actor, in order
+	turnSeq int
+	waiting []*turn // requests that wait for the current one
+	current *turn   // the request the program works on
+	calls   int     // host calls in flight
+	timers  map[int64]*time.Timer
 }
 
 // turn is one request, from when it is asked until the program has answered it.
@@ -66,6 +65,7 @@ type turn struct {
 	raw     string
 	answer  chan reply
 	started time.Time
+	spent   time.Duration
 	limit   *time.Timer
 }
 
@@ -203,22 +203,19 @@ func (v *vm) startNextTurn() {
 	v.post(next.raw)
 }
 
-// checkTurn ends the VM when the program keeps a request waiting for nothing. It has the whole limit again after each host
-// call, since those have limits of their own.
+// checkTurn ends the VM when cumulative non-host-call execution exceeds turnTimeout.
 func (v *vm) checkTurn(t *turn) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.current != t {
 		return
 	}
-	since := t.started
-	if v.lastCall.After(since) {
-		since = v.lastCall
-	}
-	left := v.limits.turnTimeout - time.Since(since)
 	if v.calls > 0 {
-		left = v.limits.turnTimeout
+		left := max(v.limits.turnTimeout-t.spent, 10*time.Millisecond)
+		t.limit.Reset(left)
+		return
 	}
+	left := v.limits.turnTimeout - (t.spent + time.Since(t.started))
 	if left > 0 {
 		t.limit.Reset(left)
 		return
@@ -249,6 +246,9 @@ func (v *vm) takeReply(id string, ok bool, text string) {
 // startCall makes a host call away from the actor, and posts how it ended.
 func (v *vm) startCall(id string, name domain.HostCallName, params json.RawMessage, cause ports.CallCause) {
 	v.mu.Lock()
+	if v.calls == 0 && v.current != nil {
+		v.current.spent += time.Since(v.current.started)
+	}
 	v.calls++
 	v.mu.Unlock()
 	go func() {
@@ -256,7 +256,9 @@ func (v *vm) startCall(id string, name domain.HostCallName, params json.RawMessa
 		v.mu.Lock()
 		defer v.mu.Unlock()
 		v.calls--
-		v.lastCall = time.Now()
+		if v.calls == 0 && v.current != nil {
+			v.current.started = time.Now()
+		}
 		v.post(raw)
 	}()
 }

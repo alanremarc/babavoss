@@ -1,6 +1,6 @@
+// Tests of the whole program: commands and daemons as processes of their own, in a data directory made for each test.
 //go:build unix
 
-// Tests of the whole program: commands and daemons as processes of their own, in a data directory made for each test.
 package main
 
 import (

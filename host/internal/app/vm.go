@@ -2,7 +2,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -53,7 +52,7 @@ func (e *Engine) wake(ctx context.Context, s *slot, session *domain.Session) err
 		return nil
 	}
 	if s.vm != nil {
-		e.unload(ctx, s, "the program ended", false)
+		e.unload(ctx, s, "the program ended")
 	}
 	if err := e.boot(ctx, s, session, false); err != nil {
 		return err
@@ -88,20 +87,41 @@ func (e *Engine) boot(ctx context.Context, s *slot, session *domain.Session, ret
 
 	from := session.Status
 	hadState := hasState(session)
-	if s.prior == nil && hadState && (session.Schema != next.schema || session.Hash != next.bundle.Hash) {
-		s.prior = snapshotOf(session, domain.SnapshotMigration, e.cfg.Now())
-	}
-	if !hadState || session.Error != "" || !sameSaved(session, &next.session) {
+	if !hadState {
 		if err := e.cfg.Store.CommitMutation(ctx, ports.MutationCommit{Session: next.session, ExpectedGen: session.Gen}); err != nil {
 			e.stop(s.id, vm)
 			return err
 		}
+		*session = next.session
+	} else {
+		if session.Error != "" {
+			if err := e.cfg.Store.SetSessionError(ctx, session.SessionID, "", e.cfg.Now()); err != nil {
+				e.stop(s.id, vm)
+				return err
+			}
+			session.Error = ""
+		}
+		var patch ports.SessionMetaPatch
+		if next.session.Title != session.Title {
+			title := next.session.Title
+			patch.Title = &title
+		}
+		if next.session.Source != session.Source {
+			source := next.session.Source
+			patch.Source = &source
+		}
+		if patch.Title != nil || patch.Source != nil {
+			if err := e.cfg.Store.UpdateSessionMeta(ctx, session.SessionID, patch, e.cfg.Now()); err != nil {
+				e.stop(s.id, vm)
+				return err
+			}
+			session.Title, session.Source = next.session.Title, next.session.Source
+		}
 	}
-	*session = next.session
 	session.Status, session.Error = domain.StatusActive, ""
 
 	s.vm, s.bundle, s.schema, s.calls = vm, next.bundle, next.schema, calls
-	s.setActive(true)
+	s.setActive(true, next.schema, next.bundle.Hash)
 	calls.follow(session)
 	e.record(ctx, session, domain.AuditEvent{
 		Kind: domain.EventVM, Gen: session.Gen, FromStatus: from, ToStatus: domain.StatusActive,
@@ -181,8 +201,6 @@ func (e *Engine) fail(ctx context.Context, s *slot, session *domain.Session, see
 		code, message = known.Code, known.Message
 	}
 	from, before := session.Status, session.Error
-	// The state from before a migration is what an undo needs to get out of here.
-	e.keepPrior(ctx, s, session)
 	if err := e.cfg.Store.SetSessionError(ctx, session.SessionID, message, e.cfg.Now()); err != nil {
 		log.Printf("the error of %s was not saved: %v", session.Name, err)
 	}
@@ -197,46 +215,24 @@ func (e *Engine) fail(ctx context.Context, s *slot, session *domain.Session, see
 	}
 }
 
-// unload ends the VM of a slot whose turn the caller holds. final also saves the state from before a migration, which
-// otherwise waits for the first write.
-func (e *Engine) unload(ctx context.Context, s *slot, reason string, final bool) {
+// unload ends the VM of a slot whose turn the caller holds.
+func (e *Engine) unload(ctx context.Context, s *slot, reason string) {
 	if s.vm == nil {
 		return
 	}
 	vm := s.vm
 	s.vm, s.bundle, s.schema, s.calls = nil, nil, "", nil
-	s.setActive(false)
+	s.setActive(false, "", "")
 	e.stop(s.id, vm)
 
 	session, err := e.cfg.Store.GetSession(ctx, s.id)
 	if err != nil {
 		return // it is gone, and so is what there was to tell
 	}
-	if final {
-		e.keepPrior(ctx, s, session)
-	}
 	e.record(ctx, session, domain.AuditEvent{
 		Kind: domain.EventVM, Gen: session.Gen, FromStatus: domain.StatusActive, ToStatus: domain.StatusIdle, Reason: reason,
 	})
 	e.sessionsChanged(session)
-}
-
-// keepPrior saves the state from before a migration as a snapshot, when no write has done so yet.
-func (e *Engine) keepPrior(ctx context.Context, s *slot, session *domain.Session) {
-	if s.prior == nil {
-		return
-	}
-	snapshot := s.prior
-	s.prior = nil
-	if session.Gen != snapshot.Gen {
-		return
-	}
-	err := e.cfg.Store.CommitMutation(ctx, ports.MutationCommit{Session: *session, ExpectedGen: session.Gen, Snapshot: snapshot})
-	if err != nil {
-		log.Printf("the state of %s before its migration was not kept: %v", session.Name, err)
-		return
-	}
-	e.hasSnapshot(session.SessionID)
 }
 
 // stop ends a VM and its watches.
@@ -265,7 +261,7 @@ func (e *Engine) noticeEnd(s *slot, vm ports.VM) {
 	}
 	defer s.unlock()
 	if s.vm == vm {
-		e.unload(context.WithoutCancel(e.ctx), s, "the program ended", false)
+		e.unload(context.WithoutCancel(e.ctx), s, "the program ended")
 	}
 }
 
@@ -293,20 +289,6 @@ func snapshotOf(session *domain.Session, reason domain.SnapshotReason, now time.
 		SessionID: session.SessionID, Gen: session.Gen, Schema: session.Schema, Hash: session.Hash,
 		Reason: reason, State: session.State, CreatedAt: now,
 	}
-}
-
-// sameSaved reports whether a boot left what is saved as it was.
-func sameSaved(a, b *domain.Session) bool {
-	return a.Title == b.Title && a.Source == b.Source && a.Schema == b.Schema && a.Hash == b.Hash && a.Route == b.Route &&
-		bytes.Equal(compactJSON(a.State), compactJSON(b.State))
-}
-
-func compactJSON(raw json.RawMessage) []byte {
-	var out bytes.Buffer
-	if json.Compact(&out, raw) != nil {
-		return raw
-	}
-	return out.Bytes()
 }
 
 func newID(bytes int) string {

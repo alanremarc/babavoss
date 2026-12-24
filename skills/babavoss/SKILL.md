@@ -27,7 +27,7 @@ description: >-
 
 ```text
 babavoss                                       where you are: the daemon, sessions, and skills of this workdir
-babavoss list [--all]                          active sessions; --all adds idle ones
+babavoss list [--all]                          sessions in this workdir; --all lists every workdir
 babavoss skills                                skills that can start a session
 babavoss new <skill>                           start a session; prints its name and URL
 babavoss open [name]                           show the HUD, or that session, in the browser
@@ -36,7 +36,7 @@ babavoss <name> [route]                        read the whole view, with its gen
 babavoss <name> [route] --since N              read only what changed since gen N
 babavoss <name> [route] <action> k=v --gen N   act, if the session is still at gen N
 babavoss -e "<name> …" -e "<name> …" --gen N   several actions in order; stops at the first refusal
-babavoss wait <name> --since N                 return once the session has moved past gen N
+babavoss wait <name> --since N                 return once the session moves past gen N or a watched file changes its view
 
 babavoss rename <name> <new-name>              change its name
 babavoss fork <name> [gen]                     start a session from its state, or from its snapshot of that gen

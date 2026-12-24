@@ -32,10 +32,12 @@
     return body
   }
 
-  // The page asks for itself from an origin that no cookie reaches, so it shows its own token.
-  const reload = () => {
+  // On an in-daemon skill rebuild, keep the active screenToken; after a daemon restart, drop the stale token so the
+  // browser's cookie (or local loopback access) mints a fresh screenToken from the new daemon.
+  const reload = (keepToken = true) => {
     const page = new URL(location.href)
-    page.searchParams.set("screenToken", config.screenToken)
+    if (keepToken) page.searchParams.set("screenToken", config.screenToken)
+    else page.searchParams.delete("screenToken")
     location.replace(page)
   }
 
@@ -58,13 +60,11 @@
         }
       }
     })
-    current.addEventListener("reload", reload)
+    current.addEventListener("reload", () => reload(true))
     current.addEventListener("appearance", (event) => showAppearance(JSON.parse(event.data).appearance))
     current.addEventListener("session_error", (event) => console.error("babavoss: " + JSON.parse(event.data).message))
     current.addEventListener("error", () => {
-      // The browser tries again by itself unless it was turned away, as after a restart of the daemon. A fresh page then
-      // has a fresh token.
-      if (current.readyState === EventSource.CLOSED && stream === current) setTimeout(reload, 1000)
+      if (current.readyState === EventSource.CLOSED && stream === current) setTimeout(() => reload(false), 1000)
     })
   }
 

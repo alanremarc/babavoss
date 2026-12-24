@@ -311,6 +311,9 @@ func TestWatchedFilePushesTheViewAtTheSameGen(t *testing.T) {
 	if len(b.store.Commits()) != commits || b.get().Session.Gen != 1 {
 		t.Fatal("a watched file is no write")
 	}
+	if since := b.view("", ptr(1)); !since.Full || !strings.Contains(since.Text, "Files changed: 1") {
+		t.Fatalf("a stateless --since read after a watch change must not hide the new view: %+v", since)
+	}
 }
 
 func TestSubscribeView(t *testing.T) {

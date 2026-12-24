@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
@@ -39,10 +40,17 @@ func (e *Engine) Act(ctx context.Context, cmd ports.ActCommand) (ports.ActOutcom
 
 	start := session.Gen
 	outcome := ports.ActOutcome{}
-	for _, step := range cmd.Steps {
+	for i, step := range cmd.Steps {
 		route = routeOr(step.Route, route)
 		result, view, err := e.step(ctx, s, session, step, route, actor)
 		if err != nil {
+			if session.Gen > start {
+				code := domain.E_PROGRAM
+				if known, ok := errors.AsType[*domain.Error](err); ok {
+					code = known.Code
+				}
+				return ports.ActOutcome{}, domain.NewError(code, "step %d (%s) failed after committing through gen %d: %v", i+1, step.Action, session.Gen, err)
+			}
 			return ports.ActOutcome{}, err
 		}
 		outcome.Result = result
@@ -85,7 +93,7 @@ func (e *Engine) step(ctx context.Context, s *slot, session *domain.Session, ste
 		event.Reason = err.Error()
 		event.LatencyMS = time.Since(began).Milliseconds()
 		e.record(ctx, session, event)
-		e.unload(ctx, s, "the action "+step.Action+" failed", false)
+		e.unload(ctx, s, "the action "+step.Action+" failed")
 		return domain.ActResult{}, domain.SessionView{}, err
 	}
 
@@ -120,8 +128,8 @@ func (e *Engine) step(ctx context.Context, s *slot, session *domain.Session, ste
 	next.Title = titleOr(view.Title, session.Title)
 
 	var snapshot *domain.Snapshot
-	if s.prior != nil && (s.prior.Schema != s.schema || s.prior.Hash != s.bundle.Hash) {
-		snapshot = s.prior
+	if hasState(session) && (session.Schema != s.schema || session.Hash != s.bundle.Hash) {
+		snapshot = snapshotOf(session, domain.SnapshotMigration, e.cfg.Now())
 	}
 	event.Gen, event.GenAfter = next.Gen, next.Gen
 	event.Status, event.Summary = 200, result.Summary
@@ -133,7 +141,6 @@ func (e *Engine) step(ctx context.Context, s *slot, session *domain.Session, ste
 	}
 	before := session.Gen
 	*session = next
-	s.prior = nil
 	s.calls.follow(session)
 
 	s.views.put(session.Gen, viewRoute, view)

@@ -25,15 +25,15 @@ type slot struct {
 	schema string // the one the program writes
 	calls  *vmCalls
 	views  viewRing
-	// prior is the state as another build saved it, until the first write of the build that runs now.
-	prior *domain.Snapshot
 	// reloadScreens is true when the next VM is a new start for open screens too, and not only one in place of another.
 	reloadScreens bool
 
-	mu       sync.Mutex
-	active   bool // mirrors vm != nil
-	lastUsed time.Time
-	streams  map[*stream]struct{}
+	mu         sync.Mutex
+	active     bool // mirrors vm != nil
+	liveSchema string
+	liveHash   string
+	lastUsed   time.Time
+	streams    map[*stream]struct{}
 }
 
 // stream is one subscriber of a session. An empty route follows the session's own.
@@ -81,16 +81,18 @@ func (s *slot) idleFor(now time.Time, timeout time.Duration) bool {
 	return s.active && s.viewersLocked() == 0 && now.Sub(s.lastUsed) >= timeout
 }
 
-func (s *slot) setActive(active bool) {
+func (s *slot) setActive(active bool, schema, hash string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.active = active
+	s.liveSchema = schema
+	s.liveHash = hash
 }
 
-func (s *slot) status() (active bool, viewers int) {
+func (s *slot) status() (active bool, viewers int, schema, hash string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.active, s.viewersLocked()
+	return s.active, s.viewersLocked(), s.liveSchema, s.liveHash
 }
 
 func (s *slot) viewersLocked() int {

@@ -1,6 +1,6 @@
+// How a daemon comes to be the only one of its data directory: started apart from the command, and let in by a lock.
 //go:build unix
 
-// How a daemon comes to be the only one of its data directory: started apart from the command, and let in by a lock.
 package main
 
 import (

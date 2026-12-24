@@ -113,7 +113,7 @@ func (e *Engine) CloseSession(ctx context.Context, ref string) error {
 	}
 	defer s.unlock()
 	s.reloadScreens = s.hasStreams()
-	e.unload(context.WithoutCancel(ctx), s, "closed", true)
+	e.unload(context.WithoutCancel(ctx), s, "closed")
 	return nil
 }
 
@@ -128,7 +128,7 @@ func (e *Engine) DeleteSession(ctx context.Context, ref string) error {
 	if err := e.cfg.Store.DeleteSession(ctx, session.SessionID); err != nil {
 		return err
 	}
-	e.unload(ctx, s, "deleted", false)
+	e.unload(ctx, s, "deleted")
 	e.drop(s)
 	e.sessionsChanged(session)
 	return nil
@@ -216,9 +216,15 @@ func (e *Engine) infoWith(ctx context.Context, session domain.Session, hasAvatar
 		session.Status = domain.StatusIdle
 	}
 	if s != nil {
-		active, viewers := s.status()
+		active, viewers, liveSchema, liveHash := s.status()
 		if active {
 			session.Status, session.Error = domain.StatusActive, ""
+			if liveSchema != "" {
+				session.Schema = liveSchema
+			}
+			if liveHash != "" {
+				session.Hash = liveHash
+			}
 		}
 		session.Viewers = viewers
 	}

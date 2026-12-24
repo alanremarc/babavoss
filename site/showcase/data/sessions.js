@@ -83,7 +83,7 @@ export function createInitialSessions() {
     },
     {
       sessionId: "tokens-91a4",
-      workdirId: "studio-kit",
+      workdirId: "design-kit",
       skillId: "tokens",
       title: "Dark mode colors",
       skill: "Tokens",

@@ -186,7 +186,7 @@ func TestWakeAdoptsWithoutSaving(t *testing.T) {
 }
 
 func TestMigrationKeepsTheStateBeforeTheFirstWrite(t *testing.T) {
-	for _, restart := range []bool{false, true} {
+	for _, mode := range []string{"in_place", "clean_close", "hard_crash"} {
 		b := newBench(t)
 		b.board()
 		must(0, b.CloseSession(t.Context(), "kizi"))(t)
@@ -194,22 +194,32 @@ func TestMigrationKeepsTheStateBeforeTheFirstWrite(t *testing.T) {
 		b.skills.Put(apptest.Bundle("v2", "board/1", "board/2"))
 
 		if got := b.view("", nil); got.Gen != 0 || got.Session.Session.Schema != "board/2" || got.View.Title != "2 items" {
-			t.Fatalf("got %+v", got)
+			t.Fatalf("%s: got %+v", mode, got)
 		}
-		if got := b.store.State("kizi"); got != `{"items":["a","b"]}` {
-			t.Fatalf("saved %s", got)
+		if got := b.store.State("kizi"); got != `{"list":"a,b"}` {
+			t.Fatalf("%s: saved state changed before first write: %s", mode, got)
 		}
-		if restart { // the old state must outlive the VM that knows of it
+		if b.get().CanUndo {
+			t.Fatalf("%s: the snapshot comes with the first write", mode)
+		}
+		switch mode {
+		case "clean_close":
 			must(0, b.CloseSession(t.Context(), "kizi"))(t)
-		} else if b.get().CanUndo {
-			t.Fatal("the snapshot comes with the first write")
+		case "hard_crash":
+			// Abandon the running engine without Close (simulating kill -9) and open a fresh engine on the same store.
+			crashed := b.Engine
+			t.Cleanup(func() { _ = crashed.Close(context.Background()) })
+			b.Engine = app.New(app.Config{Store: b.store, Config: b.config, Skills: b.skills, VM: b.vms, HostIO: b.host})
 		}
 		b.act(add("c"))
 		b.act(add("d"))
+		if got := b.store.State("kizi"); got != `{"items":["a","b","c","d"]}` {
+			t.Fatalf("%s: saved %s", mode, got)
+		}
 		snapshots := must(b.ListSnapshots(t.Context(), "kizi"))(t)
 		if len(snapshots) != 1 || snapshots[0].Reason != domain.SnapshotMigration || snapshots[0].Schema != "board/1" ||
 			snapshots[0].Hash != "v1" || string(snapshots[0].State) != `{"list":"a,b"}` {
-			t.Fatalf("kept %+v", snapshots)
+			t.Fatalf("%s: kept %+v", mode, snapshots)
 		}
 	}
 }

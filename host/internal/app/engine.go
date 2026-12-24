@@ -118,7 +118,7 @@ func (e *Engine) Close(ctx context.Context) error {
 			errs = append(errs, err)
 			continue
 		}
-		e.unload(context.WithoutCancel(ctx), s, "babavoss stopped", true)
+			e.unload(context.WithoutCancel(ctx), s, "babavoss stopped")
 		s.unlock()
 	}
 
@@ -172,7 +172,7 @@ func (e *Engine) sweep() {
 			continue
 		}
 		if s.idleFor(e.cfg.Now(), e.cfg.IdleTimeout) {
-			e.unload(context.Background(), s, "idle", true)
+			e.unload(context.Background(), s, "idle")
 		}
 		s.unlock()
 	}
@@ -208,7 +208,7 @@ func (e *Engine) moveToNewBuild(ctx context.Context, s *slot, session *domain.Se
 		}
 	}
 	s.reloadScreens = true
-	e.unload(ctx, s, "the skill has a new build", false)
+	e.unload(ctx, s, "the skill has a new build")
 	_ = e.wake(ctx, s, session) // a failure is saved with the session and sent to its streams
 }
 

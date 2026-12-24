@@ -32,15 +32,23 @@ type screenConfig struct {
 	Appearance  domain.AppearanceMode `json:"appearance"`
 }
 
-// screen serves the files of a skill's screen. Its pages carry the bridge and the token for their own session.
+const screenSandboxCSP = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads; frame-ancestors 'self'"
+
+// screen serves the files of a skill's screen. Every response under /__screen/ runs in an opaque-origin CSP sandbox.
 func (s *Server) screen(w http.ResponseWriter, r *http.Request) {
+	header := w.Header()
+	header.Set("Content-Security-Policy", screenSandboxCSP)
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("X-Content-Type-Options", "nosniff")
+
 	name := path.Clean("/" + r.PathValue("path"))[1:]
 	if name == "" || strings.HasSuffix(r.PathValue("path"), "/") {
 		name = path.Join(name, "index.html")
 	}
-	isPage := path.Ext(name) == ".html"
-	// The screen loads its other files from an opaque origin, which no cookie reaches. They are the skill's build and
-	// say nothing of the session.
+	ext := strings.ToLower(path.Ext(name))
+	isPage := ext == ".html" || ext == ".htm" || ext == ".xhtml"
+	// The screen loads its non-page assets from an opaque origin, which no cookie reaches; every response still carries
+	// the sandbox CSP so no asset (.svg, .htm, .HTML) can ever execute scripts on the daemon's origin.
 	if isPage && !s.isScreen(r) && !s.mayOpen(r) {
 		s.askForToken(w)
 		return
@@ -61,9 +69,7 @@ func (s *Server) screen(w http.ResponseWriter, r *http.Request) {
 	}
 	defer root.Close()
 
-	header := w.Header()
 	header.Set("Cache-Control", "no-cache")
-	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Access-Control-Allow-Origin", "*")
 	if !isPage {
 		serveFile(w, r, root.FS(), name)
@@ -96,11 +102,8 @@ func (s *Server) screen(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	// The same sandbox as in the HUD, also when someone opens the screen by itself.
 	header.Del("Access-Control-Allow-Origin") // the page carries a token
 	header.Set("Cache-Control", "no-store")
-	header.Set("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads; frame-ancestors 'self'")
-	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(injectScript(page, bridge))
 }
