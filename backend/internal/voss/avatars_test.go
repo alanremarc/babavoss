@@ -17,9 +17,9 @@ func TestBlueprintAvatarFollowsItsFile(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	plain := *b.row(b.v, id)
 
-	file := filepath.Join(b.dist, contracts.BlueprintAvatarFile)
+	file := filepath.Join(b.dir, contracts.BlueprintAvatarFile)
 	writeFile(t, file, []byte(svgCalled("drawn")))
-	b.v.codeChanged("counter")
+	b.v.firmwareChanged(b.firmware())
 	row := b.row(b.v, id)
 	if row.BlueprintAvatar == plain.BlueprintAvatar || b.avatar(row.BlueprintAvatar) != svgCalled("drawn") || row.Avatar != plain.Avatar {
 		t.Fatalf("shown as %+v", row)
@@ -29,11 +29,11 @@ func TestBlueprintAvatarFollowsItsFile(t *testing.T) {
 		t.Fatalf("%+v %v", skills, err)
 	}
 
-	// The baba keeps the image when its blueprint is gone.
-	if err := os.RemoveAll(filepath.Dir(b.dist)); err != nil {
+	// The voss keeps no copy of it.
+	if err := os.RemoveAll(b.dir); err != nil {
 		t.Fatal(err)
 	}
-	if row := b.row(b.v, id); b.avatar(row.BlueprintAvatar) != svgCalled("drawn") {
+	if row := b.row(b.v, id); b.avatar(row.BlueprintAvatar) != core.DefaultMark("counter") {
 		t.Fatalf("without a blueprint: %+v", row)
 	}
 

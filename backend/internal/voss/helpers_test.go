@@ -38,17 +38,12 @@ func writeFile(t *testing.T, path string, data []byte) {
 	}
 }
 
-// makeSkill puts a built skill into a folder. The program says its own name, which is the folder's here.
+// makeSkill puts a tool with a screen into a folder. The program says its own name, which is the folder's here.
 func makeSkill(t *testing.T, homeDir, name, programJS string) string {
 	t.Helper()
 	skillDir := filepath.Join(homeDir, "skills", name)
-	distDir := filepath.Join(skillDir, "dist")
-	if err := os.MkdirAll(distDir, 0o755); err != nil {
-		t.Fatalf("mkdir dist: %v", err)
-	}
-	writeFile(t, filepath.Join(skillDir, "blueprint.ts"), []byte(programJS))
-	writeFile(t, filepath.Join(distDir, "blueprint.js"), []byte(programJS))
-	writeFile(t, filepath.Join(distDir, "index.html"), []byte(fmt.Sprintf(`<!doctype html>
+	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(programJS))
+	writeFile(t, filepath.Join(skillDir, "screen", "index.html"), []byte(fmt.Sprintf(`<!doctype html>
 <html>
 <head><meta charset="utf-8" /><title>%s</title></head>
 <body><div id="app"></div></body>
@@ -199,7 +194,7 @@ const takesState = `n = s.n`
 type counterBench struct {
 	t    *testing.T
 	home string
-	dist string
+	dir  string // of the counter skill
 	logs *syncBuffer
 	opts Options
 	v    *Voss
@@ -213,7 +208,7 @@ func newCounterBench(t *testing.T) *counterBench {
 // newCounterBenchWith starts the bench's voss with its own timing.
 func newCounterBenchWith(t *testing.T, opts Options) *counterBench {
 	b := &counterBench{t: t, home: t.TempDir(), logs: &syncBuffer{}, opts: opts}
-	b.dist = filepath.Join(makeSkill(t, b.home, "counter", counterJS("v1", takesState)), "dist")
+	b.dir = makeSkill(t, b.home, "counter", counterJS("v1", takesState))
 	b.v, b.info = b.start(t.TempDir())
 	return b
 }
@@ -251,7 +246,7 @@ func (b *counterBench) close(v *Voss, id string) contracts.ApiCloseBabaResponse 
 	return res
 }
 
-// expect checks which code runs the baba and what it holds.
+// expect checks which version runs the baba and what it holds.
 func (b *counterBench) expect(v *Voss, id, version string, n, gen int) {
 	b.t.Helper()
 	res, err := v.viewForAgent(context.Background(), contracts.ApiViewRequest{BabaID: id, Full: true})
@@ -265,14 +260,36 @@ func (b *counterBench) expect(v *Voss, id, version string, n, gen int) {
 
 func (b *counterBench) build(js string) {
 	b.t.Helper()
-	writeFile(b.t, filepath.Join(b.dist, "blueprint.js"), []byte(js))
+	writeFile(b.t, b.firmware(), []byte(js))
 }
 
-// built builds new code and tells the voss, as its watcher would.
+func (b *counterBench) firmware() string { return filepath.Join(b.dir, "firmware.js") }
+
+// built builds a new version and tells the voss, as its watcher would.
 func (b *counterBench) built(js string) {
 	b.t.Helper()
 	b.build(js)
-	b.v.codeChanged("counter")
+	b.v.firmwareChanged(b.firmware())
+}
+
+// expectWaits checks that the baba does not run, and says why to an agent and in a list. Its state must stay as it is.
+func (b *counterBench) expectWaits(id, why string) {
+	b.t.Helper()
+	file := filepath.Join(b.folder(id), "state.json")
+	before, err := os.ReadFile(file)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	_, err = b.v.viewForAgent(context.Background(), contracts.ApiViewRequest{BabaID: id, Full: true})
+	if err == nil || !strings.HasPrefix(err.Error(), id+" waits. ") || !strings.Contains(err.Error(), why) || !strings.Contains(err.Error(), "baba give <file> --to "+id) {
+		b.t.Fatalf("a read of a baba that waits says %v, want it to say %q", err, why)
+	}
+	if row := b.row(b.v, id); row.Status != contracts.BabaAsleep || !strings.Contains(row.Waits, why) {
+		b.t.Fatalf("listed as %+v, want it to wait because %q", row, why)
+	}
+	if after, _ := os.ReadFile(file); string(after) != string(before) {
+		b.t.Fatalf("the state changed while the baba waits:\n%s\n%s", before, after)
+	}
 }
 
 func (b *counterBench) row(v *Voss, id string) *contracts.ApiBabaSummary {

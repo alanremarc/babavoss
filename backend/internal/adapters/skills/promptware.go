@@ -91,7 +91,7 @@ type Promptware struct {
 	globalSkillDirs []string
 }
 
-// NewPromptware reads globalSkillDirs as the person's own, before the folders an agent keeps in their home folder.
+// NewPromptware reads globalSkillDirs as the person's own.
 func NewPromptware(globalSkillDirs ...string) *Promptware {
 	return &Promptware{globalSkillDirs: globalSkillDirs}
 }
@@ -116,12 +116,6 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 	if scope == contracts.ScopeAll || scope == contracts.ScopePerson {
 		for _, dir := range p.globalSkillDirs {
 			roots = append(roots, scanRoot{dir: dir, userHome: true})
-		}
-		if userHomeDir != "" {
-			roots = append(roots,
-				scanRoot{dir: filepath.Join(userHomeDir, ".agents", "skills"), userHome: true},
-				scanRoot{dir: filepath.Join(userHomeDir, ".claude", "skills"), userHome: true},
-			)
 		}
 	}
 
@@ -186,7 +180,7 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 			if title == "" {
 				title = salience.DisplayTitle(slug)
 			}
-			hasBlueprint := files.IsFile(BuiltFirmware(candidateDir))
+			hasBlueprint := files.IsFile(FirmwareOf(candidateDir))
 
 			var relPath string
 			if root.userHome {

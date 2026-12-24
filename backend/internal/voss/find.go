@@ -17,7 +17,7 @@ func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) 
 		return baba, nil
 	}
 	open, _ := v.open.get(babaID)
-	skill, homeDir := open.Skill, open.HomeDir
+	skill, homeDir, firmware := open.Skill, open.HomeDir, open.Firmware
 	var saved *contracts.SavedBaba
 	if v.saves.Has(babaID) {
 		var err error
@@ -25,15 +25,13 @@ func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) 
 			return nil, err
 		}
 		if saved != nil {
-			skill, homeDir = saved.Skill, saved.HomeDir
-		} else if code, _ := v.saves.Code(babaID); code != nil {
-			skill = code.About.Name
+			skill, homeDir, firmware = saved.Skill, saved.HomeDir, saved.Firmware
 		}
 	}
 	if skill == "" {
 		return nil, nil
 	}
-	baba := v.meet(babaID, skill, cmp.Or(homeDir, v.defaultHomeDir))
+	baba := v.meet(babaID, skill, cmp.Or(homeDir, v.defaultHomeDir), firmware)
 	if saved != nil {
 		baba.take(saved)
 		v.babas.SetGen(babaID, saved.Gen)

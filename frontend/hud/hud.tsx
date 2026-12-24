@@ -149,7 +149,7 @@ export function Hud({
             baba={activeBaba}
             signals={{
               waiting: heldCalls.length > 0,
-              updateFailed: Boolean(activeBaba?.updateFailed),
+              stopped: Boolean(activeBaba?.waits),
               unread: babas.some((baba) => baba.homeDir === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId)),
             }}
             menu={activeBaba ? babaMenu(activeBaba) : null}

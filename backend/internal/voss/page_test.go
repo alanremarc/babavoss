@@ -52,7 +52,7 @@ window.__baba = {
 	}
 
 	skillDir := makeSkill(t, home, "probe", makeSource("v1"))
-	writeFile(t, filepath.Join(skillDir, "dist", "engine.wasm"), []byte{0x00, 0x61, 0x73, 0x6d})
+	writeFile(t, filepath.Join(skillDir, "screen", "engine.wasm"), []byte{0x00, 0x61, 0x73, 0x6d})
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,
@@ -302,8 +302,8 @@ description: Sandbox probe promptware.
 		t.Fatalf("expected 422 refusal, got %+v", refusalRes)
 	}
 
-	// 7. Edit dist/blueprint.js -> ReloadBaba restarts the VM with fresh code preserving count=1 & gen=1.
-	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(makeSource("v2")))
+	// 7. Edit firmware.js -> ReloadBaba starts the next run on it, preserving count=1 & gen=1.
+	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(makeSource("v2")))
 	reloaded, err := v.reloadBaba(ctx, opened.BabaID)
 	if err != nil {
 		t.Fatalf("ReloadBaba: %v", err)

@@ -29,6 +29,16 @@ func errorStatus(shape contracts.HostErrorShape) int {
 	}
 }
 
+// statusOf is the HTTP status of an error, and its shape.
+func statusOf(err error) (int, contracts.HostErrorShape) {
+	var refused refusal
+	if errors.As(err, &refused) {
+		return refused.status, refused.shape
+	}
+	shape := errorShape(err)
+	return errorStatus(shape), shape
+}
+
 // programFailure is what a screen is told when its baba did not answer.
 func programFailure(err error) contracts.HostErrorShape {
 	shape := errorShape(err)

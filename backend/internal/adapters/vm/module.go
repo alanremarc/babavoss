@@ -18,8 +18,8 @@ var (
 
 // prepareModuleForSandbox converts a built ES module into a script executable inside the QuickJS global sandbox.
 func prepareModuleForSandbox(code string) string {
-	out := reImportMetaURL.ReplaceAllString(code, `"http://program.local/blueprint.js"`)
-	out = reImportMeta.ReplaceAllString(out, `({ url: "http://program.local/blueprint.js" })`)
+	out := reImportMetaURL.ReplaceAllString(code, `"http://program.local/firmware.js"`)
+	out = reImportMeta.ReplaceAllString(out, `({ url: "http://program.local/firmware.js" })`)
 	out = reExportBraces.ReplaceAllString(out, "")
 	out = reExportDefault.ReplaceAllString(out, "")
 	out = reExportDecl.ReplaceAllString(out, "$1")

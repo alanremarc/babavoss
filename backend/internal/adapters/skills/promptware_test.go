@@ -31,7 +31,7 @@ func writeSkillFixture(t *testing.T, dir, skillMD string, refs map[string]string
 		}
 	}
 	if withBlueprint {
-		putFile(t, BuiltFirmware(dir), "")
+		putFile(t, FirmwareOf(dir), "")
 	}
 }
 
@@ -41,7 +41,7 @@ func TestPromptwareHomePrecedenceAndScopes(t *testing.T) {
 
 	homeDir := filepath.Join(t.TempDir(), "my-repo")
 	extraUserHomeDir := filepath.Join(t.TempDir(), "extra-home-skills")
-	promptware := NewPromptware(extraUserHomeDir)
+	promptware := NewPromptware(extraUserHomeDir, filepath.Join(tmpHome, ".agents", "skills"), filepath.Join(tmpHome, ".claude", "skills"))
 
 	// 1. Home skills/shared wins over .agents/skills/shared and .claude/skills/shared and userHome, as it does in the registry.
 	writeSkillFixture(t,

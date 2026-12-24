@@ -1,6 +1,6 @@
 # Designing a Blueprint
 
-**What makes a good baba is still being worked out.** There is no settled shape for a program: not for its routes, not for how much one baba holds, not for how its logic is built. Do not present a shape as the convention. Agree with the person on what the baba remembers, shows, and allows, then write `blueprint.ts` and its specs before any screen. A blueprint without `ui/` is complete.
+**What makes a good baba is still being worked out.** There is no settled shape for a program: not for its routes, not for how much one baba holds, not for how its logic is built. Do not present a shape as the convention. Agree with the person on what the baba remembers, shows, and allows, then write `firmware.ts` and its specs before any screen. A blueprint without `ui/` is complete.
 
 [protocol.md](protocol.md) holds the exact forms. This file holds what is settled, and what follows from how the voss runs a program.
 
@@ -22,10 +22,10 @@
 - **An agent is told each route on its own.** Offer on a route only the actions that belong there, or their descriptions are sent again.
 - **Every accepted action advances `gen`,** and an agent that still holds the old `gen` gets `409`. Return `quiet: true` for what is not worth keeping, such as a selection. A quiet change is not saved on its own, so never put work in one.
 - **A baba can stop after any action.** What is not in `dump()` is gone when it wakes.
-- **New code gets the old state at `boot`.** If it refuses, the baba keeps its old code and says so. Accept what earlier versions of the blueprint saved. The voss keeps a snapshot of the old state before the new code first writes, and `baba undo` puts it back.
+- **New code gets the old state at `boot`.** If it refuses, the baba waits and says why, with its state untouched. Accept what earlier versions of the blueprint saved. The voss keeps a snapshot of the old state before the new code first writes, and `baba undo` puts it back.
 
 ## Around the program
 
-- **`about.description` in `blueprint.ts` says in one line when to make a baba.** `baba skills` shows it, and nothing else tells an agent that the blueprint exists.
+- **`about.description` in `firmware.ts` says in one line when to make a baba.** `baba skills` shows it, and nothing else tells an agent that the blueprint exists.
 - **`SKILL.md` is for whoever changes the blueprint:** its intent, what was decided and why, how to try it. How to operate a baba belongs in its text, never here.
 - **`skills/canvas` in the babavoss repository is written this way.**

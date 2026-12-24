@@ -24,7 +24,7 @@ func (v *Voss) giveBirth(ctx context.Context, baba *liveBaba) {
 	defer v.birthMu.Unlock()
 	birth, problem := v.drawBirth(ctx, baba, baba.id)
 	if problem != "" {
-		v.logf("%s (%s): %s", baba.id, baba.skill, problem)
+		v.logf("%s (%s): %s", baba.id, baba.skill(), problem)
 	}
 	baba.setBirth(birth)
 }
@@ -78,14 +78,11 @@ func (v *Voss) namesBeside(ctx context.Context, babaID string) []string {
 
 // askBirthRule runs the blueprint's birth rule in a VM of its own. It answers nothing when the program has no rule.
 func (v *Voss) askBirthRule(ctx context.Context, baba *liveBaba, input contracts.BirthInput) (contracts.Birth, error) {
-	program := v.ownProgram(baba)
-	if skill, _ := v.firmwareFor(ctx, baba); skill != nil && skill.Broken == "" {
-		program = skill
+	program, err := v.firmwareOf(ctx, baba)
+	if err != nil {
+		return contracts.Birth{}, nil // without it there is no rule to ask
 	}
-	if program == nil {
-		return contracts.Birth{}, nil
-	}
-	if version, _ := v.withoutBirthRule.Load(baba.skill); version == program.Version {
+	if version, _ := v.withoutBirthRule.Load(program.File); version == program.Version {
 		return contracts.Birth{}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, birthTimeout)
@@ -97,7 +94,7 @@ func (v *Voss) askBirthRule(ctx context.Context, baba *liveBaba, input contracts
 	defer endVM(trial.vm)
 	birth, rule, err := trial.vm.Birth(ctx, input)
 	if err == nil && !rule {
-		v.withoutBirthRule.Store(baba.skill, program.Version)
+		v.withoutBirthRule.Store(program.File, program.Version)
 	}
 	return birth, err
 }

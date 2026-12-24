@@ -4,7 +4,6 @@ package voss
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -107,6 +106,8 @@ type refusal struct {
 
 func (r refusal) Error() string { return r.shape.Message }
 
+func (r refusal) Unwrap() error { return r.shape }
+
 func refuse(status int, code contracts.ErrorCode, format string, args ...any) error {
 	return refusal{status, contracts.HostErrorShape{Code: code, Message: fmt.Sprintf(format, args...)}}
 }
@@ -128,16 +129,13 @@ func needsPerson(r *http.Request, why string) error {
 }
 
 func (v *Voss) writeError(w http.ResponseWriter, r *http.Request, err error) {
-	var refused refusal
-	if !errors.As(err, &refused) {
-		shape := errorShape(err)
-		refused = refusal{errorStatus(shape), contracts.HostErrorShape{Code: shape.Code, Message: shape.Message}}
-	}
-	if refused.status == http.StatusInternalServerError {
+	status, shape := statusOf(err)
+	shape = contracts.HostErrorShape{Code: shape.Code, Message: shape.Message}
+	if status == http.StatusInternalServerError {
 		v.logf("%s %s error: %v", r.Method, r.URL.Path, err)
-		refused.shape = contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
+		shape = contracts.HostErrorShape{Code: contracts.E_INTERNAL, Message: err.Error()}
 	}
-	writeJSON(w, refused.status, map[string]any{"error": refused.shape})
+	writeJSON(w, status, map[string]any{"error": shape})
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

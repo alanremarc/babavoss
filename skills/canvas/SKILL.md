@@ -20,19 +20,19 @@ description: >-
 
 | File | Holds | May read |
 | --- | --- | --- |
-| `blueprint.ts` | state, `view`, `act`, where a card lands, which cards form a group | the state |
+| `firmware.ts` | state, `view`, `act`, where a card lands, which cards form a group | the state |
 | `facts.ts` | the type of the view's facts, and the card width | nothing |
 | `text.ts` | the view told for an agent | a view |
 | `ui/` | the view drawn for a person | a view |
 
-- **Decide in `blueprint.ts` whatever both tellings must agree on,** and put it in `facts`: a card's height, the groups, the reading order. If `text.ts` and `ui/` each work it out, they will differ.
+- **Decide in `firmware.ts` whatever both tellings must agree on,** and put it in `facts`: a card's height, the groups, the reading order. If `text.ts` and `ui/` each work it out, they will differ.
 - **A card's height follows from its text** (`heightOf`). `ui/board.tsx` draws that height and clips. Change the type size there and the constants here together, then look at a card with six lines of text.
 - **`groups` is derived in every view.** `CLOSE` decides what stands close, `GAP` how far apart the program puts cards of one group, and `GAP` must stay below `CLOSE`.
 - **A card's id is never used twice,** so what somebody said about `c3` stays true.
 
 ## When changing it
 
-- **Attend — The text is the interface for agents.** Its exact words are pinned in `blueprint.spec.ts`. Read a changed snapshot as an agent would before you accept it.
+- **Attend — The text is the interface for agents.** Its exact words are pinned in `firmware.spec.ts`. Read a changed snapshot as an agent would before you accept it.
 - **Attend — Parts and keys.** A part is sent again whenever its words change. Keep guidance (`how`) apart from what changes, and keep a group's key while its first card stays.
 - **Attend — Every offered action has a place in the text.** A spec fails if one lands under "You can also:".
 - **Mute — Guidance in this file.** How to work on a canvas belongs in `text.ts`, where every agent reads it.

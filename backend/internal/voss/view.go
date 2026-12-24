@@ -34,7 +34,7 @@ func (v *Voss) viewForAgent(ctx context.Context, req contracts.ApiViewRequest) (
 		if err != nil {
 			text = "the view that waited on the person failed: " + err.Error()
 		}
-		v.babas.NoteAnswered(baba.id, baba.skill, text)
+		v.babas.NoteAnswered(baba.id, baba.skill(), text)
 	})
 	if held != nil {
 		return contracts.ApiViewResponse{}, contracts.HostErrorShape{
@@ -80,7 +80,7 @@ func (v *Voss) readForAgent(ctx context.Context, op *operation, req contracts.Ap
 	})
 	return contracts.ApiViewResponse{
 		BabaID:  baba.id,
-		Skill:   baba.skill,
+		Skill:   baba.skill(),
 		Notices: v.babas.DrainNotices(),
 		Result:  read,
 		Waiting: v.held.of(baba.id),

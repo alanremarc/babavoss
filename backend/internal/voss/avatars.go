@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
@@ -46,32 +47,19 @@ func blueprintAvatarURL(homeDir, skill, svg string) string {
 	return fmt.Sprintf("%sblueprints/%s.svg?%s", avatarPath, url.PathEscape(skill), query.Encode())
 }
 
-// blueprintAvatars gives the image a skill's author drew, "" for none, and whether the folder has the skill at all.
-type blueprintAvatars func(homeDir, skill string) (svg string, found bool)
-
-// blueprintAvatars answers for many babas at once and reads every folder's blueprints one time.
-func (v *Voss) blueprintAvatars(ctx context.Context) blueprintAvatars {
-	byHome := make(map[string]map[string]string)
-	return func(homeDir, skill string) (string, bool) {
-		drawn, read := byHome[homeDir]
-		if !read {
-			drawn, _ = v.skills.Avatars(ctx, homeDir)
-			byHome[homeDir] = drawn
-		}
-		svg, found := drawn[skill]
-		return svg, found
+// drawnFor is the blueprint's image beside a baba, as its author drew it, or "" for none. Without a baba it is the one a
+// folder knows by the name.
+func (v *Voss) drawnFor(ctx context.Context, homeDir, babaID, name string) string {
+	var skill *contracts.DiscoveredSkill
+	if baba, err := v.knownBaba(ctx, babaID); err == nil && baba != nil {
+		skill, _ = v.firmwareOf(ctx, baba)
+	} else {
+		skill, _ = v.skills.Find(ctx, homeDir, name)
 	}
-}
-
-// drawnFor is the blueprint's image beside a baba: the blueprint's own as it is now, or the one the baba brought along.
-func (v *Voss) drawnFor(homeDir, babaID, skill string, blueprints blueprintAvatars) string {
-	if svg, found := blueprints(homeDir, skill); found {
-		return svg
+	if skill == nil {
+		return ""
 	}
-	if code, _ := v.saves.Code(babaID); code != nil {
-		return code.Avatar
-	}
-	return ""
+	return skill.Avatar
 }
 
 // babaAvatar finds a baba's image, wherever the baba is. One that was deleted still shows the default for its id.
@@ -99,7 +87,7 @@ func (v *Voss) serveAvatar(w http.ResponseWriter, r *http.Request) {
 		svg = v.babaAvatar(r.Context(), id)
 	case "blueprints":
 		homeDir := v.abs(r.URL.Query().Get("homeDir"))
-		svg = avatarOfBlueprint(id, v.drawnFor(homeDir, r.URL.Query().Get("baba"), id, v.blueprintAvatars(r.Context())))
+		svg = avatarOfBlueprint(id, v.drawnFor(r.Context(), homeDir, r.URL.Query().Get("baba"), id))
 	default:
 		http.NotFound(w, r)
 		return

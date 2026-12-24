@@ -24,13 +24,24 @@ type identity struct {
 // facts is what the voss knows of a baba besides its state.
 type facts struct {
 	identity
-	homeDir string // the folder it points at
-	title   string // what it is about now
-	change  *contracts.BabaChange
-	program *contracts.DiscoveredSkill // the baba's own code, as its VM runs it
-	source  contracts.SkillSourceKind  // where its firmware comes from
-	wroteBy *string                    // the version that wrote the body on disk, or nil when there is no body
-	onlyHot bool                       // an accepted change is not saved yet: a quiet one, or one whose save failed
+	homeDir  string // the folder it points at
+	firmware string // the path of the file that runs it
+	skill    string // what that firmware calls itself
+	title    string // what it is about now
+	change   *contracts.BabaChange
+	program  *contracts.DiscoveredSkill // the firmware as its run read it, or the last one did
+	waits    *waiting                   // set while no run could start
+	wroteBy  *string                    // the version that wrote the body on disk, or nil when there is no body
+	onlyHot  bool                       // an accepted change is not saved yet: a quiet one, or one whose save failed
+}
+
+// waiting is why no run of a baba could start.
+type waiting struct {
+	reason  string
+	version string // of the firmware that could not run it, or "" when none was there
+	// wanted says that the baba was to be awake, so it wakes as soon as its firmware changes. One that was closed
+	// meanwhile stays asleep.
+	wanted bool
 }
 
 // othersBody says whether the body on disk was written by another version than the one the baba runs.
@@ -38,7 +49,7 @@ func (f facts) othersBody() bool {
 	return f.wroteBy != nil && *f.wroteBy != f.version()
 }
 
-// version names the code the baba runs, or "" before it first woke.
+// version names the firmware the baba runs, or "" before it first woke.
 func (f facts) version() string {
 	if f.program == nil {
 		return ""
@@ -48,10 +59,9 @@ func (f facts) version() string {
 
 // liveBaba is a baba this voss has met. It stays while the baba sleeps, until nothing of the baba is left.
 type liveBaba struct {
-	id    string
-	skill string
+	id string
 
-	// turn is held by whoever works on the baba: one view, action, reload, or change at a time.
+	// turn is held by whoever works on the baba: one view, action, run, or change at a time.
 	turn chan struct{}
 
 	mu          sync.Mutex
@@ -71,6 +81,15 @@ func (b *liveBaba) facts() facts {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.known
+}
+
+// skill is what the baba's firmware calls itself.
+func (b *liveBaba) skill() string { return b.facts().skill }
+
+// isWanted says whether a baba that has no run was to be awake: its firmware could not run it, or a tab shows it.
+func (b *liveBaba) isWanted() bool {
+	waits := b.facts().waits
+	return waits != nil && waits.wanted || len(b.openScreens()) > 0
 }
 
 // learn changes what is known.
@@ -93,7 +112,8 @@ func (b *liveBaba) setBirth(birth contracts.Birth) {
 	})
 }
 
-// take adopts who a sleeping baba is and its last change from its folder. One that was never saved keeps what it was born with.
+// take adopts who a sleeping baba is, its firmware, and its last change from its folder. One that was never saved keeps what
+// it was born with.
 func (b *liveBaba) take(saved *contracts.SavedBaba) {
 	b.learn(func(known *facts) {
 		if saved == nil {
@@ -101,6 +121,7 @@ func (b *liveBaba) take(saved *contracts.SavedBaba) {
 			return
 		}
 		known.identity = identity{name: saved.Name, avatar: saved.Avatar, chosen: saved.Chosen}
+		known.firmware, known.skill = saved.Firmware, saved.Skill
 		known.title, known.change = saved.Title, saved.Change
 	})
 }
@@ -114,12 +135,13 @@ func (b *liveBaba) envelope(gen int, body *contracts.Found) contracts.SavedBaba 
 	return contracts.SavedBaba{
 		SchemaVersion: 1,
 		BabaID:        b.id,
-		Skill:         b.skill,
+		Skill:         known.skill,
 		Name:          known.name,
 		Avatar:        known.avatar,
 		Chosen:        known.chosen,
 		Title:         known.title,
 		HomeDir:       known.homeDir,
+		Firmware:      known.firmware,
 		Gen:           gen,
 		SavedAt:       nowISO(),
 		Change:        known.change,
@@ -201,23 +223,23 @@ func (v *Voss) liveBabas() []*liveBaba {
 	return slices.Collect(maps.Values(v.live))
 }
 
-// meet returns the baba of an id, asleep when the voss did not know it. One it knows goes on pointing at its folder.
-func (v *Voss) meet(babaID, skill, homeDir string) *liveBaba {
+// meet returns the baba of an id, asleep when the voss did not know it. One it knows stays as it is.
+func (v *Voss) meet(babaID, skill, homeDir, firmware string) *liveBaba {
 	v.liveMu.Lock()
 	defer v.liveMu.Unlock()
 	baba, met := v.live[babaID]
 	if !met {
 		baba = &liveBaba{
 			id:      babaID,
-			skill:   skill,
-			known:   facts{homeDir: homeDir},
+			known:   facts{homeDir: homeDir, firmware: firmware, skill: skill},
 			turn:    make(chan struct{}, 1),
 			screens: make(map[*screen]bool),
 			usedAt:  time.Now(),
 		}
 		v.live[babaID] = baba
 	}
-	v.babas.Register(babaID, skill, baba.facts().homeDir, 0)
+	known := baba.facts()
+	v.babas.Register(babaID, known.skill, known.homeDir, 0)
 	return baba
 }
 

@@ -48035,23 +48035,8 @@ function MenuActionTwice({
   }, undefined, false, undefined, this);
 }
 
-// frontend/hud/retry-update.tsx
-var jsx_dev_runtime20 = __toESM(require_jsx_dev_runtime(), 1);
-function RetryUpdate({ babaId }) {
-  const { loadingIds, reloadBaba } = useStudio();
-  const retrying = loadingIds.has(babaId);
-  return /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("button", {
-    type: "button",
-    "data-action": "retry-update",
-    disabled: retrying,
-    onClick: () => void reloadBaba(babaId),
-    className: cn("shrink-0 cursor-pointer rounded-[3px] text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground", RING),
-    children: retrying ? "Trying again" : "Try again"
-  }, undefined, false, undefined, this);
-}
-
 // frontend/hud/baba-menu.tsx
-var jsx_dev_runtime21 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime20 = __toESM(require_jsx_dev_runtime(), 1);
 function BabaMenu({
   baba,
   inView,
@@ -48068,116 +48053,110 @@ function BabaMenu({
     close();
     run();
   };
-  return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("div", {
     "data-slot": "baba-menu",
     "data-baba-id": baba.babaId,
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuHead, {
-        mark: /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(BabaAvatar, {
+      /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuHead, {
+        mark: /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(BabaAvatar, {
           baba,
           muted: !awake,
           className: "h-5"
         }, undefined, false, undefined, this),
-        children: renaming ? /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(BabaNameField, {
+        children: renaming ? /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(BabaNameField, {
           baba,
           onDone: () => setRenaming(false),
           className: "-ml-1 h-6 min-w-0 flex-1 px-1"
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(jsx_dev_runtime21.Fragment, {
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(jsx_dev_runtime20.Fragment, {
           children: [
-            /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("span", {
               className: "max-w-[45%] shrink-0 truncate font-semibold",
               children: babaName(baba)
             }, undefined, false, undefined, this),
-            subject && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
+            subject && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("span", {
               className: "min-w-0 truncate text-muted-foreground",
               children: subject
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("span", {
               className: "ml-auto shrink-0 pl-1 text-meta text-subtle-foreground",
               children: statusOf(baba)
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuNote, {
-        children: /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuNote, {
+        children: /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("span", {
           className: "line-clamp-2 min-w-0",
           title: change,
           children: [change, timeAgo(changedAt(baba))].filter(Boolean).join(", ")
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      baba.updateFailed && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuNote, {
-        className: "gap-2",
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
-            className: "min-w-0 truncate",
-            title: baba.updateFailed,
-            children: [
-              /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
-                className: "text-warning",
-                children: "Runs its old code."
-              }, undefined, false, undefined, this),
-              " ",
-              baba.updateFailed
-            ]
-          }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(RetryUpdate, {
-            babaId: baba.babaId
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAddresses, {
+      baba.waits && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuNote, {
+        children: /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("span", {
+          className: "line-clamp-3 min-w-0",
+          title: baba.waits,
+          children: [
+            /* @__PURE__ */ jsx_dev_runtime20.jsxDEV("span", {
+              className: "text-warning",
+              children: "Waits."
+            }, undefined, false, undefined, this),
+            " ",
+            baba.waits
+          ]
+        }, undefined, true, undefined, this)
+      }, undefined, false, undefined, this),
+      /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAddresses, {
         address: baba.address
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuActions, {
+      /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuActions, {
         children: [
-          !inView && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          !inView && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "open",
             onRun: then(() => onPick(baba)),
             children: "Open"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "rename",
             onRun: () => setRenaming(true),
             children: "Rename"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "new-avatar",
             onRun: () => void redrawBaba(baba.babaId),
             children: "New avatar"
           }, undefined, false, undefined, this),
-          (isAwake(baba) || baba.updateFailed) && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          (isAwake(baba) || baba.waits) && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "restart",
             onRun: then(() => reloadBaba(baba.babaId)),
             children: "Restart"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "reset",
             onRun: () => void resetBaba(baba.babaId),
             children: "Reset"
           }, undefined, false, undefined, this),
-          baba.canUndo && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          baba.canUndo && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "undo",
             onRun: () => void undoBaba(baba.babaId),
             children: "Undo"
           }, undefined, false, undefined, this),
-          isOpen(baba) && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          isOpen(baba) && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "sleep",
             onRun: then(() => closeBaba(baba.babaId)),
             children: "Put to sleep"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "pop-out",
             onRun: then(() => window.open(baba.url, "_blank", "noopener")),
             children: "Pop out"
           }, undefined, false, undefined, this),
-          skill && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
+          skill && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "show-skill",
             onRun: then(() => navigate(placeIn(skillPageOf(skill), baba.homeDir))),
             children: "Show skill"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuActionTwice, {
+          /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuActionTwice, {
             action: "delete",
             sure: "Delete for good?",
             onRun: then(() => deleteBaba(baba.babaId)),
@@ -48190,9 +48169,9 @@ function BabaMenu({
 }
 
 // frontend/hud/bar.tsx
-var jsx_dev_runtime22 = __toESM(require_jsx_dev_runtime(), 1);
-function dotOf({ waiting, updateFailed, unread }) {
-  return waiting ? "bg-destructive animate-pulse motion-reduce:animate-none" : updateFailed ? "bg-warning" : unread ? "bg-primary" : null;
+var jsx_dev_runtime21 = __toESM(require_jsx_dev_runtime(), 1);
+function dotOf({ waiting, stopped, unread }) {
+  return waiting ? "bg-destructive animate-pulse motion-reduce:animate-none" : stopped ? "bg-warning" : unread ? "bg-primary" : null;
 }
 function Bar({
   baba,
@@ -48204,11 +48183,11 @@ function Bar({
   const words = [
     baba ? babaHint(baba) : "",
     signals.waiting ? "A call waits for you" : "",
-    signals.updateFailed ? "It runs its old code" : "",
+    signals.stopped ? "It waits for its firmware" : "",
     signals.unread ? "Another baba changed" : "",
     "Switch: Ctrl K or ⌘ K"
   ].filter(Boolean);
-  const button = /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("button", {
+  const button = /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("button", {
     type: "button",
     "data-slot": "bar",
     "aria-label": words.join(". ").replaceAll(`
@@ -48219,26 +48198,26 @@ function Bar({
     onClick: onOpen,
     className: cn("relative flex h-7 cursor-pointer items-center rounded-full border border-border bg-popover text-muted-foreground shadow-popover transition-colors hover:border-foreground/30 hover:text-foreground", baba ? "px-[3px]" : "w-7 justify-center", RING),
     children: [
-      baba ? /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(BabaAvatar, {
+      baba ? /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(BabaAvatar, {
         baba,
         className: "h-5"
-      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(Search, {
+      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(Search, {
         "aria-hidden": true,
         className: "size-3.5"
       }, undefined, false, undefined, this),
-      dot && /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("span", {
+      dot && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
         "aria-hidden": true,
         "data-slot": "bar-dot",
         className: cn("absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-popover", dot)
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  return menu ? /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(Menu2, {
+  return menu ? /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(Menu2, {
     side: "top",
     menu,
     className: "flex self-start",
     children: button
-  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("div", {
+  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("div", {
     className: "flex self-start",
     children: button
   }, undefined, false, undefined, this);
@@ -48397,7 +48376,7 @@ async function readSkill(api, folder, skill) {
 }
 
 // frontend/hud/held-calls.tsx
-var jsx_dev_runtime23 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime22 = __toESM(require_jsx_dev_runtime(), 1);
 function HeldCallCard({ call, onPick }) {
   const { api, babas, folders, here, navigate, notify } = useStudio();
   const [answering, setAnswering] = import_react25.useState(false);
@@ -48411,15 +48390,15 @@ function HeldCallCard({ call, onPick }) {
       notify(res.error.message);
     }
   };
-  return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("div", {
     role: "alert",
     "data-slot": "held-call",
     className: "flex items-center gap-3 rounded-[13px] border border-border bg-popover px-3 py-2.5 text-body text-popover-foreground shadow-popover",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("div", {
         className: "flex min-w-0 flex-1 gap-2.5",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("a", {
+          /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("a", {
             href: pathOfUrl(call.studioUrl),
             "data-baba-id": call.babaId,
             "aria-label": "Show the baba that asks",
@@ -48432,45 +48411,45 @@ function HeldCallCard({ call, onPick }) {
             },
             className: "relative mt-px h-fit shrink-0 rounded-full outline-none hover:ring-[1.5px] hover:ring-foreground hover:ring-offset-2 hover:ring-offset-popover focus-visible:ring-2 focus-visible:ring-ring",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(BabaAvatar, {
+              /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(BabaAvatar, {
                 baba: baba ?? call,
                 className: "h-5"
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("span", {
                 "aria-hidden": true,
                 className: "absolute -top-0.5 -right-0.5 size-1.5 animate-pulse rounded-full bg-destructive ring-2 ring-popover"
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("div", {
             className: "flex min-w-0 flex-1 flex-col gap-0.5",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("p", {
+              /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("p", {
                 className: "flex min-w-0 items-baseline gap-2",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("span", {
                     className: "truncate font-medium",
                     children: call.label ?? call.call.replace(/^host\./, "")
                   }, undefined, false, undefined, this),
-                  call.kind && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
+                  call.kind && /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("span", {
                     className: "shrink-0 text-meta text-muted-foreground",
                     children: CALL_KIND_LABEL[call.kind]
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("p", {
+              /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("p", {
                 className: "line-clamp-3 font-mono text-meta wrap-anywhere text-foreground/80",
                 title: call.target,
                 children: call.target
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("p", {
+              /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("p", {
                 className: "truncate text-meta text-muted-foreground",
                 children: [
-                  elsewhere && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(jsx_dev_runtime23.Fragment, {
+                  elsewhere && /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(jsx_dev_runtime22.Fragment, {
                     children: [
                       "In",
                       " ",
-                      /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("a", {
+                      /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("a", {
                         href: placeIn("/", elsewhere.path),
                         title: elsewhere.displayPath,
                         onClick: (e) => {
@@ -48494,16 +48473,16 @@ function HeldCallCard({ call, onPick }) {
           }, undefined, true, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("div", {
         className: "flex shrink-0 flex-col gap-1.5",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Button, {
+          /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(Button, {
             size: "sm",
             disabled: answering,
             onClick: () => void answer(true),
             children: "Approve"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Button, {
+          /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(Button, {
             size: "sm",
             variant: "outline",
             disabled: answering,
@@ -48520,10 +48499,10 @@ function HeldCalls({ onPick }) {
   if (heldCalls.length === 0) {
     return null;
   }
-  return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime22.jsxDEV("section", {
     "aria-label": "Calls waiting for you",
     className: "flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto",
-    children: heldCalls.map((call) => /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(HeldCallCard, {
+    children: heldCalls.map((call) => /* @__PURE__ */ jsx_dev_runtime22.jsxDEV(HeldCallCard, {
       call,
       onPick
     }, call.id, false, undefined, this))
@@ -48744,27 +48723,27 @@ function vossFacts(bootstrap) {
 }
 
 // frontend/parts/folder-face.tsx
-var jsx_dev_runtime24 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime23 = __toESM(require_jsx_dev_runtime(), 1);
 function FolderMark({ folder }) {
   const Icon = folder.isWorktree ? FolderGit2 : Folder;
-  return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
     "aria-hidden": true,
     "data-slot": "folder-mark",
     className: "grid size-5 shrink-0 place-items-center text-muted-foreground",
-    children: /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(Icon, {
+    children: /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(Icon, {
       className: "size-3.5"
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
 function FolderName({ folder }) {
   const { name, branch } = folderParts(folder);
-  return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(jsx_dev_runtime24.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(jsx_dev_runtime23.Fragment, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
         className: "truncate",
         children: name
       }, undefined, false, undefined, this),
-      branch && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(BranchName, {
+      branch && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(BranchName, {
         branch,
         className: "truncate"
       }, undefined, false, undefined, this)
@@ -48776,11 +48755,11 @@ function BranchName({
   className
 }) {
   const cut = branch.lastIndexOf("/") + 1;
-  return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
     "data-slot": "branch-name",
     className: cn("text-meta font-normal text-muted-foreground", className),
     children: [
-      cut > 0 && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
+      cut > 0 && /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("span", {
         className: "opacity-60",
         children: branch.slice(0, cut)
       }, undefined, false, undefined, this),
@@ -48790,14 +48769,14 @@ function BranchName({
 }
 
 // frontend/parts/voss-face.tsx
-var jsx_dev_runtime25 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime24 = __toESM(require_jsx_dev_runtime(), 1);
 function VossMark() {
-  return /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("svg", {
+  return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("svg", {
     "aria-hidden": true,
     viewBox: "0 0 22 22",
     className: "size-5 shrink-0",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("circle", {
+      /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("circle", {
         cx: "11",
         cy: "11",
         r: "9.2",
@@ -48805,19 +48784,19 @@ function VossMark() {
         stroke: "currentColor",
         strokeWidth: "1.6"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("circle", {
+      /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("circle", {
         cx: "11",
         cy: "7.4",
         r: "2",
         fill: "currentColor"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("circle", {
+      /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("circle", {
         cx: "7.8",
         cy: "13",
         r: "2",
         fill: "currentColor"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("circle", {
+      /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("circle", {
         cx: "14.2",
         cy: "13",
         r: "2",
@@ -49278,7 +49257,7 @@ function usePlaceAt(api, path, folder) {
 }
 
 // frontend/hud/folder-menu.tsx
-var jsx_dev_runtime26 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime25 = __toESM(require_jsx_dev_runtime(), 1);
 function FolderMenu({
   folder,
   go,
@@ -49289,48 +49268,48 @@ function FolderMenu({
     close();
     go(placeIn(place, folder.path));
   };
-  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("div", {
     "data-slot": "folder-menu",
     "data-folder": folder.path,
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuHead, {
-        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FolderMark, {
+      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(MenuHead, {
+        mark: /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(FolderMark, {
           folder
         }, undefined, false, undefined, this),
-        children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+        children: /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("span", {
           className: "flex min-w-0 items-baseline gap-2 font-semibold",
-          children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FolderName, {
+          children: /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(FolderName, {
             folder
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuNote, {
+      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(MenuNote, {
         children: [
-          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("span", {
             className: "truncate",
             title: folder.path,
             children: folder.displayPath
           }, undefined, false, undefined, this),
-          folder.missing && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+          folder.missing && /* @__PURE__ */ jsx_dev_runtime25.jsxDEV("span", {
             className: "shrink-0 text-warning",
             children: "Folder missing"
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuActions, {
+      /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(MenuActions, {
         children: [
-          !inView && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAction, {
+          !inView && /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(MenuAction, {
             action: "open",
             onRun: to("/"),
             children: "Open"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(MenuAction, {
             action: "audit",
             onRun: to(AUDIT),
             children: "Audit"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime25.jsxDEV(MenuAction, {
             action: "copy-path",
             onRun: () => {
               navigator.clipboard?.writeText(folder.path);
@@ -49345,19 +49324,19 @@ function FolderMenu({
 }
 
 // frontend/hud/palette-row.tsx
-var jsx_dev_runtime27 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime26 = __toESM(require_jsx_dev_runtime(), 1);
 var NOTE = "shrink-0 text-meta text-muted-foreground tabular-nums";
 var FACE = "flex h-5 w-10 shrink-0 items-center";
 function NameInRow({ folder, nested }) {
   const { name, branch } = folderParts(folder);
-  return /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
     className: "flex min-w-0 items-baseline gap-2",
     children: [
-      !(nested && branch) && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+      !(nested && branch) && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
         className: "truncate font-medium",
         children: name
       }, undefined, false, undefined, this),
-      branch && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(BranchName, {
+      branch && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(BranchName, {
         branch,
         className: cn("truncate", nested && "text-body text-foreground/85")
       }, undefined, false, undefined, this)
@@ -49371,44 +49350,44 @@ function faceOf(row, state) {
       const awake = isAwake(baba) || Boolean(baba.runsElsewhere);
       const at = changedAt(baba);
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(BabaAvatar, {
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(BabaAvatar, {
           baba,
           muted: !awake,
           className: "h-5"
         }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+        name: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
           children: [
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: cn("min-w-0 truncate", !awake && "text-muted-foreground"),
               children: babaAbout(baba)
             }, undefined, false, undefined, this),
-            state.named && baba.name && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            state.named && baba.name && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: cn(NOTE, "max-w-40 truncate"),
               children: baba.name
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        note: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+        note: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
           children: [
-            baba.updateFailed ? /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            baba.waits ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "shrink-0 text-meta text-warning",
-              children: "Runs its old code"
-            }, undefined, false, undefined, this) : baba.runsElsewhere && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+              children: "Waits"
+            }, undefined, false, undefined, this) : baba.runsElsewhere && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: NOTE,
               children: "In another voss"
             }, undefined, false, undefined, this),
-            state.unread && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            state.unread && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               "aria-hidden": true,
               className: "size-1.5 shrink-0 rounded-full bg-primary"
             }, undefined, false, undefined, this),
-            row.from && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            row.from && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: cn(NOTE, "max-w-40 truncate"),
               children: row.from
             }, undefined, false, undefined, this),
-            state.inView ? /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            state.inView ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: NOTE,
               children: "in view"
-            }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("time", {
+            }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("time", {
               dateTime: at,
               className: cn(NOTE, "min-w-7 text-right"),
               children: timeAgo(at, state.now)
@@ -49419,7 +49398,7 @@ function faceOf(row, state) {
           `${babaName(baba)}, ${babaAbout(baba)}, ${state.inView ? "in view" : statusOf(baba)}`,
           row.from ? `in ${row.from}` : "",
           changeOf(baba),
-          baba.updateFailed ? "Runs its old code" : "",
+          baba.waits ? "Waits" : "",
           state.unread ? "Changed since you saw it" : ""
         ].filter(Boolean).join(". "),
         title: babaHint(baba),
@@ -49429,29 +49408,29 @@ function faceOf(row, state) {
     case "firmware": {
       const { entry } = row;
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(BlueprintAvatar, {
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(BlueprintAvatar, {
           src: entry.avatar,
           className: "h-5"
         }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+        name: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
           children: [
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "shrink-0 font-medium",
               children: entry.skill
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "min-w-0 truncate text-meta text-muted-foreground",
               children: entry.description
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        note: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+        note: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
           children: [
-            row.from && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            row.from && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: cn(NOTE, "max-w-40 truncate"),
               children: row.from
             }, undefined, false, undefined, this),
-            state.named && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            state.named && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: NOTE,
               children: entry.opensBabas ? "New baba" : "Skill"
             }, undefined, false, undefined, this)
@@ -49466,14 +49445,14 @@ function faceOf(row, state) {
       const { name, branch } = folderParts(folder);
       const held = folder.missing ? "Folder missing" : running > 0 ? `${running} running` : babas === 0 ? "No babas" : "";
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(FolderMark, {
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FolderMark, {
           folder
         }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(NameInRow, {
+        name: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(NameInRow, {
           folder,
           nested: Boolean(row.depth)
         }, undefined, false, undefined, this),
-        note: held && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+        note: held && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
           className: folder.missing ? "shrink-0 text-meta text-warning" : NOTE,
           children: held
         }, undefined, false, undefined, this),
@@ -49484,23 +49463,23 @@ function faceOf(row, state) {
     }
     case "file":
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(FileCode, {
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FileCode, {
           "aria-hidden": true,
           className: "mx-[3px] size-3.5 text-muted-foreground"
         }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+        name: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
           children: [
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "shrink-0 font-medium",
               children: row.place.name
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "min-w-0 truncate text-meta text-muted-foreground",
               children: row.place.description
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        note: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+        note: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
           className: NOTE,
           children: [
             "New baba in ",
@@ -49512,11 +49491,11 @@ function faceOf(row, state) {
       };
     case "voss":
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
           className: "text-muted-foreground",
-          children: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(VossMark, {}, undefined, false, undefined, this)
+          children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(VossMark, {}, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+        name: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
           className: "truncate",
           children: state.atVoss ? "Settings and audit of this voss" : "Every folder"
         }, undefined, false, undefined, this),
@@ -49535,23 +49514,23 @@ function PaletteLine({
   onEnter
 }) {
   const face = faceOf(row, state);
-  const content = /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+  const content = /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
         className: FACE,
-        children: state.busy ? /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+        children: state.busy ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
           className: MARK,
-          children: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(LoaderCircle, {
+          children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(LoaderCircle, {
             "aria-hidden": true,
             className: "size-3.5 animate-spin text-muted-foreground"
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this) : face.mark
       }, undefined, false, undefined, this),
-      row.kind === "voss" && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+      row.kind === "voss" && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
         className: "shrink-0 font-medium",
         children: vossName
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
         className: cn("flex min-w-0 flex-1 items-baseline gap-2", row.kind === "voss" && "text-meta text-muted-foreground"),
         children: face.name
       }, undefined, false, undefined, this),
@@ -49578,9 +49557,9 @@ function PaletteLine({
     className: cn("group/line flex scroll-my-1.5 items-center rounded-[7px] text-foreground data-menu-open:bg-foreground/[0.07]", state.selected && "bg-selection/16 data-menu-open:bg-selection/16 dark:bg-selection/28 dark:data-menu-open:bg-selection/28")
   };
   const quiet = cn("opacity-0 group-hover/line:opacity-100 group-data-menu-open/line:opacity-100 pointer-coarse:opacity-100", state.selected && "opacity-100");
-  const inside = /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
+  const inside = /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(jsx_dev_runtime26.Fragment, {
     children: [
-      face.href ? /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("a", {
+      face.href ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("a", {
         ...inner,
         href: face.href,
         onClick: (e) => {
@@ -49590,13 +49569,13 @@ function PaletteLine({
           }
         },
         children: content
-      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("button", {
+      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
         ...inner,
         type: "button",
         onClick: onRun,
         children: content
       }, undefined, false, undefined, this),
-      onEnter && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("button", {
+      onEnter && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("button", {
         type: "button",
         tabIndex: -1,
         "data-enter": "",
@@ -49604,34 +49583,34 @@ function PaletteLine({
         title: "Look inside (Tab)",
         onClick: onEnter,
         className: cn("grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-[7px] text-muted-foreground hover:text-foreground", quiet),
-        children: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(ChevronRight, {
+        children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(ChevronRight, {
           "aria-hidden": true,
           className: "size-3.5"
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      menu && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuDots, {
+      menu && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuDots, {
         label: `The menu of ${face.label}`,
         className: cn("w-7", quiet)
       }, undefined, false, undefined, this),
-      !menu && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+      !menu && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
         "aria-hidden": true,
         className: "w-7 shrink-0"
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  return menu ? /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(Menu2, {
+  return menu ? /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(Menu2, {
     menu,
     side: "bottom",
     ...line,
     children: inside
-  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("div", {
+  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
     ...line,
     children: inside
   }, undefined, false, undefined, this);
 }
 
 // frontend/hud/skill-menu.tsx
-var jsx_dev_runtime28 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime27 = __toESM(require_jsx_dev_runtime(), 1);
 function SkillMenu({
   entry,
   go,
@@ -49642,44 +49621,44 @@ function SkillMenu({
     close();
     run();
   };
-  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("div", {
     "data-slot": "skill-menu",
     "data-skill": entry.skill,
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuHead, {
-        mark: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(BlueprintAvatar, {
+      /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuHead, {
+        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(BlueprintAvatar, {
           src: entry.avatar,
           className: "h-5"
         }, undefined, false, undefined, this),
-        children: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
+        children: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
           className: "truncate font-semibold",
           children: entry.skill
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      entry.description && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("p", {
+      entry.description && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("p", {
         className: "line-clamp-4 px-3 pb-2.5 text-meta text-muted-foreground",
         title: entry.description,
         children: entry.description
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuActions, {
+      /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuActions, {
         children: [
-          entry.opensBabas && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAction, {
+          entry.opensBabas && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
             action: "new-baba",
             onRun: then(onNew),
             children: "New baba"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
             action: "show-skill",
             onRun: then(() => go(skillPageOf(entry))),
             children: "Show skill"
           }, undefined, false, undefined, this),
-          entry.hasBlueprint && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAction, {
+          entry.hasBlueprint && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
             action: "skill-audit",
             onRun: then(() => go(skillPlace(entry.skill, "/audit"))),
             children: "Audit"
           }, undefined, false, undefined, this),
-          entry.hasSettings && /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAction, {
+          entry.hasSettings && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
             action: "skill-settings",
             onRun: then(() => go(skillPlace(entry.skill, "/settings"))),
             children: "Settings"
@@ -49691,25 +49670,25 @@ function SkillMenu({
 }
 
 // frontend/hud/voss-menu.tsx
-var jsx_dev_runtime29 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime28 = __toESM(require_jsx_dev_runtime(), 1);
 function VossMenu({
   voss,
   go,
   close
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("div", {
     "data-slot": "voss-menu",
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuHead, {
-        mark: /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(VossMark, {}, undefined, false, undefined, this),
-        children: /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuHead, {
+        mark: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(VossMark, {}, undefined, false, undefined, this),
+        children: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
           className: "truncate font-semibold",
           children: voss.name
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuNote, {
-        children: /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuNote, {
+        children: /* @__PURE__ */ jsx_dev_runtime28.jsxDEV("span", {
           className: "truncate",
           children: [
             "babavoss ",
@@ -49717,12 +49696,12 @@ function VossMenu({
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuAddresses, {
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAddresses, {
         address: voss.address
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuActions, {
+      /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuActions, {
         children: [
-          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAction, {
             action: "voss-audit",
             onRun: () => {
               close();
@@ -49730,7 +49709,7 @@ function VossMenu({
             },
             children: "Audit"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuAction, {
+          /* @__PURE__ */ jsx_dev_runtime28.jsxDEV(MenuAction, {
             action: "voss-settings",
             onRun: () => {
               close();
@@ -49745,7 +49724,7 @@ function VossMenu({
 }
 
 // frontend/hud/palette.tsx
-var jsx_dev_runtime30 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime29 = __toESM(require_jsx_dev_runtime(), 1);
 function useNow(everyMs) {
   const [now, setNow] = import_react30.useState(() => Date.now());
   import_react30.useEffect(() => {
@@ -49755,10 +49734,10 @@ function useNow(everyMs) {
   return now;
 }
 function Key({ name, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
     className: "flex shrink-0 items-center gap-1",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("kbd", {
+      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("kbd", {
         className: "font-sans text-foreground/80",
         children: name
       }, undefined, false, undefined, this),
@@ -49783,7 +49762,7 @@ function verbOf(row, inView, atVoss) {
 function detailOf(row) {
   switch (row?.kind) {
     case "baba":
-      return [babaName(row.baba), row.baba.updateFailed || changeOf(row.baba)].filter(Boolean).join(". ");
+      return [babaName(row.baba), row.baba.waits ? `Waits. ${row.baba.waits}` : changeOf(row.baba)].filter(Boolean).join(". ");
     case "firmware":
       return row.entry.description;
     case "folder":
@@ -49973,12 +49952,12 @@ function Palette({
       }
     }
   };
-  const vossMenu = (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(VossMenu, {
+  const vossMenu = (close) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(VossMenu, {
     voss,
     go,
     close
   }, undefined, false, undefined, this);
-  const folderMenu = (folder) => (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(FolderMenu, {
+  const folderMenu = (folder) => (close) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(FolderMenu, {
     folder,
     inView: folder.path === inside?.path,
     go,
@@ -49989,7 +49968,7 @@ function Palette({
       case "baba":
         return babaMenu(row.baba);
       case "firmware":
-        return (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(SkillMenu, {
+        return (close) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(SkillMenu, {
           entry: row.entry,
           go: (to) => go(placeIn(to, row.into)),
           onNew: () => void newBaba(row.entry.skill, row.into),
@@ -50018,7 +49997,7 @@ function Palette({
   const status = statusLine();
   const name = inside ? `Find in ${folderLabel(inside)}` : "Find a baba or a folder, or type a path";
   const detail = detailOf(current);
-  return /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("section", {
     role: alone ? undefined : "dialog",
     "aria-modal": alone ? undefined : true,
     "aria-label": alone ? "Babas and folders" : "Switch to a baba",
@@ -50032,14 +50011,14 @@ function Palette({
     },
     className: "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-[13px] border border-border bg-popover text-body text-popover-foreground shadow-popover",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("div", {
         className: "flex h-11 shrink-0 items-center gap-2 border-b border-border-subtle pr-3 pl-3.5",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Menu2, {
+          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(Menu2, {
             menu: vossMenu,
             side: "bottom",
             className: "flex shrink-0",
-            children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("button", {
+            children: /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("button", {
               type: "button",
               tabIndex: -1,
               "data-slot": "palette-voss",
@@ -50047,35 +50026,35 @@ function Palette({
               title: voss.name,
               onClick: () => goTo({ kind: "voss" }),
               className: "cursor-pointer text-muted-foreground hover:text-foreground",
-              children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(VossMark, {}, undefined, false, undefined, this)
+              children: /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(VossMark, {}, undefined, false, undefined, this)
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
-          inside && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Menu2, {
+          inside && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(Menu2, {
             menu: folderMenu(inside),
             side: "bottom",
             "data-slot": "palette-inside",
             className: "flex max-w-[45%] min-w-0 shrink-0 items-center gap-1.5",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
                 className: "text-subtle-foreground select-none",
                 children: "/"
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(FolderMark, {
+              /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(FolderMark, {
                 folder: inside
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
                 className: "flex min-w-0 items-baseline gap-1.5 font-medium",
-                children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(FolderName, {
+                children: /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(FolderName, {
                   folder: inside
                 }, undefined, false, undefined, this)
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
                 className: "text-subtle-foreground select-none",
                 children: "/"
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("input", {
+          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("input", {
             ref: inputRef,
             type: "text",
             role: "combobox",
@@ -50095,25 +50074,25 @@ function Palette({
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("div", {
         ref: listRef,
         id: "palette-list",
         role: "listbox",
         "aria-label": name,
         className: "min-h-0 overflow-y-auto overscroll-contain px-1.5 py-1.5",
         children: [
-          groups.map((group) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
+          groups.map((group) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("div", {
             role: "group",
             "aria-label": group.label,
             "data-group": group.key,
             className: "flex flex-col not-first:pt-1.5",
             children: [
-              group.label && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
+              group.label && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("div", {
                 "aria-hidden": true,
                 className: "flex items-baseline gap-2 px-2 pt-1 pb-1 text-meta text-muted-foreground",
                 children: [
                   group.label,
-                  group.more && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+                  group.more && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
                     className: "text-subtle-foreground",
                     children: [
                       group.more,
@@ -50122,7 +50101,7 @@ function Palette({
                   }, undefined, true, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              group.rows.map((row) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(PaletteLine, {
+              group.rows.map((row) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(PaletteLine, {
                 row,
                 state: {
                   selected: row.key === selected,
@@ -50141,39 +50120,39 @@ function Palette({
               }, row.key, false, undefined, this))
             ]
           }, group.key, true, undefined, this)),
-          /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("p", {
+          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("p", {
             role: "status",
             className: cn("px-2 py-1.5 text-muted-foreground", !status && "sr-only"),
             children: status
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("footer", {
+      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("footer", {
         "data-slot": "palette-foot",
         className: "flex h-8 shrink-0 items-center gap-3 border-t border-border-subtle px-3.5 text-meta text-muted-foreground",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
             className: "min-w-0 flex-1 truncate",
             title: detail,
             children: detail
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime29.jsxDEV("span", {
             "aria-hidden": true,
             className: "flex shrink-0 items-center gap-3",
             children: [
-              current && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
+              current && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(Key, {
                 name: "↵",
                 children: verbOf(current, current.kind === "baba" && current.baba.babaId === inViewId, atVoss)
               }, undefined, false, undefined, this),
-              current?.kind === "folder" && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
+              current?.kind === "folder" && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(Key, {
                 name: "Tab",
                 children: "Look inside"
               }, undefined, false, undefined, this),
-              current && menuOf(current) && !(current.kind === "voss" && atVoss) && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
+              current && menuOf(current) && !(current.kind === "voss" && atVoss) && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(Key, {
                 name: "→",
                 children: "Menu"
               }, undefined, false, undefined, this),
-              !query && level.kind !== "voss" && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
+              !query && level.kind !== "voss" && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(Key, {
                 name: "⌫",
                 children: "Up"
               }, undefined, false, undefined, this)
@@ -50186,19 +50165,19 @@ function Palette({
 }
 
 // frontend/hud/hud.tsx
-var jsx_dev_runtime31 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime30 = __toESM(require_jsx_dev_runtime(), 1);
 function PaletteStage({ children }) {
-  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
     "data-slot": "palette-stage",
     className: "pointer-events-none absolute inset-0 z-40 flex justify-center px-3",
-    children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
+    children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
       className: "absolute top-[max(0.75rem,calc(50%-15rem))] flex max-h-[min(30rem,calc(100%-1.5rem))] w-[36rem] max-w-[calc(100%-1.5rem)] flex-col",
       children
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
 function Corner({ children }) {
-  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
     "data-slot": "hud",
     className: "pointer-events-none absolute bottom-3 left-3 z-40 flex max-h-[calc(100%-1.5rem)] w-[27rem] max-w-[calc(100%-1.5rem)] flex-col justify-end gap-2 *:pointer-events-auto",
     children
@@ -50266,16 +50245,16 @@ function Hud({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [asked, close]);
   import_react31.useEffect(() => lookEverywhere(open), [lookEverywhere, open]);
-  const babaMenu = import_react31.useCallback((baba) => (shut) => /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(BabaMenu, {
+  const babaMenu = import_react31.useCallback((baba) => (shut) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(BabaMenu, {
     baba,
     inView: baba.babaId === activeBabaId,
     onPick: pick,
     close: shut
   }, undefined, false, undefined, this), [activeBabaId, pick]);
   const activeBaba = babas.find((baba) => baba.babaId === activeBabaId);
-  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(jsx_dev_runtime30.Fragment, {
     children: [
-      asked && !alone && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
+      asked && !alone && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("div", {
         "data-slot": "palette-scrim",
         onPointerDown: (e) => {
           e.preventDefault();
@@ -50285,16 +50264,16 @@ function Hud({
         },
         className: "absolute inset-0 z-30 bg-background/60"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Corner, {
+      /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Corner, {
         children: [
-          /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(HeldCalls, {
+          /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(HeldCalls, {
             onPick: pick
           }, undefined, false, undefined, this),
-          !open && settings.bar && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Bar, {
+          !open && settings.bar && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Bar, {
             baba: activeBaba,
             signals: {
               waiting: heldCalls.length > 0,
-              updateFailed: Boolean(activeBaba?.updateFailed),
+              stopped: Boolean(activeBaba?.waits),
               unread: babas.some((baba) => baba.homeDir === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
             },
             menu: activeBaba ? babaMenu(activeBaba) : null,
@@ -50302,8 +50281,8 @@ function Hud({
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      open && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(PaletteStage, {
-        children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Palette, {
+      open && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(PaletteStage, {
+        children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Palette, {
           alone,
           inViewId: activeBabaId,
           previousId: previousBabaId,
@@ -50701,14 +50680,14 @@ function countIn(skill, id) {
 }
 
 // frontend/pages/studio-page.tsx
-var jsx_dev_runtime32 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime31 = __toESM(require_jsx_dev_runtime(), 1);
 var PageBarContext = import_react32.createContext({
   nav: null,
   tools: null
 });
 function PageBar({ nav, tools }) {
   const slots = import_react32.useContext(PageBarContext);
-  return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(jsx_dev_runtime32.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
     children: [
       nav && slots.nav ? import_react_dom3.createPortal(nav, slots.nav) : null,
       tools && slots.tools ? import_react_dom3.createPortal(tools, slots.tools) : null
@@ -50720,19 +50699,19 @@ function Crumb({
   first = false,
   onClick
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(jsx_dev_runtime32.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
     children: [
-      !first && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("span", {
+      !first && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("span", {
         "aria-hidden": true,
         className: "shrink-0 text-meta text-subtle-foreground/50 select-none max-sm:hidden",
         children: "/"
       }, undefined, false, undefined, this),
-      onClick ? /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("button", {
+      onClick ? /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("button", {
         type: "button",
         onClick,
         className: cn("h-6 max-w-80 min-w-8 cursor-pointer truncate rounded-md px-1.5 text-body text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground max-sm:hidden", RING),
         children: label
-      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("span", {
+      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("span", {
         "aria-current": "page",
         className: "min-w-0 truncate px-1.5 text-body font-medium text-foreground",
         children: label
@@ -50747,11 +50726,11 @@ function IconButton({
   onClick,
   children
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Tooltip2, {
+  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Tooltip2, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(TooltipTrigger2, {
+      /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(TooltipTrigger2, {
         asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("button", {
+        children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("button", {
           type: "button",
           "aria-label": label,
           "aria-current": current ? "page" : undefined,
@@ -50761,7 +50740,7 @@ function IconButton({
           children
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(TooltipContent2, {
+      /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(TooltipContent2, {
         side: "bottom",
         children: label
       }, undefined, false, undefined, this)
@@ -50776,70 +50755,70 @@ function StudioPage({ scope, children }) {
   const skill = skillEntries.find((e) => e.skill === skillSlug);
   const auditOf = folderOf(route);
   const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2;
-  return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(PageBarContext.Provider, {
+  return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(PageBarContext.Provider, {
     value: { nav, tools },
     children: [
-      /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("header", {
+      /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("header", {
         "data-slot": "page-bar",
         className: "flex h-bar shrink-0 items-center gap-1 border-b border-border-subtle bg-background px-2.5",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("nav", {
+          /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("nav", {
             "aria-label": "Breadcrumbs",
             className: "flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden",
             children: [
-              skillSlug ? /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(jsx_dev_runtime32.Fragment, {
+              skillSlug ? /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
+                  /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Crumb, {
                     first: true,
                     label: skill?.title ?? skillSlug,
                     onClick: atSkill || !here ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))
                   }, undefined, false, undefined, this),
-                  scope.view === "audit" && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
+                  scope.view === "audit" && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Crumb, {
                     label: "Audit"
                   }, undefined, false, undefined, this)
                 ]
-              }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(jsx_dev_runtime32.Fragment, {
+              }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
+                  /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Crumb, {
                     first: true,
                     label: `${bootstrap.vossName} audit`,
                     onClick: auditOf ? () => navigate(AUDIT) : undefined
                   }, undefined, false, undefined, this),
-                  auditOf && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
+                  auditOf && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Crumb, {
                     label: folderLabel(folderAt(folders, auditOf))
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
                 ref: setNav,
                 className: "contents"
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
             ref: setTools,
             className: "flex shrink-0 items-center gap-1.5 empty:hidden"
           }, undefined, false, undefined, this),
-          skillSlug && skill?.hasBlueprint && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(IconButton, {
+          skillSlug && skill?.hasBlueprint && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(IconButton, {
             label: `${skill.title} audit`,
             slot: "skill-audit",
             current: scope.view === "audit",
             onClick: () => navigate(skillPlace(skillSlug, "/audit")),
-            children: /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Activity, {
+            children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Activity, {
               "aria-hidden": true
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
-          skillSlug && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(IconButton, {
+          skillSlug && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(IconButton, {
             label: `${skill?.title ?? skillSlug} settings`,
             slot: "settings",
             onClick: () => navigate(skillPlace(skillSlug, "/settings")),
-            children: /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Settings, {
+            children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Settings, {
               "aria-hidden": true
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime31.jsxDEV("div", {
         "data-slot": "studio-page",
         "data-view": scope.view,
         className: "relative flex min-h-0 flex-1 flex-col overflow-hidden",
@@ -50853,20 +50832,20 @@ function StudioPage({ scope, children }) {
 var import_react33 = __toESM(require_react(), 1);
 
 // frontend/parts/heading.tsx
-var jsx_dev_runtime33 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime32 = __toESM(require_jsx_dev_runtime(), 1);
 function Heading({ title, count, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("div", {
     className: "flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-2",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("h2", {
+      /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("h2", {
         className: "text-meta font-semibold text-muted-foreground",
         children: title
       }, undefined, false, undefined, this),
-      count !== undefined && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
+      count !== undefined && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("span", {
         className: "text-meta text-subtle-foreground tabular-nums",
         children: count
       }, undefined, false, undefined, this),
-      children && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("div", {
+      children && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("div", {
         className: "ml-auto flex items-center gap-1.5",
         children
       }, undefined, false, undefined, this)
@@ -50875,38 +50854,38 @@ function Heading({ title, count, children }) {
 }
 
 // frontend/pages/audit/events.tsx
-var jsx_dev_runtime34 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime33 = __toESM(require_jsx_dev_runtime(), 1);
 var PAGE = 80;
 var SEVERITY_TEXT = { error: "text-destructive", warn: "text-warning" };
 var GRID = "grid min-h-7 w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body max-sm:py-1.5 sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,3fr)_auto]";
 function EventRow({ line, name, onOpen }) {
   const Tag = onOpen ? "button" : "div";
-  return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Tag, {
+  return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Tag, {
     ...onOpen ? { type: "button", onClick: onOpen } : {},
     "data-slot": "audit-event",
     title: [line.text, line.detail].filter(Boolean).join(`
 `),
     className: cn(GRID, onOpen && cn("cursor-pointer hover:bg-foreground/[0.07]", RING)),
     children: [
-      /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(BabaAvatar, {
+      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(BabaAvatar, {
         baba: line,
         className: "h-4.5"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
         className: "truncate text-foreground/90",
         children: name
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
         className: "flex min-w-0 items-baseline gap-2 text-meta max-sm:col-span-2 max-sm:col-start-2 max-sm:row-start-2",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
             className: "min-w-0 truncate text-muted-foreground",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
                 className: "text-foreground/90",
                 children: line.text
               }, undefined, false, undefined, this),
-              line.detail && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+              line.detail && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
                 children: [
                   " ",
                   line.detail
@@ -50914,20 +50893,20 @@ function EventRow({ line, name, onOpen }) {
               }, undefined, true, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          line.count > 1 && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+          line.count > 1 && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
             className: "shrink-0 text-subtle-foreground tabular-nums",
             children: [
               "×",
               line.count
             ]
           }, undefined, true, undefined, this),
-          line.trouble && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("span", {
+          line.trouble && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("span", {
             className: cn("ml-auto shrink-0 font-medium", SEVERITY_TEXT[line.trouble.severity]),
             children: line.trouble.text
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("time", {
+      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("time", {
         dateTime: line.at,
         title: new Date(line.at).toLocaleString(),
         className: "w-9 text-right text-meta text-subtle-foreground tabular-nums max-sm:col-start-3 max-sm:row-start-1",
@@ -50955,16 +50934,16 @@ function AuditEvents({
     left -= cut.length;
     return cut.length > 0 ? [{ label: day.label, lines: cut }] : [];
   });
-  return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("section", {
     "aria-label": "Events",
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Heading, {
+      /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Heading, {
         title: "Events",
         count: events.length,
-        children: events.length > 0 && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(jsx_dev_runtime34.Fragment, {
+        children: events.length > 0 && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(jsx_dev_runtime33.Fragment, {
           children: [
-            /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Input, {
+            /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Input, {
               value: query,
               onChange: (e) => {
                 setQuery(e.target.value);
@@ -50975,7 +50954,7 @@ function AuditEvents({
               spellCheck: false,
               className: "h-6 w-32 text-meta md:text-meta"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(Segmented, {
+            /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(Segmented, {
               label: "Which events",
               size: "xs",
               value: filter,
@@ -50992,20 +50971,20 @@ function AuditEvents({
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      total === 0 && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("p", {
+      total === 0 && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("p", {
         className: "flex min-h-7 items-center px-2 text-body text-muted-foreground",
         children: events.length > 0 ? "No event matches" : recording ? "Nothing happened yet" : "Nothing was recorded"
       }, undefined, false, undefined, this),
-      page.map((day) => /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("div", {
+      page.map((day) => /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("div", {
         className: "flex flex-col",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("h3", {
+          /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("h3", {
             className: "flex h-7 items-end px-2 pb-1 text-meta text-subtle-foreground",
             children: day.label
           }, undefined, false, undefined, this),
           day.lines.map((line, i) => {
             const baba = babas.find((b) => b.babaId === line.babaId);
-            return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(EventRow, {
+            return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(EventRow, {
               line,
               name: baba ? babaName(baba) : line.skill,
               ...baba ? { onOpen: () => void openBaba(baba) } : {}
@@ -51013,7 +50992,7 @@ function AuditEvents({
           })
         ]
       }, day.label, true, undefined, this)),
-      total > shown && /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("button", {
+      total > shown && /* @__PURE__ */ jsx_dev_runtime33.jsxDEV("button", {
         type: "button",
         onClick: () => setShown((cur) => cur + PAGE * 3),
         className: cn("mt-1 flex h-7 cursor-pointer items-center rounded-[5px] pr-2 pl-9 text-body text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground", RING),
@@ -51070,14 +51049,14 @@ function worstFirst(findings) {
 }
 
 // frontend/pages/audit/more-button.tsx
-var jsx_dev_runtime35 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime34 = __toESM(require_jsx_dev_runtime(), 1);
 function MoreButton({
   whole,
   more,
   className,
   onChange
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("button", {
+  return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV("button", {
     type: "button",
     onClick: () => onChange(!whole),
     className: cn("flex h-7 cursor-pointer items-center rounded-[5px] px-2 text-left text-body text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground", RING, className),
@@ -51086,48 +51065,48 @@ function MoreButton({
 }
 
 // frontend/pages/audit/findings.tsx
-var jsx_dev_runtime36 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime35 = __toESM(require_jsx_dev_runtime(), 1);
 var SHOWN2 = 5;
 function Findings({ findings, onOpenSkill }) {
   const [whole, setWhole] = import_react34.useState(false);
   const sorted = worstFirst(findings);
-  return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("section", {
     "aria-label": "Worth a look",
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(Heading, {
+      /* @__PURE__ */ jsx_dev_runtime35.jsxDEV(Heading, {
         title: "Worth a look",
         count: findings.length
       }, undefined, false, undefined, this),
-      (whole ? sorted : sorted.slice(0, SHOWN2)).map((f, i) => /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("button", {
+      (whole ? sorted : sorted.slice(0, SHOWN2)).map((f, i) => /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("button", {
         type: "button",
         title: f.message,
         disabled: !onOpenSkill,
         onClick: () => onOpenSkill?.(f.skill),
         className: cn("grid h-7 grid-cols-[1.125rem_minmax(0,2fr)_minmax(0,3fr)_4rem] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body", RING, onOpenSkill && "cursor-pointer hover:bg-foreground/[0.07]"),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             "aria-hidden": true,
             className: "grid size-4.5 place-items-center",
-            children: /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
+            children: /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
               className: cn("size-1.5 rounded-full", f.severity === "error" ? "bg-destructive" : f.severity === "warn" ? "bg-warning" : "bg-foreground/25")
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             className: "truncate text-foreground",
             children: FINDING_LABEL[f.kind]
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             className: "truncate text-meta text-muted-foreground",
             children: [onOpenSkill ? f.skill : null, f.target].filter(Boolean).join(" · ")
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             className: "text-right text-meta text-muted-foreground tabular-nums",
             children: findingMetric(f)
           }, undefined, false, undefined, this)
         ]
       }, `${f.kind}-${f.skill}-${f.target ?? ""}-${i}`, true, undefined, this)),
-      findings.length > SHOWN2 && /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(MoreButton, {
+      findings.length > SHOWN2 && /* @__PURE__ */ jsx_dev_runtime35.jsxDEV(MoreButton, {
         whole,
         more: `${findings.length - SHOWN2} more`,
         className: "pl-9",
@@ -51174,7 +51153,7 @@ function resolveCallControl(controls, call, cause) {
 var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_NOT_DECLARED];
 
 // frontend/pages/audit/host-calls-table.tsx
-var jsx_dev_runtime37 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime36 = __toESM(require_jsx_dev_runtime(), 1);
 var COLUMNS = "grid grid-cols-[minmax(0,1fr)_2rem_5.5rem_5.5rem] items-center gap-x-2 px-2 sm:grid-cols-[minmax(0,1fr)_3rem_3rem_4rem_6.5rem_6.5rem]";
 var CAUSES = ["agent", "person"];
 var CAUSE_LABEL = { agent: "Agent", person: "You & baba" };
@@ -51182,18 +51161,18 @@ function formatDuration(ms) {
   return ms === null ? "—" : formatMs(ms);
 }
 function Figures({ stats }) {
-  return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(jsx_dev_runtime37.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(jsx_dev_runtime36.Fragment, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
         className: "text-right text-meta text-muted-foreground tabular-nums",
         title: stats.stopped > 0 ? `${stats.stopped} declined or off` : undefined,
         children: stats.count || "—"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
         className: cn("text-right text-meta tabular-nums max-sm:hidden", stats.failed > 0 ? "text-destructive" : "text-subtle-foreground"),
         children: stats.failed || "—"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
         className: "text-right text-meta text-muted-foreground tabular-nums max-sm:hidden",
         children: formatDuration(stats.typicalMs)
       }, undefined, false, undefined, this)
@@ -51211,11 +51190,11 @@ function HostCallsTable({
     const value = resolveCallControl(controls, call, cause);
     const isSet = ruleOf(controls, target)?.[cause] !== undefined;
     const apply = (next) => onChange(editControls(controls, target, cause, next));
-    return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenu2, {
+    return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenu2, {
       children: [
-        /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenuTrigger2, {
+        /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenuTrigger2, {
           asChild: true,
-          children: /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(Button, {
+          children: /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(Button, {
             size: "xs",
             variant: "ghost",
             "aria-label": `${name}, ${CAUSE_LABEL[cause]}: ${CONTROL_LABEL[value]}`,
@@ -51223,28 +51202,28 @@ function HostCallsTable({
             className: cn("w-full justify-between font-normal", isSet ? "text-foreground" : "text-muted-foreground"),
             children: [
               CONTROL_LABEL[value],
-              /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(ChevronDown, {
+              /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(ChevronDown, {
                 className: "size-3 opacity-50",
                 "aria-hidden": true
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this)
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenuContent2, {
+        /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenuContent2, {
           align: "end",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenuRadioGroup2, {
+            /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenuRadioGroup2, {
               value,
               onValueChange: (next) => apply(next),
-              children: ["auto", "ask", "off"].map((option) => /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenuRadioItem2, {
+              children: ["auto", "ask", "off"].map((option) => /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenuRadioItem2, {
                 value: option,
                 children: CONTROL_LABEL[option]
               }, option, false, undefined, this))
             }, undefined, false, undefined, this),
-            isSet && /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(jsx_dev_runtime37.Fragment, {
+            isSet && /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(jsx_dev_runtime36.Fragment, {
               children: [
-                /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(DropdownMenuItem2, {
+                /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenuSeparator2, {}, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(DropdownMenuItem2, {
                   onSelect: () => apply(null),
                   children: "Reset"
                 }, undefined, false, undefined, this)
@@ -51255,67 +51234,67 @@ function HostCallsTable({
       ]
     }, cause, true, undefined, this);
   };
-  return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("section", {
     "aria-label": "Host calls",
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("div", {
         className: cn(COLUMNS, "h-7 text-meta text-subtle-foreground"),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("h2", {
+          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("h2", {
             className: "font-semibold text-muted-foreground",
             children: "Host calls"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
             className: "text-right",
             children: "Calls"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
             className: "text-right max-sm:hidden",
             children: "Failed"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
             className: "text-right max-sm:hidden",
             children: "Typical"
           }, undefined, false, undefined, this),
-          CAUSES.map((cause) => /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+          CAUSES.map((cause) => /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
             className: "px-2",
             children: CAUSE_LABEL[cause]
           }, cause, false, undefined, this))
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("div", {
         className: "flex flex-col",
         children: groups.map((group) => {
           const { kind } = group;
           const title = kind ? CALL_KIND_LABEL[kind] : "No kind";
-          return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
+          return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("div", {
             "data-call-kind": kind ?? "none",
             className: "border-t border-border-subtle py-1",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("div", {
                 className: cn(COLUMNS, "h-7"),
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
                     className: "truncate text-body font-medium text-foreground",
                     children: title
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(Figures, {
+                  /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(Figures, {
                     stats: group
                   }, undefined, false, undefined, this),
                   kind && CAUSES.map((cause) => control({ kind }, kind, cause, title))
                 ]
               }, undefined, true, undefined, this),
-              group.rows.map((row) => /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
+              group.rows.map((row) => /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("div", {
                 "data-call-label": row.label,
                 className: cn(COLUMNS, "h-7"),
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("span", {
                     className: cn("truncate pl-4 text-body", row.label ? "text-foreground" : "text-muted-foreground"),
                     title: row.label ? undefined : "The firmware does not name this call, so it always runs",
                     children: row.label ?? `${row.name} · unnamed`
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(Figures, {
+                  /* @__PURE__ */ jsx_dev_runtime36.jsxDEV(Figures, {
                     stats: row
                   }, undefined, false, undefined, this),
                   row.label && CAUSES.map((cause) => control({ label: row.name }, kind, cause, row.name))
@@ -51331,45 +51310,45 @@ function HostCallsTable({
 
 // frontend/pages/audit/journal.tsx
 var import_react36 = __toESM(require_react(), 1);
-var jsx_dev_runtime38 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime37 = __toESM(require_jsx_dev_runtime(), 1);
 var SHOWN3 = 4;
 function Journal({ entries, showSkill }) {
   const { babas } = useStudio();
   const [whole, setWhole] = import_react36.useState(false);
   const newestFirst = [...entries].reverse();
   const shown = whole ? newestFirst : newestFirst.slice(0, SHOWN3);
-  return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("section", {
     "aria-label": "Journal",
     className: "flex flex-col",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Heading, {
+      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(Heading, {
         title: "Journal",
         count: entries.length
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
         className: "flex flex-col gap-2.5 px-2 py-1",
         children: shown.map((entry) => {
           const baba = babas.find((b) => b.babaId === entry.babaId);
           const about = [baba ? babaName(baba) : null, showSkill || !baba ? entry.skill : null].filter(Boolean);
-          return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
+          return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
             className: "flex flex-col gap-0.5",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("p", {
+              /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("p", {
                 className: cn("text-body/relaxed text-pretty", entry.stale ? "text-muted-foreground" : "text-foreground"),
                 children: entry.text
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("p", {
+              /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("p", {
                 className: "flex flex-wrap gap-x-2 text-meta text-subtle-foreground",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("time", {
+                  /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("time", {
                     dateTime: entry.ts,
                     title: new Date(entry.ts).toLocaleString(),
                     children: timeAgo(entry.ts)
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
                     children: [...new Set(about)].join(" · ")
                   }, undefined, false, undefined, this),
-                  entry.after && /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
+                  entry.after && /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
                     title: entry.after.reason,
                     children: [
                       "after ",
@@ -51378,7 +51357,7 @@ function Journal({ entries, showSkill }) {
                       entry.after.outcome
                     ]
                   }, undefined, true, undefined, this),
-                  entry.stale && /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
+                  entry.stale && /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("span", {
                     children: "before the last build"
                   }, undefined, false, undefined, this)
                 ]
@@ -51387,7 +51366,7 @@ function Journal({ entries, showSkill }) {
           }, entry.ts + entry.text, true, undefined, this);
         })
       }, undefined, false, undefined, this),
-      entries.length > SHOWN3 && /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(MoreButton, {
+      entries.length > SHOWN3 && /* @__PURE__ */ jsx_dev_runtime37.jsxDEV(MoreButton, {
         whole,
         more: `${entries.length - SHOWN3} earlier`,
         onChange: setWhole
@@ -51397,7 +51376,7 @@ function Journal({ entries, showSkill }) {
 }
 
 // frontend/pages/audit/recording.tsx
-var jsx_dev_runtime39 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime38 = __toESM(require_jsx_dev_runtime(), 1);
 var THRESHOLD_FIELDS = [
   { key: "maxViewBytes", label: "Large view", unit: "bytes" },
   { key: "slowViewMs", label: "Slow view", unit: "ms" },
@@ -51411,76 +51390,76 @@ function AuditSettings({
   onPatch
 }) {
   const isAnySet = cfg.set.enabled !== undefined || Object.keys(cfg.set.thresholds ?? {}).length > 0;
-  return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Popover2, {
+  return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Popover2, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(PopoverTrigger2, {
+      /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(PopoverTrigger2, {
         asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
+        children: /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Button, {
           size: "icon-xs",
           variant: "ghost",
           tip: "Recording and limits",
-          children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(SlidersHorizontal, {
+          children: /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(SlidersHorizontal, {
             className: "size-3.5",
             "aria-hidden": true
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(PopoverContent2, {
+      /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(PopoverContent2, {
         align: "end",
         sideOffset: 6,
         className: "w-80 p-3",
-        children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
           className: "flex flex-col gap-3",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
               className: "flex items-center justify-between gap-2",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
                   className: "text-meta font-semibold text-foreground",
                   children: "Recording"
                 }, undefined, false, undefined, this),
-                isAnySet && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
+                isAnySet && /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Button, {
                   size: "icon-xs",
                   variant: "ghost",
                   tip: "Reset",
                   disabled: saving,
                   onClick: () => onPatch({ reset: true }),
-                  children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(RotateCcw, {
+                  children: /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(RotateCcw, {
                     className: "size-3",
                     "aria-hidden": true
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
               className: "flex items-center justify-between gap-2 border-y border-border-subtle py-2",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
                   className: "text-meta font-medium text-foreground",
                   children: "Record what happens"
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Switch2, {
+                /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Switch2, {
                   checked: cfg.effective.enabled,
                   disabled: saving,
                   onCheckedChange: (checked) => onPatch({ enabled: checked })
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
               className: "grid grid-cols-2 gap-2",
               children: THRESHOLD_FIELDS.map((field) => {
                 const current = cfg.effective.thresholds[field.key];
-                return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("label", {
+                return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("label", {
                   className: "flex flex-col gap-1",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
                       className: "text-badge text-muted-foreground",
                       children: field.label
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
+                    /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("div", {
                       className: "flex items-center gap-1",
                       children: [
-                        /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Input, {
+                        /* @__PURE__ */ jsx_dev_runtime38.jsxDEV(Input, {
                           type: "number",
                           min: 1,
                           defaultValue: current,
@@ -51493,7 +51472,7 @@ function AuditSettings({
                           },
                           className: "h-7 font-mono text-meta tabular-nums"
                         }, `${field.key}:${current}`, false, undefined, this),
-                        /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("span", {
+                        /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("span", {
                           className: "shrink-0 font-mono text-badge text-subtle-foreground",
                           children: field.unit
                         }, undefined, false, undefined, this)
@@ -51511,7 +51490,7 @@ function AuditSettings({
 }
 
 // frontend/pages/audit/audit-page.tsx
-var jsx_dev_runtime40 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime39 = __toESM(require_jsx_dev_runtime(), 1);
 function AuditPage({ skill }) {
   const { api, navigate, notify, route, settingsSnapshot, updateSettings } = useStudio();
   const folder = folderOf(route);
@@ -51543,14 +51522,14 @@ function AuditPage({ skill }) {
   const events = import_react37.useMemo(() => withinWindow(data?.events ?? [], window2), [data, window2]);
   const journal = import_react37.useMemo(() => withinWindow(data?.journal ?? [], window2), [data, window2]);
   const findings = data?.report.findings ?? [];
-  return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
     "data-slot": "audit-page",
     className: "stable-gutter min-h-0 flex-1 overflow-y-auto",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(PageBar, {
-        tools: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(jsx_dev_runtime40.Fragment, {
+      /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(PageBar, {
+        tools: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(jsx_dev_runtime39.Fragment, {
           children: [
-            /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Segmented, {
+            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Segmented, {
               label: "Time",
               size: "xs",
               value: window2,
@@ -51561,17 +51540,17 @@ function AuditPage({ skill }) {
               ],
               onChange: setWindow
             }, undefined, false, undefined, this),
-            !skill && cfg && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditSettings, {
+            !skill && cfg && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(AuditSettings, {
               cfg,
               saving,
               onPatch: (patch) => void patchRecording(patch)
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Button, {
+            /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
               size: "icon-xs",
               variant: "ghost",
               tip: "Refresh",
               onClick: () => void load(),
-              children: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(RefreshCw, {
+              children: /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(RefreshCw, {
                 className: "size-3.5",
                 "aria-hidden": true
               }, undefined, false, undefined, this)
@@ -51579,14 +51558,14 @@ function AuditPage({ skill }) {
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      data && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
+      data && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("div", {
         className: "mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5",
         children: [
-          !recording && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("p", {
+          !recording && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV("p", {
             className: "flex items-center gap-2 px-2 text-body text-muted-foreground",
             children: [
               "Recording is paused",
-              !skill && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Button, {
+              !skill && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
                 size: "xs",
                 variant: "outline",
                 disabled: saving,
@@ -51595,20 +51574,20 @@ function AuditPage({ skill }) {
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(HostCallsTable, {
+          /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(HostCallsTable, {
             events,
             controls: settingsSnapshot?.set.calls,
             onChange: (calls) => void updateSettings({ calls }, ["calls"]).catch(() => notify("Could not save this control"))
           }, undefined, false, undefined, this),
-          journal.length > 0 && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Journal, {
+          journal.length > 0 && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Journal, {
             entries: journal,
             showSkill: !skill
           }, undefined, false, undefined, this),
-          findings.length > 0 && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Findings, {
+          findings.length > 0 && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Findings, {
             findings,
             ...skill ? {} : { onOpenSkill: (name) => navigate(placeIn(skillPlace(name, "/audit"), folder)) }
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditEvents, {
+          /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(AuditEvents, {
             events,
             limits: cfg?.effective.thresholds ?? DEFAULT_THRESHOLDS,
             recording
@@ -51620,15 +51599,15 @@ function AuditPage({ skill }) {
 }
 
 // frontend/pages/baba-screens.tsx
-var jsx_dev_runtime41 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime40 = __toESM(require_jsx_dev_runtime(), 1);
 function BabaScreens({ activeId }) {
   const { babas, frameLoaded, readyIds, resolvedDark, screenIds } = useStudio();
-  return /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(jsx_dev_runtime41.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(jsx_dev_runtime40.Fragment, {
     children: [
-      activeId && !readyIds.has(activeId) && /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("div", {
+      activeId && !readyIds.has(activeId) && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
         "aria-busy": "true",
         className: "absolute inset-0 z-[15] flex items-center justify-center bg-background",
-        children: /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
           className: "baba-shimmer h-1.5 w-32 rounded-full bg-foreground/[0.06]"
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
@@ -51638,12 +51617,12 @@ function BabaScreens({ activeId }) {
         if (!baba) {
           return null;
         }
-        return /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("section", {
+        return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("section", {
           role: "tabpanel",
           "aria-hidden": !visible || undefined,
           inert: !visible || undefined,
           className: cn("absolute inset-0 flex min-h-0 flex-col bg-background", visible ? "z-20 opacity-100" : "pointer-events-none z-0 opacity-0"),
-          children: /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("iframe", {
+          children: /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("iframe", {
             title: babaName(baba),
             "data-baba-frame": pid,
             src: baba.url,
@@ -51747,7 +51726,7 @@ function clampScale(v) {
 }
 
 // frontend/pages/settings/scale-stepper.tsx
-var jsx_dev_runtime42 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime41 = __toESM(require_jsx_dev_runtime(), 1);
 function ScaleStepper({
   value,
   onPreview,
@@ -51856,23 +51835,23 @@ function ScaleStepper({
       onCommit(1);
     }
   };
-  return /* @__PURE__ */ jsx_dev_runtime42.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("div", {
     "data-slot": "scale-stepper",
     className: "inline-flex w-fit items-center gap-0.5 rounded-md bg-well p-0.5",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime42.jsxDEV("button", {
+      /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("button", {
         type: "button",
         "aria-label": "Decrease text size",
         title: "Decrease text size (−5%)",
         disabled: pct <= 85,
         onClick: () => onCommit(clampScale(displayed - SCALE_STEP)),
         className: "inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 outline-none",
-        children: /* @__PURE__ */ jsx_dev_runtime42.jsxDEV(Minus, {
+        children: /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(Minus, {
           className: "size-3",
           "aria-hidden": true
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime42.jsxDEV("button", {
+      /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("button", {
         type: "button",
         role: "spinbutton",
         "data-slot": "scale-stepper-readout",
@@ -51893,14 +51872,14 @@ function ScaleStepper({
           "%"
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime42.jsxDEV("button", {
+      /* @__PURE__ */ jsx_dev_runtime41.jsxDEV("button", {
         type: "button",
         "aria-label": "Increase text size",
         title: "Increase text size (+5%)",
         disabled: pct >= 125,
         onClick: () => onCommit(clampScale(displayed + SCALE_STEP)),
         className: "inline-flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 outline-none",
-        children: /* @__PURE__ */ jsx_dev_runtime42.jsxDEV(Plus, {
+        children: /* @__PURE__ */ jsx_dev_runtime41.jsxDEV(Plus, {
           className: "size-3",
           "aria-hidden": true
         }, undefined, false, undefined, this)
@@ -51910,7 +51889,7 @@ function ScaleStepper({
 }
 
 // frontend/pages/settings/setting-row.tsx
-var jsx_dev_runtime43 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime42 = __toESM(require_jsx_dev_runtime(), 1);
 function SettingRow({
   label,
   note,
@@ -51918,7 +51897,7 @@ function SettingRow({
   onReset,
   children
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime43.jsxDEV(PropertyRow, {
+  return /* @__PURE__ */ jsx_dev_runtime42.jsxDEV(PropertyRow, {
     layout: "sheet",
     label,
     note,
@@ -51930,7 +51909,7 @@ function SettingRow({
 }
 
 // frontend/pages/settings/settings-bar.tsx
-var jsx_dev_runtime44 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime43 = __toESM(require_jsx_dev_runtime(), 1);
 function SettingsBar({
   file,
   anySet,
@@ -51938,46 +51917,46 @@ function SettingsBar({
   onReset,
   onOnlySet
 }) {
-  return /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("div", {
     className: "h-7 shrink-0 border-b border-border-subtle bg-background",
-    children: /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
+    children: /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("div", {
       className: "mx-auto flex h-full w-full max-w-2xl items-center justify-between gap-4 px-5",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
+        /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("span", {
           className: "truncate font-mono text-badge text-subtle-foreground",
           children: file
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
+        /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("div", {
           className: "flex shrink-0 items-center gap-3",
           children: [
-            anySet && /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("button", {
+            anySet && /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("button", {
               type: "button",
               title: "Put every setting back to its default",
               onClick: onReset,
               className: "inline-flex shrink-0 cursor-pointer items-center gap-1 text-meta text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime44.jsxDEV(RotateCcw, {
+                /* @__PURE__ */ jsx_dev_runtime43.jsxDEV(RotateCcw, {
                   className: "size-3",
                   "aria-hidden": true
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("span", {
                   children: "Reset"
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            (anySet || onlySet) && /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("button", {
+            (anySet || onlySet) && /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("button", {
               type: "button",
               "aria-pressed": onlySet,
               onClick: () => onOnlySet(!onlySet),
               className: cn("inline-flex shrink-0 cursor-pointer items-center rounded-sm px-1.5 py-0.5 text-meta transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", onlySet ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"),
-              children: /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
+              children: /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("span", {
                 className: "inline-grid",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("span", {
                     className: cn("col-start-1 row-start-1", onlySet ? "font-medium" : "font-normal"),
                     children: "Modified"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime43.jsxDEV("span", {
                     "aria-hidden": true,
                     className: "invisible col-start-1 row-start-1 font-medium",
                     children: "Modified"
@@ -51994,7 +51973,7 @@ function SettingsBar({
 
 // frontend/pages/settings/color-pad.tsx
 var import_react39 = __toESM(require_react(), 1);
-var jsx_dev_runtime45 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime44 = __toESM(require_jsx_dev_runtime(), 1);
 function ColorPad({
   value,
   dark,
@@ -52070,11 +52049,11 @@ function ColorPad({
   const puckTop = `${100 - displayed.vivid}%`;
   const wash = washOf(displayed.tint);
   const neutralFloor = dark ? "oklch(0.24 0 0)" : "oklch(0.92 0 0)";
-  return /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
     "data-slot": "dynamic-theme-pad",
     className: "flex flex-col gap-2.5 pt-0.5",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
         ref: padRef,
         role: "slider",
         tabIndex: 0,
@@ -52092,7 +52071,7 @@ function ColorPad({
           backgroundImage: `linear-gradient(to bottom, transparent 0%, ${neutralFloor} 100%), linear-gradient(to right, ${HUE_STOPS})`
         },
         className: "relative h-24 w-full cursor-crosshair touch-none overflow-hidden rounded-lg ring-1 ring-foreground/12 ring-inset select-none outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        children: /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("span", {
+        children: /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
           "aria-hidden": true,
           style: {
             left: puckLeft,
@@ -52102,17 +52081,17 @@ function ColorPad({
           className: "pointer-events-none absolute size-4.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background shadow-md ring-1 ring-foreground/25 transition-transform duration-75"
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
         className: "flex items-center justify-between gap-2",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("div", {
+          /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("div", {
             className: "flex items-center gap-2",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
                 className: "text-meta text-muted-foreground",
                 children: "Wash"
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(Segmented, {
+              /* @__PURE__ */ jsx_dev_runtime44.jsxDEV(Segmented, {
                 label: "Program wash",
                 value: wash,
                 options: WASH_OPTIONS.map((o) => ({ value: o.id, label: o.label })),
@@ -52125,18 +52104,18 @@ function ColorPad({
               }, undefined, false, undefined, this)
             ]
           }, undefined, true, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(Button, {
+          /* @__PURE__ */ jsx_dev_runtime44.jsxDEV(Button, {
             type: "button",
             variant: "outline",
             size: "sm",
             className: "gap-1.5 text-meta",
             onClick: () => onCommit(surpriseTheme(displayed.hue)),
             children: [
-              /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(Dices, {
+              /* @__PURE__ */ jsx_dev_runtime44.jsxDEV(Dices, {
                 className: "size-3.5",
                 "aria-hidden": true
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime44.jsxDEV("span", {
                 children: "Surprise"
               }, undefined, false, undefined, this)
             ]
@@ -52148,7 +52127,7 @@ function ColorPad({
 }
 
 // frontend/pages/settings/theme-picker.tsx
-var jsx_dev_runtime46 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime45 = __toESM(require_jsx_dev_runtime(), 1);
 function ThemePicker({
   settings,
   dark,
@@ -52159,7 +52138,7 @@ function ThemePicker({
   const matched = matchCuratedTheme(name, hue, tint, vivid);
   const isCustom = name === "dynamic" && !matched;
   const custom = name === "dynamic" ? { hue, tint, vivid } : { hue: hue || 265, tint: tint || 24, vivid: vivid || 68 };
-  return /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("div", {
     role: "radiogroup",
     "aria-label": "Theme",
     className: "flex flex-wrap items-center gap-1.5",
@@ -52167,7 +52146,7 @@ function ThemePicker({
       CURATED_THEMES.map((preset) => {
         const selected = matched?.id === preset.id;
         const bg = swatchBackground(preset, dark);
-        return /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("button", {
+        return /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("button", {
           type: "button",
           role: "radio",
           "aria-checked": selected,
@@ -52184,15 +52163,15 @@ function ThemePicker({
           className: cn("size-4.5 cursor-pointer rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", selected ? "scale-105 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "ring-1 ring-foreground/15 ring-inset hover:scale-110")
         }, preset.id, false, undefined, this);
       }),
-      /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("span", {
         "aria-hidden": true,
         className: "mx-0.5 h-3.5 w-px bg-border"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Popover2, {
+      /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(Popover2, {
         children: [
-          /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(PopoverTrigger2, {
+          /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(PopoverTrigger2, {
             asChild: true,
-            children: /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("button", {
+            children: /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("button", {
               type: "button",
               "aria-label": "Custom theme",
               title: "Custom hue, vividness & wash",
@@ -52201,19 +52180,19 @@ function ThemePicker({
               className: cn("size-4.5 cursor-pointer rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", isCustom ? "scale-105 ring-2 ring-foreground ring-offset-2 ring-offset-background" : "ring-1 ring-foreground/15 ring-inset hover:scale-110")
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(PopoverContent2, {
+          /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(PopoverContent2, {
             align: "end",
             sideOffset: 8,
             className: "w-72 gap-2.5 p-3",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
+              /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("div", {
                 className: "flex items-baseline justify-between gap-2",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("span", {
                     className: "text-meta font-medium text-foreground",
                     children: "Custom theme"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
+                  /* @__PURE__ */ jsx_dev_runtime45.jsxDEV("span", {
                     className: "text-badge text-subtle-foreground tabular-nums",
                     children: [
                       "Hue ",
@@ -52225,7 +52204,7 @@ function ThemePicker({
                   }, undefined, true, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(ColorPad, {
+              /* @__PURE__ */ jsx_dev_runtime45.jsxDEV(ColorPad, {
                 value: custom,
                 dark,
                 onPreview: (theme) => onPreview({ theme: "dynamic", ...theme }),
@@ -52241,7 +52220,7 @@ function ThemePicker({
 
 // frontend/pages/settings/voss-status.tsx
 var import_react40 = __toESM(require_react(), 1);
-var jsx_dev_runtime47 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime46 = __toESM(require_jsx_dev_runtime(), 1);
 function VossStatus() {
   const {
     bootstrap,
@@ -52305,64 +52284,64 @@ function VossStatus() {
       setBusyAction(null);
     }
   };
-  return /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Popover2, {
+  return /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Popover2, {
     open,
     onOpenChange: setOpen,
     children: [
-      /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(PopoverTrigger2, {
+      /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(PopoverTrigger2, {
         asChild: true,
-        children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("button", {
+        children: /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("button", {
           type: "button",
           "aria-label": "Voss status",
           "data-slot": "voss-status-trigger",
           className: cn("inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md px-2 font-mono text-badge text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground", RING),
           children: [
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
               "aria-hidden": true,
               className: cn("size-1.5 shrink-0 rounded-full", !status ? "bg-muted-foreground/40" : isHealthy ? "bg-success" : "bg-warning")
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
               className: "tabular-nums",
               children: [
                 ":",
                 port
               ]
             }, undefined, true, undefined, this),
-            status && !isConfigured && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+            status && !isConfigured && /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
               className: "opacity-70",
               children: "temp"
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(PopoverContent2, {
+      /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(PopoverContent2, {
         side: "top",
         align: "end",
         sideOffset: 8,
         className: "w-80 p-3",
-        children: !status ? /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("p", {
+        children: !status ? /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("p", {
           className: "text-meta text-muted-foreground",
           children: "Loading the status of the voss…"
-        }, undefined, false, undefined, this) : !isConfigured ? /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+        }, undefined, false, undefined, this) : !isConfigured ? /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
           "data-slot": "voss-temporary-card",
           className: "flex flex-col gap-2.5",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "flex items-center justify-between gap-2",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                   className: "inline-flex items-center gap-1.5 text-meta font-medium text-foreground",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "size-1.5 rounded-full bg-warning",
                       "aria-hidden": true
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       children: "Temporary voss"
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                   className: "font-mono text-badge text-muted-foreground tabular-nums",
                   children: [
                     "v",
@@ -52373,65 +52352,65 @@ function VossStatus() {
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("p", {
               className: "text-badge leading-relaxed text-muted-foreground",
               children: [
                 "Runs until it is stopped or you log out.",
                 status.service.supported ? ` Install via ${status.service.manager} to make future runs instant and keep port ${status.port} always on.` : ""
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "flex items-center justify-between gap-2 rounded-md bg-foreground/[0.05] px-2 py-1.5 font-mono text-badge text-foreground/90",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                   className: "truncate",
                   children: status.service.installCommand
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("button", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("button", {
                   type: "button",
                   "aria-label": "Copy install command",
                   className: cn("inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-muted-foreground transition-colors hover:text-foreground", RING),
                   onClick: () => void navigator.clipboard?.writeText(status.service.installCommand).then(() => setCopiedCmd(true)),
-                  children: copiedCmd ? /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Check, {
+                  children: copiedCmd ? /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Check, {
                     className: "size-3 text-success"
-                  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Copy, {
+                  }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Copy, {
                     className: "size-3"
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            actionError && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("p", {
+            actionError && /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("p", {
               className: "text-badge text-destructive",
               children: actionError
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "flex items-center justify-between gap-2 pt-0.5",
               children: [
-                status.service.supported ? /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
+                status.service.supported ? /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Button, {
                   size: "xs",
                   disabled: busyAction !== null,
                   onClick: () => void handleInstall(),
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Download, {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Download, {
                       className: "size-3",
                       "aria-hidden": true
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       children: busyAction === "install" ? "Installing…" : "Install auto-start"
                     }, undefined, false, undefined, this)
                   ]
-                }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {}, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
+                }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {}, undefined, false, undefined, this),
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Button, {
                   size: "xs",
                   variant: "ghost",
                   disabled: busyAction !== null,
                   onClick: () => void handleRestart(),
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(RefreshCw, {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(RefreshCw, {
                       className: cn("size-3", busyAction === "restart" && "animate-spin"),
                       "aria-hidden": true
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       children: "Restart"
                     }, undefined, false, undefined, this)
                   ]
@@ -52439,26 +52418,26 @@ function VossStatus() {
               ]
             }, undefined, true, undefined, this)
           ]
-        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+        }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
           "data-slot": "voss-health-card",
           className: "flex flex-col gap-2.5",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "flex items-center justify-between gap-2",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                   className: "inline-flex items-center gap-1.5 text-meta font-medium text-foreground",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       "aria-hidden": true,
                       className: cn("size-1.5 rounded-full", status.health.status === "healthy" ? "bg-success" : "bg-warning")
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       children: status.mode === "service" ? `${status.service.manager} · active` : `${status.service.manager} · configured`
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                   className: "font-mono text-badge text-muted-foreground tabular-nums",
                   children: [
                     "pid ",
@@ -52467,31 +52446,31 @@ function VossStatus() {
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "grid grid-cols-3 gap-2 rounded-md bg-foreground/[0.04] px-2.5 py-2 font-mono text-badge tabular-nums",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
                   className: "flex flex-col",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-muted-foreground",
                       children: "mem"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-foreground",
                       title: `Heap ${formatBytes(status.health.heapUsedBytes)}`,
                       children: formatBytes(status.health.rssBytes)
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
                   className: "flex flex-col",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-muted-foreground",
                       children: "cpu"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-foreground",
                       children: [
                         status.health.cpuPercent.toFixed(1),
@@ -52500,27 +52479,27 @@ function VossStatus() {
                     }, undefined, true, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
                   className: "flex flex-col",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-muted-foreground",
                       children: "uptime"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-foreground",
                       children: formatUptime(status.uptimeMs)
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
                   className: "flex flex-col",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-muted-foreground",
                       children: "babas"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-foreground",
                       title: `${status.health.shownBabas} in a tab, ${status.health.awakeBabas - status.health.shownBabas} without one`,
                       children: [
@@ -52530,14 +52509,14 @@ function VossStatus() {
                     }, undefined, true, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
                   className: "flex flex-col",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-muted-foreground",
                       children: "clients"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-foreground",
                       children: [
                         status.health.sseClients,
@@ -52546,14 +52525,14 @@ function VossStatus() {
                     }, undefined, true, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
                   className: "flex flex-col",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "text-muted-foreground",
                       children: "runtime"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       className: "truncate text-foreground",
                       children: status.vm
                     }, undefined, false, undefined, this)
@@ -52561,61 +52540,61 @@ function VossStatus() {
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "truncate font-mono text-badge text-muted-foreground/80",
               title: status.service.unitFile ?? status.dataDir,
               children: status.service.unitFile ?? status.dataDir
             }, undefined, false, undefined, this),
-            actionError && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("p", {
+            actionError && /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("p", {
               className: "text-badge text-destructive",
               children: actionError
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("div", {
               className: "flex items-center justify-between gap-2 border-t border-border/60 pt-2",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
+                /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Button, {
                   size: "xs",
                   variant: "ghost",
                   disabled: busyAction !== null,
                   onClick: () => void handleRestart(),
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(RefreshCw, {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(RefreshCw, {
                       className: cn("size-3", busyAction === "restart" && "animate-spin"),
                       "aria-hidden": true
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       children: busyAction === "restart" ? "Restarting…" : "Restart"
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                status.service.installed && (confirmRemove ? /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                status.service.installed && (confirmRemove ? /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                   className: "inline-flex items-center gap-1.5",
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Button, {
                       size: "xs",
                       variant: "destructive",
                       disabled: busyAction !== null,
                       onClick: () => void handleRemove(),
                       children: busyAction === "remove" ? "Removing…" : "Confirm"
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Button, {
                       size: "xs",
                       variant: "ghost",
                       onClick: () => setConfirmRemove(false),
                       children: "Cancel"
                     }, undefined, false, undefined, this)
                   ]
-                }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
+                }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Button, {
                   size: "xs",
                   variant: "ghost",
                   className: "text-muted-foreground hover:text-destructive",
                   onClick: () => setConfirmRemove(true),
                   children: [
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Trash, {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV(Trash, {
                       className: "size-3",
                       "aria-hidden": true
                     }, undefined, false, undefined, this),
-                    /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
+                    /* @__PURE__ */ jsx_dev_runtime46.jsxDEV("span", {
                       children: "Uninstall"
                     }, undefined, false, undefined, this)
                   ]
@@ -52630,44 +52609,44 @@ function VossStatus() {
 }
 
 // frontend/pages/settings/settings-page.tsx
-var jsx_dev_runtime48 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime47 = __toESM(require_jsx_dev_runtime(), 1);
 var MODE_OPTIONS = [
-  { value: "light", label: "Light", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Sun, {
+  { value: "light", label: "Light", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Sun, {
     "aria-hidden": true
   }, undefined, false, undefined, this) },
-  { value: "dark", label: "Dark", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Moon, {
+  { value: "dark", label: "Dark", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Moon, {
     "aria-hidden": true
   }, undefined, false, undefined, this) },
-  { value: "system", label: "System", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Monitor, {
+  { value: "system", label: "System", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Monitor, {
     "aria-hidden": true
   }, undefined, false, undefined, this) }
 ];
 var SIDE_OPTIONS = [
-  { value: "left", label: "Left", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(PanelLeft, {
+  { value: "left", label: "Left", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(PanelLeft, {
     "aria-hidden": true
   }, undefined, false, undefined, this) },
-  { value: "right", label: "Right", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(PanelRight, {
+  { value: "right", label: "Right", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(PanelRight, {
     "aria-hidden": true
   }, undefined, false, undefined, this) }
 ];
 var MOTION_OPTIONS = [
-  { value: "full", label: "Full", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Sparkles, {
+  { value: "full", label: "Full", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Sparkles, {
     "aria-hidden": true
   }, undefined, false, undefined, this) },
-  { value: "reduced", label: "Reduced", icon: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(CircleSlash, {
+  { value: "reduced", label: "Reduced", icon: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(CircleSlash, {
     "aria-hidden": true
   }, undefined, false, undefined, this) }
 ];
 function Section({ title, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("section", {
+  return /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("section", {
     className: "flex flex-col gap-1",
     "aria-label": title,
     children: [
-      /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("h2", {
+      /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("h2", {
         className: "pb-1 text-meta font-semibold text-muted-foreground",
         children: title
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
         className: "flex flex-col gap-1",
         children
       }, undefined, false, undefined, this)
@@ -52696,28 +52675,28 @@ function SettingsPage() {
   const showAppearanceSection = visible(states.mode) || visible(states.theme);
   const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion) || visible(states.bar);
   const anyVisible = showAppearanceSection || showInterfaceSection;
-  return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
     className: "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingsBar, {
+      /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingsBar, {
         file: settingsSnapshot ? shortenConfigPath(settingsSnapshot.file) : "",
         anySet: Object.values(states).some((s) => s.isSet),
         onlySet,
         onReset: () => void updateSettings({}, []),
         onOnlySet: setOnlySet
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
         "data-page": "settings",
         className: "stable-gutter min-h-0 flex-1 overflow-y-auto",
-        children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
           className: "@container mx-auto flex max-w-2xl flex-col gap-8 px-5 py-6 text-body",
-          children: onlySet && !anyVisible ? /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
+          children: onlySet && !anyVisible ? /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("div", {
             className: "flex flex-col items-start gap-2 rounded-lg border border-dashed border-border/80 px-4 py-5 text-meta text-muted-foreground",
             children: [
-              /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
                 children: "Nothing is set yet: every setting has its default."
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Button, {
+              /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Button, {
                 type: "button",
                 size: "xs",
                 variant: "outline",
@@ -52725,32 +52704,32 @@ function SettingsPage() {
                 children: "Show all settings"
               }, undefined, false, undefined, this)
             ]
-          }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(jsx_dev_runtime48.Fragment, {
+          }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(jsx_dev_runtime47.Fragment, {
             children: [
-              showAppearanceSection && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Section, {
+              showAppearanceSection && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Section, {
                 title: "Appearance",
                 children: [
-                  visible(states.mode) && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingRow, {
+                  visible(states.mode) && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingRow, {
                     label: "Mode",
                     note: "Light, dark, or as the system is",
                     state: states.mode,
                     onReset: resetGroup,
-                    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Segmented, {
+                    children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Segmented, {
                       label: "Mode",
                       value: settings.mode,
                       options: MODE_OPTIONS,
                       onChange: (mode) => commit({ mode })
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this),
-                  visible(states.theme) && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingRow, {
+                  visible(states.theme) && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingRow, {
                     label: "Theme",
-                    note: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("span", {
+                    note: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV("span", {
                       className: "tabular-nums",
                       children: matchedTheme ? matchedTheme.label : `Custom · ${Math.round(settings.hue)}°`
                     }, undefined, false, undefined, this),
                     state: states.theme,
                     onReset: resetGroup,
-                    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(ThemePicker, {
+                    children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(ThemePicker, {
                       settings,
                       dark: resolvedDark,
                       onPreview: (patch) => previewSettings(patch),
@@ -52759,50 +52738,50 @@ function SettingsPage() {
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              showInterfaceSection && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Section, {
+              showInterfaceSection && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Section, {
                 title: "Interface",
                 children: [
-                  visible(states.scale) && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingRow, {
+                  visible(states.scale) && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingRow, {
                     label: "Text size",
                     note: "Scale Studio and its babas",
                     state: states.scale,
                     onReset: resetGroup,
-                    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(ScaleStepper, {
+                    children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(ScaleStepper, {
                       value: settings.scale,
                       onPreview: (next) => previewSettings({ scale: next }),
                       onCommit: (next) => commit({ scale: next })
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this),
-                  visible(states.side) && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingRow, {
+                  visible(states.side) && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingRow, {
                     label: "Side",
                     note: "Where a baba's sidebar stands",
                     state: states.side,
                     onReset: resetGroup,
-                    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Segmented, {
+                    children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Segmented, {
                       label: "Side",
                       value: settings.side,
                       options: SIDE_OPTIONS,
                       onChange: (side) => commit({ side })
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this),
-                  visible(states.motion) && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingRow, {
+                  visible(states.motion) && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingRow, {
                     label: "Motion",
                     note: "Animations and transitions",
                     state: states.motion,
                     onReset: resetGroup,
-                    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Segmented, {
+                    children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Segmented, {
                       label: "Motion",
                       value: settings.motion,
                       options: MOTION_OPTIONS,
                       onChange: (motion) => commit({ motion })
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this),
-                  visible(states.bar) && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(SettingRow, {
+                  visible(states.bar) && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(SettingRow, {
                     label: "Show the bar",
                     note: "The mark of the baba in view, at the bottom left. Ctrl K or ⌘ K opens the palette without it",
                     state: states.bar,
                     onReset: resetGroup,
-                    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Switch2, {
+                    children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Switch2, {
                       "aria-label": "Show the bar",
                       checked: settings.bar,
                       onCheckedChange: (bar) => commit({ bar })
@@ -52810,13 +52789,13 @@ function SettingsPage() {
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this),
-              !onlySet && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(Section, {
+              !onlySet && /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(Section, {
                 title: "Voss",
-                children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(PropertyRow, {
+                children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(PropertyRow, {
                   layout: "sheet",
                   label: "Status",
                   note: "The voss of this computer: whether it starts by itself, and how it runs now",
-                  children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(VossStatus, {}, undefined, false, undefined, this)
+                  children: /* @__PURE__ */ jsx_dev_runtime47.jsxDEV(VossStatus, {}, undefined, false, undefined, this)
                 }, undefined, false, undefined, this)
               }, undefined, false, undefined, this)
             ]
@@ -52844,16 +52823,16 @@ function fileAccessOf(apiSkill) {
 }
 
 // frontend/pages/settings/skill-settings.tsx
-var jsx_dev_runtime49 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime48 = __toESM(require_jsx_dev_runtime(), 1);
 function AboutRow({ label, value, mono = false }) {
-  return /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
     className: "flex items-baseline justify-between gap-6 border-b border-border-subtle py-2.5 last:border-b-0",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("span", {
         className: "shrink-0 text-meta text-muted-foreground",
         children: label
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("span", {
         className: cn("min-w-0 truncate text-right text-body text-foreground", mono && "font-mono text-meta"),
         children: value
       }, undefined, false, undefined, this)
@@ -52865,9 +52844,9 @@ function SkillSettingsPanel({ skill }) {
   const entry = skillEntries.find((e) => e.skill === skill);
   const apiSkill = skills.find((s) => s.name === skill);
   if (apiSkill?.hasSettings) {
-    return /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("div", {
+    return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
       className: "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
-      children: /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("iframe", {
+      children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("iframe", {
         title: `${skill} settings`,
         "data-skill-settings-frame": skill,
         src: settingsPageUrl(skill, here ?? "", bootstrap.port),
@@ -52881,72 +52860,72 @@ function SkillSettingsPanel({ skill }) {
   const summary = apiSkill?.description || pw?.thesis || pw?.posture || entry?.description || "";
   const blueprintLabel = apiSkill ? apiSkill.hasUi ? "Has a screen" : "Has no screen" : "None";
   const access = fileAccessOf(apiSkill);
-  return /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
     className: "min-h-0 flex-1 overflow-y-auto bg-background",
-    children: /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("div", {
+    children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
       className: "mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-7",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("section", {
+        /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("section", {
           "aria-label": "About skill",
           className: "flex flex-col gap-3",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
               className: "flex flex-col gap-1",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("h2", {
+                /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("h2", {
                   className: "text-meta font-semibold text-muted-foreground",
                   children: "About"
                 }, undefined, false, undefined, this),
-                summary && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("p", {
+                summary && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("p", {
                   className: "text-body text-foreground/85",
                   children: summary
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
               className: "border-t border-border-subtle",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Name",
                   value: title !== skill ? `${title} (${skill})` : skill
                 }, undefined, false, undefined, this),
-                apiSkill?.versionLabel && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                apiSkill?.versionLabel && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Version",
                   value: apiSkill.versionLabel,
                   mono: true
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Blueprint",
                   value: blueprintLabel
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Source",
                   value: "Folder"
                 }, undefined, false, undefined, this),
-                pw?.path && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                pw?.path && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Path",
                   value: pw.path,
                   mono: true
                 }, undefined, false, undefined, this),
-                pw && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                pw && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Promptware",
                   value: pw.mapped ? `Mapped · ${pw.budget.rootLines} root / ${pw.budget.gatedLines} gated lines` : `Plain prose · ${pw.budget.rootLines} lines`
                 }, undefined, false, undefined, this),
-                apiSkill && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                apiSkill && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Firmware",
                   value: apiSkill.path,
                   mono: true
                 }, undefined, false, undefined, this),
-                apiSkill && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                apiSkill && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Firmware hash",
                   value: apiSkill.version.slice(0, 16),
                   mono: true
                 }, undefined, false, undefined, this),
-                apiSkill?.broken && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                apiSkill?.broken && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Broken",
                   value: apiSkill.broken
                 }, undefined, false, undefined, this),
-                apiSkill && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
+                apiSkill && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "File access",
                   value: access.length > 0 ? access.join(" · ") : "None declared",
                   mono: access.length > 0
@@ -52955,7 +52934,7 @@ function SkillSettingsPanel({ skill }) {
             }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("p", {
+        /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("p", {
           className: "text-meta text-subtle-foreground",
           children: "This skill does not declare custom settings."
         }, undefined, false, undefined, this)
@@ -52965,30 +52944,30 @@ function SkillSettingsPanel({ skill }) {
 }
 
 // frontend/pages/settings/settings-dialog.tsx
-var jsx_dev_runtime50 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime49 = __toESM(require_jsx_dev_runtime(), 1);
 function SettingsDialog({ scope }) {
   const { bootstrap, navigate, route, skillEntries } = useStudio();
   const entry = skillEntries.find((e) => e.skill === scope.skill);
-  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(Dialog2, {
+  return /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(Dialog2, {
     open: true,
     onOpenChange: (open) => !open && navigate(route, { replace: true }),
-    children: /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(DialogContent2, {
+    children: /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(DialogContent2, {
       "data-slot": "settings-dialog",
       "aria-describedby": undefined,
       className: "flex h-[min(42rem,calc(100dvh-4rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(DialogHeader, {
+        /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(DialogHeader, {
           className: "h-11 shrink-0 justify-center px-5",
-          children: /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(DialogTitle2, {
+          children: /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(DialogTitle2, {
             children: [
               scope.skill ? entry?.title ?? scope.skill : bootstrap.vossName,
               " settings"
             ]
           }, undefined, true, undefined, this)
         }, undefined, false, undefined, this),
-        scope.skill ? /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(SkillSettingsPanel, {
+        scope.skill ? /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(SkillSettingsPanel, {
           skill: scope.skill
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(SettingsPage, {}, undefined, false, undefined, this)
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(SettingsPage, {}, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
@@ -53103,41 +53082,41 @@ ${skill}`;
 
 // frontend/pages/skills/parts.tsx
 var import_react43 = __toESM(require_react(), 1);
-var jsx_dev_runtime51 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime50 = __toESM(require_jsx_dev_runtime(), 1);
 var CameFromContext = import_react43.createContext(new Set);
-var Run = ({ text, className }) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Content.Markdown, {
+var Run = ({ text, className }) => /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(Content.Markdown, {
   inline: true,
   text,
   className
 }, undefined, false, undefined, this);
-var Column = ({ className, children }) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
+var Column = ({ className, children }) => /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("div", {
   className: cn("mx-auto flex w-full max-w-2xl flex-col gap-6", className),
   children
 }, undefined, false, undefined, this);
-var Rows = ({ children }) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
+var Rows = ({ children }) => /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("div", {
   className: "-mx-2 flex flex-col",
   children
 }, undefined, false, undefined, this);
 var STRUCK = "text-muted-foreground line-through decoration-destructive/60";
 function Kicker({ tone = "text-muted-foreground", children }) {
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
     className: cn("text-meta font-semibold", tone),
     children
   }, undefined, false, undefined, this);
 }
 function Head({ title, count, tone, children }) {
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("div", {
     className: "flex items-baseline gap-2 pb-1.5",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Kicker, {
+      /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(Kicker, {
         tone,
         children: title
       }, undefined, false, undefined, this),
-      count !== undefined && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+      count !== undefined && /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
         className: "text-meta text-subtle-foreground tabular-nums",
         children: count
       }, undefined, false, undefined, this),
-      children !== undefined && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+      children !== undefined && /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
         className: "ml-auto flex items-center gap-1",
         children
       }, undefined, false, undefined, this)
@@ -53145,13 +53124,13 @@ function Head({ title, count, tone, children }) {
   }, undefined, true, undefined, this);
 }
 function Label2({ tone = "text-muted-foreground/80", children }) {
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
     className: cn("w-14 shrink-0 font-mono text-badge tracking-wide uppercase", tone),
     children
   }, undefined, false, undefined, this);
 }
 function Gate({ gate, colliding }) {
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Label2, {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(Label2, {
     tone: gate === "always" ? colliding ? "text-warning" : "text-foreground/80" : undefined,
     children: gate
   }, undefined, false, undefined, this);
@@ -53167,9 +53146,9 @@ function ZoomRow({
 }) {
   const { navigate } = useStudio();
   const last = import_react43.useContext(CameFromContext).has(to);
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("div", {
     className: cn(GROUND, last && "bg-foreground/[0.04]"),
-    children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("button", {
+    children: /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("button", {
       type: "button",
       "data-zoom-row": "",
       "data-route": to,
@@ -53177,20 +53156,20 @@ function ZoomRow({
       className: "flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-start outline-none",
       children: [
         leading,
-        /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+        /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
           className: "flex min-w-0 flex-1 flex-col gap-0.5",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+            /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
               className: cn("truncate text-body", struck ? STRUCK : "text-foreground"),
               children: title
             }, undefined, false, undefined, this),
-            subtitle !== undefined && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+            subtitle !== undefined && /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
               className: "flex min-w-0 items-center gap-2 text-meta text-muted-foreground",
               children: subtitle
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        meta !== undefined && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
+        meta !== undefined && /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("span", {
           className: "shrink-0 self-center font-mono text-meta text-muted-foreground tabular-nums",
           children: meta
         }, undefined, false, undefined, this)
@@ -53201,7 +53180,7 @@ function ZoomRow({
 function Anchor({ slug, source }) {
   const { navigate } = useStudio();
   const to = paths.source(slug, source.file, source.line);
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("button", {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("button", {
     type: "button",
     title: "Zoom into the grounded line",
     onClick: () => navigate(to),
@@ -53214,19 +53193,19 @@ function Anchor({ slug, source }) {
 }
 function Clamp({ text }) {
   const [whole, setWhole] = import_react43.useState(false);
-  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("button", {
+  return /* @__PURE__ */ jsx_dev_runtime50.jsxDEV("button", {
     type: "button",
     "aria-expanded": whole,
     onClick: () => setWhole(!whole),
     className: cn("block w-full cursor-pointer rounded-sm text-start", RING, !whole && "line-clamp-2"),
-    children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
+    children: /* @__PURE__ */ jsx_dev_runtime50.jsxDEV(Run, {
       text
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
 
 // frontend/pages/skills/framing.tsx
-var jsx_dev_runtime52 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime51 = __toESM(require_jsx_dev_runtime(), 1);
 var GATE_KICKER = {
   always: "Standing framing · always loaded",
   reference: "Framing · behind a reference gate",
@@ -53247,19 +53226,19 @@ var OPERATOR_TONE = {
   taste: "text-primary/90"
 };
 function AxisToggle({ axis, onChange }) {
-  return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
     role: "group",
     "aria-label": "Group primitives by",
     className: "flex items-center gap-1 font-mono text-badge tracking-wide uppercase",
-    children: ["moments", "operators"].map((option, idx) => /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
+    children: ["moments", "operators"].map((option, idx) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
       className: "flex items-center gap-1",
       children: [
-        idx > 0 && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
+        idx > 0 && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
           "aria-hidden": true,
           className: "text-muted-foreground/40",
           children: "/"
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("button", {
+        /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("button", {
           type: "button",
           "aria-pressed": axis === option,
           onClick: () => onChange(option),
@@ -53272,20 +53251,20 @@ function AxisToggle({ axis, onChange }) {
 }
 function Headline({ primitive }) {
   if (primitive.section !== "taste") {
-    return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+    return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
       text: headlineOf(primitive)
     }, undefined, false, undefined, this);
   }
-  return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(jsx_dev_runtime52.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(jsx_dev_runtime51.Fragment, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+      /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
         text: primitive.item.winner
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
         className: "px-1.5 font-mono text-meta text-muted-foreground/80",
         children: ">"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+      /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
         text: primitive.item.loser,
         className: "text-muted-foreground"
       }, undefined, false, undefined, this)
@@ -53302,30 +53281,30 @@ function FramingLevel({ skill, scope }) {
   const colliding = framing?.gate === "always" && skill.framings.filter((f) => f.gate === "always").length > 1;
   const grounded = framing?.source && skill.files.some((doc) => doc.file === framing.source?.file) ? framing.source : undefined;
   const refDoc = framing?.file ? skill.files.find((doc) => doc.file === framing.file) : undefined;
-  return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Content.Prose, {
-    children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Column, {
+  return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Content.Prose, {
+    children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Column, {
       children: [
-        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("header", {
+        /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("header", {
           className: "flex flex-col gap-1.5",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
               className: "flex items-center gap-2",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Kicker, {
+                /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Kicker, {
                   tone: colliding || framing?.metrics?.overloaded ? "text-warning" : undefined,
                   children: framing ? GATE_KICKER[framing.gate] : "Unscoped"
                 }, undefined, false, undefined, this),
-                framing && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
+                framing && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
                   className: "ml-auto flex items-center gap-1.5",
                   children: [
-                    framing.metrics && framing.metrics.windowLines > 0 && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
+                    framing.metrics && framing.metrics.windowLines > 0 && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
                       className: cn("font-mono text-badge tabular-nums", framing.metrics.overloaded ? "text-warning" : "text-muted-foreground"),
                       children: [
                         framing.metrics.windowLines,
                         "L window"
                       ]
                     }, undefined, true, undefined, this),
-                    grounded && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Anchor, {
+                    grounded && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Anchor, {
                       slug: skill.slug,
                       source: grounded
                     }, undefined, false, undefined, this)
@@ -53333,73 +53312,73 @@ function FramingLevel({ skill, scope }) {
                 }, undefined, true, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("h2", {
+            /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("h2", {
               className: cn("text-title font-semibold tracking-tight", framing?.flagged ? STRUCK : "text-foreground"),
-              children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+              children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
                 text: framing?.name ?? "Outside any framing"
               }, undefined, false, undefined, this)
             }, undefined, false, undefined, this),
-            framing && framing.gate !== "always" && framing.when && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
+            framing && framing.gate !== "always" && framing.when && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("p", {
               className: "text-meta text-muted-foreground",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("span", {
                   className: "mr-1.5 font-mono text-badge tracking-wide uppercase",
                   children: "when"
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+                /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
                   text: framing.when
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            framing?.stance && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
+            framing?.stance && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("p", {
               className: "pt-1 text-large text-pretty text-foreground/85",
-              children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+              children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
                 text: framing.stance
               }, undefined, false, undefined, this)
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        primitives.length === 0 ? refDoc ? /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
+        primitives.length === 0 ? refDoc ? /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
           className: "border-t border-border-subtle pt-4",
-          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Content.Markdown, {
+          children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Content.Markdown, {
             text: refDoc.text
           }, undefined, false, undefined, this)
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("p", {
           className: "text-meta text-muted-foreground",
           children: "No cue, leap or taste is scoped to this framing: its stance is all it says."
-        }, undefined, false, undefined, this) : byMoments ? /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
+        }, undefined, false, undefined, this) : byMoments ? /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
           className: "flex flex-col gap-4",
           children: moments.map((moment, idx) => {
             const momentSource = moment.source && skill.files.some((doc) => doc.file === moment.source?.file) ? moment.source : undefined;
-            return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("section", {
+            return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("section", {
               className: "flex flex-col",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Head, {
-                  title: moment.when ? /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+                /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Head, {
+                  title: moment.when ? /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
                     text: moment.when
                   }, undefined, false, undefined, this) : "Standing",
                   count: moment.primitives.length,
                   children: [
-                    momentSource && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Anchor, {
+                    momentSource && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Anchor, {
                       slug: skill.slug,
                       source: momentSource
                     }, undefined, false, undefined, this),
-                    idx === 0 && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(AxisToggle, {
+                    idx === 0 && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(AxisToggle, {
                       axis,
                       onChange: setAxis
                     }, undefined, false, undefined, this)
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Rows, {
+                /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Rows, {
                   children: moment.primitives.map((p) => {
                     const kind = kindOf(p);
-                    return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ZoomRow, {
+                    return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(ZoomRow, {
                       to: paths.primitive(skill.slug, p.section, p.item.id),
-                      leading: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Label2, {
+                      leading: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Label2, {
                         tone: OPERATOR_TONE[kind],
                         children: kind
                       }, undefined, false, undefined, this),
-                      title: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Headline, {
+                      title: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Headline, {
                         primitive: p
                       }, undefined, false, undefined, this),
                       struck: p.item.flagged
@@ -53409,7 +53388,7 @@ function FramingLevel({ skill, scope }) {
               ]
             }, moment.id, true, undefined, this);
           })
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
           className: "flex flex-col gap-4",
           children: (() => {
             let firstRendered = false;
@@ -53420,24 +53399,24 @@ function FramingLevel({ skill, scope }) {
               }
               const showToggle = hasMoments && !firstRendered;
               firstRendered = true;
-              return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("section", {
+              return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("section", {
                 className: "flex flex-col",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Head, {
+                  /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Head, {
                     title: group.title,
                     count: items.length,
-                    children: showToggle && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(AxisToggle, {
+                    children: showToggle && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(AxisToggle, {
                       axis,
                       onChange: setAxis
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Rows, {
-                    children: items.map((p) => /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ZoomRow, {
+                  /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Rows, {
+                    children: items.map((p) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(ZoomRow, {
                       to: paths.primitive(skill.slug, p.section, p.item.id),
-                      title: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Headline, {
+                      title: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Headline, {
                         primitive: p
                       }, undefined, false, undefined, this),
-                      subtitle: p.item.situation ? /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
+                      subtitle: p.item.situation ? /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Run, {
                         text: p.item.situation
                       }, undefined, false, undefined, this) : undefined,
                       struck: p.item.flagged
@@ -53454,7 +53433,7 @@ function FramingLevel({ skill, scope }) {
 }
 
 // frontend/pages/skills/primitive.tsx
-var jsx_dev_runtime53 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime52 = __toESM(require_jsx_dev_runtime(), 1);
 var KICKER = {
   attend: { text: "Attend · a signal to foreground", tone: "text-success" },
   mute: { text: "Mute · a reflex to disarm", tone: "text-destructive" },
@@ -53464,19 +53443,19 @@ var KICKER = {
 var HERO = "text-title font-semibold tracking-tight text-pretty";
 var BODY = "text-large text-pretty text-foreground/85";
 function Pair({ label, tone, text, missing }) {
-  return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
     className: "flex items-baseline gap-2.5 py-2",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("dt", {
+      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("dt", {
         className: "flex",
-        children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
+        children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Label2, {
           tone,
           children: label
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("dd", {
+      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("dd", {
         className: cn("min-w-0 flex-1 text-body text-pretty", text ? "text-foreground/90" : "text-muted-foreground italic"),
-        children: text ? /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+        children: text ? /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
           text
         }, undefined, false, undefined, this) : missing
       }, undefined, false, undefined, this)
@@ -53485,17 +53464,17 @@ function Pair({ label, tone, text, missing }) {
 }
 function Body2({ primitive, hero }) {
   if (primitive.section === "cue") {
-    return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(jsx_dev_runtime53.Fragment, {
+    return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(jsx_dev_runtime52.Fragment, {
       children: [
-        /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("h2", {
+        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("h2", {
           className: hero,
-          children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
             text: primitive.item.signal
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        primitive.item.why && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
+        primitive.item.why && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
           className: BODY,
-          children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
             text: primitive.item.why
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
@@ -53503,63 +53482,63 @@ function Body2({ primitive, hero }) {
     }, undefined, true, undefined, this);
   }
   if (primitive.section === "leap") {
-    return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(jsx_dev_runtime53.Fragment, {
+    return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(jsx_dev_runtime52.Fragment, {
       children: [
-        /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
+        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
           className: "text-large text-pretty text-muted-foreground line-through decoration-muted-foreground/50",
-          children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
             text: primitive.item.naive
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ArrowDown, {
+        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ArrowDown, {
           "aria-label": "leaps to",
           className: "size-icon text-muted-foreground/70"
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("h2", {
+        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("h2", {
           className: hero,
-          children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
             text: primitive.item.leap
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        primitive.item.consequence && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
+        primitive.item.consequence && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
           className: BODY,
-          children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
             text: primitive.item.consequence
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this);
   }
-  return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(jsx_dev_runtime53.Fragment, {
+  return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(jsx_dev_runtime52.Fragment, {
     children: [
-      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("h2", {
+      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("h2", {
         className: hero,
-        children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+        children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
           text: primitive.item.winner
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
+      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
         className: "text-large text-pretty text-muted-foreground",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
             className: "mr-1.5 font-mono text-badge tracking-wide uppercase",
             children: "over"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+          /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
             text: primitive.item.loser
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("dl", {
+      /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("dl", {
         className: "mt-2 flex flex-col divide-y divide-border/60 border-t border-border/60",
         children: [
-          /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Pair, {
+          /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Pair, {
             label: "reject",
             tone: "text-destructive",
             text: primitive.item.reject,
             missing: "No anti-exemplar is anchored."
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Pair, {
+          /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Pair, {
             label: "prefer",
             tone: "text-success",
             text: primitive.item.prefer,
@@ -53581,29 +53560,29 @@ function PrimitiveLevel({
   const { item } = primitive;
   const kicker = KICKER[kindOf(primitive)];
   const source = item.source && skill.files.some((doc) => doc.file === item.source?.file) ? item.source : undefined;
-  return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Content.Prose, {
-    children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Column, {
+  return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Content.Prose, {
+    children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Column, {
       className: "gap-5",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
+        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
           className: "flex items-center gap-2",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Kicker, {
+            /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Kicker, {
               tone: kicker.tone,
               children: kicker.text
             }, undefined, false, undefined, this),
-            position.of > 1 && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("span", {
+            position.of > 1 && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
               className: "ml-auto flex items-center gap-0.5",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Button, {
+                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Button, {
                   variant: "ghost",
                   size: "icon-xs",
                   tip: "Previous in this framing (↑)",
                   disabled: !previous,
                   onClick: () => previous && navigate(previous),
-                  children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ChevronUp, {}, undefined, false, undefined, this)
+                  children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ChevronUp, {}, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
                   className: "px-0.5 font-mono text-badge text-muted-foreground tabular-nums",
                   children: [
                     position.n,
@@ -53611,48 +53590,48 @@ function PrimitiveLevel({
                     position.of
                   ]
                 }, undefined, true, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Button, {
+                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Button, {
                   variant: "ghost",
                   size: "icon-xs",
                   tip: "Next in this framing (↓)",
                   disabled: !next,
                   onClick: () => next && navigate(next),
-                  children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ChevronDown, {}, undefined, false, undefined, this)
+                  children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ChevronDown, {}, undefined, false, undefined, this)
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
+        /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("div", {
           className: "flex flex-col gap-2.5",
           children: [
-            item.situation && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
+            item.situation && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("p", {
               className: "text-meta text-muted-foreground",
               children: [
-                /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("span", {
+                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
                   className: "mr-1.5 font-mono text-badge tracking-wide uppercase",
                   children: "moment"
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Run, {
+                /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Run, {
                   text: item.situation
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Body2, {
+            /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Body2, {
               primitive,
               hero: cn(HERO, item.flagged ? STRUCK : "text-foreground")
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        source && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("section", {
+        source && /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("section", {
           className: "border-t border-border/60 pt-2",
-          children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Rows, {
-            children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ZoomRow, {
+          children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Rows, {
+            children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ZoomRow, {
               to: paths.source(skill.slug, source.file, source.line),
-              leading: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
+              leading: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Label2, {
                 children: "source"
               }, undefined, false, undefined, this),
-              title: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("span", {
+              title: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV("span", {
                 className: "font-mono text-meta tabular-nums",
                 children: [
                   source.file,
@@ -53668,46 +53647,46 @@ function PrimitiveLevel({
 }
 
 // frontend/pages/skills/rethink.tsx
-var jsx_dev_runtime54 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime53 = __toESM(require_jsx_dev_runtime(), 1);
 function RethinkLevel({ skill }) {
   const warnings = skill.diagnostics.filter((d) => d.severity === "warn");
   const notes = skill.diagnostics.filter((d) => d.severity === "note");
-  return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Content.Prose, {
-    children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Column, {
+  return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Content.Prose, {
+    children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Column, {
       children: [
-        warnings.length > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("section", {
+        warnings.length > 0 && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("section", {
           className: "flex flex-col",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Head, {
+            /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Head, {
               title: "Warnings",
               count: warnings.length,
               tone: "text-warning"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
-              children: warnings.map((d, idx) => d.file ? /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
+            /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Rows, {
+              children: warnings.map((d, idx) => d.file ? /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ZoomRow, {
                 to: paths.source(skill.slug, d.file, d.line),
-                leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
+                leading: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
                   tone: "text-warning",
                   children: d.code
                 }, undefined, false, undefined, this),
                 title: d.summary,
                 subtitle: d.detail,
                 meta: d.line ? `${d.file}:${d.line}` : d.file
-              }, `${d.code}-${idx}`, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+              }, `${d.code}-${idx}`, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                 className: "flex items-baseline gap-2.5 px-2 py-1.5",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
+                  /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
                     tone: "text-warning",
                     children: d.code
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+                  /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                     className: "min-w-0 flex-1",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+                      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                         className: "text-body text-foreground",
                         children: d.summary
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+                      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                         className: "text-meta text-muted-foreground",
                         children: d.detail
                       }, undefined, false, undefined, this)
@@ -53718,36 +53697,36 @@ function RethinkLevel({ skill }) {
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        notes.length > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("section", {
+        notes.length > 0 && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("section", {
           className: "flex flex-col",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Head, {
+            /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Head, {
               title: "Notes",
               count: notes.length
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
-              children: notes.map((d, idx) => d.file ? /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
+            /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Rows, {
+              children: notes.map((d, idx) => d.file ? /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ZoomRow, {
                 to: paths.source(skill.slug, d.file, d.line),
-                leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
+                leading: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
                   children: d.code
                 }, undefined, false, undefined, this),
                 title: d.summary,
                 subtitle: d.detail,
                 meta: d.line ? `${d.file}:${d.line}` : d.file
-              }, `${d.code}-${idx}`, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+              }, `${d.code}-${idx}`, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                 className: "flex items-baseline gap-2.5 px-2 py-1.5",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
+                  /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
                     children: d.code
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+                  /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                     className: "min-w-0 flex-1",
                     children: [
-                      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+                      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                         className: "text-body text-foreground",
                         children: d.summary
                       }, undefined, false, undefined, this),
-                      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+                      /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("div", {
                         className: "text-meta text-muted-foreground",
                         children: d.detail
                       }, undefined, false, undefined, this)
@@ -53758,7 +53737,7 @@ function RethinkLevel({ skill }) {
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        skill.diagnostics.length === 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
+        skill.diagnostics.length === 0 && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
           className: "text-body text-muted-foreground",
           children: "No Salience GFM diagnostics flagged for this skill."
         }, undefined, false, undefined, this)
@@ -53769,7 +53748,7 @@ function RethinkLevel({ skill }) {
 
 // frontend/pages/skills/skill.tsx
 var import_react44 = __toESM(require_react(), 1);
-var jsx_dev_runtime55 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime54 = __toESM(require_jsx_dev_runtime(), 1);
 function hurtNote(counts) {
   return [
     counts.warnings > 0 ? plural(counts.warnings, "warning") : "",
@@ -53781,36 +53760,36 @@ function Standing({ skill, framing, colliding }) {
   const to = paths.framing(skill.slug, framing.id);
   const last = import_react44.useContext(CameFromContext).has(to);
   const count = countIn(skill, framing.id);
-  return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Rows, {
-    children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("button", {
+  return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
+    children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("button", {
       type: "button",
       "data-zoom-row": "",
       "data-route": to,
       onClick: () => navigate(to),
       className: cn("flex cursor-pointer flex-col gap-1.5 rounded-md px-2 py-2 text-start outline-none transition-colors", "hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.06]", last && "bg-foreground/[0.04]"),
       children: [
-        /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+        /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
           className: "flex items-baseline gap-2",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Kicker, {
+            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Kicker, {
               tone: colliding || framing.metrics?.overloaded ? "text-warning" : undefined,
               children: "Standing framing"
             }, undefined, false, undefined, this),
-            count > 0 && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+            count > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
               className: cn("ml-auto font-mono text-meta tabular-nums", framing.metrics?.overloaded ? "text-warning" : "text-muted-foreground"),
               children: plural(count, "primitive")
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+        /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
           className: cn("text-title font-semibold tracking-tight", framing.flagged ? STRUCK : "text-foreground"),
-          children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
             text: framing.name
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+        /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
           className: "text-large text-pretty text-foreground/80",
-          children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
             text: firstSentence(skill.thesis || framing.stance)
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
@@ -53819,17 +53798,17 @@ function Standing({ skill, framing, colliding }) {
   }, undefined, false, undefined, this);
 }
 function Unmapped({ skill }) {
-  return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
     className: "flex flex-col gap-1.5",
     children: [
-      /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Kicker, {
+      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Kicker, {
         children: skill.draft ? "Unbound draft" : "Unmapped"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("p", {
+      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
         className: "text-title font-semibold tracking-tight text-foreground",
         children: skill.draft ? "Nothing written yet" : "Plain prose"
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("p", {
+      /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
         className: "text-large text-pretty text-foreground/80",
         children: skill.draft ? "No files on disk and nothing drafted: its framings, cues, leaps and taste appear here as they are written." : "Nothing here is written in Salience GFM, so there is no framing, cue, leap or taste to read: only its source."
       }, undefined, false, undefined, this)
@@ -53848,55 +53827,55 @@ function SkillLevel({ skill }) {
   const rethink = [hurtNote({ warnings, flagged }), notes > 0 ? plural(notes, "note") : ""].filter(Boolean).join(" · ");
   const references = skill.files.length - 1;
   const { rootLines, gatedLines } = skill.budget;
-  return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Content.Prose, {
-    children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Column, {
+  return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Content.Prose, {
+    children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Column, {
       children: [
-        standing ? /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Standing, {
+        standing ? /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Standing, {
           skill,
           framing: standing,
           colliding
-        }, undefined, false, undefined, this) : skill.mapped ? skill.thesis && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("p", {
+        }, undefined, false, undefined, this) : skill.mapped ? skill.thesis && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
           className: "text-large text-pretty text-foreground/80",
-          children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Run, {
+          children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
             text: skill.thesis
           }, undefined, false, undefined, this)
-        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Unmapped, {
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Unmapped, {
           skill
         }, undefined, false, undefined, this),
-        gated.length + unscoped > 0 && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("section", {
+        gated.length + unscoped > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("section", {
           className: "flex flex-col",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Head, {
+            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Head, {
               title: "Situation gates",
               count: gated.length
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Rows, {
+            /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
               children: [
                 gated.map((framing) => {
                   const count = countIn(skill, framing.id);
                   const overloaded = framing.metrics?.overloaded;
-                  return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(ZoomRow, {
+                  return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
                     to: paths.framing(skill.slug, framing.id),
-                    leading: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Gate, {
+                    leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Gate, {
                       gate: framing.gate,
                       colliding
                     }, undefined, false, undefined, this),
-                    title: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Run, {
+                    title: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
                       text: framing.name
                     }, undefined, false, undefined, this),
-                    subtitle: framing.when ? /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Run, {
+                    subtitle: framing.when ? /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
                       text: framing.when
                     }, undefined, false, undefined, this) : undefined,
-                    meta: count > 0 ? /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+                    meta: count > 0 ? /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
                       className: cn(overloaded && "text-warning"),
                       children: count
                     }, undefined, false, undefined, this) : undefined,
                     struck: framing.flagged
                   }, framing.id, false, undefined, this);
                 }),
-                unscoped > 0 && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(ZoomRow, {
+                unscoped > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
                   to: paths.framing(skill.slug, UNSCOPED),
-                  leading: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Label2, {
+                  leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                     children: "unscoped"
                   }, undefined, false, undefined, this),
                   title: "Outside any framing",
@@ -53906,34 +53885,34 @@ function SkillLevel({ skill }) {
             }, undefined, true, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("section", {
+        /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("section", {
           className: "flex flex-col border-t border-border/60 pt-2",
-          children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Rows, {
+          children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
             children: [
-              rethink && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(ZoomRow, {
+              rethink && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
                 to: paths.rethink(skill.slug),
-                leading: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Label2, {
+                leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                   tone: hurts ? "text-warning" : undefined,
                   children: "rethink"
                 }, undefined, false, undefined, this),
-                title: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+                title: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
                   className: cn(hurts ? "text-foreground" : "text-muted-foreground"),
                   children: rethink
                 }, undefined, false, undefined, this)
               }, undefined, false, undefined, this),
-              skill.files.length > 0 && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(ZoomRow, {
+              skill.files.length > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
                 to: paths.source(skill.slug, skill.files[0].file),
-                leading: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Label2, {
+                leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                   children: "source"
                 }, undefined, false, undefined, this),
-                title: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+                title: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
                   className: "font-mono text-meta",
                   children: [
                     "SKILL.md",
                     references > 0 ? ` + ${plural(references, "reference")}` : ""
                   ]
                 }, undefined, true, undefined, this),
-                meta: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
+                meta: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
                   children: [
                     rootLines,
                     "L",
@@ -53941,15 +53920,15 @@ function SkillLevel({ skill }) {
                   ]
                 }, undefined, true, undefined, this)
               }, undefined, false, undefined, this),
-              skill.boundary && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("div", {
+              skill.boundary && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
                 className: "flex items-baseline gap-2.5 px-2 py-1.5",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Label2, {
+                  /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                     children: "boundary"
                   }, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("div", {
+                  /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
                     className: "min-w-0 flex-1 text-body text-muted-foreground",
-                    children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Clamp, {
+                    children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Clamp, {
                       text: skill.boundary
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
@@ -53965,7 +53944,7 @@ function SkillLevel({ skill }) {
 
 // frontend/pages/skills/ladder.tsx
 var import_react45 = __toESM(require_react(), 1);
-var jsx_dev_runtime56 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime55 = __toESM(require_jsx_dev_runtime(), 1);
 var HEIGHTS = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
 function rawLevelAt(clientX, rect) {
   if (rect.width <= 0) {
@@ -54043,14 +54022,14 @@ function Ladder({ targets, level }) {
       }
     }
   };
-  return /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("div", {
     className: "flex items-center gap-1.5",
     children: [
-      showReadout && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
+      showReadout && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
         "aria-hidden": true,
         className: cn("hidden max-w-44 items-center gap-1.5 truncate rounded-sm px-1.5 py-0.5 text-badge sm:inline-flex", dragging ? "bg-foreground/[0.08] text-foreground" : "bg-foreground/[0.04] text-muted-foreground"),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
             className: cn("shrink-0 font-mono font-medium tabular-nums", previewingNew && "text-primary"),
             children: [
               activeLevel,
@@ -54058,13 +54037,13 @@ function Ladder({ targets, level }) {
               shownName
             ]
           }, undefined, true, undefined, this),
-          shownStep?.label && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
+          shownStep?.label && /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
             className: "truncate opacity-85",
             children: shownStep.label
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("div", {
         ref: trackRef,
         role: "slider",
         tabIndex: 0,
@@ -54146,10 +54125,10 @@ function Ladder({ targets, level }) {
           const isTarget = n === activeLevel;
           const isCommittedHere = n === level;
           const isUnderActive = n < activeLevel;
-          return /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
+          return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
             "aria-hidden": true,
             className: "flex h-full w-3.5 items-end justify-center",
-            children: /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
+            children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("span", {
               className: cn("w-1.5 rounded-[1.5px] transition-all motion-reduce:transition-none", HEIGHTS[index], isTarget ? dragging && !isCommittedHere ? "scale-x-110 bg-primary" : "bg-foreground" : isUnderActive && reachable ? dragging ? "bg-primary/50" : "bg-foreground/50" : reachable ? "bg-foreground/22" : "bg-foreground/[0.08]")
             }, undefined, false, undefined, this)
           }, name, false, undefined, this);
@@ -54160,7 +54139,7 @@ function Ladder({ targets, level }) {
 }
 
 // frontend/pages/skills/skill-tools.tsx
-var jsx_dev_runtime57 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime56 = __toESM(require_jsx_dev_runtime(), 1);
 function SkillTools({
   skill,
   entry,
@@ -54173,14 +54152,14 @@ function SkillTools({
   onRescan
 }) {
   const { continueSkill, navigate } = useStudio();
-  return /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
     className: "flex items-center gap-1.5",
     children: [
-      isSource && skill && skill.files.length > 1 && /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("div", {
+      isSource && skill && skill.files.length > 1 && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
         className: "hidden items-center gap-1 md:flex",
         children: skill.files.map((f) => {
           const active = doc?.file === f.file;
-          return /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Button, {
+          return /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
             size: "xs",
             variant: active ? "secondary" : "ghost",
             onClick: () => navigate(paths.source(skill.slug, f.file)),
@@ -54188,39 +54167,39 @@ function SkillTools({
           }, f.file, false, undefined, this);
         })
       }, undefined, false, undefined, this),
-      isSource && /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Button, {
+      isSource && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
         size: "xs",
         variant: dim ? "secondary" : "ghost",
         onClick: () => onDim(!dim),
         children: "Dim mechanics"
       }, undefined, false, undefined, this),
-      entry?.opensBabas && /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Button, {
+      entry?.opensBabas && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
         size: "xs",
         variant: "default",
         onClick: () => continueSkill(entry),
         children: [
-          /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Play, {
+          /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Play, {
             className: "size-3"
           }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
+          /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
             className: "max-sm:sr-only",
             children: "Open baba"
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
+      /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("span", {
         className: "flex max-sm:hidden",
-        children: /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Ladder, {
+        children: /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Ladder, {
           targets,
           level
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Button, {
+      /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
         size: "icon-xs",
         variant: "ghost",
         tip: "Rescan skills",
         onClick: onRescan,
-        children: /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(RefreshCw, {
+        children: /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(RefreshCw, {
           className: "size-3.5"
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this)
@@ -54283,7 +54262,7 @@ function blockFrom(lines, kinds, line) {
 }
 
 // frontend/pages/skills/source.tsx
-var jsx_dev_runtime58 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime57 = __toESM(require_jsx_dev_runtime(), 1);
 function SourceLevel({
   skill,
   doc,
@@ -54301,11 +54280,11 @@ function SourceLevel({
   import_react46.useEffect(() => {
     target.current?.scrollIntoView({ block: "center" });
   }, [doc.file, line]);
-  return /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Stage, {
+  return /* @__PURE__ */ jsx_dev_runtime57.jsxDEV(Content.Stage, {
     label: `${doc.file} source`,
-    children: /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("div", {
+    children: /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("div", {
       className: "min-h-0 flex-1 overflow-y-auto py-3",
-      children: /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("div", {
+      children: /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("div", {
         className: "mx-auto w-full max-w-4xl font-mono text-meta leading-5",
         children: lines.map((text, index) => {
           const n = index + 1;
@@ -54314,33 +54293,33 @@ function SourceLevel({
           const marked = block !== undefined && n >= block[0] && n <= block[1];
           const anchor = anchors.get(n);
           const number = "w-6 shrink-0 text-end text-badge leading-5 tabular-nums select-none";
-          return /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("div", {
+          return /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("div", {
             ref: n === line ? target : undefined,
             className: cn("flex items-baseline gap-2.5 pr-4 pl-1.5", marked && "bg-warning/10"),
             children: [
-              /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
                 "aria-hidden": true,
                 className: cn("w-0.5 shrink-0 self-stretch", marked ? "bg-warning" : salient ? "bg-foreground/25" : "bg-transparent")
               }, undefined, false, undefined, this),
-              anchor ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("button", {
+              anchor ? /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("button", {
                 type: "button",
                 title: `Zoom out to: ${anchor.label}`,
                 onClick: () => navigate(anchor.to),
                 className: cn(number, "cursor-pointer rounded-sm text-foreground/70 underline-offset-2 hover:text-foreground hover:underline", RING),
                 children: n
-              }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("span", {
+              }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
                 className: cn(number, "text-muted-foreground/50"),
                 children: n
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("span", {
+              /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
                 className: cn("min-w-0 flex-1 break-words whitespace-pre-wrap", salient || marked ? "text-foreground" : recede && kind !== "heading" ? "text-muted-foreground/70" : "text-foreground/80"),
                 children: [
                   text || " ",
-                  unmapped.has(n) && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("span", {
+                  unmapped.has(n) && /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
                     className: "ml-2 font-sans text-badge font-medium text-warning",
                     children: "unmapped"
                   }, undefined, false, undefined, this),
-                  deadHeadings.has(n) && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("span", {
+                  deadHeadings.has(n) && /* @__PURE__ */ jsx_dev_runtime57.jsxDEV("span", {
                     className: "ml-2 font-sans text-badge font-medium text-warning",
                     children: "dead heading"
                   }, undefined, false, undefined, this)
@@ -54419,7 +54398,7 @@ function useZoomKeys({
 }
 
 // frontend/pages/skills/skill-page.tsx
-var jsx_dev_runtime59 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime58 = __toESM(require_jsx_dev_runtime(), 1);
 function usePrevious(route) {
   const [seen, setSeen] = import_react48.useState({ route });
   if (seen.route !== route) {
@@ -54441,21 +54420,21 @@ function SkillPage() {
   const place = import_react48.useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill]);
   useZoomKeys({ steps, targets, level: zoom.level, primitive: place, stageEl });
   const subSteps = steps.slice(2);
-  const headerNav = subSteps.length > 0 && /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(jsx_dev_runtime59.Fragment, {
+  const headerNav = subSteps.length > 0 && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(jsx_dev_runtime58.Fragment, {
     children: [
-      subSteps.slice(0, -1).map((step) => /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Crumb, {
+      subSteps.slice(0, -1).map((step) => /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Crumb, {
         label: step.label,
         onClick: () => navigate(step.route)
       }, step.route, false, undefined, this)),
-      /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Crumb, {
-        label: /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Run, {
+      /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Crumb, {
+        label: /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Run, {
           text: subSteps[subSteps.length - 1].label
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
   const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined;
-  const headerTools = zoom.level > 1 && /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(SkillTools, {
+  const headerTools = zoom.level > 1 && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(SkillTools, {
     skill,
     entry: skillEntries.find((e) => e.skill === slug),
     isSource: zoom.kind === "source",
@@ -54475,8 +54454,8 @@ function SkillPage() {
   if (zoom.kind === "folder") {
     body = null;
   } else if (!skill) {
-    body = /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Content.Prose, {
-      children: /* @__PURE__ */ jsx_dev_runtime59.jsxDEV("p", {
+    body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Prose, {
+      children: /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("p", {
         className: "text-body text-muted-foreground",
         children: [
           "Loading ",
@@ -54486,54 +54465,54 @@ function SkillPage() {
       }, undefined, true, undefined, this)
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "skill") {
-    body = /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(SkillLevel, {
+    body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(SkillLevel, {
       skill
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "rethink") {
-    body = /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(RethinkLevel, {
+    body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(RethinkLevel, {
       skill
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "framing") {
     const scope = scopeOf(skill, zoom.framing);
-    body = scope ? /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(FramingLevel, {
+    body = scope ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(FramingLevel, {
       skill,
       scope
-    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Content.Error, {
+    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Error, {
       title: "Framing not found",
       message: `No framing "${zoom.framing}" in ${skill.slug}`
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "primitive") {
-    body = place ? /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(PrimitiveLevel, {
+    body = place ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(PrimitiveLevel, {
       skill,
       primitive: place.primitive,
       position: place.position,
       previous: place.previous,
       next: place.next
-    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Content.Error, {
+    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Error, {
       title: "Primitive not found",
       message: `No primitive "${zoom.id}" in ${skill.slug}`
     }, undefined, false, undefined, this);
   } else {
-    body = doc ? /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(SourceLevel, {
+    body = doc ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(SourceLevel, {
       skill,
       doc,
       line: zoom.line,
       dim
-    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Content.Error, {
+    }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Error, {
       title: "Source not found",
       message: `No promptware file "${zoom.doc}" in ${skill.slug}`
     }, undefined, false, undefined, this);
   }
-  return /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(CameFromContext.Provider, {
+  return /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(CameFromContext.Provider, {
     value: cameFrom,
     children: [
-      /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(PageBar, {
+      /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(PageBar, {
         nav: headerNav,
         tools: headerTools
       }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime59.jsxDEV("div", {
+      /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("div", {
         className: "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
-        children: /* @__PURE__ */ jsx_dev_runtime59.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("div", {
           ref: setStageEl,
           className: "flex min-h-0 flex-1 flex-col overflow-hidden",
           children: body
@@ -54544,14 +54523,14 @@ function SkillPage() {
 }
 
 // frontend/parts/toasts.tsx
-var jsx_dev_runtime60 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime59 = __toESM(require_jsx_dev_runtime(), 1);
 function Toasts({ toasts }) {
   if (toasts.length === 0) {
     return null;
   }
-  return /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("div", {
+  return /* @__PURE__ */ jsx_dev_runtime59.jsxDEV("div", {
     className: "pointer-events-none fixed right-3.5 bottom-3 z-50 flex flex-col gap-1.5",
-    children: toasts.map((t) => /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("div", {
+    children: toasts.map((t) => /* @__PURE__ */ jsx_dev_runtime59.jsxDEV("div", {
       className: "pointer-events-auto rounded-md border border-border bg-popover px-3 py-1.5 text-meta text-popover-foreground shadow-md",
       children: t.text
     }, t.id, false, undefined, this))
@@ -55066,71 +55045,71 @@ function useTab(bootstrap) {
 }
 
 // frontend/studio.tsx
-var jsx_dev_runtime61 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime60 = __toESM(require_jsx_dev_runtime(), 1);
 function Studio({ bootstrap }) {
   const { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts } = useTab(bootstrap);
   const alone = parsedRoute.kind === "palette";
   const page = pageOf(parsedRoute);
-  return /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(StudioContext.Provider, {
+  return /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(StudioContext.Provider, {
     value: studio,
-    children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
+    children: /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("div", {
       className: "flex h-dvh min-h-64 overflow-hidden bg-background text-body text-foreground",
       children: [
-        /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("main", {
+        /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("main", {
           className: "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
           children: [
-            activeBabaId && studio.loadingIds.has(activeBabaId) && /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
+            activeBabaId && studio.loadingIds.has(activeBabaId) && /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("div", {
               "aria-hidden": false,
               "data-slot": "studio-loading-line",
               className: "pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden",
-              children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("span", {
+              children: /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("span", {
                 className: "baba-load-slide block h-full w-1/2 rounded-full bg-primary/70 motion-reduce:w-full"
               }, undefined, false, undefined, this)
             }, undefined, false, undefined, this),
-            lostConnection && /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
+            lostConnection && /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("div", {
               className: "pointer-events-none absolute inset-x-0 top-0 z-50 flex justify-center p-2 *:pointer-events-auto",
-              children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(Alert, {
+              children: /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(Alert, {
                 className: "w-auto shadow-md",
                 children: [
-                  /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(CircleExclamationPoint, {}, undefined, false, undefined, this),
-                  /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(AlertTitle, {
+                  /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(CircleExclamationPoint, {}, undefined, false, undefined, this),
+                  /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(AlertTitle, {
                     children: "Reconnecting"
                   }, undefined, false, undefined, this)
                 ]
               }, undefined, true, undefined, this)
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("div", {
               className: "relative flex min-h-0 flex-1 flex-col overflow-hidden",
               children: [
-                alone && /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("section", {
+                alone && /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("section", {
                   "data-slot": "nothing-in-view",
                   className: "absolute inset-0 z-10 bg-well"
                 }, undefined, false, undefined, this),
-                page && /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("section", {
+                page && /* @__PURE__ */ jsx_dev_runtime60.jsxDEV("section", {
                   className: "absolute inset-0 z-10 flex min-h-0 flex-col bg-background",
-                  children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(StudioPage, {
+                  children: /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(StudioPage, {
                     scope: page,
-                    children: page.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(AuditPage, {
+                    children: page.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(AuditPage, {
                       skill: page.kind === "skill" ? page.skillSlug : undefined
-                    }, page.kind, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(SkillPage, {}, undefined, false, undefined, this)
+                    }, page.kind, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(SkillPage, {}, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
-                /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(BabaScreens, {
+                /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(BabaScreens, {
                   activeId: activeBabaId
                 }, undefined, false, undefined, this)
               ]
             }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(Hud, {
+            /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(Hud, {
               activeBabaId,
               alone,
               previousBabaId
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        settingsScope && /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(SettingsDialog, {
+        settingsScope && /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(SettingsDialog, {
           scope: settingsScope
         }, undefined, false, undefined, this),
-        /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(Toasts, {
+        /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(Toasts, {
           toasts
         }, undefined, false, undefined, this)
       ]
@@ -55139,7 +55118,7 @@ function Studio({ bootstrap }) {
 }
 
 // frontend/main.tsx
-var jsx_dev_runtime62 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime61 = __toESM(require_jsx_dev_runtime(), 1);
 
 class StudioErrorBoundary extends import_react59.Component {
   state = { error: null };
@@ -55149,22 +55128,22 @@ class StudioErrorBoundary extends import_react59.Component {
   componentDidCatch(_error, _info) {}
   render() {
     if (this.state.error) {
-      return /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("div", {
+      return /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
         className: "flex h-dvh w-full items-center justify-center bg-background p-6 text-foreground",
-        children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
           className: "flex max-w-md flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("h1", {
+            /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("h1", {
               className: "text-title font-semibold tracking-tight",
               children: "Baba Studio encountered an error"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("p", {
               className: "font-mono text-meta text-muted-foreground break-words",
               children: this.state.error.message || "Unexpected render error"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime61.jsxDEV("div", {
               className: "flex gap-2",
-              children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Button, {
+              children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(Button, {
                 size: "sm",
                 onClick: () => location.reload(),
                 children: "Reload studio"
@@ -55185,9 +55164,9 @@ window.addEventListener("pageshow", (e) => {
   }
 });
 if (root4 && bootstrap) {
-  import_client3.createRoot(root4).render(/* @__PURE__ */ jsx_dev_runtime62.jsxDEV(StudioErrorBoundary, {
-    children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(TooltipProvider2, {
-      children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Studio, {
+  import_client3.createRoot(root4).render(/* @__PURE__ */ jsx_dev_runtime61.jsxDEV(StudioErrorBoundary, {
+    children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(TooltipProvider2, {
+      children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(Studio, {
         bootstrap
       }, undefined, false, undefined, this)
     }, undefined, false, undefined, this)

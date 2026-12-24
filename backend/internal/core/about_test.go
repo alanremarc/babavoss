@@ -106,7 +106,7 @@ func TestBlobHashIsGitsOwn(t *testing.T) {
 		t.Skip("git is not installed")
 	}
 	content := []byte("window.__baba = {}\r\n// ünïcode\x00\n")
-	file := filepath.Join(t.TempDir(), "blueprint.js")
+	file := filepath.Join(t.TempDir(), "firmware.js")
 	if err := os.WriteFile(file, content, 0o600); err != nil {
 		t.Fatal(err)
 	}

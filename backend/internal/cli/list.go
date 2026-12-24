@@ -73,7 +73,7 @@ func (s *session) list(ctx context.Context) (int, error) {
 }
 
 // describeBaba says what a list row cannot: what the baba is called, who changed it last, and what folder other than here it points at, and
-// what keeps it from running or updating.
+// what keeps it from running.
 func describeBaba(p contracts.ApiBabaSummary, here string, now time.Time) []string {
 	parts := make([]string, 0, 3)
 	if p.Name != "" {
@@ -100,11 +100,13 @@ func describeBaba(p contracts.ApiBabaSummary, here string, now time.Time) []stri
 	if p.RunsElsewhere {
 		lines = append(lines, "runs in another voss on this computer")
 	}
-	if p.UpdateFailed != "" {
-		lines = append(lines, "Runs its old code. "+p.UpdateFailed)
+	if p.Waits != "" {
+		lines = append(lines, waitsLine(p.Waits))
 	}
 	return lines
 }
+
+func waitsLine(why string) string { return "Waits. " + why }
 
 func formatAge(age time.Duration) string {
 	switch {

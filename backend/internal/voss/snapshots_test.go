@@ -1,4 +1,4 @@
-// Tests for snapshots: when one is taken, and which version opens it when it is put back.
+// Tests for snapshots: when one is taken, and what opens it when it is put back.
 package voss
 
 import (
@@ -75,7 +75,7 @@ func TestSnapshotsBeforeResetAndUndo(t *testing.T) {
 	b.expect(b.v, id, "v1", 0, 3)
 	b.act(b.v, id, "inc", 3)
 
-	if res, _ := b.undo(id, -1, http.StatusOK); res.Gen != 5 || !res.CanUndo || res.Snapshot.Gen != 2 || !res.Snapshot.Found || res.UpdateFailed != "" {
+	if res, _ := b.undo(id, -1, http.StatusOK); res.Gen != 5 || !res.CanUndo || res.Snapshot.Gen != 2 || res.Version != versionOf(counterJS("v1", takesState)) || res.Waits != "" {
 		t.Fatalf("undo = %+v", res)
 	}
 	b.expect(b.v, id, "v1", 3, 5) // the quiet change too
@@ -146,8 +146,8 @@ func TestSnapshotBeforeTheFirstWriteOfANewVersion(t *testing.T) {
 	b.expectSnapshots(id, "after the first write", "1 version")
 	b.act(b.v, id, "inc", 2)
 	b.expectSnapshots(id, "after the next write", "1 version")
-	if one := b.snapshots(id)[0]; one.Version != v1 || one.Found {
-		t.Fatalf("snapshot %+v, want it by %s, which is gone", one, v1)
+	if one := b.snapshots(id)[0]; one.Version != v1 {
+		t.Fatalf("snapshot %+v, want it by %s", one, v1)
 	}
 	b.expectSaved(id, "test/1", v2, map[string]any{"n": 3})
 
@@ -160,131 +160,28 @@ func TestSnapshotBeforeTheFirstWriteOfANewVersion(t *testing.T) {
 	b.expect(b.v, id, "v3", 4, 4)
 }
 
-func TestUndoTakesTheVersionAtThePath(t *testing.T) {
+func TestUndoBootsTheFirmwareAtThePath(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
+	v3 := counterJS("v3", `if (s.n === 1) throw new Error("no field m"); n = s.n`)
 	b.built(counterJS("v2", takesState))
 	b.act(b.v, id, "inc", 1)
-	b.build(counterJS("v1", takesState))
-	if !b.snapshots(id)[0].Found {
-		t.Fatal("the version at the path is not found")
-	}
-	if res, _ := b.undo(id, -1, http.StatusOK); res.Version != versionOf(counterJS("v1", takesState)) || !res.Snapshot.Found || res.UpdateFailed != "" {
-		t.Fatalf("undo = %+v", res)
-	}
-	b.expect(b.v, id, "v1", 1, 3)
-	b.built(counterJS("v3", takesState)) // nothing newer was left, so it goes on following
-	b.expect(b.v, id, "v3", 1, 3)
-}
-
-func TestUndoTakesAKnownFirmwareAndItsName(t *testing.T) {
-	b := newCounterBench(t)
-	id := b.open(b.v, "")
-	b.act(b.v, id, "inc", 0)
-	b.give(b.file("tally.js", scopeJS("tally")), id, http.StatusOK)
-	b.act(b.v, id, "add", 1)
-	b.expectSnapshots(id, "after other firmware wrote", "1 version")
-	if res, _ := b.undo(id, -1, http.StatusOK); res.Skill != "counter" || res.Gen != 3 || res.UpdateFailed != "" {
-		t.Fatalf("undo = %+v", res)
-	}
-	b.expect(b.v, id, "v1", 1, 3)
-	if code, _ := b.v.saves.Code(id); code.Path != filepath.Join(b.dist, "blueprint.js") {
-		t.Fatalf("it follows %s", code.Path)
-	}
-	// And back again. The given file was never remembered for the home, so only the present code can try, and it accepts.
-	if res, _ := b.undo(id, -1, http.StatusOK); res.Skill != "counter" || res.Snapshot.Found {
-		t.Fatalf("second undo = %+v", res)
-	}
-	b.expect(b.v, id, "v1", 2, 4)
-}
-
-// commitHome commits everything in the folder, which becomes a repository first.
-func (b *counterBench) commitHome(message string) {
-	b.t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		b.t.Skip("git is not installed")
-	}
-	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"commit", "-qm", message}} {
-		cmd := exec.Command("git", append([]string{"-C", b.home, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			b.t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-}
-
-func TestUndoTakesAVersionFromGitAndDoesNotFollowBack(t *testing.T) {
-	b := newCounterBench(t)
-	ui := filepath.Join(b.dist, "ui.js")
-	writeFile(t, ui, []byte("// screen of v1"))
-	b.commitHome("v1")
-	id := b.open(b.v, "")
-	b.act(b.v, id, "inc", 0)
-
-	v1, v2 := counterJS("v1", takesState), counterJS("v2", takesState)
-	writeFile(t, ui, []byte("// screen of v2"))
-	b.built(v2)
-	b.commitHome("v2")
-	b.act(b.v, id, "inc", 1)
-	if one := b.snapshots(id)[0]; !one.Found || one.Version != versionOf(v1) {
-		t.Fatalf("snapshot %+v", one)
-	}
-
-	res, _ := b.undo(id, -1, http.StatusOK)
-	if res.Version != versionOf(v1) || !res.Snapshot.Found || res.Gen != 3 || !strings.Contains(res.UpdateFailed, "undo left the new code") {
-		t.Fatalf("undo = %+v", res)
-	}
-	b.expect(b.v, id, "v1", 1, 3)
-	if _, body := b.get(b.info, id, "/ui.js"); body != "// screen of v1" {
-		t.Fatalf("the page got %q", body)
-	}
-
-	// Neither a wake, nor a build of the same code, nor another voss takes the new version again.
-	b.v.codeChanged("counter")
-	b.expect(b.v, id, "v1", 1, 3)
-	b.close(b.v, id)
-	b.expect(b.v, id, "v1", 1, 3)
-	b.close(b.v, id)
-	other, _ := b.start(b.v.dataDir)
-	b.expect(other, id, "v1", 1, 3)
-	b.close(other, id)
-	if row := b.row(b.v, id); !strings.Contains(row.UpdateFailed, "undo left the new code") {
-		t.Fatalf("listed as %+v", row)
-	}
-
-	// It does when somebody asks, and an undo of that goes back again.
-	b.act(b.v, id, "inc", 3)
-	if res, err := b.v.reloadBaba(context.Background(), id); err != nil || res.UpdateFailed != "" || res.Version != versionOf(v2) {
-		t.Fatalf("reload = %+v, %v", res, err)
-	}
-	b.act(b.v, id, "inc", 4)
-	b.undo(id, -1, http.StatusOK)
-	b.expect(b.v, id, "v1", 2, 6)
-
-	// Or when the file changes.
-	b.built(counterJS("v3", takesState))
-	b.expect(b.v, id, "v3", 2, 6)
-}
-
-func TestUndoWithoutTheVersionTriesThePresentOne(t *testing.T) {
-	b := newCounterBench(t)
-	id := b.open(b.v, "")
-	b.act(b.v, id, "inc", 0)
-	b.built(counterJS("v2", takesState))
-	b.act(b.v, id, "inc", 1)
-	b.built(counterJS("v3", `if (s.n === 1) throw new Error("no field m"); n = s.n`))
+	b.built(v3)
 	b.act(b.v, id, "inc", 2)
 	b.expectSnapshots(id, "after two versions wrote", "2 version, 1 version")
 
-	// It refuses: nothing changes.
+	// It refuses: nothing changes, and the voss says who wrote the snapshot.
 	file, running := filepath.Join(b.folder(id), "state.json"), b.v.vmOf(b.v.liveBaba(id)).ID()
 	before, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, body := b.undo(id, 1, http.StatusUnprocessableEntity)
-	if !strings.Contains(body, versionOf(counterJS("v1", takesState))+", could not be found") || !strings.Contains(body, "did not accept the baba's state: no field m") {
-		t.Fatalf("refused with %s", body)
+	for _, says := range []string{"refused the state: no field m", "`git cat-file -p " + versionOf(counterJS("v1", takesState)) + "`"} {
+		if !strings.Contains(body, says) {
+			t.Fatalf("refused with %s, want it to say %q", body, says)
+		}
 	}
 	if after, _ := os.ReadFile(file); string(after) != string(before) || b.v.vmOf(b.v.liveBaba(id)).ID() != running {
 		t.Fatal("a refused undo changed the baba")
@@ -293,10 +190,85 @@ func TestUndoWithoutTheVersionTriesThePresentOne(t *testing.T) {
 	b.expectSnapshots(id, "after a refused undo", "2 version, 1 version")
 
 	// It accepts: it goes on from the snapshot, and its first write keeps that once more.
-	if res, _ := b.undo(id, 2, http.StatusOK); res.Snapshot.Found || res.Version != versionOf(counterJS("v3", `if (s.n === 1) throw new Error("no field m"); n = s.n`)) || res.UpdateFailed != "" {
+	if res, _ := b.undo(id, 2, http.StatusOK); res.Version != versionOf(v3) || res.Snapshot.Version != versionOf(counterJS("v2", takesState)) || res.Waits != "" {
 		t.Fatalf("undo = %+v", res)
 	}
 	b.expect(b.v, id, "v3", 2, 4)
 	b.act(b.v, id, "inc", 4)
 	b.expectSnapshots(id, "after the write that followed", "4 version, 3 undo, 2 version, 1 version")
+}
+
+// What the voss says of a snapshot that its firmware refuses is enough to get that snapshot back.
+func TestTheVersionOfASnapshotComesBackFromGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	b := newCounterBench(t)
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", b.home, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "v1")
+	id := b.open(b.v, "")
+	b.act(b.v, id, "inc", 0)
+	b.reset(id)
+	b.built(counterJS("v2", `throw new Error("no field m")`)) // it takes only a baba without a body
+	b.act(b.v, id, "inc", 2)
+	_, body := b.undo(id, 1, http.StatusUnprocessableEntity)
+	_, rest, _ := strings.Cut(body, "git cat-file -p ")
+	hash, _, _ := strings.Cut(rest, "`")
+
+	b.built(git("cat-file", "-p", hash))
+	if res, _ := b.undo(id, 1, http.StatusOK); res.Version != hash {
+		t.Fatalf("undo = %+v", res)
+	}
+	b.expect(b.v, id, "v1", 1, 4)
+}
+
+func TestUndoKeepsTheFirmwareTheBabaWasGiven(t *testing.T) {
+	b := newCounterBench(t)
+	id := b.open(b.v, "")
+	b.act(b.v, id, "inc", 0)
+	file := b.file("tally.js", scopeJS("tally"))
+	b.give(file, id, http.StatusOK)
+	b.act(b.v, id, "add", 1)
+	b.expectSnapshots(id, "after other firmware wrote", "1 version")
+	if res, _ := b.undo(id, -1, http.StatusOK); res.Skill != "tally" || res.Gen != 3 || res.Version != versionOf(scopeJS("tally")) {
+		t.Fatalf("undo = %+v", res)
+	}
+	if saved := b.saved(id); saved.Firmware != file || saved.Skill != "tally" || saved.Version != versionOf(counterJS("v1", takesState)) {
+		t.Fatalf("saved %+v", saved)
+	}
+}
+
+func TestResetAndUndoOfABabaThatWaits(t *testing.T) {
+	b := newCounterBench(t)
+	id := b.open(b.v, "")
+	b.act(b.v, id, "inc", 0)
+	refuses := counterJS("v2", `throw new Error("no field m")`)
+	b.built(refuses)
+	b.expectWaits(id, "no field m")
+	res, err := b.v.resetBaba(context.Background(), id)
+	if err != nil || res.Waits != "" || res.Gen != 2 || b.v.status(id) != contracts.BabaAwake {
+		t.Fatalf("reset = %+v, %v; the baba is %s", res, err, b.v.status(id))
+	}
+	b.expect(b.v, id, "v2", 0, 2)
+
+	// With no firmware at all it is cleared too, and says that it still waits.
+	if err := os.Remove(b.firmware()); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := b.v.resetBaba(context.Background(), id); err != nil || !strings.Contains(res.Waits, "There is no firmware at "+b.firmware()) {
+		t.Fatalf("reset = %+v, %v", res, err)
+	}
+	if _, body := b.undo(id, 1, http.StatusUnprocessableEntity); !strings.Contains(body, "There is no firmware at") {
+		t.Fatalf("undo refused with %s", body)
+	}
 }

@@ -19,7 +19,7 @@ Usage:
   baba <babaId> [route] <action> [k=v] --gen N       Run an action on the state you read at gen N
   baba -e "<expr>" -e "<expr>" [--gen N]             Read and act in several steps, one after another
   baba close <babaId>                                Save a baba and put it to sleep
-  baba reload <babaId>                               Save a baba and start it again from its blueprint's newest version
+  baba reload <babaId>                               Save a baba and start it again on the firmware at its path
   baba reset <babaId>                                Give a baba a clean state
   baba undo <babaId> [gen]                           Put back the newest snapshot of a baba, or the one of this gen
   baba snapshots <babaId>                            List what undo can put back

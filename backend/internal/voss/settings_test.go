@@ -165,7 +165,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	home := t.TempDir()
 
 	alphaDir := makeSkill(t, home, "alpha", `window.__baba = { form: "test/1", about: { name: "alpha", description: "Alpha skill", settings: true }, view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
-	writeFile(t, filepath.Join(alphaDir, "dist", "ui.js"), []byte("// stub ui\n"))
+	writeFile(t, filepath.Join(alphaDir, "screen", "ui.js"), []byte("// stub ui\n"))
 
 	makeSkill(t, home, "beta", `window.__baba = { form: "test/1", about: { name: "beta", description: "Beta skill" }, view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 

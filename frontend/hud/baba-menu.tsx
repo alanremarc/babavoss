@@ -10,7 +10,6 @@ import { BabaAvatar } from "../parts/baba-face.tsx"
 import { useStudio } from "../tab/context.ts"
 import { BabaNameField } from "./baba-name-field.tsx"
 import { MenuAction, MenuActions, MenuActionTwice, MenuAddresses, MenuHead, MenuNote } from "./menu.tsx"
-import { RetryUpdate } from "./retry-update.tsx"
 
 export function BabaMenu({
   baba,
@@ -54,12 +53,11 @@ export function BabaMenu({
           {[change, timeAgo(changedAt(baba))].filter(Boolean).join(", ")}
         </span>
       </MenuNote>
-      {baba.updateFailed && (
-        <MenuNote className="gap-2">
-          <span className="min-w-0 truncate" title={baba.updateFailed}>
-            <span className="text-warning">Runs its old code.</span> {baba.updateFailed}
+      {baba.waits && (
+        <MenuNote>
+          <span className="line-clamp-3 min-w-0" title={baba.waits}>
+            <span className="text-warning">Waits.</span> {baba.waits}
           </span>
-          <RetryUpdate babaId={baba.babaId} />
         </MenuNote>
       )}
       <MenuAddresses address={baba.address} />
@@ -75,7 +73,7 @@ export function BabaMenu({
         <MenuAction action="new-avatar" onRun={() => void redrawBaba(baba.babaId)}>
           New avatar
         </MenuAction>
-        {(isAwake(baba) || baba.updateFailed) && (
+        {(isAwake(baba) || baba.waits) && (
           <MenuAction action="restart" onRun={then(() => reloadBaba(baba.babaId))}>
             Restart
           </MenuAction>

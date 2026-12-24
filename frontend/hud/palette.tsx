@@ -73,7 +73,7 @@ function verbOf(row: PaletteRow, inView: boolean, atVoss: boolean): string {
 function detailOf(row: PaletteRow | undefined): string {
   switch (row?.kind) {
     case "baba":
-      return [babaName(row.baba), row.baba.updateFailed || changeOf(row.baba)].filter(Boolean).join(". ")
+      return [babaName(row.baba), row.baba.waits ? `Waits. ${row.baba.waits}` : changeOf(row.baba)].filter(Boolean).join(". ")
     case "firmware":
       return row.entry.description
     case "folder":

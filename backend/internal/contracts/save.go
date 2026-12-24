@@ -1,4 +1,4 @@
-// What a baba's folder and the data folder hold: its state, code, claim, and the running voss's own record.
+// What a baba's folder and the data folder hold: its state, claim, and the running voss's own record.
 package contracts
 
 // SavedBaba is a baba's state.json: what it remembers, and what the voss knows about it.
@@ -14,8 +14,10 @@ type SavedBaba struct {
 	Chosen bool `json:"chosen,omitempty"`
 	// HomeDir is the folder the baba points at.
 	HomeDir string `json:"homeDir"`
-	Gen     int    `json:"gen"`
-	SavedAt string `json:"savedAt"`
+	// Firmware is the absolute path of the file that runs the baba. The voss runs what is there when the baba wakes.
+	Firmware string `json:"firmware"`
+	Gen      int    `json:"gen"`
+	SavedAt  string `json:"savedAt"`
 	// Change is the last accepted action that altered the state.
 	Change *BabaChange `json:"change,omitempty"`
 	// Form names the shape of the body in State, and Version is the hash of the firmware that wrote it. Both are empty when
@@ -60,19 +62,6 @@ type RuntimeClaim struct {
 	Port      int    `json:"port"`
 }
 
-// BabaCode says what a baba's code folder holds: the copy of its firmware, and what the file said of itself.
-type BabaCode struct {
-	Version string `json:"version"`
-	// Files is a digest of the folder the copy was made from, and tells when files beside the firmware changed.
-	Files string `json:"files,omitempty"`
-	// Path is where the firmware came from.
-	Path  string `json:"path"`
-	Form  string `json:"form"`
-	About About  `json:"about"`
-	// Avatar is the blueprint's own square SVG, or empty when its author drew none.
-	Avatar string `json:"avatar,omitempty"`
-}
-
 // SnapshotReason says what was about to replace the state.
 type SnapshotReason string
 
@@ -92,19 +81,12 @@ type Snapshot struct {
 	SavedBaba
 }
 
-// FailedUpdate names a version a baba could not take, or left by an undo, so that only different code is tried again.
-type FailedUpdate struct {
-	Version string `json:"version"`
-	Reason  string `json:"reason"`
-}
-
 // StoredBaba is one baba folder, as a list needs it. Save is nil for a baba that never saved.
 type StoredBaba struct {
-	BabaID       string
-	Save         *SavedBaba
-	CanUndo      bool // it has a snapshot
-	UpdateFailed string
-	Claim        *RuntimeClaim
+	BabaID  string
+	Save    *SavedBaba
+	CanUndo bool // it has a snapshot
+	Claim   *RuntimeClaim
 }
 
 // VossInfo is written to voss.json while the voss runs.
@@ -122,6 +104,7 @@ type OpenBabaRecord struct {
 	BabaID   string `json:"babaId"`
 	Skill    string `json:"skill"`
 	HomeDir  string `json:"homeDir"`
+	Firmware string `json:"firmware"`
 	Title    string `json:"title,omitempty"`
 	OpenedAt string `json:"openedAt"`
 	// Birth is kept here for a baba in which nothing changed yet, since it has no save.

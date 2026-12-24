@@ -48,8 +48,7 @@ func strPtr(s string) *string { return &s }
 func makeTestSkill(home string, declared *contracts.DeclaredPaths) contracts.DiscoveredSkill {
 	return contracts.DiscoveredSkill{
 		Name:    "notes",
-		Dir:     filepath.Join(home, "skills", "notes"),
-		Folder:  filepath.Join(home, "skills", "notes", "dist"),
+		File:    filepath.Join(home, "skills", "notes", "firmware.js"),
 		Source:  contracts.SkillSourceHome,
 		Version: "v1",
 		About:   contracts.About{Name: "notes", Description: "Notes", Paths: declared},

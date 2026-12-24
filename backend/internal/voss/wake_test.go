@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -25,11 +23,7 @@ func TestBrokenFirmwareAndClosingAStuckVM(t *testing.T) {
 	makeSkill(t, home, "broken", `throw new Error("half a build")`)
 
 	// A program that never returns
-	loopDist := filepath.Join(home, "skills", "loopy", "dist")
-	if err := os.MkdirAll(loopDist, 0o755); err != nil {
-		t.Fatalf("mkdir loopy dist: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(loopDist, "blueprint.js"), []byte(`
+	makeSkill(t, home, "loopy", `
 window.__baba = {
   form: "test/1",
   about: { name: "loopy", description: "Loop skill" },
@@ -38,9 +32,7 @@ window.__baba = {
   dump() { return {}; },
   boot() {}
 };
-`), 0o600); err != nil {
-		t.Fatalf("write loopy blueprint.js: %v", err)
-	}
+`)
 
 	v, info := startTestVoss(t, Options{
 		DataDir:        dataDir,
@@ -52,20 +44,20 @@ window.__baba = {
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	// 1. A broken firmware is listed with its reason, and neither its page nor a baba of it opens.
+	// 1. A broken firmware is listed with its reason. Its page says that too, and no baba is made of it.
 	listed, err := v.listSkills(context.Background(), home, contracts.ScopeAll)
 	if err != nil || len(listed.Skills) != 2 || listed.Skills[0].Name != "broken" || !strings.Contains(listed.Skills[0].Broken, "half a build") || listed.Skills[1].Broken != "" {
 		t.Fatalf("listed %+v, %v", listed, err)
 	}
 	page := doReq(t, http.MethodGet, baseURL(v)+"/", fmt.Sprintf("broken.p-u1.localhost:%d", info.Port), nil, nil)
-	if body := readBodyString(t, page); page.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "half a build") {
+	if body := readBodyString(t, page); page.StatusCode != http.StatusOK || !strings.Contains(body, "This baba waits.") || !strings.Contains(body, "half a build") {
 		t.Fatalf("page of a broken firmware: %d %s", page.StatusCode, body)
 	}
 	open := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{"skill": "broken", "babaId": "p-u2"})
 	if body := readBodyString(t, open); open.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "half a build") {
 		t.Fatalf("opening a broken firmware: %d %s", open.StatusCode, body)
 	}
-	if told := strings.Count(logs.String(), "blueprint.js cannot be used: "); told != 1 {
+	if told := strings.Count(logs.String(), "firmware.js cannot be used: "); told != 1 {
 		t.Fatalf("the voss logged the broken file %d times:\n%s", told, logs.String())
 	}
 

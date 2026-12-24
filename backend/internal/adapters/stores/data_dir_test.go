@@ -18,12 +18,12 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	if def.Root != wantRoot {
 		t.Fatalf("default Root = %q, want %q", def.Root, wantRoot)
 	}
-	wantDefaultGlobals := []string{
+	wantGlobals := []string{
 		filepath.Join(fakeHome, ".agents", "skills"),
 		filepath.Join(fakeHome, ".claude", "skills"),
 	}
-	if !reflect.DeepEqual(def.GlobalSkillDirs, wantDefaultGlobals) {
-		t.Fatalf("default GlobalSkillDirs = %v, want %v", def.GlobalSkillDirs, wantDefaultGlobals)
+	if !reflect.DeepEqual(def.GlobalSkillDirs, wantGlobals) {
+		t.Fatalf("default GlobalSkillDirs = %v, want %v", def.GlobalSkillDirs, wantGlobals)
 	}
 	if def.AuditSettingsFile != filepath.Join(wantRoot, "config", "audit.json") {
 		t.Fatalf("AuditSettingsFile = %q, want %q", def.AuditSettingsFile, filepath.Join(wantRoot, "config", "audit.json"))
@@ -36,9 +36,8 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	if fromEnv.Root != envRoot {
 		t.Fatalf("BABAVOSS_DATA Root = %q, want %q", fromEnv.Root, envRoot)
 	}
-	wantOverrideGlobals := []string{filepath.Join(envRoot, "skills")}
-	if !reflect.DeepEqual(fromEnv.GlobalSkillDirs, wantOverrideGlobals) {
-		t.Fatalf("override GlobalSkillDirs = %v, want %v", fromEnv.GlobalSkillDirs, wantOverrideGlobals)
+	if !reflect.DeepEqual(fromEnv.GlobalSkillDirs, wantGlobals) { // a person has their skills wherever the data folder is
+		t.Fatalf("with another data folder GlobalSkillDirs = %v, want %v", fromEnv.GlobalSkillDirs, wantGlobals)
 	}
 
 	// Explicit override takes precedence over BABAVOSS_DATA
@@ -53,8 +52,7 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 		fromExplicit.AuditSettingsFile != filepath.Join(explicitRoot, "config", "audit.json") ||
 		fromExplicit.OpenBabasFile != filepath.Join(explicitRoot, "state", "open.json") ||
 		fromExplicit.BabasDir != filepath.Join(explicitRoot, "babas") ||
-		fromExplicit.JournalFile != filepath.Join(explicitRoot, "state", "journal.json") ||
-		fromExplicit.GlobalSkillsDir != filepath.Join(explicitRoot, "skills") {
+		fromExplicit.JournalFile != filepath.Join(explicitRoot, "state", "journal.json") {
 		t.Fatalf("unexpected resolved paths: %+v", fromExplicit)
 	}
 }

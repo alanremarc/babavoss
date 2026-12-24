@@ -14,7 +14,7 @@ Every control stands for one action in `view(route).actions`. If the action is n
 Call `act()` when the person clicks, submits, presses a key, or drops something. Never call it from a mount effect, a render loop, a timer, or a view listener: those writes advance `gen` behind everybody's back and turn the agent's next action into a `409`.
 
 ### Rule 4 — Keep No Copy of the State
-The state lives in `blueprint.ts`. The screen may keep what is only about the screen: hover, an open menu, camera position, a draft that is not submitted yet. Never keep a copy of the work in React state, a store, or `localStorage`.
+The state lives in `firmware.ts`. The screen may keep what is only about the screen: hover, an open menu, camera position, a draft that is not submitted yet. Never keep a copy of the work in React state, a store, or `localStorage`.
 
 ### Rule 5 — The Voss Runs It, Not Your Tab
 No tab runs a baba: the voss does, and every tab shows that one run. Read and act only through `useBaba` or `window.__babaScreen`. A screen makes no host calls. Keep in the tab only what belongs to that one screen, such as scroll or half-typed text. What an agent should know belongs in the state.

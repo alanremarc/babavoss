@@ -106,7 +106,7 @@ func TestFoldersAreThoseThatBabasPointAt(t *testing.T) {
 func TestABabaOutlivesItsFolder(t *testing.T) {
 	b := newCounterBench(t)
 	work := filepath.Join(t.TempDir(), "work")
-	makeSkill(t, work, "reader", `window.__baba = {
+	file := b.file("reader.js", `window.__baba = {
   form: "test/1",
   about: { name: "reader", description: "Reads a file", paths: { read: ["**"] } },
   view: () => ({ route: "/", title: "Reader", facts: {}, actions: [{ name: "read" }] }),
@@ -118,7 +118,7 @@ func TestABabaOutlivesItsFolder(t *testing.T) {
   boot: () => {},
 }`)
 	writeFile(t, filepath.Join(work, "notes.txt"), []byte("milk"))
-	opened, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Skill: "reader", HomeDir: work})
+	opened, err := b.v.give(t.Context(), contracts.ApiGiveRequest{File: file, HomeDir: work})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestABabaOutlivesItsFolder(t *testing.T) {
 	if got := read(0); got != "milk" {
 		t.Fatalf("read %q", got)
 	}
-	if entries, err := os.ReadDir(work); err != nil || len(entries) != 2 {
+	if entries, err := os.ReadDir(work); err != nil || len(entries) != 1 {
 		t.Fatalf("the voss wrote into the folder: %v, %v", entries, err)
 	}
 	b.close(b.v, opened.BabaID)

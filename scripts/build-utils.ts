@@ -1,4 +1,4 @@
-// Shared Bun.build + Tailwind v4 CSS compiler helpers for Studio UI and bundled skill dist builds
+// Shared Bun.build + Tailwind v4 CSS compiler helpers for Studio UI and tool builds
 
 import { readFileSync } from "node:fs"
 import { readFile, stat, writeFile } from "node:fs/promises"

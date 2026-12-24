@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test"
 import { formatViewRead, OTHER_ACTIONS_KEY, saidParts, story } from "babavoss/core"
-import { createCanvas } from "./blueprint.ts"
+import { createCanvas } from "./firmware.ts"
 import { canvasFacts, CARD_WIDTH } from "./facts.ts"
 
 const canvas = () => story({ skill: "canvas", create: () => createCanvas() })

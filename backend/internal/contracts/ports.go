@@ -87,14 +87,6 @@ type BabaStore interface {
 	// SaveSnapshot keeps a snapshot under its gen, and drops the oldest ones beyond KeptSnapshots.
 	SaveSnapshot(ctx context.Context, snapshot Snapshot) error
 
-	// Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
-	Code(babaID string) (*BabaCode, string)
-	// StageCode copies a firmware and the files beside it next to the baba's code, for AdoptCode to swap in.
-	StageCode(babaID string, skill DiscoveredSkill) (string, error)
-	AdoptCode(babaID string) error
-	FailedUpdate(babaID string) *FailedUpdate
-	SetFailedUpdate(babaID string, failed *FailedUpdate) error
-
 	Claim(babaID string) *RuntimeClaim
 	SetClaim(babaID string, claim *RuntimeClaim) error
 }
@@ -152,10 +144,6 @@ type SkillRegistry interface {
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
 	// All returns every firmware file, also the ones that Discover leaves out because another one has their name.
 	All(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
-	// Avatars returns the images of a folder's blueprints by skill name, "" where the author drew none.
-	Avatars(ctx context.Context, homeDir string) (map[string]string, error)
-	// Refresh forgets what was read before, so that the next look sees code that was just built.
-	Refresh()
 }
 
 // GivenStore remembers the firmware files the voss was given outside any skill, as absolute paths.
@@ -165,14 +153,15 @@ type GivenStore interface {
 	Give(file string) error
 }
 
-// SkillWatcher tells when the files of a skill change. key names the skill to whoever is told.
+// SkillWatcher tells when a firmware file, or what lies beside it, changes, comes, or goes.
 type SkillWatcher interface {
-	WatchSkill(key, skillDir, distDir string) error
+	WatchSkill(firmware string) error
 	Close() error
 }
 
-// WatchSkills starts a SkillWatcher that reports built code and promptware apart.
-type WatchSkills func(onCode, onPromptware func(key string)) (SkillWatcher, error)
+// WatchSkills starts a SkillWatcher that reports by the path of the firmware: onFirmware for the file, its screen, and its
+// avatar, and onPromptware for what agents read beside it.
+type WatchSkills func(onFirmware, onPromptware func(firmware string)) (SkillWatcher, error)
 
 // ServiceSpec is the voss to run as a service: its program and arguments, its data folder, and its port.
 type ServiceSpec struct {
@@ -228,16 +217,6 @@ type InspectCheckout func(dir string) Checkout
 // ListCheckouts returns the folders of a repository's checkouts that exist: the main one at repoRoot first, then its
 // worktrees by path. A folder that is no repository has none.
 type ListCheckouts func(repoRoot string) []string
-
-// FirmwareHistory finds older versions of a firmware file in the git repository around it. Without git, a repository, or
-// a commit that holds the version, there is none to find, and that is no error.
-type FirmwareHistory interface {
-	// Holds says whether a commit holds the version at the file's place.
-	Holds(ctx context.Context, file, version string) bool
-	// Take writes the firmware and the files beside it, as a commit with that version holds them, into a folder of its own.
-	// It returns the path of the firmware there, or "" when there is none. remove deletes the folder, and is never nil.
-	Take(ctx context.Context, file, version string) (taken string, remove func())
-}
 
 // Machine is the computer the voss runs on.
 type Machine interface {

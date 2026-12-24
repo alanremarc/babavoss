@@ -48,8 +48,8 @@ func TestPlaceOfATypedPath(t *testing.T) {
 	if got := b.place(file, 200); got.Kind != contracts.PlaceFirmware || got.Path != file || got.Name != "tally" || got.Description != "Counts its actions" || got.HasUI {
 		t.Errorf("place of a firmware file = %+v", got)
 	}
-	if got := b.place(filepath.Join(b.dist, "blueprint.js"), 200); got.Name != "counter" {
-		t.Errorf("place of built firmware = %+v", got)
+	if got := b.place(b.firmware(), 200); got.Name != "counter" {
+		t.Errorf("place of a skill's firmware = %+v", got)
 	}
 	if given, err := b.v.given.Paths(); err != nil || len(given) != 0 {
 		t.Errorf("asking gave the file: %v, %v", given, err)

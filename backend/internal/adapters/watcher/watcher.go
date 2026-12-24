@@ -1,12 +1,10 @@
-// Watches the folders of skills: dist/ for new builds, and SKILL.md and references/ for what agents read.
+// Watches firmware files and what lies beside them: the screen and the avatar, and what agents read of the skill.
 package watcher
 
 import (
 	"errors"
-	"fmt"
-	"os"
+	"io/fs"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,182 +12,115 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 const (
-	// defaultDebounce is the default debounce window for dist/ build artifact updates.
-	defaultDebounce = 150 * time.Millisecond
-	// defaultPromptwareDebounce coalesces OS create+write bursts on SKILL.md and references/*.md.
-	defaultPromptwareDebounce = 40 * time.Millisecond
+	// firmwareDebounce waits for the end of a build, which writes several files.
+	firmwareDebounce = 150 * time.Millisecond
+	// promptwareDebounce waits for the end of one save, which an editor does in several steps.
+	promptwareDebounce = 40 * time.Millisecond
 )
 
-// errWatcherClosed is returned when attempting to register watches on a closed SkillWatcher.
-var errWatcherClosed = errors.New("skill watcher is closed")
+var (
+	errWatcherClosed = errors.New("skill watcher is closed")
+	errNotAbsolute   = errors.New("watch a firmware by its absolute path")
+)
 
-type dirRole uint8
+// change is what a file event means to a watched firmware.
+type change uint8
 
 const (
-	roleSkillRoot dirRole = iota + 1
-	roleReferences
-	roleDist
+	noChange change = iota
+	firmwareChange
+	promptwareChange
 )
 
-type changeKind uint8
+// role is what a watched folder is to a firmware.
+type role uint8
 
 const (
-	changeDist changeKind = iota + 1
-	changePromptware
+	roleBeside     role = iota + 1 // the folder of the firmware
+	roleLinked                     // the folder of the file that the firmware is a link to
+	roleScreen                     // the screen's folder, or one below it
+	roleReferences                 // references/, which agents read
+	roleAbove                      // the nearest folder there is, while the folder of the firmware is missing
 )
 
-type dirBinding struct {
-	skillName string
-	role      dirRole
+// watched is one firmware, and the folders that tell of its changes, by their real paths. A folder can have two roles.
+type watched struct {
+	firmware string
+	folders  map[string][]role
+	timers   map[change]*time.Timer
 }
 
-type watchedSkill struct {
-	name        string
-	skillDir    string
-	refsDir     string
-	distDir     string
-	watchedDirs map[string]dirRole
-	distTimer   *time.Timer
-	distSeq     uint64
-	promptTimer *time.Timer
-	promptSeq   uint64
-}
+var _ contracts.SkillWatcher = (*SkillWatcher)(nil)
 
-type fireEvent struct {
-	skillName string
-	kind      changeKind
-	seq       uint64
-}
-
-// SkillWatcher watches conventional skill directories (skillDir, references/, dist/) without recursive tree walks.
+// SkillWatcher hears of changes from the file system, and tells of each firmware once a change is over.
 type SkillWatcher struct {
-	mu                 sync.Mutex
-	watcher            *fsnotify.Watcher
-	onDistChange       func(skillName string)
-	onPromptwareChange func(skillName string)
-	distDebounce       time.Duration
-	promptDebounce     time.Duration
-
-	skills      map[string]*watchedSkill
-	dirBindings map[string][]dirBinding
-
-	fireCh chan fireEvent
-	stopCh chan struct{}
+	tell   map[change]func(firmware string)
+	wait   map[change]time.Duration
+	events *fsnotify.Watcher
+	fired  chan firing
+	stop   chan struct{}
 	done   chan struct{}
+
+	mu     sync.Mutex
 	closed bool
+	skills map[string]*watched // by the path of the firmware
+	heard  map[string]bool     // the folders that events come from
 }
 
-// NewSkillWatcher constructs a SkillWatcher with the default 150ms dist/ debounce window.
-func NewSkillWatcher(
-	onDistChange func(skillName string),
-	onPromptwareChange func(skillName string),
-) (*SkillWatcher, error) {
-	return newSkillWatcher(onDistChange, onPromptwareChange, defaultDebounce)
+type firing struct {
+	firmware string
+	change   change
+	timer    *time.Timer
 }
 
-// newSkillWatcher constructs a SkillWatcher with a custom dist/ debounce duration.
-func newSkillWatcher(
-	onDistChange func(skillName string),
-	onPromptwareChange func(skillName string),
-	debounce time.Duration,
-) (*SkillWatcher, error) {
-	fsw, err := fsnotify.NewWatcher()
+// NewSkillWatcher starts a watcher. Both functions get the path of a firmware, and are called one at a time.
+func NewSkillWatcher(onFirmware, onPromptware func(firmware string)) (*SkillWatcher, error) {
+	return newSkillWatcher(onFirmware, onPromptware, firmwareDebounce)
+}
+
+func newSkillWatcher(onFirmware, onPromptware func(firmware string), debounce time.Duration) (*SkillWatcher, error) {
+	events, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
 	}
-
 	w := &SkillWatcher{
-		watcher:            fsw,
-		onDistChange:       onDistChange,
-		onPromptwareChange: onPromptwareChange,
-		distDebounce:       debounce,
-		promptDebounce:     min(debounce, defaultPromptwareDebounce),
-		skills:             make(map[string]*watchedSkill),
-		dirBindings:        make(map[string][]dirBinding),
-		fireCh:             make(chan fireEvent, 64),
-		stopCh:             make(chan struct{}),
-		done:               make(chan struct{}),
+		tell:   map[change]func(string){firmwareChange: onFirmware, promptwareChange: onPromptware},
+		wait:   map[change]time.Duration{firmwareChange: debounce, promptwareChange: min(debounce, promptwareDebounce)},
+		events: events,
+		fired:  make(chan firing),
+		stop:   make(chan struct{}),
+		done:   make(chan struct{}),
+		skills: make(map[string]*watched),
+		heard:  make(map[string]bool),
 	}
-
 	go w.run()
 	return w, nil
 }
 
-// WatchSkill watches a skill's conventional locations: skillDir, skillDir/references (if present), and distDir (if present).
-func (w *SkillWatcher) WatchSkill(skillName, skillDir, distDir string) error {
-	if skillName == "" {
-		return errors.New("skillName is required")
+// WatchSkill watches a firmware file from now on, also while nothing lies at its path.
+func (w *SkillWatcher) WatchSkill(firmware string) error {
+	if !filepath.IsAbs(firmware) {
+		return errNotAbsolute
 	}
-	if skillDir == "" {
-		return errors.New("skillDir is required")
-	}
-
-	cleanSkillDir := files.Abs(skillDir)
-	if !files.IsDir(cleanSkillDir) {
-		return fmt.Errorf("skill directory does not exist: %s", cleanSkillDir)
-	}
-
-	if distDir == "" {
-		distDir = filepath.Join(cleanSkillDir, "dist")
-	}
-	cleanDistDir := files.Abs(distDir)
-	cleanRefsDir := filepath.Join(cleanSkillDir, "references")
-
+	firmware = filepath.Clean(firmware)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-
 	if w.closed {
 		return errWatcherClosed
 	}
-
-	if existing, ok := w.skills[skillName]; ok {
-		if existing.skillDir == cleanSkillDir && existing.distDir == cleanDistDir {
-			// Ensure optional directories are attached if they now exist.
-			if files.IsDir(existing.refsDir) {
-				_ = w.addDirBindingLocked(existing, existing.refsDir, roleReferences)
-			}
-			if files.IsDir(existing.distDir) {
-				_ = w.addDirBindingLocked(existing, existing.distDir, roleDist)
-			}
-			return nil
-		}
-		_ = w.unwatchSkillLocked(skillName)
+	if w.skills[firmware] != nil {
+		return nil
 	}
-
-	skill := &watchedSkill{
-		name:        skillName,
-		skillDir:    cleanSkillDir,
-		refsDir:     cleanRefsDir,
-		distDir:     cleanDistDir,
-		watchedDirs: make(map[string]dirRole),
-	}
-
-	if err := w.addDirBindingLocked(skill, cleanSkillDir, roleSkillRoot); err != nil {
-		return err
-	}
-
-	if files.IsDir(cleanRefsDir) {
-		if err := w.addDirBindingLocked(skill, cleanRefsDir, roleReferences); err != nil {
-			w.rollbackSkillLocked(skill)
-			return err
-		}
-	}
-
-	if files.IsDir(cleanDistDir) {
-		if err := w.addDirBindingLocked(skill, cleanDistDir, roleDist); err != nil {
-			w.rollbackSkillLocked(skill)
-			return err
-		}
-	}
-
-	w.skills[skillName] = skill
-	return nil
+	skill := &watched{firmware: firmware, timers: make(map[change]*time.Timer)}
+	w.skills[firmware] = skill
+	return w.attach(skill)
 }
 
-// Close stops all pending timers, closes the fsnotify watcher, and waits for the event loop to exit.
+// Close ends the watcher. Nothing is told after it returns.
 func (w *SkillWatcher) Close() error {
 	w.mu.Lock()
 	if w.closed {
@@ -199,321 +130,229 @@ func (w *SkillWatcher) Close() error {
 	}
 	w.closed = true
 	for _, skill := range w.skills {
-		stopSkillTimersLocked(skill)
+		for _, timer := range skill.timers {
+			timer.Stop()
+		}
 	}
-	w.skills = make(map[string]*watchedSkill)
-	w.dirBindings = make(map[string][]dirBinding)
-	close(w.stopCh)
-	err := w.watcher.Close()
+	close(w.stop)
+	err := w.events.Close()
 	w.mu.Unlock()
-
 	<-w.done
 	return err
 }
 
 func (w *SkillWatcher) run() {
 	defer close(w.done)
-
 	for {
 		select {
-		case <-w.stopCh:
+		case <-w.stop:
 			return
-		case ev, ok := <-w.watcher.Events:
-			if !ok {
+		case event, open := <-w.events.Events:
+			if !open {
 				return
 			}
-			w.handleEvent(ev)
-		case _, ok := <-w.watcher.Errors:
-			if !ok {
+			w.hear(event)
+		case _, open := <-w.events.Errors:
+			if !open {
 				return
 			}
-		case fired := <-w.fireCh:
-			w.dispatchFired(fired)
+		case over := <-w.fired:
+			w.mu.Lock()
+			skill := w.skills[over.firmware]
+			last := !w.closed && skill.timers[over.change] == over.timer // a later change started another one
+			if last {
+				delete(skill.timers, over.change)
+			}
+			w.mu.Unlock()
+			if last {
+				w.tell[over.change](over.firmware)
+			}
 		}
 	}
 }
 
-func (w *SkillWatcher) handleEvent(ev fsnotify.Event) {
-	if ev.Op == fsnotify.Chmod {
+// hear finds the firmware an event is about. A folder that comes, goes, or is replaced changes what is watched.
+func (w *SkillWatcher) hear(event fsnotify.Event) {
+	if event.Op == fsnotify.Chmod {
 		return
 	}
-
-	evPath := filepath.Clean(ev.Name)
-	base := filepath.Base(evPath)
-	parentDir := filepath.Dir(evPath)
-
+	path := filepath.Clean(event.Name)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-
 	if w.closed {
 		return
 	}
-
-	// If a watched directory itself was removed or renamed, drop its binding so recreation re-attaches cleanly.
-	if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
-		if bindings, ok := w.dirBindings[evPath]; ok {
-			copied := append([]dirBinding(nil), bindings...)
-			for _, b := range copied {
-				if b.role == roleReferences || b.role == roleDist {
-					if skill, exists := w.skills[b.skillName]; exists {
-						w.removeDirBindingLocked(skill, evPath)
-					}
-				}
+	moved := event.Has(fsnotify.Create) || event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename)
+	if moved {
+		w.drop(path)
+	}
+	for _, skill := range w.skills {
+		var means [2]change
+		for _, as := range skill.folders[filepath.Dir(path)] {
+			switch meaning(skill, as, filepath.Base(path)) {
+			case firmwareChange:
+				means[0] = firmwareChange
+			case promptwareChange:
+				means[1] = promptwareChange
+			}
+		}
+		if moved && skill.isTouched(path) {
+			wasMissing := skill.isMissing()
+			_ = w.attach(skill)
+			if wasMissing && !skill.isMissing() {
+				means = [2]change{firmwareChange, promptwareChange}
+			}
+		}
+		for _, one := range means {
+			if one != noChange {
+				w.schedule(skill, one)
 			}
 		}
 	}
+}
 
-	bindings := w.dirBindings[parentDir]
-	if len(bindings) == 0 {
-		return
+// meaning says what a file or folder called name is to a firmware, in a folder with a role.
+func meaning(skill *watched, as role, name string) change {
+	if isScratch(name) {
+		return noChange
 	}
+	switch as {
+	case roleBeside:
+		switch name {
+		case filepath.Base(skill.firmware), contracts.ScreenFolder, contracts.BlueprintAvatarFile:
+			return firmwareChange
+		case "SKILL.md", "references":
+			return promptwareChange
+		}
+	case roleLinked:
+		if real, err := filepath.EvalSymlinks(skill.firmware); err != nil || filepath.Base(real) == name {
+			return firmwareChange
+		}
+	case roleScreen:
+		return firmwareChange
+	case roleReferences:
+		if strings.EqualFold(filepath.Ext(name), ".md") {
+			return promptwareChange
+		}
+	}
+	return noChange
+}
 
-	// Copy slice because attaching/detaching bindings may mutate w.dirBindings.
-	current := append([]dirBinding(nil), bindings...)
+// isMissing says whether the folder of the firmware was not there at the last look.
+func (skill *watched) isMissing() bool {
+	for _, roles := range skill.folders {
+		for _, as := range roles {
+			if as == roleAbove {
+				return true
+			}
+		}
+	}
+	return false
+}
 
-	for _, binding := range current {
-		skill, ok := w.skills[binding.skillName]
-		if !ok {
+// isTouched says whether something that came or went at a path can change which folders tell of the firmware.
+func (skill *watched) isTouched(path string) bool {
+	if len(skill.folders[filepath.Dir(path)]) > 0 {
+		return true
+	}
+	for folder := range skill.folders {
+		if files.IsBelow(path, folder) {
+			return true
+		}
+	}
+	return false
+}
+
+// attach looks which folders tell of a firmware now, and listens to those it did not hear yet.
+func (w *SkillWatcher) attach(skill *watched) error {
+	skill.folders = foldersOf(skill.firmware)
+	var failed []error
+	for folder := range skill.folders {
+		if w.heard[folder] {
 			continue
 		}
+		if err := w.events.Add(folder); err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		w.heard[folder] = true
+	}
+	return errors.Join(failed...)
+}
 
-		switch binding.role {
-		case roleSkillRoot:
-			if evPath == skill.refsDir {
-				if ev.Has(fsnotify.Create) && files.IsDir(skill.refsDir) {
-					_ = w.addDirBindingLocked(skill, skill.refsDir, roleReferences)
-					if holdsFile(skill.refsDir, isMarkdown) {
-						w.scheduleLocked(skill, changePromptware)
-					}
-				} else if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
-					w.removeDirBindingLocked(skill, skill.refsDir)
-				}
-				continue
-			}
-
-			if evPath == skill.distDir {
-				if ev.Has(fsnotify.Create) && files.IsDir(skill.distDir) {
-					_ = w.addDirBindingLocked(skill, skill.distDir, roleDist)
-					if holdsFile(skill.distDir, func(string) bool { return true }) {
-						w.scheduleLocked(skill, changeDist)
-					}
-				} else if ev.Has(fsnotify.Remove) || ev.Has(fsnotify.Rename) {
-					w.removeDirBindingLocked(skill, skill.distDir)
-					skill.distSeq++
-					if skill.distTimer != nil {
-						skill.distTimer.Stop()
-						skill.distTimer = nil
-					}
-				}
-				continue
-			}
-
-			if isIgnoredFilename(base) {
-				continue
-			}
-
-			if base == "SKILL.md" {
-				w.scheduleLocked(skill, changePromptware)
-			}
-
-		case roleReferences:
-			if isIgnoredFilename(base) {
-				continue
-			}
-			if isMarkdown(base) {
-				w.scheduleLocked(skill, changePromptware)
-			}
-
-		case roleDist:
-			if isIgnoredFilename(base) {
-				continue
-			}
-			w.scheduleLocked(skill, changeDist)
+// drop forgets a folder that is gone or replaced, and those below it. One that is still there is listened to anew.
+func (w *SkillWatcher) drop(path string) {
+	for folder := range w.heard {
+		if files.IsBelow(path, folder) {
+			_ = w.events.Remove(folder) // it may have ended by itself
+			delete(w.heard, folder)
 		}
 	}
 }
 
-func (w *SkillWatcher) scheduleLocked(skill *watchedSkill, kind changeKind) {
-	if w.closed {
-		return
+// foldersOf finds the folders that tell of a firmware. A folder behind a link goes by its real path, since the file system
+// tells of it by one name only.
+func foldersOf(firmware string) map[string][]role {
+	folders := make(map[string][]role)
+	add := func(folder string, as role) (real string, ok bool) {
+		real, err := filepath.EvalSymlinks(folder)
+		if err != nil || !files.IsDir(real) {
+			return "", false
+		}
+		folders[real] = append(folders[real], as)
+		return real, true
 	}
-	switch kind {
-	case changeDist:
-		if skill.distTimer != nil {
-			skill.distTimer.Stop()
-		}
-		skill.distSeq++
-		seq := skill.distSeq
-		name := skill.name
-		skill.distTimer = time.AfterFunc(w.distDebounce, func() {
-			select {
-			case w.fireCh <- fireEvent{skillName: name, kind: changeDist, seq: seq}:
-			case <-w.stopCh:
+	dir := filepath.Dir(firmware)
+	beside, ok := add(dir, roleBeside)
+	if !ok {
+		for dir != filepath.Dir(dir) {
+			dir = filepath.Dir(dir)
+			if _, ok := add(dir, roleAbove); ok {
+				break
 			}
-		})
-	case changePromptware:
-		if skill.promptTimer != nil {
-			skill.promptTimer.Stop()
 		}
-		skill.promptSeq++
-		seq := skill.promptSeq
-		name := skill.name
-		skill.promptTimer = time.AfterFunc(w.promptDebounce, func() {
-			select {
-			case w.fireCh <- fireEvent{skillName: name, kind: changePromptware, seq: seq}:
-			case <-w.stopCh:
+		return folders
+	}
+	if real, err := filepath.EvalSymlinks(firmware); err == nil && filepath.Dir(real) != beside {
+		add(filepath.Dir(real), roleLinked)
+	}
+	add(filepath.Join(dir, "references"), roleReferences)
+	if screen, err := filepath.EvalSymlinks(filepath.Join(dir, contracts.ScreenFolder)); err == nil {
+		_ = filepath.WalkDir(screen, func(path string, entry fs.DirEntry, err error) error {
+			if err == nil && entry.IsDir() {
+				add(path, roleScreen)
 			}
+			return nil
 		})
 	}
+	return folders
 }
 
-func (w *SkillWatcher) dispatchFired(fired fireEvent) {
-	w.mu.Lock()
-	if w.closed {
-		w.mu.Unlock()
-		return
+// schedule tells of a change once no other of its kind came for a while.
+func (w *SkillWatcher) schedule(skill *watched, what change) {
+	if earlier := skill.timers[what]; earlier != nil {
+		earlier.Stop()
 	}
-	skill, ok := w.skills[fired.skillName]
-	if !ok {
-		w.mu.Unlock()
-		return
-	}
-
-	var cb func(string)
-	switch fired.kind {
-	case changeDist:
-		if skill.distSeq != fired.seq {
-			w.mu.Unlock()
-			return
+	over := firing{firmware: skill.firmware, change: what}
+	ready := make(chan struct{})
+	over.timer = time.AfterFunc(w.wait[what], func() {
+		<-ready
+		select {
+		case w.fired <- over:
+		case <-w.stop:
 		}
-		skill.distTimer = nil
-		if !files.IsDir(skill.distDir) {
-			w.mu.Unlock()
-			return
-		}
-		cb = w.onDistChange
-	case changePromptware:
-		if skill.promptSeq != fired.seq {
-			w.mu.Unlock()
-			return
-		}
-		skill.promptTimer = nil
-		cb = w.onPromptwareChange
-	}
-	w.mu.Unlock()
-
-	if cb != nil {
-		cb(fired.skillName)
-	}
-}
-
-func (w *SkillWatcher) addDirBindingLocked(skill *watchedSkill, dir string, role dirRole) error {
-	if existingRole, already := skill.watchedDirs[dir]; already && existingRole == role {
-		return nil
-	}
-
-	needAdd := len(w.dirBindings[dir]) == 0
-	if needAdd {
-		if err := w.watcher.Add(dir); err != nil {
-			return err
-		}
-	}
-
-	skill.watchedDirs[dir] = role
-	w.dirBindings[dir] = append(w.dirBindings[dir], dirBinding{
-		skillName: skill.name,
-		role:      role,
 	})
-	return nil
+	skill.timers[what] = over.timer
+	close(ready)
 }
 
-func (w *SkillWatcher) removeDirBindingLocked(skill *watchedSkill, dir string) error {
-	if _, ok := skill.watchedDirs[dir]; !ok {
-		return nil
-	}
-	delete(skill.watchedDirs, dir)
-
-	bindings := w.dirBindings[dir]
-	filtered := bindings[:0]
-	for _, b := range bindings {
-		if b.skillName != skill.name {
-			filtered = append(filtered, b)
-		}
-	}
-	if len(filtered) == 0 {
-		delete(w.dirBindings, dir)
-		if err := w.watcher.Remove(dir); err != nil && !errors.Is(err, fsnotify.ErrNonExistentWatch) && !os.IsNotExist(err) {
-			return err
-		}
-		return nil
-	}
-	w.dirBindings[dir] = filtered
-	return nil
-}
-
-func (w *SkillWatcher) rollbackSkillLocked(skill *watchedSkill) {
-	dirs := make([]string, 0, len(skill.watchedDirs))
-	for dir := range skill.watchedDirs {
-		dirs = append(dirs, dir)
-	}
-	for _, dir := range dirs {
-		_ = w.removeDirBindingLocked(skill, dir)
-	}
-}
-
-func (w *SkillWatcher) unwatchSkillLocked(skillName string) error {
-	skill, ok := w.skills[skillName]
-	if !ok {
-		return nil
-	}
-	stopSkillTimersLocked(skill)
-	delete(w.skills, skillName)
-
-	dirs := make([]string, 0, len(skill.watchedDirs))
-	for dir := range skill.watchedDirs {
-		dirs = append(dirs, dir)
-	}
-
-	var errs []error
-	for _, dir := range dirs {
-		if err := w.removeDirBindingLocked(skill, dir); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
-func stopSkillTimersLocked(skill *watchedSkill) {
-	skill.distSeq++
-	if skill.distTimer != nil {
-		skill.distTimer.Stop()
-		skill.distTimer = nil
-	}
-	skill.promptSeq++
-	if skill.promptTimer != nil {
-		skill.promptTimer.Stop()
-		skill.promptTimer = nil
-	}
-}
-
-func isIgnoredFilename(base string) bool {
-	return base == "" || base == ".DS_Store" ||
-		strings.HasSuffix(base, "~") ||
-		strings.HasPrefix(base, ".#") ||
-		strings.HasSuffix(base, ".swp") ||
-		strings.HasSuffix(base, ".swx") ||
-		strings.Contains(base, ".tmp.") ||
-		strings.HasPrefix(base, ".baba-tmp-")
-}
-
-func isMarkdown(name string) bool {
-	return strings.EqualFold(filepath.Ext(name), ".md")
-}
-
-// holdsFile says whether a folder holds a file that counts, and that wanted accepts.
-func holdsFile(dir string, wanted func(name string) bool) bool {
-	entries, _ := os.ReadDir(dir)
-	return slices.ContainsFunc(entries, func(entry os.DirEntry) bool {
-		return !entry.IsDir() && !isIgnoredFilename(entry.Name()) && wanted(entry.Name())
-	})
+// isScratch says whether a name is one that editors and builds use on the way to a file.
+func isScratch(name string) bool {
+	return name == ".DS_Store" ||
+		strings.HasSuffix(name, "~") ||
+		strings.HasPrefix(name, ".#") ||
+		strings.HasSuffix(name, ".swp") ||
+		strings.HasSuffix(name, ".swx") ||
+		strings.Contains(name, ".tmp.") ||
+		strings.HasPrefix(name, ".baba-tmp-")
 }

@@ -1,17 +1,14 @@
-// Tests for the firmware a home can use: which is found, in which order, what is known of it, and the digest of its folder.
+// Tests for the firmware a home can use: which is found, in which order, and what is known of it.
 package skills
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
@@ -27,10 +24,10 @@ func putFile(t *testing.T, path, text string) {
 	}
 }
 
-// writeFirmware puts a built skill at dir whose firmware says it is called name.
+// writeFirmware puts a skill at dir whose firmware says it is called name.
 func writeFirmware(t *testing.T, dir, name string) string {
 	t.Helper()
-	file := BuiltFirmware(dir)
+	file := FirmwareOf(dir)
 	putFile(t, file, name)
 	return file
 }
@@ -94,20 +91,19 @@ func (b *bench) names() []string {
 func TestFirmwareIsDescribedOncePerVersion(t *testing.T) {
 	b := newBench(t)
 	dir := filepath.Join(b.home, "skills", "demo-folder")
-	putFile(t, filepath.Join(dir, "dist", "README.txt"), "no firmware")
+	putFile(t, filepath.Join(dir, "SKILL.md"), "no firmware")
 	if names := b.names(); names != nil {
 		t.Fatalf("a folder without a firmware is listed: %v", names)
 	}
 
 	file := writeFirmware(t, dir, "demo")
 	skill := b.find("demo") // by what it says, not by its folder
-	if skill.File != file || skill.Dir != dir || skill.Folder != filepath.Join(dir, "dist") || skill.Form != "demo/1" || skill.About.Description != "A test" ||
+	if skill.File != file || skill.Screen != "" || skill.Form != "demo/1" || skill.About.Description != "A test" ||
 		skill.HasUI || skill.Broken != "" || skill.Version != core.BlobHash([]byte("demo")) {
 		t.Fatalf("skill = %+v", skill)
 	}
 	b.names()
-	putFile(t, filepath.Join(b.home, ".claude", "skills", "copy", "dist", "blueprint.js"), "demo") // the same bytes elsewhere
-	b.Refresh()
+	putFile(t, filepath.Join(b.home, ".claude", "skills", "copy", "firmware.js"), "demo") // the same bytes elsewhere
 	b.names()
 	if !slices.Equal(b.described, []string{"demo"}) {
 		t.Fatalf("one version was described %d times", len(b.described))
@@ -119,15 +115,23 @@ func TestFirmwareIsDescribedOncePerVersion(t *testing.T) {
 	}
 }
 
-func TestScreenChangeKeepsTheVersion(t *testing.T) {
+func TestWhatLiesBesideAFirmwareCounts(t *testing.T) {
 	b := newBench(t)
-	dir := filepath.Join(b.home, "skills", "demo")
-	writeFirmware(t, dir, "demo")
-	before := b.find("demo")
-	putFile(t, filepath.Join(dir, "dist", "ui.js"), "screen")
-	after := b.find("demo")
-	if after.Version != before.Version || after.Files == before.Files || !after.HasUI {
-		t.Fatalf("before the screen %+v, after it %+v", before, after)
+	alone := filepath.Join(t.TempDir(), "alone.js") // in no skill, and with a name of its own
+	putFile(t, alone, "alone")
+	_ = b.given.Give(alone)
+	for name, file := range map[string]string{"demo": writeFirmware(t, filepath.Join(b.home, "skills", "demo"), "demo"), "alone": alone} {
+		dir := filepath.Dir(file)
+		before := b.find(name)
+		if before.File != file || before.HasUI || before.Screen != "" || before.Avatar != "" {
+			t.Fatalf("%s with nothing beside it = %+v", name, before)
+		}
+		putFile(t, filepath.Join(dir, "screen", "index.html"), "screen")
+		putFile(t, filepath.Join(dir, "avatar.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"></svg>`)
+		after := b.find(name)
+		if after.Version != before.Version || !after.HasUI || after.Screen != filepath.Join(dir, "screen") || after.Avatar == "" {
+			t.Fatalf("%s with a screen and an avatar beside it = %+v", name, after)
+		}
 	}
 }
 
@@ -184,7 +188,7 @@ func TestGivenFirmwareStandsBetweenTheFolderAndThePerson(t *testing.T) {
 			t.Fatalf("after giving %q the folder has %q", step.give, skill.Code)
 		}
 	}
-	if skill := b.find("demo"); skill.Folder != "" || skill.Files != "" || skill.Source != contracts.SkillSourceHome {
+	if skill := b.find("demo"); skill.Screen != "" || skill.Source != contracts.SkillSourceHome {
 		t.Fatalf("a file that stands alone = %+v", skill)
 	}
 	if names := b.names(); !slices.Equal(names, []string{"demo"}) {
@@ -235,84 +239,5 @@ func TestSkillFoldersPrecedenceAndSymlinks(t *testing.T) {
 	}
 	if skill := b.find("shared"); skill.Code != "shared home" {
 		t.Fatalf("shared is %q", skill.Code)
-	}
-}
-
-func TestHashDirectoryFormatAndExclusions(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
-		t.Fatalf("mkdir sub failed: %v", err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "node_modules", "pkg"), 0o755); err != nil {
-		t.Fatalf("mkdir node_modules failed: %v", err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
-		t.Fatalf("mkdir .git failed: %v", err)
-	}
-
-	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("hello"), 0o600); err != nil {
-		t.Fatalf("write b.txt failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "sub", "a.txt"), []byte("world!"), 0o600); err != nil {
-		t.Fatalf("write sub/a.txt failed: %v", err)
-	}
-	// Ignored directories
-	if err := os.WriteFile(filepath.Join(dir, "node_modules", "pkg", "index.js"), []byte("ignored"), 0o600); err != nil {
-		t.Fatalf("write node_modules file failed: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o600); err != nil {
-		t.Fatalf("write .git/HEAD failed: %v", err)
-	}
-
-	got, err := hashDirectory(dir)
-	if err != nil {
-		t.Fatalf("digest failed: %v", err)
-	}
-
-	// The exact format:
-	// sorted POSIX relative path + "\0" + byteLength + "\0" + bytes + "\n"
-	h := sha256.New()
-	h.Write([]byte("b.txt\x005\x00hello\n"))
-	h.Write([]byte("sub/a.txt\x006\x00world!\n"))
-	want := hex.EncodeToString(h.Sum(nil))
-	if got != want {
-		t.Fatalf("digest = %q, want %q", got, want)
-	}
-
-	// Mutating excluded directories must not change hash
-	if err := os.WriteFile(filepath.Join(dir, "node_modules", "pkg", "index.js"), []byte("changed"), 0o600); err != nil {
-		t.Fatalf("mutate node_modules failed: %v", err)
-	}
-	got2, err := hashDirectory(dir)
-	if err != nil || got2 != want {
-		t.Fatalf("digest changed after node_modules edit: %q vs %q (err=%v)", got2, want, err)
-	}
-}
-
-func TestDigestIsComputedAgainWhenAFileChanged(t *testing.T) {
-	dir := t.TempDir()
-	screen := filepath.Join(dir, "ui.js")
-	known := digests{}
-	write := func(text string, at time.Time) string {
-		t.Helper()
-		putFile(t, screen, text)
-		if err := os.Chtimes(screen, at, at); err != nil {
-			t.Fatal(err)
-		}
-		digest, err := known.of(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return digest
-	}
-	noon := time.Date(2025, 1, 2, 12, 0, 0, 0, time.UTC)
-	first := write("v = 1", noon)
-	second := write("v = 2", noon.Add(time.Second))
-	if second == first {
-		t.Fatal("a file of the same size with a new time kept the digest")
-	}
-	known.forget()
-	if third := write("v = 3", noon.Add(time.Second)); third == second {
-		t.Fatal("the digest was not forgotten")
 	}
 }

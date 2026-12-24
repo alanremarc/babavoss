@@ -76,8 +76,9 @@ func (v *Voss) noteOpen(baba *liveBaba) {
 	known := baba.facts()
 	v.open.put(contracts.OpenBabaRecord{
 		BabaID:   baba.id,
-		Skill:    baba.skill,
+		Skill:    known.skill,
 		HomeDir:  known.homeDir,
+		Firmware: known.firmware,
 		Title:    known.title,
 		OpenedAt: nowISO(),
 		Birth:    contracts.Birth{Name: known.name, Avatar: known.avatar},

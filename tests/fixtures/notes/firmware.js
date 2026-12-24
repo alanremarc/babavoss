@@ -30,7 +30,7 @@ function getHost() {
   }
   return host;
 }
-// tests/fixtures/notes/blueprint.ts
+// tests/fixtures/notes/firmware.ts
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

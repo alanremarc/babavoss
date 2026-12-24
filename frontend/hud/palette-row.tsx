@@ -76,8 +76,8 @@ function faceOf(row: PaletteRow, state: RowState): Face {
         ),
         note: (
           <>
-            {baba.updateFailed ? (
-              <span className="shrink-0 text-meta text-warning">Runs its old code</span>
+            {baba.waits ? (
+              <span className="shrink-0 text-meta text-warning">Waits</span>
             ) : (
               baba.runsElsewhere && <span className={NOTE}>In another voss</span>
             )}
@@ -96,7 +96,7 @@ function faceOf(row: PaletteRow, state: RowState): Face {
           `${babaName(baba)}, ${babaAbout(baba)}, ${state.inView ? "in view" : statusOf(baba)}`,
           row.from ? `in ${row.from}` : "",
           changeOf(baba),
-          baba.updateFailed ? "Runs its old code" : "",
+          baba.waits ? "Waits" : "",
           state.unread ? "Changed since you saw it" : "",
         ]
           .filter(Boolean)

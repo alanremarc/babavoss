@@ -23,7 +23,6 @@ type Registry struct {
 	warn            func(file, problem string)
 
 	described descriptions
-	digests   digests
 }
 
 // NewRegistry creates a registry. globalSkillDirs hold the person's own skills, and are looked into last; warn hears of files that cannot be used.
@@ -37,11 +36,6 @@ func NewRegistry(describe contracts.DescribeProgram, given contracts.GivenStore,
 	return r
 }
 
-// Refresh forgets the digests of all folders.
-func (r *Registry) Refresh() {
-	r.digests.forget()
-}
-
 // HomeSkillDirs lists where a folder keeps its skills. Of two skills with one name, the one in the earlier folder wins.
 func HomeSkillDirs(homeDir string) []string {
 	return []string{
@@ -51,17 +45,17 @@ func HomeSkillDirs(homeDir string) []string {
 	}
 }
 
-// BuiltFirmware is where the build of a skill folder puts its firmware.
-func BuiltFirmware(skillDir string) string {
-	return filepath.Join(skillDir, "dist", contracts.FirmwareFile)
+// FirmwareOf is where a skill folder has its firmware, when it is a tool.
+func FirmwareOf(skillDir string) string {
+	return filepath.Join(skillDir, contracts.FirmwareFile)
 }
 
-// firmwareIn lists the built firmware in a folder of skills.
+// firmwareIn lists the firmware in a folder of skills. A skill without any is no tool.
 func firmwareIn(skillsDir string) []string {
 	entries, _ := os.ReadDir(skillsDir)
 	var found []string
 	for _, entry := range entries {
-		if file := BuiltFirmware(filepath.Join(skillsDir, entry.Name())); files.IsFile(file) {
+		if file := FirmwareOf(filepath.Join(skillsDir, entry.Name())); files.IsFile(file) {
 			found = append(found, file)
 		}
 	}
@@ -146,30 +140,20 @@ func (r *Registry) Read(ctx context.Context, homeDir, file string) (*contracts.D
 	skill := &contracts.DiscoveredSkill{
 		File:    file,
 		Code:    string(code),
-		Dir:     dir,
+		Avatar:  r.readAvatar(dir),
 		Source:  r.sourceOf(homeDir, file),
 		Version: core.BlobHash(code),
 	}
-	built := filepath.Base(dir) == "dist"
-	if built {
-		skill.Dir = filepath.Dir(dir)
-	}
-	// Any other folder may hold anything, so a file in it is taken alone.
-	if filepath.Base(file) == contracts.FirmwareFile && (built || files.IsFile(filepath.Join(dir, "index.html"))) {
-		skill.Folder = dir
-		skill.HasUI = files.IsFile(filepath.Join(dir, contracts.ScreenFile))
-		skill.Avatar = r.readAvatar(dir)
-		if skill.Files, err = r.digests.of(dir); err != nil {
-			return nil, err
-		}
+	if screen := filepath.Join(dir, contracts.ScreenFolder); files.IsDir(screen) {
+		skill.Screen, skill.HasUI = screen, files.IsFile(filepath.Join(screen, "index.html"))
 	}
 
-	said, first, err := r.described.of(ctx, skill.Version, nameByPlace(skill), skill.Code)
+	said, first, err := r.described.of(ctx, skill.Version, nameByPlace(file), skill.Code)
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
 	case err != nil:
-		skill.Name, skill.Broken = nameByPlace(skill), err.Error()
+		skill.Name, skill.Broken = nameByPlace(file), err.Error()
 		if first {
 			r.warn(file, skill.Broken)
 		}
@@ -179,11 +163,11 @@ func (r *Registry) Read(ctx context.Context, homeDir, file string) (*contracts.D
 	return skill, nil
 }
 
-// nameByPlace is what a firmware is called that has not said its name: the folder it was built in, or its file.
-func nameByPlace(skill *contracts.DiscoveredSkill) string {
-	place := skill.Dir
-	if file := filepath.Base(skill.File); file != contracts.FirmwareFile {
-		place = strings.TrimSuffix(file, filepath.Ext(file))
+// nameByPlace is what a firmware is called that has not said its name: its folder, or its file when that has a name of its own.
+func nameByPlace(file string) string {
+	place := filepath.Dir(file)
+	if base := filepath.Base(file); base != contracts.FirmwareFile {
+		place = strings.TrimSuffix(base, filepath.Ext(base))
 	}
 	name := core.AddressWord(filepath.Base(place))
 	if !core.IsValidSlug(name) {
@@ -219,16 +203,6 @@ func (r *Registry) readAvatar(folder string) string {
 		r.warn(file, err.Error())
 	}
 	return svg
-}
-
-// Avatars returns the images of a folder's blueprints by skill name, "" where the author drew none.
-func (r *Registry) Avatars(ctx context.Context, homeDir string) (map[string]string, error) {
-	drawn := make(map[string]string)
-	err := r.walk(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
-		drawn[skill.Name] = skill.Avatar
-		return false
-	})
-	return drawn, err
 }
 
 // Discover lists the firmware a baba of a folder can use, sorted by name. A broken file is listed with its reason.

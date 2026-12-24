@@ -3,14 +3,15 @@
 ```text
 <skill-dir>/
 ├── SKILL.md           # for whoever changes the blueprint
-├── blueprint.ts       # the program: what it is, when to make a baba, state, view, act
+├── firmware.ts        # the program: what it is, when to make a baba, state, view, act
 ├── text.ts            # the view told for an agent, if it has a text
 ├── avatar.svg         # its square image, if it has one
 ├── ui/                # the view drawn for a person, if there is a screen
-└── dist/              # what the voss runs: blueprint.js is the whole program, in one file
+├── firmware.js        # built: the whole program, in one file, which the voss runs
+└── screen/            # built: index.html and its files, if there is a screen
 ```
 
-## `blueprint.ts`
+## `firmware.ts`
 
 ```ts
 import { defineBlueprint, registerBaba } from "babavoss/core"
@@ -66,7 +67,7 @@ if (typeof window !== "undefined") {
 
 A baba shows as a pill: its blueprint's image on the left, its own on the right, and its name beside it.
 
-- **The blueprint's image** is `avatar.svg` beside `blueprint.js` in `dist/`. The build copies it there from the skill's folder. Without it, the voss draws a mark from the skill's name.
+- **The blueprint's image** is `avatar.svg` beside `firmware.js`. Without it, the voss draws a mark from the skill's name.
 - **The baba's name and image** come from the voss, unless the blueprint has a `birth` rule. Leave out what the voss should decide:
 
 ```ts
@@ -132,10 +133,10 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 
 ## Build
 
-Build `blueprint.ts` into one `dist/blueprint.js` without any import, and `ui/` into `dist/ui.js`, `dist/styles.css`, and a `dist/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other tool will do. A program small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
+Build `firmware.ts` into one `firmware.js` without any import, and `ui/` into `screen/ui.js`, `screen/styles.css`, and a `screen/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other tool will do. A program small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
 
-- **The voss finds `dist/blueprint.js` in a skill folder by itself.** For a file anywhere else, run `baba give <file>`: it makes a baba from it, and the voss remembers the file.
-- **A baba follows the file its firmware came from.** The voss watches it, and an awake baba takes a new build at once, if its `boot` accepts the baba's state.
+- **The voss finds `firmware.js` in a skill folder by itself.** For a file anywhere else, run `baba give <file>`: it makes a baba from it, and the voss remembers the file.
+- **A baba runs the file at its path.** The voss keeps no copy and watches the file: a new build ends the run of an awake baba and starts the next one. If `boot` refuses the state, the baba waits, with its state untouched, until a build accepts it.
 - **`baba give <file> --to <babaId>` hands a file to one baba,** whatever it ran before. A refusal at `boot` leaves the baba as it was.
 
 ## Specs

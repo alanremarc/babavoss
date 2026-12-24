@@ -77,11 +77,11 @@ func (v *Voss) serveConnection(w http.ResponseWriter, r *http.Request, host core
 		return
 	}
 	if host.Kind == core.HostRouteBaba {
-		if host.Skill != page.skill || host.BabaID != page.babaID {
+		if host.BabaID != page.babaID || page.settings && host.Skill != page.skill {
 			http.Error(w, "Launch token origin mismatch", http.StatusForbidden)
 			return
 		}
-	} else if query.Get("skill") != page.skill || query.Get("babaId") != page.babaID {
+	} else if query.Get("babaId") != page.babaID || page.settings && query.Get("skill") != page.skill {
 		http.Error(w, "Launch token scope mismatch", http.StatusForbidden)
 		return
 	}
@@ -112,7 +112,11 @@ func (v *Voss) serveConnection(w http.ResponseWriter, r *http.Request, host core
 
 // serveScreen shows a baba on a screen until its connection ends.
 func (v *Voss) serveScreen(s *screen) {
-	baba := v.meet(s.page.babaID, s.page.skill, s.page.homeDir)
+	baba := v.liveBaba(s.page.babaID)
+	if baba == nil {
+		s.close(websocket.StatusPolicyViolation, "the baba was closed")
+		return
+	}
 	baba.mu.Lock()
 	baba.screens[s] = true
 	baba.mu.Unlock()
@@ -163,7 +167,7 @@ func (v *Voss) answerScreen(s *screen, baba *liveBaba, msg contracts.ScreenToVos
 	}, func(struct{}, error) {})
 }
 
-// screenConnected wakes the baba for a screen.
+// screenConnected wakes the baba for a screen. The screen of one that waits stays connected, to load again when it can run.
 func (v *Voss) screenConnected(s *screen, baba *liveBaba) {
 	ctx := context.Background()
 	if err := baba.acquire(s.ctx); err != nil {
@@ -174,6 +178,9 @@ func (v *Voss) screenConnected(s *screen, baba *liveBaba) {
 
 	if _, err := v.wake(ctx, baba); err != nil {
 		s.refuse("", errorShape(err))
+		if waits, _ := waitsIn(err); waits != "" {
+			return
+		}
 		s.close(websocket.StatusPolicyViolation, "the baba cannot run here")
 		return
 	}

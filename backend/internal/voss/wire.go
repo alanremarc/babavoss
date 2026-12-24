@@ -61,7 +61,6 @@ func New(opts Options) *Voss {
 		machine:       here,
 		inspectGit:    git.Inspect,
 		checkouts:     git.Checkouts,
-		history:       git.History{},
 		vms:           opts.VMRunner,
 		saves:         stores.NewFileBabaStore(paths),
 		settings:      stores.NewFileSettingsStore(paths),
@@ -102,8 +101,8 @@ func New(opts Options) *Voss {
 	}, paths.GlobalSkillDirs...)
 
 	if opts.WatchSkills == nil || *opts.WatchSkills {
-		v.watchSkills = func(onCode, onPromptware func(key string)) (contracts.SkillWatcher, error) {
-			return watcher.NewSkillWatcher(onCode, onPromptware)
+		v.watchSkills = func(onFirmware, onPromptware func(firmware string)) (contracts.SkillWatcher, error) {
+			return watcher.NewSkillWatcher(onFirmware, onPromptware)
 		}
 	}
 	if v.vms == nil {

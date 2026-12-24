@@ -91,6 +91,11 @@ func (v *Voss) endRun(ctx context.Context, baba *liveBaba, reason string) {
 func (v *Voss) sleep(ctx context.Context, baba *liveBaba, reason contracts.BabaTransitionReason) (gen int, kept bool) {
 	v.saveBeforeSleep(ctx, baba)
 	v.endRun(ctx, baba, asleepReason)
+	baba.learn(func(known *facts) {
+		if known.waits != nil {
+			known.waits = &waiting{reason: known.waits.reason, version: known.waits.version} // it no longer wants to wake
+		}
+	})
 	if effect, _ := v.babas.Sleep(baba.id, reason); effect != nil {
 		v.recordStatus(ctx, baba, effect.From, effect.To, reason, contracts.AuditActorSystem)
 	}

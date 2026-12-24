@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"net/url"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -157,25 +159,31 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 		}
 		program, err = v.settingsProgram(r.Context(), page.homeDir, skill)
 	} else {
-		program, page.homeDir, err = v.pageProgram(r.Context(), babaID, skill, isHTML)
+		var baba *liveBaba
+		if baba, err = v.pageBaba(r.Context(), babaID, skill, isHTML); err != nil {
+			return err
+		}
+		program, err = v.pageProgram(r.Context(), baba, isHTML)
+		page.skill, page.homeDir = baba.skill(), baba.facts().homeDir
 	}
-	if err != nil {
-		return err
+	if waits, other := waitsIn(err); other != nil {
+		return other
+	} else if waits != "" {
+		return v.serveWaitingPage(w, r, page, waits)
 	}
 
 	notFound := pageErrorf(http.StatusNotFound, "Asset not found: %s", r.URL.Path)
-	if path.Clean(name) == contracts.FirmwareFile { // a page gets no program
-		return notFound
-	}
 	var data []byte
-	if program.Folder == "" { // the file stands alone, without a screen
-		err = fs.ErrNotExist
-	} else {
-		data, err = v.files.ReadInside(program.Folder, name)
+	err = fs.ErrNotExist
+	if program.Screen != "" {
+		data, err = v.files.ReadInside(program.Screen, name)
+	}
+	if errors.Is(err, fs.ErrNotExist) && name == contracts.BlueprintAvatarFile { // the one file beside the screen that it may show
+		data, err = v.files.ReadInside(filepath.Dir(program.File), name)
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && name == "index.html" && !page.settings:
-		data = []byte(noScreenHTML)
+		data = []byte(plainPage("No screen", "This baba has no screen. An agent reads it as text."))
 	case errors.Is(err, contracts.ErrOutside):
 		return pageErrorf(http.StatusForbidden, "Forbidden")
 	case errors.Is(err, fs.ErrNotExist):
@@ -198,18 +206,29 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	return nil
 }
 
-// noScreenHTML is the page of a baba without a screen. It gets the page script like any other, so the key of Studio's
-// palette works from here too.
-const noScreenHTML = `<!doctype html>
+// plainPage is a page of the voss's own, in place of a screen. It gets the page script like any other, so the key of
+// Studio's palette works from here too, and the page loads again when the baba can run.
+func plainPage(title, text string) string {
+	return fmt.Sprintf(`<!doctype html>
 <html lang="en">
 <head>
-  <title>No screen</title>
+  <title>%s</title>
 </head>
 <body style="margin:0;display:grid;place-content:center;min-height:100vh;font:14px/1.6 system-ui,sans-serif;color:GrayText">
-  <p>This baba has no screen. An agent reads it as text.</p>
+  <p style="max-width:56ch;padding:32px;text-align:center">%s</p>
 </body>
 </html>
-`
+`, title, template.HTMLEscapeString(text))
+}
+
+// serveWaitingPage tells a person why a baba waits, when not even its screen can be found.
+func (v *Voss) serveWaitingPage(w http.ResponseWriter, r *http.Request, page servedPage, waits string) error {
+	header := w.Header()
+	header.Set("Content-Type", studioembed.ContentType("index.html"))
+	header.Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(v.completePage(r, header, page, plainPage("Waiting", "This baba waits. "+waits))))
+	return nil
+}
 
 // completePage adds to a page's HTML what makes it a screen: its script, its settings, and the token of its connection.
 func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage, html string) string {
@@ -241,7 +260,7 @@ func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage
 	return addPageScript(html, script)
 }
 
-// settingsProgram returns the code of the skill itself, since a settings page belongs to no baba.
+// settingsProgram returns the firmware of the skill itself, since a settings page belongs to no baba.
 func (v *Voss) settingsProgram(ctx context.Context, homeDir, name string) (*contracts.DiscoveredSkill, error) {
 	skill, err := v.findSkill(ctx, homeDir, name)
 	if err != nil || skill == nil {
@@ -253,31 +272,34 @@ func (v *Voss) settingsProgram(ctx context.Context, homeDir, name string) (*cont
 	return skill, nil
 }
 
-// pageProgram returns the baba's own code and the folder it points at. A page about to load wakes the baba first.
-func (v *Voss) pageProgram(ctx context.Context, babaID, skillName string, loading bool) (*contracts.DiscoveredSkill, string, error) {
+// pageBaba finds the baba of an origin. Its id alone decides, for its firmware can have another name than it had when the
+// page was opened. A page that names a skill and a new id makes a baba.
+func (v *Voss) pageBaba(ctx context.Context, babaID, skillName string, loading bool) (*liveBaba, error) {
 	baba, err := v.knownBaba(ctx, babaID)
-	if err != nil {
-		return nil, "", err
-	}
-	if baba == nil && loading {
-		if skill, err := v.findSkill(ctx, v.defaultHomeDir, skillName); err == nil && skill != nil {
-			baba = v.meet(babaID, skillName, v.defaultHomeDir)
-		}
-	}
-	if baba == nil || baba.skill != skillName {
-		return nil, "", pageErrorf(http.StatusNotFound, `Skill "%s" not found`, skillName)
+	if baba != nil || err != nil {
+		return baba, err
 	}
 	if loading {
-		var refused refusal
-		if err := v.prepareForPage(ctx, baba); errors.As(err, &refused) {
-			return nil, "", pageError{refused.status, err}
-		} else if err != nil {
-			return nil, "", pageError{errorStatus(errorShape(err)), err}
+		if skill, err := v.findSkill(ctx, v.defaultHomeDir, skillName); err == nil && skill != nil {
+			return v.meet(babaID, skillName, v.defaultHomeDir, skill.File), nil
 		}
 	}
-	program := v.ownProgram(baba)
-	if program == nil {
-		return nil, "", pageErrorf(http.StatusNotFound, `Baba "%s" is not open`, babaID)
+	return nil, pageErrorf(http.StatusNotFound, `Skill "%s" not found`, skillName)
+}
+
+// pageProgram returns the firmware whose screen a page of the baba shows. A page about to load wakes the baba first.
+func (v *Voss) pageProgram(ctx context.Context, baba *liveBaba, loading bool) (*contracts.DiscoveredSkill, error) {
+	if loading {
+		if err := v.prepareForPage(ctx, baba); err != nil {
+			if waits, _ := waitsIn(err); waits != "" {
+				return nil, err
+			}
+			status, _ := statusOf(err)
+			return nil, pageError{status, err}
+		}
 	}
-	return program, baba.facts().homeDir, nil
+	if program := baba.facts().program; program != nil {
+		return program, nil
+	}
+	return nil, pageErrorf(http.StatusNotFound, `Baba "%s" is not open`, baba.id)
 }

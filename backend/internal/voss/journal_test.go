@@ -131,8 +131,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	}
 
 	// Rebuilding the skill ages every entry written against the old build. Nobody resolves anything.
-	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(program+"// rebuilt\n"))
-	v.skills.Refresh()
+	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(program+"// rebuilt\n"))
 	aged := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(aged.Journal) != 2 || !aged.Journal[0].Stale || !aged.Journal[1].Stale {
 		t.Fatalf("expected both entries stale after a rebuild, got %+v", aged.Journal)

@@ -4,6 +4,7 @@ package voss
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -25,16 +26,13 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 		if err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
-		if known != nil && known.skill != req.Skill {
-			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to skill %q, not %q`, babaID, known.skill, req.Skill)
+		if known != nil && known.skill() != req.Skill {
+			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to skill %q, not %q`, babaID, known.skill(), req.Skill)
 		}
 		baba = known
 	}
 	resumed := baba != nil
-	if baba == nil || v.ownProgram(baba) == nil { // a baba with its own code opens even when its skill is gone
-		if baba != nil {
-			homeDir = baba.facts().homeDir
-		}
+	if !resumed {
 		skill, err := v.findSkill(ctx, homeDir, req.Skill)
 		if err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
@@ -45,25 +43,28 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 		if skill.Broken != "" {
 			return contracts.ApiOpenBabaResponse{}, cannotUse(skill)
 		}
-		if baba == nil {
-			if babaID == "" {
-				babaID = v.newBabaID(skill.Name)
-			}
-			baba = v.meet(babaID, skill.Name, homeDir)
+		if babaID == "" {
+			babaID = v.newBabaID(skill.Name)
 		}
-		baba.learn(func(known *facts) { known.source = skill.Source })
+		baba = v.meet(babaID, skill.Name, homeDir, skill.File)
 	}
 
 	return v.wakeOpen(ctx, baba, resumed)
 }
 
-// wakeOpen wakes a baba and remembers it as open.
+// wakeOpen wakes a baba and remembers it as open, also when it waits, for its page says why. Nothing is left of a new one
+// that its firmware cannot run.
 func (v *Voss) wakeOpen(ctx context.Context, baba *liveBaba, resumed bool) (contracts.ApiOpenBabaResponse, error) {
+	var waits string
 	if !v.awake(baba.id) {
 		if err := baba.acquire(ctx); err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
 		_, err := v.wake(ctx, baba)
+		if waits, err = waitsIn(err); waits != "" && !resumed {
+			v.forget(baba.id)
+			err = refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED, "No baba was made. %s", waits)
+		}
 		baba.release()
 		if err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
@@ -71,7 +72,9 @@ func (v *Voss) wakeOpen(ctx context.Context, baba *liveBaba, resumed bool) (cont
 	}
 	v.noteOpen(baba)
 	v.tellBabaChanged(baba.id)
-	return v.openAnswer(baba, resumed), nil
+	opened := v.openAnswer(baba, resumed)
+	opened.Waits = waits
+	return opened, nil
 }
 
 // openAnswer says how a baba stands and where to reach it.
@@ -79,11 +82,11 @@ func (v *Voss) openAnswer(baba *liveBaba, resumed bool) contracts.ApiOpenBabaRes
 	name := baba.facts().name
 	return contracts.ApiOpenBabaResponse{
 		BabaID:    baba.id,
-		Skill:     baba.skill,
+		Skill:     baba.skill(),
 		Name:      name,
 		Status:    v.status(baba.id),
 		Gen:       v.gen(baba.id),
-		URL:       v.babaURL(baba.skill, baba.id),
+		URL:       v.babaURL(baba.skill(), baba.id),
 		StudioURL: v.studioURL(baba.id, name),
 		Resumed:   resumed,
 	}

@@ -290,7 +290,7 @@ export function useBabas({
     [addLoading, answerOf, api, nameOf, notify, refresh],
   )
 
-  /** Wakes the baba on its blueprint's code of now. A failed update is tried again the same way. */
+  /** Starts the baba again on the firmware at its path. */
   const reloadBaba = useCallback(
     async (babaId: string) => {
       addLoading(babaId)

@@ -25,9 +25,8 @@ type ApiBabaSummary struct {
 	BlueprintAvatar string `json:"blueprintAvatar"`
 
 	Change *BabaChange `json:"change,omitempty"`
-	// UpdateFailed says why this baba stays on its old code: its blueprint's new code did not start, did not accept its state,
-	// or was left by an undo.
-	UpdateFailed string `json:"updateFailed,omitempty"`
+	// Waits says why the firmware at the baba's path cannot run it now. It is empty for a baba that can run.
+	Waits string `json:"waits,omitempty"`
 	// RunsElsewhere is set while another voss runs this baba.
 	RunsElsewhere bool `json:"runsElsewhere,omitempty"`
 	// Address names the baba from the outside in: "voss/baba".
@@ -64,6 +63,7 @@ type ApiOpenBabaResponse struct {
 	URL       string     `json:"url"`
 	StudioURL string     `json:"studioUrl"`
 	Resumed   bool       `json:"resumed"`
+	Waits     string     `json:"waits,omitempty"` // why the baba cannot run now
 }
 
 // ApiGiveRequest is sent to POST /__api/give. File is the absolute path of a firmware. Without To, the voss makes a new
@@ -90,13 +90,14 @@ type ApiCloseBabaResponse struct {
 
 // ApiReloadBabaResponse is returned by POST /__api/babas/<babaId>/reload.
 type ApiReloadBabaResponse struct {
-	OK      bool   `json:"ok"`
-	BabaID  string `json:"babaId"`
-	Skill   string `json:"skill"`
-	Gen     int    `json:"gen"`
+	OK     bool   `json:"ok"`
+	BabaID string `json:"babaId"`
+	Skill  string `json:"skill"`
+	Gen    int    `json:"gen"`
+	// Version is the firmware at the baba's path now, or empty when none can be read there.
 	Version string `json:"version"`
-	// UpdateFailed says why the baba was reloaded on its old code.
-	UpdateFailed string `json:"updateFailed,omitempty"`
+	// Waits says why that firmware cannot run the baba.
+	Waits string `json:"waits,omitempty"`
 }
 
 // ApiResetBabaResponse is returned by POST /__api/babas/<babaId>/reset.
@@ -107,6 +108,8 @@ type ApiResetBabaResponse struct {
 	Gen    int    `json:"gen"`
 	// CanUndo says that the baba has a snapshot to put back.
 	CanUndo bool `json:"canUndo"`
+	// Waits says why the firmware at the baba's path cannot run it.
+	Waits string `json:"waits,omitempty"`
 }
 
 // ApiUndoRequest is the body of POST /__api/babas/<babaId>/undo. Without a gen the newest snapshot is put back.
@@ -120,13 +123,13 @@ type ApiUndoResponse struct {
 	BabaID string `json:"babaId"`
 	Skill  string `json:"skill"`
 	Gen    int    `json:"gen"`
-	// Version is the firmware the baba has now, and Snapshot what was put back.
+	// Version is the firmware that opened the snapshot, the one at the baba's path, and Snapshot is what was put back.
 	Version  string      `json:"version"`
 	Snapshot ApiSnapshot `json:"snapshot"`
 	// CanUndo says that the state the undo replaced is kept, so another undo brings it back.
 	CanUndo bool `json:"canUndo"`
-	// UpdateFailed says that the baba went back to an older version, and does not follow its file by itself.
-	UpdateFailed string `json:"updateFailed,omitempty"`
+	// Waits says why the firmware at the baba's path cannot run it.
+	Waits string `json:"waits,omitempty"`
 }
 
 // ApiSnapshot is one snapshot of a baba, without its state.
@@ -134,9 +137,8 @@ type ApiSnapshot struct {
 	Gen     int            `json:"gen"`
 	TakenAt string         `json:"takenAt"`
 	Reason  SnapshotReason `json:"reason"`
-	// Version is the firmware that wrote the state, or empty when the state names none. Found says that it can be found now.
+	// Version is the firmware that wrote the state, or empty when the state names none.
 	Version string `json:"version"`
-	Found   bool   `json:"found"`
 }
 
 // ApiSnapshotsResponse is returned by GET /__api/babas/<babaId>/snapshots, the newest snapshot first.

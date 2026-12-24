@@ -25,8 +25,7 @@ describe("screens", () => {
     tempDirs.push(dataDir, home)
 
     const skillDir = join(home, "skills", "counter")
-    const distDir = join(skillDir, "dist")
-    await mkdir(distDir, { recursive: true })
+    await mkdir(join(skillDir, "screen"), { recursive: true })
     const programJs = `let n = 0
 window.__baba = {
   form: "test/1",
@@ -40,10 +39,9 @@ window.__baba = {
   dump: () => ({ n }),
   boot: (found) => { if (found) n = found.body.n },
 }\n`
-    await writeFile(join(skillDir, "blueprint.ts"), programJs, "utf8")
-    await writeFile(join(distDir, "blueprint.js"), programJs, "utf8")
+    await writeFile(join(skillDir, "firmware.js"), programJs, "utf8")
     await writeFile(
-      join(distDir, "index.html"),
+      join(skillDir, "screen", "index.html"),
       `<!doctype html><html><head><title>counter</title></head><body><div id="app"></div></body></html>\n`,
       "utf8",
     )
@@ -53,7 +51,7 @@ window.__baba = {
     const openTab = () => openScreen(voss.info, "counter", "p-cnt1")
 
     // The page gets no program to run: the voss keeps it.
-    expect(await (await fetchFromBaba(voss.info, "counter", "p-cnt1", "/blueprint.js")).text()).not.toContain("__baba")
+    expect(await (await fetchFromBaba(voss.info, "counter", "p-cnt1", "/firmware.js")).text()).not.toContain("__baba")
 
     const tab1 = await openTab()
     const tab2 = await openTab()

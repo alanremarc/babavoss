@@ -42,7 +42,7 @@ func (v *Voss) takeTurn(ctx context.Context, baba *liveBaba) (*contracts.SavedBa
 	return saved, nil
 }
 
-// readFolder reads what the baba's folder holds. A sleeping baba takes its gen and names from there, since another voss on
+// readFolder reads what the baba's folder holds. A sleeping baba takes its gen, names, and firmware from there, since another voss on
 // the same data folder may have changed them. An awake one knows better itself. Caller has the turn.
 func (v *Voss) readFolder(ctx context.Context, baba *liveBaba) (*contracts.SavedBaba, error) {
 	saved, err := v.saves.Load(ctx, baba.id)
@@ -52,6 +52,7 @@ func (v *Voss) readFolder(ctx context.Context, baba *liveBaba) (*contracts.Saved
 	baba.noteCold(saved)
 	if !v.awake(baba.id) {
 		baba.take(saved)
+		v.babas.SetSkill(baba.id, baba.skill())
 		gen := 0
 		if saved != nil {
 			gen = saved.Gen

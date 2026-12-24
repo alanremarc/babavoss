@@ -1,4 +1,4 @@
-// Waking: a baba gets a VM that runs its code from its saved state.
+// Waking: a run begins. A VM boots the firmware at the baba's path on its saved state.
 package voss
 
 import (
@@ -35,50 +35,60 @@ func (v *Voss) wake(ctx context.Context, baba *liveBaba) (contracts.VM, error) {
 	// A VM that just ended may still be on record.
 	v.babas.DropVM(baba.id, "", contracts.BabaTransitionStopped)
 
-	vm, err := v.wakeFromFolder(ctx, baba)
+	vm, err := v.startRun(ctx, baba)
 	if err != nil {
-		v.logf("starting %s (%s) failed: %v", baba.id, baba.skill, err)
+		v.logf("starting %s (%s) failed: %v", baba.id, baba.skill(), err)
 		v.stopVM(ctx, baba)
 		v.babas.DropVM(baba.id, "", contracts.BabaTransitionStopped)
 		if len(baba.openScreens()) == 0 {
 			v.settle(ctx, baba.id)
 		}
-		return nil, err
+		return nil, v.noteWaits(baba, err)
 	}
+	baba.learn(func(known *facts) { known.waits = nil })
 	return vm, nil
 }
 
-// prepare claims a baba, reads its state, and brings its code up to date, ready for a VM to start. Caller has the turn.
-func (v *Voss) prepare(ctx context.Context, baba *liveBaba) (*contracts.SavedBaba, error) {
+// prepare claims a baba, reads its state, and reads the firmware at its path, ready for a VM to start. Caller has the turn.
+func (v *Voss) prepare(ctx context.Context, baba *liveBaba) (*contracts.SavedBaba, *contracts.DiscoveredSkill, error) {
 	saved, err := v.readFolder(ctx, baba)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := v.claim(baba); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	if file := baba.facts().firmware; file != "" {
+		v.watch(file) // also when nothing is there, for then the baba waits for it
+	}
+	program, err := v.firmwareOf(ctx, baba)
+	if err != nil {
+		return nil, nil, err
+	}
+	baba.learn(func(known *facts) { known.program, known.skill = program, program.Name })
+	v.babas.SetSkill(baba.id, program.Name)
 	v.giveBirth(ctx, baba)
-	_, err = v.followFirmware(ctx, baba, func() (*contracts.Found, error) { return foundIn(saved), nil }, false)
-	return saved, err
+	return saved, program, nil
 }
 
-// prepareForPage brings a baba's code up to date before a page loads from it, and wakes the baba meanwhile.
+// prepareForPage reads the firmware of a sleeping baba before a page loads its screen, and wakes the baba meanwhile.
 func (v *Voss) prepareForPage(ctx context.Context, baba *liveBaba) error {
-	ready := func() bool { return v.awake(baba.id) && v.ownProgram(baba) != nil }
-	if ready() {
+	if v.awake(baba.id) {
 		return nil
 	}
 	if err := baba.acquire(ctx); err != nil {
 		return err
 	}
-	if ready() {
+	if v.awake(baba.id) {
 		baba.release()
 		return nil
 	}
-	if _, err := v.prepare(ctx, baba); err != nil {
-		v.settle(ctx, baba.id)
+	if _, _, err := v.prepare(ctx, baba); err != nil {
+		if len(baba.openScreens()) == 0 {
+			v.settle(ctx, baba.id)
+		}
 		baba.release()
-		return err
+		return v.noteWaits(baba, err)
 	}
 	go func() { // the page fetches its files while the VM starts, and its connection waits for the turn
 		defer baba.release()
@@ -87,14 +97,12 @@ func (v *Voss) prepareForPage(ctx context.Context, baba *liveBaba) error {
 	return nil
 }
 
-func (v *Voss) wakeFromFolder(ctx context.Context, baba *liveBaba) (contracts.VM, error) {
-	saved, err := v.prepare(ctx, baba)
+// startRun loads a baba's firmware and state, and boots the one on the other. It fails with cannotRun when the firmware is
+// what keeps the baba from waking.
+func (v *Voss) startRun(ctx context.Context, baba *liveBaba) (contracts.VM, error) {
+	saved, program, err := v.prepare(ctx, baba)
 	if err != nil {
 		return nil, err
-	}
-	program := baba.facts().program
-	if program == nil {
-		return nil, fmt.Errorf("baba %s has no code", baba.id)
 	}
 	vm, err := v.startVM(ctx, baba, program)
 	if err != nil {
@@ -102,15 +110,15 @@ func (v *Voss) wakeFromFolder(ctx context.Context, baba *liveBaba) (contracts.VM
 	}
 	baba.learn(func(known *facts) { known.onlyHot = false })
 	found := foundIn(saved)
-	// A program that refuses at boot must not run on: its next action would write over the state it refused.
+	// Firmware that refuses at boot must not run on: its next action would write over the state it refused.
 	if err := v.askBoot(ctx, vm, found); err != nil {
-		shape := errorShape(err)
-		if found == nil {
-			shape.Message = fmt.Sprintf("This baba cannot make its first state: %s. Reload the baba when its blueprint is fixed.", shape.Message)
-		} else {
-			shape.Message = fmt.Sprintf("This baba cannot read its saved state: %s. The state is kept: reload the baba when its blueprint is fixed, or reset it to start over.", shape.Message)
+		baba.mu.Lock()
+		ended := baba.vm != vm
+		baba.mu.Unlock()
+		if ended || ctx.Err() != nil { // somebody ended the run, and that says nothing about the firmware
+			return nil, err
 		}
-		return nil, contracts.ProgramError{Shape: shape}
+		return nil, didNotBoot(program, found, err)
 	}
 	return vm, nil
 }
@@ -118,10 +126,6 @@ func (v *Voss) wakeFromFolder(ctx context.Context, baba *liveBaba) (contracts.VM
 // startVM gives a sleeping baba to a new VM and returns once its program is ready to boot. Caller has the turn; stopVM ends the
 // start without it.
 func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.DiscoveredSkill) (contracts.VM, error) {
-	code, err := v.codeOf(program)
-	if err != nil {
-		return nil, err
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	id := "vm-" + randomHex(4)
@@ -144,7 +148,7 @@ func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.D
 		ID:     id,
 		BabaID: baba.id,
 		Skill:  *program,
-		Code:   code,
+		Code:   program.Code,
 		Calls:  babaCalls{v: v, babaID: baba.id},
 
 		Seed:      seed,
@@ -158,6 +162,9 @@ func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.D
 		baba.vm = vm
 	}
 	baba.mu.Unlock()
+	if err != nil && !stopped {
+		return nil, didNotStart(program, err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +193,7 @@ func (v *Voss) followVM(baba *liveBaba, vm contracts.VM) {
 	if effect == nil {
 		return
 	}
-	v.logf("the program of %s (%s) stopped by itself", baba.id, baba.skill)
+	v.logf("the program of %s (%s) stopped by itself", baba.id, baba.skill())
 	v.stopVM(ctx, baba)
 	v.noteStatus(ctx, baba, effect, contracts.AuditActorSystem)
 	if len(baba.openScreens()) == 0 {
@@ -194,19 +201,17 @@ func (v *Voss) followVM(baba *liveBaba, vm contracts.VM) {
 	}
 }
 
-// restartVM starts an awake baba again from its saved state, and has its pages load again. A sleeping one stays asleep.
-// Caller has the turn.
-func (v *Voss) restartVM(ctx context.Context, baba *liveBaba) error {
-	if !v.awake(baba.id) {
+// nextRun ends the run of a baba, starts the next one from its saved state, and has its pages load again. A baba that waits
+// tries again, and one that is asleep stays asleep. Caller has the turn.
+func (v *Voss) nextRun(ctx context.Context, baba *liveBaba) error {
+	if !v.awake(baba.id) && !baba.isWanted() {
 		return nil
 	}
 	v.stopVM(ctx, baba)
 	v.babas.DropVM(baba.id, "", contracts.BabaTransitionReload)
-	if _, err := v.wake(ctx, baba); err != nil {
-		return err
-	}
-	v.reloadScreens(baba)
-	return nil
+	_, err := v.wake(ctx, baba)
+	v.reloadScreens(baba) // a page of a baba that waits says why
+	return err
 }
 
 // reloadScreens has a baba's pages load again.

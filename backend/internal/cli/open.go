@@ -88,4 +88,5 @@ func (s *session) showOpened(data contracts.ApiOpenBabaResponse) {
 	if data.Name != "" {
 		fmt.Fprintf(s.Stdout, "name: %s\n", data.Name)
 	}
+	s.sayWaits(data.Waits)
 }

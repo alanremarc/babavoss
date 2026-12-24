@@ -176,7 +176,7 @@ var said = (label) => label ? ` (${label})` : "";
 var rowsIn = (group) => rowsOf(group).map((row) => row.map((card) => card.id).join(" ")).join(" / ");
 var firstOf = (group) => [...group].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))[0].id;
 
-// skills/canvas/blueprint.ts
+// skills/canvas/firmware.ts
 var MAX_ABOUT = 200;
 var MAX_TITLE = 80;
 var MAX_TEXT = 2000;

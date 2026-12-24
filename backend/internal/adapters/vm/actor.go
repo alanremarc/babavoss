@@ -71,7 +71,7 @@ func (inst *qjsInstance) runActor() {
 	var evalVal *qjs.Value
 	var evalErr error
 	panicked := inst.runProtected("bundle boot", func() {
-		evalVal, evalErr = rt.Eval(inst.spec.Skill.Name+"/blueprint.js", qjs.Code(inst.preparedCode))
+		evalVal, evalErr = rt.Eval(inst.spec.Skill.Name+"/firmware.js", qjs.Code(inst.preparedCode))
 	})
 	stopBootWatch()
 	if evalVal != nil {

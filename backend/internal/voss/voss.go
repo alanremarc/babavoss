@@ -37,7 +37,6 @@ type Voss struct {
 	machine       contracts.Machine
 	inspectGit    contracts.InspectCheckout
 	checkouts     contracts.ListCheckouts
-	history       contracts.FirmwareHistory
 	vms           contracts.VMRunner
 	hostCalls     contracts.HostCalls
 	saves         contracts.BabaStore
@@ -66,7 +65,7 @@ type Voss struct {
 	live   map[string]*liveBaba
 
 	birthMu          sync.Mutex
-	withoutBirthRule sync.Map // by skill, the version of its last program known to have no birth rule
+	withoutBirthRule sync.Map // by path of a firmware, its last version known to have no birth rule
 
 	settingsPagesMu sync.Mutex
 	settingsPages   map[*screen]bool
@@ -138,7 +137,7 @@ func (v *Voss) Start(ctx context.Context) (contracts.VossInfo, error) {
 	v.boundPort = tcpAddr.Port
 	v.startedAt = startedAt
 	if v.watchSkills != nil {
-		if watcher, err := v.watchSkills(v.codeChanged, v.promptwareChanged); err == nil {
+		if watcher, err := v.watchSkills(v.firmwareChanged, v.promptwareChanged); err == nil {
 			v.watcher = watcher
 		}
 	}

@@ -48,11 +48,8 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 		t.Fatalf("given = %+v", given)
 	}
 	b.act(b.v, given.BabaID, "add", 0)
-	if saved := b.saved(given.BabaID); saved.Version != given.Version || saved.Form != "test/1" || saved.Skill != "tally" {
+	if saved := b.saved(given.BabaID); saved.Version != given.Version || saved.Form != "test/1" || saved.Skill != "tally" || saved.Firmware != file {
 		t.Fatalf("saved %+v", saved)
-	}
-	if code, _ := b.v.saves.Code(given.BabaID); code.Path != file || code.About.Description != "Counts its actions" {
-		t.Fatalf("code record %+v", code)
 	}
 
 	// Another voss on the same data folder knows it by name, beside what lies in the skill folders.
@@ -96,7 +93,7 @@ func TestABabaWithoutAScreenHasAPageThatSaysSo(t *testing.T) {
 
 func TestAGivenFileOfASkillIsNotRemembered(t *testing.T) {
 	b := newCounterBench(t)
-	given, _ := b.give(filepath.Join(b.dist, "blueprint.js"), "", http.StatusOK)
+	given, _ := b.give(b.firmware(), "", http.StatusOK)
 	b.expect(b.v, given.BabaID, "v1", 0, 0)
 	if paths, err := b.v.given.Paths(); err != nil || len(paths) != 0 {
 		t.Fatalf("remembered %v, %v", paths, err)
@@ -110,7 +107,7 @@ func TestGiveRefusesWhatIsNoFirmware(t *testing.T) {
 		t.Fatalf("a broken file: %s", body)
 	}
 	b.give(broken+".gone", "", http.StatusNotFound)
-	b.give("blueprint.js", "", http.StatusBadRequest)
+	b.give("firmware.js", "", http.StatusBadRequest)
 	if given, err := b.v.given.Paths(); err != nil || len(given) != 0 {
 		t.Fatalf("remembered %v, %v", given, err)
 	}
@@ -145,15 +142,15 @@ func TestGiveToABabaThatTakesIt(t *testing.T) {
 	b.built(counterJS("v2", takesState))
 	b.expect(b.v, id, "mine", 2, 1)
 	writeFile(t, file, []byte(counterJS("mine 2", takesState)))
-	b.v.codeChanged("counter")
+	b.v.firmwareChanged(file)
 	b.expect(b.v, id, "mine 2", 2, 1)
 
-	// With nothing at the path it falls back to the firmware of its name.
+	// With nothing at the path it waits, also while the folder has firmware of its name.
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	b.v.codeChanged("counter")
-	b.expect(b.v, id, "v2", 2, 1)
+	b.v.firmwareChanged(file)
+	b.expectWaits(id, "There is no firmware at "+file)
 }
 
 func TestGiveToABabaThatRefusesIt(t *testing.T) {
@@ -164,15 +161,15 @@ func TestGiveToABabaThatRefusesIt(t *testing.T) {
 	running := b.v.vmOf(b.v.liveBaba(id)).ID()
 	file := b.file("mine.js", counterJS("mine", `throw new Error("no field m")`))
 	for range 2 { // each time somebody asks, it is tried
-		if _, body := b.give(file, id, http.StatusUnprocessableEntity); !strings.Contains(body, "did not accept the baba's state: no field m") {
+		if _, body := b.give(file, id, http.StatusUnprocessableEntity); !strings.Contains(body, "refused the state: no field m") {
 			t.Fatalf("refused with %s", body)
 		}
 	}
 	if now := b.v.vmOf(b.v.liveBaba(id)).ID(); now != running {
 		t.Fatal("the baba was started again")
 	}
-	if row := b.row(b.v, id); row.UpdateFailed != "" {
-		t.Fatalf("a file it does not follow is noted as a failed update: %q", row.UpdateFailed)
+	if row := b.row(b.v, id); row.Waits != "" {
+		t.Fatalf("a baba that runs is listed as waiting: %q", row.Waits)
 	}
 	b.expect(b.v, id, "v1", 2, 1)
 	if skills, _ := b.v.listSkills(context.Background(), b.home, contracts.ScopeAll); len(skills.Skills) != 1 || skills.Skills[0].Path == file {
@@ -180,22 +177,35 @@ func TestGiveToABabaThatRefusesIt(t *testing.T) {
 	}
 }
 
-func TestGiveRescuesAStuckBaba(t *testing.T) {
+func TestGiveBringsBackABabaThatWaits(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	b.close(b.v, id)
-	writeFile(t, filepath.Join(b.folder(id), "code", "blueprint.js"), []byte(counterJS("v1", `throw new Error("cannot read it")`)))
-	if err := os.RemoveAll(filepath.Join(b.home, "skills")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.v.viewForAgent(context.Background(), contracts.ApiViewRequest{BabaID: id}); err == nil {
-		t.Fatal("the baba is not stuck")
-	}
-	if given, _ := b.give(b.file("fixed.js", counterJS("fixed", takesState)), id, http.StatusOK); given.Status != contracts.BabaAsleep {
+	b.built(counterJS("v2", `throw new Error("cannot read it")`))
+	b.expectWaits(id, "cannot read it")
+	fixed := b.file("fixed.js", counterJS("fixed", takesState))
+	if given, _ := b.give(fixed, id, http.StatusOK); given.Status != contracts.BabaAwake {
 		t.Fatalf("given = %+v", given)
 	}
 	b.expect(b.v, id, "fixed", 1, 1)
+	if saved := b.saved(id); saved.Firmware != fixed {
+		t.Fatalf("saved %+v", saved)
+	}
+
+	// One that was closed while it waited stays asleep.
+	other := b.file("other.js", counterJS("other", `throw new Error("cannot read it")`))
+	writeFile(t, fixed, []byte(counterJS("fixed", `throw new Error("cannot read it")`)))
+	b.v.firmwareChanged(fixed)
+	b.expectWaits(id, "cannot read it")
+	b.close(b.v, id)
+	b.give(other, id, http.StatusUnprocessableEntity)
+	if given, _ := b.give(b.file("late.js", counterJS("late", takesState)), id, http.StatusOK); given.Status != contracts.BabaAsleep {
+		t.Fatalf("given = %+v", given)
+	}
+	if row := b.row(b.v, id); row.Waits != "" {
+		t.Fatalf("listed as %+v", row)
+	}
+	b.expect(b.v, id, "late", 1, 1)
 }
 
 func TestGiveFirmwareOfAnotherName(t *testing.T) {
@@ -218,13 +228,13 @@ func TestGiveFirmwareOfAnotherName(t *testing.T) {
 	}
 
 	// Asleep it takes another one just as well.
-	if given, _ := b.give(filepath.Join(b.dist, "blueprint.js"), id, http.StatusOK); given.Skill != "counter" || given.Status != contracts.BabaAsleep {
+	if given, _ := b.give(b.firmware(), id, http.StatusOK); given.Skill != "counter" || given.Status != contracts.BabaAsleep {
 		t.Fatalf("given = %+v", given)
 	}
 	b.expect(b.v, id, "v1", 2, 2)
 }
 
-func TestScreenChangeRefreshesTheCopyOnly(t *testing.T) {
+func TestScreenChangeLeavesTheRunAlone(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
@@ -232,8 +242,8 @@ func TestScreenChangeRefreshesTheCopyOnly(t *testing.T) {
 	page.wait(t, "screen")
 	version, running := b.saved(id).Version, b.v.vmOf(b.v.liveBaba(id)).ID()
 
-	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte("// new screen"))
-	b.v.codeChanged("counter")
+	writeFile(t, filepath.Join(b.dir, "screen", "ui.js"), []byte("// new screen"))
+	b.v.firmwareChanged(b.firmware())
 	page.wait(t, "reload")
 	if _, body := b.get(b.info, id, "/ui.js"); body != "// new screen" {
 		t.Fatalf("the page got %q", body)
@@ -247,21 +257,25 @@ func TestScreenChangeRefreshesTheCopyOnly(t *testing.T) {
 	}
 }
 
-func TestBabaWhosePathIsGoneRunsItsCopy(t *testing.T) {
+func TestAGivenFileBringsWhatLiesBesideIt(t *testing.T) {
 	b := newCounterBench(t)
-	file := b.file("tally.js", scopeJS("tally"))
+	file := b.file("mine.js", counterJS("mine", takesState))
+	writeFile(t, filepath.Join(filepath.Dir(file), "screen", "index.html"), []byte("<html><head></head><body>mine</body></html>"))
+	writeFile(t, filepath.Join(filepath.Dir(file), "avatar.svg"), []byte(svgCalled("mine")))
 	given, _ := b.give(file, "", http.StatusOK)
-	b.act(b.v, given.BabaID, "add", 0)
-	b.close(b.v, given.BabaID)
-	if err := os.Remove(file); err != nil {
-		t.Fatal(err)
+	if _, body := b.get(b.info, given.BabaID, "/"); !strings.Contains(body, "mine</body>") {
+		t.Fatalf("the page is %s", body)
 	}
-	b.act(b.v, given.BabaID, "add", 1)
-	if row := b.row(b.v, given.BabaID); row.UpdateFailed != "" || row.Status != contracts.BabaAwake {
+	if res, body := b.get(b.info, given.BabaID, "/avatar.svg"); body != svgCalled("mine") || res.Header.Get("Content-Type") != "image/svg+xml" {
+		t.Fatalf("the avatar is %s (%s)", body, res.Header.Get("Content-Type"))
+	}
+	for _, path := range []string{"/mine.js", "/firmware.js", "/../mine.js", "/%2e%2e/mine.js"} {
+		if res, body := b.get(b.info, given.BabaID, path); res.StatusCode == http.StatusOK || strings.Contains(body, "__baba") {
+			t.Fatalf("the page got the firmware at %s: %d", path, res.StatusCode)
+		}
+	}
+	if row := b.row(b.v, given.BabaID); b.avatar(row.BlueprintAvatar) != svgCalled("mine") {
 		t.Fatalf("listed as %+v", row)
-	}
-	if _, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: b.home}); err == nil {
-		t.Fatal("a new baba was made from a file that is gone")
 	}
 }
 

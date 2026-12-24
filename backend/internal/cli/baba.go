@@ -30,15 +30,21 @@ func (s *session) closeBaba(ctx context.Context) (int, error) {
 func (s *session) reload(ctx context.Context) (int, error) {
 	return change(ctx, s, "reload", nil, "reload", func(data contracts.ApiReloadBabaResponse) {
 		fmt.Fprintf(s.Stdout, "reloaded %s (%s, gen %d, version=%s)\n", data.BabaID, data.Skill, data.Gen, data.Version)
-		if data.UpdateFailed != "" {
-			fmt.Fprintln(s.Stdout, "Runs its old code. "+data.UpdateFailed)
-		}
+		s.sayWaits(data.Waits)
 	})
+}
+
+// sayWaits says why a baba cannot run now, when it cannot.
+func (s *session) sayWaits(why string) {
+	if why != "" {
+		fmt.Fprintln(s.Stdout, waitsLine(why))
+	}
 }
 
 func (s *session) reset(ctx context.Context) (int, error) {
 	return change(ctx, s, "reset", nil, "reset", func(data contracts.ApiResetBabaResponse) {
 		fmt.Fprintf(s.Stdout, "reset %s (%s, gen %d)\n", data.BabaID, data.Skill, data.Gen)
+		s.sayWaits(data.Waits)
 		if data.CanUndo {
 			fmt.Fprintf(s.Stdout, "undo: baba undo %s\n", data.BabaID)
 		}
@@ -49,12 +55,7 @@ func (s *session) undo(ctx context.Context) (int, error) {
 	req := contracts.ApiUndoRequest{Gen: s.SnapshotGen}
 	return change(ctx, s, "undo", req, "undo", func(data contracts.ApiUndoResponse) {
 		fmt.Fprintf(s.Stdout, "put back the snapshot of gen %d in %s (%s, gen %d)\n", data.Snapshot.Gen, data.BabaID, data.Skill, data.Gen)
-		if !data.Snapshot.Found {
-			fmt.Fprintf(s.Stdout, "The version that wrote it (%s) could not be found. The code the baba has now (%s) accepted it.\n", shortVersion(data.Snapshot.Version), shortVersion(data.Version))
-		}
-		if data.UpdateFailed != "" {
-			fmt.Fprintln(s.Stdout, "Runs its old code. "+data.UpdateFailed)
-		}
+		s.sayWaits(data.Waits)
 		if data.CanUndo {
 			fmt.Fprintf(s.Stdout, "the state before is kept: baba undo %s returns to it\n", data.BabaID)
 		}
@@ -75,7 +76,7 @@ func (s *session) snapshots(ctx context.Context) (int, error) {
 	})
 }
 
-// snapshotLine says what a snapshot is of, why it was taken, and whether the version that opens it exactly is there.
+// snapshotLine says what a snapshot is of, why it was taken, and which version wrote it.
 func snapshotLine(one contracts.ApiSnapshot, now time.Time) string {
 	why := map[contracts.SnapshotReason]string{
 		contracts.SnapshotBeforeReset:   "before a reset",
@@ -86,11 +87,7 @@ func snapshotLine(one contracts.ApiSnapshot, now time.Time) string {
 	if at, err := time.Parse(time.RFC3339, one.TakenAt); err == nil {
 		when = formatAge(now.Sub(at))
 	}
-	line := fmt.Sprintf("  gen=%d  %s  %s  version=%s", one.Gen, when, cmp.Or(why, string(one.Reason)), shortVersion(one.Version))
-	if !one.Found {
-		line += "  (not found now)"
-	}
-	return line
+	return fmt.Sprintf("  gen=%d  %s  %s  version=%s", one.Gen, when, cmp.Or(why, string(one.Reason)), shortVersion(one.Version))
 }
 
 // shortVersion is a version as a person reads it.

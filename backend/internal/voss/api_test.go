@@ -38,8 +38,8 @@ window.__baba = {
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	// Path traversal on *.localhost must never leak a file outside dist/.
-	travResp := doReq(t, http.MethodGet, baseURL(v)+"/%2e%2e/blueprint.ts", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
+	// Path traversal on *.localhost must never leak a file outside screen/.
+	travResp := doReq(t, http.MethodGet, baseURL(v)+"/%2e%2e/firmware.js", fmt.Sprintf("vault.p-sec.localhost:%d", info.Port), nil, nil)
 	if travResp.StatusCode != 403 && travResp.StatusCode != 404 {
 		t.Fatalf("path traversal: expected 403/404, got %d body=%s", travResp.StatusCode, readBodyString(t, travResp))
 	}

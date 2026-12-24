@@ -261,7 +261,7 @@ func renderPageScript(config pageConfig) string {
       if (pending) {
         pendingRequests.delete(msg.id);
         pending.reject(makeError(msg.error));
-      } else if (!msg.id) { // the baba cannot run, so the page has nothing to show
+      } else if (!msg.id) { // the baba cannot run, so the page has nothing to show until it is told to load again
         failed = true;
         note((msg.error && msg.error.message) || "This baba cannot run.", "Try again", reload);
       }

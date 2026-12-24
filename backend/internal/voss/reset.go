@@ -3,6 +3,7 @@ package voss
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -37,7 +38,8 @@ func (v *Voss) resetBaba(ctx context.Context, target string) (contracts.ApiReset
 	if err := v.replaceState(ctx, baba, clean); err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
-	if err := v.restartVM(ctx, baba); err != nil {
+	waits, err := waitsIn(v.nextRun(ctx, baba))
+	if err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
 	v.noteReplaced(ctx, baba, contracts.BabaTransitionReset)
@@ -45,15 +47,15 @@ func (v *Voss) resetBaba(ctx context.Context, target string) (contracts.ApiReset
 	return contracts.ApiResetBabaResponse{
 		OK:      true,
 		BabaID:  baba.id,
-		Skill:   baba.skill,
+		Skill:   baba.skill(),
 		Gen:     clean.Gen,
 		CanUndo: len(snapshots) > 0,
+		Waits:   waits,
 	}, err
 }
 
 // undo puts back the snapshot taken at gen, or the newest one when gen is nil, after a snapshot of the state it replaces.
-// The snapshot is opened by the version that wrote it. When that one cannot be found, the version the baba has now must
-// accept the snapshot, or nothing changes.
+// The firmware at the baba's path has to accept it, or nothing changes.
 func (v *Voss) undo(ctx context.Context, target string, gen *int) (contracts.ApiUndoResponse, error) {
 	baba, err := v.findBaba(ctx, target)
 	if err != nil {
@@ -68,22 +70,19 @@ func (v *Voss) undo(ctx context.Context, target string, gen *int) (contracts.Api
 	if err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
-
-	v.skills.Refresh()
-	version, remove, err := v.takeVersion(ctx, baba, snapshot)
-	defer remove()
-	if err != nil {
+	program, err := v.firmwareOf(ctx, baba)
+	if err == nil {
+		err = v.tryFirmware(ctx, baba, program, foundIn(&snapshot.SavedBaba))
+	}
+	var cannot cannotRun
+	if errors.As(err, &cannot) {
+		return contracts.ApiUndoResponse{}, refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED,
+			"%s stays as it is. %s %s", baba.id, cannot.reason, whoWrote(snapshot))
+	} else if err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
-	own := v.ownProgram(baba)
-	isOwn := own != nil && own.Version == snapshot.Version
-	if version == nil && !isOwn {
-		if err := v.tryOn(ctx, baba, own, snapshot); err != nil {
-			return contracts.ApiUndoResponse{}, err
-		}
-	}
 
-	ctx = context.WithoutCancel(ctx) // code and state are replaced together, also when nobody waits for the answer any more
+	ctx = context.WithoutCancel(ctx) // from here on the state is replaced, also when nobody waits for the answer any more
 	if saved, err = v.goCold(ctx, baba, saved); err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
@@ -91,72 +90,36 @@ func (v *Voss) undo(ctx context.Context, target string, gen *int) (contracts.Api
 	if err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
-	name, left := baba.skill, ""
-	if version != nil {
-		name = version.Name
-		if left, err = v.goBackTo(ctx, baba, version); err != nil {
-			return contracts.ApiUndoResponse{}, err
-		}
-	}
 	restored := snapshot.SavedBaba
 	restored.Gen = max(v.gen(baba.id), snapshot.Gen) + 1
 	if err := v.replaceState(ctx, baba, restored); err != nil {
-		if version != nil { // the state stays, so the firmware it follows may take it again
-			_ = v.saves.SetFailedUpdate(baba.id, nil)
-		}
 		return contracts.ApiUndoResponse{}, err
 	}
-	baba, release, err := v.goOnAs(ctx, baba, name)
-	defer release()
+	waits, err := waitsIn(v.nextRun(ctx, baba))
 	if err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
 	v.noteReplaced(ctx, baba, contracts.BabaTransitionUndo)
 	return contracts.ApiUndoResponse{
-		OK:           true,
-		BabaID:       baba.id,
-		Skill:        baba.skill,
-		Gen:          restored.Gen,
-		Version:      baba.facts().version(),
-		Snapshot:     describeSnapshot(snapshot, version != nil || isOwn),
-		CanUndo:      kept,
-		UpdateFailed: left,
+		OK:       true,
+		BabaID:   baba.id,
+		Skill:    baba.skill(),
+		Gen:      restored.Gen,
+		Version:  program.Version,
+		Snapshot: describeSnapshot(snapshot),
+		CanUndo:  kept,
+		Waits:    waits,
 	}, nil
 }
 
-// tryOn fails when the program a baba has now does not accept a snapshot, whose own version is not to be found.
-func (v *Voss) tryOn(ctx context.Context, baba *liveBaba, program *contracts.DiscoveredSkill, snapshot contracts.Snapshot) error {
-	problem := "is missing"
-	if program != nil {
-		problem = v.tryCode(ctx, baba, program, foundIn(&snapshot.SavedBaba))
+// whoWrote says which version wrote a snapshot, and how to get that one back.
+func whoWrote(snapshot contracts.Snapshot) string {
+	if snapshot.Version == "" {
+		return "The snapshot does not name the version that wrote it."
 	}
-	if problem == "" {
-		return nil
-	}
-	if err := ctx.Err(); err != nil {
-		return err // nobody waited for the answer
-	}
-	wrote := "The snapshot does not name the version that wrote it"
-	if snapshot.Version != "" {
-		wrote = fmt.Sprintf("The version that wrote the snapshot, %s, could not be found", snapshot.Version)
-	}
-	return refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED,
-		"%s stays as it is. %s, and the code it has now %s.", baba.id, wrote, problem)
-}
-
-// goBackTo makes an older version the baba's own code. The baba would follow its file straight back, so the version that
-// lies there is noted like one that failed: it is tried again only when the file changes or somebody asks. It returns that
-// note, or "" when the file holds the version itself.
-func (v *Voss) goBackTo(ctx context.Context, baba *liveBaba, version *contracts.DiscoveredSkill) (string, error) {
-	if err := v.takeCode(baba, version); err != nil {
-		return "", err
-	}
-	followed, err := v.firmwareAt(ctx, baba, version.Name)
-	if err != nil || followed == nil || followed.Version == version.Version {
-		return "", err
-	}
-	reason := "An undo left the new code. It is taken again when its file changes, or when the baba is reloaded."
-	return reason, v.saves.SetFailedUpdate(baba.id, &contracts.FailedUpdate{Version: followed.Version, Reason: reason})
+	return fmt.Sprintf("The snapshot of gen %d was written by version %s. If that file was committed, "+
+		"`git cat-file -p %s` in the tool's repository gives it back. Put it at the baba's path and undo again.",
+		snapshot.Gen, snapshot.Version, snapshot.Version)
 }
 
 // replaceState gives a baba the gen, body, title, and last change of next, and saves it. The baba still has to be started

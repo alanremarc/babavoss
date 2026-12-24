@@ -25,8 +25,8 @@ type DataPaths struct {
 	AuditSettingsFile string
 	JournalFile       string
 	JournalsDir       string
-	GlobalSkillsDir   string
-	GlobalSkillDirs   []string
+	// GlobalSkillDirs hold the person's own skills. They lie in their home folder, wherever the data folder is.
+	GlobalSkillDirs []string
 }
 
 // ResolveDataDir resolves the data folder from override, BABAVOSS_DATA, or ~/.babavoss.
@@ -35,31 +35,19 @@ func ResolveDataDir(override string) DataPaths {
 	if err != nil || userHomeDir == "" {
 		userHomeDir = os.Getenv("HOME")
 	}
-	defaultRoot := files.Abs(filepath.Join(userHomeDir, ".babavoss"))
 
 	raw := strings.TrimSpace(override)
 	if raw == "" {
 		raw = strings.TrimSpace(os.Getenv("BABAVOSS_DATA"))
 	}
 	if raw == "" {
-		raw = defaultRoot
+		raw = filepath.Join(userHomeDir, ".babavoss")
 	}
 
 	root := files.Abs(raw)
 	configDir := filepath.Join(root, "config")
 	stateDir := filepath.Join(root, "state")
 	runtimeDir := filepath.Join(root, "runtime")
-	globalSkillsDir := filepath.Join(root, "skills")
-
-	var globalSkillDirs []string
-	if root == defaultRoot {
-		globalSkillDirs = []string{
-			filepath.Join(userHomeDir, ".agents", "skills"),
-			filepath.Join(userHomeDir, ".claude", "skills"),
-		}
-	} else {
-		globalSkillDirs = []string{globalSkillsDir}
-	}
 
 	return DataPaths{
 		Root:              root,
@@ -72,8 +60,10 @@ func ResolveDataDir(override string) DataPaths {
 		AuditSettingsFile: filepath.Join(configDir, "audit.json"),
 		JournalFile:       filepath.Join(stateDir, "journal.json"),
 		JournalsDir:       filepath.Join(stateDir, "journals"),
-		GlobalSkillsDir:   globalSkillsDir,
-		GlobalSkillDirs:   globalSkillDirs,
+		GlobalSkillDirs: []string{
+			files.Abs(filepath.Join(userHomeDir, ".agents", "skills")),
+			files.Abs(filepath.Join(userHomeDir, ".claude", "skills")),
+		},
 	}
 }
 

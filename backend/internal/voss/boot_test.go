@@ -74,7 +74,7 @@ func TestEveryRunBootsOnceOnWhatWasSaved(t *testing.T) {
 	b.close(b.v, id)
 	b.expectBoots(id, "after a sleep", fmt.Sprintf(`["boots/1 %s 101"]`, v1))
 
-	// New code finds what the old code wrote. The envelope names the new code once that wrote the body itself.
+	// A new version finds what the one before it wrote. The envelope names the new one once that wrote the body itself.
 	b.built(bootsJS("2", ""))
 	b.expectBoots(id, "with new code", fmt.Sprintf(`["boots/1 %s 101"]`, v1))
 	b.expectSaved(id, "boots/1", v1, map[string]any{"n": 101})
@@ -131,38 +131,28 @@ func TestRefusalAtBootLeavesTheStateAndIsReported(t *testing.T) {
 	b.close(b.v, id)
 	wrote := b.saved(id).Version
 
-	// New code that refuses is not taken.
 	refuses := bootsJS("2", `if (found) throw new Error("no form " + found.form)`)
 	b.build(refuses)
-	b.expectBoots(id, "with its old code", fmt.Sprintf(`["boots/1 %s 101"]`, wrote))
-	if row := b.row(b.v, id); !strings.Contains(row.UpdateFailed, "did not accept the baba's state: no form boots/1") {
-		t.Fatalf("updateFailed = %q", row.UpdateFailed)
-	}
-	b.close(b.v, id)
+	b.expectWaits(id, "refused the state: no form boots/1.")
 	b.expectSaved(id, "boots/1", wrote, map[string]any{"n": 101})
+	if version := b.saved(id).Version; version != wrote {
+		t.Fatalf("a refused boot signed the body as %s", version)
+	}
 
-	// The baba's own code that refuses does not run.
-	file := filepath.Join(b.folder(id), "state.json")
-	before, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(b.folder(id), "code", "blueprint.js"), []byte(refuses))
-	_, err = b.v.viewForAgent(context.Background(), contracts.ApiViewRequest{BabaID: id})
-	if err == nil || !strings.Contains(err.Error(), "cannot read its saved state: no form boots/1") {
-		t.Fatalf("view of a baba whose code refuses its state: %v", err)
-	}
-	if after, _ := os.ReadFile(file); string(after) != string(before) {
-		t.Fatalf("a refused boot changed the state:\n%s\n%s", before, after)
-	}
+	// A version that can read it goes on.
+	b.built(bootsJS("3", ""))
+	b.expectBoots(id, "with a version that takes it", fmt.Sprintf(`["boots/1 %s 101"]`, wrote))
 }
 
-func TestNewBabaWhoseCodeRefusesToStartOneSaysSo(t *testing.T) {
+func TestNewBabaThatItsFirmwareRefusesLeavesNothing(t *testing.T) {
 	b := newCounterBench(t)
 	b.built(bootsJS("1", `if (!found) throw new Error("not today")`))
 	_, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: b.home})
-	if err == nil || !strings.Contains(err.Error(), "cannot make its first state: not today") {
+	if err == nil || !strings.Contains(err.Error(), "No baba was made. "+"The firmware at "+b.firmware()+" did not make a first state: not today.") {
 		t.Fatalf("open = %v", err)
+	}
+	if kept, err := os.ReadDir(filepath.Join(b.v.dataDir, "babas")); len(kept) != 0 || len(b.v.liveBabas()) != 0 {
+		t.Fatalf("the data folder holds %v (%v), and the voss knows %v", kept, err, b.v.liveBabas())
 	}
 }
 

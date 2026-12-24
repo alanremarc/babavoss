@@ -559,7 +559,7 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, undone(r))
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/babas/review/snapshots":
 			writeJSONResp(w, http.StatusOK, contracts.ApiSnapshotsResponse{BabaID: "review-abc", Snapshots: []contracts.ApiSnapshot{
-				{Gen: 5, TakenAt: time.Now().Format(time.RFC3339), Reason: contracts.SnapshotBeforeVersion, Version: "0123456789", Found: true},
+				{Gen: 5, TakenAt: time.Now().Format(time.RFC3339), Reason: contracts.SnapshotBeforeVersion, Version: "0123456789"},
 				{Gen: 3, TakenAt: time.Now().Add(-3 * time.Hour).Format(time.RFC3339), Reason: contracts.SnapshotBeforeReset},
 			}})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/reset":
@@ -609,16 +609,16 @@ func TestOpenSkillBabasSkillsCloseReload(t *testing.T) {
 	}
 
 	// reset / undo
-	if c, o, _ := env.runCLI("undo", "review"); c != 0 || o != "put back the snapshot of gen 5 in review-abc (review, gen 6)\nRuns its old code. Left.\nthe state before is kept: baba undo review-abc returns to it\n" {
+	if c, o, _ := env.runCLI("undo", "review"); c != 0 || o != "put back the snapshot of gen 5 in review-abc (review, gen 6)\nWaits. Left.\nthe state before is kept: baba undo review-abc returns to it\n" {
 		t.Fatalf("undo failed: code=%d out=%q", c, o)
 	}
-	if c, o, _ := env.runCLI("undo", "review", "3"); c != 0 || o != "put back the snapshot of gen 3 in review-abc (review, gen 6)\nThe version that wrote it (unknown) could not be found. The code the baba has now (0123456) accepted it.\n" {
+	if c, o, _ := env.runCLI("undo", "review", "3"); c != 0 || o != "put back the snapshot of gen 3 in review-abc (review, gen 6)\n" {
 		t.Fatalf("undo to a gen failed: code=%d out=%q", c, o)
 	}
 	if c, _, e := env.runCLI("undo", "review", "three"); c == 0 || !strings.Contains(e, "Not a gen: three") {
 		t.Fatalf("undo to no gen: code=%d err=%q", c, e)
 	}
-	if c, o, _ := env.runCLI("snapshots", "review"); c != 0 || o != "  gen=5  just now  before the first write of a new version  version=0123456\n  gen=3  3h ago  before a reset  version=unknown  (not found now)\nput one back: baba undo review-abc <gen>\n" {
+	if c, o, _ := env.runCLI("snapshots", "review"); c != 0 || o != "  gen=5  just now  before the first write of a new version  version=0123456\n  gen=3  3h ago  before a reset  version=unknown\nput one back: baba undo review-abc <gen>\n" {
 		t.Fatalf("snapshots failed: code=%d out=%q", c, o)
 	}
 	if c, o, _ := env.runCLI("reset", "review"); c != 0 || !strings.Contains(o, "reset review-abc (review, gen 4)\nundo: baba undo review-abc\n") {
@@ -1353,8 +1353,8 @@ func TestDescribeBaba(t *testing.T) {
 	for want, baba := range map[string]contracts.ApiBabaSummary{
 		"at desk/x|in /elsewhere": {HomeDir: "/elsewhere"},
 		`at desk/x  "Boards"`:     {Title: "Boards"},
-		`Q3 numbers  at desk/x  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:                      {Name: "Q3 numbers", Title: "Boards", Change: change},
-		"at desk/x  \"Boards\"|runs in another voss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
+		`Q3 numbers  at desk/x  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:          {Name: "Q3 numbers", Title: "Boards", Change: change},
+		"at desk/x  \"Boards\"|runs in another voss on this computer|Waits. There is no firmware at /x.": {Title: "Boards", RunsElsewhere: true, Waits: "There is no firmware at /x."},
 	} {
 		baba.Address, baba.HomeDir = "desk/x", cmp.Or(baba.HomeDir, "/here")
 		if got := strings.Join(describeBaba(baba, "/here", now), "|"); got != want {
@@ -1368,7 +1368,7 @@ func TestDescribeBaba(t *testing.T) {
 	}
 }
 
-// undone answers an undo: of the newest snapshot, whose version was found, or of an older one, whose version was not.
+// undone answers an undo: of the newest snapshot, after which the baba waits, or of an older one.
 func undone(r *http.Request) contracts.ApiUndoResponse {
 	var body contracts.ApiUndoRequest
 	_ = json.NewDecoder(r.Body).Decode(&body)
@@ -1377,6 +1377,6 @@ func undone(r *http.Request) contracts.ApiUndoResponse {
 		res.Snapshot.Gen = *body.Gen
 		return res
 	}
-	res.Snapshot, res.CanUndo, res.UpdateFailed = contracts.ApiSnapshot{Gen: 5, Version: "0123456789", Found: true}, true, "Left."
+	res.Snapshot, res.CanUndo, res.Waits = contracts.ApiSnapshot{Gen: 5, Version: "0123456789"}, true, "Left."
 	return res
 }

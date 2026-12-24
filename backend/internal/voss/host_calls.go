@@ -26,7 +26,7 @@ func (c babaCalls) Call(ctx context.Context, vm contracts.VM, name contracts.Hos
 		known = baba.facts()
 	}
 	if known.program == nil {
-		return nil, callRefused(contracts.E_NOT_FOUND, `baba "%s" has no code here`, c.babaID)
+		return nil, callRefused(contracts.E_NOT_FOUND, `baba "%s" has no firmware here`, c.babaID)
 	}
 	call := contracts.CallContext{
 		BabaID:         c.babaID,

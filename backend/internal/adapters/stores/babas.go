@@ -112,9 +112,6 @@ func (s *FileBabaStore) List(ctx context.Context) ([]contracts.StoredBaba, error
 		if saved, err := s.readSaved(id); err == nil {
 			baba.Save = saved
 		}
-		if failed := s.FailedUpdate(id); failed != nil {
-			baba.UpdateFailed = failed.Reason
-		}
 		out = append(out, baba)
 	}
 	savedAt := func(b contracts.StoredBaba) string {

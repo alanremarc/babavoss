@@ -46,7 +46,7 @@ func (v *Voss) findJournalTarget(ctx context.Context, target, homeDir string) (j
 		return journalTarget{}, fmt.Errorf("missing babaId or skill")
 	}
 	if baba := v.liveBaba(target); baba != nil {
-		return journalTarget{skill: baba.skill, babaID: baba.id, homeDir: baba.facts().homeDir, gen: v.genNow(ctx, baba.id)}, nil
+		return journalTarget{skill: baba.skill(), babaID: baba.id, homeDir: baba.facts().homeDir, gen: v.genNow(ctx, baba.id)}, nil
 	}
 	if saved, err := v.saves.Load(ctx, target); err == nil && saved != nil {
 		return journalTarget{skill: saved.Skill, babaID: saved.BabaID, homeDir: cmp.Or(saved.HomeDir, homeDir), gen: saved.Gen}, nil
@@ -86,8 +86,8 @@ func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 		entry.Version = skill.Version
 	}
 	if target.babaID != "" {
-		if code, _ := v.saves.Code(target.babaID); code != nil {
-			entry.Version = code.Version // the code the agent met, which may be older than its firmware's
+		if baba := v.liveBaba(target.babaID); baba != nil && baba.facts().program != nil {
+			entry.Version = baba.facts().version() // the one the agent met
 		}
 		if events, err := v.audit.Read(ctx, target.babaID); err == nil {
 			entry.After = core.FindJournalAnchor(events, time.Now())

@@ -21,8 +21,8 @@ Build bottom-up. Never import from a higher layer.
 
 ## Easy to break
 
-- **The program runs without its screen:** `dist/blueprint.js` never imports `ui/`. `ui/` reaches the program only through `useBaba` or `window.__babaScreen`, and makes no host calls.
-- **The voss never compiles a skill.** It serves, hashes, and watches `dist/`.
+- **The program runs without its screen:** `firmware.js` never imports `ui/`. `ui/` reaches the program only through `useBaba` or `window.__babaScreen`, and makes no host calls.
+- **The voss never compiles a skill.** It serves, hashes, and watches `firmware.js` and `screen/`.
 - **`gen` only grows,** through `reset` and `undo` too.
 - **When you rename something, rename it everywhere.** Keep no alias and no reader of the old form.
 

@@ -64,10 +64,10 @@ const (
 	SkillSourceGlobal SkillSourceKind = "global"
 )
 
-// Names of the files a build makes: the firmware, the screen's code, and the blueprint's own square image.
+// What a tool's folder holds: the firmware, and beside it the folder of its screen and its square image.
 const (
-	FirmwareFile        = "blueprint.js"
-	ScreenFile          = "ui.js"
+	FirmwareFile        = "firmware.js"
+	ScreenFolder        = "screen"
 	BlueprintAvatarFile = "avatar.svg"
 )
 
@@ -75,21 +75,17 @@ const (
 type DiscoveredSkill struct {
 	// Name is the name the firmware gives itself. A broken one goes by its folder's name.
 	Name string
-	// File is the firmware itself, and Code what it holds. Code is empty for a baba's own copy, which is read when it runs.
+	// File is the absolute path of the firmware, and Code what it holds.
 	File string
 	Code string
-	// Folder holds the screen's files and the avatar beside the firmware. It is empty when the file stands alone.
-	Folder string
-	// Dir is the folder its author works in, one above Folder, where SKILL.md lies.
-	Dir    string
+	// Screen is the folder of the screen's files beside the firmware, or empty when there is none.
+	Screen string
 	Source SkillSourceKind
 	Form   string
 	About  About
 	// Version is git's hash of the file.
 	Version string
-	// Files is a digest of Folder. It only tells that files beside the firmware changed.
-	Files string
-	HasUI bool
+	HasUI   bool
 	// Avatar is the content of avatar.svg beside the firmware, or empty.
 	Avatar string
 	// Broken says why the firmware could not be described, or is empty.

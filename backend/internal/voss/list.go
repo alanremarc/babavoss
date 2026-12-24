@@ -61,7 +61,7 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		return lives[*claim]
 	}
 
-	avatars := make(map[string]string)
+	avatars, files := make(map[string]string), make(map[string]string) // by baba
 	byID := make(map[string]contracts.ApiBabaSummary)
 	inFolder := make(map[string]contracts.ApiBabaSummary, len(stored))
 	for _, baba := range stored {
@@ -71,13 +71,12 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 			Route:         "/",
 			Saved:         baba.Save.Changed(),
 			CanUndo:       baba.CanUndo,
-			UpdateFailed:  baba.UpdateFailed,
 			RunsElsewhere: runsElsewhere(baba.Claim),
 		}
 		if saved := baba.Save; saved != nil {
 			row.Skill, row.HomeDir, row.Name, row.Title, row.Change = saved.Skill, saved.HomeDir, saved.Name, saved.Title, saved.Change
 			row.Gen, row.UpdatedAt = saved.Gen, saved.SavedAt
-			avatars[baba.BabaID] = saved.Avatar
+			avatars[baba.BabaID], files[baba.BabaID] = saved.Avatar, saved.Firmware
 		}
 		inFolder[baba.BabaID] = row
 		if row.Saved && includeAsleep {
@@ -94,6 +93,7 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		row.Title, row.Name = cmp.Or(row.Title, open.Title), cmp.Or(row.Name, open.Name)
 		row.UpdatedAt = cmp.Or(row.UpdatedAt, open.OpenedAt)
 		avatars[open.BabaID] = cmp.Or(avatars[open.BabaID], open.Avatar)
+		files[open.BabaID] = cmp.Or(files[open.BabaID], open.Firmware)
 		inFolder[open.BabaID] = row
 		if includeAsleep {
 			byID[open.BabaID] = row
@@ -108,16 +108,32 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		if baba := v.liveBaba(info.BabaID); baba != nil {
 			known := baba.facts()
 			row.Name, row.Change, row.Title = known.name, known.change, cmp.Or(known.title, row.Title)
-			avatars[info.BabaID] = known.avatar
+			avatars[info.BabaID], files[info.BabaID] = known.avatar, known.firmware
 		}
 		byID[info.BabaID] = row
 	}
 
-	blueprints := v.blueprintAvatars(ctx)
+	type reading struct {
+		skill *contracts.DiscoveredSkill
+		err   error
+	}
+	readings := make(map[string]reading) // many babas share a file
 	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
 	for id, row := range byID {
 		row.Avatar = babaAvatarURL(id, avatars[id])
-		row.BlueprintAvatar = blueprintAvatarURL(row.HomeDir, row.Skill, v.drawnFor(row.HomeDir, id, row.Skill, blueprints)) + "&baba=" + url.QueryEscape(id)
+		at, read := readings[files[id]]
+		if !read {
+			at.skill, at.err = v.firmwareAt(ctx, row.HomeDir, files[id])
+			readings[files[id]] = at
+		}
+		drawn := ""
+		if at.skill != nil {
+			drawn = at.skill.Avatar
+		}
+		row.BlueprintAvatar = blueprintAvatarURL(row.HomeDir, row.Skill, drawn) + "&baba=" + url.QueryEscape(id)
+		if row.Status == contracts.BabaAsleep && !row.RunsElsewhere {
+			row.Waits = waitsNow(v.liveBaba(id), at.skill, at.err)
+		}
 		row.URL, row.StudioURL = v.babaURL(row.Skill, id), v.studioURL(id, row.Name)
 		row.Address = core.JoinAddress(v.address(), addressPart(id, row.Name))
 		babas = append(babas, row)

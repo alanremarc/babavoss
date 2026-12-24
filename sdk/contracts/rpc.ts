@@ -129,8 +129,8 @@ export interface ApiBabaSummary {
   readonly avatar: string
   readonly blueprintAvatar: string
   readonly change?: BabaChange
-  /** Why this baba stays on its old code: its blueprint's new code did not start, did not accept its state, or was left by an undo. */
-  readonly updateFailed?: string
+  /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
+  readonly waits?: string
   /** Another voss runs this baba now. */
   readonly runsElsewhere?: boolean
   /** Names the baba from the outside in: `voss/baba`. */
@@ -182,6 +182,8 @@ export interface ApiOpenBabaResponse {
   readonly url: string
   readonly studioUrl: string
   readonly resumed: boolean
+  /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
+  readonly waits?: string
 }
 
 /** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one that points at `homeDir`. */
@@ -211,8 +213,8 @@ export interface ApiReloadBabaResponse {
   readonly skill: string
   readonly gen: number
   readonly version: string
-  /** Why the baba was reloaded on its old code. */
-  readonly updateFailed?: string
+  /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
+  readonly waits?: string
 }
 
 /** `POST /__api/babas/<babaId>/reset`. */
@@ -223,6 +225,8 @@ export interface ApiResetBabaResponse {
   readonly gen: number
   /** It has a snapshot to put back. */
   readonly canUndo: boolean
+  /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
+  readonly waits?: string
 }
 
 /** What was about to replace the state when a snapshot was taken. `version` is the first write of a new version. */
@@ -235,8 +239,6 @@ export interface ApiSnapshot {
   readonly reason: SnapshotReason
   /** The firmware that wrote the state, or empty when the state names none. */
   readonly version: string
-  /** That version can be found now. */
-  readonly found: boolean
 }
 
 /** `GET /__api/babas/<babaId>/snapshots`, the newest snapshot first. */
@@ -260,8 +262,8 @@ export interface ApiUndoResponse {
   readonly snapshot: ApiSnapshot
   /** The state the undo replaced is kept, so another undo brings it back. */
   readonly canUndo: boolean
-  /** The baba went back to an older version, and does not follow its file by itself. */
-  readonly updateFailed?: string
+  /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
+  readonly waits?: string
 }
 
 export interface ApiViewRequest {

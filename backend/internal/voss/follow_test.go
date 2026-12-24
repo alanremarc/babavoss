@@ -1,4 +1,4 @@
-// Tests that babas run their own copy of the code and take new code only when it works.
+// Tests that babas run the firmware at their path, and wait while it cannot run them.
 package voss
 
 import (
@@ -101,8 +101,8 @@ window.__baba = {
 		}
 	}()
 
-	// Modify dist/blueprint.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit baba_reloaded.
-	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(makeSrc("rev2")))
+	// Modify firmware.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit baba_reloaded.
+	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(makeSrc("rev2")))
 
 	var preservedN float64 = -1
 	pollUntil(t, 6*time.Second, 50*time.Millisecond, "rev2 loaded with n=1", func() bool {
@@ -147,7 +147,7 @@ window.__baba = {
 	})
 }
 
-func TestAwakeBabaTakesNewCodeAtOnce(t *testing.T) {
+func TestAwakeBabaRunsANewVersionAtOnce(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
@@ -156,64 +156,86 @@ func TestAwakeBabaTakesNewCodeAtOnce(t *testing.T) {
 	b.expect(b.v, id, "v2", 2, 1)
 }
 
-func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
+func TestABabaWaitsWhileItsFirmwareCannotRunIt(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	trials := func() int { return strings.Count(b.logs.String(), "The new code ") }
-
-	for i, broken := range []struct{ js, says string }{
-		{counterJS("v2", `throw new Error("no field m")`), "did not accept the baba's state: no field m"},
-		{`throw new Error("no such module")`, "did not start"},
-		{strings.Replace(counterJS("v2", takesState), "({ route", "({ route: missing", 1), "could not show the baba"},
+	for _, broken := range []struct{ js, says string }{
+		{counterJS("v2", `throw new Error("no field m")`), "The firmware at " + b.firmware() + " refused the state: no field m."},
+		{`throw new Error("no such module")`, "The firmware at " + b.firmware() + " cannot be used: "},
 	} {
 		b.built(broken.js)
-		b.expect(b.v, id, "v1", 1, 1)
-		if row := b.row(b.v, id); !strings.Contains(row.UpdateFailed, broken.says) || !strings.HasPrefix(row.UpdateFailed, "The new code ") {
-			t.Fatalf("updateFailed = %q, want it to say %q", row.UpdateFailed, broken.says)
+		if row := b.row(b.v, id); !strings.Contains(row.Waits, broken.says) { // before anybody asks the baba
+			t.Fatalf("listed as %+v, want it to say %q", row, broken.says)
 		}
-		if trials() != i+1 {
-			t.Fatalf("%d trials after %d broken builds", trials(), i+1)
-		}
+		b.expectWaits(id, broken.says)
 	}
+	if err := os.Remove(b.firmware()); err != nil {
+		t.Fatal(err)
+	}
+	b.v.firmwareChanged(b.firmware())
+	b.expectWaits(id, "There is no firmware at "+b.firmware()+".")
 
-	// The same code is not tried again by itself, also not by a baba that wakes, but it is when somebody asks.
-	b.built(strings.Replace(counterJS("v2", takesState), "({ route", "({ route: missing", 1))
-	b.close(b.v, id)
-	b.expect(b.v, id, "v1", 1, 1)
-	if trials() != 3 {
-		t.Fatalf("refused code was tried again: %d trials", trials())
-	}
 	res, err := b.v.reloadBaba(context.Background(), id)
-	if err != nil || !strings.Contains(res.UpdateFailed, "could not show the baba") || trials() != 4 {
-		t.Fatalf("asked reload = (%+v, %v) after %d trials", res, err, trials())
+	if err != nil || !strings.Contains(res.Waits, "There is no firmware") || res.Version != "" {
+		t.Fatalf("reload = (%+v, %v)", res, err)
 	}
-	b.expect(b.v, id, "v1", 1, 1)
+	// Somebody can open it all the same, for its page says why.
+	opened, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", BabaID: id, HomeDir: b.home})
+	if err != nil || opened.Status != contracts.BabaAsleep || opened.Waits != res.Waits {
+		t.Fatalf("open = (%+v, %v)", opened, err)
+	}
 
+	// It comes back by itself, for it was awake.
 	b.built(counterJS("v3", takesState))
-	b.expect(b.v, id, "v3", 1, 1)
-	if row := b.row(b.v, id); row.UpdateFailed != "" {
-		t.Fatalf("updateFailed stayed after a good update: %q", row.UpdateFailed)
+	if row := b.row(b.v, id); row.Status != contracts.BabaAwake || row.Waits != "" {
+		t.Fatalf("with firmware that can run it, the baba is %+v", row)
 	}
+	b.expect(b.v, id, "v3", 1, 1)
 }
 
-func TestSleepingBabaTakesNewCodeWhenItWakes(t *testing.T) {
+func TestQuietChangesOutliveAFirmwareThatRefuses(t *testing.T) {
+	b := newCounterBench(t)
+	id := b.open(b.v, "")
+	b.act(b.v, id, "inc", 0)
+	b.act(b.v, id, "peek", 1)
+	b.built(counterJS("v2", `throw new Error("no")`))
+	b.expectWaits(id, "refused the state")
+	b.built(counterJS("v1", takesState))
+	b.expect(b.v, id, "v1", 2, 1)
+}
+
+func TestSleepingBabaRunsWhatIsThereWhenItWakes(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
 	b.close(b.v, id)
-	state, err := os.ReadFile(filepath.Join(b.folder(id), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	b.built(counterJS("v2", `throw new Error("no")`))
-	b.expect(b.v, id, "v1", 1, 1)
-	b.close(b.v, id)
-	if after, _ := os.ReadFile(filepath.Join(b.folder(id), "state.json")); !strings.Contains(string(after), `"n": 1`) || !strings.Contains(string(state), `"n": 1`) {
-		t.Fatalf("the state changed:\n%s\n%s", state, after)
+	if row := b.row(b.v, id); row.Waits != "" || row.Status != contracts.BabaAsleep {
+		t.Fatalf("a baba that nobody woke is %+v", row)
 	}
-	b.build(counterJS("v3", takesState))
+	b.expectWaits(id, "refused the state: no.")
+	b.close(b.v, id) // from here on it is only asleep, and no build wakes it
+	b.built(counterJS("v3", takesState))
+	if row := b.row(b.v, id); row.Waits != "" || row.Status != contracts.BabaAsleep {
+		t.Fatalf("a closed baba is %+v", row)
+	}
+	b.expect(b.v, id, "v3", 1, 1)
+}
+
+func TestAnotherVossRunsWhatIsAtThePath(t *testing.T) {
+	b := newCounterBench(t)
+	id := b.open(b.v, "")
+	b.act(b.v, id, "inc", 0)
+	b.built(counterJS("v2", `throw new Error("no")`))
+	b.expectWaits(id, "refused the state")
+	if err := b.v.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	b.v, b.info = b.start(b.v.dataDir)
+	b.expectWaits(id, "refused the state")
+	b.built(counterJS("v3", takesState))
 	b.expect(b.v, id, "v3", 1, 1)
 }
 
@@ -222,50 +244,46 @@ func TestTrialMakesNoHostCalls(t *testing.T) {
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
 	target := filepath.Join(b.home, "written-by-a-trial")
-	b.built(strings.Replace(counterJS("v2", `n = s.n; __babaHost.exec({ command: ["touch", "`+target+`"] }).catch(() => {})`), "view: (route) =>", "view: async (route) =>", 1) + "\n// v2")
-	// The running baba may run it when it takes the code. The trial, which comes first, must have been refused.
+	calls := counterJS("v2", `n = s.n; __babaHost.exec({ command: ["touch", "`+target+`"] }).catch(() => {})`)
+	// The running baba may run it when it has the firmware. The trial, which comes first, must have been refused.
+	b.give(b.file("calls.js", calls), id, http.StatusOK)
 	events, err := b.v.audit.Read(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := 0
+	made := 0
 	for _, event := range events {
 		if event.Kind == contracts.AuditKindCall {
-			calls++
+			made++
 		}
 	}
 	b.expect(b.v, id, "v2", 1, 1)
-	if calls > 1 { // the boot of the real start
-		t.Fatalf("%d host calls were logged, so the trial made some", calls)
+	if made > 1 { // the boot of the real run
+		t.Fatalf("%d host calls were logged, so the trial made some", made)
 	}
 }
 
-func TestBabaRunsAndServesItsOwnCopy(t *testing.T) {
+func TestPagesAreServedFromBesideTheFirmware(t *testing.T) {
 	b := newCounterBench(t)
-	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte(`// screen of v1`))
+	screen := filepath.Join(b.dir, "screen", "ui.js")
+	writeFile(t, screen, []byte(`// screen of v1`))
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	b.build(counterJS("v2", takesState))
-	writeFile(t, filepath.Join(b.dist, "ui.js"), []byte(`// screen of v2`))
-	if _, body := b.get(b.info, id, "/ui.js"); body != "// screen of v1" {
-		t.Fatalf("the page got a screen for code the baba does not run: %q", body)
+	for _, text := range []string{"// screen of v1", "// screen of v2"} {
+		writeFile(t, screen, []byte(text))
+		if _, body := b.get(b.info, id, "/ui.js"); body != text {
+			t.Fatalf("the page got %q, want %q", body, text)
+		}
 	}
-	b.close(b.v, id)
-
-	if err := os.RemoveAll(filepath.Join(b.home, "skills")); err != nil {
-		t.Fatal(err)
+	if res, body := b.get(b.info, id, "/firmware.js"); res.StatusCode != http.StatusNotFound || strings.Contains(body, "__baba") {
+		t.Fatalf("the page got the firmware, which only the voss runs: %d\n%s", res.StatusCode, body)
 	}
-	b.v.skills.Refresh()
-	b.expect(b.v, id, "v1", 1, 1)
-	if res, _ := b.get(b.info, id, "/"); res.StatusCode != 200 {
-		t.Fatalf("page of a baba whose blueprint is gone = %d", res.StatusCode)
-	}
-	if res, body := b.get(b.info, id, "/blueprint.js"); res.StatusCode != http.StatusNotFound || strings.Contains(body, "__baba") {
-		t.Fatalf("the page got the program, which only the voss runs: %d\n%s", res.StatusCode, body)
+	if entries, err := os.ReadDir(b.folder(id)); err != nil || len(entries) != 3 { // state.json, runtime.json, and the log
+		t.Fatalf("the voss keeps %v of the baba (%v)", entries, err)
 	}
 }
 
-func TestShownBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
+func TestShownBabaSaysWhyItWaitsAndComesBack(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
@@ -274,38 +292,64 @@ func TestShownBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
 		t.Fatalf("screen %+v", frame)
 	}
 	b.built(counterJS("v2", `throw new Error("no")`))
-	page.send(t, map[string]any{"type": "view", "id": "v1", "route": "/"})
-	for answered := false; !answered; {
-		select {
-		case frame := <-page.frames:
-			if frame.Type == "reload" {
-				t.Fatal("the page reloaded for code that does not work")
-			}
-			answered = frame.Type == "view_result"
-		case <-time.After(10 * time.Second):
-			t.Fatal("no view came")
-		}
-	}
-	b.built(counterJS("v3", takesState))
 	page.wait(t, "reload")
-	b.expect(b.v, id, "v3", 1, 1)
-	// The tab stayed connected through the restart, and shows the new code's baba.
-	if frame := page.act(t, "inc"); frame.View == nil || fmt.Sprint(frame.View.Facts) != "map[n:2 version:v3]" || frame.Gen != 2 {
-		t.Fatalf("after the restart the tab got %+v", frame)
+	_ = page.conn.CloseNow()
+
+	waiting := b.page(id) // the page loads again, and is told why it shows nothing
+	if frame := waiting.wait(t, "error"); frame.ID != "" || !strings.Contains(frame.Error.Message, "refused the state: no.") {
+		t.Fatalf("a page of a baba that waits got %+v", frame)
+	}
+
+	// With nothing at the path there is no screen either, and the page itself says so.
+	if err := os.RemoveAll(b.dir); err != nil {
+		t.Fatal(err)
+	}
+	b.v.firmwareChanged(b.firmware())
+	waiting.wait(t, "reload")
+	_ = waiting.conn.CloseNow()
+	if res, body := b.get(b.info, id, "/"); res.StatusCode != http.StatusOK || !strings.Contains(body, "This baba waits. There is no firmware at "+b.firmware()) || !strings.Contains(body, "baba:palette") {
+		t.Fatalf("the page of a baba without firmware = %d %.400s", res.StatusCode, body)
+	}
+	waiting = b.page(id)
+	waiting.wait(t, "error")
+
+	b.built(counterJS("v3", takesState))
+	waiting.wait(t, "reload")
+	back := b.page(id)
+	back.wait(t, "screen")
+	if frame := back.act(t, "inc"); frame.View == nil || fmt.Sprint(frame.View.Facts) != "map[n:2 version:v3]" || frame.Gen != 2 {
+		t.Fatalf("back again, the tab got %+v", frame)
 	}
 	if b.v.status(id) != contracts.BabaShown {
 		t.Fatalf("status = %s", b.v.status(id))
 	}
 }
 
-func TestBabaRunsWithoutItsSkill(t *testing.T) {
+func TestShownBabaGoesOnThroughANewVersion(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	b.close(b.v, id)
-	if err := os.RemoveAll(b.home); err != nil {
-		t.Fatal(err)
+	page := b.page(id)
+	page.wait(t, "screen")
+	b.built(counterJS("v2", takesState))
+	page.wait(t, "reload")
+	if frame := page.act(t, "inc"); frame.View == nil || fmt.Sprint(frame.View.Facts) != "map[n:2 version:v2]" || frame.Gen != 2 {
+		t.Fatalf("after the restart the tab got %+v", frame)
 	}
-	b.act(b.v, id, "inc", 1)
-	b.expect(b.v, id, "v1", 2, 2)
+}
+
+func TestAnOnlyOpenedBabaLeavesNothing(t *testing.T) {
+	b := newCounterBench(t)
+	id := b.open(b.v, "")
+	page := b.page(id)
+	page.wait(t, "screen")
+	b.built(counterJS("v2", takesState))
+	page.wait(t, "reload")
+	b.close(b.v, id)
+	if kept, err := os.ReadDir(filepath.Join(b.v.dataDir, "babas")); err != nil || len(kept) != 0 {
+		t.Fatalf("the data folder holds %v (%v)", kept, err)
+	}
+	if open := b.v.open.all(); len(open) != 0 {
+		t.Fatalf("the voss remembers %+v", open)
+	}
 }

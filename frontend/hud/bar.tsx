@@ -12,14 +12,14 @@ import { Menu, type MenuOf } from "./menu.tsx"
 export interface BarSignals {
   /** A host call waits for an answer. */
   readonly waiting: boolean
-  /** The baba in view could not be updated. */
-  readonly updateFailed: boolean
+  /** The baba in view waits for a firmware that can run it. */
+  readonly stopped: boolean
   /** Another baba that points at the same folder changed out of view. */
   readonly unread: boolean
 }
 
-function dotOf({ waiting, updateFailed, unread }: BarSignals): string | null {
-  return waiting ? "bg-destructive animate-pulse motion-reduce:animate-none" : updateFailed ? "bg-warning" : unread ? "bg-primary" : null
+function dotOf({ waiting, stopped, unread }: BarSignals): string | null {
+  return waiting ? "bg-destructive animate-pulse motion-reduce:animate-none" : stopped ? "bg-warning" : unread ? "bg-primary" : null
 }
 
 export function Bar({
@@ -38,7 +38,7 @@ export function Bar({
   const words = [
     baba ? babaHint(baba) : "",
     signals.waiting ? "A call waits for you" : "",
-    signals.updateFailed ? "It runs its old code" : "",
+    signals.stopped ? "It waits for its firmware" : "",
     signals.unread ? "Another baba changed" : "",
     "Switch: Ctrl K or ⌘ K",
   ].filter(Boolean)

@@ -142,18 +142,6 @@ func (r *BabaRegistry) List(includeAsleep bool) []contracts.BabaInfo {
 	return out
 }
 
-// FindBySkill returns babas matching skill sorted identically to List.
-func (r *BabaRegistry) FindBySkill(skill string, includeAsleep bool) []contracts.BabaInfo {
-	all := r.List(includeAsleep)
-	out := make([]contracts.BabaInfo, 0)
-	for _, p := range all {
-		if p.Skill == skill {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 // SetGen sets the gen of a known baba.
 func (r *BabaRegistry) SetGen(babaID string, gen int) {
 	r.mu.Lock()
@@ -162,6 +150,16 @@ func (r *BabaRegistry) SetGen(babaID string, gen int) {
 	if rec, ok := r.babas[babaID]; ok {
 		rec.gen = gen
 		rec.updatedAt = r.now()
+	}
+}
+
+// SetSkill takes the name of the firmware a known baba was given.
+func (r *BabaRegistry) SetSkill(babaID, skill string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if rec, ok := r.babas[babaID]; ok {
+		rec.skill = skill
 	}
 }
 

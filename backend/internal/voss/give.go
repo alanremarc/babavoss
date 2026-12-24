@@ -3,6 +3,7 @@ package voss
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -15,7 +16,6 @@ func (v *Voss) give(ctx context.Context, req contracts.ApiGiveRequest) (contract
 	if !filepath.IsAbs(req.File) {
 		return contracts.ApiGiveResponse{}, refuse(http.StatusBadRequest, contracts.E_INVALID_REQUEST, "give the absolute path of a firmware file, not %q", req.File)
 	}
-	v.skills.Refresh()
 	if req.To != "" {
 		return v.giveTo(ctx, req.File, req.To)
 	}
@@ -55,23 +55,13 @@ func (v *Voss) giveToNothing(ctx context.Context, file, homeDir string) (contrac
 		v.tell(contracts.StudioEventSkillsChanged, map[string]any{"skill": skill.Name})
 	}
 
-	baba := v.meet(v.newBabaID(skill.Name), skill.Name, homeDir)
-	baba.learn(func(known *facts) { known.source = skill.Source })
-	if err := baba.acquire(ctx); err != nil {
-		return contracts.ApiGiveResponse{}, err
-	}
-	err = v.takeCode(baba, skill)
-	baba.release()
-	if err != nil {
-		return contracts.ApiGiveResponse{}, err
-	}
-	v.watch(baba.skill, skill)
+	baba := v.meet(v.newBabaID(skill.Name), skill.Name, homeDir, skill.File)
 	opened, err := v.wakeOpen(ctx, baba, false)
 	return contracts.ApiGiveResponse{ApiOpenBabaResponse: opened, Version: skill.Version}, err
 }
 
-// giveTo tries a firmware on a baba's state. The baba takes it, or stays as it was. An awake baba is started again on it,
-// and a sleeping one stays asleep.
+// giveTo tries a firmware on a baba's state. The baba takes it, or stays as it was. An awake baba starts its next run on it,
+// one that waits wakes, and a sleeping one stays asleep.
 func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGiveResponse, error) {
 	baba, err := v.findBaba(ctx, target)
 	if err != nil {
@@ -90,76 +80,38 @@ func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGi
 	if saved, err = v.goCold(ctx, baba, saved); err != nil { // the new firmware goes on from the folder
 		return contracts.ApiGiveResponse{}, err
 	}
-	if problem := v.tryCode(ctx, baba, skill, foundIn(saved)); problem != "" {
-		if err := ctx.Err(); err != nil {
-			return contracts.ApiGiveResponse{}, err
-		}
+	var cannot cannotRun
+	if err := v.tryFirmware(ctx, baba, skill, foundIn(saved)); errors.As(err, &cannot) {
 		return contracts.ApiGiveResponse{}, refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED,
-			"%s stays on the firmware it has. The new code %s.", baba.id, problem)
+			"%s keeps the firmware it has. %s", baba.id, cannot.reason)
+	} else if err != nil {
+		return contracts.ApiGiveResponse{}, err
 	}
 
-	status := v.status(baba.id)
-	if err := v.takeCode(baba, skill); err != nil {
+	ctx = context.WithoutCancel(ctx) // from here on the baba has the firmware, also when nobody waits for the answer any more
+	status, before := v.status(baba.id), baba.facts()
+	baba.learn(func(known *facts) { known.firmware, known.skill, known.program = skill.File, skill.Name, skill })
+	if saved != nil {
+		state := baba.envelope(v.gen(baba.id), foundIn(saved))
+		state.SavedAt = saved.SavedAt // its work did not change
+		if err := v.save(ctx, baba, state); err != nil {
+			baba.learn(func(known *facts) {
+				known.firmware, known.skill, known.program = before.firmware, before.skill, before.program
+			})
+			return contracts.ApiGiveResponse{}, err
+		}
+	}
+	v.babas.SetSkill(baba.id, skill.Name)
+	if _, isOpen := v.open.get(baba.id); isOpen {
+		v.noteOpen(baba)
+	}
+	v.watch(skill.File)
+	if err := v.nextRun(ctx, baba); err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
-	baba, release, err := v.goOnAs(ctx, baba, skill.Name)
-	defer release()
-	if err != nil {
-		return contracts.ApiGiveResponse{}, err
-	}
-	v.watch(baba.skill, skill)
-	if status != contracts.BabaAsleep {
+	if v.awake(baba.id) {
 		v.noteReloaded(ctx, baba, status)
 	}
 	v.tellBabaChanged(baba.id)
 	return contracts.ApiGiveResponse{ApiOpenBabaResponse: v.openAnswer(baba, true), Version: skill.Version}, nil
-}
-
-// goOnAs has a baba go on from its folder with the code it holds there, whose name may be a new one. An awake baba is
-// started again, and a sleeping one stays asleep. Under a new name the voss meets it as a new liveBaba, so the caller goes
-// on with the one that is returned. release gives back the turn of that one, and is never nil.
-func (v *Voss) goOnAs(ctx context.Context, baba *liveBaba, skill string) (now *liveBaba, release func(), err error) {
-	awake, release := v.awake(baba.id), func() {}
-	if skill == baba.skill {
-		program := v.ownProgram(baba)
-		baba.learn(func(known *facts) { known.program = program })
-		if awake {
-			return baba, release, v.restartVM(ctx, baba)
-		}
-		v.reloadScreens(baba) // they wait for a baba that could not wake
-		return baba, release, nil
-	}
-	now, err = v.meetAs(ctx, baba, skill)
-	if err != nil {
-		return baba, release, err
-	}
-	if err := now.acquire(ctx); err != nil {
-		return baba, release, err
-	}
-	if awake {
-		_, err = v.wake(ctx, now)
-	}
-	return now, now.release, err
-}
-
-// meetAs ends a baba's run and meets it again under the name of its new firmware, since the voss knows every baba by that
-// name. Caller has the turn of the baba as it was, and nobody gets that one again.
-func (v *Voss) meetAs(ctx context.Context, baba *liveBaba, skill string) (*liveBaba, error) {
-	v.endRun(ctx, baba, "baba has other firmware")
-	saved, err := v.saves.Load(ctx, baba.id)
-	if err != nil {
-		return nil, err
-	}
-	if saved != nil {
-		saved.Skill = skill
-		if err := v.save(ctx, baba, *saved); err != nil {
-			return nil, err
-		}
-	}
-	if open, isOpen := v.open.get(baba.id); isOpen {
-		open.Skill = skill
-		v.open.put(open)
-	}
-	v.forget(baba.id)
-	return v.knownBaba(ctx, baba.id)
 }

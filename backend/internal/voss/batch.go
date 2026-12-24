@@ -46,8 +46,7 @@ func (v *Voss) batchStep(ctx context.Context, step contracts.ApiBatchStep, babaI
 	if step.Kind == "view" {
 		res, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: babaID, Route: step.Route, Full: step.Full})
 		if err != nil {
-			shape := errorShape(err)
-			return fail(errorStatus(shape), shape)
+			return fail(statusOf(err))
 		}
 		expected[res.BabaID] = res.Result.Gen
 		return contracts.ApiBatchStepResult{OK: true, Status: 200, Gen: &res.Result.Gen, View: &res.Result}, res.Notices
@@ -65,8 +64,7 @@ func (v *Voss) batchStep(ctx context.Context, step contracts.ApiBatchStep, babaI
 		BabaID: babaID, Action: step.Action, Payload: step.Payload, Gen: gen, Route: step.Route,
 	})
 	if err != nil {
-		shape := errorShape(err)
-		return fail(errorStatus(shape), shape)
+		return fail(statusOf(err))
 	}
 	now := res.Gen
 	if res.Status == 409 {

@@ -53,7 +53,7 @@ baba diagnose [babaId]                        what the audit log says went wrong
 ## When writing or fixing a skill
 
 - **What is settled about a good baba: one view told as text and as a screen, what belongs in its state** → [references/authoring.md](references/authoring.md)
-- **`blueprint.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
+- **`firmware.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
 - **A screen from the `babavoss/ui` kit, and skill settings** → [references/ui-kit.md](references/ui-kit.md)
 - **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
 - **Fixing a skill from audit findings and the journal** → [references/evolving.md](references/evolving.md)

@@ -116,13 +116,13 @@ func (v testVM) aborted(action string, limit time.Duration) {
 	}
 }
 
-// notesDist is the test program in tests/fixtures/notes, built by `bun run build:skills`.
-var notesDist = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "notes", "dist")
+// notesSkill is the test program in tests/fixtures/notes, built by `bun run build:skills`.
+var notesSkill = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "notes")
 
-// builtProgram reads a dist folder as the voss does before it starts a VM.
-func builtProgram(t *testing.T, distDir string) string {
+// builtProgram reads the firmware of a skill as the voss does before it starts a VM.
+func builtProgram(t *testing.T, skillDir string) string {
 	t.Helper()
-	code, err := os.ReadFile(filepath.Join(distDir, contracts.FirmwareFile))
+	code, err := os.ReadFile(filepath.Join(skillDir, contracts.FirmwareFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 
 	type skillCase struct {
 		name      string
-		distDir   string
+		skillDir  string
 		actAction string
 		actArgs   map[string]any
 		verifyAct func(t *testing.T, res contracts.ActResult, view contracts.BabaView)
@@ -146,7 +146,7 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 	cases := []skillCase{
 		{
 			name:      "notes",
-			distDir:   notesDist,
+			skillDir:  notesSkill,
 			actAction: "add",
 			actArgs:   map[string]any{"text": "Where is the VM?"},
 			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.BabaView) {
@@ -162,8 +162,8 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			// Start a VM from a real dist/blueprint.js: view, act, view, dump.
-			code := builtProgram(t, tc.distDir)
+			// Start a VM from a real firmware.js: view, act, view, dump.
+			code := builtProgram(t, tc.skillDir)
 			first := launch(t, rt, tc.name, code, nil)
 			first.boot(nil)
 			if view := first.view("/"); view.Title == "" {
@@ -403,7 +403,7 @@ func TestQuickJS_BuiltSkillCallsTheHostSeveralTimesInOneAct(t *testing.T) {
 		}
 	})
 
-	inst := launch(t, NewQuickJS(), "notes", builtProgram(t, notesDist), calls)
+	inst := launch(t, NewQuickJS(), "notes", builtProgram(t, notesSkill), calls)
 	res := inst.act("where", nil)
 	if !res.OK {
 		t.Fatalf("notes where failed: %+v", res)
@@ -495,9 +495,9 @@ func TestProgramIsOneFile(t *testing.T) {
 
 func TestQjsInfiniteLoopAbort(t *testing.T) {
 	dir := t.TempDir()
-	distDir := filepath.Join(dir, "dist")
-	if err := os.MkdirAll(distDir, 0o755); err != nil {
-		t.Fatalf("mkdir dist: %v", err)
+	skillDir := filepath.Join(dir, "skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatalf("mkdir skill: %v", err)
 	}
 	bundle := `
 window.__baba = {
@@ -508,12 +508,12 @@ window.__baba = {
   boot() {}
 };
 `
-	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
-		t.Fatalf("write blueprint.js: %v", err)
+	if err := os.WriteFile(filepath.Join(skillDir, "firmware.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write firmware.js: %v", err)
 	}
 
 	rt := NewQuickJS(WithExecTimeout(350 * time.Millisecond))
-	code := builtProgram(t, distDir)
+	code := builtProgram(t, skillDir)
 	inst := launch(t, rt, "infloop", code, nil)
 	inst.aborted("spin", 2*time.Second)
 	inst.stop()
@@ -528,9 +528,9 @@ window.__baba = {
 
 func TestQjsMemoryBombAbort(t *testing.T) {
 	dir := t.TempDir()
-	distDir := filepath.Join(dir, "dist")
-	if err := os.MkdirAll(distDir, 0o755); err != nil {
-		t.Fatalf("mkdir dist: %v", err)
+	skillDir := filepath.Join(dir, "skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatalf("mkdir skill: %v", err)
 	}
 	// Allocate until stopped (capped at 1M strings of 1KB so test can never use up the memory).
 	bundle := `
@@ -551,15 +551,15 @@ window.__baba = {
   boot() {}
 };
 `
-	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
-		t.Fatalf("write blueprint.js: %v", err)
+	if err := os.WriteFile(filepath.Join(skillDir, "firmware.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write firmware.js: %v", err)
 	}
 
 	rt := NewQuickJS(
 		WithMemoryLimit(16*1024*1024),
 		WithExecTimeout(5*time.Second),
 	)
-	inst := launch(t, rt, "membomb", builtProgram(t, distDir), nil)
+	inst := launch(t, rt, "membomb", builtProgram(t, skillDir), nil)
 	inst.aborted("alloc", 4*time.Second)
 	inst.stop()
 }
@@ -567,9 +567,9 @@ window.__baba = {
 // A baba that stores nothing must not grow with the traffic through it, in any direction: act payloads in, results out,
 // host call params out, and host call results in.
 func TestQuickJS_TrafficDoesNotGrowMemory(t *testing.T) {
-	distDir := filepath.Join(t.TempDir(), "dist")
-	if err := os.MkdirAll(distDir, 0o755); err != nil {
-		t.Fatalf("mkdir dist: %v", err)
+	skillDir := filepath.Join(t.TempDir(), "skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatalf("mkdir skill: %v", err)
 	}
 	bundle := `
 window.__baba = {
@@ -583,8 +583,8 @@ window.__baba = {
   boot() {}
 };
 `
-	if err := os.WriteFile(filepath.Join(distDir, "blueprint.js"), []byte(bundle), 0o644); err != nil {
-		t.Fatalf("write blueprint.js: %v", err)
+	if err := os.WriteFile(filepath.Join(skillDir, "firmware.js"), []byte(bundle), 0o644); err != nil {
+		t.Fatalf("write firmware.js: %v", err)
 	}
 	calls := fakeCalls(func(_ contracts.HostCallName, params json.RawMessage) (any, error) {
 		var p contracts.ExecParams
@@ -592,7 +592,7 @@ window.__baba = {
 		return contracts.ExecResult{Stdout: p.Args[0]}, nil
 	})
 	// The VM is aborted past twice this limit. The traffic below is several times that.
-	inst := launch(t, NewQuickJS(WithMemoryLimit(16*1024*1024)), "traffic", builtProgram(t, distDir), calls)
+	inst := launch(t, NewQuickJS(WithMemoryLimit(16*1024*1024)), "traffic", builtProgram(t, skillDir), calls)
 
 	// Two-byte letters and a quote prove the text also survives the trip unchanged.
 	filler := strings.Repeat("ї\"", 65_000)

@@ -210,9 +210,9 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(diagRes.exitCode).toBe(0)
     expect(diagRes.stdout).toContain("audit events:")
 
-    // 7. Live reload triggered by editing a watched skill's dist/blueprint.js preserves state & gen
+    // 7. Live reload triggered by editing the firmware of a watched skill preserves state & gen
     const probeDir = join(home, "skills", "probe")
-    await mkdir(join(probeDir, "dist"), { recursive: true })
+    await mkdir(join(probeDir, "screen"), { recursive: true })
     const makeProbeBundle = (ver: string) => `let count = 0;
 window.__baba = {
   form: "test/1",
@@ -223,9 +223,9 @@ window.__baba = {
   boot: (found) => { const s = found?.body; if (s && typeof s.count === "number") count = s.count; },
 };
 `
-    await writeFile(join(probeDir, "dist", "blueprint.js"), makeProbeBundle("v1"), "utf8")
+    await writeFile(join(probeDir, "firmware.js"), makeProbeBundle("v1"), "utf8")
     await writeFile(
-      join(probeDir, "dist", "index.html"),
+      join(probeDir, "screen", "index.html"),
       `<!doctype html><html><head><title>probe</title></head><body></body></html>\n`,
       "utf8",
     )
@@ -242,7 +242,7 @@ window.__baba = {
       throw new Error(`bumpProbe failed (${bumpProbe.exitCode}): stdout=${bumpProbe.stdout} stderr=${bumpProbe.stderr}`)
     }
 
-    await writeFile(join(probeDir, "dist", "blueprint.js"), makeProbeBundle("v2"), "utf8")
+    await writeFile(join(probeDir, "firmware.js"), makeProbeBundle("v2"), "utf8")
     await pollUntil(async () => {
       const checkView = await runBaba([probeBabaId, "/", "--full", "--json"], { dataDir, cwd: home })
       if (checkView.exitCode !== 0) {
@@ -420,9 +420,9 @@ window.__baba = {
     const dataDir = await makeTempDir("baba-e2e-journal-home-")
     const home = await makeTempDir("baba-e2e-journal-dir-")
     const skillDir = join(home, "skills", "picky")
-    await mkdir(join(skillDir, "dist"), { recursive: true })
+    await mkdir(join(skillDir, "screen"), { recursive: true })
     await writeFile(
-      join(skillDir, "dist", "blueprint.js"),
+      join(skillDir, "firmware.js"),
       `let count = 0;
 window.__baba = {
   form: "test/1",
@@ -436,7 +436,7 @@ window.__baba = {
       "utf8",
     )
     await writeFile(
-      join(skillDir, "dist", "index.html"),
+      join(skillDir, "screen", "index.html"),
       `<!doctype html><html><head><title>picky</title></head><body></body></html>\n`,
       "utf8",
     )
@@ -496,11 +496,11 @@ window.__baba = {
     const dataDir = await makeTempDir("baba-e2e-screen-data-")
     const home = await makeTempDir("baba-e2e-screen-home-")
     const dir = join(home, ".agents", "skills", "count")
-    await mkdir(join(dir, "dist"), { recursive: true })
+    await mkdir(join(dir, "screen"), { recursive: true })
     await writeFile(join(dir, "SKILL.md"), "---\nname: count\ndescription: count\n---\n\n# Count\n")
-    await writeFile(join(dir, "dist", "index.html"), `<!doctype html><html><head></head><body></body></html>`)
+    await writeFile(join(dir, "screen", "index.html"), `<!doctype html><html><head></head><body></body></html>`)
     await writeFile(
-      join(dir, "dist", "blueprint.js"),
+      join(dir, "firmware.js"),
       `let n = 0
 window.__baba = {
   form: "test/1",
@@ -525,7 +525,7 @@ window.__baba = {
     const html = await (await fromBaba("/")).text()
     const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!).find((code) => code.includes("__babaScreen"))
     expect(script).toBeTruthy()
-    expect(await (await fromBaba("/blueprint.js")).text()).not.toContain("__baba")
+    expect(await (await fromBaba("/firmware.js")).text()).not.toContain("__baba")
 
     interface Shown {
       readonly gen: number
