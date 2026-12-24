@@ -208,7 +208,7 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
       case "settings":
         return <SettingsPage />
       case "session":
-        if (session) return <ScreenFrame session={session} reloads={reloads} />
+        if (session) return <ScreenFrame session={session} reloads={reloads + data.reconnects} />
         if (!sessions) return null
 
         return (

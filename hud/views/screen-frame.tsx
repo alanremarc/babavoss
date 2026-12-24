@@ -1,10 +1,10 @@
 // The session in view: its sandboxed screen, or a card when it failed or its skill has no screen
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { RotateCcwIcon, RotateCwIcon, TerminalIcon, TriangleAlertIcon } from "lucide-react"
 import type { SessionSummary } from "../contracts/index.ts"
-import { isPaletteMessage } from "../core/keys.ts"
+import { isPaletteMessage, isReloadScreenMessage } from "../core/keys.ts"
 import { Button } from "../ui/button.tsx"
 import { useHud } from "./context.ts"
 import { StatusDot } from "./marks.tsx"
@@ -35,16 +35,20 @@ export function Card({ icon, title, children }: { readonly icon: ReactNode; read
 function Screen({ session }: { readonly session: SessionSummary }) {
   const { openPalette } = useHud()
   const ref = useRef<HTMLIFrameElement | null>(null)
+  const [frame, setFrame] = useState(0)
 
   useEffect(() => {
     if (document.activeElement === document.body) ref.current?.focus()
-  }, [])
+  }, [frame])
 
-  // Keys pressed inside the frame never reach this page, so the screen passes the palette key on as a message.
+  // Keys pressed inside the frame never reach this page, so the screen passes the palette key on as a message. It also
+  // asks for a new frame when the daemon refuses its token: only a load that starts here sends the cookie for a new one.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       // The sandboxed frame has an opaque origin: only its window tells who sent this.
-      if (event.source === ref.current?.contentWindow && isPaletteMessage(event.data)) openPalette()
+      if (event.source !== ref.current?.contentWindow) return
+      if (isPaletteMessage(event.data)) openPalette()
+      else if (isReloadScreenMessage(event.data)) setFrame((count) => count + 1)
     }
     window.addEventListener("message", onMessage)
 
@@ -53,6 +57,7 @@ function Screen({ session }: { readonly session: SessionSummary }) {
 
   return (
     <iframe
+      key={frame}
       ref={ref}
       data-slot="screen"
       title={session.title || session.name}
@@ -112,7 +117,7 @@ function HeadlessCard({ session }: { readonly session: SessionSummary }) {
   )
 }
 
-/** `reloads` counts the reloads asked for, each of which loads the screen anew. */
+/** `reloads` counts the reloads asked for and the returns of a lost daemon, each of which loads the screen anew. */
 export function ScreenFrame({ session, reloads }: { readonly session: SessionSummary; readonly reloads: number }) {
   const { data } = useHud()
   const { lookUpSkills } = data

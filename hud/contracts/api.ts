@@ -9,10 +9,8 @@ import type { Settings } from "./settings.ts"
 
 export type ErrorCode =
   | "E_NOT_FOUND"
-  | "E_AMBIGUOUS"
   | "E_SKILL_NAME"
   | "E_CONFLICT"
-  | "E_REFUSED"
   | "E_SCHEMA"
   | "E_PROGRAM"
   | "E_NOT_DECLARED"

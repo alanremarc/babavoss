@@ -15,6 +15,8 @@ const EVENT_TYPES: ReadonlySet<unknown> = new Set<SSEGlobalEvent["type"]>([
 export interface StreamListeners {
   /** The stream is up. Whatever changed while it was down was not sent. */
   readonly onOpen?: () => void
+  /** The stream is up after a loss, right after `onOpen`. The daemon may have restarted meanwhile. */
+  readonly onReconnect?: () => void
   /** The stream broke, or the daemon refused it. It is being opened again. */
   readonly onLost?: () => void
 }
@@ -42,6 +44,7 @@ export function subscribeGlobalEvents(
   let source: EventSource | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
   let delay = FIRST_RETRY_MS
+  let isLost = false
 
   const onMessage = (message: MessageEvent): void => {
     const event = parseEvent(message.data)
@@ -53,13 +56,17 @@ export function subscribeGlobalEvents(
     source = opened
     opened.addEventListener("open", () => {
       delay = FIRST_RETRY_MS
+      const isReconnect = isLost
+      isLost = false
       listeners.onOpen?.()
+      if (isReconnect) listeners.onReconnect?.()
     })
     opened.addEventListener("global", onMessage)
     opened.addEventListener("message", onMessage)
     opened.addEventListener("error", () => {
       // The browser reconnects by itself after a lost connection, but gives up after an HTTP error.
       if (source !== opened) return
+      isLost = true
       if (opened.readyState === EventSource.CLOSED) {
         source = null
         retry = setTimeout(connect, delay)

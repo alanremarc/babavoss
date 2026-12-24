@@ -27,6 +27,8 @@ export interface HudData {
   readonly settings: Settings
   /** Counts up with every appended audit event. */
   readonly auditVersion: number
+  /** Counts up each time the event stream comes back after a loss. */
+  readonly reconnects: number
   readonly problem: ConnectionProblem | null
   readonly refreshSessions: () => Promise<void>
   readonly refreshStatus: () => Promise<void>
@@ -44,6 +46,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
   const [status, setStatus] = useState<StatusResponse | null>(null)
   const [settings, setSettings] = useState(bootstrap.settings)
   const [auditVersion, setAuditVersion] = useState(0)
+  const [reconnects, setReconnects] = useState(0)
   const [problem, setProblem] = useState<ConnectionProblem | null>(null)
   const wantedSkills = useRef(new Set<string>())
 
@@ -95,7 +98,11 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
             setAuditVersion((version) => version + 1)
         }
       },
-      { onOpen: refreshAll, onLost: () => void refreshers.sessions.refresh() },
+      {
+        onOpen: refreshAll,
+        onReconnect: () => setReconnects((count) => count + 1),
+        onLost: () => void refreshers.sessions.refresh(),
+      },
     )
   }, [bootstrap.token, refreshers])
 
@@ -129,6 +136,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
     status,
     settings,
     auditVersion,
+    reconnects,
     problem,
     refreshSessions: refreshers.sessions.refresh,
     refreshStatus: refreshers.status.refresh,
