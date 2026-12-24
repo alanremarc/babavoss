@@ -1,0 +1,55 @@
+/* The look of a canvas: Tailwind, and one set of tokens in which each colour names its light and its dark value */
+@import "tailwindcss" source(".");
+
+/* The browser picks a side of light-dark() by color-scheme, which follows the system, or the page the screen stands in. */
+:root {
+  color-scheme: light dark;
+}
+
+@theme static {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --text-badge: 0.625rem;
+  --text-badge--line-height: 0.875rem;
+  --text-meta: 0.6875rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.75rem;
+  --text-body--line-height: 1.125rem;
+  --text-title: 0.8125rem;
+  --text-title--line-height: 1.25rem;
+
+  --color-ground: light-dark(oklch(0.975 0.002 260), oklch(0.17 0.004 260));
+  --color-dot: light-dark(oklch(0.84 0.004 260), oklch(0.29 0.006 260));
+  --color-card: light-dark(oklch(1 0 0), oklch(0.225 0.005 260));
+  --color-field: light-dark(oklch(0.98 0.002 260), oklch(0.19 0.005 260));
+  --color-hover: light-dark(oklch(0.2 0.01 260 / 6%), oklch(1 0 0 / 8%));
+  --color-line: light-dark(oklch(0.2 0.01 260 / 14%), oklch(1 0 0 / 13%));
+  --color-group: light-dark(oklch(0.2 0.01 260 / 3.5%), oklch(1 0 0 / 3.5%));
+  --color-ink: light-dark(oklch(0.22 0.01 260), oklch(0.95 0.003 260));
+  --color-soft: light-dark(oklch(0.46 0.012 260), oklch(0.74 0.008 260));
+  --color-faint: light-dark(oklch(0.55 0.012 260), oklch(0.63 0.008 260));
+  --color-accent: light-dark(oklch(0.52 0.17 262), oklch(0.72 0.14 258));
+  --color-on-accent: light-dark(oklch(1 0 0), oklch(0.17 0.02 260));
+  --color-danger: light-dark(oklch(0.52 0.19 27), oklch(0.72 0.16 25));
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 8%);
+  --shadow-float: 0 4px 16px oklch(0 0 0 / 12%), 0 1px 2px oklch(0 0 0 / 8%);
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  body {
+    @apply overflow-hidden bg-ground font-sans text-body text-ink antialiased;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-default;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-1 outline-accent;
+  }
+}

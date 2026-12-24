@@ -1,4 +1,4 @@
-/* Isolated stylesheet for the Baba Studio Mock Shell Player (site/showcase/). */
+/* Isolated stylesheet for the mock Babavoss HUD (site/showcase/). */
 
 .sc-root {
   position: relative;
@@ -109,7 +109,7 @@
   -webkit-mask-image: radial-gradient(ellipse 75% 80% at 52% 50%, black 42%, transparent 94%);
 }
 
-/* The folder: its babas */
+/* The workdir: its sessions */
 .sc-wallpaper {
   position: absolute;
   inset: 0;
@@ -118,8 +118,8 @@
   justify-content: center;
   padding: 24px;
 }
-.sc-wp-folder { width: 100%; max-width: 420px }
-.sc-wp-baba {
+.sc-wp-workdir { width: 100%; max-width: 420px }
+.sc-wp-session {
   display: flex;
   width: 100%;
   align-items: center;
@@ -134,9 +134,9 @@
   text-align: left;
   cursor: pointer;
 }
-.sc-wp-baba:hover { background: rgba(255, 255, 255, 0.07) }
-.sc-wp-baba-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; color: rgba(244, 244, 245, 0.6) }
-.sc-wp-baba-text strong { font-size: 13px; font-weight: 550; color: #F4F4F5 }
+.sc-wp-session:hover { background: rgba(255, 255, 255, 0.07) }
+.sc-wp-session-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; color: rgba(244, 244, 245, 0.6) }
+.sc-wp-session-text strong { font-size: 13px; font-weight: 550; color: #F4F4F5 }
 .sc-ok-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; flex-shrink: 0 }
 .sc-strip { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-bottom: 8px }
 .sc-cell { height: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.16) }
@@ -144,8 +144,8 @@
 .sc-cell.e { background: #EF4444 }
 .sc-wp-foot { display: flex; padding: 0 12px 8px; justify-content: space-between; font-size: 10.5px; color: rgba(244, 244, 245, 0.5) }
 
-/* The open baba */
-.sc-baba-layer {
+/* The open session */
+.sc-session-layer {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -153,7 +153,7 @@
   flex-direction: column;
   background: #121216;
 }
-.sc-baba-layer[hidden] { display: none }
+.sc-session-layer[hidden] { display: none }
 .sc-tv-head {
   display: flex;
   align-items: center;
@@ -323,7 +323,7 @@
 .sc-pre .ok { color: #4ADE80 }
 .sc-pre .st { color: #F4F4F5 }
 
-/* Flat Inset Modal (Audit / Settings / Promptware) */
+/* Flat Inset Modal (Audit / Settings / SKILL.md) */
 .sc-modal-veil {
   position: absolute;
   inset: 0;

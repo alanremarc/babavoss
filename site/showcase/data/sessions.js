@@ -1,4 +1,4 @@
-// Example babas for the showcase: a review and a budget you can use, and three that only show what else is possible
+// Example sessions for the showcase: a review and a budget you can use, and three that only show what else is possible
 
 function hashSeed(input) {
   let hash = 2166136261
@@ -10,11 +10,11 @@ function hashSeed(input) {
   return hash >>> 0
 }
 
-export function identiconSvg(babaId, size = 18) {
-  const hash = hashSeed(babaId)
+export function identiconSvg(sessionId, size = 18) {
+  const hash = hashSeed(sessionId)
   const hue = hash % 360
   const cells = []
-  let bits = hash ^ hashSeed(`${babaId}:grid`)
+  let bits = hash ^ hashSeed(`${sessionId}:grid`)
   for (let row = 0; row < 5; row += 1) {
     for (let col = 0; col < 3; col += 1) {
       bits = Math.imul(bits ^ (bits >>> 13), 2246822507) >>> 0
@@ -37,14 +37,14 @@ export function identiconSvg(babaId, size = 18) {
   return `<svg class="sc-px-av" width="${size}" height="${size}" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" style="background:${bg};border-radius:${radius}px">${rects}</svg>`
 }
 
-export function createInitialBabas() {
+export function createInitialSessions() {
   return [
     {
-      babaId: "review-77b9",
-      folderId: "acme-api",
-      toolId: "review",
-      name: "Rate limiter PR",
-      tool: "Review",
+      sessionId: "review-77b9",
+      workdirId: "acme-api",
+      skillId: "review",
+      title: "Rate limiter PR",
+      skill: "Review",
       lastChange: "Agent · signed Lean · 4 min ago",
       viewKind: "code",
       open: true,
@@ -61,11 +61,11 @@ export function createInitialBabas() {
       },
     },
     {
-      babaId: "budget-50d1",
-      folderId: "ledger",
-      toolId: "budget",
-      name: "November budget",
-      tool: "Budget",
+      sessionId: "budget-50d1",
+      workdirId: "ledger",
+      skillId: "budget",
+      title: "November budget",
+      skill: "Budget",
       lastChange: "You · moved a charge to Groceries · yesterday",
       viewKind: "finance",
       open: true,
@@ -73,7 +73,7 @@ export function createInitialBabas() {
       lastDiff: "~ 1 uncategorized charge left ($43)",
       state: {
         closed: false,
-        envelopes: [
+        categories: [
           { id: "housing", name: "Housing & Utilities", spent: 1840, cap: 1900, status: "ok" },
           { id: "food", name: "Groceries & Dining", spent: 612, cap: 700, status: "ok" },
           { id: "tools", name: "Software & Cloud", spent: 148, cap: 160, status: "ok" },
@@ -82,11 +82,11 @@ export function createInitialBabas() {
       },
     },
     {
-      babaId: "tokens-91a4",
-      folderId: "studio-kit",
-      toolId: "tokens",
-      name: "Dark mode colors",
-      tool: "Tokens",
+      sessionId: "tokens-91a4",
+      workdirId: "studio-kit",
+      skillId: "tokens",
+      title: "Dark mode colors",
+      skill: "Tokens",
       lastChange: "You · made the accent lighter · 1 h ago",
       viewKind: "teaser",
       open: true,
@@ -99,11 +99,11 @@ export function createInitialBabas() {
       },
     },
     {
-      babaId: "campaigns-33e7",
-      folderId: "growth-desk",
-      toolId: "campaigns",
-      name: "Launch week",
-      tool: "Campaigns",
+      sessionId: "campaigns-33e7",
+      workdirId: "growth-desk",
+      skillId: "campaigns",
+      title: "Launch week",
+      skill: "Campaigns",
       lastChange: "Agent · drafted 3 posts · 20 min ago",
       viewKind: "teaser",
       open: true,
@@ -116,11 +116,11 @@ export function createInitialBabas() {
       },
     },
     {
-      babaId: "cutlist-14b6",
-      folderId: "cutroom",
-      toolId: "cutlist",
-      name: "Episode 14",
-      tool: "Cutlist",
+      sessionId: "cutlist-14b6",
+      workdirId: "cutroom",
+      skillId: "cutlist",
+      title: "Episode 14",
+      skill: "Cutlist",
       lastChange: "Agent · timed 4 scenes · Monday",
       viewKind: "teaser",
       open: true,
