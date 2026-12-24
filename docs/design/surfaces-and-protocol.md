@@ -22,6 +22,7 @@ Session Screen  /__screen/<id>/ (<iframe sandbox>) + SSE      Opaque-origin UI; 
 Plain HTTP      GET /__api/sessions/<name>/view (text/plain)  Plain-text view and actions over HTTP
 ```
 
+- **One daemon per data directory:** `babavoss serve` holds a lock on `run/babavoss.lock` for as long as it runs. A second one waits for a daemon that is stopping, exits when one is running, and, as the login service, asks an ephemeral one to stop and takes over from it.
 - **Install, daemon & self-update:** `curl -fsSL https://babavoss.org/install.sh | sh` installs the static `babavoss` binary and registers the login service (`babavoss service install|remove|status` via `systemd` / `launchd`); `babavoss update` upgrades the binary in place and restarts the daemon. `/-/settings` in the HUD exposes an auto-start install control when running ephemerally.
 
 ---

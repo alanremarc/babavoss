@@ -27,6 +27,7 @@ type Spec struct {
 	Executable string   // default: this program
 	Args       []string // default: serve
 	DataDir    string
+	DistDir    string // default: what the daemon takes for its DataDir
 	Port       int
 	HomeDir    string        // default: the home of the user
 	Runner     CommandRunner // default: runs it on this machine

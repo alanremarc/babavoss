@@ -20,7 +20,7 @@ SKILL SOURCE (<skill>/)                          BABAVOSS DATA (~/.babavoss/ or 
 DIST RESOLUTION ORDER FOR `<skill>`              │   ├── events           views, acts, calls, vm
   1. $BABAVOSS_DIST/<skill>/ (~/.babavoss/dist/) │   ├── journals         repo-scoped friction notes
   2. <skill>/dist/           (workdir / global)  │   └── sessions_fts     FTS5 over title/state/ops
-                                                 └── run/{babavoss.json, babavoss.log}
+                                                 └── run/babavoss.{json,log,lock}
 ```
 
 - **Build boundary:** Any JS toolchain compiles `<skill>/` into `$BABAVOSS_DIST/<skill>/`; the daemon loads only built `program.js` and `screen/` assets.
@@ -33,7 +33,7 @@ DIST RESOLUTION ORDER FOR `<skill>`              │   ├── events         
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
 │ SKILLS & TESTS   skills/babavoss/ · examples/canvas/ · site/ · scripts/ · tests/             │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│ COMPOSITION      host/cmd/babavoss/ (main.go, wire.go)                                       │
+│ COMPOSITION      host/cmd/babavoss/ (main.go, wire.go, daemon_unix.go)                       │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
 │ ADAPTERS         inbound:  host/internal/adapters/inbound/{httpapi,cli}/                     │
 │                  outbound: host/internal/adapters/outbound/{sqlite,quickjs,hostio,           │

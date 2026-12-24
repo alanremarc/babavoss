@@ -43,7 +43,7 @@ func newTest(t *testing.T, goos string) (ports.ServiceManager, *fakeSystem, Spec
 	t.Setenv("PATH", "/usr/bin:/opt/a&b")
 	home := t.TempDir()
 	system := &fakeSystem{}
-	spec := Spec{Executable: `/opt/my "bin"/b$1%x&<y>`, DataDir: filepath.Join(home, "data"), Port: 4242, HomeDir: home, Runner: system.run, GOOS: goos}
+	spec := Spec{Executable: `/opt/my "bin"/b$1%x&<y>`, DataDir: filepath.Join(home, "data"), DistDir: filepath.Join(home, "skills"), Port: 4242, HomeDir: home, Runner: system.run, GOOS: goos}
 	return New(spec), system, spec
 }
 
@@ -83,6 +83,7 @@ func TestSystemd(t *testing.T) {
 		`ExecStart="/opt/my \"bin\"/b$$1%%x&<y>" "serve"`,
 		`Environment="BABAVOSS_MODE=service"`,
 		`Environment="BABAVOSS_DATA=` + spec.DataDir + `"`,
+		`Environment="BABAVOSS_DIST=` + spec.DistDir + `"`,
 		`Environment="BABAVOSS_PORT=4242"`,
 		`Environment="PATH=/usr/bin:/opt/a&b"`,
 		`StandardOutput=append:` + spec.DataDir + `/run/babavoss.log`,
@@ -150,7 +151,7 @@ func TestLaunchd(t *testing.T) {
 	}
 	want := []string{
 		"Label", "org.babavoss.daemon", "ProgramArguments", spec.Executable, "serve", "EnvironmentVariables",
-		"BABAVOSS_MODE", "service", "BABAVOSS_DATA", spec.DataDir, "BABAVOSS_PORT", "4242", "PATH", "/usr/bin:/opt/a&b",
+		"BABAVOSS_MODE", "service", "BABAVOSS_DATA", spec.DataDir, "BABAVOSS_PORT", "4242", "PATH", "/usr/bin:/opt/a&b", "BABAVOSS_DIST", spec.DistDir,
 		"RunAtLoad", "AbandonProcessGroup", "KeepAlive", "SuccessfulExit",
 		"StandardOutPath", spec.DataDir + "/run/babavoss.log", "StandardErrorPath", spec.DataDir + "/run/babavoss.log",
 	}

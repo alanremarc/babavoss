@@ -43,12 +43,16 @@ func logFile(spec Spec) string { return filepath.Join(spec.DataDir, "run", "baba
 
 // environment is what the daemon needs to know. PATH is the person's, so that host.exec finds their commands.
 func environment(spec Spec) [][2]string {
-	return [][2]string{
+	vars := [][2]string{
 		{"BABAVOSS_MODE", "service"},
 		{"BABAVOSS_DATA", spec.DataDir},
 		{"BABAVOSS_PORT", strconv.Itoa(spec.Port)},
 		{"PATH", os.Getenv("PATH")},
 	}
+	if spec.DistDir != "" {
+		vars = append(vars, [2]string{"BABAVOSS_DIST", spec.DistDir})
+	}
+	return vars
 }
 
 func systemd(spec Spec) *unit {
