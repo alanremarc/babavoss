@@ -1,32 +1,59 @@
-# Designing Firmware
+# Designing a Skill
 
-**What makes a good baba is still being worked out.** There is no settled shape for firmware: not for its routes, not for how much one baba holds, not for how its logic is built. Do not present a shape as the convention. Agree with the person on what the baba remembers, shows, and allows, then write `firmware.ts` and its specs before any screen. Firmware without `ui/` is complete.
+[protocol.md](protocol.md) holds the exact contract. This file holds the order of work, and what makes a program good.
 
-[protocol.md](protocol.md) holds the exact forms. This file holds what is settled, and what follows from how the voss runs firmware.
+## The order of work
 
-## Settled
+1. **Agree with the person** on what a session remembers, shows, and allows. One session is about one subject.
+2. **Get the types:** `babavoss types > babavoss.d.ts` in the skill's directory. Run it again after `babavoss update`.
+3. **Write `program.ts` and `program.spec.ts` together.** A program is a state machine without I/O of its own, so a spec calls it directly: no daemon, no browser.
+4. **Read its text as a stranger would.** Could an agent that sees only this do the work?
+5. **Add `ui/` only if the person needs to see or touch it.** Any stack will do ([ui-discipline.md](ui-discipline.md)).
+6. **Build into `$BABAVOSS_DIST/<skill>/`,** then try it in a daemon of its own:
 
-- **A title says what the baba is about.** Its name says which one it is, and both stand side by side in every list.
-- **One view, told twice.** `view` says once what is true (`facts`) and what can be done (`actions`). `text` tells that to an agent and `ui/` draws it for a person. Both get the view and never the state, so neither can say what the other cannot.
-- **The text is the baba's promptware.** An agent operates a baba with nothing but its text: say what the baba is for, how to work with it, what is true now, and what to do next, in reading order. Put each action under the part it belongs to.
-- **Text and screen tell the same view.** Tell in words what the screen shows by place: what stands close, what comes first.
-- **A view offers only actions that can succeed, and a refusal names every gap.**
-  - If something blocks an action, leave the action out and say what blocks it.
-  - If a call lacks params or has wrong values, name all of them in one `reason`, with the legal values.
-- **A screen shows the view and nothing private,** and acts only on a person's gesture ([ui-discipline.md](ui-discipline.md)).
-- **State holds what the baba needs to go on.** Fetch again what can be fetched again: files, merge requests, balances.
+```bash
+export BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0
+export BABAVOSS_DIST=$BABAVOSS_DATA/dist
+bun run build && babavoss new counter
+```
 
-## What follows from how it runs
+Track source and `SKILL.md` in git, never a build.
 
-- **An agent reads the text part by part, and later only the parts whose words changed.** A changed part is sent again whole. So give each thing its own part, keep its `key` while it is about the same thing, and keep guidance apart from what changes often. Without `text`, the same holds for `facts`, read as lines.
-- **An agent is told each route on its own.** Offer on a route only the actions that belong there, or their descriptions are sent again.
-- **Every accepted action advances `gen`,** and an agent that still holds the old `gen` gets `409`. Return `quiet: true` for what is not worth keeping, such as a selection. A quiet change is not saved on its own, so never put work in one.
-- **A baba can stop after any action.** What is not in `dump()` is gone when it wakes.
-- **New code gets the old state at `boot`.** If it refuses, the baba waits and says why, with its state untouched. Accept what earlier versions of the firmware saved. The voss keeps a snapshot of the old state before the new code first writes, and `baba undo` puts it back.
+## One view, told twice
 
-## Around the firmware
+- **`view(route)` says once what is true (`facts`) and what can be done (`actions`).** `text(view)` tells that to an agent, and the screen draws it for a person. Both get the view and never the state, so neither can say what the other cannot.
+- **Decide in the program what both must agree on:** order, groups, sizes, totals. If the text and the screen each work it out, they will differ.
+- **Tell in words what the screen shows by place:** what stands close, what comes first.
+- **The text is the promptware of a session.** Say what it is for, how to work in it, what is true now, and what to do next, in reading order. Put each action under the part it belongs to.
 
-- **`SKILL.md` tells an agent when to reach for the tool and how to start a baba.** It is all an agent knows before the first baba exists, so it must work for one that never saw babavoss ([protocol.md](protocol.md)). How to operate a baba belongs in its text, never here.
-- **`about.description` in `firmware.ts` is the one line a person reads** where tools are listed. `baba` alone and `baba tools` show it to agents too. Write it as "Make one to …".
-- **Notes for whoever changes the firmware go in an `AGENTS.md` beside it:** its intent, what was decided and why, how to try it.
-- **`skills/canvas` in the babavoss repository is written this way.**
+## Offer and refuse
+
+- **Offer only what can succeed now.** If something blocks an action, leave the action out and say in a fact what blocks it.
+- **Name every gap in one refusal.** Check all params before you answer, and say the legal values.
+  - *Naive:* `title is missing`, then `side is wrong`, then `no such card`: three turns.
+  - *Leap:* `add: title= is missing; side=up is not one of right, below, left, above; near=c9 is no card (c1, c2)`.
+- **Name params that do not exist.** `titel=` is a gap, never something to ignore.
+- **Check first, change after.** A refusal must leave the state as it was. The surest way is to make the next state as a new value and to assign it last.
+- **Say in `summary` what changed,** ids included: `added c4 right of c1`.
+
+## Text that is cheap to read again
+
+- **An agent that passes `--since` gets only the parts whose words changed,** and a changed part comes whole. So make a part of each thing, and keep guidance apart from what changes often.
+- **Keep a part's `key` while it is about the same thing.** A key made from an index shifts when something is removed; a key made from an id does not.
+- **Never use an id twice.** Notes and links that name `c3` must stay about that one.
+- **Shorten on the overview, tell all of it on a route of its own:** `/card/c3`. Offer on a route only the actions that belong there.
+
+## State
+
+- **Keep what the session needs to go on, and nothing that can be read again:** files, merge requests, balances.
+- **A session can go idle after any action.** What `dump()` leaves out is gone when it wakes.
+- **Every accepted action advances the gen** and makes the next `--gen` of everybody else a `409`. So what is not worth saving, such as a selection or a hover, stays in the screen.
+- **Adopt saved state only after checking all of it.** If something is wrong, throw one error that names everything. The state stays as it was, and the session shows the message.
+- **When the shape changes, add a schema and keep the old one listed.** `boot` brings the older shape into the new one, and the daemon keeps a snapshot before the new program first writes.
+
+## Around the program
+
+- **`SKILL.md` says when to reach for the skill and how to start a session.** It must work for an agent that never saw Babavoss. How to work in a session belongs in the program's text, where every agent reads it.
+- **`about.description` is the one line a person reads** where skills are listed.
+- **For whoever changes the program, keep an `AGENTS.md` beside it:** the intent, what was decided, and why.
+- **A whole example:** [examples/canvas](https://github.com/alanremarc/babavoss/tree/main/examples/canvas), with program, text, spec, and screen.

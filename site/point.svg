@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" width="880" height="250" role="img" aria-labelledby="title desc">
   <title id="title">Stop describing. Point.</title>
-  <desc id="desc">Without baba you describe a visual change in a long chat message. With baba you click the slide yourself and your agent sees what you did.</desc>
+  <desc id="desc">Without Babavoss you describe a visual change in a long chat message. With Babavoss you click the slide yourself and your agent sees what you did.</desc>
   <style>
     :root { --bg: #FFFFFF; --line: #E4E4E7; --soft: #F4F4F5; --text: #18181B; --muted: #8E8E96; --slide: #27272A; --ink: #55555C; --you: #EA580C; }
     @media (prefers-color-scheme: dark) {
@@ -18,7 +18,7 @@
     .bar { fill: var(--ink); }
   </style>
   <rect x="20.5" y="10.5" width="399" height="189" rx="10" class="box"/>
-  <text x="40" y="38" class="label">WITHOUT</text>
+  <text x="40" y="38" class="label">WITHOUT BABAVOSS</text>
   <rect x="40" y="56" width="360" height="110" rx="12" fill="var(--soft)"/>
   <text x="56" y="82">“No, the third slide — make the headline orange,</text>
   <text x="56" y="102">the darker one, not that orange, and a bit bigger,</text>
@@ -28,7 +28,7 @@
   <text x="440" y="110" text-anchor="middle" class="muted" style="font-size: 18px">→</text>
 
   <rect x="460.5" y="10.5" width="399" height="189" rx="10" class="box"/>
-  <text x="480" y="38" class="label" style="fill: var(--text)">WITH BABA</text>
+  <text x="480" y="38" class="label" style="fill: var(--text)">WITH BABAVOSS</text>
   <rect x="511" y="66" width="64" height="80" rx="6" class="slide"/>
   <rect x="519" y="76" width="38" height="5" rx="2" class="bar"/>
   <rect x="519" y="85" width="25" height="5" rx="2" class="bar"/>

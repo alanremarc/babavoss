@@ -1,4 +1,4 @@
-// Scroll-driven story of the landing page: five slides, with the chat on the left and Studio on the right
+// Scroll-driven story of the landing page: five slides, with the chat on the left and the HUD on the right
 import { animate, inView, scroll } from "https://cdn.jsdelivr.net/npm/motion@12.43.0/+esm"
 
 const EASE_OUT = [0.22, 1, 0.36, 1]
@@ -34,7 +34,7 @@ export function initLandingMotion({ player } = {}) {
   const heroWinEl = document.getElementById("hero-window")
   const chatStreamEl = document.getElementById("chat-stream")
   const chatFeedEl = document.getElementById("chat-feed")
-  const showcaseEl = document.getElementById("studio-showcase")
+  const showcaseEl = document.getElementById("hud-showcase")
   const progressBarEl = document.getElementById("hero-progress")
   const statusEl = document.getElementById("harness-status")
   const jumpBtn = document.getElementById("harness-jump")
@@ -63,10 +63,10 @@ export function initLandingMotion({ player } = {}) {
     })
   }
 
-  // Subtle pulse on the baba or panel whenever a scroll slide updates the right-hand scene
-  function pulseStudioStage() {
+  // Subtle pulse on the session or panel whenever a scroll slide updates the right-hand scene
+  function pulseStage() {
     if (reduceMotion || !showcaseEl) return
-    const layer = showcaseEl.querySelector("[data-sc-baba]:not([hidden]), [data-sc-modal]:not([hidden])")
+    const layer = showcaseEl.querySelector("[data-sc-session]:not([hidden]), [data-sc-modal]:not([hidden])")
     if (layer) {
       const anim = animate(layer, { opacity: [0.68, 1], y: [6, 0] }, { duration: 0.28, ease: EASE_OUT })
       anim.then?.(() => {
@@ -164,23 +164,23 @@ export function initLandingMotion({ player } = {}) {
     })
   }
 
-  // Drive the Studio on the right when crossing a slide boundary
+  // Drive the HUD on the right when crossing a slide boundary
   function applySlideScene(slide, prevSlide) {
     if (!player || narrowMq.matches) return
     if (slide === 0) {
       player.showDesktop()
     } else if (slide === 1) {
       player.openReview({ resolved: false })
-      if (prevSlide >= 0) pulseStudioStage()
+      if (prevSlide >= 0) pulseStage()
     } else if (slide === 2) {
       player.openReview({ resolved: true })
-      pulseStudioStage()
+      pulseStage()
     } else if (slide === 3) {
       player.openBudget()
-      pulseStudioStage()
+      pulseStage()
     } else if (slide === 4) {
       player.openAudit("acme-api")
-      pulseStudioStage()
+      pulseStage()
     }
   }
 
@@ -303,25 +303,25 @@ export function initLandingMotion({ player } = {}) {
   document.querySelectorAll("[data-scene-review-open]").forEach((btn) => {
     btn.addEventListener("click", () => {
       player?.openReview({ resolved: false })
-      pulseStudioStage()
+      pulseStage()
     })
   })
   document.querySelectorAll("[data-scene-review-resolved]").forEach((btn) => {
     btn.addEventListener("click", () => {
       player?.openReview({ resolved: true })
-      pulseStudioStage()
+      pulseStage()
     })
   })
   document.querySelectorAll("[data-scene-budget]").forEach((btn) => {
     btn.addEventListener("click", () => {
       player?.openBudget()
-      pulseStudioStage()
+      pulseStage()
     })
   })
   document.querySelectorAll("[data-scene-audit]").forEach((btn) => {
     btn.addEventListener("click", () => {
       player?.openAudit("acme-api")
-      pulseStudioStage()
+      pulseStage()
     })
   })
   document.querySelectorAll("[data-toggle-menu]").forEach((btn) => {

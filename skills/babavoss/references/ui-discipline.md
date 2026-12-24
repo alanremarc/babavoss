@@ -1,54 +1,66 @@
 # What Every Screen Must Obey
 
-Read this whenever you build or review a tool's `ui/`. Draw it with whatever fits: the [`babavoss/ui` kit](./ui-kit.md) by default, or Three.js, PixiJS, Canvas, SVG, WebGL, Svelte, WASM, or plain DOM. Every baba has its own origin, so any library works. These seven rules hold for all of them.
+Read this whenever you build or review a skill's `ui/`. Draw it with whatever fits: React, Svelte, Tailwind, SVG, Canvas, Three.js, WebGL, WASM, or plain DOM. These rules hold for all of them.
 
 ---
 
-### Rule 1 — Show `facts`, Nothing Private
-Draw only what `view(route)` returned. If the person can see something about the work, the agent must be able to read it in `facts`.
+### Rule 1 — Show the View, Nothing Private
+Draw only what `view(route)` returned. If the person can see something about the work, an agent must be able to read it in the text.
 
 ### Rule 2 — Offer What the View Offers
-Every control stands for one action in `view(route).actions`. If the action is not offered, disable or hide the control. Never change anything around `act()`.
+Every control stands for one action in `view.actions`. If the action is not offered, disable or hide the control. Never change anything around `act()`.
 
 ### Rule 3 — Act Only on a Gesture
-Call `act()` when the person clicks, submits, presses a key, or drops something. Never call it from a mount effect, a render loop, a timer, or a view listener: those writes advance `gen` behind everybody's back and turn the agent's next action into a `409`.
+Call `act()` when the person clicks, types and leaves a field, presses a key, or drops something. Never call it from a mount effect, a render loop, a timer, or a subscriber: those writes advance the gen behind everybody's back and turn an agent's next action into a `409`. Send one action when a drag ends, not one for each move.
 
 ### Rule 4 — Keep No Copy of the State
-The state lives in `firmware.ts`. The screen may keep what is only about the screen: hover, an open menu, camera position, a draft that is not submitted yet. Never keep a copy of the work in React state, a store, or `localStorage`.
+The state lives in the program. The screen keeps only what is about the screen: hover, an open menu, the camera, words not saved yet. Never keep the work in component state or a store.
 
-### Rule 5 — The Voss Runs It, Not Your Tab
-No tab runs a baba: the voss does, and every tab shows that one run. Read and act only through `useBaba` or `window.__babaScreen`. A screen makes no host calls. Keep in the tab only what belongs to that one screen, such as scroll or half-typed text. What an agent should know belongs in the state.
+- **Others change the session while the person types.** Keep their unsaved words when a new view arrives, and drop them when they save or press Escape.
+- **Answers can arrive out of order.** Never replace a view with one of a lower gen.
 
-### Rule 6 — Spatial Invariance (Zero Layout Jumps)
-Conditional state must never alter intrinsic box geometry; reserve the envelope or render out-of-flow.
+### Rule 5 — Know What the Frame Forbids
+A screen runs in `<iframe sandbox="allow-scripts">`, with an origin of its own that no page shares. What fails there, fails without a message:
 
-- **Conditional inline chips or icon buttons beside text**
-  - *Naive:* Mount `{flag && <Chip className="h-5" />}` or a `size-5` reset button beside `16px` (`text-body`) text, swelling line height and wrapping onto a second line.
-  - *Leap:* Lock the parent row track with `min-h-5` + `flex-nowrap` + `min-w-0 truncate` (or cap inline chips at `h-4`) so mounting/unmounting adornments adds `0px` to row height.
-- **Weight, border, or indicator toggles on flow siblings**
-  - *Naive:* Flip `active ? "font-medium" : "font-normal"`, mount `border-l-2`, or reserve an invisible inline gap for a conditional badge/dot inside a horizontal sequence (`A › B › C`), causing either sibling jumps or asymmetric holes that overshoot underlines.
-  - *Leap:* Reserve space vertically (`min-h-5`) or at a trailing edge — never as an invisible hole inside an inline chain. For horizontal tabs/chains, stack an `inline-grid` `invisible` `aria-hidden` `font-medium` ghost copy for bold-on-active, float conditional counts/dots out-of-flow (`absolute` top-right superscript inside existing padding) or render the zero-state quietly, and use fixed padding + tint fills (`bg-primary/12`) for toggles.
-- **Mode- or layer-specific sections above shared controls**
-  - *Naive:* Put a context-only section (e.g., `Folder`) above shared sections (`Appearance`, `Interface`) so switching tabs shifts everything below.
-  - *Leap:* Order invariant-first: pin shared anchors at the top and append context-specific blocks below.
-- **Scrollbars or dynamic readouts resizing containers**
-  - *Naive:* Let an `8px` scrollbar pop in/out or proportional digits (`95%` → `100%`) shift centered columns and neighboring controls.
-  - *Leap:* Put `stable-gutter` (`scrollbar-gutter: stable`) on primary scroll sheets and `tabular-nums` + `min-w-[Xch]` on live readouts.
-- **Verification:** Toggle every tab, filter, override, and hover state while watching unchanged siblings — any `1px` movement in an unrelated element fails the layout contract.
+- **No submit events.** Handle a click on the button and Enter in the field, never `onSubmit`.
+- **No `alert`, `confirm`, `prompt`, popups, or downloads.** Ask inside the page, for example with a button that turns into "Remove all 5 cards".
+- **No `localStorage`, `sessionStorage`, or cookies.** Reading them throws. What must last belongs in the session.
+- **No host calls.** If the screen needs one, add an action to the program that makes it.
+- **No network it can count on.** Bundle scripts, styles, icons, and fonts, and link them relatively. Load the script with `defer` instead of `type="module"`, which needs the server to allow other origins.
+- **Light and dark come from the browser.** Set `color-scheme: light dark`, and use `light-dark()` or `prefers-color-scheme`.
+- **The HUD's bar floats at the bottom left.** Keep controls out of that corner.
 
-### Rule 7 — Read-First, Act-on-Demand (No CRUD Form Walls)
-Agents fill a baba through the CLI. People open it to see what is true, to judge, and to change one thing.
+### Rule 6 — Nothing Jumps
+What appears on a condition must never move its neighbours. Reserve its space, or draw it out of the flow.
 
-- **Permanent creation & per-row edit forms**
-  - *Naive:* Fill the sidebar with always-open creation forms and render an `<Input>` + action buttons inside every checklist or finding row.
-  - *Leap:* Put creation behind a quiet `+` trigger (or popover/dialog) and disclose edit/sign/record inputs only on the single selected item.
-- **Box-in-box cards & pill chrome**
-  - *Naive:* Wrap prose, code excerpts, and checklists in stacked `rounded-xl border bg-card` containers with `Badge` pill piles and internal counters (`gen N`) in primary headers.
-  - *Leap:* Render sheets directly on `bg-background` (`max-w-2xl`, `stable-gutter`) separated by `border-border-subtle` hairlines and `2px` status gutters (`bg-success`/`bg-warning`/`bg-destructive`). Reserve `bg-card` for floating panels and spatial canvas nodes; collapse status counts into one tabular mono readout (`4 pass · 2 pending`).
+- **Chips or icon buttons beside text**
+  - *Naive:* Mount `{flag && <Chip className="h-5" />}` beside a 16px line, which swells the row and wraps it.
+  - *Leap:* Lock the row with `min-h-5`, `flex-nowrap`, and `min-w-0 truncate`, so a chip adds `0px` to its height.
+- **Weight, border, or marker toggles on siblings**
+  - *Naive:* Flip `font-medium` and `font-normal`, mount `border-l-2`, or leave an invisible gap inside a row for a dot that may come.
+  - *Leap:* Stack an invisible bold copy in an `inline-grid`, float counts and dots with `absolute` inside existing padding, and show toggles by a tint.
+- **Sections that depend on a mode, above shared controls**
+  - *Naive:* Put the section that comes and goes on top, so each switch moves everything below.
+  - *Leap:* Pin what is always there to the top, and append the rest.
+- **Scrollbars and live numbers**
+  - *Naive:* Let a scrollbar pop in, or `95%` become `100%`, and shift what stands beside it.
+  - *Leap:* Put `scrollbar-gutter: stable` on the main scroll area, and `tabular-nums` with a `min-width` on live numbers.
+- **Check:** Toggle every tab, filter, and hover while you watch the siblings that should not change. A move of `1px` is a bug.
+
+### Rule 7 — Read First, Edit on Demand
+Agents fill a session through the CLI. People open it to see what is true, to judge, and to change one thing.
+
+- **Fields that are always open**
+  - *Naive:* Fill the sidebar with inputs for new items, and put an input and buttons on every row.
+  - *Leap:* Put adding behind one `+`, and show the fields of the one item that is picked.
+- **Boxes in boxes**
+  - *Naive:* Wrap prose and lists in stacked bordered cards with piles of badges, and print the gen in the header.
+  - *Leap:* Draw on the background with hairlines between sections. Keep cards for floating panels and things on a canvas, and collapse counts into one line (`4 pass · 2 pending`).
 
 ---
 
 ## Also
 
-- Follow the route: when the agent works on a route, the person should reach the same one in one click.
-- Show the `reason` of a `422` next to the control that caused it, and let changes by the agent appear while the person watches.
+- Show the `reason` of a `422` next to the control that caused it, and keep what the person typed so they can mend it.
+- Let an agent's change appear while the person watches, without moving their camera, scroll, or focus.
+- When an agent works on a route, the person should reach the same one in one click.

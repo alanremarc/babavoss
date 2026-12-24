@@ -1,6 +1,6 @@
-// Example folders for the showcase: design, programming, personal finance, social media, and video
+// Example workdirs for the showcase: design, programming, personal finance, social media, and video
 
-export const FOLDERS = [
+export const WORKDIRS = [
   {
     id: "studio-kit",
     name: "studio-kit",
@@ -19,11 +19,11 @@ export const FOLDERS = [
         meta: "tokens · after audit_contrast 422 · before rebuild",
       },
       diagnostics: [
-        { name: "Unstructured fact", metric: "1.8 KB", fix: "Split palette tokens by mode under /dark and /light." },
-        { name: "Noisy gen churn", metric: "2×", fix: "Mark swatch hover previews quiet: true." },
+        { name: "Large view", metric: "1.8 KB", fix: "Split palette tokens by mode under /dark and /light." },
+        { name: "Repeated 409", metric: "2×", fix: "Keep swatch hover in the screen; save only the pick." },
       ],
     },
-    tools: [
+    skills: [
       {
         id: "tokens",
         title: "Tokens",
@@ -69,11 +69,11 @@ export const FOLDERS = [
       },
       diagnostics: [
         { name: "Offered action refused", metric: "2×", fix: "Omit sign() until every perspective resolves open findings." },
-        { name: "Unstructured fact", metric: "2.4 KB", fix: "Keep / summary flat; scope diffs to /finding/:id." },
-        { name: "Noisy gen churn", metric: "3×", fix: "Mark focus transitions quiet: true." },
+        { name: "Large view", metric: "2.4 KB", fix: "Keep / summary flat; scope diffs to /finding/:id." },
+        { name: "Repeated 409", metric: "3×", fix: "Keep focus in the screen; save only an answer." },
       ],
     },
-    tools: [
+    skills: [
       {
         id: "review",
         title: "Review",
@@ -118,16 +118,16 @@ export const FOLDERS = [
         meta: "budget · after reconcile · verified",
       },
       diagnostics: [
-        { name: "Diff amplification", metric: "14%", fix: "Return only mutated envelope rows after categorise()." },
+        { name: "Large diff", metric: "14%", fix: "Tell each category in a part of its own." },
       ],
     },
-    tools: [
+    skills: [
       {
         id: "budget",
         title: "Budget",
         viewKind: "finance",
         ui: true,
-        summary: "Monthly envelope budget, recurring bill triage, and savings runway tracker.",
+        summary: "Monthly budget by category, recurring bill triage, and savings runway tracker.",
         framings: ["Monthly close", "Triaging flagged charges"],
       },
       {
@@ -167,10 +167,10 @@ export const FOLDERS = [
       },
       diagnostics: [
         { name: "Offered action refused", metric: "1×", fix: "Gate schedule() until hook, media, and UTM pass." },
-        { name: "Vague answer", metric: "1×", fix: "Return exact missing slot id on validation refusal." },
+        { name: "422 without a slot id", metric: "1×", fix: "Return exact missing slot id on validation refusal." },
       ],
     },
-    tools: [
+    skills: [
       {
         id: "campaigns",
         title: "Campaigns",
@@ -215,10 +215,10 @@ export const FOLDERS = [
         meta: "cutlist · after render_master 422 · helpful",
       },
       diagnostics: [
-        { name: "Noisy gen churn", metric: "2×", fix: "Keep playhead scrub quiet: true; commit only on release." },
+        { name: "Repeated 409", metric: "2×", fix: "Keep the playhead in the screen; save only on release." },
       ],
     },
-    tools: [
+    skills: [
       {
         id: "cutlist",
         title: "Cutlist",

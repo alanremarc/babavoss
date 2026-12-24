@@ -20,7 +20,7 @@
   <rect x="20.5" y="10.5" width="399" height="229" rx="10" class="box"/>
   <text x="40" y="38" class="label">WHAT YOUR AGENT READS</text>
   <g>
-    <text x="40" y="66" class="mono muted">$ baba /carousel</text>
+    <text x="40" y="66" class="mono muted">$ babavoss carousel</text>
     <text x="40" y="85" class="mono you">changed by the person:</text>
     <text x="54" y="104" class="mono you">slide 3<tspan x="124">accent → orange</tspan></text>
     <text x="40" y="123" class="mono">slides</text>

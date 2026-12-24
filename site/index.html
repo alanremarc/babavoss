@@ -1,14 +1,14 @@
 <!doctype html>
-<!-- babavoss.org: landing page with an interactive Studio you can click -->
+<!-- babavoss.org: landing page with an interactive HUD you can click -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Baba VOSS — Father of skills</title>
-<meta name="description" content="Father of skills. A baba is living software that you and AI share: a screen for you, text for your agent, one state. Free and open source, on your computer.">
-<meta property="og:title" content="Baba VOSS — Father of skills">
-<meta property="og:description" content="A screen for you, text for your agent, one state. Free and open source, on your computer.">
+<title>Babavoss — Father of skills</title>
+<meta name="description" content="Father of skills. Babavoss hosts sessions that you and your coding agents share: a screen for you, text for your agents, one state. Free and open source, on your computer.">
+<meta property="og:title" content="Babavoss — Father of skills">
+<meta property="og:description" content="A screen for you, text for your agents, one state. Free and open source, on your computer.">
 <meta property="og:url" content="https://babavoss.org/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/motion@12.43.0/+esm">
@@ -205,8 +205,8 @@
     border-right: 1px solid var(--line-strong);
   }
 
-  /* Right Pane: Studio OS (visible immediately; zero layout reflow on scroll) */
-  .studio-pane {
+  /* Right pane: the HUD (visible immediately; zero layout reflow on scroll) */
+  .hud-pane {
     position: relative;
     flex: 1 1 0%;
     min-width: 0;
@@ -217,8 +217,8 @@
     overflow: hidden;
   }
 
-  /* Inline mini Studio mount used ONLY inside the chat stream on narrow screens */
-  .chat-inline-studio {
+  /* Inline mini HUD mount used ONLY inside the chat stream on narrow screens */
+  .chat-inline-hud {
     display: none;
     margin-top: 6px;
   }
@@ -236,7 +236,7 @@
     font-size: 10.5px;
     color: rgba(244, 244, 245, 0.55);
   }
-  .chat-inline-studio .sc-root.sc-inline {
+  .chat-inline-hud .sc-root.sc-inline {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
   }
@@ -405,7 +405,7 @@
   }
   .chat-p strong { color: var(--strong); font-weight: 550 }
 
-  /* Clickable tool-call pills that drive the live right-hand Studio showcase */
+  /* Clickable tool-call pills that drive the live right-hand showcase */
   .chat-tools {
     display: flex;
     flex-wrap: wrap;
@@ -645,6 +645,7 @@
     background: transparent;
     color: var(--muted);
     font: inherit;
+    text-align: start;
     cursor: pointer;
     transition: background 0.12s, color 0.12s;
   }
@@ -741,7 +742,7 @@
     flex-shrink: 0;
   }
 
-  /* Studio window frame for feature demos */
+  /* Window frame for feature demos */
   .frame {
     background: var(--bg);
     border: 1px solid var(--line-strong);
@@ -924,7 +925,7 @@
     color: var(--muted);
   }
 
-  .bababar {
+  .hudbar {
     display: flex;
     align-items: stretch;
     height: 36px;
@@ -1265,8 +1266,8 @@
     .hero-window .hero-url { opacity: 1 !important; transform: none !important }
     .hero-split { display: block }
     .harness-pane { width: 100% !important; flex: none !important; border-right: 0 !important }
-    .studio-pane { display: none }
-    .chat-inline-studio { display: block }
+    .hud-pane { display: none }
+    .chat-inline-hud { display: block }
     .slide-stepper { display: none }
     .chat-stream { overflow: visible; -webkit-mask-image: none !important; mask-image: none !important }
     .chat-feed { transform: none !important; padding: 18px 16px 22px; gap: 18px }
@@ -1286,7 +1287,7 @@
     .hero-stage { position: relative }
     .hero-window { width: 100% }
     .harness-pane { flex: 0 0 clamp(380px, 37vw, 460px); width: clamp(380px, 37vw, 460px); border-right-color: var(--line-strong) }
-    .studio-pane { flex: 1 1 0%; width: auto; opacity: 1; pointer-events: auto }
+    .hud-pane { flex: 1 1 0%; width: auto; opacity: 1; pointer-events: auto }
     .hero-progress { display: none }
     .chat-stream { overflow: visible; -webkit-mask-image: none; mask-image: none }
     .chat-feed { transform: none !important }
@@ -1298,15 +1299,15 @@
 <!-- Screen 1: Scroll-Driven Floating Window Hero -->
 <div id="hero-track" class="hero-track">
   <div class="hero-stage">
-    <section id="hero-window" class="hero-window" data-slide="0" aria-label="Introduction and interactive Studio demo">
+    <section id="hero-window" class="hero-window" data-slide="0" aria-label="Introduction and interactive HUD demo">
       <header class="hero-titlebar">
         <div class="tb-left">
           <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-          <a class="brand" href="/" aria-label="Baba VOSS">
+          <a class="brand" href="/" aria-label="Babavoss">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path fill="currentColor" fill-rule="evenodd" d="M5 1H19A4 4 0 0 1 23 5V19A4 4 0 0 1 19 23H5A4 4 0 0 1 1 19V5A4 4 0 0 1 5 1ZM4.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM15.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"/>
             </svg>
-            <span>Baba VOSS</span>
+            <span>Babavoss</span>
           </a>
         </div>
         <span id="hero-url" class="hero-url mono">localhost:7777/</span>
@@ -1324,15 +1325,15 @@
               <!-- Slide 0: Minimal 1-column Hero inside the harness chat -->
               <div class="chat-slide-block is-active" data-slide-block="0">
                 <div class="chat-msg user" data-hero-intro>
-                  <div class="chat-user-bubble">What is Baba VOSS? How do I install it?</div>
+                  <div class="chat-user-bubble">What is Babavoss? How do I install it?</div>
                 </div>
 
                 <div class="chat-msg agent" data-hero-intro>
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <h1>Father of skills.</h1>
-                    <p class="chat-def mono"><strong>Baba</strong> (Swahili: father) · <strong>VOSS</strong> (Very Opinionated Skill Studio)</p>
-                    <p class="chat-p">That is a baba. You see a screen, I read text, and we both change the same thing. babavoss keeps your babas alive, free and open source, on your computer.</p>
+                    <p class="chat-def mono"><strong>Babavoss</strong> · sessions you and your coding agents share</p>
+                    <p class="chat-p">In a session you see a screen, I read text, and we both change the same thing. Babavoss keeps your sessions, free and open source, on your computer.</p>
 
                     <div class="install-stack">
                       <div class="agent-prompt">
@@ -1342,7 +1343,7 @@
                         </div>
                         <div class="agent-prompt-row">
                           <p id="agent-prompt-text" class="agent-prompt-text" title="Click to copy prompt">
-                            Install Baba VOSS with <code id="agent-cmd">npx skills add alanremarc/babavoss -g</code> and open Studio.
+                            Run <code>curl -fsSL https://babavoss.org/install.sh | sh</code> and <code id="agent-cmd">npx skills add alanremarc/babavoss -g</code>, then <code>babavoss open</code>.
                           </p>
                           <button id="copy-agent" class="btn primary mono" type="button" aria-live="polite">
                             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -1355,7 +1356,12 @@
                       </div>
 
                       <div class="cli-secondary mono">
-                        <button id="copy-cli" class="cli-copy" type="button" aria-live="polite" title="Copy CLI command">
+                        <button id="copy-install" class="cli-copy" type="button" aria-live="polite" title="Copy the install command">
+                          <span class="prompt" aria-hidden="true">$</span>
+                          <code id="install-cmd">curl -fsSL https://babavoss.org/install.sh | sh</code>
+                          <span id="copy-install-state" class="cli-state">copy</span>
+                        </button>
+                        <button id="copy-cli" class="cli-copy" type="button" aria-live="polite" title="Copy the skill command">
                           <span class="prompt" aria-hidden="true">$</span>
                           <code id="cmd">npx skills add alanremarc/babavoss -g</code>
                           <span id="copy-cli-state" class="cli-state">copy</span>
@@ -1384,7 +1390,7 @@
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <button type="button" class="chat-call mono" data-scene-review-open>
-                      <span class="chat-call-cmd"><span class="k">▸</span> baba open review</span>
+                      <span class="chat-call-cmd"><span class="k">▸</span> babavoss open review-77b9</span>
                       <span class="chat-call-res warn">gen 7 · 1 open</span>
                     </button>
                     <p class="chat-p">I opened <strong>Rate limiter PR</strong> next to this chat. One finding under Cleanliness is open, so it cannot be signed yet.</p>
@@ -1392,7 +1398,7 @@
                 </div>
               </div>
 
-              <!-- Slide 2: the person and the agent change the same baba -->
+              <!-- Slide 2: the person and the agent change the same session -->
               <div class="chat-slide-block is-future" data-slide-block="2" aria-live="polite">
                 <div class="chat-turn-sep" aria-hidden="true"></div>
                 <div class="chat-msg user" data-turn-user>
@@ -1402,7 +1408,7 @@
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <button type="button" class="chat-call mono" data-scene-review-resolved>
-                      <span class="chat-call-cmd"><span class="k">▸</span> baba review-77b9 resolve clean</span>
+                      <span class="chat-call-cmd"><span class="k">▸</span> babavoss review-77b9 resolve id=clean</span>
                       <span class="chat-call-res ok">gen 8 · + sign_tree</span>
                     </button>
                     <p class="chat-p">Resolved, and you can see it on the right. Click <strong>Sign review</strong>, or tell me to.</p>
@@ -1420,7 +1426,7 @@
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <button type="button" class="chat-call mono" data-scene-budget>
-                      <span class="chat-call-cmd"><span class="k">▸</span> baba open budget</span>
+                      <span class="chat-call-cmd"><span class="k">▸</span> babavoss open budget-50d1</span>
                       <span class="chat-call-res warn">ledger · $43 flagged</span>
                     </button>
                     <p class="chat-p">I opened <strong>November budget</strong>. One transit charge needs a look. Your review stays open beside it.</p>
@@ -1432,29 +1438,29 @@
               <div class="chat-slide-block is-future" data-slide-block="4" aria-live="polite">
                 <div class="chat-turn-sep" aria-hidden="true"></div>
                 <div class="chat-msg user" data-turn-user>
-                  <div class="chat-user-bubble">What if a tool trips you up?</div>
+                  <div class="chat-user-bubble">What if a skill trips you up?</div>
                 </div>
                 <div class="chat-msg agent" data-turn-agent>
                   <span class="chat-role mono"><span class="chat-role-dot" aria-hidden="true"></span>Agent</span>
                   <div class="chat-agent-body">
                     <button type="button" class="chat-call mono" data-scene-audit>
-                      <span class="chat-call-cmd"><span class="k">▸</span> baba diagnose</span>
+                      <span class="chat-call-cmd"><span class="k">▸</span> babavoss audit</span>
                       <span class="chat-call-res ok">4 calls got in the way</span>
                     </button>
-                    <p class="chat-p">Babavoss records what got in my way, and I leave a note. Then we fix the tool once, instead of explaining it again in every chat.</p>
-                    <div class="chat-tools mono" aria-label="Explore Studio views">
-                      <button type="button" class="chat-tool-chip" data-toggle-menu><span class="chip-k">⋯</span> 5 folders</button>
-                      <button type="button" class="chat-tool-chip" data-scene-review-resolved><span class="chip-k">baba</span> review</button>
-                      <button type="button" class="chat-tool-chip" data-scene-budget><span class="chip-k">baba</span> budget</button>
+                    <p class="chat-p">Babavoss records what got in my way, and I leave a note. Then we fix the skill once, instead of explaining it again in every chat.</p>
+                    <div class="chat-tools mono" aria-label="Explore the HUD">
+                      <button type="button" class="chat-tool-chip" data-toggle-menu><span class="chip-k">⋯</span> 5 workdirs</button>
+                      <button type="button" class="chat-tool-chip" data-scene-review-resolved><span class="chip-k">session</span> review</button>
+                      <button type="button" class="chat-tool-chip" data-scene-budget><span class="chip-k">session</span> budget</button>
                     </div>
 
-                    <!-- Narrow screens (<= 840px): mini Baba Studio browser lives inline right here -->
-                    <div class="chat-inline-studio">
+                    <!-- Narrow screens (<= 840px): mini HUD lives inline right here -->
+                    <div class="chat-inline-hud">
                       <div class="chat-inline-bar mono">
-                        <span id="inline-url">localhost:7777/acme-api/babas/review-77b9</span>
+                        <span id="inline-url">localhost:7777/review-77b9</span>
                         <span>interactive preview</span>
                       </div>
-                      <div id="inline-studio-slot"></div>
+                      <div id="inline-hud-slot"></div>
                     </div>
                   </div>
                 </div>
@@ -1475,8 +1481,8 @@
           </div>
         </aside>
 
-        <div id="desktop-studio-slot" class="studio-pane">
-          <div id="studio-showcase" class="sc-fill" role="region" aria-label="Interactive Baba Studio preview"></div>
+        <div id="desktop-hud-slot" class="hud-pane">
+          <div id="hud-showcase" class="sc-fill" role="region" aria-label="Interactive Babavoss HUD preview"></div>
         </div>
       </div>
     </section>
@@ -1492,7 +1498,7 @@
       <p class="section-sub">When every line in <code>SKILL.md</code> screams “ALWAYS”, your agent reads none of it. Say what matters in each moment and leave out the rest.</p>
       <ul class="checklist">
         <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Short instructions for judgement, real code for the rest</span></li>
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Studio shows how a skill reads to an agent, line by line</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span><code>babavoss audit</code> shows where a skill got in an agent's way</span></li>
         <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Works with Claude Code, Codex, and Antigravity</span></li>
       </ul>
     </div>
@@ -1524,19 +1530,19 @@
     </div>
   </section>
 
-  <!-- Screen 3: one baba, two sides -->
-  <section class="screen" data-reveal-section aria-label="One baba, two sides">
+  <!-- Screen 3: one session, two sides -->
+  <section class="screen" data-reveal-section aria-label="One session, two sides">
     <div class="wide-head" data-reveal-copy>
-      <p class="kicker mono">02 · Babas</p>
+      <p class="kicker mono">02 · Sessions</p>
       <h2 class="section-title">One state. Two sides.</h2>
-      <p class="section-sub">A skill can bring firmware. Every baba it spawns has its own state. Your agent reads text and sees only the actions that can succeed. You see the same thing as a screen.</p>
+      <p class="section-sub">A skill can bring a program. Every session of it has its own state. Your agent reads text and sees only the actions that can succeed. You see the same thing as a screen.</p>
     </div>
 
     <div class="frame" data-reveal-stage>
       <div class="split">
         <div class="pane">
           <div class="pane-head mono">
-            <span>baba campaigns-33e7 /</span>
+            <span>babavoss campaigns-33e7</span>
             <span id="demo-gen">gen 1 · synced</span>
           </div>
           <div class="term-box">
@@ -1548,14 +1554,14 @@
             <span class="live">Your side</span>
             <button id="demo-reset" class="btn ghost mono" type="button" hidden>Reset</button>
           </div>
-          <div id="demo-ui" class="demo-ui" role="group" aria-label="Interactive baba demo"></div>
+          <div id="demo-ui" class="demo-ui" role="group" aria-label="Interactive session demo"></div>
           <div class="demo-actions">
             <span id="demo-hint" class="mono">Toggle drafts to unlock Publish.</span>
             <button id="demo-publish" class="btn primary mono" type="button" disabled>Publish</button>
           </div>
         </div>
       </div>
-      <div class="bababar mono" aria-label="Example of the bar in Baba Studio">
+      <div class="hudbar mono" aria-label="Example of the bar in the HUD">
         <span class="tb-start" aria-hidden="true">⋯</span>
         <span class="tb-ws" aria-hidden="true"><span class="tb-ws-badge">GD</span></span>
         <span class="tb-tab">
@@ -1585,7 +1591,7 @@
     <ul class="checklist inline">
       <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Runs with or without a tab</span></li>
       <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Every change is saved</span></li>
-      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Close it, and it sleeps until one of you comes back</span></li>
+      <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Close it, and it idles until one of you comes back</span></li>
     </ul>
   </section>
 
@@ -1593,12 +1599,12 @@
   <section class="screen asym" data-reveal-section data-audit-pulse aria-label="Audit and agent journal">
     <div data-reveal-copy>
       <p class="kicker mono">03 · Evidence</p>
-      <h2 class="section-title">Fix the tool, not the prompt.</h2>
-      <p class="section-sub">Babavoss records every call, and your agent leaves a one-line note when a tool misled it. So you fix what really went wrong.</p>
+      <h2 class="section-title">Fix the skill, not the prompt.</h2>
+      <p class="section-sub">Babavoss records every call, and your agent leaves a one-line note when a skill misled it. So you fix what really went wrong.</p>
       <ul class="checklist">
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Finds refused actions and views that are too long</span></li>
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Shows whether the trouble is gone after the fix</span></li>
-        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Choose which calls run on their own and which ask you first</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Shows refused actions and views that are too long</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Marks notes from before the last build as stale</span></li>
+        <li><span class="check-mark mono" aria-hidden="true">✓</span><span>Names every file, program, and web call a session makes</span></li>
       </ul>
     </div>
 
@@ -1645,7 +1651,7 @@
         </div>
         <div class="pane">
           <div class="pane-head mono">
-            <span class="live">What to fix</span>
+            <span class="live">What the audit shows</span>
           </div>
           <div class="signal-list">
             <div class="signal-row">
@@ -1657,17 +1663,17 @@
             </div>
             <div class="signal-row">
               <div class="signal-head">
-                <span class="signal-name">Unstructured fact</span>
+                <span class="signal-name">Large view</span>
                 <span class="signal-metric mono">2.4 KB</span>
               </div>
               <span class="signal-fix">Keep <code>/</code> short and give details their own route.</span>
             </div>
             <div class="signal-row">
               <div class="signal-head">
-                <span class="signal-name">Noisy gen churn</span>
+                <span class="signal-name">Repeated 409</span>
                 <span class="signal-metric mono">3×</span>
               </div>
-              <span class="signal-fix">Mark what changes nothing as <code>quiet: true</code>.</span>
+              <span class="signal-fix">Save only what is worth keeping: each save moves the gen.</span>
             </div>
           </div>
         </div>
@@ -1680,13 +1686,13 @@
     <div class="ref-label mono">Reference</div>
     <div class="more">
       <details>
-        <summary>What a baba is</summary>
+        <summary>What a session is</summary>
         <div class="detail-body">
           <ul>
-            <li><strong>Living:</strong> it remembers, it can do things, and it outlasts every chat. You and any agent can pick it up.</li>
-            <li><strong>Spawned by firmware:</strong> a tool's <code>SKILL.md</code> says how to judge, and its firmware is the logic. One firmware can spawn many babas.</li>
-            <li><strong>At home in your project:</strong> each baba keeps its own code and state there. What the whole project should share goes into git.</li>
-            <li><strong>In contact:</strong> it reaches files, programs, and the web only through babavoss, which records each call. You choose which ones ask you first.</li>
+            <li><strong>Durable:</strong> it remembers, it can do things, and it outlasts every chat. You and any agent can pick it up.</li>
+            <li><strong>Run by a program:</strong> a skill's <code>SKILL.md</code> says when to use it, and its program is the logic. One skill can have many sessions.</li>
+            <li><strong>Kept on your computer:</strong> every session is saved in one SQLite database, with snapshots to go back to. Export it as JSON to move it.</li>
+            <li><strong>In contact:</strong> it reaches files, programs, and the web only through Babavoss, which records each call.</li>
           </ul>
         </div>
       </details>
@@ -1695,21 +1701,19 @@
         <summary>The first run</summary>
         <div class="detail-body">
           <ol>
-            <li>Paste the agent prompt above (or run <code>npx skills add alanremarc/babavoss -g</code>).</li>
-            <li>Invoke <strong>babavoss</strong> — your agent installs one program and opens Studio at <code>http://localhost:7777/</code>.</li>
-            <li>Turn on auto-start in <strong>Settings</strong>, so Studio is there after a restart.</li>
+            <li>Paste the agent prompt above, or run its two commands: one installs the <code>babavoss</code> binary and starts it at login, the other adds the skill to your agent.</li>
+            <li>Run <code>babavoss open</code> to see the HUD at <code>http://localhost:7777/</code>, and press <code>Ctrl+K</code> or <code>⌘K</code> there.</li>
+            <li>Ask your agent to build a skill for something you do often.</li>
           </ol>
         </div>
       </details>
 
       <details>
-        <summary>Included tools (4)</summary>
+        <summary>A skill to start from</summary>
         <div class="detail-body">
           <ul>
-            <li><strong>explorer</strong>: answers about your files that say by themselves when they no longer hold.</li>
-            <li><strong>imagine</strong>: boards that lay out in space what prose hides.</li>
-            <li><strong>review</strong>: a change read by several reviewers, one perspective each.</li>
-            <li><strong>verification</strong>: use cases walked live, with what was actually seen.</li>
+            <li><a href="https://github.com/alanremarc/babavoss/tree/main/examples/canvas"><strong>canvas</strong></a>: cards, groups, and links on a board that you and your agent both arrange. Its program, text, spec, and screen are one small folder to copy.</li>
+            <li><strong>Your stack:</strong> <code>babavoss types</code> prints the whole contract. There is no package to depend on.</li>
           </ul>
         </div>
       </details>
@@ -1719,7 +1723,7 @@
   <!-- Closing CTA beat -->
   <section class="closing" data-reveal-section aria-label="Get started">
     <div data-reveal-copy>
-      <h2 class="closing-title">Give your next idea a baba.</h2>
+      <h2 class="closing-title">Start your next idea in a session.</h2>
       <p class="closing-sub">Free, open source, and on your computer. Paste one line to your agent to start.</p>
       <div class="closing-actions mono">
         <button id="copy-agent-bottom" class="btn primary" type="button" aria-live="polite">
@@ -1748,7 +1752,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" fill-rule="evenodd" d="M5 1H19A4 4 0 0 1 23 5V19A4 4 0 0 1 19 23H5A4 4 0 0 1 1 19V5A4 4 0 0 1 5 1ZM4.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM15.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z"/>
         </svg>
-        <span>Baba VOSS</span>
+        <span>Babavoss</span>
         <span class="sub">· Father of skills.</span>
       </div>
       <div class="foot-links">
@@ -1775,6 +1779,10 @@
   var copyCliState = document.getElementById("copy-cli-state")
   var globalToggle = document.getElementById("global-flag")
 
+  var INSTALL = document.getElementById("install-cmd").textContent
+  var copyInstallBtn = document.getElementById("copy-install")
+  var copyInstallState = document.getElementById("copy-install-state")
+
   function currentCmd() {
     return globalToggle.checked
       ? "npx skills add alanremarc/babavoss -g"
@@ -1782,7 +1790,7 @@
   }
 
   function currentAgentPrompt() {
-    return "Install Baba VOSS with `" + currentCmd() + "` and open Studio."
+    return "Run `" + INSTALL + "` and `" + currentCmd() + "`, then `babavoss open`."
   }
 
   globalToggle.addEventListener("change", function () {
@@ -1814,6 +1822,12 @@
   })
   copyAgentBottomBtn.addEventListener("click", function () {
     copyAgentFrom(copyAgentBottomBtn, copyAgentBottomLabel, "Copy agent prompt")
+  })
+
+  copyInstallBtn.addEventListener("click", function () {
+    navigator.clipboard.writeText(INSTALL).then(function () {
+      flashButton(copyInstallBtn, copyInstallState, "copy", "copied")
+    })
   })
 
   copyCliBtn.addEventListener("click", function () {
@@ -1894,7 +1908,7 @@
     })
   }
 
-  // Screen 3: one baba, two sides
+  // Screen 3: one session, two sides
   var initial = [
     { id: 1, title: "Pricing page copy", status: "ready" },
     { id: 2, title: "Onboarding checklist", status: "ready" },
@@ -1931,7 +1945,7 @@
 
     var lines = []
     if (gen > 1) {
-      lines.push('<span class="hi">notice: changed by you (gen ' + gen + ")</span>")
+      lines.push('<span class="hi">changed by you (gen ' + gen + ")</span>")
     }
     lines.push('<span class="m">facts:</span>')
     lines.push('  <span class="' + (gen > 1 ? "hi" : "st") + '">' + esc(lastDiff) + "</span>")
@@ -2002,16 +2016,16 @@
 })()
 </script>
 <script type="module">
-  import { mountStudioShowcase } from "./showcase/player.js"
+  import { mountShowcase } from "./showcase/player.js"
   import { initLandingMotion } from "./scroll-motion.js"
 
   const heroUrlEl = document.getElementById("hero-url")
   const inlineUrlEl = document.getElementById("inline-url")
-  const showcaseEl = document.getElementById("studio-showcase")
-  const desktopSlot = document.getElementById("desktop-studio-slot")
-  const inlineSlot = document.getElementById("inline-studio-slot")
+  const showcaseEl = document.getElementById("hud-showcase")
+  const desktopSlot = document.getElementById("desktop-hud-slot")
+  const inlineSlot = document.getElementById("inline-hud-slot")
 
-  const player = mountStudioShowcase(showcaseEl, {
+  const player = mountShowcase(showcaseEl, {
     showChrome: false,
     onUrlChange: (url) => {
       if (heroUrlEl) heroUrlEl.textContent = url
@@ -2019,7 +2033,7 @@
     },
   })
 
-  // Reparent the single live Studio player between desktop sidebar and narrow inline chat card
+  // Reparent the single live player between desktop sidebar and narrow inline chat card
   const narrowMq = window.matchMedia("(max-width: 840px)")
   function syncPlacement() {
     if (!showcaseEl || !desktopSlot || !inlineSlot) return

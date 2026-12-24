@@ -1,67 +1,77 @@
 ---
 name: babavoss
 description: >-
-  Use to make a stateful tool for a person and their agents: a skill that carries firmware,
-  so a session with it keeps its state, accepts or refuses each change, and can show a screen.
-  Also use to get the `baba` command, to open Baba Studio, to handle a baba's `409`, `422`,
-  or `202` answers, and to fix a tool from audit findings and journal notes.
+  Use to work in a Babavoss session, or to make a skill whose sessions keep state: a program that
+  accepts or refuses each change, read by agents as text and by a person on a screen. Also use to
+  install the `babavoss` command, open the HUD, answer a `409` or `422`, and improve a skill from
+  its audit and journal. Not for work that plain chat and file edits cover.
 ---
 
 # babavoss
 
-> **A tool is a skill with firmware in it.** A **baba** is one session with a tool: the **voss**, the host program of this machine, keeps its state and runs its firmware. You and the person change the same state, so read before you act, and never work around it.
+> A **session** is state that you, other agents, and the person all change. The `babavoss` daemon keeps it in SQLite, and the skill's **program** decides what is true and what can be done. So read before you act, and never work around it.
 
-- **Tool:** `<skill>/SKILL.md` tells an agent when to reach for it, and `<skill>/firmware.js` is its logic. The voss finds tools in the skill folders of a project and of the person.
-- **Baba:** many babas can come from one tool, and each keeps its own state in the voss. Nothing is written into the project.
-- **Folder:** where a baba's files and programs are looked for. Each git worktree is a folder of its own.
-- **Asleep, awake, shown:** a baba sleeps on disk, runs in the voss, or runs while a browser tab shows it. Any read or action wakes it with its state.
+- **Skill:** a directory with a `SKILL.md` and the source of a program. Many sessions can come from one skill.
+- **Program:** the built `program.js`. It turns state into a view, and accepts or refuses each action.
+- **Screen:** optional. It draws the same view for the person in the browser, inside the **HUD**.
+- **Gen:** counts the changes a session has accepted. Every read tells you the current one.
+- **Status:** `idle` (saved, not running), `active`, or `error`. Any read or action wakes an idle session.
 
-## When `baba` is missing, or the person wants to see
+## When `babavoss` is missing, or the person wants to see
 
-- **Attend — Get `baba`:** If `command -v baba` finds nothing, download `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux` or `darwin`, `amd64` or `arm64`) to `~/.local/bin/baba` and `chmod +x` it.
-- **Attend — Share the link:** Run `baba open` in the project. It opens the browser and prints the URL, so give the person that too.
-- **Attend — Offer auto-start:** If the `voss:` line of `baba open` says `temporary`, also share `http://localhost:<port>/-/settings`, where the person can let the voss start by itself.
-- **Mute — Installing it yourself:** Never run `baba service install` without the person's consent.
+- **Attend — Install it:** If `command -v babavoss` finds nothing, run `curl -fsSL https://babavoss.org/install.sh | sh`. It installs the binary to `~/.local/bin` and makes the daemon start at login: tell the person so.
+- **Attend — Nobody there to agree to a login service:** Run `curl -fsSL https://babavoss.org/install.sh | sh -s -- --no-service`. The daemon then starts with the first command. Share `http://localhost:7777/-/settings`, where the person can turn on the start at login.
+- **Attend — Share the link:** `babavoss open <name>` opens the browser and prints the URL. Pass the URL on to the person too.
 
-## When making or fixing a tool
-
-- **Attend — Agree first on what it remembers, shows, and allows.** Then write `firmware.ts` and its specs before any screen. A tool without a screen is complete.
-- **Attend — Its `SKILL.md` must work alone:** for an agent that never saw this skill. The form is in [references/protocol.md](references/protocol.md).
-- **What is settled about a good baba: one view told as text and as a screen, what belongs in its state** → [references/authoring.md](references/authoring.md)
-- **The files of a tool, its `SKILL.md`, `firmware.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
-- **A screen from the `babavoss/ui` kit, and tool settings** → [references/ui-kit.md](references/ui-kit.md)
-- **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
-- **Fixing a tool from audit findings and the journal** → [references/evolving.md](references/evolving.md)
-- **Boundary:** Tests never touch `~/.babavoss` or port `7777`. Run them with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.
-
-## When working through a baba
+## When working in a session
 
 ```text
-baba                                          where you are, which babas run, and what can start here
-baba list [--all]                             babas marked [awake] or [shown]; --all adds [asleep]
-baba tools                                    tools in this folder, and when to make a baba from each
-baba new <tool or file>                       start a baba from a tool, or from a firmware file; prints its URL
-baba fork <babaId> [gen]                      start a baba from the state of that one, or from its snapshot of that gen
-baba give <babaId> <file>                     hand that baba another firmware file
-baba open [babaId]                            show Baba Studio, or that baba, to the person in the browser
-baba <babaId> [route] [--full]                read; later reads show only what changed
-baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
-baba -e "<babaId> …" -e "<babaId> …" --gen N  several steps, stops at the first refusal
-baba rename <babaId> <name>                   change its name
-baba avatar <babaId> [file.svg]               draw it a new avatar, or give it a square SVG
-baba reset | reload | close <babaId>          clear, restart, put to sleep
-baba snapshots <babaId>                       states kept before a reset, an undo, or new firmware's first write
-baba undo <babaId> [gen]                      put back the newest snapshot, or the one of that gen
-baba <babaId|tool> journal "<text>"           tell the tool's author what misled you
-baba diagnose [babaId]                        what the audit log says went wrong
+babavoss                                       where you are: the daemon, sessions, and skills of this workdir
+babavoss list [--all]                          active sessions; --all adds idle ones
+babavoss skills                                skills that can start a session
+babavoss new <skill>                           start a session; prints its name and URL
+babavoss open [name]                           show the HUD, or that session, in the browser
+
+babavoss <name> [route]                        read the whole view, with its gen
+babavoss <name> [route] --since N              read only what changed since gen N
+babavoss <name> [route] <action> k=v --gen N   act, if the session is still at gen N
+babavoss -e "<name> …" -e "<name> …" --gen N   several actions in order; stops at the first refusal
+babavoss wait <name> --since N                 return once the session has moved past gen N
+
+babavoss rename <name> <new-name>              change its name
+babavoss fork <name> [gen]                     start a session from its state, or from its snapshot of that gen
+babavoss snapshots <name>                      saved states: before a reset, an undo, or a new program's first write
+babavoss undo <name> [gen]                     put back the newest snapshot, or the one of that gen
+babavoss reset <name>                          start over from the program's first state; keeps a snapshot
+babavoss reload | close <name>                 restart its program, or let it go idle
+babavoss rm <name>                             delete it, with its snapshots
+babavoss export <name> > file.json             write it as JSON
+babavoss import file.json                      make a session from that JSON
+
+babavoss <name|skill> journal "<text>"         leave a note for whoever maintains the skill
+babavoss audit                                 what was read, done, refused, and called on this machine
+babavoss types                                 print babavoss.d.ts, for writing a program
+babavoss update                                replace the binary with the newest release
 ```
 
-- **Attend — A baba explains itself:** `baba` alone says where you are and what runs. A baba's first read says what it is for and how to work with it, and each later read only what changed. Follow that text. Working on a baba needs no skill, this one included.
-- ~~Address the tool~~ → **Address a `babaId`:** A bare tool name is refused. Look in `baba list --all` for a baba about the same subject before you make a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/name`) works wherever a `babaId` does, and so does `name` alone, from any folder.
-- **Mute — Renaming it for its subject:** Its title already says that. Rename a baba only when the person asks.
-- **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
-- **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
-- **Attend — `202`, waiting (exit code `4`):** The person must approve a host call. Tell them which one, share the URL, and do not repeat the action. Your next `baba` command says how it ended.
-- **Mute — Going around a no:** `E_DECLINED` and `E_OFF` are the person's decision. Never do the same thing in the shell. Stop and ask.
-- **Mute — Editing state files:** Never write into the voss's data folder.
-- **Attend — Trouble leaves a note:** If a tool or a baba was wrong or unclear, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
+A session on another host takes its URL as the name: `babavoss https://<host>/<name>`, or `--host <url>`.
+
+- **Attend — The text is the manual:** The first read of a session says what it is for and how to work in it. Follow that. No skill is needed to work in a session, this one included.
+- ~~Name the skill~~ → **Name the session:** `babavoss canvas` is refused when `canvas` is a skill. Look in `babavoss list --all` for a session about the same subject before you start another.
+- **Attend — Carry the gen yourself:** The daemon does not remember what you have read. Pass the gen of your last read as `--since` when you read again, and as `--gen` when you act. If that gen is too old to compare, you get the whole view.
+- **Attend — `409` (exit code `3`), somebody was here:** Your action did not run. Read the diff in the answer and decide again: is the action still right, and is it still yours to do? Then act with the new gen, or leave their change alone. Never resend it blindly.
+- **Attend — `422` (exit code `2`), refused:** Nothing changed. The reason names every gap, so mend them all in one call.
+- **Attend — Status `error`:** The saved state is untouched. Read the message: the program is missing, or it does not know the state's schema. Never `reset` or `rm` a session to get past it unless the person asks.
+- **Mute — Another way in:** Never write to `~/.babavoss/state/babavoss.db`. If a host call fails with `E_NOT_DECLARED` or `E_OFF`, never do the same thing in the shell. Say what is blocked.
+- **Mute — Tidying up:** Rename, reset, or delete a session only when the person asks.
+- **Attend — Trouble leaves a note:** If a session misled you, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
+
+## When making or changing a skill
+
+- **Attend — Agree first on what a session remembers, shows, and allows.** Then write `program.ts` and its spec, before any screen. A skill without a screen is complete.
+- **Attend — There is nothing to depend on:** `babavoss types > babavoss.d.ts` holds the whole contract. Use any stack, and build into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`). The daemon never compiles.
+- **How to go about it, and what a good program is** → [references/authoring.md](references/authoring.md)
+- **The exact contract: files, `SKILL.md`, `program.ts`, host calls, screen, build, spec** → [references/protocol.md](references/protocol.md)
+- **What every screen must obey** → [references/ui-discipline.md](references/ui-discipline.md)
+- **Improving a skill from its audit and journal** → [references/evolving.md](references/evolving.md)
+- **Boundary:** Try a skill out in a daemon of its own, never on `~/.babavoss` or port `7777`: `export BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.

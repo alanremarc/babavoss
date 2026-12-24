@@ -1,16 +1,22 @@
-# Writing Firmware
+# The Contract of a Skill
 
 ```text
-<skill-dir>/
-├── SKILL.md           # promptware: when an agent reaches for this tool, and how to start a baba
-├── firmware.ts        # the firmware: what it is, state, view, act
-├── text.ts            # the view told for an agent, if it has a text
-├── avatar.svg         # its square image, if it has one
-├── ui/                # the view drawn for a person, if there is a screen
-├── AGENTS.md          # for whoever changes the firmware, if there is something to say
-├── firmware.js        # built: the whole firmware, in one file, which the voss runs
-└── screen/            # built: index.html and its files, if there is a screen
+<skill>/                          tracked in git
+├── SKILL.md                      when to reach for the skill, and how to start a session
+├── babavoss.d.ts                 from `babavoss types`
+├── program.ts                    state, view, text, act
+├── program.spec.ts               the program as a state machine
+├── ui/                           optional: the screen's source
+├── avatar.svg                    optional: a square mark
+└── package.json                  optional: whatever the build needs
+
+$BABAVOSS_DIST/<skill>/           built (~/.babavoss/dist/<skill>/), or <skill>/dist/ when that is missing
+├── program.js                    one self-contained script
+├── screen/index.html …           optional: the screen
+└── avatar.svg                    optional
 ```
+
+`<skill>` is one slug everywhere: the directory in the dist root, `about.name`, and the name in `babavoss new <skill>`.
 
 ## `SKILL.md`
 
@@ -18,164 +24,232 @@
 ---
 name: counter
 description: >-
-  Use when the person wants to … (the work, in their words). A counter keeps … across
-  turns and shows it to the person: start one with `baba new counter`.
+  Use when the person wants to … (the work, in their words). A counter keeps … across turns
+  and shows it to the person: start one with `babavoss new counter`.
 ---
 
 # counter
 
-> A counter is a baba: one session that keeps its state, which you read and change with `baba` and the person on a screen.
+> A counter is a Babavoss session: it keeps its state, you read and change it with `babavoss`, and the person sees it on a screen.
 
-- **Start one:** `baba new counter` in the project. Give the person the link it prints.
-- **Go on with one:** `baba` lists the babas that run. Use one about the same subject before you start another.
-- **Then follow its text:** every read says what is true and what you can do next.
-- **If `baba` is missing:** download `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux` or `darwin`, `amd64` or `arm64`) to `~/.local/bin/baba` and `chmod +x` it. The `babavoss` skill (`npx skills add alanremarc/babavoss`) says how to change this tool.
+- **Start one:** `babavoss new counter` in the project. Pass the link it prints on to the person.
+- **Go on with one:** `babavoss list --all` shows the sessions there are. Use one about the same subject before you start another.
+- **Then follow its text:** `babavoss <name>` says what is true and what you can do. Read again with `--since N`, and act with `--gen N`, where N is the gen you last read.
+- **If `babavoss` is missing:** `curl -fsSL https://babavoss.org/install.sh | sh`
 ```
 
-- **The description is the trigger.** Name the work that calls for the tool, not the tool's parts.
-- **Keep it this short.** Whatever an agent needs while it works belongs in the firmware's `text`, where every agent reads it.
+- **The description is the trigger.** Name the work that calls for the skill, not the skill's parts.
+- **Keep it this short.** What an agent needs while it works belongs in the program's text.
 
-## `firmware.ts`
+## `program.ts`
 
 ```ts
-import { defineFirmware, registerBaba } from "babavoss/core"
+// The program of a counter: one number that never drops below zero
 
-export const createCounter = () =>
-  defineFirmware<{ count: number }>({
-    form: "counter/1",
-    about: {
-      name: "counter",
-      description: "Make one to …: the one line that says when",
-      paths: { read: ["$BABA_FOLDER/**"], write: ["$BABA_FOLDER/notes/**"] },
-    },
-    boot: (found) => {
-      if (!found) return { count: 0 }
-      if (found.form !== "counter/1" && found.form !== "") throw new Error(`this is not a counter: its form is "${found.form}"`)
+const BY = { by: { type: "number", required: true } } as const
+const ADD: ActionSpec = { name: "add", description: "Count up", params: BY }
+const TAKE: ActionSpec = { name: "take", description: "Count down, never below zero", params: BY }
 
-      return found.body as { count: number }
-    },
-    view: (state, route) => ({
-      route,
-      title: `Counter at ${state.count}`,
-      facts: { count: state.count },
-      actions: [{ name: "add", description: "Add to the count", params: { by: { type: "number", required: true } } }],
-    }),
-    act: (state, action, payload) => {
-      const { by } = (payload ?? {}) as { by?: unknown }
-      if (action !== "add" || typeof by !== "number") {
-        return { ok: false, status: 422, reason: "add needs by= (a number)" }
+export function createCounterProgram(): BabavossProgram {
+  let count = 0
+
+  const offered = (): ActionSpec[] => [ADD, ...(count > 0 ? [TAKE] : [])]
+  const refuse = (reason: string): ActResult => ({ ok: false, status: 422, reason })
+
+  return {
+    schemas: ["counter/1"],
+    about: { name: "counter", description: "Count something together" },
+
+    boot(found) {
+      const saved = found ? (found.state as { count?: unknown } | null)?.count : 0
+
+      if (typeof saved !== "number") {
+        throw new Error("this state is not a counter: count is not a number")
       }
-      state.count += by
-
-      return { ok: true, summary: `count is ${state.count}` }
+      count = saved
     },
-  })
+
+    view: (route) => ({ route, title: `Counter at ${count}`, facts: { count }, actions: offered() }),
+
+    text: (view) => [
+      { key: "how", text: "You and the person count one thing here. Add only what you have seen.", actions: ["add"] },
+      { key: "count", text: `The count is ${view.facts.count}.`, actions: ["take"] },
+    ],
+
+    act(action, payload) {
+      if (!offered().some((one) => one.name === action)) {
+        return refuse(`"${action}" cannot be done now. What can: ${offered().map((one) => one.name).join(", ")}`)
+      }
+      const by = Number((payload as { by?: unknown } | undefined)?.by)
+
+      if (!Number.isInteger(by) || by < 1) {
+        return refuse(`${action}: by= must be a whole number above zero`)
+      }
+      if (action === "take" && by > count) {
+        return refuse(`take: by=${by} is more than the count, which is ${count}`)
+      }
+      count += action === "add" ? by : -by
+
+      return { ok: true, summary: `the count is ${count}` }
+    },
+
+    dump: () => ({ count }),
+  }
+}
 
 if (typeof window !== "undefined") {
-  registerBaba(createCounter())
+  window.__babavossProgram = createCounterProgram()
 }
 ```
 
-- **It runs in a VM of the voss,** which has `window` but no DOM, no Node, and no Bun. Never import from `ui/`.
-- **`about` is all the voss knows of the firmware.** `name` and `description` are required. `version` is your own label. `paths` lists what `host.fs` may `read`, `write`, and `watch`: a path outside them fails with `E_NOT_DECLARED`. `calls` names the other host calls (below). There is no manifest file.
-- **Loading the file must only define the firmware.** The voss runs it once just to read `form` and `about`, with a host that refuses every call. Do everything else in `boot`, `view`, or `act`.
-- **`boot` runs once at the start of every run, before anything else.** `found` is `null` for a new baba: return the first state. Otherwise it holds `form`, `version`, and `body`: return your state from the body, or throw to refuse it. `found.form` is `""` for a state saved before forms existed.
-- **`form` names the shape of the state,** as a name and a number. Raise the number when the shape changes, and let `boot` bring the older forms into the new one.
-- **`view` changes nothing** and returns `{ route, title, facts, actions, links? }`. It may be `async` and read through `host.*`.
-- **`text` tells a view to an agent.** Give `defineFirmware` a `text: (view) => [{ key, text, actions? }]`: parts in reading order, each naming the actions to list under it. It gets the view alone. The voss writes the action lines, leaves out an action the view does not offer, and lists an offered one that no part named at the end.
-- **`act` accepts or refuses.** Its fourth argument is `context`, and `context.route` is the route the caller stood on. A refusal leaves the state as it was: `defineFirmware` puts it back. Acceptance advances `gen` and saves. With `quiet: true` the change stays in memory, and it does neither.
-- **State is JSON.** `defineFirmware` writes `dump()` for you from the state `boot` returned.
-- **The clock stands still inside one `view` or `act`.** The voss sets the time with each message it sends, and `Math.random()` follows a seed the voss chose for the run. A loop that waits for `Date.now()` to move never ends.
-
-## Name and avatars
-
-A baba shows as a pill: its firmware's image on the left, its own on the right, and its name beside it.
-
-- **The firmware's image** is `avatar.svg` beside `firmware.js`. Without it, the voss draws a mark from the tool's name.
-- **The baba's name and image** come from the voss, unless the firmware has a `birth` rule. Leave out what the voss should decide:
+- **Loading registers the program and does nothing else.** The daemon also loads it just to read `schemas` and `about`. No host call, time, or randomness before `boot`.
+- **It runs in a sealed VM:** `window` without a DOM, no Node, no Bun. Never import from `ui/`.
+- **`schemas`** lists every state shape `boot` can read, the newest last. The program writes the last one. A session with a schema that is not listed goes to `error` before `boot`, untouched.
+- **`boot(found)`** runs once at each start. `found` is `null` for a new or reset session, else `{ schema, hash, state }`. Adopt the state, bring an older schema into the newest, or throw to refuse it:
 
 ```ts
-import { defineFirmware, drawsFrom, squareSvg } from "babavoss/core"
-
-defineFirmware({
-  // form, about, boot, view, act …
-  birth: ({ seed, taken }) => {
-    const draw = drawsFrom(seed)
-    const hue = Math.floor(draw() * 360)
-    const name = ["Ash", "Fern", "Moss"].find((n) => !taken.includes(n))
-
-    return {
-      ...(name ? { name } : {}),
-      avatar: squareSvg(`<rect width="100" height="100" fill="oklch(.4 .1 ${hue})"/><circle cx="50" cy="50" r="24" fill="white"/>`),
-    }
-  },
-})
+schemas: ["counter/1", "counter/2"],
+boot(found) {
+  state = !found ? empty() : found.schema === "counter/1" ? fromCounter1(found.state) : readCounter2(found.state)
+}
 ```
 
-- **Everything follows from `seed`.** Use `drawsFrom(seed)`, never `Math.random()` or the time. A spec can call `birth` directly and compare.
-- **It runs once, alone:** without state, without `host.*`, and for at most three seconds. A changed rule is for later babas. To see it on a baba you have, run `baba avatar <babaId>`, which also says why a rule was not used.
-- **What is accepted:** a name of up to 80 characters that no other baba of the voss has, and an SVG of up to 16 KB with `xmlns` and a square `viewBox`. Anything else is replaced by the default.
-- **It is shown as an image:** it cannot run scripts or load fonts and files. Studio rounds the right side, so let the ground fill the square and keep the drawing near the middle.
-
-## `ui/index.tsx`
-
-A page loads only `ui.js`, never the firmware:
-
-```tsx
-mountScreen(Page)
-```
-
-`mountScreen` and `useBaba` come from `babavoss/ui` ([ui-kit.md](ui-kit.md)). Without the kit, use `window.__babaScreen`: `gen`, `view(route)`, `act(action, payload, route)`, and `subscribe(listener)`. A screen makes no host calls. If it needs one, give the firmware an action that makes it.
+- **`view(route)`** changes nothing. It may be `async` and read through host calls.
+- **`text(view)`** returns parts in reading order: `{ key, text, actions? }`. The daemon writes the action lines from the view, drops a name the view does not offer, and lists at the end what no part placed.
+- **`act(action, payload, context)`** returns `{ ok: true, summary?, route? }`, which saves the state and advances the gen, or `{ ok: false, status: 422, reason }`. `context.route` is where the caller is.
+- **On the command line, `by=2` arrives as a number and `title=2024` does too.** Read a text param with `String(value)`.
+- **`dump()`** returns the whole state as JSON, in the newest schema.
+- **The clock stands still during one `view` or `act`,** and `Math.random()` follows a seed that the audit records. A loop that waits for `Date.now()` never ends.
 
 ## Host calls
 
-`getHost()` from `babavoss/core` returns the `host` inside firmware. Name every call in `about.calls`, then make it by its label.
+`window.__babavossHost` is the program's only way to the machine. Declare what it reaches, then make each call by its label.
 
 ```ts
-about: {
-  // name, description …
-  calls: [{ call: "host.exec", label: "Post MR comment", kind: "send" }],
+export function createReviewProgram(host: () => BabavossHost): BabavossProgram {
+  // …
+  about: {
+    name: "review",
+    description: "Review a change together",
+    paths: { read: ["src/**"], write: ["notes/review.md"], watch: ["src/**"] },
+    calls: [
+      { call: "host.exec", label: "Read the diff" },
+      { call: "host.net", label: "Post the comment", sensitive: true },
+    ],
+  },
+  // …
+  const { stdout } = await host().exec({ label: "Read the diff", command: "git", args: ["diff", "main"] })
 }
 
-await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], label: "Post MR comment" })
+window.__babavossProgram = createReviewProgram(() => window.__babavossHost!)
 ```
 
 | Call | What it does |
 | --- | --- |
-| `host.fs.read({ path, listDir? })` | the file's `content`, or a folder's `entries` |
-| `host.fs.write({ path, content, remove? })` | writes the whole file, or removes it |
-| `host.fs.watch({ path }, onEvent)` | reports changes until `close()` |
-| `host.exec({ command, args })` | runs one program, never a shell string |
-| `host.net({ url, … })` | makes one HTTP request |
+| `fs.read({ path, listDir? })` | a file's `content`, or a directory's `entries` |
+| `fs.write({ path, content, remove? })` | writes the whole file, or deletes it |
+| `fs.watch({ path }, onEvent?)` | asks for the view again on each change; the gen stays |
+| `exec({ command, args, cwd?, timeoutMs? })` | runs one executable, never a shell string |
+| `net({ url, method?, headers?, … })` | makes one HTTP request |
 
-- **`label`** is what the person sees and sets a control on. Keep it stable and without ids. It must be the same string in `about.calls` and at the call.
-- **`kind`** is `read`, `change` (something on this computer), `send` (others will see it), or `run` (starts something). By default an agent's `send` waits for the person.
-- **`sensitive: true`** keeps the arguments out of the audit log.
-- **A call that `about.calls` does not name still runs, without any control.** The audit log marks it as unnamed and `baba diagnose` reports it. So a wrong label on a `send` loses the person's ask: check with `unnamedCalls` in a spec.
-- **Make host calls directly in `view` or `act`.** After a timer the cause is lost, and the call is recorded as `system`.
-- **A refused call throws** `E_DECLINED`, `E_OFF`, or `E_NOT_DECLARED`. `hostRefusal(err)` from `babavoss/core` gives its message, and `null` for a call that ran and failed. Return it as a `422` reason, and never try another way.
+- **`about.paths`** are globs relative to the session's workdir. A path outside them fails with `E_NOT_DECLARED`.
+- **`about.calls`** names each call as `{ call, label, sensitive? }`. A label is one line of at most 80 characters, without ids, and the same string at the call. `sensitive: true` keeps arguments, paths, and URL queries out of the audit.
+- **A call without a declared label still runs,** and the audit marks it as unnamed. Take that as a bug in the program.
+- **A call that fails rejects.** Catch it in `act` and return its message as the `422` reason. `E_OFF` means that this host makes no host calls: say so, and offer what works without them.
+- **Take the host as a param,** so that a spec can pass a fake one and check what was called.
+
+## The screen
+
+`screen/index.html` runs in a sandboxed frame. It reaches the session only through `window.__babavossScreen`, which is there before a deferred script (`<script defer src="./ui.js"></script>`) runs:
+
+```ts
+// The screen of a counter: the count, and a button for each offered action
+
+const screen = window.__babavossScreen!
+const app = document.getElementById("app")!
+
+function draw({ view }: ScreenView): void {
+  const count = document.createElement("output")
+  const buttons = view.actions.map((action) => {
+    const button = document.createElement("button")
+
+    button.textContent = action.name
+    button.onclick = async () => {
+      const { result } = await screen.act(action.name, { by: 1 })
+
+      button.title = result.ok ? "" : result.reason
+    }
+
+    return button
+  })
+
+  count.textContent = String(view.facts.count)
+  app.replaceChildren(count, ...buttons)
+}
+
+screen.subscribe(draw)
+void screen.view("/").then(draw)
+```
+
+What every screen must obey, and what the frame does not allow: [ui-discipline.md](ui-discipline.md).
 
 ## Build
 
-Build `firmware.ts` into one `firmware.js` without any import, and `ui/` into `screen/ui.js`, `screen/styles.css`, and a `screen/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other bundler will do. Firmware small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
+Any bundler will do, as long as `program.js` is **one classic script without imports or exports**. With Bun:
 
-- **The voss finds `firmware.js` in a skill folder by itself.** For a file anywhere else, run `baba new <file>`: it starts a baba from it, and the voss remembers the file.
-- **A baba runs the file at its path.** The voss keeps no copy and watches the file: a new build ends the run of an awake baba and starts the next one. If `boot` refuses the state, the baba waits, with its state untouched, until a build accepts it.
-- **`baba give <babaId> <file>` hands a file to one baba,** whatever it ran before. A refusal at `boot` leaves the baba as it was.
-
-## Specs
-
-```ts
-const a = await story({ tool: "example", create: (host) => createExample(host) })
-await a.agent.view("/")
-expect(await a.agent.act("add", { by: 2 }, { gen: 0 })).toMatchObject({ ok: true, gen: 1 })
-expect((await a.roundTrip("/")).identical).toBe(true)
+```bash
+out="${BABAVOSS_DIST:-$HOME/.babavoss/dist}/counter"
+mkdir -p "$out/screen"
+bun build ui/index.ts --target=browser --format=iife --minify --outfile="$out/screen/ui.js"
+cp ui/index.html "$out/screen/index.html"
+bun build program.ts --target=browser --format=iife --outfile="$out/program.js"
 ```
 
-The recorded host calls are in `a.calls`, and those that `about.calls` does not name in `a.unnamedCalls`. Test only what `view` and `act` show, never the inner state:
+- **Build the program last.** The daemon watches the directory: a new build restarts active sessions on their saved state and reloads their screens.
+- **Link the screen's files relatively** (`./ui.js`). A screen is served under its session's own path, never at the root.
 
-1. Offered actions work. Others get `422` and change nothing.
-2. An old `gen` gets `409`.
-3. `roundTrip` shows the same view after `dump()` and a new `boot` on what it gave. Give `story` a `found` to start from a saved state, such as one of an older form.
-4. Host calls carry the right arguments, a refused one becomes a clear reason, and `a.unnamedCalls` is empty.
-5. `formatViewRead` from `babavoss/core` gives the exact text an agent reads. Assert it, so a change in that text shows up in review. With a `text`, also assert that `saidParts(view)` has no part with the key `OTHER_ACTIONS_KEY`: every offered action has its place.
+## Spec
+
+```ts
+// Specs of a counter: what it offers, what it refuses, and that it survives a restart
+
+import { expect, it } from "bun:test"
+import { createCounterProgram } from "./program.ts"
+
+async function counter(found: BabavossFound | null = null) {
+  const program = createCounterProgram()
+
+  await program.boot(found)
+
+  return program
+}
+
+it("offers take only when there is something to take", async () => {
+  const a = await counter()
+  const names = async () => (await a.view("/")).actions.map((action) => action.name)
+
+  expect(await names()).toEqual(["add"])
+  expect(await a.act("take", { by: 1 })).toEqual({ ok: false, status: 422, reason: '"take" cannot be done now. What can: add' })
+  expect(await a.act("add", { by: 2 })).toMatchObject({ ok: true, summary: "the count is 2" })
+  expect(await names()).toEqual(["add", "take"])
+})
+
+it("shows the same after a restart", async () => {
+  const a = await counter()
+
+  await a.act("add", { by: 3 })
+  const state: unknown = JSON.parse(JSON.stringify(await a.dump()))
+  const b = await counter({ schema: "counter/1", hash: "", state })
+
+  expect(await b.view("/")).toEqual(await a.view("/"))
+})
+```
+
+Test through `view`, `text`, `act`, and `dump`, never the inner state:
+
+1. Every offered action works. Any other gets a `422` and changes nothing.
+2. A call with several gaps gets one reason that names them all.
+3. `boot` on a dump shows the same view. `boot` on a broken state throws. `boot` on each older schema migrates.
+4. Every offered action has a place in the text, and part keys differ.
+5. The exact text of the main routes, as a snapshot: read a changed one as an agent would before you accept it.
+6. Host calls carry the right arguments and a declared label.

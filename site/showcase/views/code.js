@@ -1,7 +1,7 @@
-// The review baba: perspectives with one open finding, and signing once it is resolved
+// The review session: perspectives with one open finding, and signing once it is resolved
 
-export function renderCodeView(el, baba, ctx) {
-  const { state } = baba
+export function renderCodeView(el, session, ctx) {
+  const { state } = session
   const openItems = state.perspectives.filter((p) => p.status !== "signed")
   const canSign = openItems.length === 0 && !state.signed
 
@@ -27,7 +27,7 @@ export function renderCodeView(el, baba, ctx) {
 
   el.innerHTML = `
     <div class="sc-tv-head">
-      <span class="sc-tv-title"><strong>${ctx.esc(baba.name)}</strong> <span class="mono sc-muted">· ${ctx.esc(baba.tool)} · gen ${baba.gen}</span></span>
+      <span class="sc-tv-title"><strong>${ctx.esc(session.title)}</strong> <span class="mono sc-muted">· ${ctx.esc(session.skill)} · gen ${session.gen}</span></span>
       <span class="sc-badge mono ${state.signed ? "ok" : openItems.length === 0 ? "ok" : "warn"}">${
         state.signed ? "signed" : openItems.length === 0 ? "ready to sign" : `${openItems.length} open finding`
       }</span>
@@ -44,9 +44,9 @@ export function renderCodeView(el, baba, ctx) {
         </div>
       </div>
       <div class="sc-tv-col sc-agent-col">
-        <div class="sc-col-cap mono"><span>baba ${ctx.esc(baba.babaId)} /</span><span>gen ${baba.gen}</span></div>
+        <div class="sc-col-cap mono"><span>babavoss ${ctx.esc(session.sessionId)}</span><span>gen ${session.gen}</span></div>
         <pre class="sc-pre mono"><span class="m">facts:</span>
-  <span class="hi">${ctx.esc(baba.lastDiff)}</span>
+  <span class="hi">${ctx.esc(session.lastDiff)}</span>
   <span class="${openItems.length === 0 ? "ok" : "st"}">open_findings: ${openItems.length}</span>
 <span class="m">actions:</span>
   ${actions}</pre>

@@ -1,12 +1,12 @@
-// Audit, Settings, and Promptware panels of the showcase
+// Audit, Settings, and SKILL.md panels of the showcase
 
-export function renderStudioModal(el, { folder, folders, view, tool, onClose, onSelectFolder, onSelectView, esc }) {
-  const { audit } = folder
+export function renderHudModal(el, { workdir, workdirs, view, skill, onClose, onSelectWorkdir, onSelectView, esc }) {
+  const { audit } = workdir
 
-  const folderOptions = folders
+  const workdirOptions = workdirs
     .map(
       (w) =>
-        `<button type="button" class="sc-pill-btn${w.id === folder.id ? " active" : ""}" data-modal-ws="${esc(w.id)}"><span class="sc-ws-sq mono ${w.tone}">${esc(w.badge)}</span><span>${esc(w.name)}</span></button>`,
+        `<button type="button" class="sc-pill-btn${w.id === workdir.id ? " active" : ""}" data-modal-ws="${esc(w.id)}"><span class="sc-ws-sq mono ${w.tone}">${esc(w.badge)}</span><span>${esc(w.name)}</span></button>`,
     )
     .join("")
 
@@ -39,20 +39,20 @@ export function renderStudioModal(el, { folder, folders, view, tool, onClose, on
             <p class="sc-quote-meta mono">${esc(audit.journal.meta)}</p>
           </div>
           <div class="sc-audit-pane">
-            <div class="sc-col-cap mono"><span>What to fix</span></div>
+            <div class="sc-col-cap mono"><span>What the audit shows</span></div>
             ${diagHtml}
           </div>
         </div>
       </div>`
-  } else if (view === "promptware" && tool) {
-    const framingsHtml = tool.framings
+  } else if (view === "skill" && skill) {
+    const framingsHtml = skill.framings
       .map((f, idx) => `<div class="sc-pw-row"><span class="sc-pw-idx mono">0${idx + 1}</span><span>${esc(f)}</span><span class="sc-badge mono ok">mapped</span></div>`)
       .join("")
     bodyHtml = `
       <div class="sc-modal-settings">
         <div class="sc-set-section">
-          <div class="sc-col-cap mono"><span>SKILL.md · ${esc(tool.title)}</span><span>${tool.ui ? "Instructions + firmware" : "Instructions only"}</span></div>
-          <p class="sc-about-p">${esc(tool.summary)}</p>
+          <div class="sc-col-cap mono"><span>SKILL.md · ${esc(skill.title)}</span><span>${skill.ui ? "Instructions + program" : "Instructions only"}</span></div>
+          <p class="sc-about-p">${esc(skill.summary)}</p>
           <div class="sc-pw-list">${framingsHtml}</div>
         </div>
       </div>`
@@ -60,10 +60,10 @@ export function renderStudioModal(el, { folder, folders, view, tool, onClose, on
     bodyHtml = `
       <div class="sc-modal-settings">
         <div class="sc-set-rows">
-          <div class="sc-set-row"><span>Folder</span><span class="mono">${esc(folder.name)} · ${esc(folder.domain)}</span></div>
-          <div class="sc-set-row"><span>Location</span><span class="mono">${esc(folder.branch)}</span></div>
-          <div class="sc-set-row"><span>Agent sends</span><span class="sc-badge mono ok">Ask me</span></div>
-          <div class="sc-set-row"><span>Theme</span><span class="mono">Neutral · Dark</span></div>
+          <div class="sc-set-row"><span>Workdir</span><span class="mono">${esc(workdir.name)} · ${esc(workdir.domain)}</span></div>
+          <div class="sc-set-row"><span>Location</span><span class="mono">${esc(workdir.branch)}</span></div>
+          <div class="sc-set-row"><span>Start at login</span><span class="sc-badge mono ok">On</span></div>
+          <div class="sc-set-row"><span>Appearance</span><span class="mono">System</span></div>
         </div>
       </div>`
   }
@@ -72,18 +72,18 @@ export function renderStudioModal(el, { folder, folders, view, tool, onClose, on
     <div class="sc-modal-box">
       <div class="sc-modal-head">
         <div class="sc-modal-nav">
-          <span class="sc-ws-sq mono ${folder.tone}">${esc(folder.badge)}</span>
-          <strong class="sc-modal-ws">${esc(folder.name)}</strong>
+          <span class="sc-ws-sq mono ${workdir.tone}">${esc(workdir.badge)}</span>
+          <strong class="sc-modal-ws">${esc(workdir.name)}</strong>
           <span class="sc-sep">/</span>
-          ${tool && view === "promptware" ? `<span>${esc(tool.title)}</span><span class="sc-sep">/</span>` : ""}
+          ${skill && view === "skill" ? `<span>${esc(skill.title)}</span><span class="sc-sep">/</span>` : ""}
           <div class="sc-view-tabs mono">
             <button type="button" class="sc-vtab${view === "audit" ? " active" : ""}" data-modal-view="audit">Audit</button>
             <button type="button" class="sc-vtab${view === "settings" ? " active" : ""}" data-modal-view="settings">Settings</button>
-            ${tool ? `<button type="button" class="sc-vtab${view === "promptware" ? " active" : ""}" data-modal-view="promptware">Promptware</button>` : ""}
+            ${skill ? `<button type="button" class="sc-vtab${view === "skill" ? " active" : ""}" data-modal-view="skill">SKILL.md</button>` : ""}
           </div>
         </div>
         <div class="sc-modal-right">
-          <div class="sc-ws-pills">${folderOptions}</div>
+          <div class="sc-ws-pills">${workdirOptions}</div>
           <button type="button" class="sc-modal-close" data-modal-close aria-label="Close modal">×</button>
         </div>
       </div>
@@ -92,7 +92,7 @@ export function renderStudioModal(el, { folder, folders, view, tool, onClose, on
 
   el.querySelector("[data-modal-close]")?.addEventListener("click", onClose)
   el.querySelectorAll("[data-modal-ws]").forEach((b) => {
-    b.addEventListener("click", () => onSelectFolder(b.dataset.modalWs))
+    b.addEventListener("click", () => onSelectWorkdir(b.dataset.modalWs))
   })
   el.querySelectorAll("[data-modal-view]").forEach((b) => {
     b.addEventListener("click", () => onSelectView(b.dataset.modalView))
