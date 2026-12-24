@@ -1,6 +1,6 @@
 # Babavoss
 
-Shared **sessions** for you and your coding agents, running on your computer.
+Shared **sessions** for you and your coding agents.
 
 A **skill** gives a task its own **program** (its state and rules) and an optional **screen** (a page in your browser). `babavoss` runs sessions of that program and saves every accepted change: you work on the screen, and one or more agents read and change the same session as text.
 
