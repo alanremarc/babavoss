@@ -104,7 +104,7 @@ mountScreen(Page)
 
 ## Host calls
 
-`getHost()` from `babavoss/core` returns the `host` inside a program. Name every call in `about.calls`, then make it by its label. Calls on blueprint state need no name: the voss names them itself.
+`getHost()` from `babavoss/core` returns the `host` inside a program. Name every call in `about.calls`, then make it by its label.
 
 ```ts
 about: {
@@ -122,7 +122,6 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 | `host.fs.watch({ path }, onEvent)` | reports changes until `close()` |
 | `host.exec({ command, args })` | runs one program, never a shell string |
 | `host.net({ url, … })` | makes one HTTP request |
-| `host.blueprint.read()`, `.write()`, `.watch()` | blueprint state, below |
 
 - **`label`** is what the person sees and sets a control on. Keep it stable and without ids. It must be the same string in `about.calls` and at the call.
 - **`kind`** is `read`, `change` (something on this computer), `send` (others will see it), or `run` (starts something). By default an agent's `send` waits for the person.
@@ -130,22 +129,6 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 - **A call that `about.calls` does not name still runs, without any control.** The audit log marks it as unnamed and `baba diagnose` reports it. So a wrong label on a `send` loses the person's ask: check with `unnamedCalls` in a spec.
 - **Make host calls directly in `view` or `act`.** After a timer the cause is lost, and the call is recorded as `system`.
 - **A refused call throws** `E_DECLINED`, `E_OFF`, or `E_NOT_DECLARED`. `hostRefusal(err)` from `babavoss/core` gives its message, and `null` for a call that ran and failed. Return it as a `422` reason, and never try another way.
-
-## Blueprint state
-
-Use it for what the project should keep and share: it is one file in git, the same for every baba of the skill in this home.
-
-```ts
-await host.blueprint.watch(() => { outdated = true })          // first, so no change is missed
-const { state, version } = await host.blueprint.read()          // state is null when there is none
-await host.blueprint.write({ state: next, version })            // the whole state, from the version you read
-```
-
-- **`E_STALE` means somebody wrote first.** Read again, make the same change on the new state, and write again.
-- **`E_BROKEN_STATE` means the file is not valid JSON,** often because of a merge conflict. Keep showing the last good state, say what is wrong in `facts`, and let the person repair it.
-- **Read when `watch` told you to,** not in every view. The voss asks for the view again after a change, so the screen follows by itself.
-- **It is not part of `dump()`.** Do not copy it into the baba's own state.
-- `tests/fixtures/notes/blueprint.ts` in the babavoss repository holds the whole loop.
 
 ## Build
 
@@ -158,8 +141,7 @@ Build `blueprint.ts` into one `dist/blueprint.js` without any import, and `ui/` 
 ## Specs
 
 ```ts
-const blueprint = mockBlueprintState()
-const a = await story({ skill: "example", blueprint, create: (host) => createExample(host) })
+const a = await story({ skill: "example", create: (host) => createExample(host) })
 await a.agent.view("/")
 expect(await a.agent.act("add", { by: 2 }, { gen: 0 })).toMatchObject({ ok: true, gen: 1 })
 expect((await a.roundTrip("/")).identical).toBe(true)
@@ -172,4 +154,3 @@ The recorded host calls are in `a.calls`, and those that `about.calls` does not 
 3. `roundTrip` shows the same view after `dump()` and a new `boot` on what it gave. Give `story` a `found` to start from a saved state, such as one of an older form.
 4. Host calls carry the right arguments, a refused one becomes a clear reason, and `a.unnamedCalls` is empty.
 5. `formatViewRead` from `babavoss/core` gives the exact text an agent reads. Assert it, so a change in that text shows up in review. With a `text`, also assert that `saidParts(view)` has no part with the key `OTHER_ACTIONS_KEY`: every offered action has its place.
-6. With blueprint state: two stories that share one `mockBlueprintState()` see each other's changes, and `break()` never loses anything.

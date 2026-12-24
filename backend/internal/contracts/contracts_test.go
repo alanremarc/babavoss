@@ -10,14 +10,9 @@ import (
 func TestHostCallNamesAndErrorShape(t *testing.T) {
 	want := []HostCallName{
 		"host.fs.read", "host.fs.write", "host.fs.watch", "host.exec", "host.net",
-		"host.blueprint.read", "host.blueprint.write", "host.blueprint.watch",
 	}
-	got := []HostCallName{
-		CallFsRead, CallFsWrite, CallFsWatch, CallExec, CallNet,
-		CallBlueprintRead, CallBlueprintWrite, CallBlueprintWatch,
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("host calls = %v, want %v", got, want)
+	if !slices.Equal(HostCallNames, want) {
+		t.Fatalf("host calls = %v, want %v", HostCallNames, want)
 	}
 
 	errShape := HostErrorShape{Code: E_NOT_FOUND, Message: "missing baba"}

@@ -5,15 +5,15 @@ package contracts
 type HostCallName string
 
 const (
-	CallFsRead         HostCallName = "host.fs.read"
-	CallFsWrite        HostCallName = "host.fs.write"
-	CallFsWatch        HostCallName = "host.fs.watch"
-	CallExec           HostCallName = "host.exec"
-	CallNet            HostCallName = "host.net"
-	CallBlueprintRead  HostCallName = "host.blueprint.read"
-	CallBlueprintWrite HostCallName = "host.blueprint.write"
-	CallBlueprintWatch HostCallName = "host.blueprint.watch"
+	CallFsRead  HostCallName = "host.fs.read"
+	CallFsWrite HostCallName = "host.fs.write"
+	CallFsWatch HostCallName = "host.fs.watch"
+	CallExec    HostCallName = "host.exec"
+	CallNet     HostCallName = "host.net"
 )
+
+// HostCallNames lists every host call.
+var HostCallNames = []HostCallName{CallFsRead, CallFsWrite, CallFsWatch, CallExec, CallNet}
 
 // FsReadParams are parameters for host.fs.read.
 type FsReadParams struct {
@@ -52,7 +52,7 @@ type FsWatchParams struct {
 	Path string `json:"path"`
 }
 
-// FsWatchResult is the result of host.fs.watch and host.blueprint.watch.
+// FsWatchResult is the result of host.fs.watch.
 type FsWatchResult struct {
 	WatchID string `json:"watchId"`
 }
@@ -62,8 +62,6 @@ type FsWatchEvent struct {
 	WatchID   string `json:"watchId"`
 	Path      string `json:"path"`
 	EventType string `json:"eventType"`
-	// Version is set for blueprint state: the version the file has now.
-	Version string `json:"version,omitempty"`
 }
 
 // ExecParams are parameters for host.exec.
@@ -96,16 +94,4 @@ type NetResult struct {
 	Status  int               `json:"status"`
 	Headers map[string]string `json:"headers"`
 	Body    string            `json:"body"`
-}
-
-// BlueprintWriteResult is the result of host.blueprint.write: the version the state has now.
-type BlueprintWriteResult struct {
-	Version string `json:"version"`
-}
-
-// BlueprintState is the state a blueprint shares between its babas in one home. Version changes with the content, so a
-// write that names an older version is refused.
-type BlueprintState struct {
-	State   any    `json:"state"`
-	Version string `json:"version"`
 }

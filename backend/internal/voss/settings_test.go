@@ -1,4 +1,4 @@
-// Tests the layers of settings and how open pages hear of a change.
+// Tests that settings are kept, and how open pages hear of a change.
 package voss
 
 import (
@@ -150,7 +150,7 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 		return false
 	})
 
-	persisted, err := v.studioSettings(context.Background(), "")
+	persisted, err := v.studioSettings(context.Background())
 	if err != nil {
 		t.Fatalf("GetSettings: %v", err)
 	}
@@ -216,14 +216,14 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("expected 1 alpha event in filtered audit, got %+v", auditResp)
 	}
 
-	person, err := v.changeSkillSettings(ctx, "alpha", home, contracts.ScreenToVoss{
-		Layer: contracts.LayerPerson, Values: map[string]any{"defaultBase": "main", "expandTrace": false},
+	changed, err := v.changeSkillSettings(ctx, "alpha", contracts.ScreenToVoss{
+		Values: map[string]any{"defaultBase": "main", "expandTrace": false},
 	})
 	if err != nil {
 		t.Fatalf("changeSkillSettings: %v", err)
 	}
-	if person.Effective["defaultBase"] != "main" || person.Origins["defaultBase"] != contracts.OriginPerson {
-		t.Fatalf("unexpected settings of the person: %+v", person)
+	if changed.Set["defaultBase"] != "main" || changed.Set["expandTrace"] != false {
+		t.Fatalf("unexpected settings of the skill: %+v", changed)
 	}
 
 	// Serve settings iframe — must NOT create a baba slot or save file
@@ -266,8 +266,8 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	defer settingsConn.Close(websocket.StatusNormalClosure, "done")
 
 	type ssMsg struct {
-		Type          string                                  `json:"type"`
-		SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
+		Type          string                           `json:"type"`
+		SkillSettings *contracts.SkillSettingsSnapshot `json:"skillSettings,omitempty"`
 	}
 	var mu sync.Mutex
 	var tabMsgs []ssMsg
@@ -286,8 +286,8 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		}
 	}()
 
-	// Patch local layer over settings WS -> propagates skill_settings_push to the open screen
-	if err := settingsConn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"skill_settings_patch","id":"ss-1","layer":"local","values":{"expandTrace":true}}`)); err != nil {
+	// A change on the settings page propagates skill_settings_push to the open screen
+	if err := settingsConn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"skill_settings_patch","id":"ss-1","values":{"expandTrace":true}}`)); err != nil {
 		t.Fatalf("settings ws patch: %v", err)
 	}
 	var reply ssMsg
@@ -305,7 +305,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 			break
 		}
 	}
-	if reply.Type != "skill_settings_result" || reply.SkillSettings == nil || reply.SkillSettings.Effective["expandTrace"] != true {
+	if reply.Type != "skill_settings_result" || reply.SkillSettings == nil || reply.SkillSettings.Set["expandTrace"] != true {
 		t.Fatalf("unexpected settings ws reply: %+v", reply)
 	}
 
@@ -313,19 +313,18 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		for _, m := range tabMsgs {
-			if m.Type == "skill_settings_push" && m.SkillSettings != nil && m.SkillSettings.Effective["expandTrace"] == true {
+			if m.Type == "skill_settings_push" && m.SkillSettings != nil && m.SkillSettings.Set["expandTrace"] == true {
 				return true
 			}
 		}
 		return false
 	})
 
-	// Without the local layer the person's value counts again.
-	afterReset, err := v.changeSkillSettings(ctx, "alpha", home, contracts.ScreenToVoss{Layer: contracts.LayerLocal, Reset: true})
+	afterReset, err := v.changeSkillSettings(ctx, "alpha", contracts.ScreenToVoss{Reset: true, Keys: []string{"expandTrace"}})
 	if err != nil {
-		t.Fatalf("reset the local layer: %v", err)
+		t.Fatalf("reset one setting: %v", err)
 	}
-	if afterReset.Effective["expandTrace"] != false || afterReset.Origins["expandTrace"] != contracts.OriginPerson {
-		t.Fatalf("expected the person's expandTrace=false back, got %+v", afterReset)
+	if _, set := afterReset.Set["expandTrace"]; set || afterReset.Set["defaultBase"] != "main" {
+		t.Fatalf("expected only expandTrace to go, got %+v", afterReset)
 	}
 }

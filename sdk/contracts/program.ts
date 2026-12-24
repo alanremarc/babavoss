@@ -3,8 +3,8 @@
 import type { CallLabel } from "./calls.ts"
 import type { HostErrorShape } from "./errors.ts"
 import type { About } from "./firmware.ts"
-import type { Birth, BlueprintState } from "./save.ts"
-import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
+import type { Birth } from "./save.ts"
+import type { SkillSettingsSnapshot, SkillSettingsValues } from "./settings.ts"
 
 export interface ActionParam {
   readonly type: string
@@ -135,8 +135,6 @@ export interface FsWatchEvent {
   readonly watchId: string
   readonly path: string
   readonly eventType: "rename" | "change"
-  /** Set for blueprint state: the version the file has now. */
-  readonly version?: string
 }
 
 export interface ExecParams extends CallLabel {
@@ -165,19 +163,6 @@ export interface NetResult {
   readonly body: string
 }
 
-/**
- * The state one blueprint keeps for all its babas in one home. It lies in `.baba/blueprints/<skill>.json`, where git
- * tracks it. A blueprint needs no declaration to use it.
- */
-export interface HostBlueprint {
-  /** `state` is null and `version` is empty while nothing was written yet. */
-  read<T = unknown>(): Promise<BlueprintState<T>>
-  /** Replaces the whole state. Fails with `E_STALE` when `version` is not the current one: read again, then write. */
-  write(next: { readonly state: unknown; readonly version: string }): Promise<{ readonly version: string }>
-  /** Reports every new version, whether this baba, another one, or git wrote it. Start it before the first read. */
-  watch(onChange: (change: { readonly version: string }) => void): Promise<{ close(): Promise<void> }>
-}
-
 /** What a baba calls when it reaches for anything outside itself. */
 export interface Host {
   readonly fs: {
@@ -187,19 +172,21 @@ export interface Host {
   }
   exec(params: ExecParams): Promise<ExecResult>
   net(params: NetParams): Promise<NetResult>
-  readonly blueprint: HostBlueprint
 }
 
 export interface HostError extends Error {
   readonly shape: HostErrorShape
 }
 
+/** What the person set for the skill of a page. */
 export interface SkillSettingsBridge {
-  getSnapshot(): LayeredSkillSettingsSnapshot | null
-  subscribe(listener: (snapshot: LayeredSkillSettingsSnapshot) => void): () => void
-  refresh(): Promise<LayeredSkillSettingsSnapshot>
-  patch(layer: ConfigLayer, values: SkillSettingsValues): Promise<LayeredSkillSettingsSnapshot>
-  reset(layer: ConfigLayer, keys?: readonly string[]): Promise<LayeredSkillSettingsSnapshot>
+  getSnapshot(): SkillSettingsSnapshot | null
+  subscribe(listener: (snapshot: SkillSettingsSnapshot) => void): () => void
+  refresh(): Promise<SkillSettingsSnapshot>
+  /** Lays values over the ones that are set. A null drops its key. */
+  patch(values: SkillSettingsValues): Promise<SkillSettingsSnapshot>
+  /** Drops these keys, or all of them. */
+  reset(keys?: readonly string[]): Promise<SkillSettingsSnapshot>
 }
 
 export interface ViewChange {

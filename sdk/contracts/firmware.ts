@@ -9,9 +9,6 @@ export const HOST_CALL_NAMES = [
   "host.fs.watch",
   "host.exec",
   "host.net",
-  "host.blueprint.read",
-  "host.blueprint.write",
-  "host.blueprint.watch",
 ] as const
 
 export type HostCallName = (typeof HOST_CALL_NAMES)[number]
@@ -27,7 +24,7 @@ export interface DeclaredPaths {
 
 /** What a firmware says of itself beside its form. */
 export interface About {
-  /** Lowercase letters, digits, and hyphens. It names the blueprint, its home state, and its page's address. */
+  /** Lowercase letters, digits, and hyphens. It names the blueprint and its page's address. */
   readonly name: string
   /** What a baba of it is for, and when to make one. */
   readonly description: string

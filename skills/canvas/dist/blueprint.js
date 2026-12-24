@@ -4,8 +4,6 @@ var ERROR_CODES = {
   E_DECLINED: "E_DECLINED",
   E_OFF: "E_OFF",
   E_WAITING: "E_WAITING",
-  E_STALE: "E_STALE",
-  E_BROKEN_STATE: "E_BROKEN_STATE",
   E_NOT_FOUND: "E_NOT_FOUND",
   E_INVALID_REQUEST: "E_INVALID_REQUEST",
   E_RUNS_ELSEWHERE: "E_RUNS_ELSEWHERE",
@@ -13,6 +11,8 @@ var ERROR_CODES = {
   E_PROGRAM_FAILED: "E_PROGRAM_FAILED",
   E_INTERNAL: "E_INTERNAL"
 };
+// sdk/core/calls.ts
+var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_NOT_DECLARED];
 // sdk/core/json.ts
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value));
@@ -21,8 +21,6 @@ function withActions(view) {
   const { actions } = view;
   return actions ? view : { ...view, actions: [] };
 }
-// sdk/core/calls.ts
-var REFUSAL_CODES = [ERROR_CODES.E_DECLINED, ERROR_CODES.E_OFF, ERROR_CODES.E_NOT_DECLARED];
 // sdk/core/global-scope.ts
 function getScope() {
   return typeof window !== "undefined" ? window : globalThis;

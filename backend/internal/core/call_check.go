@@ -179,8 +179,6 @@ func CheckCall(req contracts.CallCheck) contracts.CallVerdict {
 		return checkExec(req.Command)
 	case contracts.CallNet:
 		return checkNet(req.NetURL)
-	case contracts.CallBlueprintRead, contracts.CallBlueprintWrite, contracts.CallBlueprintWatch:
-		return contracts.CallVerdict{Allowed: true} // one fixed file per skill and home, so there is nothing to declare
 	}
 	globs := req.Declared.For(req.Call)
 	if len(globs) == 0 {

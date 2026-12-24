@@ -23,12 +23,9 @@ func foldAndCap(text string, limit int) string {
 	return string(runes)
 }
 
-// NameCall finds the name of a host call: the entry its firmware lists for the same call and label, or the voss's own for
-// blueprint state. It reports false for a call the firmware never named.
+// NameCall finds the name of a host call: the entry its firmware lists for the same call and label. It reports false for a
+// call the firmware never named.
 func NameCall(named []contracts.NamedCall, call contracts.HostCallName, label string) (contracts.NamedCall, bool) {
-	if own, ok := blueprintCallName(call); ok {
-		return own, true
-	}
 	for _, one := range named {
 		if one.Call == call && one.Label == label {
 			return one, true

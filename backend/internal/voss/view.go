@@ -109,27 +109,6 @@ func (v *Voss) viewForScreen(ctx context.Context, op *operation, s *screen, msg 
 	s.send(contracts.VossToScreen{Type: "view_result", ID: msg.ID, Gen: gen, View: &view})
 }
 
-// showBlueprintChange shows a baba again on its screens after its program heard that blueprint state changed. The change
-// reached the program first, so the view already knows it.
-func (v *Voss) showBlueprintChange(ctx context.Context, vm contracts.VM, babaID string) {
-	baba := v.liveBaba(babaID)
-	if baba == nil || len(baba.openScreens()) == 0 {
-		return
-	}
-	op, err := baba.begin(ctx, contracts.AuditActorSystem, func(contracts.HeldCall) {})
-	if err != nil {
-		return
-	}
-	defer op.end()
-	info, _ := v.babas.Get(babaID)
-	if v.vmOf(baba) != vm {
-		return
-	}
-	if view, _, err := v.view(ctx, op, vm, info.Route); err == nil {
-		v.showOnScreens(baba, info.Gen, view, nil)
-	}
-}
-
 func jsonByteLength(value any) int {
 	raw, err := json.Marshal(value)
 	if err != nil {

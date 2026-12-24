@@ -32,7 +32,7 @@ export function connectBaba(): BabaScreen {
   }
 }
 
-/** The settings of this page's skill, in every layer. */
+/** What the person set for this page's skill. */
 export function connectSkillSettings(): SkillSettingsBridge {
   const settings = getScope().__babaSkillSettings
 

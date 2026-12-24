@@ -29,15 +29,10 @@ func (c babaCalls) Call(ctx context.Context, vm contracts.VM, name contracts.Hos
 		return nil, callRefused(contracts.E_NOT_FOUND, `baba "%s" has no code here`, c.babaID)
 	}
 	call := contracts.CallContext{
-		BabaID:  c.babaID,
-		Skill:   *known.program,
-		HomeDir: known.homeDir,
-		EmitWatchEvent: func(event contracts.FsWatchEvent) {
-			vm.WatchEvent(event)
-			if name == contracts.CallBlueprintWatch {
-				go c.v.showBlueprintChange(ctx, vm, c.babaID)
-			}
-		},
+		BabaID:         c.babaID,
+		Skill:          *known.program,
+		HomeDir:        known.homeDir,
+		EmitWatchEvent: vm.WatchEvent,
 	}
 	if cause != nil {
 		call.Cause = *cause
@@ -51,7 +46,7 @@ func callRefused(code contracts.ErrorCode, format string, args ...any) error {
 
 // gateCall applies the person's control to a host call, holding it until they answer when the control is ask.
 func (v *Voss) gateCall(ctx context.Context, call contracts.HostCall) (time.Duration, error) {
-	settings, err := v.studioSettings(ctx, call.HomeDir)
+	settings, err := v.studioSettings(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("read host call controls: %w", err)
 	}

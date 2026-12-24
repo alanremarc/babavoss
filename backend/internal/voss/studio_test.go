@@ -33,14 +33,13 @@ func TestServeStudioHydratesTheHomeInTheURL(t *testing.T) {
 
 	ocean := contracts.ThemeOcean
 	dark := contracts.AppearanceDark
-	if _, err := v.changeSettings(ctx, added.Path, settingsChange{
-		Layer: contracts.LayerLocal,
+	if _, err := v.changeSettings(ctx, settingsChange{
 		StudioSettingsPatch: contracts.StudioSettingsPatch{
 			Theme: &ocean,
 			Mode:  &dark,
 		},
 	}); err != nil {
-		t.Fatalf("UpdateSettings local: %v", err)
+		t.Fatalf("changeSettings: %v", err)
 	}
 
 	req, err := http.NewRequest(http.MethodGet, baseURL(v)+"/"+added.Slug+"/settings", nil)
@@ -71,9 +70,9 @@ func TestServeStudioHydratesTheHomeInTheURL(t *testing.T) {
 	var parsed struct {
 		Settings contracts.StudioSettings `json:"settings"`
 		Initial  struct {
-			HomeSlug        string                             `json:"homeSlug"`
-			Homes           []contracts.ApiHomeSummary         `json:"homes"`
-			LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings"`
+			HomeSlug string                      `json:"homeSlug"`
+			Homes    []contracts.ApiHomeSummary  `json:"homes"`
+			Settings *contracts.SettingsSnapshot `json:"settings"`
 		} `json:"initial"`
 	}
 	if err := json.Unmarshal([]byte(rest[:endIdx]), &parsed); err != nil {
@@ -88,8 +87,8 @@ func TestServeStudioHydratesTheHomeInTheURL(t *testing.T) {
 	if len(parsed.Initial.Homes) != 1 {
 		t.Fatalf("expected only the shell's own home in the initial state, got %d", len(parsed.Initial.Homes))
 	}
-	if parsed.Initial.LayeredSettings == nil || parsed.Initial.LayeredSettings.Origins[contracts.SettingKeyTheme] != contracts.OriginLocal {
-		t.Fatalf("expected local origin for theme, got %+v", parsed.Initial.LayeredSettings)
+	if set := parsed.Initial.Settings; set == nil || set.Set.Theme == nil || *set.Set.Theme != contracts.ThemeOcean || set.Set.Side != nil {
+		t.Fatalf("expected the theme and not the side as set by the person, got %+v", set)
 	}
 }
 

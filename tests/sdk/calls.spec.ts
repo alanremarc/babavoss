@@ -16,7 +16,6 @@ describe("isNamedCall", () => {
     expect(isNamedCall(named, "host.exec", "Post")).toBe(false)
     expect(isNamedCall(named, "host.net", undefined)).toBe(false)
     expect(isNamedCall(undefined, "host.net", "Post")).toBe(false)
-    expect(isNamedCall(undefined, "host.blueprint.write", undefined)).toBe(true)
   })
 })
 

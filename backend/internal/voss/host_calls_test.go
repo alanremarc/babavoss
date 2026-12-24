@@ -201,8 +201,8 @@ func TestHeldCallDeclineAndOff(t *testing.T) {
 	}
 
 	off := contracts.CallControls{Labels: map[string]contracts.CallRule{"Post comment": {Agent: contracts.CallControlOff}}}
-	if _, err := b.v.changeSettings(context.Background(), b.home, settingsChange{
-		Layer: contracts.LayerLocal, StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
+	if _, err := b.v.changeSettings(context.Background(), settingsChange{
+		StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -285,8 +285,8 @@ func TestCauseLinks(t *testing.T) {
 func TestACallThatIsNotNamedRunsAndIsMarked(t *testing.T) {
 	b := newMailBench(t, "")
 	off := contracts.CallControls{Labels: map[string]contracts.CallRule{"Made up": {Agent: contracts.CallControlOff}}}
-	if _, err := b.v.changeSettings(context.Background(), b.home, settingsChange{
-		Layer: contracts.LayerLocal, StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
+	if _, err := b.v.changeSettings(context.Background(), settingsChange{
+		StudioSettingsPatch: contracts.StudioSettingsPatch{Calls: &off},
 	}); err != nil {
 		t.Fatal(err)
 	}

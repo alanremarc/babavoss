@@ -1,4 +1,4 @@
-// The settings of Studio and of skills, and the three layers they lie in.
+// The settings of Studio and of skills: what counts, and what the person set.
 package contracts
 
 // AppearanceMode selects light, dark, or system appearance.
@@ -52,16 +52,6 @@ const (
 	SettingKeyCalls  StudioSettingKey = "calls"
 )
 
-// SettingsLayerOrigin identifies where an effective setting value originated.
-type SettingsLayerOrigin string
-
-const (
-	OriginDefault SettingsLayerOrigin = "default"
-	OriginPerson  SettingsLayerOrigin = "person"
-	OriginHome    SettingsLayerOrigin = "home"
-	OriginLocal   SettingsLayerOrigin = "local"
-)
-
 // StudioSettings is the resolved Studio appearance, layout, and host call control configuration.
 type StudioSettings struct {
 	SchemaVersion int            `json:"schemaVersion"`
@@ -77,7 +67,7 @@ type StudioSettings struct {
 	Calls         CallControls   `json:"calls"`
 }
 
-// StudioSettingsPatch is a sparse override layer applied onto DefaultStudioSettings.
+// StudioSettingsPatch holds the settings the person set. DefaultStudioSettings count for the others.
 type StudioSettingsPatch struct {
 	Mode   *AppearanceMode `json:"mode,omitempty"`
 	Theme  *ThemePresetId  `json:"theme,omitempty"`
@@ -91,42 +81,18 @@ type StudioSettingsPatch struct {
 	Calls  *CallControls   `json:"calls,omitempty"`
 }
 
-// SettingsLayers holds the sanitized per-layer patches for settings.
-type SettingsLayers struct {
-	Person StudioSettingsPatch  `json:"person"`
-	Home   *StudioSettingsPatch `json:"home,omitempty"`
-	Local  *StudioSettingsPatch `json:"local,omitempty"`
+// SettingsSnapshot is the settings that count, those of them the person set, and the file that keeps these.
+type SettingsSnapshot struct {
+	Effective StudioSettings      `json:"effective"`
+	Set       StudioSettingsPatch `json:"set"`
+	File      string              `json:"file"`
 }
 
-// LayerFiles holds the backing file paths for person, home, and local config layers.
-type LayerFiles struct {
-	Person string `json:"person"`
-	Home   string `json:"home,omitempty"`
-	Local  string `json:"local,omitempty"`
-}
-
-// LayeredSettingsSnapshot combines effective settings, per-key origins, raw layers, and file paths.
-type LayeredSettingsSnapshot struct {
-	Effective StudioSettings                           `json:"effective"`
-	Origins   map[StudioSettingKey]SettingsLayerOrigin `json:"origins"`
-	Layers    SettingsLayers                           `json:"layers"`
-	Files     LayerFiles                               `json:"files"`
-}
-
-// SkillSettingsLayers holds raw per-layer key/value maps for a single skill.
-type SkillSettingsLayers struct {
-	Person map[string]any `json:"person"`
-	Home   map[string]any `json:"home,omitempty"`
-	Local  map[string]any `json:"local,omitempty"`
-}
-
-// LayeredSkillSettingsSnapshot combines effective per-skill settings, provenance, raw layers, and file paths.
-type LayeredSkillSettingsSnapshot struct {
-	Skill     string                         `json:"skill"`
-	Effective map[string]any                 `json:"effective"`
-	Origins   map[string]SettingsLayerOrigin `json:"origins"`
-	Layers    SkillSettingsLayers            `json:"layers"`
-	Files     LayerFiles                     `json:"files"`
+// SkillSettingsSnapshot is what the person set for one skill, and the file that keeps it. The skill knows its defaults.
+type SkillSettingsSnapshot struct {
+	Skill string         `json:"skill"`
+	Set   map[string]any `json:"set"`
+	File  string         `json:"file"`
 }
 
 // DefaultStudioSettings are the built-in Studio appearance defaults.
@@ -142,12 +108,3 @@ var DefaultStudioSettings = StudioSettings{
 	Scale:         1,
 	Bar:           true,
 }
-
-// ConfigLayer identifies one of the three scoped configuration layers.
-type ConfigLayer string
-
-const (
-	LayerPerson ConfigLayer = "person"
-	LayerHome   ConfigLayer = "home"
-	LayerLocal  ConfigLayer = "local"
-)

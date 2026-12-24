@@ -3,9 +3,9 @@
 import { ERROR_CODES } from "../contracts/index.ts"
 import type { CallControl, CallControls, CallKind, CallRule, ErrorCode, HostCallName, HostErrorShape, NamedCall } from "../contracts/index.ts"
 
-/** Whether a firmware names a call: its list holds the label for that same host call. Blueprint state needs no name. */
+/** Whether a firmware names a call: its list holds the label for that same host call. */
 export function isNamedCall(named: readonly NamedCall[] | undefined, call: HostCallName, label: string | undefined): boolean {
-  return call.startsWith("host.blueprint.") || (named ?? []).some((one) => one.call === call && one.label === label)
+  return (named ?? []).some((one) => one.call === call && one.label === label)
 }
 
 // The label's rule wins, then the kind's rule, then the default: only an agent's send asks.

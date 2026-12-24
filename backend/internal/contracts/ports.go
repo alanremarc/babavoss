@@ -115,23 +115,23 @@ type JournalStore interface {
 	File(homeDir string) string
 }
 
-// SettingsStore reads and writes Studio appearance and layout settings across layers.
+// SettingsStore keeps what the person set for Studio and for skills.
 type SettingsStore interface {
-	LoadLayer(ctx context.Context, layer ConfigLayer, homeDir string) (StudioSettingsPatch, error)
-	PatchLayer(ctx context.Context, layer ConfigLayer, patch StudioSettingsPatch, homeDir string) (StudioSettingsPatch, error)
-	ResetLayer(ctx context.Context, layer ConfigLayer, keys []StudioSettingKey, homeDir string) (StudioSettingsPatch, error)
-	LoadSkillLayer(ctx context.Context, skill string, layer ConfigLayer, homeDir string) (map[string]any, error)
-	PatchSkillLayer(ctx context.Context, skill string, layer ConfigLayer, values map[string]any, homeDir string) (map[string]any, error)
-	ResetSkillLayer(ctx context.Context, skill string, layer ConfigLayer, keys []string, homeDir string) (map[string]any, error)
-	LayerFiles(homeDir string) LayerFiles
+	Load(ctx context.Context) (StudioSettingsPatch, error)
+	Patch(ctx context.Context, patch StudioSettingsPatch) error
+	Reset(ctx context.Context, keys []StudioSettingKey) error
+	LoadSkill(ctx context.Context, skill string) (map[string]any, error)
+	PatchSkill(ctx context.Context, skill string, values map[string]any) error
+	ResetSkill(ctx context.Context, skill string, keys []string) error
+	File() string
 }
 
-// AuditSettingsStore reads and writes what is recorded and what counts as trouble, across layers.
+// AuditSettingsStore keeps what the person set for the audit: what is recorded and what counts as trouble.
 type AuditSettingsStore interface {
-	LoadLayer(ctx context.Context, layer ConfigLayer, homeDir string) (AuditSettingsPatch, error)
-	PatchLayer(ctx context.Context, layer ConfigLayer, patch AuditSettingsPatch, homeDir string) (AuditSettingsPatch, error)
-	ResetLayer(ctx context.Context, layer ConfigLayer, homeDir string) (AuditSettingsPatch, error)
-	LayerFiles(homeDir string) LayerFiles
+	Load(ctx context.Context) (AuditSettingsPatch, error)
+	Patch(ctx context.Context, patch AuditSettingsPatch) error
+	Reset(ctx context.Context) error
+	File() string
 }
 
 // VossStore keeps what a voss says of itself: where it runs, and which babas were open.

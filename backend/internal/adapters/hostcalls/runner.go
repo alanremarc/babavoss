@@ -23,8 +23,6 @@ type Runner struct {
 	mu       sync.Mutex
 	watches  map[string][]*activeWatch
 	watchSeq atomic.Uint64
-
-	blueprintMu sync.Mutex // one write of blueprint state at a time, so none is lost
 }
 
 var _ contracts.HostCalls = (*Runner)(nil)

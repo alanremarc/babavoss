@@ -1,4 +1,4 @@
-// The settings of Studio: what each layer sets, on top of the ones under it, and the status of the voss
+// The settings of Studio, and the status of the voss
 
 import { useMemo, useState, type ReactNode } from "react"
 import {
@@ -11,20 +11,12 @@ import {
   SunIcon,
 } from "lucide-react"
 import { Button, matchCuratedTheme, PropertyRow, Segmented, type SegmentedOption, Switch } from "babavoss/ui"
-import type { AppearanceMode, ConfigLayer, MotionPref, RailSide, StudioSettingsPatch } from "../../../sdk/contracts/index.ts"
-import {
-  extractGroupPatch,
-  inspectSettingGroup,
-  layerShortTag,
-  resolveSettingsAtLayer,
-  type SettingGroupId,
-  type SettingGroupState,
-} from "../../core/settings-layers.ts"
+import type { AppearanceMode, MotionPref, RailSide, StudioSettingsPatch } from "../../../sdk/contracts/index.ts"
+import { inspectSettingGroup, type SettingGroupState, shortenConfigPath } from "../../core/setting-groups.ts"
 import { useStudio } from "../../tab/context.ts"
-import type { LayerEditing } from "./inheritance-popover.tsx"
-import { LayerBar } from "./layer-bar.tsx"
 import { ScaleStepper } from "./scale-stepper.tsx"
 import { SettingRow } from "./setting-row.tsx"
+import { SettingsBar } from "./settings-bar.tsx"
 import { ThemePicker } from "./theme-picker.tsx"
 import { VossStatus } from "./voss-status.tsx"
 
@@ -53,92 +45,53 @@ function Section({ title, children }: { readonly title: string; readonly childre
   )
 }
 
-/** `layer` is the one it opens on: the settings of the voss are the person's. */
-export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
-  const { settings, layeredSettings, resolvedDark, previewSettings, updateSettings, notify } = useStudio()
-  const [activeLayer, setActiveLayer] = useState(layer)
-  const [onlyModified, setOnlyModified] = useState(false)
-
-  // A layer shows and edits its own values, not those that a layer above it puts in their place.
-  const layerSettings = useMemo(
-    () => resolveSettingsAtLayer(layeredSettings, activeLayer, settings),
-    [layeredSettings, activeLayer, settings],
-  )
+export function SettingsPage() {
+  const { settings, settingsSnapshot, resolvedDark, previewSettings, updateSettings } = useStudio()
+  const [onlySet, setOnlySet] = useState(false)
 
   const states = useMemo(
     () => ({
-      mode: inspectSettingGroup(layeredSettings, "mode", activeLayer),
-      theme: inspectSettingGroup(layeredSettings, "theme", activeLayer),
-      scale: inspectSettingGroup(layeredSettings, "scale", activeLayer),
-      side: inspectSettingGroup(layeredSettings, "side", activeLayer),
-      motion: inspectSettingGroup(layeredSettings, "motion", activeLayer),
-      bar: inspectSettingGroup(layeredSettings, "bar", activeLayer),
+      mode: inspectSettingGroup(settingsSnapshot, "mode"),
+      theme: inspectSettingGroup(settingsSnapshot, "theme"),
+      scale: inspectSettingGroup(settingsSnapshot, "scale"),
+      side: inspectSettingGroup(settingsSnapshot, "side"),
+      motion: inspectSettingGroup(settingsSnapshot, "motion"),
+      bar: inspectSettingGroup(settingsSnapshot, "bar"),
     }),
-    [layeredSettings, activeLayer],
+    [settingsSnapshot],
   )
 
   const commit = (patch: StudioSettingsPatch) => {
-    void updateSettings(patch, { layer: activeLayer })
+    void updateSettings(patch)
   }
 
-  const previewIfLive = (groupState: SettingGroupState, patch: StudioSettingsPatch) => {
-    if (!groupState.shadowedBy) {
-      previewSettings(patch)
-    }
+  const resetGroup = (groupState: SettingGroupState) => {
+    void updateSettings({}, groupState.keys)
   }
 
-  const resetGroupInLayer = (layer: ConfigLayer, groupId: SettingGroupId) => {
-    const keys = states[groupId].group.keys
-    void updateSettings({}, { layer, resetKeys: keys })
-  }
+  const matchedTheme = matchCuratedTheme(settings.theme, settings.hue, settings.tint, settings.vivid)
 
-  const moveGroupBetweenLayers = async (from: ConfigLayer, to: ConfigLayer, groupId: SettingGroupId) => {
-    const patch = extractGroupPatch(layeredSettings, from, groupId)
-    if (Object.keys(patch).length === 0) {
-      return
-    }
-    const keys = states[groupId].group.keys
-    await updateSettings(patch, { layer: to })
-    await updateSettings({}, { layer: from, resetKeys: keys })
-    notify(`Moved ${states[groupId].group.label} to ${layerShortTag(to)}`)
-  }
-
-  const matchedTheme = matchCuratedTheme(layerSettings.theme, layerSettings.hue, layerSettings.tint, layerSettings.vivid)
-
-  const visible = (groupState: SettingGroupState) => !onlyModified || groupState.hasAnyOverride
+  const visible = (groupState: SettingGroupState) => !onlySet || groupState.isSet
   const showAppearanceSection = visible(states.mode) || visible(states.theme)
   const showInterfaceSection = visible(states.scale) || visible(states.side) || visible(states.motion) || visible(states.bar)
   const anyVisible = showAppearanceSection || showInterfaceSection
 
-  const editing: LayerEditing = {
-    activeLayer,
-    onSelectLayer: setActiveLayer,
-    onResetLayerGroup: resetGroupInLayer,
-    onMoveToLayer: (from, to, groupId) => void moveGroupBetweenLayers(from, to, groupId),
-  }
-
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <LayerBar
-        layeredSettings={layeredSettings}
-        activeLayer={activeLayer}
-        anyModified={Object.values(states).some((s) => s.hasAnyOverride)}
-        onlyModified={onlyModified}
-        onSelectLayer={setActiveLayer}
-        onResetLayer={() => void updateSettings({}, { layer: activeLayer, resetKeys: [] })}
-        onOnlyModified={setOnlyModified}
+      <SettingsBar
+        file={settingsSnapshot ? shortenConfigPath(settingsSnapshot.file) : ""}
+        anySet={Object.values(states).some((s) => s.isSet)}
+        onlySet={onlySet}
+        onReset={() => void updateSettings({}, [])}
+        onOnlySet={setOnlySet}
       />
 
       <div data-page="settings" className="stable-gutter min-h-0 flex-1 overflow-y-auto">
         <div className="@container mx-auto flex max-w-2xl flex-col gap-8 px-5 py-6 text-body">
-          {onlyModified && !anyVisible ? (
+          {onlySet && !anyVisible ? (
             <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border/80 px-4 py-5 text-meta text-muted-foreground">
-              <span>
-                {activeLayer === "person"
-                  ? "No overrides on person-scoped settings yet."
-                  : "No overrides in any layer yet — every setting is using built-in defaults."}
-              </span>
-              <Button type="button" size="xs" variant="outline" onClick={() => setOnlyModified(false)}>
+              <span>Nothing is set yet: every setting has its default.</span>
+              <Button type="button" size="xs" variant="outline" onClick={() => setOnlySet(false)}>
                 Show all settings
               </Button>
             </div>
@@ -151,11 +104,11 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                       label="Mode"
                       note="Light, dark, or as the system is"
                       state={states.mode}
-                      editing={editing}
+                      onReset={resetGroup}
                     >
                       <Segmented
                         label="Mode"
-                        value={layerSettings.mode}
+                        value={settings.mode}
                         options={MODE_OPTIONS}
                         onChange={(mode) => commit({ mode })}
                       />
@@ -167,16 +120,16 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                       label="Theme"
                       note={
                         <span className="tabular-nums">
-                          {matchedTheme ? matchedTheme.label : `Custom · ${Math.round(layerSettings.hue)}°`}
+                          {matchedTheme ? matchedTheme.label : `Custom · ${Math.round(settings.hue)}°`}
                         </span>
                       }
                       state={states.theme}
-                      editing={editing}
+                      onReset={resetGroup}
                     >
                       <ThemePicker
-                        settings={layerSettings}
+                        settings={settings}
                         dark={resolvedDark}
-                        onPreview={(patch) => previewIfLive(states.theme, patch)}
+                        onPreview={(patch) => previewSettings(patch)}
                         onCommit={commit}
                       />
                     </SettingRow>
@@ -191,11 +144,11 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                       label="Text size"
                       note="Scale Studio and its babas"
                       state={states.scale}
-                      editing={editing}
+                      onReset={resetGroup}
                     >
                       <ScaleStepper
-                        value={layerSettings.scale}
-                        onPreview={(next) => previewIfLive(states.scale, { scale: next })}
+                        value={settings.scale}
+                        onPreview={(next) => previewSettings({ scale: next })}
                         onCommit={(next) => commit({ scale: next })}
                       />
                     </SettingRow>
@@ -206,11 +159,11 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                       label="Side"
                       note="Where a baba's sidebar stands"
                       state={states.side}
-                      editing={editing}
+                      onReset={resetGroup}
                     >
                       <Segmented
                         label="Side"
-                        value={layerSettings.side}
+                        value={settings.side}
                         options={SIDE_OPTIONS}
                         onChange={(side) => commit({ side })}
                       />
@@ -222,11 +175,11 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                       label="Motion"
                       note="Animations and transitions"
                       state={states.motion}
-                      editing={editing}
+                      onReset={resetGroup}
                     >
                       <Segmented
                         label="Motion"
-                        value={layerSettings.motion}
+                        value={settings.motion}
                         options={MOTION_OPTIONS}
                         onChange={(motion) => commit({ motion })}
                       />
@@ -238,15 +191,15 @@ export function SettingsPage({ layer }: { readonly layer: ConfigLayer }) {
                       label="Show the bar"
                       note="The mark of the baba in view, at the bottom left. Ctrl K or ⌘ K opens the palette without it"
                       state={states.bar}
-                      editing={editing}
+                      onReset={resetGroup}
                     >
-                      <Switch aria-label="Show the bar" checked={layerSettings.bar} onCheckedChange={(bar) => commit({ bar })} />
+                      <Switch aria-label="Show the bar" checked={settings.bar} onCheckedChange={(bar) => commit({ bar })} />
                     </SettingRow>
                   )}
                 </Section>
               )}
 
-              {!onlyModified && (
+              {!onlySet && (
                 <Section title="Voss">
                   <PropertyRow
                     layout="sheet"

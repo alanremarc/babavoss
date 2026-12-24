@@ -24,10 +24,10 @@ import type {
   ApiSkillSummary,
   ApiStatusResponse,
   ApiUndoResponse,
-  ConfigLayer,
-  LayeredSettingsSnapshot,
+  SettingsSnapshot,
   SkillDetailView,
   SkillsView,
+  StudioSettingKey,
   StudioSettings,
   StudioSettingsPatch,
 } from "../../sdk/contracts/index.ts"
@@ -77,7 +77,7 @@ interface HomeAnswer {
   readonly promptware?: SkillsView
   readonly babas?: readonly ApiBabaSummary[]
   readonly status: ApiStatusResponse | null
-  readonly settings?: LayeredSettingsSnapshot
+  readonly settings?: SettingsSnapshot
 }
 
 export async function readHome(api: VossApi, slug: string): Promise<HomeAnswer> {
@@ -87,7 +87,7 @@ export async function readHome(api: VossApi, slug: string): Promise<HomeAnswer> 
     api<SkillsView & { readonly error?: unknown }>(`/__api/promptware?${inHome(slug)}&scope=home`),
     api<ApiBabasResponse>(`/__api/babas?all=1&peek=1&${inHome(slug)}`),
     readStatus(api),
-    api<LayeredSettingsSnapshot>(`/__api/settings?${inHome(slug)}`),
+    api<SettingsSnapshot>("/__api/settings"),
   ])
 
   return {
@@ -160,17 +160,15 @@ export const answerCall = (api: VossApi, callId: string, approve: boolean): Prom
 // Settings
 
 /** Shows a change in every open screen without saving it. */
-export const previewSettings = (api: VossApi, slug: string, patch: StudioSettingsPatch): Promise<StudioSettings> =>
-  api("/__api/settings/preview", send("POST", { ...patch, home: slug }))
+export const previewSettings = (api: VossApi, patch: StudioSettingsPatch): Promise<StudioSettings> =>
+  api("/__api/settings/preview", send("POST", patch))
 
 export const saveSettings = (
   api: VossApi,
-  slug: string,
-  layer: ConfigLayer,
   patch: StudioSettingsPatch,
-  resetKeys?: readonly string[],
-): Promise<LayeredSettingsSnapshot> =>
-  api("/__api/settings", send("PATCH", { ...patch, layer, home: slug, ...(resetKeys !== undefined ? { resetKeys } : {}) }))
+  resetKeys?: readonly StudioSettingKey[],
+): Promise<SettingsSnapshot> =>
+  api("/__api/settings", send("PATCH", { ...patch, ...(resetKeys !== undefined ? { resetKeys } : {}) }))
 
 // The audit, and a skill's promptware
 

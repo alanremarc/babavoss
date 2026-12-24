@@ -1,12 +1,12 @@
-// A test program, not an example of a baba: its own notes, notes shared through blueprint state, and a few host calls
+// A test program, not an example of a baba: notes it keeps, one it writes to a file, and a few host calls
 
 import { getHost, registerBaba } from "babavoss/core"
-import type { ActResult, BabaProgram, BabaView, Found, HostErrorShape } from "babavoss/contracts"
+import type { ActResult, BabaProgram, BabaView, Found } from "babavoss/contracts"
 
 interface NotesState {
   notes: string[]
   picked: number | null
-  /** The note added last, here or to the shared ones. */
+  /** The note added or written last. */
   last: string | null
   tree: string | null
 }
@@ -19,99 +19,28 @@ function texts(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []
 }
 
-function reasonOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
-
 function refusal(reason: string): ActResult {
   return { ok: false, status: 422, reason }
-}
-
-/** The notes every baba of this blueprint in the home shares: read when they changed, and written back whole. */
-function createSharedNotes() {
-  let notes: string[] = []
-  let version = ""
-  let problem: string | null = null
-  let watching = false
-  let outdated = true
-
-  async function pull(retry = false): Promise<void> {
-    if (!outdated && !(retry && problem)) {
-      return
-    }
-    outdated = false
-    try {
-      if (!watching) {
-        await getHost().blueprint.watch((change) => {
-          outdated ||= problem !== null || change.version !== version
-        })
-        watching = true
-      }
-      const next = await getHost().blueprint.read()
-
-      if (next.state !== null && !isRecord(next.state)) {
-        throw new Error("the blueprint state of notes holds no notes")
-      }
-      notes = next.state === null ? [] : texts(next.state.notes)
-      version = next.version
-      problem = null
-    } catch (err) {
-      problem = reasonOf(err) // the last notes that could be read stay
-    }
-  }
-
-  async function add(text: string): Promise<ActResult | null> {
-    for (let attempt = 1; ; attempt += 1) {
-      await pull(true)
-      if (problem) {
-        return refusal(problem)
-      }
-      const next = [...notes, text]
-
-      try {
-        version = (await getHost().blueprint.write({ state: { notes: next }, version })).version
-        notes = next
-
-        return null
-      } catch (err) {
-        const stale = err instanceof Error && (err as { shape?: HostErrorShape }).shape?.code === "E_STALE"
-
-        if (!stale || attempt === 2) {
-          return refusal(reasonOf(err))
-        }
-        outdated = true
-      }
-    }
-  }
-
-  return {
-    get notes(): readonly string[] {
-      return notes
-    },
-    get problem(): string | null {
-      return problem
-    },
-    pull,
-    add,
-  }
 }
 
 function createNotes(): BabaProgram {
   const empty = (): NotesState => ({ notes: [], picked: null, last: null, tree: null })
   let state = empty()
-  const shared = createSharedNotes()
 
   return {
     form: "notes/1",
     about: {
       name: "notes",
-      description: "A test program: notes of one baba, and notes shared by the babas of a home",
+      description: "A test program: the notes of one baba, and a file it writes one to",
       version: "0.1.0",
-      calls: [{ call: "host.exec", label: "Read git state", kind: "read" }],
+      paths: { write: ["$BABA_HOME/notes.txt"] },
+      calls: [
+        { call: "host.exec", label: "Read git state", kind: "read" },
+        { call: "host.fs.write", label: "Write notes.txt", kind: "change" },
+      ],
     },
 
     async view(route: string): Promise<BabaView> {
-      await shared.pull()
       const one = /^\/own\/(\d+)$/.exec(route)
 
       if (one) {
@@ -122,22 +51,22 @@ function createNotes(): BabaProgram {
 
       return {
         route: "/",
-        title: `Notes (${state.notes.length + shared.notes.length})`,
+        title: `Notes (${state.notes.length})`,
         facts: {
           own: state.notes,
-          shared: shared.notes,
           picked: state.picked,
           ...(state.tree ? { tree: state.tree } : {}),
-          ...(shared.problem ? { problem: `Shared notes cannot be read: ${shared.problem}` } : {}),
         },
         actions: [
           {
             name: "add",
-            description: "Add a note: own is kept by this baba, shared by every baba of this skill in the home",
-            params: {
-              text: { type: "string", required: true, description: "What the note says" },
-              to: { type: "string", description: "own (default) or shared" },
-            },
+            description: "Add a note",
+            params: { text: { type: "string", required: true, description: "What the note says" } },
+          },
+          {
+            name: "write",
+            description: "Write one note to notes.txt in the home, in place of what it holds",
+            params: { text: { type: "string", required: true, description: "What the note says" } },
           },
           { name: "pick", description: "Mark one of the own notes", params: { n: { type: "number", required: true, description: "Its number, from 1" } } },
           { name: "where", description: "Read which commit and branch the home is on" },
@@ -149,26 +78,20 @@ function createNotes(): BabaProgram {
     async act(action: string, payload?: unknown): Promise<ActResult> {
       const data = isRecord(payload) ? payload : {}
 
-      if (action === "add") {
+      if (action === "add" || action === "write") {
         const text = typeof data.text === "string" ? data.text.trim() : ""
 
         if (!text) {
           return refusal("text is required")
         }
-        if (data.to === "shared") {
-          const refused = await shared.add(text)
-
-          if (refused) {
-            return refused
-          }
-        } else if (data.to === undefined || data.to === "own") {
-          state.notes.push(text)
+        if (action === "write") {
+          await getHost().fs.write({ path: "notes.txt", content: `${text}\n`, label: "Write notes.txt" })
         } else {
-          return refusal(`to is "own" or "shared", not "${String(data.to)}"`)
+          state.notes.push(text)
         }
         state.last = text
 
-        return { ok: true, summary: `added "${text}"` }
+        return { ok: true, summary: `${action === "add" ? "added" : "wrote"} "${text}"` }
       }
       if (action === "pick") {
         const n = Number(data.n)

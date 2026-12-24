@@ -1,10 +1,8 @@
-// What the audit records and when it calls something trouble, per settings layer
+// What the audit records and when it calls something trouble
 
-import { GitBranchIcon, LaptopIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react"
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, Segmented, Switch } from "babavoss/ui"
-import type { AuditSettingsPatch, ConfigLayer, DiagnosticThresholds, LayeredAuditSettings } from "../../../sdk/contracts/index.ts"
-
-export type AuditConfigPatch = AuditSettingsPatch & { readonly reset?: boolean }
+import { RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react"
+import { Button, Input, Popover, PopoverContent, PopoverTrigger, Switch } from "babavoss/ui"
+import type { ApiAuditSettingsPatchRequest, AuditSettingsSnapshot, DiagnosticThresholds } from "../../../sdk/contracts/index.ts"
 
 const THRESHOLD_FIELDS: ReadonlyArray<{
   readonly key: keyof DiagnosticThresholds
@@ -20,26 +18,14 @@ const THRESHOLD_FIELDS: ReadonlyArray<{
 
 export function AuditSettings({
   cfg,
-  isHome,
-  activeLayer,
-  editLayer,
   saving,
-  onEditLayer,
   onPatch,
 }: {
-  readonly cfg: LayeredAuditSettings
-  readonly isHome: boolean
-  readonly activeLayer: ConfigLayer
-  readonly editLayer: "home" | "local"
+  readonly cfg: AuditSettingsSnapshot
   readonly saving: boolean
-  readonly onEditLayer: (layer: "home" | "local") => void
-  readonly onPatch: (patch: AuditConfigPatch) => void
+  readonly onPatch: (patch: ApiAuditSettingsPatchRequest) => void
 }) {
-  const layerPatch = cfg.layers[activeLayer]
-  const hasOverrides = Boolean(
-    layerPatch &&
-      (layerPatch.enabled !== undefined || (layerPatch.thresholds && Object.keys(layerPatch.thresholds).length > 0)),
-  )
+  const isAnySet = cfg.set.enabled !== undefined || Object.keys(cfg.set.thresholds ?? {}).length > 0
 
   return (
     <Popover>
@@ -52,38 +38,15 @@ export function AuditSettings({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-meta font-semibold text-foreground">Recording</span>
-            <div className="flex items-center gap-1">
-              {isHome && (
-                <Segmented
-                  label="Layer the change is written to"
-                  size="xs"
-                  value={editLayer}
-                  options={[
-                    { value: "local", label: "Local", icon: <LaptopIcon aria-hidden /> },
-                    { value: "home", label: "Home", icon: <GitBranchIcon aria-hidden /> },
-                  ]}
-                  onChange={onEditLayer}
-                />
-              )}
-              {hasOverrides && (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  tip={`Reset ${activeLayer}`}
-                  disabled={saving}
-                  onClick={() => onPatch({ reset: true })}
-                >
-                  <RotateCcwIcon className="size-3" aria-hidden />
-                </Button>
-              )}
-            </div>
+            {isAnySet && (
+              <Button size="icon-xs" variant="ghost" tip="Reset" disabled={saving} onClick={() => onPatch({ reset: true })}>
+                <RotateCcwIcon className="size-3" aria-hidden />
+              </Button>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2 border-y border-border-subtle py-2">
-            <div className="flex flex-col">
-              <span className="text-meta font-medium text-foreground">Record what happens</span>
-              <span className="font-mono text-badge text-muted-foreground">from {cfg.origins.enabled}</span>
-            </div>
+            <span className="text-meta font-medium text-foreground">Record what happens</span>
             <Switch
               checked={cfg.effective.enabled}
               disabled={saving}
@@ -97,16 +60,13 @@ export function AuditSettings({
 
               return (
                 <label key={field.key} className="flex flex-col gap-1">
-                  <span className="flex items-baseline justify-between gap-1 text-badge text-muted-foreground">
-                    <span>{field.label}</span>
-                    <span className="font-mono opacity-65">{cfg.origins.thresholds[field.key]}</span>
-                  </span>
+                  <span className="text-badge text-muted-foreground">{field.label}</span>
                   <div className="flex items-center gap-1">
                     <Input
                       type="number"
                       min={1}
                       defaultValue={current}
-                      key={`${activeLayer}:${field.key}:${current}`}
+                      key={`${field.key}:${current}`}
                       disabled={saving}
                       onBlur={(e) => {
                         const parsed = Math.round(Number(e.target.value))

@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
 import type {
-  ConfigLayer,
-  LayeredSkillSettingsSnapshot,
-  SettingsLayerOrigin,
+  SkillSettingsSnapshot,
   SkillSettingsValues,
   BabaView,
 } from "../contracts/index.ts"
@@ -31,13 +29,12 @@ export interface UseBabaState {
 }
 
 export interface UseSkillSettingsState<T extends Record<string, unknown>> {
+  /** The values the person set, and the defaults for the others. */
   readonly effective: T
-  readonly snapshot: LayeredSkillSettingsSnapshot | null
-  readonly originOf: (key: keyof T & string) => SettingsLayerOrigin
-  readonly isHomeScoped: boolean
-  readonly patch: (layer: ConfigLayer, values: Partial<T>) => Promise<LayeredSkillSettingsSnapshot>
-  readonly reset: (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => Promise<LayeredSkillSettingsSnapshot>
-  readonly refresh: () => Promise<LayeredSkillSettingsSnapshot>
+  readonly snapshot: SkillSettingsSnapshot | null
+  readonly patch: (values: Partial<T>) => Promise<SkillSettingsSnapshot>
+  readonly reset: (keys?: readonly (keyof T & string)[]) => Promise<SkillSettingsSnapshot>
+  readonly refresh: () => Promise<SkillSettingsSnapshot>
 }
 
 export interface ScreenOptions {
@@ -56,39 +53,24 @@ export function useSkillSettings<T extends Record<string, unknown>>(defaults: T)
 
   const effective = useMemo<T>(() => {
     const merged: Record<string, unknown> = { ...defaults }
-    if (snapshot?.effective) {
-      for (const [k, v] of Object.entries(snapshot.effective)) {
-        if (k in defaults && v !== undefined && v !== null) {
-          merged[k] = v
-        }
+    for (const [k, v] of Object.entries(snapshot?.set ?? {})) {
+      if (k in defaults && v !== undefined && v !== null) {
+        merged[k] = v
       }
     }
 
     return merged as T
   }, [defaults, snapshot])
 
-  const originOf = useCallback(
-    (key: keyof T & string): SettingsLayerOrigin => snapshot?.origins[key] ?? "default",
-    [snapshot],
-  )
+  const patch = useCallback((values: Partial<T>) => connection.patch(values as SkillSettingsValues), [connection])
 
-  const patch = useCallback(
-    (layer: ConfigLayer, values: Partial<T>) => connection.patch(layer, values as SkillSettingsValues),
-    [connection],
-  )
-
-  const reset = useCallback(
-    (layer: ConfigLayer, keys?: readonly (keyof T & string)[]) => connection.reset(layer, keys),
-    [connection],
-  )
+  const reset = useCallback((keys?: readonly (keyof T & string)[]) => connection.reset(keys), [connection])
 
   const refresh = useCallback(() => connection.refresh(), [connection])
 
   return {
     effective,
     snapshot,
-    originOf,
-    isHomeScoped: Boolean(snapshot?.files.home),
     patch,
     reset,
     refresh,

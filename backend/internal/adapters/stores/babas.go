@@ -295,7 +295,7 @@ func (s *FileBabaStore) removeFolder(home, babaID string) error {
 	if entries, err := os.ReadDir(babas); err == nil && len(entries) == 1 && string(raw) == "*\n" {
 		_ = os.Remove(ignore)
 		_ = os.Remove(babas)
-		_ = os.Remove(filepath.Dir(babas)) // refuses while it holds settings or blueprint state
+		_ = os.Remove(filepath.Dir(babas)) // refuses while it holds anything else
 	}
 	return nil
 }

@@ -116,7 +116,6 @@ describe("defineBlueprint + story()", () => {
             await host.exec({ command: "make" })
             await host.exec({ command: "make", label: "Rebuild" })
             await host.net({ url: "https://x.io", label: "Build" })
-            await host.blueprint.read()
 
             return { ok: true }
           },
@@ -128,7 +127,7 @@ describe("defineBlueprint + story()", () => {
     })
 
     expect((await s.agent.act("go")).ok).toBe(true)
-    expect(s.calls).toHaveLength(5)
+    expect(s.calls).toHaveLength(4)
     expect(s.unnamedCalls.map((c) => [c.method, (c.params as { label?: string }).label])).toEqual([
       ["host.exec", undefined],
       ["host.exec", "Rebuild"],

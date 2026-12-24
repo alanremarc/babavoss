@@ -38,7 +38,7 @@ export function useHomeTab(bootstrap: StudioBootstrap, initialHome: ApiHomeSumma
     slug,
   )
 
-  const { settings, layeredSettings, isEditing, receiveSettings, previewSettings, updateSettings } = useSettings({ bootstrap, slug, api })
+  const { settings, settingsSnapshot, isEditing, receiveSettings, previewSettings, updateSettings } = useSettings({ bootstrap, api })
   const resolvedDark = useAppearance(settings)
   const { status, setStatus, ...vossActions } = useStatus({
     initial: bootstrap.initial.status ?? null,
@@ -136,7 +136,7 @@ export function useHomeTab(bootstrap: StudioBootstrap, initialHome: ApiHomeSumma
     status,
     heldCalls,
     settings,
-    layeredSettings,
+    settingsSnapshot,
     resolvedDark,
     api,
     previewSettings,

@@ -346,7 +346,7 @@ Build bottom-up. A layer never imports from a layer above it.
 
 The code was built for an earlier form of this design. Names in code type are the ones that work today.
 
-- **Babas kept by the voss.** Today a baba lives in the folder it points at, under `.baba/babas/`, which the code calls its home. Homes have settings of their own in two more layers, a state shared by the babas of one tool (`host.blueprint`, `.baba/blueprints/`), and a place in every address: `voss/home/baba` and `/<home>/<name>`. Deleting a worktree deletes its babas.
+- **Babas kept by the voss.** Today a baba lives in the folder it points at, under `.baba/babas/`, which the code calls its home. Homes have a place in every address: `voss/home/baba` and `/<home>/<name>`. Deleting a worktree deletes its babas.
 - **Firmware run from its path.** Today a baba keeps a copy of its firmware and screen in `code/`, tries a new version before taking it, and notes a refused one in `update-failed.json`. An undo looks for the older version in git and runs it.
 - **The skill as the package.** Today the firmware is `dist/blueprint.js` in a skill, with its screen beside it. The code, its files, and its commands say `blueprint`, and `skill` where this document says tool.
 - **The commands.** `baba open <skill>` and `baba give <file>` start a baba, `baba give <file> --to <baba>` hands one a file, there is no `fork`, and `baba` alone prints its usage.

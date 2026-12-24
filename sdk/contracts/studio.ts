@@ -3,7 +3,7 @@
 import type { HeldCall } from "./calls.ts"
 import type { SkillsView } from "./promptware.ts"
 import type { ApiBabaSummary, ApiHomeSummary, ApiSkillSummary, ApiStatusResponse } from "./rpc.ts"
-import type { LayeredSettingsSnapshot, StudioSettings } from "./settings.ts"
+import type { SettingsSnapshot, StudioSettings } from "./settings.ts"
 
 /** What the voss put in the page: the home `homeSlug`, or every home when there is none. */
 export interface StudioInitialState {
@@ -16,7 +16,7 @@ export interface StudioInitialState {
   /** Every call that waits, whichever home its baba lives in. */
   readonly calls: readonly HeldCall[]
   readonly status?: ApiStatusResponse
-  readonly layeredSettings?: LayeredSettingsSnapshot
+  readonly settings?: SettingsSnapshot
   readonly promptware?: SkillsView
 }
 

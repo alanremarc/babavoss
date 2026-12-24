@@ -1,4 +1,4 @@
-// FileSettingsStore: the settings of Studio and of skills, in the files of the person, a home, and a checkout.
+// FileSettingsStore: what the person set for Studio and for skills, in one file of the data folder.
 package stores
 
 import (
@@ -13,15 +13,15 @@ import (
 
 var _ contracts.SettingsStore = (*FileSettingsStore)(nil)
 
-// FileSettingsStore reads and writes settings.json of each layer.
+// FileSettingsStore reads and writes settings.json.
 type FileSettingsStore struct {
-	layerFiles
-	mu sync.Mutex
+	path string
+	mu   sync.Mutex
 }
 
-// NewFileSettingsStore creates a store whose person layer lies in the data folder.
+// NewFileSettingsStore creates a store in the data folder.
 func NewFileSettingsStore(paths DataPaths) *FileSettingsStore {
-	return &FileSettingsStore{layerFiles: layerFiles{person: paths.SettingsFile, inHome: "settings", called: "settings"}}
+	return &FileSettingsStore{path: paths.SettingsFile}
 }
 
 type settingsFile struct {
@@ -30,9 +30,15 @@ type settingsFile struct {
 	Skills map[string]map[string]any `json:"skills,omitempty"`
 }
 
-func (s *FileSettingsStore) load(layer contracts.ConfigLayer, homeDir string) (settingsFile, error) {
+// File is where the settings are kept.
+func (s *FileSettingsStore) File() string { return s.path }
+
+func (s *FileSettingsStore) load(ctx context.Context) (settingsFile, error) {
+	if err := ctx.Err(); err != nil {
+		return settingsFile{}, err
+	}
 	var held settingsFile
-	if err := s.read(layer, homeDir, &held); err != nil {
+	if _, err := readJSON(s.path, &held); err != nil {
 		return settingsFile{}, err
 	}
 	held.StudioSettingsPatch = core.SanitizeSettingsPatch(&held.StudioSettingsPatch)
@@ -40,121 +46,93 @@ func (s *FileSettingsStore) load(layer contracts.ConfigLayer, homeDir string) (s
 	return held, nil
 }
 
-// save writes a layer, or removes its file when the layer holds nothing.
-func (s *FileSettingsStore) save(layer contracts.ConfigLayer, homeDir string, held settingsFile) error {
-	path, err := s.file(layer, homeDir)
-	if err != nil {
-		return err
-	}
+// save writes the file, or removes it when nothing is set.
+func (s *FileSettingsStore) save(held settingsFile) error {
 	held.SchemaVersion = 1
 	held.StudioSettingsPatch = core.SanitizeSettingsPatch(&held.StudioSettingsPatch)
 	held.Skills = core.SanitizeSkillSettings(held.Skills)
 	if held.StudioSettingsPatch == (contracts.StudioSettingsPatch{}) && held.Skills == nil {
-		return files.Remove(path)
+		return files.Remove(s.path)
 	}
-	return writeJSON(path, held)
+	return writeJSON(s.path, held)
 }
 
-// LoadLayer returns the settings one layer holds.
-func (s *FileSettingsStore) LoadLayer(ctx context.Context, layer contracts.ConfigLayer, homeDir string) (contracts.StudioSettingsPatch, error) {
-	if err := ctx.Err(); err != nil {
-		return contracts.StudioSettingsPatch{}, err
-	}
+func (s *FileSettingsStore) change(ctx context.Context, change func(held *settingsFile)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	held, err := s.load(layer, homeDir)
-	return held.StudioSettingsPatch, err
-}
-
-func (s *FileSettingsStore) change(ctx context.Context, layer contracts.ConfigLayer, homeDir string, change func(held *settingsFile)) (settingsFile, error) {
-	if err := ctx.Err(); err != nil {
-		return settingsFile{}, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	held, err := s.load(layer, homeDir)
+	held, err := s.load(ctx)
 	if err != nil {
-		return settingsFile{}, err
+		return err
 	}
 	change(&held)
-	if err := s.save(layer, homeDir, held); err != nil {
-		return settingsFile{}, err
-	}
-	return held, nil
+	return s.save(held)
 }
 
-// PatchLayer lays the values set in patch over the ones a layer holds.
-func (s *FileSettingsStore) PatchLayer(ctx context.Context, layer contracts.ConfigLayer, patch contracts.StudioSettingsPatch, homeDir string) (contracts.StudioSettingsPatch, error) {
-	held, err := s.change(ctx, layer, homeDir, func(held *settingsFile) {
+// Load returns what the person set for Studio.
+func (s *FileSettingsStore) Load(ctx context.Context) (contracts.StudioSettingsPatch, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	held, err := s.load(ctx)
+	return held.StudioSettingsPatch, err
+}
+
+// Patch lays the values set in patch over the ones the person set.
+func (s *FileSettingsStore) Patch(ctx context.Context, patch contracts.StudioSettingsPatch) error {
+	return s.change(ctx, func(held *settingsFile) {
 		held.StudioSettingsPatch = core.PatchSettings(held.StudioSettingsPatch, patch)
 	})
-	return held.StudioSettingsPatch, err
 }
 
-// ResetLayer drops the values of keys, or all of them when no key is given. The settings of skills stay.
-func (s *FileSettingsStore) ResetLayer(ctx context.Context, layer contracts.ConfigLayer, keys []contracts.StudioSettingKey, homeDir string) (contracts.StudioSettingsPatch, error) {
-	held, err := s.change(ctx, layer, homeDir, func(held *settingsFile) {
+// Reset drops the values of keys, or all of them when no key is given. The settings of skills stay.
+func (s *FileSettingsStore) Reset(ctx context.Context, keys []contracts.StudioSettingKey) error {
+	return s.change(ctx, func(held *settingsFile) {
 		held.StudioSettingsPatch = core.ResetSettings(held.StudioSettingsPatch, keys)
 	})
-	return held.StudioSettingsPatch, err
 }
 
-func (s *FileSettingsStore) changeSkill(ctx context.Context, skill string, layer contracts.ConfigLayer, homeDir string, change func(held map[string]any) map[string]any) (map[string]any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
+func checkSkillName(skill string) error {
 	if !core.IsValidSlug(skill) {
-		return nil, fmt.Errorf("invalid skill name %q", skill)
+		return fmt.Errorf("invalid skill name %q", skill)
 	}
-	var values map[string]any
-	_, err := s.change(ctx, layer, homeDir, func(held *settingsFile) {
-		values = change(held.Skills[skill])
+	return nil
+}
+
+func (s *FileSettingsStore) changeSkill(ctx context.Context, skill string, change func(held map[string]any) map[string]any) error {
+	if err := checkSkillName(skill); err != nil {
+		return err
+	}
+	return s.change(ctx, func(held *settingsFile) {
 		if held.Skills == nil {
 			held.Skills = make(map[string]map[string]any)
 		}
-		held.Skills[skill] = values
+		held.Skills[skill] = change(held.Skills[skill])
 	})
-	if err != nil {
-		return nil, err
-	}
-	return skillValues(values), nil
 }
 
-// skillValues is a copy of what a layer holds for a skill, or nil when that is nothing.
-func skillValues(held map[string]any) map[string]any {
-	if len(held) == 0 {
-		return nil
-	}
-	return core.CloneSkillSettingsMap(held)
-}
-
-// LoadSkillLayer returns the settings one layer holds for a skill, or nil.
-func (s *FileSettingsStore) LoadSkillLayer(ctx context.Context, skill string, layer contracts.ConfigLayer, homeDir string) (map[string]any, error) {
-	if err := ctx.Err(); err != nil {
+// LoadSkill returns what the person set for a skill. It is empty when that is nothing.
+func (s *FileSettingsStore) LoadSkill(ctx context.Context, skill string) (map[string]any, error) {
+	if err := checkSkillName(skill); err != nil {
 		return nil, err
-	}
-	if !core.IsValidSlug(skill) {
-		return nil, fmt.Errorf("invalid skill name %q", skill)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	held, err := s.load(layer, homeDir)
+	held, err := s.load(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return skillValues(held.Skills[skill]), nil
+	return core.CloneSkillSettingsMap(held.Skills[skill]), nil
 }
 
-// PatchSkillLayer lays values over the ones a layer holds for a skill. A nil value drops its key.
-func (s *FileSettingsStore) PatchSkillLayer(ctx context.Context, skill string, layer contracts.ConfigLayer, values map[string]any, homeDir string) (map[string]any, error) {
-	return s.changeSkill(ctx, skill, layer, homeDir, func(held map[string]any) map[string]any {
+// PatchSkill lays values over the ones the person set for a skill. A nil value drops its key.
+func (s *FileSettingsStore) PatchSkill(ctx context.Context, skill string, values map[string]any) error {
+	return s.changeSkill(ctx, skill, func(held map[string]any) map[string]any {
 		return core.PatchSkillSettings(held, values)
 	})
 }
 
-// ResetSkillLayer drops keys of a skill's settings, or all of them when no key is given.
-func (s *FileSettingsStore) ResetSkillLayer(ctx context.Context, skill string, layer contracts.ConfigLayer, keys []string, homeDir string) (map[string]any, error) {
-	return s.changeSkill(ctx, skill, layer, homeDir, func(held map[string]any) map[string]any {
+// ResetSkill drops keys of a skill's settings, or all of them when no key is given.
+func (s *FileSettingsStore) ResetSkill(ctx context.Context, skill string, keys []string) error {
+	return s.changeSkill(ctx, skill, func(held map[string]any) map[string]any {
 		return core.ResetSkillSettings(held, keys)
 	})
 }

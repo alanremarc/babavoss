@@ -149,7 +149,7 @@ func (v *Voss) journalEntries(ctx context.Context, homeDir, skill, babaID string
 // the audit's own for refusals and conflicts; a paused audit invites nothing.
 func (v *Voss) observeAgentAct(ctx context.Context, baba *liveBaba, action string, status int) bool {
 	refusalLoop, conflictChurn := 0, 0
-	if settings, err := v.auditSettingsOf(ctx, baba.facts().homeDir); err == nil && settings.Effective.Enabled {
+	if settings, err := v.auditSettingsSnapshot(ctx); err == nil && settings.Effective.Enabled {
 		refusalLoop = settings.Effective.Thresholds.RefusalLoopCount
 		conflictChurn = settings.Effective.Thresholds.ConflictChurnCount
 	}

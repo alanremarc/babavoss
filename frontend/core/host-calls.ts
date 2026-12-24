@@ -109,7 +109,7 @@ function withRule<K extends string>(
   return (Object.keys(next).length > 0 ? { ...rest, [key]: next } : rest) as Readonly<Partial<Record<K, CallRule>>>
 }
 
-// Returns one layer's controls with a single value set, or cleared when value is null.
+// Returns the controls with a single value set, or cleared when value is null.
 export function editControls(
   controls: CallControls | undefined,
   target: CallTarget,

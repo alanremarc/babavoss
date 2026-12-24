@@ -1,202 +1,67 @@
-// Reusable 3-layer Skill Settings sheet and provenance-aware row primitives matching Studio Settings
+// The settings sheet of a skill and its rows: which values the person set, and the way back to the defaults
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react"
-import { ChevronRightIcon, GitBranchIcon, LaptopIcon, RotateCcwIcon, SlidersHorizontalIcon, UserIcon } from "lucide-react"
-import type { ConfigLayer, LayeredSkillSettingsSnapshot } from "../../contracts/index.ts"
+import { RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react"
+import type { SkillSettingsSnapshot } from "../../contracts/index.ts"
 import { cn } from "../cn.ts"
-import { PropertyRow, type PropertyState } from "../components/property-row.tsx"
-
-const LAYER_ORDER: readonly ConfigLayer[] = ["person", "home", "local"]
-
-const LAYER_LABELS: Readonly<Record<ConfigLayer, string>> = {
-  person: "Person",
-  home: "Home",
-  local: "Local",
-}
-
-const LAYER_NOTES: Readonly<Record<ConfigLayer, string>> = {
-  person: "~/.babavoss/config/settings.json · Personal defaults across homes",
-  home: ".baba/settings.json · Git-tracked · shared with worktrees",
-  local: ".baba/settings.local.json · Git-ignored · overrides here",
-}
-
-function layerIcon(layer: ConfigLayer): ReactNode {
-  if (layer === "person") {
-    return <UserIcon className="size-3 shrink-0" aria-hidden />
-  }
-  if (layer === "home") {
-    return <GitBranchIcon className="size-3 shrink-0" aria-hidden />
-  }
-
-  return <LaptopIcon className="size-3 shrink-0" aria-hidden />
-}
+import { PropertyRow } from "../components/property-row.tsx"
 
 interface SkillSettingsCtxValue {
-  readonly activeLayer: ConfigLayer
-  readonly isHomeScoped: boolean
-  readonly snapshot: LayeredSkillSettingsSnapshot | null
+  readonly snapshot: SkillSettingsSnapshot | null
   readonly defaults: Readonly<Record<string, unknown>>
   readonly onlyModified: boolean
-  readonly onResetKey: (layer: ConfigLayer, key: string) => void
-  readonly onSelectLayer: (layer: ConfigLayer) => void
+  readonly onResetKey: (key: string) => void
 }
 
 const SkillSettingsContext = createContext<SkillSettingsCtxValue | null>(null)
 
-function layerMapOf(snap: LayeredSkillSettingsSnapshot | null, layer: ConfigLayer): Readonly<Record<string, unknown>> {
-  if (!snap) {
-    return {}
-  }
-  if (layer === "person") {
-    return snap.layers.person
-  }
-  if (layer === "home") {
-    return snap.layers.home ?? {}
-  }
-
-  return snap.layers.local ?? {}
-}
-
-function valueAtLayer(
-  snap: LayeredSkillSettingsSnapshot | null,
-  defaults: Readonly<Record<string, unknown>>,
-  key: string,
-  layer: ConfigLayer,
-): { readonly value: unknown; readonly origin: "default" | ConfigLayer } {
-  let value = defaults[key]
-  let origin: "default" | ConfigLayer = "default"
-  for (const tier of LAYER_ORDER) {
-    const raw = layerMapOf(snap, tier)[key]
-    if (raw !== undefined && raw !== null) {
-      value = raw
-      origin = tier
-    }
-    if (tier === layer) {
-      break
-    }
-  }
-
-  return { value, origin }
-}
-
-function shadowedByLayer(
-  snap: LayeredSkillSettingsSnapshot | null,
-  key: string,
-  layer: ConfigLayer,
-): ConfigLayer | undefined {
-  const start = LAYER_ORDER.indexOf(layer)
-  let found: ConfigLayer | undefined
-  for (let i = start + 1; i < LAYER_ORDER.length; i += 1) {
-    const tier = LAYER_ORDER[i]!
-    const raw = layerMapOf(snap, tier)[key]
-    if (raw !== undefined && raw !== null) {
-      found = tier
-    }
-  }
-
-  return found
+function setValueOf(snapshot: SkillSettingsSnapshot | null, key: string): unknown {
+  return snapshot?.set[key] ?? undefined
 }
 
 export interface SkillSettingsSheetProps {
   readonly title?: string
   readonly description?: string
-  readonly snapshot: LayeredSkillSettingsSnapshot | null
+  readonly snapshot: SkillSettingsSnapshot | null
   readonly defaults: Readonly<Record<string, unknown>>
-  readonly activeLayer: ConfigLayer
-  readonly onActiveLayerChange: (layer: ConfigLayer) => void
-  readonly onReset: (layer: ConfigLayer, keys?: readonly string[]) => void | Promise<void>
+  /** Drops these keys, or all of them. */
+  readonly onReset: (keys?: readonly string[]) => void | Promise<unknown>
   readonly children: ReactNode
 }
 
-/** Minimal sticky 3-layer cascade sheet (`Person > Home > Local`) for a skill's registered Settings view. */
-export function SkillSettingsSheet({
-  title,
-  description,
-  snapshot,
-  defaults,
-  activeLayer,
-  onActiveLayerChange,
-  onReset,
-  children,
-}: SkillSettingsSheetProps) {
+/** The sheet for a skill's registered Settings view: its file, a reset, and a filter for what the person set. */
+export function SkillSettingsSheet({ title, description, snapshot, defaults, onReset, children }: SkillSettingsSheetProps) {
   const [onlyModified, setOnlyModified] = useState(false)
-  const isHomeScoped = Boolean(snapshot?.files.home)
-  const visibleLayers: readonly ConfigLayer[] = isHomeScoped ? LAYER_ORDER : ["person"]
-  const resolvedLayer: ConfigLayer = isHomeScoped ? activeLayer : "person"
-
-  const counts = useMemo(() => {
-    const result: Record<ConfigLayer, number> = { person: 0, home: 0, local: 0 }
-    for (const tier of LAYER_ORDER) {
-      const m = layerMapOf(snapshot, tier)
-      result[tier] = Object.keys(m).filter((k) => k in defaults && m[k] !== undefined && m[k] !== null).length
-    }
-
-    return result
-  }, [snapshot, defaults])
-
-  const activeCount = counts[resolvedLayer]
+  const isAnySet = Object.keys(defaults).some((key) => setValueOf(snapshot, key) !== undefined)
 
   const ctxValue = useMemo<SkillSettingsCtxValue>(
     () => ({
-      activeLayer: resolvedLayer,
-      isHomeScoped,
       snapshot,
       defaults,
       onlyModified,
-      onResetKey: (layer, key) => {
-        void onReset(layer, [key])
+      onResetKey: (key) => {
+        void onReset([key])
       },
-      onSelectLayer: onActiveLayerChange,
     }),
-    [resolvedLayer, isHomeScoped, snapshot, defaults, onlyModified, onReset, onActiveLayerChange],
+    [snapshot, defaults, onlyModified, onReset],
   )
 
   return (
     <SkillSettingsContext.Provider value={ctxValue}>
       <div style={{ scrollbarGutter: "stable" }} className="flex h-dvh min-h-0 flex-1 flex-col overflow-y-auto bg-background">
-        <div
-          aria-label="Skill settings layer cascade"
-          className="sticky top-0 z-10 border-b border-border-subtle bg-background/95 backdrop-blur-sm"
-        >
+        <div className="sticky top-0 z-10 border-b border-border-subtle bg-background/95 backdrop-blur-sm">
           <div className="mx-auto flex h-10 w-full max-w-2xl items-center justify-between gap-3 px-6">
-            <div role="tablist" aria-label="Configuration layer" className="flex items-center gap-1">
-              {visibleLayers.map((tier, idx) => {
-                const selected = tier === resolvedLayer
-                const count = counts[tier]
-
-                return (
-                  <div key={tier} className="flex items-center gap-1">
-                    {idx > 0 && <ChevronRightIcon className="size-3 text-subtle-foreground/60" aria-hidden />}
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => onActiveLayerChange(tier)}
-                      className={cn(
-                        "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-body transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        selected ? "bg-foreground/[0.08] font-medium text-foreground" : "text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground",
-                      )}
-                    >
-                      {layerIcon(tier)}
-                      <span>{LAYER_LABELS[tier]}</span>
-                      {count > 0 && (
-                        <span className="font-mono text-badge text-primary tabular-nums">{count}</span>
-                      )}
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
+            <span className="truncate font-mono text-badge text-muted-foreground">{snapshot?.file}</span>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {activeCount > 0 && (
+              {isAnySet && (
                 <button
                   type="button"
-                  onClick={() => void onReset(resolvedLayer)}
+                  onClick={() => void onReset()}
                   className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-2 text-meta text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <RotateCcwIcon className="size-3" aria-hidden />
-                  <span>Reset {LAYER_LABELS[resolvedLayer]}</span>
+                  <span>Reset</span>
                 </button>
               )}
               <button
@@ -214,13 +79,6 @@ export function SkillSettingsSheet({
                 <span>Modified</span>
               </button>
             </div>
-          </div>
-          <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2 px-6 pb-2 text-badge text-muted-foreground">
-            <span className="truncate font-mono">
-              {resolvedLayer === "person" && snapshot?.files.person
-                ? `${snapshot.files.person} · Personal defaults across homes`
-                : LAYER_NOTES[resolvedLayer]}
-            </span>
           </div>
         </div>
 
@@ -242,74 +100,40 @@ export interface SkillSettingRowProps {
   readonly settingKey: string
   readonly label: string
   readonly description?: string
-  readonly children: (value: unknown, activeLayer: ConfigLayer) => ReactNode
+  readonly children: (value: unknown) => ReactNode
 }
 
-/** Single provenance-aware row inside `SkillSettingsSheet` showing layer origin, shadowing, and inline reset. */
-export function SkillSettingRow({
-  settingKey,
-  label,
-  description,
-  children,
-}: SkillSettingRowProps) {
+/** One setting inside `SkillSettingsSheet`: its value, whether the person set it, and its reset. */
+export function SkillSettingRow({ settingKey, label, description, children }: SkillSettingRowProps) {
   const ctx = useContext(SkillSettingsContext)
   if (!ctx) {
     throw new Error("SkillSettingRow must be rendered inside SkillSettingsSheet")
   }
 
-  const { value, origin } = valueAtLayer(ctx.snapshot, ctx.defaults, settingKey, ctx.activeLayer)
-  const isSetHere = origin === ctx.activeLayer
-  const shadowedBy = shadowedByLayer(ctx.snapshot, settingKey, ctx.activeLayer)
+  const setValue = setValueOf(ctx.snapshot, settingKey)
+  const isSet = setValue !== undefined
 
-  if (ctx.onlyModified && !isSetHere) {
+  if (ctx.onlyModified && !isSet) {
     return null
   }
-
-  const state: PropertyState = isSetHere ? "overridden" : origin === "default" ? "default" : "inherited"
-
-  const badge = isSetHere ? (
-    <span className="inline-flex h-4.5 items-center rounded-full bg-primary/12 px-1.5 text-badge leading-none font-medium text-primary">
-      Set here
-    </span>
-  ) : origin !== "default" ? (
-    <button
-      type="button"
-      onClick={() => ctx.onSelectLayer(origin)}
-      className="inline-flex h-4.5 cursor-pointer items-center rounded-full bg-foreground/[0.06] px-1.5 text-badge leading-none text-muted-foreground transition-colors hover:bg-foreground/[0.1] hover:text-foreground"
-    >
-      from {LAYER_LABELS[origin]}
-    </button>
-  ) : null
-
-  const shadowPill = shadowedBy ? (
-    <button
-      type="button"
-      onClick={() => ctx.onSelectLayer(shadowedBy)}
-      className="inline-flex h-4.5 cursor-pointer items-center rounded-full border border-info/25 bg-info/10 px-1.5 text-badge leading-none text-info transition-colors hover:bg-info/18"
-    >
-      → {LAYER_LABELS[shadowedBy]}
-    </button>
-  ) : null
 
   return (
     <PropertyRow
       layout="sheet"
       label={label}
       note={description}
-      state={state}
+      state={isSet ? "overridden" : "default"}
       badge={
-        badge || shadowPill ? (
-          <span className="inline-flex items-center gap-1">
-            {badge}
-            {shadowPill}
+        isSet ? (
+          <span className="inline-flex h-4.5 items-center rounded-full bg-primary/12 px-1.5 text-badge leading-none font-medium text-primary">
+            Set
           </span>
         ) : undefined
       }
-      onReset={isSetHere ? () => ctx.onResetKey(ctx.activeLayer, settingKey) : undefined}
-      resetLabel={`Reset ${label} in ${LAYER_LABELS[ctx.activeLayer]}`}
-      dimmed={Boolean(shadowedBy)}
+      onReset={isSet ? () => ctx.onResetKey(settingKey) : undefined}
+      resetLabel={`Reset ${label}`}
     >
-      {children(value, ctx.activeLayer)}
+      {children(isSet ? setValue : ctx.defaults[settingKey])}
     </PropertyRow>
   )
 }

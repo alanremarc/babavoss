@@ -21,9 +21,8 @@
 - **An agent reads the text part by part, and later only the parts whose words changed.** A changed part is sent again whole. So give each thing its own part, keep its `key` while it is about the same thing, and keep guidance apart from what changes often. Without `text`, the same holds for `facts`, read as lines.
 - **An agent is told each route on its own.** Offer on a route only the actions that belong there, or their descriptions are sent again.
 - **Every accepted action advances `gen`,** and an agent that still holds the old `gen` gets `409`. Return `quiet: true` for what is not worth keeping, such as a selection. A quiet change is not saved on its own, so never put work in one.
-- **A baba can stop after any action.** What is not in `dump()` or blueprint state is gone when it wakes.
+- **A baba can stop after any action.** What is not in `dump()` is gone when it wakes.
 - **New code gets the old state at `boot`.** If it refuses, the baba keeps its old code and says so. Accept what earlier versions of the blueprint saved. The voss keeps a snapshot of the old state before the new code first writes, and `baba undo` puts it back.
-- **Blueprint state is in git.** Put something there only if the project should keep it and everybody who reads the repository may see it. Everything else belongs to the one baba.
 
 ## Around the program
 

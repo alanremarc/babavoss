@@ -13,12 +13,12 @@ import (
 // pageConfig is what the page script knows: whose page it is, how to reach the baba, and the settings to start with.
 type pageConfig struct {
 	// Page is "screen" or "settings".
-	Page          string                                  `json:"page"`
-	RPCURL        string                                  `json:"rpcUrl"`
-	Skill         string                                  `json:"skill"`
-	BabaID        string                                  `json:"babaId"`
-	Settings      *contracts.StudioSettings               `json:"settings,omitempty"`
-	SkillSettings *contracts.LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
+	Page          string                           `json:"page"`
+	RPCURL        string                           `json:"rpcUrl"`
+	Skill         string                           `json:"skill"`
+	BabaID        string                           `json:"babaId"`
+	Settings      *contracts.StudioSettings        `json:"settings,omitempty"`
+	SkillSettings *contracts.SkillSettingsSnapshot `json:"skillSettings,omitempty"`
 }
 
 // renderPageScript renders the page script with its config. The page asks for views, sends actions, and is told
@@ -168,8 +168,8 @@ func renderPageScript(config pageConfig) string {
       return () => skillSettingsListeners.delete(fn);
     },
     refresh: () => ask(pendingSkillSettings, "settings", { type: "skill_settings_get" }),
-    patch: (layer, values) => ask(pendingSkillSettings, "settings", { type: "skill_settings_patch", layer, values }),
-    reset: (layer, keys) => ask(pendingSkillSettings, "settings", { type: "skill_settings_patch", layer, reset: true, keys })
+    patch: (values) => ask(pendingSkillSettings, "settings", { type: "skill_settings_patch", values }),
+    reset: (keys) => ask(pendingSkillSettings, "settings", { type: "skill_settings_patch", reset: true, keys })
   };
 
   // note covers the page with one line and one way on.

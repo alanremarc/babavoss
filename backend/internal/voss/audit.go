@@ -37,7 +37,7 @@ func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) erro
 		known = baba.facts()
 	}
 	event.HomeDir = cmp.Or(event.HomeDir, known.homeDir)
-	if settings, err := v.auditSettingsOf(ctx, event.HomeDir); err == nil && !settings.Effective.Enabled {
+	if settings, err := v.auditSettingsSnapshot(ctx); err == nil && !settings.Effective.Enabled {
 		return nil
 	}
 
@@ -62,41 +62,30 @@ func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) erro
 	return nil
 }
 
-// auditSettingsOf merges the person's, the home's, and the local audit settings.
-func (v *Voss) auditSettingsOf(ctx context.Context, homeDir string) (contracts.LayeredAuditSettings, error) {
-	person, err := v.auditSettings.LoadLayer(ctx, contracts.LayerPerson, "")
-	if err != nil {
-		return contracts.LayeredAuditSettings{}, err
-	}
-	layers := contracts.AuditSettingsLayers{Person: person}
-	if homeDir != "" {
-		if home, err := v.auditSettings.LoadLayer(ctx, contracts.LayerHome, homeDir); err == nil {
-			layers.Home = &home
-		}
-		if local, err := v.auditSettings.LoadLayer(ctx, contracts.LayerLocal, homeDir); err == nil {
-			layers.Local = &local
-		}
-	}
-	return core.MergeAuditSettingsLayers(layers, v.auditSettings.LayerFiles(homeDir)), nil
+// auditSettingsSnapshot returns the audit settings, and which of them the person set.
+func (v *Voss) auditSettingsSnapshot(ctx context.Context) (contracts.AuditSettingsSnapshot, error) {
+	set, err := v.auditSettings.Load(ctx)
+	return contracts.AuditSettingsSnapshot{
+		Effective: core.EffectiveAuditSettings(set),
+		Set:       set,
+		File:      v.auditSettings.File(),
+	}, err
 }
 
-// changeAuditSettings changes or clears one layer of the audit settings.
-func (v *Voss) changeAuditSettings(ctx context.Context, homeDir string, req contracts.ApiAuditSettingsPatchRequest) (contracts.LayeredAuditSettings, error) {
-	layer, _, err := layerToChange(req.Layer, homeDir, "audit settings")
-	if err != nil {
-		return contracts.LayeredAuditSettings{}, err
-	}
+// changeAuditSettings changes or clears what the person set for the audit.
+func (v *Voss) changeAuditSettings(ctx context.Context, req contracts.ApiAuditSettingsPatchRequest) (contracts.AuditSettingsSnapshot, error) {
+	var err error
 	if req.Reset {
-		_, err = v.auditSettings.ResetLayer(ctx, layer, homeDir)
+		err = v.auditSettings.Reset(ctx)
 	} else {
-		_, err = v.auditSettings.PatchLayer(ctx, layer, req.AuditSettingsPatch, homeDir)
+		err = v.auditSettings.Patch(ctx, req.AuditSettingsPatch)
 	}
 	if err != nil {
-		return contracts.LayeredAuditSettings{}, err
+		return contracts.AuditSettingsSnapshot{}, err
 	}
-	changed, err := v.auditSettingsOf(ctx, homeDir)
+	changed, err := v.auditSettingsSnapshot(ctx)
 	if err != nil {
-		return contracts.LayeredAuditSettings{}, err
+		return contracts.AuditSettingsSnapshot{}, err
 	}
 	// Studio reads the audit again when it hears of an event, so it hears of one that is not written down.
 	v.tell(contracts.StudioEventAuditEvent, contracts.AuditEvent{
@@ -150,7 +139,7 @@ func (v *Voss) readAudit(ctx context.Context, query auditQuery) (contracts.ApiAu
 		}
 		events = append(events, event)
 	}
-	settings, err := v.auditSettingsOf(ctx, homeDir)
+	settings, err := v.auditSettingsSnapshot(ctx)
 	if err != nil {
 		return contracts.ApiAuditResponse{}, err
 	}

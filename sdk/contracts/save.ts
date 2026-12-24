@@ -47,12 +47,6 @@ export interface RuntimeClaim {
   readonly port: number
 }
 
-/** The state a blueprint shares between its babas in one home. A write that names an older `version` is refused. */
-export interface BlueprintState<T = unknown> {
-  readonly state: T | null
-  readonly version: string
-}
-
 /** `runtime/voss.json`: how to reach the running voss. */
 export interface VossInfo {
   readonly pid: number

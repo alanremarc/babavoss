@@ -38,7 +38,7 @@ export function VossMenu({
             action="voss-settings"
             onRun={() => {
               close()
-              go("/settings/voss")
+              go("/settings")
             }}
           >
             Settings

@@ -10,7 +10,6 @@ type ScreenToVoss struct {
 	Action  string         `json:"action,omitempty"`
 	Payload any            `json:"payload,omitempty"`
 	Route   string         `json:"route,omitempty"`
-	Layer   ConfigLayer    `json:"layer,omitempty"`
 	Values  map[string]any `json:"values,omitempty"`
 	Reset   bool           `json:"reset,omitempty"`
 	Keys    []string       `json:"keys,omitempty"`
@@ -19,15 +18,15 @@ type ScreenToVoss struct {
 // VossToScreen is a frame to a screen: "screen", "act_result", "view_result", "view_push", "reload", "appearance_push",
 // "skill_settings_push", "skill_settings_result", or "error".
 type VossToScreen struct {
-	Type          string                        `json:"type"`
-	ID            string                        `json:"id,omitempty"`
-	Gen           int                           `json:"gen,omitempty"`
-	OK            bool                          `json:"ok,omitempty"`
-	Result        *ActResult                    `json:"result,omitempty"`
-	View          *BabaView                     `json:"view,omitempty"`
-	Settings      *StudioSettings               `json:"settings,omitempty"`
-	SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings,omitempty"`
-	Error         *HostErrorShape               `json:"error,omitempty"`
+	Type          string                 `json:"type"`
+	ID            string                 `json:"id,omitempty"`
+	Gen           int                    `json:"gen,omitempty"`
+	OK            bool                   `json:"ok,omitempty"`
+	Result        *ActResult             `json:"result,omitempty"`
+	View          *BabaView              `json:"view,omitempty"`
+	Settings      *StudioSettings        `json:"settings,omitempty"`
+	SkillSettings *SkillSettingsSnapshot `json:"skillSettings,omitempty"`
+	Error         *HostErrorShape        `json:"error,omitempty"`
 }
 
 // MarshalJSON emits exactly the fields of each frame type.
@@ -70,16 +69,16 @@ func (m VossToScreen) MarshalJSON() ([]byte, error) {
 		}{Type: m.Type, Settings: m.Settings})
 	case "skill_settings_push":
 		return json.Marshal(struct {
-			Type          string                        `json:"type"`
-			SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings"`
+			Type          string                 `json:"type"`
+			SkillSettings *SkillSettingsSnapshot `json:"skillSettings"`
 		}{Type: m.Type, SkillSettings: m.SkillSettings})
 	case "skill_settings_result":
 		if m.OK {
 			return json.Marshal(struct {
-				Type          string                        `json:"type"`
-				ID            string                        `json:"id"`
-				OK            bool                          `json:"ok"`
-				SkillSettings *LayeredSkillSettingsSnapshot `json:"skillSettings"`
+				Type          string                 `json:"type"`
+				ID            string                 `json:"id"`
+				OK            bool                   `json:"ok"`
+				SkillSettings *SkillSettingsSnapshot `json:"skillSettings"`
 			}{Type: m.Type, ID: m.ID, OK: true, SkillSettings: m.SkillSettings})
 		}
 

@@ -119,25 +119,25 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect((await browserTab.view("/")).view.facts.own).toEqual(["Architecture", "Human note", "Agent note"])
 
     // 4. A change runs by default without asking
-    const addShared = (text: string, gen: number) =>
-      runBaba([notesBabaId, "add", "to=shared", `text=${text}`, "--gen", String(gen)], { dataDir, cwd: home })
-    const blueprintFile = join(home, ".baba", "blueprints", "notes.json")
+    const writeNote = (text: string, gen: number) =>
+      runBaba([notesBabaId, "write", `text=${text}`, "--gen", String(gen)], { dataDir, cwd: home })
+    const notesFile = join(home, "notes.txt")
 
-    const changed = await addShared("one", 3)
+    const changed = await writeNote("one", 3)
     expect(changed.exitCode).toBe(0)
     expect(changed.stdout).toContain(`200 OK notes (${notesBabaId}) (gen 4)`)
-    expect(await readFile(blueprintFile, "utf8")).toContain('"one"')
+    expect(await readFile(notesFile, "utf8")).toBe("one\n")
 
     // Ask before an agent changes anything -> the act is held, says so, and finishes once approved
     const askRes = await voss.api("/__api/settings", {
       method: "PATCH",
-      body: JSON.stringify({ layer: "local", homeDir: home, calls: { kinds: { change: { agent: "ask" } } } }),
+      body: JSON.stringify({ calls: { kinds: { change: { agent: "ask" } } } }),
     })
     expect(askRes.status).toBe(200)
 
     const answerHeldCall = async (approve: boolean): Promise<void> => {
       const { data } = await voss.api<ApiHeldCallsResponse>("/__api/calls")
-      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Change blueprint state", "change", "agent"]])
+      expect(data.calls.map((c) => [c.label, c.kind, c.cause.actor])).toEqual([["Write notes.txt", "change", "agent"]])
       const answered = await voss.api<ApiHeldCallsResponse>(`/__api/calls/${data.calls[0]!.id}`, {
         method: "POST",
         body: JSON.stringify({ approve }),
@@ -147,15 +147,15 @@ describe("Baba Studio Go binary E2E runtime", () => {
     }
     const readSavedGen = async (): Promise<number> => (JSON.parse(await readFile(savePath, "utf8")) as SavedBaba).gen
 
-    const held = await addShared("two", 4)
+    const held = await writeNote("two", 4)
     expect(held.exitCode).toBe(4)
     expect(held.stdout).toContain(`202 Waiting notes (${notesBabaId})`)
-    expect(held.stdout).toContain("Change blueprint state")
+    expect(held.stdout).toContain("Write notes.txt")
     await answerHeldCall(true)
     await pollUntil(async () => (await readSavedGen()) === 5)
 
     // Declining the next one leaves the baba as it was
-    expect((await addShared("three", 5)).exitCode).toBe(4)
+    expect((await writeNote("three", 5)).exitCode).toBe(4)
     await answerHeldCall(false)
     await pollUntil(async () => {
       const audit = await readFile(join(dataDir, "state", "audit", `${notesBabaId}.jsonl`), "utf8")
@@ -163,7 +163,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
       return audit.includes('"outcome":"declined"')
     })
     expect(await readSavedGen()).toBe(5)
-    expect(await readFile(blueprintFile, "utf8")).not.toContain("three")
+    expect(await readFile(notesFile, "utf8")).toBe("two\n")
 
     // 5. Close the browser tab -> the baba runs on, on no screen, and the agent hears that the person left
     browserTab.close()

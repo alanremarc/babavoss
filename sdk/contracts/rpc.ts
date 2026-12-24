@@ -1,13 +1,13 @@
 // WebSocket frames between the voss and the screens that show a baba, and the HTTP API of the CLI and Studio
 
-import type { AuditEvent, AuditSettingsPatch, DiagnosticReport, JournalEntry, LayeredAuditSettings } from "./audit.ts"
+import type { AuditEvent, AuditSettingsPatch, AuditSettingsSnapshot, DiagnosticReport, JournalEntry } from "./audit.ts"
 import type { HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { HostErrorShape } from "./errors.ts"
 import type { DeclaredPaths, SkillSourceKind } from "./firmware.ts"
 import type { BabaNotice, BabaStatus } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
-import type { ConfigLayer, LayeredSkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
+import type { SkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
 import type { ActResult, BabaView } from "./program.ts"
 
 export type ScreenToVoss =
@@ -24,7 +24,6 @@ export type ScreenToVoss =
   | {
       readonly type: "skill_settings_patch"
       readonly id: string
-      readonly layer?: ConfigLayer
       readonly values?: SkillSettingsValues
       readonly reset?: boolean
       readonly keys?: readonly string[]
@@ -49,12 +48,12 @@ export type VossToScreen =
   | { readonly type: "view_push"; readonly gen: number; readonly view: BabaView }
   | { readonly type: "reload" }
   | { readonly type: "appearance_push"; readonly settings: StudioSettings }
-  | { readonly type: "skill_settings_push"; readonly skillSettings: LayeredSkillSettingsSnapshot }
+  | { readonly type: "skill_settings_push"; readonly skillSettings: SkillSettingsSnapshot }
   | {
       readonly type: "skill_settings_result"
       readonly id: string
       readonly ok: true
-      readonly skillSettings: LayeredSkillSettingsSnapshot
+      readonly skillSettings: SkillSettingsSnapshot
     }
   | { readonly type: "skill_settings_result"; readonly id: string; readonly ok: false; readonly error: HostErrorShape }
   | {
@@ -440,13 +439,11 @@ export interface ApiAuditResponse {
   readonly events: readonly AuditEvent[]
   readonly journal: readonly JournalEntry[]
   readonly report: DiagnosticReport
-  readonly settings?: LayeredAuditSettings
+  readonly settings?: AuditSettingsSnapshot
 }
 
 export interface ApiAuditSettingsPatchRequest extends AuditSettingsPatch {
-  readonly layer?: ConfigLayer
-  readonly home?: string
-  readonly homeDir?: string
+  /** Drops everything the person set. */
   readonly reset?: boolean
 }
 

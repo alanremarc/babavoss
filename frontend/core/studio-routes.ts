@@ -83,17 +83,16 @@ export function pageOf(route: StudioRoute): PageScope | null {
   }
 }
 
-/** Whose settings: the voss's, the home's (`null` skill), or one skill's. */
+/** Whose settings: Studio's own (`null` skill), or one skill's. */
 export interface SettingsScope {
   readonly skill: string | null
-  readonly voss?: true
 }
 
 /** Whose settings a place asks for, if any. */
 export function settingsScopeOf(place: string): SettingsScope | null {
   const parts = (place.split("?")[0] ?? "").split("/").filter(Boolean)
-  if (parts[0] === "settings" && parts.length <= 2) {
-    return parts.length === 1 ? { skill: null } : parts[1] === "voss" ? { skill: null, voss: true } : null
+  if (parts.length === 1 && parts[0] === "settings") {
+    return { skill: null }
   }
 
   return parts.length === 3 && parts[0] === "skills" && parts[2] === "settings" ? { skill: decodeURIComponent(parts[1]!) } : null

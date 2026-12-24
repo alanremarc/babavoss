@@ -85,7 +85,7 @@ window.__baba = {
 		t.Fatalf("unexpected /__api/diagnose: %+v", diagResp)
 	}
 
-	auditPatch := decodeBodyJSON[contracts.LayeredAuditSettings](t, doReq(t, http.MethodPatch, baseURL(v)+"/__api/audit/settings", "", auth, map[string]any{
+	auditPatch := decodeBodyJSON[contracts.AuditSettingsSnapshot](t, doReq(t, http.MethodPatch, baseURL(v)+"/__api/audit/settings", "", auth, map[string]any{
 		"enabled": false,
 	}))
 	if auditPatch.Effective.Enabled {

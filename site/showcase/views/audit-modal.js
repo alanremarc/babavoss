@@ -59,12 +59,6 @@ export function renderStudioModal(el, { home, homes, view, skill, onClose, onSel
   } else {
     bodyHtml = `
       <div class="sc-modal-settings">
-        <div class="sc-layer-bar mono">
-          <span class="sc-layer">User</span><span>›</span>
-          <span class="sc-layer active">Home</span><span>›</span>
-          <span class="sc-layer">Local</span>
-          <span class="sc-layer-path">.baba/settings.json</span>
-        </div>
         <div class="sc-set-rows">
           <div class="sc-set-row"><span>Home</span><span class="mono">${esc(home.name)} · ${esc(home.domain)}</span></div>
           <div class="sc-set-row"><span>Location</span><span class="mono">${esc(home.branch)}</span></div>

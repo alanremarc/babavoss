@@ -20,23 +20,23 @@ func (v *Voss) ping() map[string]any {
 }
 
 func (v *Voss) apiSettings(r *http.Request) (any, error) {
-	return v.layeredSettings(r.Context(), v.homeFromQuery(r))
+	return v.settingsSnapshot(r.Context())
 }
 
 func (v *Voss) apiChangeSettings(r *http.Request) (any, error) {
-	body, homeDir, err := decode[settingsChange](v, r)
+	body, _, err := decode[settingsChange](v, r)
 	if err != nil {
 		return nil, err
 	}
-	return v.changeSettings(r.Context(), homeDir, body)
+	return v.changeSettings(r.Context(), body)
 }
 
 func (v *Voss) apiPreviewSettings(r *http.Request) (any, error) {
-	patch, homeDir, err := decode[contracts.StudioSettingsPatch](v, r)
+	patch, _, err := decode[contracts.StudioSettingsPatch](v, r)
 	if err != nil {
 		return nil, err
 	}
-	return v.previewSettings(r.Context(), homeDir, patch)
+	return v.previewSettings(r.Context(), patch)
 }
 
 func (v *Voss) apiAudit(r *http.Request) (any, error) {
@@ -51,11 +51,11 @@ func (v *Voss) apiAudit(r *http.Request) (any, error) {
 }
 
 func (v *Voss) apiChangeAuditSettings(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiAuditSettingsPatchRequest](v, r)
+	body, _, err := decode[contracts.ApiAuditSettingsPatchRequest](v, r)
 	if err != nil {
 		return nil, err
 	}
-	return v.changeAuditSettings(r.Context(), homeDir, body)
+	return v.changeAuditSettings(r.Context(), body)
 }
 
 func (v *Voss) apiDiagnose(r *http.Request) (any, error) {

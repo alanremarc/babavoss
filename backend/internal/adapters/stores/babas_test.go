@@ -76,7 +76,7 @@ func TestBabaIsOneFolderInItsHome(t *testing.T) {
 func TestRemoveKeepsTheHomesOwnFiles(t *testing.T) {
 	ctx, home := context.Background(), t.TempDir()
 	store := NewFileBabaStore(func() []string { return []string{home} })
-	putFile(t, filepath.Join(home, ".baba", "settings.json"), "{}")
+	putFile(t, filepath.Join(home, ".baba", "notes.txt"), "mine")
 	for _, id := range []string{"a", "b"} {
 		if err := store.Save(ctx, savedIn(home, id, 1)); err != nil {
 			t.Fatal(err)
@@ -87,8 +87,8 @@ func TestRemoveKeepsTheHomesOwnFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if readFile(t, filepath.Join(home, ".baba", "settings.json")) != "{}" {
-		t.Fatal("settings were touched")
+	if readFile(t, filepath.Join(home, ".baba", "notes.txt")) != "mine" {
+		t.Fatal("a file that is not the voss's was touched")
 	}
 }
 

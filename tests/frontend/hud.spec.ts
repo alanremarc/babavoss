@@ -89,9 +89,8 @@ describe("addresses", () => {
     expect(parseRoute("/audit/other")).toEqual({ kind: "home" })
   })
 
-  test("settings belong to the voss, the home, or one skill", () => {
+  test("settings belong to Studio or to one skill", () => {
     expect(settingsScopeOf("/settings")).toEqual({ skill: null })
-    expect(settingsScopeOf("/settings/voss")).toEqual({ skill: null, voss: true })
     expect(settingsScopeOf("/settings/other")).toBeNull()
     expect(settingsScopeOf(skillPlace("review", "/settings"))).toEqual({ skill: "review" })
     expect(settingsScopeOf("/skills/review")).toBeNull()
@@ -115,7 +114,7 @@ describe("links by name", () => {
   })
 
   test("the words of pages go on meaning the pages, and an unknown name leads nowhere", () => {
-    for (const page of ["/", "/babas", "/skills", "/audit", "/settings", "/settings/voss"]) {
+    for (const page of ["/", "/babas", "/skills", "/audit", "/settings"]) {
       expect(placeOfLink(page, [at("x-1", page)])).toBe(page)
     }
     expect(placeOfLink("/nobody", babas)).toBeNull()

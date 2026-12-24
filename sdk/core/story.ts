@@ -24,7 +24,6 @@ import type {
   BabaView,
 } from "../contracts/index.ts"
 import { isNamedCall } from "./calls.ts"
-import { mockBlueprintState, type MockBlueprintState } from "./blueprint.ts"
 import { checkGen, RouteCursorStore } from "./diff.ts"
 import { cloneJson, withActions } from "./json.ts"
 import { checkCall } from "./policy.ts"
@@ -53,8 +52,6 @@ export interface StoryOptions {
   readonly declaredPaths?: DeclaredPaths
   readonly create: (host: Host) => BabaProgram | Promise<BabaProgram>
   readonly host?: MockHostHandlers
-  /** Blueprint state to share: give two stories the same `mockBlueprintState()` and they are babas of one home. */
-  readonly blueprint?: MockBlueprintState
   /** What the program finds at its first boot. Without it the story begins with a new baba. */
   readonly found?: Found
 }
@@ -96,11 +93,7 @@ export class MockHostError extends Error {
   }
 }
 
-function createMockHost(
-  options: StoryOptions,
-  calls: RecordedCall[],
-  blueprint: MockBlueprintState,
-): Host {
+function createMockHost(options: StoryOptions, calls: RecordedCall[]): Host {
   const skill = options.skill ?? "story-skill"
   const homeDir = options.homeDir ?? "/home"
   const declared = options.declaredPaths
@@ -184,14 +177,12 @@ function createMockHost(
 
       return handlers.net(params)
     },
-
-    blueprint: blueprint.client((method, params) => enforce(method, {}, params)),
   }
 }
 
 export async function story(options: StoryOptions): Promise<StoryHarness> {
   const calls: RecordedCall[] = []
-  const host = createMockHost(options, calls, options.blueprint ?? mockBlueprintState())
+  const host = createMockHost(options, calls)
   const start = async (found: Found | null): Promise<BabaProgram> => {
     const fresh = await options.create(host)
     await fresh.boot(cloneJson(found))

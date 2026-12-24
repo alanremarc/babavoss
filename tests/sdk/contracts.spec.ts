@@ -8,8 +8,6 @@ describe("contracts", () => {
     expect(ERROR_CODES.E_NOT_DECLARED).toBe("E_NOT_DECLARED")
     expect(ERROR_CODES.E_RUNS_ELSEWHERE).toBe("E_RUNS_ELSEWHERE")
     expect(ERROR_CODES.E_PROGRAM_FAILED).toBe("E_PROGRAM_FAILED")
-    expect(ERROR_CODES.E_STALE).toBe("E_STALE")
-    expect(ERROR_CODES.E_BROKEN_STATE).toBe("E_BROKEN_STATE")
   })
 
   it("lists every host call", () => {
@@ -19,9 +17,6 @@ describe("contracts", () => {
       "host.fs.watch",
       "host.exec",
       "host.net",
-      "host.blueprint.read",
-      "host.blueprint.write",
-      "host.blueprint.watch",
     ])
   })
 })

@@ -23,7 +23,6 @@ Build bottom-up. Never import from a higher layer.
 
 - **The program runs without its screen:** `dist/blueprint.js` never imports `ui/`. `ui/` reaches the program only through `useBaba` or `window.__babaScreen`, and makes no host calls.
 - **The voss never compiles a skill.** It serves, hashes, and watches `dist/`.
-- **Blueprint state** is written only by the voss and versioned by content: a write that names an old version fails with `E_STALE`. Never write over the file while it is broken.
 - **`gen` only grows,** through `reset` and `undo` too.
 - **When you rename something, rename it everywhere.** Keep no alias and no reader of the old form.
 

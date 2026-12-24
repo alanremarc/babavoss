@@ -406,9 +406,6 @@
 .sc-diag-row + .sc-diag-row { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07) }
 .sc-diag-head { display: flex; justify-content: space-between; font-weight: 550; color: #F4F4F5; margin-bottom: 2px }
 .sc-diag-fix { font-size: 11px; color: rgba(244, 244, 245, 0.52) }
-.sc-layer-bar { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: rgba(244, 244, 245, 0.5) }
-.sc-layer.active { color: #F4F4F5; font-weight: 550 }
-.sc-layer-path { margin-left: auto; color: rgba(244, 244, 245, 0.4) }
 .sc-set-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07) }
 .sc-about-p { margin: 0 0 12px; color: rgba(244, 244, 245, 0.78); font-size: 13px }
 .sc-pw-list { display: flex; flex-direction: column; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 3px }

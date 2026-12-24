@@ -1,4 +1,4 @@
-// FileAuditSettingsStore: whether babas are recorded and what counts as trouble, in the files of the three layers.
+// FileAuditSettingsStore: what the person set for the audit, in one file of the data folder.
 package stores
 
 import (
@@ -12,15 +12,15 @@ import (
 
 var _ contracts.AuditSettingsStore = (*FileAuditSettingsStore)(nil)
 
-// FileAuditSettingsStore reads and writes audit.json of each layer.
+// FileAuditSettingsStore reads and writes audit.json.
 type FileAuditSettingsStore struct {
-	layerFiles
-	mu sync.Mutex
+	path string
+	mu   sync.Mutex
 }
 
-// NewFileAuditSettingsStore creates a store whose person layer lies in the data folder.
+// NewFileAuditSettingsStore creates a store in the data folder.
 func NewFileAuditSettingsStore(paths DataPaths) *FileAuditSettingsStore {
-	return &FileAuditSettingsStore{layerFiles: layerFiles{person: paths.AuditSettingsFile, inHome: "audit", called: "audit settings"}}
+	return &FileAuditSettingsStore{path: paths.AuditSettingsFile}
 }
 
 type auditSettingsFile struct {
@@ -28,56 +28,44 @@ type auditSettingsFile struct {
 	contracts.AuditSettingsPatch
 }
 
-func (s *FileAuditSettingsStore) load(layer contracts.ConfigLayer, homeDir string) (contracts.AuditSettingsPatch, error) {
+// File is where the audit settings are kept.
+func (s *FileAuditSettingsStore) File() string { return s.path }
+
+func (s *FileAuditSettingsStore) load(ctx context.Context) (contracts.AuditSettingsPatch, error) {
+	if err := ctx.Err(); err != nil {
+		return contracts.AuditSettingsPatch{}, err
+	}
 	var held contracts.AuditSettingsPatch
-	if err := s.read(layer, homeDir, &held); err != nil {
+	if _, err := readJSON(s.path, &held); err != nil {
 		return contracts.AuditSettingsPatch{}, err
 	}
 	return core.SanitizeAuditSettingsPatch(&held), nil
 }
 
-// LoadLayer returns the audit settings one layer holds.
-func (s *FileAuditSettingsStore) LoadLayer(ctx context.Context, layer contracts.ConfigLayer, homeDir string) (contracts.AuditSettingsPatch, error) {
-	if err := ctx.Err(); err != nil {
-		return contracts.AuditSettingsPatch{}, err
-	}
+// Load returns what the person set.
+func (s *FileAuditSettingsStore) Load(ctx context.Context) (contracts.AuditSettingsPatch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.load(layer, homeDir)
+	return s.load(ctx)
 }
 
-// PatchLayer lays the values set in patch over the ones a layer holds.
-func (s *FileAuditSettingsStore) PatchLayer(ctx context.Context, layer contracts.ConfigLayer, patch contracts.AuditSettingsPatch, homeDir string) (contracts.AuditSettingsPatch, error) {
-	if err := ctx.Err(); err != nil {
-		return contracts.AuditSettingsPatch{}, err
-	}
-	path, err := s.file(layer, homeDir)
-	if err != nil {
-		return contracts.AuditSettingsPatch{}, err
-	}
+// Patch lays the values set in patch over the ones the person set.
+func (s *FileAuditSettingsStore) Patch(ctx context.Context, patch contracts.AuditSettingsPatch) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	held, err := s.load(layer, homeDir)
+	held, err := s.load(ctx)
 	if err != nil {
-		return contracts.AuditSettingsPatch{}, err
+		return err
 	}
-	next := core.PatchAuditSettings(held, patch)
-	if err := writeJSON(path, auditSettingsFile{SchemaVersion: 1, AuditSettingsPatch: next}); err != nil {
-		return contracts.AuditSettingsPatch{}, err
-	}
-	return next, nil
+	return writeJSON(s.path, auditSettingsFile{SchemaVersion: 1, AuditSettingsPatch: core.PatchAuditSettings(held, patch)})
 }
 
-// ResetLayer removes the file of a layer.
-func (s *FileAuditSettingsStore) ResetLayer(ctx context.Context, layer contracts.ConfigLayer, homeDir string) (contracts.AuditSettingsPatch, error) {
+// Reset removes the file, so the defaults count again.
+func (s *FileAuditSettingsStore) Reset(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
-		return contracts.AuditSettingsPatch{}, err
-	}
-	path, err := s.file(layer, homeDir)
-	if err != nil {
-		return contracts.AuditSettingsPatch{}, err
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return contracts.AuditSettingsPatch{}, files.Remove(path)
+	return files.Remove(s.path)
 }

@@ -6,10 +6,10 @@ import type {
   ApiServiceActionResponse,
   ApiSkillSummary,
   ApiStatusResponse,
-  ConfigLayer,
   HeldCall,
-  LayeredSettingsSnapshot,
+  SettingsSnapshot,
   StudioBootstrap,
+  StudioSettingKey,
   StudioSettings,
   StudioSettingsPatch,
 } from "../../sdk/contracts/index.ts"
@@ -32,14 +32,13 @@ export interface StudioContextValue extends Babas {
   /** Host calls waiting for the person's answer, in every home. */
   readonly heldCalls: readonly HeldCall[]
   readonly settings: StudioSettings
-  readonly layeredSettings: LayeredSettingsSnapshot | null
+  /** What the person set, and where it is kept. */
+  readonly settingsSnapshot: SettingsSnapshot | null
   readonly resolvedDark: boolean
   readonly api: VossApi
   readonly previewSettings: (patch: StudioSettingsPatch) => void
-  readonly updateSettings: (
-    patch: StudioSettingsPatch,
-    opts?: { readonly layer?: ConfigLayer; readonly resetKeys?: readonly string[] },
-  ) => Promise<void>
+  /** Drops the values of `resetKeys` first, or every value when the list is empty. */
+  readonly updateSettings: (patch: StudioSettingsPatch, resetKeys?: readonly StudioSettingKey[]) => Promise<void>
   /** Goes on with the baba of this skill that changed last, or starts its first one. */
   readonly continueSkill: (entry: SkillEntry) => void
   readonly refreshStatus: () => Promise<ApiStatusResponse | null>

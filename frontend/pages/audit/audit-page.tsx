@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCwIcon } from "lucide-react"
 import { Button, Segmented } from "babavoss/ui"
-import type { ApiAuditResponse, ConfigLayer } from "../../../sdk/contracts/index.ts"
+import type { ApiAuditResponse, ApiAuditSettingsPatchRequest } from "../../../sdk/contracts/index.ts"
 import { type AuditWindow, DEFAULT_THRESHOLDS, withinWindow } from "../../core/audit-record.ts"
 import { skillPlace } from "../../core/studio-routes.ts"
 import { useStudio } from "../../tab/context.ts"
@@ -13,23 +13,20 @@ import { AuditEvents } from "./events.tsx"
 import { Findings } from "./findings.tsx"
 import { HostCallsTable } from "./host-calls-table.tsx"
 import { Journal } from "./journal.tsx"
-import { type AuditConfigPatch, AuditSettings } from "./recording.tsx"
+import { AuditSettings } from "./recording.tsx"
 
 export function AuditPage({
   skill,
   voss,
 }: {
   readonly skill: string | undefined
-  /** Every home at once, with the settings every home starts from. */
+  /** Every home at once. */
   readonly voss: boolean
 }) {
-  const { api, home, layeredSettings, navigate, notify, updateSettings } = useStudio()
+  const { api, home, navigate, notify, settingsSnapshot, updateSettings } = useStudio()
   const [window, setWindow] = useState<AuditWindow>("all")
-  const [editLayer, setEditLayer] = useState<"home" | "local">("local")
   const [data, setData] = useState<ApiAuditResponse | null>(null)
   const [saving, setSaving] = useState(false)
-
-  const layer: ConfigLayer = voss ? "person" : editLayer
 
   const load = useCallback(async () => {
     const res = await readAudit(api, voss ? null : home.slug, skill).catch(() => null)
@@ -42,10 +39,10 @@ export function AuditPage({
     void load()
   }, [load])
 
-  const patchRecording = async (patch: AuditConfigPatch) => {
+  const patchRecording = async (patch: ApiAuditSettingsPatchRequest) => {
     setSaving(true)
     try {
-      await saveAuditSettings(api, { ...patch, layer, home: home.slug })
+      await saveAuditSettings(api, patch)
       await load()
     } catch {
       notify("Could not save this setting")
@@ -54,7 +51,6 @@ export function AuditPage({
     }
   }
 
-  const layerControls = layeredSettings?.layers[layer]?.calls
   const cfg = data?.settings
   const recording = cfg?.effective.enabled ?? true
   const events = useMemo(() => withinWindow(data?.events ?? [], window), [data, window])
@@ -78,15 +74,7 @@ export function AuditPage({
               onChange={setWindow}
             />
             {!skill && cfg && (
-              <AuditSettings
-                cfg={cfg}
-                isHome={!voss}
-                activeLayer={layer}
-                editLayer={editLayer}
-                saving={saving}
-                onEditLayer={setEditLayer}
-                onPatch={(patch) => void patchRecording(patch)}
-              />
+              <AuditSettings cfg={cfg} saving={saving} onPatch={(patch) => void patchRecording(patch)} />
             )}
             <Button size="icon-xs" variant="ghost" tip="Refresh" onClick={() => void load()}>
               <RefreshCwIcon className="size-3.5" aria-hidden />
@@ -109,12 +97,8 @@ export function AuditPage({
 
           <HostCallsTable
             events={events}
-            controls={layer === "person" ? layerControls : layeredSettings?.effective.calls}
-            layer={layer}
-            layerControls={layerControls}
-            onChange={(calls) =>
-              void updateSettings({ calls }, { layer, resetKeys: ["calls"] }).catch(() => notify("Could not save this control"))
-            }
+            controls={settingsSnapshot?.set.calls}
+            onChange={(calls) => void updateSettings({ calls }, ["calls"]).catch(() => notify("Could not save this control"))}
           />
           {journal.length > 0 && <Journal entries={journal} showSkill={!skill} />}
           {findings.length > 0 && (

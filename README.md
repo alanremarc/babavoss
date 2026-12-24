@@ -32,7 +32,6 @@ Then ask your agent to open Baba Studio on your project:
 
 - **Babas live in your project,** in `.baba/babas/`, which git ignores. Each git worktree has its own.
 - **A baba sleeps on disk** until you or an agent need it, and goes on where it stopped.
-- **What the project should keep goes into git.** The babas of one blueprint can share state in `.baba/blueprints/<skill>.json`.
 - **The voss runs on your computer,** at `127.0.0.1:7777`. Your settings and audit logs live in `~/.babavoss/`.
 - **A baba reaches files, programs, and the network only through the voss,** in your name. Each call is recorded, and you choose which ones ask you first.
 

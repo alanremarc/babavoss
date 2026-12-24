@@ -63,22 +63,15 @@ func TestNameCall(t *testing.T) {
 			t.Errorf("%s: got %+v, %v", name, got, ok)
 		}
 	}
-	if got, ok := NameCall(nil, contracts.CallBlueprintWrite, ""); !ok || got.Kind != contracts.CallKindChange {
-		t.Fatalf("blueprint state needs no name, got %+v, %v", got, ok)
-	}
 }
 
-func TestCallControlLayers(t *testing.T) {
-	rule := func(person, agent contracts.CallControl) *contracts.CallControls {
-		return &contracts.CallControls{Labels: map[string]contracts.CallRule{"Post": {Person: person, Agent: agent}}}
+func TestCallControlsArePatchedValueByValue(t *testing.T) {
+	rule := func(person, agent contracts.CallControl) contracts.StudioSettingsPatch {
+		return contracts.StudioSettingsPatch{Calls: &contracts.CallControls{Labels: map[string]contracts.CallRule{"Post": {Person: person, Agent: agent}}}}
 	}
-	merged := MergeSettingsLayers(contracts.SettingsLayers{
-		Person: contracts.StudioSettingsPatch{Calls: rule("ask", "off")},
-		Home:   &contracts.StudioSettingsPatch{Calls: rule("", "ask")},
-		Local:  &contracts.StudioSettingsPatch{Calls: rule("off", "")},
-	}, contracts.LayerFiles{})
-	if got := merged.Effective.Calls.Labels["Post"]; got != (contracts.CallRule{Person: "off", Agent: "ask"}) {
-		t.Fatalf("each value must come from its nearest layer, got %+v", got)
+	held := PatchSettings(PatchSettings(rule("ask", "off"), rule("", "ask")), rule("off", ""))
+	if got := OverlaySettings(contracts.DefaultStudioSettings, held).Calls.Labels["Post"]; got != (contracts.CallRule{Person: "off", Agent: "ask"}) {
+		t.Fatalf("a change must leave the values it does not name, got %+v", got)
 	}
 
 	clean := sanitizeCallControls(&contracts.CallControls{

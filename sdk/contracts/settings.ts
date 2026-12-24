@@ -1,9 +1,6 @@
-// Settings of Baba Studio and of skills in three layers: the person's, the home's (tracked by git), and local
+// Settings of Baba Studio and of skills: what counts, and what the person set
 
 import type { CallControls } from "./calls.ts"
-
-/** Whose settings: the person's, the home's, or this checkout's alone. */
-export type ConfigLayer = "person" | "home" | "local"
 
 export type AppearanceMode = "system" | "light" | "dark"
 
@@ -32,41 +29,20 @@ export type StudioSettingKey = keyof Omit<StudioSettings, "schemaVersion">
 
 export type StudioSettingsPatch = Partial<Omit<StudioSettings, "schemaVersion">>
 
-export type SettingsLayerOrigin = "default" | ConfigLayer
-
-export interface LayeredSettingsSnapshot {
+/** The settings that count, those of them the person set, and the file that keeps these. */
+export interface SettingsSnapshot {
   readonly effective: StudioSettings
-  readonly origins: Readonly<Record<StudioSettingKey, SettingsLayerOrigin>>
-  readonly layers: {
-    readonly person: StudioSettingsPatch
-    readonly home?: StudioSettingsPatch
-    readonly local?: StudioSettingsPatch
-  }
-  readonly files: {
-    readonly person: string
-    readonly home?: string
-    readonly local?: string
-  }
+  readonly set: StudioSettingsPatch
+  readonly file: string
 }
 
 export type SkillSettingsValues = Readonly<Record<string, unknown>>
 
-export interface SkillSettingsLayers {
-  readonly person: SkillSettingsValues
-  readonly home?: SkillSettingsValues
-  readonly local?: SkillSettingsValues
-}
-
-export interface LayeredSkillSettingsSnapshot {
+/** What the person set for one skill, and the file that keeps it. The skill knows its defaults. */
+export interface SkillSettingsSnapshot {
   readonly skill: string
-  readonly effective: SkillSettingsValues
-  readonly origins: Readonly<Record<string, SettingsLayerOrigin>>
-  readonly layers: SkillSettingsLayers
-  readonly files: {
-    readonly person: string
-    readonly home?: string
-    readonly local?: string
-  }
+  readonly set: SkillSettingsValues
+  readonly file: string
 }
 
 export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {

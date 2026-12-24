@@ -63,9 +63,6 @@ export function HomeMenu({
         <MenuAction action="audit" onRun={to("/audit")}>
           Audit
         </MenuAction>
-        <MenuAction action="settings" onRun={to("/settings")}>
-          Settings
-        </MenuAction>
         <MenuAction
           action="copy-path"
           onRun={() => {

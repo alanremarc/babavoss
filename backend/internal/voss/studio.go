@@ -53,15 +53,15 @@ func serveStudioFile(w http.ResponseWriter, name string) {
 
 // studioStart is what a page of Studio starts with: one home when HomeSlug is set, the voss's own page otherwise.
 type studioStart struct {
-	HomeSlug        string                             `json:"homeSlug,omitempty"`
-	UnknownHome     string                             `json:"unknownHome,omitempty"`
-	Homes           []contracts.ApiHomeSummary         `json:"homes"`
-	Skills          []contracts.ApiSkillSummary        `json:"skills"`
-	Babas           []contracts.ApiBabaSummary         `json:"babas"`
-	Calls           []contracts.HeldCall               `json:"calls"`
-	Status          *contracts.ApiStatusResponse       `json:"status,omitempty"`
-	LayeredSettings *contracts.LayeredSettingsSnapshot `json:"layeredSettings,omitempty"`
-	Promptware      *salience.SkillsView               `json:"promptware,omitempty"`
+	HomeSlug    string                       `json:"homeSlug,omitempty"`
+	UnknownHome string                       `json:"unknownHome,omitempty"`
+	Homes       []contracts.ApiHomeSummary   `json:"homes"`
+	Skills      []contracts.ApiSkillSummary  `json:"skills"`
+	Babas       []contracts.ApiBabaSummary   `json:"babas"`
+	Calls       []contracts.HeldCall         `json:"calls"`
+	Status      *contracts.ApiStatusResponse `json:"status,omitempty"`
+	Settings    *contracts.SettingsSnapshot  `json:"settings,omitempty"`
+	Promptware  *salience.SkillsView         `json:"promptware,omitempty"`
 }
 
 // serveStudio serves Studio's page. The first part of the path alone decides which home it shows.
@@ -71,9 +71,8 @@ func (v *Voss) serveStudio(w http.ResponseWriter, r *http.Request) {
 	homes, _ := v.listHomes(ctx, "")
 
 	start := studioStart{Calls: v.held.all()}
-	homeDir := ""
 	if i := slices.IndexFunc(homes.Homes, func(home contracts.ApiHomeSummary) bool { return home.Slug == slug }); i >= 0 {
-		homeDir = v.abs(homes.Homes[i].Path)
+		homeDir := v.abs(homes.Homes[i].Path)
 		start.HomeSlug = slug
 		start.Homes = homes.Homes[i : i+1]
 		babas, _ := v.listBabas(ctx, true, false)
@@ -96,9 +95,9 @@ func (v *Voss) serveStudio(w http.ResponseWriter, r *http.Request) {
 	}
 
 	settings := contracts.DefaultStudioSettings
-	if layered, err := v.layeredSettings(ctx, homeDir); err == nil {
-		settings = layered.Effective
-		start.LayeredSettings = &layered
+	if snapshot, err := v.settingsSnapshot(ctx); err == nil {
+		settings = snapshot.Effective
+		start.Settings = &snapshot
 	}
 	html := studioembed.RenderStudioHTML(studioembed.RenderOptions{
 		Port:        v.port(),

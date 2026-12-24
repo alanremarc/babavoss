@@ -221,7 +221,7 @@ func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage
 	))
 	header.Set("X-Baba-Token", token)
 
-	settings, err := v.studioSettings(r.Context(), page.homeDir)
+	settings, err := v.studioSettings(r.Context())
 	if err != nil {
 		settings = contracts.DefaultStudioSettings
 	}
@@ -235,7 +235,7 @@ func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage
 	if page.settings {
 		script.Page = "settings"
 	}
-	if own, err := v.skillSettings(r.Context(), page.skill, page.homeDir); err == nil {
+	if own, err := v.skillSettings(r.Context(), page.skill); err == nil {
 		script.SkillSettings = &own
 	}
 	return addPageScript(html, script)

@@ -119,10 +119,8 @@ func namedCalls(raw any) ([]contracts.NamedCall, []string) {
 		kind, _ := said["kind"].(string)
 		one := contracts.NamedCall{Call: contracts.HostCallName(call), Label: label, Kind: contracts.CallKind(kind)}
 
-		if _, own := blueprintCallName(one.Call); own {
-			problems = append(problems, fmt.Sprintf("%s names %s, which needs no name: leave it out", at, one.Call))
-		} else if !slices.Contains(contracts.NameableCalls, one.Call) {
-			problems = append(problems, fmt.Sprintf("%s.call must be one of %s, not %q", at, listOf(contracts.NameableCalls), call))
+		if !slices.Contains(contracts.HostCallNames, one.Call) {
+			problems = append(problems, fmt.Sprintf("%s.call must be one of %s, not %q", at, listOf(contracts.HostCallNames), call))
 		}
 		if !slices.Contains(contracts.CallKinds, one.Kind) {
 			problems = append(problems, fmt.Sprintf("%s.kind must be one of %s, not %q", at, listOf(contracts.CallKinds), kind))

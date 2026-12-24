@@ -92,10 +92,6 @@ func TestUnnamedCall(t *testing.T) {
 			t.Fatalf("label %q is not named for host.exec: %s, %v", given, raw, err)
 		}
 	}
-
-	if event, raw, _ = b.run(contracts.CallBlueprintRead, nil); event.Unnamed || event.Label != "Read blueprint state" {
-		t.Fatalf("a call on blueprint state needs no name: %s", raw)
-	}
 }
 
 func TestSensitiveAndNetworkRecording(t *testing.T) {

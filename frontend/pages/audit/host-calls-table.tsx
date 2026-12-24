@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "babavoss/ui"
-import type { AuditEvent, CallControl, CallControls, CallKind, CallRule, ConfigLayer } from "../../../sdk/contracts/index.ts"
+import type { AuditEvent, CallControl, CallControls, CallKind, CallRule } from "../../../sdk/contracts/index.ts"
 import { resolveCallControl } from "../../../sdk/core/calls.ts"
 import { formatMs } from "../../core/figures.ts"
 import {
@@ -63,16 +63,11 @@ function Figures({ stats }: { readonly stats: CallStats }) {
 export function HostCallsTable({
   events,
   controls,
-  layer,
-  layerControls,
   onChange,
 }: {
   readonly events: readonly AuditEvent[]
-  /** What applies here, all layers merged. */
+  /** The controls the person set. */
   readonly controls: CallControls | undefined
-  /** The layer an edit is written to, and what it already holds. */
-  readonly layer: ConfigLayer
-  readonly layerControls: CallControls | undefined
   readonly onChange: (next: CallControls) => void
 }) {
   const groups = useMemo(() => groupHostCalls(events, controls), [events, controls])
@@ -81,8 +76,7 @@ export function HostCallsTable({
     const call = { ...("label" in target ? { label: target.label } : {}), ...(kind ? { kind } : {}) }
     const value = resolveCallControl(controls, call, cause)
     const isSet = ruleOf(controls, target)?.[cause] !== undefined
-    const setHere = ruleOf(layerControls, target)?.[cause] !== undefined
-    const apply = (next: CallControl | null) => onChange(editControls(layerControls, target, cause, next))
+    const apply = (next: CallControl | null) => onChange(editControls(controls, target, cause, next))
 
     return (
       <DropdownMenu key={cause}>
@@ -106,10 +100,10 @@ export function HostCallsTable({
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-          {setHere && (
+          {isSet && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => apply(null)}>Reset {layer} value</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => apply(null)}>Reset</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>

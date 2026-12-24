@@ -7,10 +7,10 @@ import type { HostCallName } from "./firmware.ts"
 export type CallKind = "read" | "change" | "send" | "run"
 
 /**
- * One host call a firmware says it can make. The author writes it for the person. A call on blueprint state needs none.
+ * One host call a firmware says it can make. The author writes it for the person.
  */
 export interface NamedCall {
-  readonly call: Exclude<HostCallName, `host.blueprint.${string}`>
+  readonly call: HostCallName
   /** A short human name on one line, such as "Post MR comment". Every call has one of its own. */
   readonly label: string
   readonly kind: CallKind
@@ -33,7 +33,7 @@ export interface CallRule {
   readonly agent?: CallControl
 }
 
-// The `calls` key of settings*.json. A label rule beats a kind rule.
+// The `calls` key of settings.json. A label rule beats a kind rule.
 export interface CallControls {
   readonly kinds?: Readonly<Partial<Record<CallKind, CallRule>>>
   readonly labels?: Readonly<Record<string, CallRule>>

@@ -9,10 +9,6 @@ export const ERROR_CODES = {
   E_OFF: "E_OFF",
   // The operation waits on the person's answer to a held host call.
   E_WAITING: "E_WAITING",
-  // Blueprint state changed since the version a write names.
-  E_STALE: "E_STALE",
-  // A blueprint state file is not valid JSON.
-  E_BROKEN_STATE: "E_BROKEN_STATE",
   E_NOT_FOUND: "E_NOT_FOUND",
   E_INVALID_REQUEST: "E_INVALID_REQUEST",
   // Another voss runs this baba.

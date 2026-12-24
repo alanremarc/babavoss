@@ -4,7 +4,6 @@ import type { CallKind, CallOutcome } from "./calls.ts"
 import type { ErrorCode } from "./errors.ts"
 import type { HostCallName } from "./firmware.ts"
 import type { BabaStatus, BabaTransitionReason } from "./baba.ts"
-import type { ConfigLayer } from "./settings.ts"
 
 export type AuditActor = "agent" | "person" | "system"
 
@@ -170,20 +169,9 @@ export interface AuditSettingsPatch {
   readonly thresholds?: Partial<DiagnosticThresholds>
 }
 
-export interface LayeredAuditSettings {
+/** The audit settings that count, those of them the person set, and the file that keeps these. */
+export interface AuditSettingsSnapshot {
   readonly effective: AuditSettings
-  readonly layers: {
-    readonly person: AuditSettingsPatch
-    readonly home?: AuditSettingsPatch
-    readonly local?: AuditSettingsPatch
-  }
-  readonly files: {
-    readonly person: string
-    readonly home?: string
-    readonly local?: string
-  }
-  readonly origins: {
-    readonly enabled: "default" | ConfigLayer
-    readonly thresholds: Readonly<Record<keyof DiagnosticThresholds, "default" | ConfigLayer>>
-  }
+  readonly set: AuditSettingsPatch
+  readonly file: string
 }

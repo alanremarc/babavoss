@@ -285,16 +285,7 @@
       }
     },
     exec: (params) => call("host.exec", params),
-    net: (params) => call("host.net", params),
-    blueprint: {
-      read: () => call("host.blueprint.read", {}),
-      write: ({ state, version }) => call("host.blueprint.write", { state, version }),
-      watch: async (onChange) => {
-        const { watchId } = await call("host.blueprint.watch", {});
-        watchHandlers.set(watchId, (event) => onChange({ version: event.version || "" }));
-        return { close: async () => { watchHandlers.delete(watchId); } };
-      }
-    }
+    net: (params) => call("host.net", params)
   };
 
   // Track window.__baba registration and say that it is ready at most once.

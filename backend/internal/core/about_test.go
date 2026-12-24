@@ -83,7 +83,6 @@ func TestCheckAboutTeachesHowToNameACall(t *testing.T) {
 		"about.calls must be an array":                    map[string]any{},
 		"about.calls[0] must be an object":                []any{"host.exec"},
 		`about.calls[0].call must be one of host.fs.read`: []any{named(map[string]any{"call": "exec"})},
-		"host.blueprint.read, which needs no name":        []any{named(map[string]any{"call": "host.blueprint.read"})},
 		"kind must be one of read, change, send, run":     []any{named(map[string]any{"kind": "teleport"})},
 		"about.calls[0].label must be one line":           []any{named(map[string]any{"label": " Build\n"})},
 		`about.calls[1].label "Build" is taken`:           []any{named(nil), named(map[string]any{"call": "host.net"})},

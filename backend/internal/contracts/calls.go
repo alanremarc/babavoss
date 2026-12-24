@@ -28,9 +28,6 @@ type NamedCall struct {
 	Sensitive bool `json:"sensitive,omitempty"`
 }
 
-// NameableCalls lists the host calls a firmware names. Those on blueprint state need no name.
-var NameableCalls = []HostCallName{CallFsRead, CallFsWrite, CallFsWatch, CallExec, CallNet}
-
 // CallLabel is the part of every host.* params object that says which named call this is.
 type CallLabel struct {
 	Label string `json:"label,omitempty"`
@@ -62,7 +59,7 @@ type CallRule struct {
 	Agent  CallControl `json:"agent,omitempty"`
 }
 
-// CallControls is the `calls` key of settings*.json. A label rule beats a kind rule.
+// CallControls is the `calls` key of settings.json. A label rule beats a kind rule.
 type CallControls struct {
 	Kinds  map[CallKind]CallRule `json:"kinds,omitempty"`
 	Labels map[string]CallRule   `json:"labels,omitempty"`

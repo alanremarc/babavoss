@@ -13,7 +13,6 @@ description: >-
 - **Blueprint, baba:** the voss makes babas from a blueprint, and one home can hold many. `baba skills` lists the blueprints of a home and says when to make a baba from each.
 - **Home:** the folder a baba lives in. Each git worktree is its own home.
 - **Asleep, awake, shown:** a baba sleeps on disk, runs in the voss, or runs while a browser tab shows it. Any read or action wakes it with its state.
-- **Blueprint state:** what all babas of one blueprint in a home share, tracked by git in `.baba/blueprints/<skill>.json`.
 
 ## When opening Baba Studio
 
@@ -48,13 +47,13 @@ baba diagnose [babaId]                        what the audit log says went wrong
 - **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
 - **Attend — `202`, waiting (exit code `4`):** The person must approve a host call. Tell them which one, share the URL, and do not repeat the action. Your next `baba` command says how it ended.
 - **Mute — Going around a no:** `E_DECLINED` and `E_OFF` are the person's decision. Never do the same thing in the shell. Stop and ask.
-- **Mute — Editing state files:** Never write into `.baba/babas/` or `.baba/blueprints/`. The one exception is a git conflict in a blueprint state file, which you resolve like any other.
+- **Mute — Editing state files:** Never write into `.baba/babas/`.
 - **Attend — Trouble leaves a note:** If a skill or a baba was wrong or unclear, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
 
 ## When writing or fixing a skill
 
 - **What is settled about a good baba: one view told as text and as a screen, what belongs in its state** → [references/authoring.md](references/authoring.md)
-- **`blueprint.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, blueprint state, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
+- **`blueprint.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
 - **A screen from the `babavoss/ui` kit, and skill settings** → [references/ui-kit.md](references/ui-kit.md)
 - **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
 - **Fixing a skill from audit findings and the journal** → [references/evolving.md](references/evolving.md)

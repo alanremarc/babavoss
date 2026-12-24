@@ -132,11 +132,6 @@ func (r *Runner) prepare(
 		return call, nil
 
 	default:
-		if run := r.blueprintCall(method, params, home, callCtx); run != nil {
-			call.target = core.BlueprintStatePath(callCtx.Skill.Name)
-			call.run = run
-			return call, nil
-		}
 		return call, notDeclared(fmt.Sprintf("there is no host call %q", method))
 	}
 }
