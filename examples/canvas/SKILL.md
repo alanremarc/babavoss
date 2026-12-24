@@ -1,18 +1,19 @@
 ---
 name: canvas
 description: >-
-  Use when the person wants to think a question through in space with you: lay out ideas
-  as cards, group them by where they stand, and link them. A canvas keeps the layout across
-  turns and shows it to the person: start one with `babavoss new canvas`.
+  Use when the person wants to think a question through spatially: lay out ideas as cards, group
+  them by proximity, and connect them with labeled links. Start one with `babavoss new canvas`.
 ---
 
 # canvas
 
-> A canvas is a Babavoss session: it keeps its state, you read and change it with `babavoss`, and the person sees and moves the same cards on a screen.
+Spatial card-and-link session shared by you (`babavoss` CLI) and the person (browser screen).
 
-- **Start one:** `babavoss new canvas` in the project. Pass the link it prints on to the person.
-- **Go on with one:** `babavoss list --all` shows the sessions there are. Use the canvas about the same question before you start another.
-- **Then follow its text:** `babavoss <name>` says what stands where and what you can do next, and at which gen.
-- **Read again:** `babavoss <name> --since N` shows only what changed since gen N.
-- **Act:** `babavoss <name> add title="One idea" near=c1 --gen N`. If the answer is `409`, the person or another agent was here first: read what changed, then decide again.
-- **If `babavoss` is missing:** `curl -fsSL https://babavoss.org/install.sh | sh`
+```text
+START / RESUME   babavoss list --all                reuse matching canvas before creating a new one
+                 babavoss new canvas                create canvas; share printed URL with the person
+READ & DIFF      babavoss <name>                    read full view and current gen
+                 babavoss <name> --since N          read stateless diff since gen N
+MUTATE (CAS)     babavoss <name> add title="…" --gen N   act at gen N (`409` -> read diff first)
+INSTALL BINARY   curl -fsSL https://babavoss.org/install.sh | sh   (if `babavoss` is not on PATH)
+```

@@ -1,41 +1,42 @@
-# Improving a Skill from Evidence
+[← Babavoss Skill](../SKILL.md)
 
-> **Evidence first:** Change a skill because of something that happened: an entry in `babavoss audit`, a journal note, or a correction by the person. Mend the program before the prose, because a clearer fact, action, or refusal works every time and costs no attention.
+# Evolving a Skill from Audit & Journal Evidence
 
-## When trouble appears in the middle of work
+Evidence-driven loop for improving a skill's program, screen, and promptware.
 
-- ~~Rewrite the skill now~~ → **Write a note and finish:** `babavoss <name|skill> journal "expected X, got Y, did Z"`. Change the skill at once only if the person asks or it blocks the work.
+---
 
-## When you set out to improve one
-
-- **Attend — Read both records first:** `babavoss audit` and the skill's journal, also at `/-/audit` in the HUD. A note marked stale was written against an earlier program: check whether it still happens.
-- **Attend — A note is a lead, not proof.** Look up the events around it.
-- **Attend — Look for what repeats.** One `422` is a slip. The same `422` from several agents is a view that promised too much.
-
-## When choosing where to mend
-
-- **The program > a rule in `SKILL.md`:** A rule competes for attention in every turn.
-  - **Reject:** A line that tells agents not to forget a param.
-  - **Prefer:** Not offering the action yet, reading the id from `context.route`, or a refusal that names every gap.
+## 1. Evidence Loop
 
 ```text
-what the audit or journal shows              what to do in program.ts
-an offered action often gets 422             offer it only when it can succeed; say in a fact what blocks it
-several 422 in a row before one 200          name every gap, and the legal values, in one reason
-large views                                  shorten the overview; move detail to a route of its own
-diffs almost as large as the view            split parts; keep keys stable; keep guidance apart from what changes
-409 again and again                          make actions smaller; stop saving what is not worth it
-the same route read over and over            put the missing fact where agents read; tell them about babavoss wait
-E_NOT_DECLARED                               declare the path in about.paths, or stop reaching for it
-an unnamed call                              declare it in about.calls, or use the label that is there
-slow views                                   read less, or keep a result between views
-status error after a build                   list the old schema again and migrate it in boot
+DURING TASK WORK (mid-session friction)
+  Log `babavoss <name|skill> journal "expected X, got Y, did Z"` and finish the user's task.
+  Modify the skill immediately only when blocked or explicitly asked.
+
+DURING SKILL EVOLUTION
+  1. Inspect   Read `babavoss audit` + `babavoss journal --skill <k>` (`/-/audit`); check `stale`
+  2. Diagnose  Correlate repeated `422`s, `409`s, unnamed calls, or polling around journal notes
+  3. Fix code  Mend `program.ts` (`facts`, `actions`, `text`, `422` reasons) before `SKILL.md`
+  4. Prove     Add regression spec in `program.spec.ts`, then rebuild into `$BABAVOSS_DIST/<skill>/`
 ```
 
-If the wrong skill was loaded, or an agent did not know when to start a session, sharpen the description in `SKILL.md`.
+---
 
-## When the change is in
+## 2. Symptom -> Fix Map
 
-- **Attend — Prove it:** Add a spec for the failure, with the exact text or refusal, and build. Active sessions restart on the new program by themselves.
-- **Attend — Every new line in `SKILL.md` replaces one.**
-- **Boundary:** Never invent journal notes to justify a change. Tell the person when a skill needs more paths or calls than before.
+```text
+EVIDENCE IN `audit` / `journal`               FIX IN `program.ts` / `SKILL.md`
+────────────────────────────────────────────  ──────────────────────────────────────────────────
+Offered action repeatedly returns `422`       Offer only when valid; expose blocker in `facts`
+Multiple `422` retries before one `200`       Report all param gaps and legal values in 1 reason
+Oversized `view_bytes`                        Trim `/` overview; move detail to sub-routes
+`diff_bytes` nearly equals `view_bytes`       Split `TextPart`s by ID `key`; isolate `how`
+Frequent `409` conflicts                      Keep hover/selection in `screen`; narrow actions
+Repeated reads of unchanged route             Expose missing fact; use `babavoss wait --since N`
+`E_NOT_DECLARED` on `host.fs`                 Add glob in `about.paths` (with user nod) or drop
+`unnamed` call in `babavoss audit --unnamed`  Declare `{ call, label }` in `about.calls`
+`status: error` (`E_SCHEMA`) after rebuild    Keep older schema in `schemas` & migrate in `boot`
+Wrong skill triggered (or missed)             Sharpen `SKILL.md` trigger (replace, don't append)
+```
+
+- **Boundaries:** Never fabricate journal entries; inform the user whenever expanding `about.paths` or `about.calls`.
