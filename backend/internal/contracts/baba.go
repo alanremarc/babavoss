@@ -23,7 +23,9 @@ const (
 	BabaTransitionStopped  BabaTransitionReason = "stopped" // its firmware ended by itself
 	BabaTransitionShutdown BabaTransitionReason = "shutdown"
 	BabaTransitionReset    BabaTransitionReason = "reset"
-	BabaTransitionUndo     BabaTransitionReason = "undo" // a snapshot was put back
+	BabaTransitionUndo     BabaTransitionReason = "undo"   // a snapshot was put back
+	BabaTransitionFork     BabaTransitionReason = "fork"   // it starts here, as a fork of another baba
+	BabaTransitionForked   BabaTransitionReason = "forked" // another baba started as a fork of it
 )
 
 // BabaNoticeKind categorizes human-first lifecycle notices delivered to agents.

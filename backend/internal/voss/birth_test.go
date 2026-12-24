@@ -38,7 +38,9 @@ func TestBirthByDefault(t *testing.T) {
 		t.Fatal("a name from birth is not a change")
 	}
 
-	b.act(b.v, b.open(b.v, id), "inc", 0)
+	id = b.open(b.v, "")
+	row = b.row(b.v, id)
+	b.act(b.v, id, "inc", 0)
 	b.close(b.v, id)
 	if env := b.saved(id); env.Name != row.Name || env.Avatar != core.DefaultAvatar(id) || env.Chosen {
 		t.Fatalf("saved %+v", env)
@@ -105,7 +107,7 @@ func TestNamesAreUniqueInTheVoss(t *testing.T) {
 	other := t.TempDir()
 	makeTool(t, other, "counter", withBirth(`() => ({ name: "Kuro" })`))
 	first := b.open(b.v, "")
-	second, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: other})
+	second, err := b.v.newBaba(context.Background(), contracts.ApiNewBabaRequest{Tool: "counter", Folder: other})
 	if err != nil {
 		t.Fatal(err)
 	}

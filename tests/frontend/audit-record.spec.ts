@@ -28,6 +28,9 @@ describe("what an event says", () => {
     expect(lineOf(life({ actor: "person" })).text).toBe("You opened it")
     expect(lineOf(life({ actor: "system", reason: "unused" })).text).toBe("Fell asleep, nobody used it")
     expect(lineOf(life({ actor: "system", reason: "reset" })).text).toBe("Reset")
+    const other = { babaId: "review-2", name: "Kiri", gen: 4 }
+    expect(lineOf(life({ actor: "system", reason: "fork", other }))).toMatchObject({ text: "Started as a fork", detail: "of Kiri, gen 4" })
+    expect(lineOf(life({ actor: "system", reason: "forked", other }))).toMatchObject({ text: "Forked", detail: "as Kiri, gen 4" })
     // A log can hold a reason this Studio does not know.
     expect(lineOf(life({ actor: "system", reason: "state_restore" as AuditBabaEvent["reason"] })).text).toBe("The baba: state restore")
   })

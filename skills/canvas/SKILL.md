@@ -44,4 +44,4 @@ bun test ./skills/canvas tests/e2e/text.spec.ts
 bun run build:skills
 ```
 
-For the screen, start a voss that is not the live one (`BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`), copy `skills/canvas` into a scratch folder, and `baba open canvas` there.
+For the screen, start a voss that is not the live one (`BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`), copy `skills/canvas` into a scratch folder, and `baba new canvas` there.

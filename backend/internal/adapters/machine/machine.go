@@ -1,4 +1,4 @@
-// Package machine answers what the voss and the CLI ask of the computer: its name, its processes, and a new run of this program.
+// Package machine answers what the voss and the CLI ask of the computer: its name, its processes, its browser, and a new run of this program.
 package machine
 
 import (
@@ -80,6 +80,23 @@ func (Machine) CPUTime() time.Duration {
 // Executable is the path of this program.
 func (Machine) Executable() (string, error) {
 	return os.Executable()
+}
+
+// OpenBrowser shows a page in the person's browser, and does not wait for it.
+func (Machine) OpenBrowser(url string) error {
+	opener := "open"
+	if runtime.GOOS == "linux" {
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return errors.New("this session has no display")
+		}
+		opener = "xdg-open"
+	}
+	cmd := exec.Command(opener, url)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
 }
 
 // Relaunch starts this program again, on its own and without output.

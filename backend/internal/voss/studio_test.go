@@ -53,7 +53,7 @@ func TestStudioShowsEveryBabaAndTheToolsOfOneFolder(t *testing.T) {
 	opened := map[string]contracts.ApiOpenBabaResponse{}
 	for name, dir := range dirs {
 		makeTool(t, dir, name, scopeJS(name))
-		baba, err := v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Tool: name, Folder: dir})
+		baba, err := v.newBaba(t.Context(), contracts.ApiNewBabaRequest{Tool: name, Folder: dir})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -78,6 +78,8 @@ export interface AuditBabaEvent extends AuditEventBase {
   readonly reason: BabaTransitionReason
   // On the event that starts a run: what every chance value of the run follows from.
   readonly seed?: string
+  /** The baba at the other end of a fork, and the gen of the state both have. */
+  readonly other?: { readonly babaId: string; readonly name: string; readonly gen: number }
 }
 
 export type AuditEvent =

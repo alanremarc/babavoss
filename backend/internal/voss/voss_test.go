@@ -68,7 +68,7 @@ func TestStopSavesQuietState(t *testing.T) {
 		WatchTools: boolPtr(false), VMRunner: vm.NewQuickJS(),
 	})
 	ctx := context.Background()
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "alpha", Folder: folder})
+	opened, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "alpha", Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

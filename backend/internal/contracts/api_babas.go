@@ -1,4 +1,4 @@
-// HTTP bodies to list, open, close, reload, reset, name, and draw babas.
+// HTTP bodies to list, start, open, fork, close, reload, reset, name, and draw babas.
 package contracts
 
 // ApiBabaSummary is a baba row returned by GET /__api/babas.
@@ -45,15 +45,23 @@ type ApiAddressResponse struct {
 	BabaID string `json:"babaId"`
 }
 
-// ApiOpenBabaRequest is sent to POST /__api/babas.
-type ApiOpenBabaRequest struct {
-	Tool   string `json:"tool"`
-	BabaID string `json:"babaId,omitempty"`
-	// Folder is the folder a new baba points at.
+// ApiNewBabaRequest is sent to POST /__api/babas. A new baba starts from a tool of its folder, by name, or from the firmware
+// at the absolute path File.
+type ApiNewBabaRequest struct {
+	Tool string `json:"tool,omitempty"`
+	File string `json:"file,omitempty"`
+	// Folder is the folder the baba points at.
 	Folder string `json:"folder,omitempty"`
 }
 
-// ApiOpenBabaResponse is returned by POST /__api/babas.
+// ApiForkBabaRequest is the body of POST /__api/babas/<babaId>/fork. Without a gen the fork starts from the present state,
+// and else from the snapshot of that gen.
+type ApiForkBabaRequest struct {
+	Gen *int `json:"gen,omitempty"`
+}
+
+// ApiOpenBabaResponse says how a baba stands and where to reach it. It is returned by POST /__api/babas for a new baba, by
+// POST /__api/babas/<babaId>/fork for the fork, and by POST /__api/babas/<babaId>/open and /give for the baba itself.
 type ApiOpenBabaResponse struct {
 	BabaID    string     `json:"babaId"`
 	Tool      string     `json:"tool"`
@@ -62,22 +70,13 @@ type ApiOpenBabaResponse struct {
 	Gen       int        `json:"gen"`
 	URL       string     `json:"url"`
 	StudioURL string     `json:"studioUrl"`
-	Resumed   bool       `json:"resumed"`
-	Waits     string     `json:"waits,omitempty"` // why the baba cannot run now
+	Version   string     `json:"version,omitempty"` // of the firmware it runs, or ran last
+	Waits     string     `json:"waits,omitempty"`   // why the baba cannot run now
 }
 
-// ApiGiveRequest is sent to POST /__api/give. File is the absolute path of a firmware. Without To, the voss makes a new
-// baba from it that points at Folder; with To, that baba takes it as its firmware.
+// ApiGiveRequest is the body of POST /__api/babas/<babaId>/give. File is the absolute path of a firmware.
 type ApiGiveRequest struct {
-	File   string `json:"file"`
-	To     string `json:"to,omitempty"`
-	Folder string `json:"folder,omitempty"`
-}
-
-// ApiGiveResponse is returned by POST /__api/give: the baba that has the firmware now.
-type ApiGiveResponse struct {
-	ApiOpenBabaResponse
-	Version string `json:"version"`
+	File string `json:"file"`
 }
 
 // ApiCloseBabaResponse is returned by POST /__api/babas/<babaId>/close.

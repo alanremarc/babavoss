@@ -21,6 +21,9 @@ func (v *Voss) closeBaba(ctx context.Context, target string) (contracts.ApiClose
 		return contracts.ApiCloseBabaResponse{}, err
 	}
 	if err := v.acquireToEnd(ctx, baba, asleepReason); err != nil {
+		if v.liveBaba(baba.id) != baba { // that ended the start of a new baba, and nothing is left of it
+			return contracts.ApiCloseBabaResponse{OK: true, BabaID: baba.id}, nil
+		}
 		return contracts.ApiCloseBabaResponse{}, err
 	}
 	defer baba.release()

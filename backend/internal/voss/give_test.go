@@ -1,4 +1,4 @@
-// Tests for giving a firmware file: to nothing, and to a baba there is.
+// Tests for firmware files: a new baba from one, and one given to a baba there is.
 package voss
 
 import (
@@ -16,20 +16,32 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// give asks for POST /__api/give and expects the status.
-func (b *counterBench) give(file, to string, status int) (contracts.ApiGiveResponse, string) {
+// startFrom starts a baba from a firmware file and expects the status.
+func (b *counterBench) startFrom(file string, status int) (contracts.ApiOpenBabaResponse, string) {
 	b.t.Helper()
-	got, body := b.api(b.info, http.MethodPost, "/__api/give", contracts.ApiGiveRequest{File: file, To: to, Folder: b.folder})
+	return b.ask("/__api/babas", contracts.ApiNewBabaRequest{File: file, Folder: b.folder}, status)
+}
+
+// give gives a baba a firmware file and expects the status.
+func (b *counterBench) give(id, file string, status int) (contracts.ApiOpenBabaResponse, string) {
+	b.t.Helper()
+	return b.ask("/__api/babas/"+id+"/give", contracts.ApiGiveRequest{File: file}, status)
+}
+
+// ask posts a request that is answered with how a baba stands, and expects the status.
+func (b *counterBench) ask(path string, body any, status int) (contracts.ApiOpenBabaResponse, string) {
+	b.t.Helper()
+	got, text := b.api(b.info, http.MethodPost, path, body)
 	if got != status {
-		b.t.Fatalf("give %s to %q = %d %s, want %d", file, to, got, body, status)
+		b.t.Fatalf("POST %s %+v = %d %s, want %d", path, body, got, text, status)
 	}
-	var answer contracts.ApiGiveResponse
+	var answer contracts.ApiOpenBabaResponse
 	if status == http.StatusOK {
-		if err := json.Unmarshal([]byte(body), &answer); err != nil {
+		if err := json.Unmarshal([]byte(text), &answer); err != nil {
 			b.t.Fatal(err)
 		}
 	}
-	return answer, body
+	return answer, text
 }
 
 // file writes a firmware outside every skill folder.
@@ -40,11 +52,11 @@ func (b *counterBench) file(name, js string) string {
 	return file
 }
 
-func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
+func TestABabaStartsFromAFileAndTheVossRemembersIt(t *testing.T) {
 	b := newCounterBench(t)
 	file := b.file("tally.js", scopeJS("tally"))
-	given, _ := b.give(file, "", http.StatusOK)
-	if given.Tool != "tally" || given.Resumed || given.Status != contracts.BabaAwake || given.Version != core.BlobHash([]byte(scopeJS("tally"))) {
+	given, _ := b.startFrom(file, http.StatusOK)
+	if given.Tool != "tally" || given.Status != contracts.BabaAwake || given.Version != core.BlobHash([]byte(scopeJS("tally"))) {
 		t.Fatalf("given = %+v", given)
 	}
 	b.act(b.v, given.BabaID, "add", 0)
@@ -62,7 +74,7 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 	if err != nil || len(listed.Tools) != 2 || listed.Tools[0].Name != "counter" || listed.Tools[1].Name != "tally" || listed.Tools[1].Path != file {
 		t.Fatalf("listed %+v, %v", listed, err)
 	}
-	if opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "tally", Folder: b.folder}); err != nil || opened.BabaID == given.BabaID {
+	if opened, err := v.newBaba(context.Background(), contracts.ApiNewBabaRequest{Tool: "tally", Folder: b.folder}); err != nil || opened.BabaID == given.BabaID {
 		t.Fatalf("open tally = %+v, %v", opened, err)
 	}
 	other, err := v.listTools(context.Background(), t.TempDir(), contracts.ScopeAll)
@@ -76,7 +88,7 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 
 func TestABabaWithoutAScreenHasAPageThatSaysSo(t *testing.T) {
 	b := newCounterBench(t)
-	given, _ := b.give(b.file("tally.js", scopeJS("tally")), "", http.StatusOK)
+	given, _ := b.startFrom(b.file("tally.js", scopeJS("tally")), http.StatusOK)
 	get := func(path string) *http.Response {
 		return doReq(t, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", b.info.Port, path), fmt.Sprintf("tally.%s.localhost:%d", given.BabaID, b.info.Port), nil, nil)
 	}
@@ -91,23 +103,23 @@ func TestABabaWithoutAScreenHasAPageThatSaysSo(t *testing.T) {
 	}
 }
 
-func TestAGivenFileOfAToolIsNotRemembered(t *testing.T) {
+func TestTheFileOfAToolIsNotRemembered(t *testing.T) {
 	b := newCounterBench(t)
-	given, _ := b.give(b.firmware(), "", http.StatusOK)
+	given, _ := b.startFrom(b.firmware(), http.StatusOK)
 	b.expect(b.v, given.BabaID, "v1", 0, 0)
 	if paths, err := b.v.given.Paths(); err != nil || len(paths) != 0 {
 		t.Fatalf("remembered %v, %v", paths, err)
 	}
 }
 
-func TestGiveRefusesWhatIsNoFirmware(t *testing.T) {
+func TestNoBabaStartsFromWhatIsNoFirmware(t *testing.T) {
 	b := newCounterBench(t)
 	broken := b.file("broken.js", `throw new Error("half a build")`)
-	if _, body := b.give(broken, "", http.StatusUnprocessableEntity); !strings.Contains(body, "half a build") {
+	if _, body := b.startFrom(broken, http.StatusUnprocessableEntity); !strings.Contains(body, "half a build") {
 		t.Fatalf("a broken file: %s", body)
 	}
-	b.give(broken+".gone", "", http.StatusNotFound)
-	b.give("firmware.js", "", http.StatusBadRequest)
+	b.startFrom(broken+".gone", http.StatusNotFound)
+	b.startFrom("firmware.js", http.StatusBadRequest)
 	if given, err := b.v.given.Paths(); err != nil || len(given) != 0 {
 		t.Fatalf("remembered %v, %v", given, err)
 	}
@@ -117,7 +129,7 @@ func TestABabaOfAGivenFileFollowsTheFile(t *testing.T) {
 	b := newCounterBench(t)
 	old := b.open(b.v, "")
 	b.act(b.v, old, "inc", 0)
-	given, _ := b.give(b.file("mine.js", counterJS("mine", takesState)), "", http.StatusOK)
+	given, _ := b.startFrom(b.file("mine.js", counterJS("mine", takesState)), http.StatusOK)
 	b.expect(b.v, given.BabaID, "mine", 0, 0)
 	b.expect(b.v, b.open(b.v, ""), "v1", 0, 0) // the folder's own tool of that name stands before a given file
 
@@ -132,8 +144,8 @@ func TestGiveToABabaThatTakesIt(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	b.act(b.v, id, "peek", 1) // quiet, so only the running firmware knows it
 	file := b.file("mine.js", counterJS("mine", takesState))
-	given, _ := b.give(file, id, http.StatusOK)
-	if given.BabaID != id || !given.Resumed || given.Gen != 1 {
+	given, _ := b.give(id, file, http.StatusOK)
+	if given.BabaID != id || given.Gen != 1 {
 		t.Fatalf("given = %+v", given)
 	}
 	b.expect(b.v, id, "mine", 2, 1)
@@ -161,7 +173,7 @@ func TestGiveToABabaThatRefusesIt(t *testing.T) {
 	running := b.v.vmOf(b.v.liveBaba(id)).ID()
 	file := b.file("mine.js", counterJS("mine", `throw new Error("no field m")`))
 	for range 2 { // each time somebody asks, it is tried
-		if _, body := b.give(file, id, http.StatusUnprocessableEntity); !strings.Contains(body, "refused the state: no field m") {
+		if _, body := b.give(id, file, http.StatusUnprocessableEntity); !strings.Contains(body, "refused the state: no field m") {
 			t.Fatalf("refused with %s", body)
 		}
 	}
@@ -184,7 +196,7 @@ func TestGiveBringsBackABabaThatWaits(t *testing.T) {
 	b.built(counterJS("v2", `throw new Error("cannot read it")`))
 	b.expectWaits(id, "cannot read it")
 	fixed := b.file("fixed.js", counterJS("fixed", takesState))
-	if given, _ := b.give(fixed, id, http.StatusOK); given.Status != contracts.BabaAwake {
+	if given, _ := b.give(id, fixed, http.StatusOK); given.Status != contracts.BabaAwake {
 		t.Fatalf("given = %+v", given)
 	}
 	b.expect(b.v, id, "fixed", 1, 1)
@@ -198,8 +210,8 @@ func TestGiveBringsBackABabaThatWaits(t *testing.T) {
 	b.v.firmwareChanged(fixed)
 	b.expectWaits(id, "cannot read it")
 	b.close(b.v, id)
-	b.give(other, id, http.StatusUnprocessableEntity)
-	if given, _ := b.give(b.file("late.js", counterJS("late", takesState)), id, http.StatusOK); given.Status != contracts.BabaAsleep {
+	b.give(id, other, http.StatusUnprocessableEntity)
+	if given, _ := b.give(id, b.file("late.js", counterJS("late", takesState)), http.StatusOK); given.Status != contracts.BabaAsleep {
 		t.Fatalf("given = %+v", given)
 	}
 	if row := b.row(b.v, id); row.Waits != "" {
@@ -214,7 +226,7 @@ func TestGiveFirmwareOfAnotherName(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	name := b.row(b.v, id).Name
 	file := b.file("tally.js", scopeJS("tally"))
-	if given, _ := b.give(file, id, http.StatusOK); given.Tool != "tally" || given.Status != contracts.BabaAwake || given.Gen != 1 || given.Name != name {
+	if given, _ := b.give(id, file, http.StatusOK); given.Tool != "tally" || given.Status != contracts.BabaAwake || given.Gen != 1 || given.Name != name {
 		t.Fatalf("given = %+v", given)
 	}
 	if row := b.row(b.v, id); row.Tool != "tally" || !row.Open || row.Name != name {
@@ -228,7 +240,7 @@ func TestGiveFirmwareOfAnotherName(t *testing.T) {
 	}
 
 	// Asleep it takes another one just as well.
-	if given, _ := b.give(b.firmware(), id, http.StatusOK); given.Tool != "counter" || given.Status != contracts.BabaAsleep {
+	if given, _ := b.give(id, b.firmware(), http.StatusOK); given.Tool != "counter" || given.Status != contracts.BabaAsleep {
 		t.Fatalf("given = %+v", given)
 	}
 	b.expect(b.v, id, "v1", 2, 2)
@@ -262,7 +274,7 @@ func TestAGivenFileBringsWhatLiesBesideIt(t *testing.T) {
 	file := b.file("mine.js", counterJS("mine", takesState))
 	writeFile(t, filepath.Join(filepath.Dir(file), "screen", "index.html"), []byte("<html><head></head><body>mine</body></html>"))
 	writeFile(t, filepath.Join(filepath.Dir(file), "avatar.svg"), []byte(svgCalled("mine")))
-	given, _ := b.give(file, "", http.StatusOK)
+	given, _ := b.startFrom(file, http.StatusOK)
 	if _, body := b.get(b.info, given.BabaID, "/"); !strings.Contains(body, "mine</body>") {
 		t.Fatalf("the page is %s", body)
 	}
@@ -284,7 +296,7 @@ func TestWatcherFollowsAGivenFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "counter.js")
 	writeFile(t, file, []byte(counterJS("v1", takesState)))
 	v, _ := startTestVoss(t, Options{DefaultFolder: folder})
-	given, err := v.give(context.Background(), contracts.ApiGiveRequest{File: file, Folder: folder})
+	given, err := v.newBaba(context.Background(), contracts.ApiNewBabaRequest{File: file, Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,4 +307,28 @@ func TestWatcherFollowsAGivenFile(t *testing.T) {
 		return v.liveBaba(given.BabaID).facts().version() == core.BlobHash([]byte(counterJS("v2", takesState)))
 	})
 	b.expect(v, given.BabaID, "v2", 1, 1)
+}
+
+func TestAnUnknownToolIsAnsweredWithThoseThereAre(t *testing.T) {
+	b := newCounterBench(t)
+	makeTool(t, b.folder, "broken", `throw new Error("half a build")`)
+	_, body := b.ask("/__api/babas", contracts.ApiNewBabaRequest{Tool: "nobody", Folder: b.folder}, http.StatusNotFound)
+	if !strings.Contains(body, "Start a baba from one of these: counter\"") {
+		t.Fatalf("answered %s", body)
+	}
+	_, body = b.ask("/__api/babas", contracts.ApiNewBabaRequest{Tool: "nobody", Folder: t.TempDir()}, http.StatusNotFound)
+	if !strings.Contains(body, "baba new <file>") && !strings.Contains(body, `baba new \u003cfile\u003e`) {
+		t.Fatalf("answered %s", body)
+	}
+	b.expectNoOtherBaba()
+}
+
+func TestNoBabaIsLeftOfFirmwareThatCannotStart(t *testing.T) {
+	b := newCounterBench(t)
+	b.built(strings.Replace(counterJS("v2", takesState), "if (!found) return;", `throw new Error("not today");`, 1))
+	_, body := b.ask("/__api/babas", contracts.ApiNewBabaRequest{Tool: "counter", Folder: b.folder}, http.StatusUnprocessableEntity)
+	if !strings.Contains(body, "No baba was made. ") || !strings.Contains(body, "not today") {
+		t.Fatalf("answered %s", body)
+	}
+	b.expectNoOtherBaba()
 }

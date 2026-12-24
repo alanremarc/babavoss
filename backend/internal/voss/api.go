@@ -30,8 +30,11 @@ func (v *Voss) api() http.Handler {
 	}
 
 	route("GET /__api/babas", v.apiListBabas)
-	route("POST /__api/babas", bodyRoute(v.openBaba))
+	route("POST /__api/babas", bodyRoute(v.newBaba))
 	route("DELETE /__api/babas/{babaId}", babaRoute(v.deleteBaba))
+	route("POST /__api/babas/{babaId}/open", babaRoute(v.openBaba))
+	route("POST /__api/babas/{babaId}/fork", v.apiForkBaba)
+	route("POST /__api/babas/{babaId}/give", v.apiGive)
 	route("POST /__api/babas/{babaId}/close", babaRoute(v.closeBaba))
 	route("POST /__api/babas/{babaId}/reload", babaRoute(v.reloadBaba))
 	route("POST /__api/babas/{babaId}/reset", babaRoute(v.resetBaba))
@@ -39,7 +42,6 @@ func (v *Voss) api() http.Handler {
 	route("GET /__api/babas/{babaId}/snapshots", babaRoute(v.listSnapshots))
 	route("POST /__api/babas/{babaId}/rename", v.apiRenameBaba)
 	route("POST /__api/babas/{babaId}/avatar", v.apiChangeAvatar)
-	route("POST /__api/give", bodyRoute(v.give))
 	route("GET /__api/address", v.apiAddress)
 	route("POST /__api/view", bodyRoute(v.viewForAgent))
 	route("POST /__api/act", bodyRoute(v.actForAgent))

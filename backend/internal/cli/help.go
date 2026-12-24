@@ -10,11 +10,13 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, `baba — opens, reads, and changes the babas of this computer
 
 Usage:
-  baba open                                          Open Baba Studio on this folder
-  baba open <tool> [--id <babaId>]                   Create a baba, or wake the one with this babaId
-  baba give <file> [--to <babaId>]                   Make a baba from a firmware file, or put the file into this baba
+  baba                                               Say where you are, which babas run, what can start here, and how to act
+  baba new <tool or file> [--folder <dir>]           Start a baba from a tool of this folder, or from a firmware file
+  baba fork <babaId> [gen]                           Start a new baba from the state of this one, or from its snapshot of this gen
+  baba give <babaId> <file>                          Hand a baba another firmware file
+  baba open [babaId]                                 Open Baba Studio in the browser, on this folder or on a baba
   baba list [--all]                                  List open babas, those of this folder first (add --all for every saved one)
-  baba tools                                         List the firmware this folder can make a baba from
+  baba tools                                         List the tools this folder can start a baba from
   baba <babaId> [route] [--full]                     Read a baba: what changed since your last read
   baba <babaId> [route] <action> [k=v] --gen N       Run an action on the state you read at gen N
   baba -e "<expr>" -e "<expr>" [--gen N]             Read and act in several steps, one after another
@@ -22,7 +24,7 @@ Usage:
   baba reload <babaId>                               Save a baba and start it again on the firmware at its path
   baba reset <babaId>                                Give a baba a clean state
   baba undo <babaId> [gen]                           Put back the newest snapshot of a baba, or the one of this gen
-  baba snapshots <babaId>                            List what undo can put back
+  baba snapshots <babaId>                            List what undo can put back and fork can start from
   baba rename <babaId> "<name>"                      Name a baba ("" brings back the name from its birth)
   baba avatar <babaId> [file.svg]                    Draw a baba a new avatar, or give it a square SVG
   baba diagnose [babaId]                             Report friction from the audit log
@@ -34,8 +36,6 @@ Usage:
 A <babaId> may be the baba's address instead: its name, or voss/name (`+"`baba list`"+` shows it).
 
 Flags:
-  --id <babaId>      The babaId to create or wake
-  --to <babaId>      The baba that takes the firmware file
   --all              Also list saved babas that are closed
   --gen <N>          The gen you read. An older one gets 409 and the changes since, and does not run
   --full             Read the whole view instead of what changed

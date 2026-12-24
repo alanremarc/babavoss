@@ -240,7 +240,7 @@ description: Sandbox probe promptware.
 
 	// 5. Open a baba without a browser: it gets an id of its own and runs in a VM.
 	ctx := context.Background()
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{
+	opened, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{
 		Tool:   "probe",
 		Folder: folder,
 	})

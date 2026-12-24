@@ -26,7 +26,7 @@ export async function pollUntil(predicate: () => boolean | Promise<boolean>, tim
   }
 }
 
-/** An environment in which nothing reaches the person's own voss or its data folder. */
+/** An environment in which nothing reaches the person's own voss, its data folder, or their browser. */
 function isolatedEnv(dataDir: string, extraEnv: Readonly<Record<string, string>> = {}): Record<string, string | undefined> {
   return {
     ...process.env,
@@ -35,6 +35,8 @@ function isolatedEnv(dataDir: string, extraEnv: Readonly<Record<string, string>>
     BABAVOSS_DATA: dataDir,
     BABAVOSS_PORT: "0",
     BABAVOSS_MODE: "temporary",
+    DISPLAY: "",
+    WAYLAND_DISPLAY: "",
     ...extraEnv,
   }
 }

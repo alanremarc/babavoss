@@ -34,7 +34,7 @@ describe("a view told in text", () => {
 
     expect((await baba("tools")).stdout).toContain("  canvas — Make one to draft and explore an idea in space")
 
-    const opened = await baba("open", "canvas", "--json")
+    const opened = await baba("new", "canvas", "--json")
     const id = (JSON.parse(opened.stdout) as { babaId: string }).babaId
 
     const first = await baba(id)

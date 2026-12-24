@@ -65,7 +65,7 @@ func newMailBench(t *testing.T, dataDir string) *mailBench {
 	folder := t.TempDir()
 	makeTool(t, folder, "mail", mailSource)
 	v, info := startTestVoss(t, Options{DataDir: dataDir, DefaultFolder: folder, WatchTools: boolPtr(false)})
-	opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "mail", Folder: folder})
+	opened, err := v.newBaba(context.Background(), contracts.ApiNewBabaRequest{Tool: "mail", Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

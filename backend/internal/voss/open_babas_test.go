@@ -38,14 +38,14 @@ window.__baba = {
 	}
 
 	// Open two babas: one changed (so it is saved) and one untouched (gen 0, no save file yet).
-	t1, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
+	t1, err := v1.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba t1: %v", err)
 	}
 	if _, err := v1.actForAgent(ctx, contracts.ApiActRequest{BabaID: t1.BabaID, Action: "inc", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct t1: %v", err)
 	}
-	t2, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
+	t2, err := v1.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba t2: %v", err)
 	}

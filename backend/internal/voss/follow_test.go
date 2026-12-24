@@ -46,7 +46,7 @@ window.__baba = {
 	})
 
 	ctx := context.Background()
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{
+	opened, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{
 		Tool:   "live",
 		Folder: folder,
 	})
@@ -181,7 +181,7 @@ func TestABabaWaitsWhileItsFirmwareCannotRunIt(t *testing.T) {
 		t.Fatalf("reload = (%+v, %v)", res, err)
 	}
 	// Somebody can open it all the same, for its page says why.
-	opened, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", BabaID: id, Folder: b.folder})
+	opened, err := b.v.openBaba(context.Background(), id)
 	if err != nil || opened.Status != contracts.BabaAsleep || opened.Waits != res.Waits {
 		t.Fatalf("open = (%+v, %v)", opened, err)
 	}
@@ -246,7 +246,7 @@ func TestTrialMakesNoHostCalls(t *testing.T) {
 	target := filepath.Join(b.folder, "written-by-a-trial")
 	calls := counterJS("v2", `n = s.n; __babaHost.exec({ command: ["touch", "`+target+`"] }).catch(() => {})`)
 	// The running baba may run it when it has the firmware. The trial, which comes first, must have been refused.
-	b.give(b.file("calls.js", calls), id, http.StatusOK)
+	b.give(id, b.file("calls.js", calls), http.StatusOK)
 	events, err := b.v.audit.Read(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)

@@ -29,7 +29,7 @@ func (v *Voss) snapshotAt(ctx context.Context, babaID string, gen *int) (contrac
 		return contracts.Snapshot{}, err
 	}
 	if len(snapshots) == 0 {
-		return contracts.Snapshot{}, notFound("%s has no snapshot to put back", babaID)
+		return contracts.Snapshot{}, notFound("%s has no snapshot", babaID)
 	}
 	if gen == nil {
 		return snapshots[0], nil

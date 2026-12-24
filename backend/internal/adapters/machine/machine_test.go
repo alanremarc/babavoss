@@ -4,6 +4,7 @@ package machine
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"testing"
 )
 
@@ -23,6 +24,17 @@ func TestProcessAlive(t *testing.T) {
 	_, _ = child.Process.Wait()
 	if here.ProcessAlive(child.Process.Pid) {
 		t.Fatal("a process that ended does not run")
+	}
+}
+
+func TestOpenBrowserNeedsADisplay(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux says whether there is a display")
+	}
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	if err := (Machine{}).OpenBrowser("http://localhost:0/"); err == nil {
+		t.Fatal("a browser opened without a display")
 	}
 }
 

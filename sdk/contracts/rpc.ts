@@ -165,13 +165,20 @@ export interface ApiBabasResponse {
   readonly babas: readonly ApiBabaSummary[]
 }
 
-/** `POST /__api/babas`. A new baba points at `folder`. */
-export interface ApiOpenBabaRequest {
-  readonly tool: string
-  readonly babaId?: string
+/** `POST /__api/babas`: a new baba that points at `folder`, from a tool of that folder or from a firmware file. */
+export interface ApiNewBabaRequest {
+  readonly tool?: string
+  /** An absolute path. */
+  readonly file?: string
   readonly folder?: string
 }
 
+/** `POST /__api/babas/<babaId>/fork`: a new baba from the present state of this one, or from its snapshot of `gen`. */
+export interface ApiForkBabaRequest {
+  readonly gen?: number
+}
+
+/** How a baba stands and where to reach it: a new one, a fork, or one that was opened or given a file. */
 export interface ApiOpenBabaResponse {
   readonly babaId: string
   readonly tool: string
@@ -180,21 +187,16 @@ export interface ApiOpenBabaResponse {
   readonly gen: number
   readonly url: string
   readonly studioUrl: string
-  readonly resumed: boolean
+  /** Of the firmware it runs, or ran last. */
+  readonly version?: string
   /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
   readonly waits?: string
 }
 
-/** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one that points at `folder`. */
+/** `POST /__api/babas/<babaId>/give`. */
 export interface ApiGiveRequest {
   /** An absolute path. */
   readonly file: string
-  readonly to?: string
-  readonly folder?: string
-}
-
-export interface ApiGiveResponse extends ApiOpenBabaResponse {
-  readonly version: string
 }
 
 /** `POST /__api/babas/<babaId>/close`. */
@@ -432,6 +434,8 @@ export interface VossHealth {
 export interface ApiStatusResponse {
   readonly pid: number
   readonly port: number
+  /** The voss as the address of a baba writes it. */
+  readonly address: string
   readonly version: string
   readonly dataDir: string
   readonly uptimeMs: number

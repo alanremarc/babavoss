@@ -346,7 +346,6 @@ Build bottom-up. A layer never imports from a layer above it.
 
 The code was built for an earlier form of this design. Names in code type are the ones that work today.
 
-- **The commands.** `baba open <tool>` and `baba give <file>` start a baba, `baba give <file> --to <baba>` hands one a file, there is no `fork`, and `baba` alone prints its usage.
 - **A baba's own token, and a voss on another machine.** An address with another voss in front is refused.
 - **A program that keeps running beside a baba.**
 - **The lock.** Today a voss writes its process id into `runtime.json`, and another one checks whether that process lives.

@@ -23,7 +23,7 @@ export function BabaMenu({
   readonly onPick: (baba: ApiBabaSummary) => void
   readonly close: () => void
 }) {
-  const { closeBaba, deleteBaba, entriesIn, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio()
+  const { closeBaba, deleteBaba, entriesIn, forkBaba, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio()
   const [renaming, setRenaming] = useState(false)
   const tool = entriesIn.get(baba.folder)?.find((entry) => entry.tool === baba.tool)
   const awake = isAwake(baba) || Boolean(baba.runsElsewhere)
@@ -72,6 +72,9 @@ export function BabaMenu({
         </MenuAction>
         <MenuAction action="new-avatar" onRun={() => void redrawBaba(baba.babaId)}>
           New avatar
+        </MenuAction>
+        <MenuAction action="fork" onRun={then(() => forkBaba(baba))}>
+          Fork
         </MenuAction>
         {(isAwake(baba) || baba.waits) && (
           <MenuAction action="restart" onRun={then(() => reloadBaba(baba.babaId))}>

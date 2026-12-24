@@ -8,8 +8,9 @@ import type {
   ApiBabasResponse,
   ApiCloseBabaResponse,
   ApiFoldersResponse,
-  ApiGiveResponse,
+  ApiForkBabaRequest,
   ApiHeldCallsResponse,
+  ApiNewBabaRequest,
   ApiOpenBabaResponse,
   ApiPlaceResponse,
   ApiReloadBabaResponse,
@@ -103,16 +104,17 @@ export const readPlace = (api: VossApi, path: string, folder: string | null): Pr
 /** Every baba of the voss, those asleep too. */
 export const listBabas = (api: VossApi): Promise<ApiBabasResponse> => ask(api, "/__api/babas?all=1&peek=1", {})
 
-export const openBaba = (api: VossApi, tool: string, babaId: string): Promise<ApiOpenBabaResponse> =>
-  ask(api, "/__api/babas", send("POST", { tool, babaId }))
+export const openBaba = (api: VossApi, babaId: string): Promise<ApiOpenBabaResponse> => ask(api, `${babaUrl(babaId)}/open`, send("POST", {}))
 
-/** Makes a baba that points at the folder. */
-export const newBaba = (api: VossApi, tool: string, folder: string): Promise<ApiOpenBabaResponse> =>
-  ask(api, "/__api/babas", send("POST", { tool, folder }))
+/** Starts a baba from a tool of a folder, or from a firmware file. */
+export const newBaba = (api: VossApi, from: ApiNewBabaRequest): Promise<ApiOpenBabaResponse> => ask(api, "/__api/babas", send("POST", from))
 
-/** Makes a baba that points at the folder, from a firmware file. */
-export const giveFile = (api: VossApi, file: string, folder: string): Promise<ApiGiveResponse> =>
-  ask(api, "/__api/give", send("POST", { file, folder }))
+/** Starts a baba from the present state of another. */
+export const forkBaba = (api: VossApi, babaId: string): Promise<ApiOpenBabaResponse> => {
+  const body: ApiForkBabaRequest = {}
+
+  return ask(api, `${babaUrl(babaId)}/fork`, send("POST", body))
+}
 
 export const closeBaba = (api: VossApi, babaId: string): Promise<ApiCloseBabaResponse> => ask(api, `${babaUrl(babaId)}/close`, send("POST", {}))
 

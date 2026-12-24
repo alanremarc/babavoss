@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -42,6 +43,9 @@ func testDeps(deps Deps) Deps {
 		return service.NewManager(service.Options{ServiceSpec: spec})
 	}
 	deps.ProcessAlive = machine.Machine{}.ProcessAlive
+	if deps.OpenBrowser == nil { // never the browser of whoever runs the tests
+		deps.OpenBrowser = func(string) error { return errors.New("a test") }
+	}
 	return deps
 }
 
@@ -156,17 +160,33 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 		}
 
 		openStudio, err := parseArgs([]string{"open"})
-		if err != nil || openStudio.Kind != commandOpen || openStudio.Tool != "" {
+		if err != nil || openStudio.Kind != commandOpen || openStudio.BabaID != "" {
 			t.Fatalf("unexpected open studio: %#v, err=%v", openStudio, err)
 		}
 
-		openTool, err := parseArgs([]string{"open", "board"})
-		if err != nil || openTool.Kind != commandOpen || openTool.Tool != "board" {
-			t.Fatalf("unexpected open tool: %#v, err=%v", openTool, err)
+		openBaba, err := parseArgs([]string{"open", "p-a1"})
+		if err != nil || openBaba.Kind != commandOpen || openBaba.BabaID != "p-a1" {
+			t.Fatalf("unexpected open baba: %#v, err=%v", openBaba, err)
 		}
-		openCustom, err := parseArgs([]string{"open", "board", "--id", "p-custom"})
-		if err != nil || openCustom.Kind != commandOpen || openCustom.Tool != "board" || openCustom.Flags.ID != "p-custom" {
-			t.Fatalf("unexpected open with --id: %#v, err=%v", openCustom, err)
+		newCmd, err := parseArgs([]string{"new", "board", "--folder", "/x"})
+		if err != nil || newCmd.Kind != commandNew || newCmd.Text != "board" || newCmd.Flags.Folder != "/x" {
+			t.Fatalf("unexpected new: %#v, err=%v", newCmd, err)
+		}
+		forkCmd, err := parseArgs([]string{"fork", "review", "0"})
+		if err != nil || forkCmd.Kind != commandFork || forkCmd.BabaID != "review" || forkCmd.SnapshotGen == nil || *forkCmd.SnapshotGen != 0 {
+			t.Fatalf("unexpected fork: %#v, err=%v", forkCmd, err)
+		}
+		giveCmd, err := parseArgs([]string{"give", "review", "a.js"})
+		if err != nil || giveCmd.Kind != commandGive || giveCmd.BabaID != "review" || giveCmd.Text != "a.js" {
+			t.Fatalf("unexpected give: %#v, err=%v", giveCmd, err)
+		}
+		for _, wrong := range [][]string{
+			{"open", "board", "--id", "p-custom"}, {"new"}, {"new", "board", "two"}, {"fork"}, {"fork", "review", "two"}, {"fork", "review", "1", "2"},
+			{"give", "a.js"}, {"give", "a.js", "--to", "review"},
+		} {
+			if cmd, err := parseArgs(wrong); err == nil {
+				t.Errorf("%v = %#v, want an error", wrong, cmd)
+			}
 		}
 		undoCmd, err := parseArgs([]string{"undo", "review"})
 		if err != nil || undoCmd.Kind != commandUndo || undoCmd.BabaID != "review" {
@@ -239,8 +259,8 @@ func TestParseCliArgsAllCommands(t *testing.T) {
 
 	t.Run("help, version, and invalid flags", func(t *testing.T) {
 		cmd, err := parseArgs(nil)
-		if err != nil || cmd.Kind != commandHelp {
-			t.Fatalf("empty argv should return help: %#v, err=%v", cmd, err)
+		if err != nil || cmd.Kind != commandOverview {
+			t.Fatalf("empty argv should return the overview: %#v, err=%v", cmd, err)
 		}
 		cmd, err = parseArgs([]string{"-h"})
 		if err != nil || cmd.Kind != commandHelp {
@@ -360,13 +380,14 @@ func setupMockVoss(t *testing.T, handler http.HandlerFunc) *testVossEnv {
 }
 
 func (e *testVossEnv) runCLI(args ...string) (int, string, string) {
+	return e.runCLIWith(Deps{}, args...)
+}
+
+func (e *testVossEnv) runCLIWith(deps Deps, args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
 	fullArgs := append([]string{"--data", e.dataDir, "--folder", e.folder}, args...)
-	code := Run(context.Background(), fullArgs, testDeps(Deps{
-		Stdout:  &stdout,
-		Stderr:  &stderr,
-		Version: "0.95.0",
-	}))
+	deps.Stdout, deps.Stderr = &stdout, &stderr
+	code := Run(context.Background(), fullArgs, testDeps(deps))
 	return code, stdout.String(), stderr.String()
 }
 
@@ -380,6 +401,7 @@ func sampleStatus(port int, mode contracts.VossRunMode, installed bool) contract
 	return contracts.ApiStatusResponse{
 		PID:      4242,
 		Port:     port,
+		Address:  "rocinante",
 		Version:  "0.95.0",
 		DataDir:  "/tmp/data",
 		UptimeMs: 1234,
@@ -430,7 +452,7 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 	for _, want := range []string{
 		"studio:  http://localhost:",
-		"/?folder=" + env.folder + "\nfolder:",
+		"/?folder=" + env.folder + "\n",
 		"folder:  my-folder (" + env.folder + ")",
 		"voss:    temporary (it does not start at login)",
 		"tip:     let the voss start at login from Settings",
@@ -484,9 +506,10 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 }
 
-func TestOpenToolBabasToolsCloseReload(t *testing.T) {
+func TestNewGiveForkListToolsCloseReload(t *testing.T) {
 	var env *testVossEnv
-	var lastOpenReq contracts.ApiOpenBabaRequest
+	var lastNewReq contracts.ApiNewBabaRequest
+	var lastForkBody string
 	var lastGiveReq contracts.ApiGiveRequest
 	var lastBabasQuery string
 
@@ -497,10 +520,11 @@ func TestOpenToolBabasToolsCloseReload(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, contracts.VossRunModeTemporary, false))
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas":
-			_ = json.NewDecoder(r.Body).Decode(&lastOpenReq)
+			lastNewReq = contracts.ApiNewBabaRequest{}
+			_ = json.NewDecoder(r.Body).Decode(&lastNewReq)
 			writeJSONResp(w, http.StatusOK, contracts.ApiOpenBabaResponse{
 				BabaID:    "p-custom",
-				Tool:      lastOpenReq.Tool,
+				Tool:      "board",
 				Status:    contracts.BabaAwake,
 				Gen:       0,
 				URL:       "http://board.p-custom.localhost:7777/",
@@ -535,11 +559,16 @@ func TestOpenToolBabasToolsCloseReload(t *testing.T) {
 					{Name: "torn", Path: "/x/torn.js", Broken: "it names\nno form"},
 				},
 			})
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/give":
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/give":
 			_ = json.NewDecoder(r.Body).Decode(&lastGiveReq)
-			writeJSONResp(w, http.StatusOK, contracts.ApiGiveResponse{
-				ApiOpenBabaResponse: contracts.ApiOpenBabaResponse{BabaID: "notes-1", Tool: "notes", Status: contracts.BabaAwake, StudioURL: "http://localhost:7777/p/notes-1"},
-				Version:             "abc123",
+			writeJSONResp(w, http.StatusOK, contracts.ApiOpenBabaResponse{
+				BabaID: "notes-1", Tool: "notes", Status: contracts.BabaAwake, StudioURL: "http://localhost:7777/p/notes-1", Version: "abc123",
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/fork":
+			body, _ := io.ReadAll(r.Body)
+			lastForkBody = string(body)
+			writeJSONResp(w, http.StatusOK, contracts.ApiOpenBabaResponse{
+				BabaID: "review-2", Tool: "review", Name: "Kiri", Status: contracts.BabaAwake, Gen: 5, StudioURL: "http://localhost:7777/kiri",
 			})
 		case r.Method == http.MethodPost && r.URL.Path == "/__api/babas/review/rename":
 			var body contracts.ApiRenameBabaRequest
@@ -576,35 +605,52 @@ func TestOpenToolBabasToolsCloseReload(t *testing.T) {
 		}
 	})
 
-	// open <tool>
-	code, out, errOut := env.runCLI("open", "board")
-	if code != 0 || errOut != "" {
-		t.Fatalf("open tool failed: code=%d stderr=%q", code, errOut)
+	// new <tool or file>
+	here := t.TempDir()
+	t.Chdir(here)
+	for _, name := range []string{"firmware", "folder/x"} {
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if lastOpenReq.Tool != "board" || lastOpenReq.Folder != env.folder {
-		t.Fatalf("unexpected open request body: %#v", lastOpenReq)
-	}
-	if strings.TrimSpace(out) != "p-custom  board  [awake]  gen=0  http://localhost:7777/p/p-custom" {
-		t.Fatalf("unexpected open tool output: %q", out)
+	for word, want := range map[string]contracts.ApiNewBabaRequest{
+		"board":    {Tool: "board"},
+		"folder":   {Tool: "folder"}, // a folder is no file
+		"notes.js": {File: filepath.Join(here, "notes.js")},
+		"./notes":  {File: filepath.Join(here, "notes")},
+		"firmware": {File: filepath.Join(here, "firmware")},
+		"/x/a.js":  {File: "/x/a.js"},
+	} {
+		want.Folder = env.folder
+		c, o, e := env.runCLI("new", word)
+		if c != 0 || o != "p-custom  board  [awake]  gen=0  http://localhost:7777/p/p-custom\n" || lastNewReq != want {
+			t.Fatalf("new %s: code=%d out=%q err=%q asked %+v", word, c, o, e, lastNewReq)
+		}
 	}
 
-	// give <file>, to nothing and to a baba
-	firmware, err := filepath.Abs("notes.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, to := range []string{"", "review"} {
-		args, want := []string{"give", "notes.js"}, contracts.ApiGiveRequest{File: firmware, Folder: env.folder}
-		if to != "" {
-			args, want.To = append(args, "--to", to), to
-		}
-		lastGiveReq = contracts.ApiGiveRequest{}
-		c, o, e := env.runCLI(args...)
-		if c != 0 || o != "notes-1  notes  [awake]  gen=0  http://localhost:7777/p/notes-1\nversion: abc123\n" || lastGiveReq != want {
-			t.Fatalf("%v: code=%d out=%q err=%q asked %+v", args, c, o, e, lastGiveReq)
+	// fork <baba> [gen]
+	for _, one := range []struct {
+		args []string
+		body string
+	}{{[]string{"fork", "review"}, `{}`}, {[]string{"fork", "review", "5"}, `{"gen":5}`}} {
+		c, o, e := env.runCLI(one.args...)
+		if c != 0 || o != "review-2  review  [awake]  gen=5  http://localhost:7777/kiri\nname: Kiri\n" || lastForkBody != one.body {
+			t.Fatalf("%v: code=%d out=%q err=%q asked %s", one.args, c, o, e, lastForkBody)
 		}
 	}
-	if c, _, e := env.runCLI("give"); c == 0 || !strings.Contains(e, "Usage: baba give <file>") {
+	if c, _, e := env.runCLI("fork", "review", "three"); c == 0 || !strings.Contains(e, "Not a gen: three. `baba snapshots review` lists them") {
+		t.Fatalf("fork at no gen: code=%d err=%q", c, e)
+	}
+
+	// give <baba> <file>
+	if c, o, e := env.runCLI("give", "review", "notes.js"); c != 0 || o != "notes-1  notes  [awake]  gen=0  http://localhost:7777/p/notes-1\nversion: abc123\n" ||
+		lastGiveReq != (contracts.ApiGiveRequest{File: filepath.Join(here, "notes.js")}) {
+		t.Fatalf("give: code=%d out=%q err=%q asked %+v", c, o, e, lastGiveReq)
+	}
+	if c, _, e := env.runCLI("give", "notes.js"); c == 0 || !strings.Contains(e, "Usage: baba give <babaId> <file>") {
 		t.Fatalf("give without a file: code=%d err=%q", c, e)
 	}
 
@@ -652,7 +698,7 @@ func TestOpenToolBabasToolsCloseReload(t *testing.T) {
 	}
 
 	// babas --all
-	code, out, _ = env.runCLI("list", "--all")
+	code, out, _ := env.runCLI("list", "--all")
 	if code != 0 || !strings.HasSuffix(lastBabasQuery, "&all=1") {
 		t.Fatalf("babas --all failed: code=%d query=%q", code, lastBabasQuery)
 	}
@@ -1250,7 +1296,7 @@ func TestVersionAndHelpOutput(t *testing.T) {
 		Stdout: &stdout,
 		Stderr: &stderr,
 	}))
-	if code != 0 || !strings.Contains(stdout.String(), "baba open <tool>") {
+	if code != 0 || !strings.Contains(stdout.String(), "baba new <tool or file>") {
 		t.Fatalf("unexpected --help output: code=%d out=%q", code, stdout.String())
 	}
 }

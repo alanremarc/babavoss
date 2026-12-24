@@ -17,12 +17,15 @@ import (
 type commandKind string
 
 const (
+	commandOverview  commandKind = "overview"
 	commandHelp      commandKind = "help"
 	commandVersion   commandKind = "version"
 	commandService   commandKind = "service"
 	commandVoss      commandKind = "voss"
 	commandTools     commandKind = "tools"
 	commandList      commandKind = "list"
+	commandNew       commandKind = "new"
+	commandFork      commandKind = "fork"
 	commandOpen      commandKind = "open"
 	commandGive      commandKind = "give"
 	commandClose     commandKind = "close"
@@ -44,8 +47,6 @@ type flags struct {
 	JSON    bool
 	Full    bool
 	All     bool
-	ID      string
-	To      string
 	Gen     *int
 	DataDir string
 	Port    *int
@@ -57,14 +58,13 @@ type command struct {
 	Kind       commandKind
 	Subcommand string
 	Foreground bool
-	Tool       string
 	BabaID     string
 	Text       string
 	Route      string
 	Action     string
 	Payload    any
 	Steps      []contracts.ApiBatchStep
-	// SnapshotGen names the snapshot to put back, or is nil for the newest.
+	// SnapshotGen names a snapshot, or is nil: to undo that is the newest one, and to fork the present state.
 	SnapshotGen *int
 	Flags       flags
 }
@@ -276,18 +276,6 @@ func parseArgs(argv []string) (command, error) {
 			set.All = true
 		case "--foreground":
 			foreground = true
-		case "--id":
-			value, err := next("value for --id")
-			if err != nil {
-				return command{}, err
-			}
-			set.ID = value
-		case "--to":
-			value, err := next("value for --to")
-			if err != nil {
-				return command{}, err
-			}
-			set.To = value
 		case "--gen":
 			value, err := next("value for --gen")
 			if err != nil {
@@ -383,7 +371,7 @@ func parseArgs(argv []string) (command, error) {
 	}
 
 	if len(positional) == 0 {
-		return command{Kind: commandHelp, Flags: set}, nil
+		return command{Kind: commandOverview, Flags: set}, nil
 	}
 
 	head := positional[0]
@@ -427,21 +415,26 @@ func parseArgs(argv []string) (command, error) {
 		}, nil
 
 	case "open":
-		tool := ""
-		if len(positional) > 1 {
-			tool = positional[1]
+		if len(positional) > 2 {
+			return command{}, errors.New("Usage: baba open [babaId]")
 		}
-		return command{
-			Kind:  commandOpen,
-			Tool:  tool,
-			Flags: set,
-		}, nil
+		cmd := command{Kind: commandOpen, Flags: set}
+		if len(positional) == 2 {
+			cmd.BabaID = positional[1]
+		}
+		return cmd, nil
+
+	case "new":
+		if len(positional) != 2 || positional[1] == "" {
+			return command{}, errors.New("Usage: baba new <tool or file> [--folder <dir>]. `baba tools` lists the tools of this folder")
+		}
+		return command{Kind: commandNew, Text: positional[1], Flags: set}, nil
 
 	case "give":
-		if len(positional) != 2 || positional[1] == "" {
-			return command{}, errors.New("Usage: baba give <file> [--to <babaId>]")
+		if len(positional) != 3 || positional[1] == "" || positional[2] == "" {
+			return command{}, errors.New("Usage: baba give <babaId> <file>. `baba new <file>` starts a baba from a file")
 		}
-		return command{Kind: commandGive, Text: positional[1], BabaID: set.To, Flags: set}, nil
+		return command{Kind: commandGive, BabaID: positional[1], Text: positional[2], Flags: set}, nil
 
 	case "close", "reload", "reset", "snapshots":
 		if len(positional) < 2 || positional[1] == "" {
@@ -449,11 +442,11 @@ func parseArgs(argv []string) (command, error) {
 		}
 		return command{Kind: commandKind(head), BabaID: positional[1], Flags: set}, nil
 
-	case "undo":
+	case "undo", "fork":
 		if len(positional) < 2 || len(positional) > 3 || positional[1] == "" {
-			return command{}, errors.New("Usage: baba undo <babaId> [gen]")
+			return command{}, fmt.Errorf("Usage: baba %s <babaId> [gen]", head)
 		}
-		cmd := command{Kind: commandUndo, BabaID: positional[1], Flags: set}
+		cmd := command{Kind: commandKind(head), BabaID: positional[1], Flags: set}
 		if len(positional) == 3 {
 			gen, err := strconv.Atoi(positional[2])
 			if err != nil || gen < 0 {

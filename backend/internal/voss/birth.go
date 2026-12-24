@@ -63,15 +63,20 @@ func (v *Voss) drawBirth(ctx context.Context, baba *liveBaba, seed string) (birt
 
 // namesBeside lists the names of the other babas of this voss.
 func (v *Voss) namesBeside(ctx context.Context, babaID string) []string {
-	taken := []string{}
-	res, err := v.listBabas(ctx, true, false)
-	if err != nil {
-		return taken
-	}
-	for _, other := range res.Babas {
-		if other.BabaID != babaID && other.Name != "" {
-			taken = append(taken, other.Name)
+	taken, seen := []string{}, map[string]bool{babaID: true}
+	add := func(id, name string) {
+		if !seen[id] && name != "" {
+			seen[id] = true
+			taken = append(taken, name)
 		}
+	}
+	if res, err := v.listBabas(ctx, true, false); err == nil {
+		for _, other := range res.Babas {
+			add(other.BabaID, other.Name)
+		}
+	}
+	for _, other := range v.liveBabas() { // one that was born just now is in no list yet
+		add(other.id, other.facts().name)
 	}
 	return taken
 }

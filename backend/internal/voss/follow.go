@@ -87,7 +87,7 @@ func (v *Voss) noteWaits(baba *liveBaba, err error) error {
 	return waitsError{cannot.reason, refusal{http.StatusServiceUnavailable, contracts.HostErrorShape{
 		Code: contracts.E_FIRMWARE_FAILED,
 		Message: fmt.Sprintf(
-			"%s waits. %s Its state is untouched. It runs again when the file at its path can read the state, or when it gets another file: baba give <file> --to %s",
+			"%s waits. %s Its state is untouched. It runs again when the file at its path can read the state, or when it gets another file: baba give %s <file>",
 			baba.id, cannot.reason, baba.id,
 		),
 	}}}

@@ -72,10 +72,19 @@ type AuditEvent struct {
 	From BabaStatus `json:"from,omitempty"`
 	To   BabaStatus `json:"to,omitempty"`
 	Seed string     `json:"seed,omitempty"` // of the run that starts here
+	// Other is the baba at the other end of a fork.
+	Other *ForkedBaba `json:"other,omitempty"`
 
 	// Shared fields (act, call, and baba: Reason; view, act, and call: LatencyMs)
 	Reason    string  `json:"reason,omitempty"`
 	LatencyMs float64 `json:"latencyMs,omitempty"`
+}
+
+// ForkedBaba names one of the two babas of a fork, and the gen of the state both have.
+type ForkedBaba struct {
+	BabaID string `json:"babaId"`
+	Name   string `json:"name"`
+	Gen    int    `json:"gen"`
 }
 
 // auditHead is what every kind of event starts with.
@@ -167,13 +176,14 @@ func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	case AuditKindBaba:
 		return json.Marshal(struct {
 			auditHead
-			From   BabaStatus `json:"from"`
-			To     BabaStatus `json:"to"`
-			Reason string     `json:"reason"`
-			Seed   string     `json:"seed,omitempty"`
+			From   BabaStatus  `json:"from"`
+			To     BabaStatus  `json:"to"`
+			Reason string      `json:"reason"`
+			Seed   string      `json:"seed,omitempty"`
+			Other  *ForkedBaba `json:"other,omitempty"`
 		}{
 			auditHead: head,
-			From:      e.From, To: e.To, Reason: e.Reason, Seed: e.Seed,
+			From:      e.From, To: e.To, Reason: e.Reason, Seed: e.Seed, Other: e.Other,
 		})
 	default:
 		type alias AuditEvent

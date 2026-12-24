@@ -71,7 +71,7 @@ func TestUnchangedBabaLeavesNothing(t *testing.T) {
 	gone("after a person left")
 
 	// A voss that crashed leaves a folder, and the next start clears it.
-	id = b.open(b.v, "counter-crash")
+	id = b.open(b.v, "")
 	if err := os.CopyFS(filepath.Join(b.folder, "copy"), os.DirFS(b.babaDir(id))); err != nil {
 		t.Fatal(err)
 	}

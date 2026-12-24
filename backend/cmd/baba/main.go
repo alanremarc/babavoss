@@ -32,6 +32,7 @@ func main() {
 			return service.NewManager(service.Options{ServiceSpec: spec})
 		},
 		ProcessAlive:      machine.Machine{}.ProcessAlive,
+		OpenBrowser:       machine.Machine{}.OpenBrowser,
 		RunForegroundVoss: voss.RunForeground,
 	}))
 }

@@ -109,11 +109,11 @@ export function Palette({
     closingIds,
     entriesIn,
     folders,
-    giveFile,
     here,
     look,
     navigate,
     newBaba,
+    newBabaOfFile,
     openingIds,
     pendingIds,
     route,
@@ -233,7 +233,7 @@ export function Palette({
         go(placeIn("/", row.folder.path))
         break
       case "file":
-        void giveFile(row.place.path, row.into)
+        void newBabaOfFile(row.place.path, row.into)
         break
       case "voss":
         if (atVoss) {
@@ -326,7 +326,7 @@ export function Palette({
       return waiting
         ? ""
         : place?.kind === "firmware" && !into
-          ? `${place.name}: ${place.description ?? ""} Go into a folder first, then give this path to make a baba there.`
+          ? `${place.name}: ${place.description ?? ""} Go into a folder first, then type this path to start a baba there.`
           : problem && rows.length === 0
             ? problem.slice(0, 1).toUpperCase() + problem.slice(1)
             : ""

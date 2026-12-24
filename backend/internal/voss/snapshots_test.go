@@ -237,7 +237,7 @@ func TestUndoKeepsTheFirmwareTheBabaWasGiven(t *testing.T) {
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
 	file := b.file("tally.js", scopeJS("tally"))
-	b.give(file, id, http.StatusOK)
+	b.give(id, file, http.StatusOK)
 	b.act(b.v, id, "add", 1)
 	b.expectSnapshots(id, "after other firmware wrote", "1 version")
 	if res, _ := b.undo(id, -1, http.StatusOK); res.Tool != "tally" || res.Gen != 3 || res.Version != versionOf(scopeJS("tally")) {

@@ -1,4 +1,4 @@
-// `baba open` and `baba give`: Studio on this folder, one baba of a tool, or one of a firmware file.
+// `baba open`, `baba new`, `baba fork`, and `baba give`: Studio in the browser, a new baba, and other firmware for one there is.
 package cli
 
 import (
@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -24,6 +25,12 @@ type openStudioJSON struct {
 	Mode             contracts.VossRunMode `json:"mode"`
 	ServiceInstalled bool                  `json:"serviceInstalled"`
 	ServiceSupported bool                  `json:"serviceSupported"`
+	Opened           bool                  `json:"opened"` // whether a browser was told to show it
+}
+
+type openBabaJSON struct {
+	contracts.ApiOpenBabaResponse
+	Opened bool `json:"opened"`
 }
 
 func (s *session) openStudio(ctx context.Context) (int, error) {
@@ -40,6 +47,8 @@ func (s *session) openStudio(ctx context.Context) (int, error) {
 	studioURL := vossURL + "?folder=" + strings.ReplaceAll(url.QueryEscape(folder.Path), "%2F", "/")
 	serviceInstalled := status.Mode == contracts.VossRunModeService || status.Service.Installed
 
+	noBrowser := s.OpenBrowser(studioURL)
+
 	if s.Flags.JSON {
 		return 0, writeJSON(s.Stdout, openStudioJSON{
 			Folder:           openStudioFolderJSON{Name: folder.Name, Path: folder.Path},
@@ -48,10 +57,12 @@ func (s *session) openStudio(ctx context.Context) (int, error) {
 			Mode:             status.Mode,
 			ServiceInstalled: serviceInstalled,
 			ServiceSupported: status.Service.Supported,
+			Opened:           noBrowser == nil,
 		})
 	}
 
 	fmt.Fprintf(s.Stdout, "studio:  %s\n", studioURL)
+	s.sayNoBrowser(noBrowser)
 	fmt.Fprintf(s.Stdout, "folder:  %s (%s)\n", folder.Name, folder.Path)
 	if serviceInstalled {
 		fmt.Fprintf(s.Stdout, "voss:    installed (%s)\n", status.Service.Manager)
@@ -66,9 +77,53 @@ func (s *session) openStudio(ctx context.Context) (int, error) {
 	return 0, nil
 }
 
-func (s *session) openTool(ctx context.Context) (int, error) {
-	req := contracts.ApiOpenBabaRequest{Tool: s.Tool, BabaID: s.Flags.ID, Folder: s.folder}
-	return ask(ctx, s, http.MethodPost, "/__api/babas", req, "Failed to open "+s.Tool, s.showOpened)
+// openBaba shows a baba in the browser, and wakes it for that.
+func (s *session) openBaba(ctx context.Context) (int, error) {
+	data, _, err := fetch[contracts.ApiOpenBabaResponse](ctx, s, http.MethodPost, "/__api/babas/"+url.PathEscape(s.BabaID)+"/open", nil, "Failed to open "+s.BabaID)
+	if err != nil {
+		return 1, err
+	}
+	noBrowser := s.OpenBrowser(data.StudioURL)
+	if s.Flags.JSON {
+		return 0, writeJSON(s.Stdout, openBabaJSON{data, noBrowser == nil})
+	}
+	s.showOpened(data)
+	s.sayNoBrowser(noBrowser)
+	return 0, nil
+}
+
+// sayNoBrowser says that somebody has to open the link by hand.
+func (s *session) sayNoBrowser(err error) {
+	if err != nil {
+		fmt.Fprintf(s.Stdout, "note: no browser opened (%s). Give the person the link\n", err)
+	}
+}
+
+// newBaba starts a baba from a tool by its name, or from a firmware file by its path.
+func (s *session) newBaba(ctx context.Context) (int, error) {
+	req := contracts.ApiNewBabaRequest{Tool: s.Text, Folder: s.folder}
+	if isPath(s.Text) {
+		file, err := filepath.Abs(s.Text)
+		if err != nil {
+			return 1, err
+		}
+		req.Tool, req.File = "", file
+	}
+	return ask(ctx, s, http.MethodPost, "/__api/babas", req, "Failed to start a baba from "+s.Text, s.showOpened)
+}
+
+// isPath tells a firmware file from the name of a tool.
+func isPath(word string) bool {
+	if strings.ContainsRune(word, filepath.Separator) || strings.HasSuffix(word, ".js") {
+		return true
+	}
+	info, err := os.Stat(word)
+	return err == nil && !info.IsDir()
+}
+
+func (s *session) fork(ctx context.Context) (int, error) {
+	req := contracts.ApiForkBabaRequest{Gen: s.SnapshotGen}
+	return change(ctx, s, "fork", req, "fork", s.showOpened)
 }
 
 func (s *session) give(ctx context.Context) (int, error) {
@@ -76,9 +131,8 @@ func (s *session) give(ctx context.Context) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	req := contracts.ApiGiveRequest{File: file, To: s.BabaID, Folder: s.folder}
-	return ask(ctx, s, http.MethodPost, "/__api/give", req, "Failed to give "+file, func(data contracts.ApiGiveResponse) {
-		s.showOpened(data.ApiOpenBabaResponse)
+	return change(ctx, s, "give", contracts.ApiGiveRequest{File: file}, "give "+file+" to", func(data contracts.ApiOpenBabaResponse) {
+		s.showOpened(data)
 		fmt.Fprintf(s.Stdout, "version: %s\n", data.Version)
 	})
 }

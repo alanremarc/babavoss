@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"testing"
-
-	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 func TestAddress(t *testing.T) {
@@ -56,7 +54,7 @@ func TestLinkByName(t *testing.T) {
 		if got := b.row(b.v, id).StudioURL; got != want {
 			t.Errorf("link of %q in the list = %q, want %q", name, got, want)
 		}
-		opened, err := b.v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "counter", BabaID: id, Folder: b.folder})
+		opened, err := b.v.openBaba(ctx, id)
 		if err != nil || opened.StudioURL != want {
 			t.Errorf("link of %q when opened = %q, %v, want %q", name, opened.StudioURL, err, want)
 		}

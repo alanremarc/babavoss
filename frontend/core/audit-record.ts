@@ -112,6 +112,8 @@ const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
   undo: "An earlier state was put back",
+  fork: "Started as a fork",
+  forked: "Forked",
 }
 
 const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
@@ -125,6 +127,8 @@ const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   shutdown: "stopped the voss",
   reset: "reset it",
   undo: "put back an earlier state",
+  fork: "started it as a fork",
+  forked: "forked it",
 }
 
 /** A log can hold a reason that this Studio does not know, which reads as it was written. */
@@ -154,7 +158,7 @@ export function lineOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT_TH
     case "call":
       return { ...base, ...callText(ev), background: ev.actor === "system" }
     case "baba":
-      return { ...base, text: babaText(ev, who) }
+      return { ...base, text: babaText(ev, who), detail: ev.other ? `${ev.reason === "fork" ? "of" : "as"} ${ev.other.name}, gen ${ev.other.gen}` : "" }
   }
 }
 

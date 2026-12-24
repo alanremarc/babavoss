@@ -103,7 +103,7 @@ func TestFoldersTellTheWorktreesNoBabaPointsAt(t *testing.T) {
 		t.Fatalf("no baba points into the repository, and it lists %v", worktrees)
 	}
 	makeTool(t, opened, "counter", counterJS("v1", takesState))
-	if _, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: opened}); err != nil {
+	if _, err := b.v.newBaba(t.Context(), contracts.ApiNewBabaRequest{Tool: "counter", Folder: opened}); err != nil {
 		t.Fatal(err)
 	}
 	folders, worktrees := list()

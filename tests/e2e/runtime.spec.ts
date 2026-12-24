@@ -41,7 +41,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(info.port).toBeGreaterThan(0)
 
     // 1. Open a baba without a browser -> it gets a babaId -> act -> its state.json in the voss's data
-    const openNotes = await runBaba(["open", "notes", "--json", "--folder", folder], {
+    const openNotes = await runBaba(["new", "notes", "--json", "--folder", folder], {
       dataDir,
       cwd: folder,
     })
@@ -71,7 +71,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect((saved1.state as { notes: string[] }).notes).toEqual(["Architecture"])
 
     // A second baba of the tool works on its own, with -e batching and a quiet pick
-    const openOther = await runBaba(["open", "notes", "--json", "--folder", folder], {
+    const openOther = await runBaba(["new", "notes", "--json", "--folder", folder], {
       dataDir,
       cwd: folder,
     })
@@ -230,7 +230,7 @@ window.__baba = {
       "utf8",
     )
 
-    const openProbe = await runBaba(["open", "probe", "--json", "--folder", folder], {
+    const openProbe = await runBaba(["new", "probe", "--json", "--folder", folder], {
       dataDir,
       cwd: folder,
     })
@@ -348,26 +348,22 @@ window.__baba = {
     const voss = await startVoss({ dataDir, folder })
     running.push(voss)
 
-    // Opening without --id twice makes two babas
-    const open1 = await runBaba(["open", "notes", "--json", "--folder", folder], { dataDir, cwd: folder })
-    expect(open1.exitCode).toBe(0)
-    const p1 = JSON.parse(open1.stdout) as { babaId: string; resumed: boolean }
+    // The same tool twice makes two babas
+    const new1 = await runBaba(["new", "notes", "--json", "--folder", folder], { dataDir, cwd: folder })
+    expect(new1.exitCode).toBe(0)
+    const p1 = JSON.parse(new1.stdout) as { babaId: string; name: string }
     expect(p1.babaId).toMatch(/^notes-[0-9a-f]{8}$/)
-    expect(p1.resumed).toBe(false)
 
-    const open2 = await runBaba(["open", "notes", "--json", "--folder", folder], { dataDir, cwd: folder })
-    expect(open2.exitCode).toBe(0)
-    const p2 = JSON.parse(open2.stdout) as { babaId: string; resumed: boolean }
+    const new2 = await runBaba(["new", "notes", "--json", "--folder", folder], { dataDir, cwd: folder })
+    expect(new2.exitCode).toBe(0)
+    const p2 = JSON.parse(new2.stdout) as { babaId: string }
     expect(p2.babaId).toMatch(/^notes-[0-9a-f]{8}$/)
     expect(p2.babaId).not.toBe(p1.babaId)
-    expect(p2.resumed).toBe(false)
 
-    // Explicit --id makes a baba, and wakes the same one again
-    const named1 = await runBaba(["open", "notes", "--id", "notes-named", "--json", "--folder", folder], { dataDir, cwd: folder })
-    expect(named1.exitCode).toBe(0)
-    const named2 = await runBaba(["open", "notes", "--id", "notes-named", "--json", "--folder", folder], { dataDir, cwd: folder })
-    expect(named2.exitCode).toBe(0)
-    expect((JSON.parse(named2.stdout) as { resumed: boolean }).resumed).toBe(true)
+    // Opening one by its name returns to it, and opening a tool makes none
+    const opened = await runBaba(["open", p1.name, "--json", "--folder", folder], { dataDir, cwd: folder })
+    expect(JSON.parse(opened.stdout)).toMatchObject({ babaId: p1.babaId, opened: false })
+    expect((await runBaba(["open", "notes", "--folder", folder], { dataDir, cwd: folder })).exitCode).not.toBe(0)
 
     // Bare tool name is rejected and lists the babas of the tool
     const bareView = await runBaba(["notes", "/", "--folder", folder], { dataDir, cwd: folder })
@@ -444,7 +440,7 @@ window.__baba = {
     const voss = await startVoss({ dataDir, folder })
     running.push(voss)
 
-    const open = await runBaba(["open", "picky", "--json", "--folder", folder], { dataDir, cwd: folder })
+    const open = await runBaba(["new", "picky", "--json", "--folder", folder], { dataDir, cwd: folder })
     expect(open.exitCode).toBe(0)
     const babaId = (JSON.parse(open.stdout) as { babaId: string }).babaId
 
@@ -515,11 +511,11 @@ window.__baba = {
     const voss = await startVoss({ dataDir, folder })
     running.push(voss)
     const run = (...args: string[]) => runBaba([...args, "--folder", folder], { dataDir, cwd: folder })
-    const fromBaba = (path: string) => fetchFromBaba(voss.info, "count", "count-one", path)
-    const status = async () => (await voss.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")).data.babas.find((b) => b.babaId === "count-one")?.status
+    const id = (JSON.parse((await run("new", "count", "--json")).stdout) as { babaId: string }).babaId
+    const fromBaba = (path: string) => fetchFromBaba(voss.info, "count", id, path)
+    const status = async () => (await voss.api<ApiBabasResponse>("/__api/babas?all=1&peek=1")).data.babas.find((b) => b.babaId === id)?.status
 
-    expect((await run("open", "count", "--id", "count-one")).exitCode).toBe(0)
-    expect((await run("count-one", "inc", "--gen", "0")).exitCode).toBe(0)
+    expect((await run(id, "inc", "--gen", "0")).exitCode).toBe(0)
 
     // The page gets the script of a screen, and no firmware: the voss runs that.
     const html = await (await fromBaba("/")).text()
@@ -551,18 +547,59 @@ window.__baba = {
     expect(await status()).toBe("shown")
 
     // The agent changes the baba, and the page hears of it.
-    expect((await run("count-one", "inc", "--gen", "1")).exitCode).toBe(0)
+    expect((await run(id, "inc", "--gen", "1")).exitCode).toBe(0)
     await pollUntil(() => heard.includes(2))
 
     // The person acts through the page, in the same running firmware.
     const acted = await screen.act("inc")
     expect([acted.gen, acted.result?.ok, acted.view?.facts.n]).toEqual([3, true, 3])
     expect((await screen.act("nope")).result).toMatchObject({ ok: false, reason: "no such action" })
-    expect((await run("count-one", "/", "--full")).stdout).toContain("(gen 3)")
+    expect((await run(id, "/", "--full")).stdout).toContain("(gen 3)")
 
     // Put to sleep, the baba ends the page's connection, and the page's requests fail at once.
-    expect((await run("close", "count-one")).exitCode).toBe(0)
+    expect((await run("close", id)).exitCode).toBe(0)
     await pollUntil(async () => screen.view("/").then(() => false, () => true))
     expect(await status()).toBe("asleep")
   })
+
+  it("starts an agent with `baba` alone, forks a baba, and gives it another file", async () => {
+    const dataDir = await makeTempDir("baba-e2e-start-data-")
+    const folder = await makeTempDir("baba-e2e-start-dir-")
+    await cp(NOTES, join(folder, "skills", "notes"), { recursive: true })
+    const run = (...args: string[]) => runBaba([...args, "--folder", folder], { dataDir, cwd: folder })
+
+    const alone = await run()
+    expect(alone.exitCode).toBe(0)
+    expect(alone.stdout).toContain("baba voss start")
+
+    running.push(await startVoss({ dataDir, folder }))
+    const made = JSON.parse((await run("new", "notes", "--json")).stdout) as { babaId: string; name: string }
+    expect((await run(made.name, "add", "text=Milk", "--gen", "0")).exitCode).toBe(0)
+
+    const start = await run()
+    expect(start.exitCode).toBe(0)
+    expect(start.stdout).toContain(`in the folder ${folder}.`)
+    expect(start.stdout).toContain(`  ${made.name}  notes  [awake]`)
+    expect(start.stdout).toMatch(/^ {2}notes — \S/m)
+    expect(start.stdout).toContain("baba new <tool>")
+
+    const fork = JSON.parse((await run("fork", made.name, "--json")).stdout) as { babaId: string; name: string; gen: number }
+    expect(fork.babaId).not.toBe(made.babaId)
+    expect(fork.name).not.toBe(made.name)
+    expect(fork.gen).toBe(1)
+    expect((await run(fork.babaId, "add", "text=Bread", "--gen", "1")).exitCode).toBe(0)
+    expect((await run(fork.babaId, "--full")).stdout).toContain("Milk")
+    expect((await run(made.babaId, "--full")).stdout).not.toContain("Bread")
+
+    const file = join(folder, "mine.js")
+    await cp(join(folder, "skills", "notes", "firmware.js"), file)
+    expect((await run("give", fork.babaId, "mine.js")).stdout).toMatch(/^version: [0-9a-f]{40}$/m)
+    const saved = JSON.parse(await readFile(join(dataDir, "babas", fork.babaId, "state.json"), "utf8")) as { firmware: string }
+    expect(saved.firmware).toBe(file)
+
+    const lost = await run("new", "nobody")
+    expect(lost.exitCode).not.toBe(0)
+    expect(lost.stderr).toContain("notes")
+    expect((await run("new", "./mine.js")).exitCode).toBe(0)
+  }, 20_000)
 })

@@ -147,7 +147,7 @@ func TestRefusalAtBootLeavesTheStateAndIsReported(t *testing.T) {
 func TestNewBabaThatItsFirmwareRefusesLeavesNothing(t *testing.T) {
 	b := newCounterBench(t)
 	b.built(bootsJS("1", `if (!found) throw new Error("not today")`))
-	_, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: b.folder})
+	_, err := b.v.newBaba(context.Background(), contracts.ApiNewBabaRequest{Tool: "counter", Folder: b.folder})
 	if err == nil || !strings.Contains(err.Error(), "No baba was made. "+"The firmware at "+b.firmware()+" did not make a first state: not today.") {
 		t.Fatalf("open = %v", err)
 	}

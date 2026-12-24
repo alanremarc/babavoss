@@ -79,7 +79,7 @@ func TestFoldersAreThoseThatBabasPointAt(t *testing.T) {
 		t.Fatalf("the folder asked for is not listed: %v", got)
 	}
 	id := b.open(b.v, "")
-	second, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: other})
+	second, err := b.v.newBaba(t.Context(), contracts.ApiNewBabaRequest{Tool: "counter", Folder: other})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestABabaOutlivesItsFolder(t *testing.T) {
   boot: () => {},
 }`)
 	writeFile(t, filepath.Join(work, "notes.txt"), []byte("milk"))
-	opened, err := b.v.give(t.Context(), contracts.ApiGiveRequest{File: file, Folder: work})
+	opened, err := b.v.newBaba(t.Context(), contracts.ApiNewBabaRequest{File: file, Folder: work})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,17 +17,20 @@ description: >-
 ## When opening Baba Studio
 
 - **Attend — Get `baba` first:** If `command -v baba` finds nothing, download `https://github.com/alanremarc/babavoss/releases/latest/download/baba-<os>-<arch>` (`linux` or `darwin`, `amd64` or `arm64`) to `~/.local/bin/baba` and `chmod +x` it.
-- **Attend — Share the link:** Run `baba open` in the project and give the person the printed URL.
+- **Attend — Share the link:** Run `baba open` in the project. It opens the browser and prints the URL, so give the person that too.
 - **Attend — Offer auto-start:** If the `voss:` line of `baba open` says `temporary`, also share `<that URL>/settings`, where the person can let the voss start by itself.
 - **Mute — Installing it yourself:** Never run `baba service install` without the person's consent.
 
 ## When working through a baba
 
 ```text
+baba                                          where you are, which babas run, and what can start here
 baba list [--all]                             babas marked [awake] or [shown]; --all adds [asleep]
 baba tools                                    tools in this folder, and when to make a baba from each
-baba open <tool> [--id <babaId>]              make a baba, or wake that one; prints its URL, opens no browser
-baba give <file> [--to <babaId>]              make a baba from a firmware file, or hand the file to that baba
+baba new <tool or file>                       start a baba from a tool, or from a firmware file; prints its URL
+baba fork <babaId> [gen]                      start a baba from the state of that one, or from its snapshot of that gen
+baba give <babaId> <file>                     hand that baba another firmware file
+baba open [babaId]                            show Baba Studio, or that baba, to the person in the browser
 baba <babaId> [route] [--full]                read; later reads show only what changed
 baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
 baba -e "<babaId> …" -e "<babaId> …" --gen N  several steps, stops at the first refusal

@@ -48043,7 +48043,7 @@ function BabaMenu({
   onPick,
   close
 }) {
-  const { closeBaba, deleteBaba, entriesIn, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio();
+  const { closeBaba, deleteBaba, entriesIn, forkBaba, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio();
   const [renaming, setRenaming] = import_react24.useState(false);
   const tool = entriesIn.get(baba.folder)?.find((entry) => entry.tool === baba.tool);
   const awake = isAwake(baba) || Boolean(baba.runsElsewhere);
@@ -48125,6 +48125,11 @@ function BabaMenu({
             action: "new-avatar",
             onRun: () => void redrawBaba(baba.babaId),
             children: "New avatar"
+          }, undefined, false, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
+            action: "fork",
+            onRun: then(() => forkBaba(baba)),
+            children: "Fork"
           }, undefined, false, undefined, this),
           (isAwake(baba) || baba.waits) && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
             action: "restart",
@@ -48348,9 +48353,12 @@ async function readFolderTools(api, folder) {
 }
 var readPlace = (api, path, folder) => ask(api, `/__api/place?path=${encodeURIComponent(path)}&${about(folder)}`, {});
 var listBabas2 = (api) => ask(api, "/__api/babas?all=1&peek=1", {});
-var openBaba = (api, tool, babaId) => ask(api, "/__api/babas", send("POST", { tool, babaId }));
-var newBaba = (api, tool, folder) => ask(api, "/__api/babas", send("POST", { tool, folder }));
-var giveFile = (api, file, folder) => ask(api, "/__api/give", send("POST", { file, folder }));
+var openBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/open`, send("POST", {}));
+var newBaba = (api, from) => ask(api, "/__api/babas", send("POST", from));
+var forkBaba = (api, babaId) => {
+  const body = {};
+  return ask(api, `${babaUrl(babaId)}/fork`, send("POST", body));
+};
 var closeBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/close`, send("POST", {}));
 var deleteBaba = (api, babaId) => ask(api, babaUrl(babaId), { method: "DELETE" });
 var resetBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/reset`, send("POST", {}));
@@ -49011,7 +49019,7 @@ function useBabas({
       updatedAt: new Date().toISOString(),
       ...res.name ? { name: res.name } : {}
     };
-    setBabas((cur) => cur.some((b) => b.babaId === res.babaId) ? cur.map((b) => b.babaId === res.babaId ? { ...b, ...opened } : b) : [...cur, { babaId: res.babaId, tool: res.tool, folder, route: "/", saved: res.resumed, avatar: "", firmwareAvatar: "", address: res.babaId, ...opened }]);
+    setBabas((cur) => cur.some((b) => b.babaId === res.babaId) ? cur.map((b) => b.babaId === res.babaId ? { ...b, ...opened } : b) : [...cur, { babaId: res.babaId, tool: res.tool, folder, route: "/", saved: res.gen > 0, avatar: "", firmwareAvatar: "", address: res.babaId, ...opened }]);
     addOpening(res.babaId);
     keepScreen(res.babaId);
     addLoading(res.babaId);
@@ -49021,42 +49029,33 @@ function useBabas({
     navigate(babaPlace(res.babaId));
   }, [addLoading, addOpening, dropOpening, keepScreen, navigate, refresh, whenReady]);
   const openBaba2 = import_react28.useCallback(async (baba) => {
-    const { babaId, folder, tool } = baba;
+    const { babaId, folder } = baba;
     if (isOpen(baba)) {
       await show(babaId);
       return;
     }
     addPending(babaId);
     try {
-      await showOpened(await openBaba(api, tool, babaId), folder);
+      await showOpened(await openBaba(api, babaId), folder);
     } catch (err) {
       notify(errorText(err));
     } finally {
       dropPending(babaId);
     }
   }, [addPending, api, dropPending, notify, show, showOpened]);
-  const newBaba2 = import_react28.useCallback(async (tool, folder) => {
-    const key = startKey(tool, folder);
+  const start = import_react28.useCallback(async (what, from, folder) => {
+    const key = startKey(what, folder);
     addStarting(key);
     try {
-      await showOpened(await newBaba(api, tool, folder), folder);
+      await showOpened(await newBaba(api, { ...from, folder }), folder);
     } catch (err) {
       notify(errorText(err));
     } finally {
       dropStarting(key);
     }
   }, [addStarting, api, dropStarting, notify, showOpened]);
-  const giveFile2 = import_react28.useCallback(async (file, folder) => {
-    const key = startKey(file, folder);
-    addStarting(key);
-    try {
-      await showOpened(await giveFile(api, file, folder), folder);
-    } catch (err) {
-      notify(errorText(err));
-    } finally {
-      dropStarting(key);
-    }
-  }, [addStarting, api, dropStarting, notify, showOpened]);
+  const newBaba2 = import_react28.useCallback((tool, folder) => start(tool, { tool }, folder), [start]);
+  const newBabaOfFile = import_react28.useCallback((file, folder) => start(file, { file }, folder), [start]);
   const leave = import_react28.useCallback(async (babaId, end) => {
     if (closingRef.current.has(babaId)) {
       return;
@@ -49103,6 +49102,14 @@ function useBabas({
       return null;
     }
   }, [notify]);
+  const forkBaba2 = import_react28.useCallback(async (baba) => {
+    const res = await answerOf(forkBaba(api, baba.babaId));
+    if (!res) {
+      return;
+    }
+    notify(`Forked ${babaName(baba)}${res.name ? ` as ${res.name}` : ""}`);
+    await showOpened(res, baba.folder);
+  }, [answerOf, api, notify, showOpened]);
   const resetBaba2 = import_react28.useCallback(async (babaId) => {
     const res = await answerOf(resetBaba(api, babaId));
     if (!res) {
@@ -49202,7 +49209,8 @@ function useBabas({
     show,
     openBaba: openBaba2,
     newBaba: newBaba2,
-    giveFile: giveFile2,
+    newBabaOfFile,
+    forkBaba: forkBaba2,
     closeBaba: closeBaba2,
     deleteBaba: deleteBaba2,
     resetBaba: resetBaba2,
@@ -49788,11 +49796,11 @@ function Palette({
     closingIds,
     entriesIn,
     folders,
-    giveFile,
     here,
     look,
     navigate,
     newBaba,
+    newBabaOfFile,
     openingIds,
     pendingIds,
     route,
@@ -49890,7 +49898,7 @@ function Palette({
         go(placeIn("/", row.folder.path));
         break;
       case "file":
-        giveFile(row.place.path, row.into);
+        newBabaOfFile(row.place.path, row.into);
         break;
       case "voss":
         if (atVoss) {
@@ -49984,7 +49992,7 @@ function Palette({
   };
   const statusLine = () => {
     if (isPath) {
-      return waiting ? "" : place?.kind === "firmware" && !into ? `${place.name}: ${place.description ?? ""} Go into a folder first, then give this path to make a baba there.` : problem && rows.length === 0 ? problem.slice(0, 1).toUpperCase() + problem.slice(1) : "";
+      return waiting ? "" : place?.kind === "firmware" && !into ? `${place.name}: ${place.description ?? ""} Go into a folder first, then type this path to start a baba there.` : problem && rows.length === 0 ? problem.slice(0, 1).toUpperCase() + problem.slice(1) : "";
     }
     if (query.trim()) {
       return rows.length === 0 ? "Nothing matches" : "";
@@ -50362,7 +50370,9 @@ var WOKEN_BY_ITSELF = {
   stopped: "Its firmware stopped by itself",
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
-  undo: "An earlier state was put back"
+  undo: "An earlier state was put back",
+  fork: "Started as a fork",
+  forked: "Forked"
 };
 var DONE_TO_IT = {
   woke: "woke it without a tab",
@@ -50374,7 +50384,9 @@ var DONE_TO_IT = {
   stopped: "saw its firmware stop",
   shutdown: "stopped the voss",
   reset: "reset it",
-  undo: "put back an earlier state"
+  undo: "put back an earlier state",
+  fork: "started it as a fork",
+  forked: "forked it"
 };
 function babaText(ev, who) {
   const known = ev.actor === "system" ? WOKEN_BY_ITSELF[ev.reason] : DONE_TO_IT[ev.reason];
@@ -50399,7 +50411,7 @@ function lineOf(ev, limits = DEFAULT_THRESHOLDS) {
     case "call":
       return { ...base, ...callText(ev), background: ev.actor === "system" };
     case "baba":
-      return { ...base, text: babaText(ev, who) };
+      return { ...base, text: babaText(ev, who), detail: ev.other ? `${ev.reason === "fork" ? "of" : "as"} ${ev.other.name}, gen ${ev.other.gen}` : "" };
   }
 }
 var KNOWN_KINDS = { act: true, view: true, call: true, baba: true };

@@ -28,7 +28,7 @@ func (s *session) tools(ctx context.Context) (int, error) {
 	})
 }
 
-// toolLine says which firmware a folder can use and, in its own words, when to make a baba from it, or why it is broken.
+// toolLine names a tool and says, in its own words, when to start a baba from it, or why it is broken.
 func toolLine(tool contracts.ApiToolSummary) string {
 	line := "  " + tool.Name
 	if what := strings.TrimSpace(tool.Description); what != "" {
@@ -51,7 +51,7 @@ func (s *session) list(ctx context.Context) (int, error) {
 		}
 		fmt.Fprintf(s.Stdout, "studio: http://localhost:%d/\n", s.voss.Port)
 		if len(data.Babas) == 0 {
-			fmt.Fprintln(s.Stdout, "  (no open babas — open one in Baba Studio or run `baba open <tool>`)")
+			fmt.Fprintln(s.Stdout, "  (no open babas — start one with `baba new <tool>`, or in Baba Studio)")
 			return
 		}
 		for _, p := range data.Babas {

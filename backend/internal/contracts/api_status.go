@@ -45,8 +45,10 @@ type VossHealth struct {
 
 // ApiStatusResponse is returned by GET /__api/status.
 type ApiStatusResponse struct {
-	PID      int           `json:"pid"`
-	Port     int           `json:"port"`
+	PID  int `json:"pid"`
+	Port int `json:"port"`
+	// Address is the voss as the address of a baba writes it.
+	Address  string        `json:"address"`
 	Version  string        `json:"version"`
 	DataDir  string        `json:"dataDir"`
 	UptimeMs int64         `json:"uptimeMs"`

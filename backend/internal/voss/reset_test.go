@@ -36,20 +36,20 @@ window.__baba = {
 
 	ctx := context.Background()
 
-	// Open twice without explicit ID -> makes two babas
-	open1, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
-	if err != nil || !strings.HasPrefix(open1.BabaID, "tally-") || open1.Resumed {
+	// The same tool twice makes two babas
+	open1, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "tally", Folder: folder})
+	if err != nil || !strings.HasPrefix(open1.BabaID, "tally-") {
 		t.Fatalf("open1 = (%+v, %v), want fresh tally-* babaId", open1, err)
 	}
-	open2, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
-	if err != nil || !strings.HasPrefix(open2.BabaID, "tally-") || open2.BabaID == open1.BabaID || open2.Resumed {
+	open2, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "tally", Folder: folder})
+	if err != nil || !strings.HasPrefix(open2.BabaID, "tally-") || open2.BabaID == open1.BabaID {
 		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* babaId", open2, err)
 	}
 
-	// Explicit BabaID returns to that baba
-	resumed, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", BabaID: open1.BabaID, Folder: folder})
-	if err != nil || resumed.BabaID != open1.BabaID || !resumed.Resumed {
-		t.Fatalf("expected resumed open1, got (%+v, %v)", resumed, err)
+	// Opening one returns to it
+	again, err := v.openBaba(ctx, open1.BabaID)
+	if err != nil || again.BabaID != open1.BabaID {
+		t.Fatalf("expected open1 again, got (%+v, %v)", again, err)
 	}
 
 	// Bare tool name is refused with the babas it could mean
@@ -129,7 +129,7 @@ window.__baba = {
 		t.Fatalf("undo = %+v, want no snapshot of a clean baba", res)
 	}
 	value(7, 3, "after undo")
-	if _, err := v.undo(ctx, open2.BabaID, nil); err == nil || !strings.Contains(err.Error(), "has no snapshot to put back") {
+	if _, err := v.undo(ctx, open2.BabaID, nil); err == nil || !strings.Contains(err.Error(), "has no snapshot") {
 		t.Fatalf("expected an undo with nothing kept to be refused, got %v", err)
 	}
 
@@ -179,7 +179,7 @@ window.__baba = {
 	ctx := context.Background()
 
 	first, _ := startTestVoss(t, opts)
-	opened, err := first.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
+	opened, err := first.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
 	}

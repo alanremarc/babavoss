@@ -24,6 +24,7 @@ func (v *Voss) statusNow(ctx context.Context) (contracts.ApiStatusResponse, erro
 	return contracts.ApiStatusResponse{
 		PID:      os.Getpid(),
 		Port:     v.port(),
+		Address:  v.address(),
 		Version:  vossVersion,
 		DataDir:  v.dataDir,
 		UptimeMs: max(0, time.Since(startedAt).Milliseconds()),

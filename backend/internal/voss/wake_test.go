@@ -53,7 +53,7 @@ window.__baba = {
 	if body := readBodyString(t, page); page.StatusCode != http.StatusOK || !strings.Contains(body, "This baba waits.") || !strings.Contains(body, "half a build") {
 		t.Fatalf("page of a broken firmware: %d %s", page.StatusCode, body)
 	}
-	open := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{"tool": "broken", "babaId": "p-u2"})
+	open := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{"tool": "broken"})
 	if body := readBodyString(t, open); open.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "half a build") {
 		t.Fatalf("opening a broken firmware: %d %s", open.StatusCode, body)
 	}
@@ -139,15 +139,19 @@ func TestClosingEndsAStartThatIsStuck(t *testing.T) {
 
 	opened := make(chan error, 1)
 	go func() {
-		_, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "stuck", BabaID: "stuck-1", Folder: folder})
+		_, err := v.newBaba(context.Background(), contracts.ApiNewBabaRequest{Tool: "stuck", Folder: folder})
 		opened <- err
 	}()
+	id := ""
 	pollUntil(t, 5*time.Second, 5*time.Millisecond, "the start of the VM", func() bool {
-		return v.status("stuck-1") == contracts.BabaAwake
+		for _, baba := range v.babas.List(false) {
+			id = baba.BabaID
+		}
+		return id != ""
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := v.closeBaba(ctx, "stuck-1"); err != nil {
+	if _, err := v.closeBaba(ctx, id); err != nil {
 		t.Fatalf("close while the VM starts: %v", err)
 	}
 	if err := <-opened; err == nil {
@@ -170,7 +174,7 @@ window.__baba = {
 	ctx, folder := context.Background(), t.TempDir()
 	makeTool(t, folder, "fate", source)
 	v, _ := startTestVoss(t, Options{DefaultFolder: folder, WatchTools: boolPtr(false)})
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "fate", Folder: folder})
+	opened, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "fate", Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

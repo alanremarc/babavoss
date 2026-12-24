@@ -28,6 +28,8 @@ type Deps struct {
 	RemoveVossInfo    func(dataDir string) error
 	NewServiceManager contracts.NewServiceManager
 	ProcessAlive      func(pid int) bool
+	// OpenBrowser shows a page in the person's browser.
+	OpenBrowser       func(url string) error
 	RunForegroundVoss func(ctx context.Context, dataDir, folder string, port *int) error
 }
 
@@ -80,6 +82,8 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return s.service(ctx)
 	case commandVoss:
 		return s.manageVoss(ctx)
+	case commandOverview:
+		return s.overview(ctx)
 	}
 
 	if s.voss, err = s.startVoss(ctx); err != nil {
@@ -94,10 +98,14 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	case commandList:
 		return s.list(ctx)
 	case commandOpen:
-		if s.Tool == "" {
+		if s.BabaID == "" {
 			return s.openStudio(ctx)
 		}
-		return s.openTool(ctx)
+		return s.openBaba(ctx)
+	case commandNew:
+		return s.newBaba(ctx)
+	case commandFork:
+		return s.fork(ctx)
 	case commandGive:
 		return s.give(ctx)
 	case commandClose:

@@ -220,9 +220,17 @@ func (b *counterBench) start(dataDir string) (*Voss, contracts.VossInfo) {
 	return startTestVoss(b.t, opts)
 }
 
+// open starts a counter baba, or opens the one of an id.
 func (b *counterBench) open(v *Voss, id string) string {
 	b.t.Helper()
-	res, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", BabaID: id, Folder: b.folder})
+	if id == "" {
+		res, err := v.newBaba(context.Background(), contracts.ApiNewBabaRequest{Tool: "counter", Folder: b.folder})
+		if err != nil {
+			b.t.Fatalf("new: %v", err)
+		}
+		return res.BabaID
+	}
+	res, err := v.openBaba(context.Background(), id)
 	if err != nil {
 		b.t.Fatalf("open: %v", err)
 	}
@@ -281,7 +289,7 @@ func (b *counterBench) expectWaits(id, why string) {
 		b.t.Fatal(err)
 	}
 	_, err = b.v.viewForAgent(context.Background(), contracts.ApiViewRequest{BabaID: id, Full: true})
-	if err == nil || !strings.HasPrefix(err.Error(), id+" waits. ") || !strings.Contains(err.Error(), why) || !strings.Contains(err.Error(), "baba give <file> --to "+id) {
+	if err == nil || !strings.HasPrefix(err.Error(), id+" waits. ") || !strings.Contains(err.Error(), why) || !strings.Contains(err.Error(), "baba give "+id+" <file>") {
 		b.t.Fatalf("a read of a baba that waits says %v, want it to say %q", err, why)
 	}
 	if row := b.row(b.v, id); row.Status != contracts.BabaAsleep || !strings.Contains(row.Waits, why) {

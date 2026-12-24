@@ -37,7 +37,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "picky", Folder: folder})
+	opened, err := v.newBaba(ctx, contracts.ApiNewBabaRequest{Tool: "picky", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
 	}

@@ -216,6 +216,7 @@ func TestAuditEventBytes(t *testing.T) {
 		Action: "a", GenBefore: 7, GenAfter: 8, Status: 200, Quiet: true, Offered: &yes, ActionHasParams: &yes, EmptySummary: true, EmptyDiff: true,
 		Call: CallExec, Label: "l", CallKind: CallKindRun, Target: "g", Outcome: CallOK, Code: E_OFF, ExitCode: &exit, HTTPStatus: 9, ResultBytes: 10, WaitMs: 11,
 		From: BabaAsleep, To: BabaAwake, Reason: "why", LatencyMs: 12,
+		Other: &ForkedBaba{BabaID: "o", Name: "n", Gen: 13},
 	}
 	const head = `{"ts":"t","babaId":"b","tool":"s","actor":"agent",`
 	const fullHead = head + `"folder":"/h","version":"x",`
@@ -234,7 +235,7 @@ func TestAuditEventBytes(t *testing.T) {
 			fullHead + `"kind":"call","call":"host.exec","label":"l","callKind":"run","target":"g","action":"a","route":"/r","outcome":"ok","code":"E_OFF","exitCode":0,"httpStatus":9,"resultBytes":10,"reason":"why","waitMs":11,"latencyMs":12}`},
 		{AuditKindBaba,
 			head + `"kind":"baba","from":"","to":"","reason":""}`,
-			fullHead + `"kind":"baba","from":"asleep","to":"awake","reason":"why"}`},
+			fullHead + `"kind":"baba","from":"asleep","to":"awake","reason":"why","other":{"babaId":"o","name":"n","gen":13}}`},
 	} {
 		base.Kind, full.Kind = c.kind, c.kind
 		for want, event := range map[string]AuditEvent{c.empty: base, c.whole: full} {

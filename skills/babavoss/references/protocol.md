@@ -135,9 +135,9 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 
 Build `firmware.ts` into one `firmware.js` without any import, and `ui/` into `screen/ui.js`, `screen/styles.css`, and a `screen/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other bundler will do. Firmware small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
 
-- **The voss finds `firmware.js` in a skill folder by itself.** For a file anywhere else, run `baba give <file>`: it makes a baba from it, and the voss remembers the file.
+- **The voss finds `firmware.js` in a skill folder by itself.** For a file anywhere else, run `baba new <file>`: it starts a baba from it, and the voss remembers the file.
 - **A baba runs the file at its path.** The voss keeps no copy and watches the file: a new build ends the run of an awake baba and starts the next one. If `boot` refuses the state, the baba waits, with its state untouched, until a build accepts it.
-- **`baba give <file> --to <babaId>` hands a file to one baba,** whatever it ran before. A refusal at `boot` leaves the baba as it was.
+- **`baba give <babaId> <file>` hands a file to one baba,** whatever it ran before. A refusal at `boot` leaves the baba as it was.
 
 ## Specs
 

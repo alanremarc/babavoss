@@ -112,7 +112,7 @@ export function useBabas({
       setBabas((cur) =>
         cur.some((b) => b.babaId === res.babaId)
           ? cur.map((b) => (b.babaId === res.babaId ? { ...b, ...opened } : b))
-          : [...cur, { babaId: res.babaId, tool: res.tool, folder, route: "/", saved: res.resumed, avatar: "", firmwareAvatar: "", address: res.babaId, ...opened }],
+          : [...cur, { babaId: res.babaId, tool: res.tool, folder, route: "/", saved: res.gen > 0, avatar: "", firmwareAvatar: "", address: res.babaId, ...opened }],
       )
       addOpening(res.babaId)
       keepScreen(res.babaId)
@@ -129,7 +129,7 @@ export function useBabas({
   /** Shows a baba of the list, awake again if it slept. */
   const openBaba = useCallback(
     async (baba: ApiBabaSummary) => {
-      const { babaId, folder, tool } = baba
+      const { babaId, folder } = baba
       if (isOpen(baba)) {
         await show(babaId)
 
@@ -137,7 +137,7 @@ export function useBabas({
       }
       addPending(babaId)
       try {
-        await showOpened(await requests.openBaba(api, tool, babaId), folder)
+        await showOpened(await requests.openBaba(api, babaId), folder)
       } catch (err) {
         notify(errorText(err))
       } finally {
@@ -147,13 +147,13 @@ export function useBabas({
     [addPending, api, dropPending, notify, show, showOpened],
   )
 
-  /** Makes a baba of a tool that points at the folder. */
-  const newBaba = useCallback(
-    async (tool: string, folder: string) => {
-      const key = startKey(tool, folder)
+  /** Starts a baba that points at the folder. `what` names it on its way, as `startKey` says. */
+  const start = useCallback(
+    async (what: string, from: { readonly tool: string } | { readonly file: string }, folder: string) => {
+      const key = startKey(what, folder)
       addStarting(key)
       try {
-        await showOpened(await requests.newBaba(api, tool, folder), folder)
+        await showOpened(await requests.newBaba(api, { ...from, folder }), folder)
       } catch (err) {
         notify(errorText(err))
       } finally {
@@ -163,21 +163,11 @@ export function useBabas({
     [addStarting, api, dropStarting, notify, showOpened],
   )
 
-  /** Makes a baba that points at the folder, from a firmware file of this computer. */
-  const giveFile = useCallback(
-    async (file: string, folder: string) => {
-      const key = startKey(file, folder)
-      addStarting(key)
-      try {
-        await showOpened(await requests.giveFile(api, file, folder), folder)
-      } catch (err) {
-        notify(errorText(err))
-      } finally {
-        dropStarting(key)
-      }
-    },
-    [addStarting, api, dropStarting, notify, showOpened],
-  )
+  /** Starts a baba from a tool of the folder. */
+  const newBaba = useCallback((tool: string, folder: string) => start(tool, { tool }, folder), [start])
+
+  /** Starts a baba from a firmware file of this computer. */
+  const newBabaOfFile = useCallback((file: string, folder: string) => start(file, { file }, folder), [start])
 
   /** Ends a baba in this tab. If it is in view, another open baba of its tool and folder takes its place, or the palette does. */
   const leave = useCallback(
@@ -258,6 +248,19 @@ export function useBabas({
       }
     },
     [notify],
+  )
+
+  /** Starts a baba from the present state of this one, and shows it. */
+  const forkBaba = useCallback(
+    async (baba: ApiBabaSummary) => {
+      const res = await answerOf(requests.forkBaba(api, baba.babaId))
+      if (!res) {
+        return
+      }
+      notify(`Forked ${babaName(baba)}${res.name ? ` as ${res.name}` : ""}`)
+      await showOpened(res, baba.folder)
+    },
+    [answerOf, api, notify, showOpened],
   )
 
   const resetBaba = useCallback(
@@ -396,7 +399,8 @@ export function useBabas({
     show,
     openBaba,
     newBaba,
-    giveFile,
+    newBabaOfFile,
+    forkBaba,
     closeBaba,
     deleteBaba,
     resetBaba,
