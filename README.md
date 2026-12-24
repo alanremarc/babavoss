@@ -1,6 +1,6 @@
 # Babavoss
 
-**Father of skill** — build precise, efficient agent skills that keep steering and judgment in your hands.
+**Father of skills** — build precise, efficient agent skills that keep steering and judgment in your hands.
 
 A Babavoss **skill** pairs a small **program** (its state and rules) with an optional browser **screen**:
 - **Shared interface:** `babavoss` runs **sessions** of the program and saves every accepted change. You see, steer, and decide on screen; one or more agents read and act on the same session as text.
