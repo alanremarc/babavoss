@@ -34,8 +34,15 @@
   }
   main {
     max-width: 780px;
+    min-height: 100vh;
+    min-height: 100dvh;
     margin: 0 auto;
-    padding: 52px 24px 48px;
+    padding: 52px 24px 24px;
+    display: flex;
+    flex-direction: column;
+  }
+  .content {
+    padding-bottom: 32px;
   }
   header {
     display: flex;
@@ -137,7 +144,7 @@
     color: var(--muted);
   }
   footer {
-    margin-top: 32px;
+    margin-top: auto;
     padding-top: 14px;
     border-top: 1px solid var(--border);
     display: flex;
@@ -157,47 +164,49 @@
 </head>
 <body>
 <main>
-  <header>
-    <h1>Baba Voss</h1>
-    <span class="tagline">Father of skills</span>
-  </header>
+  <div class="content">
+    <header>
+      <h1>Baba Voss</h1>
+      <span class="tagline">Father of skills</span>
+    </header>
 
-  <p class="lead">Turn messy chat loops into interactive <strong>skills</strong> you and your coding agents steer together.</p>
+    <p class="lead">Turn messy chat loops into interactive <strong>skills</strong> you and your coding agents steer together.</p>
 
-  <section class="grid" aria-label="Capabilities">
-    <div class="box">
-      <h3>Visual steering</h3>
-      <p>See, click, and decide in your browser while your agent works on the exact same state.</p>
-    </div>
-    <div class="box">
-      <h3>Instant rules</h3>
-      <p>Real code checks edits and updates the UI in milliseconds—no LLM turn per click.</p>
-    </div>
-    <div class="box">
-      <h3>Audit &amp; evolve</h3>
-      <p>Logs every step and refusal so your agent can spot friction and sharpen the skill.</p>
-    </div>
-    <div class="box">
-      <h3>Multi-agent safe</h3>
-      <p>Point one agent or a parallel swarm at a session without silently clobbering state.</p>
-    </div>
-    <div class="box">
-      <h3>Lean on context</h3>
-      <p>Agents pull compact text diffs of what changed instead of re-reading bloated threads.</p>
-    </div>
-    <div class="box">
-      <h3>Any agent, any UI</h3>
-      <p>Works in Claude Code, Codex, Cursor, or Antigravity; vibe-code screens in any web stack.</p>
-    </div>
-  </section>
+    <section class="grid" aria-label="Capabilities">
+      <div class="box">
+        <h3>Visual steering</h3>
+        <p>See, click, and decide in your browser while your agent works on the exact same state.</p>
+      </div>
+      <div class="box">
+        <h3>Instant rules</h3>
+        <p>Real code checks edits and updates the UI in milliseconds—no LLM turn per click.</p>
+      </div>
+      <div class="box">
+        <h3>Audit &amp; evolve</h3>
+        <p>Logs every step and refusal so your agent can spot friction and sharpen the skill.</p>
+      </div>
+      <div class="box">
+        <h3>Multi-agent safe</h3>
+        <p>Point one agent or a parallel swarm at a session without silently clobbering state.</p>
+      </div>
+      <div class="box">
+        <h3>Lean on context</h3>
+        <p>Agents pull compact text diffs of what changed instead of re-reading bloated threads.</p>
+      </div>
+      <div class="box">
+        <h3>Any agent, any UI</h3>
+        <p>Works in Claude Code, Codex, Cursor, or Antigravity; vibe-code screens in any web stack.</p>
+      </div>
+    </section>
 
-  <h2>Start</h2>
-  <p class="note">Paste into your coding agent (macOS or Linux):</p>
-  <div class="code-box">
-    <pre id="prompt">Install Baba Voss (<span class="cmd">`curl -fsSL https://babavoss.org/install.sh | sh`</span> and <span class="cmd">`npx skills add alanremarc/babavoss -g`</span>), then read the babavoss skill.</pre>
-    <button class="copy-btn" type="button" data-copy="prompt">Copy</button>
+    <h2>Start</h2>
+    <p class="note">Paste into your coding agent (macOS or Linux):</p>
+    <div class="code-box">
+      <pre id="prompt">Install Baba Voss (<span class="cmd">`curl -fsSL https://babavoss.org/install.sh | sh`</span> and <span class="cmd">`npx skills add alanremarc/babavoss -g`</span>), then read the babavoss skill.</pre>
+      <button class="copy-btn" type="button" data-copy="prompt">Copy</button>
+    </div>
+    <p class="note">Then describe a workflow you want to steer and ask your agent to build a skill for it.</p>
   </div>
-  <p class="note">Then describe a workflow you want to steer and ask your agent to build a skill for it.</p>
 
   <footer>
     <a href="https://github.com/alanremarc/babavoss">GitHub</a>
