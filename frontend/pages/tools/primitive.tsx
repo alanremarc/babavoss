@@ -84,13 +84,13 @@ function Body({ primitive, hero }: { readonly primitive: Primitive; readonly her
 }
 
 export function PrimitiveLevel({
-  skill,
+  tool,
   primitive,
   position,
   previous,
   next,
 }: {
-  readonly skill: SkillDetailView
+  readonly tool: SkillDetailView
   readonly primitive: Primitive
   readonly position: { readonly n: number; readonly of: number }
   readonly previous?: string
@@ -99,7 +99,7 @@ export function PrimitiveLevel({
   const { navigate } = useStudio()
   const { item } = primitive
   const kicker = KICKER[kindOf(primitive)]
-  const source = item.source && skill.files.some((doc) => doc.file === item.source?.file) ? item.source : undefined
+  const source = item.source && tool.files.some((doc) => doc.file === item.source?.file) ? item.source : undefined
 
   return (
     <Content.Prose>
@@ -135,7 +135,7 @@ export function PrimitiveLevel({
           <section className="border-t border-border/60 pt-2">
             <Rows>
               <ZoomRow
-                to={paths.source(skill.slug, source.file, source.line)}
+                to={paths.source(tool.slug, source.file, source.line)}
                 leading={<Label>source</Label>}
                 title={
                   <span className="font-mono text-meta tabular-nums">

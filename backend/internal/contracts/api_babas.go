@@ -4,10 +4,10 @@ package contracts
 // ApiBabaSummary is a baba row returned by GET /__api/babas.
 type ApiBabaSummary struct {
 	BabaID string `json:"babaId"`
-	Skill  string `json:"skill"`
+	Tool   string `json:"tool"`
 	Title  string `json:"title,omitempty"`
-	// HomeDir is the folder the baba points at.
-	HomeDir   string     `json:"homeDir"`
+	// Folder is the folder the baba points at.
+	Folder    string     `json:"folder"`
 	Status    BabaStatus `json:"status"`
 	Open      bool       `json:"open,omitempty"`
 	Gen       int        `json:"gen"`
@@ -20,9 +20,9 @@ type ApiBabaSummary struct {
 	CanUndo bool `json:"canUndo,omitempty"`
 	// Name is who the baba is, from its birth. Title is what it is about now.
 	Name string `json:"name,omitempty"`
-	// Avatar and BlueprintAvatar are the addresses of the two images that make up its pill.
-	Avatar          string `json:"avatar"`
-	BlueprintAvatar string `json:"blueprintAvatar"`
+	// Avatar and FirmwareAvatar are the addresses of the two images that make up its pill.
+	Avatar         string `json:"avatar"`
+	FirmwareAvatar string `json:"firmwareAvatar"`
 
 	Change *BabaChange `json:"change,omitempty"`
 	// Waits says why the firmware at the baba's path cannot run it now. It is empty for a baba that can run.
@@ -40,23 +40,23 @@ type ApiBabasResponse struct {
 }
 
 // ApiAddressResponse is returned by GET /__api/address?target=<address>. BabaID is empty when a single
-// word names no baba, for it may be a skill.
+// word names no baba, for it may be a tool.
 type ApiAddressResponse struct {
 	BabaID string `json:"babaId"`
 }
 
 // ApiOpenBabaRequest is sent to POST /__api/babas.
 type ApiOpenBabaRequest struct {
-	Skill  string `json:"skill"`
+	Tool   string `json:"tool"`
 	BabaID string `json:"babaId,omitempty"`
-	// HomeDir is the folder a new baba points at.
-	HomeDir string `json:"homeDir,omitempty"`
+	// Folder is the folder a new baba points at.
+	Folder string `json:"folder,omitempty"`
 }
 
 // ApiOpenBabaResponse is returned by POST /__api/babas.
 type ApiOpenBabaResponse struct {
 	BabaID    string     `json:"babaId"`
-	Skill     string     `json:"skill"`
+	Tool      string     `json:"tool"`
 	Name      string     `json:"name,omitempty"`
 	Status    BabaStatus `json:"status"`
 	Gen       int        `json:"gen"`
@@ -67,11 +67,11 @@ type ApiOpenBabaResponse struct {
 }
 
 // ApiGiveRequest is sent to POST /__api/give. File is the absolute path of a firmware. Without To, the voss makes a new
-// baba from it that points at HomeDir; with To, that baba takes it as its firmware.
+// baba from it that points at Folder; with To, that baba takes it as its firmware.
 type ApiGiveRequest struct {
-	File    string `json:"file"`
-	To      string `json:"to,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
+	File   string `json:"file"`
+	To     string `json:"to,omitempty"`
+	Folder string `json:"folder,omitempty"`
 }
 
 // ApiGiveResponse is returned by POST /__api/give: the baba that has the firmware now.
@@ -92,7 +92,7 @@ type ApiCloseBabaResponse struct {
 type ApiReloadBabaResponse struct {
 	OK     bool   `json:"ok"`
 	BabaID string `json:"babaId"`
-	Skill  string `json:"skill"`
+	Tool   string `json:"tool"`
 	Gen    int    `json:"gen"`
 	// Version is the firmware at the baba's path now, or empty when none can be read there.
 	Version string `json:"version"`
@@ -104,7 +104,7 @@ type ApiReloadBabaResponse struct {
 type ApiResetBabaResponse struct {
 	OK     bool   `json:"ok"`
 	BabaID string `json:"babaId"`
-	Skill  string `json:"skill"`
+	Tool   string `json:"tool"`
 	Gen    int    `json:"gen"`
 	// CanUndo says that the baba has a snapshot to put back.
 	CanUndo bool `json:"canUndo"`
@@ -121,7 +121,7 @@ type ApiUndoRequest struct {
 type ApiUndoResponse struct {
 	OK     bool   `json:"ok"`
 	BabaID string `json:"babaId"`
-	Skill  string `json:"skill"`
+	Tool   string `json:"tool"`
 	Gen    int    `json:"gen"`
 	// Version is the firmware that opened the snapshot, the one at the baba's path, and Snapshot is what was put back.
 	Version  string      `json:"version"`
@@ -169,6 +169,6 @@ type ApiAvatarBabaResponse struct {
 	OK     bool   `json:"ok"`
 	BabaID string `json:"babaId"`
 	Name   string `json:"name,omitempty"`
-	// Problem says why the blueprint's own rule was not used.
+	// Problem says why the firmware's own rule was not used.
 	Problem string `json:"problem,omitempty"`
 }

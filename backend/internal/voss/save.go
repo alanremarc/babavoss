@@ -52,7 +52,7 @@ func (v *Voss) readFolder(ctx context.Context, baba *liveBaba) (*contracts.Saved
 	baba.noteCold(saved)
 	if !v.awake(baba.id) {
 		baba.take(saved)
-		v.babas.SetSkill(baba.id, baba.skill())
+		v.babas.SetTool(baba.id, baba.tool())
 		gen := 0
 		if saved != nil {
 			gen = saved.Gen
@@ -129,7 +129,7 @@ func (v *Voss) saveHot(ctx context.Context, baba *liveBaba, vm contracts.VM) err
 }
 
 // goCold saves what is only hot, and returns the whole state as it lies on disk. saved is what lay there before. A
-// program that cannot answer keeps its last save, which holds every acknowledged change. Caller has the turn.
+// firmware that cannot answer keeps its last save, which holds every acknowledged change. Caller has the turn.
 func (v *Voss) goCold(ctx context.Context, baba *liveBaba, saved *contracts.SavedBaba) (*contracts.SavedBaba, error) {
 	vm := v.vmOf(baba)
 	if vm == nil {

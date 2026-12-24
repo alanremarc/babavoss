@@ -10,7 +10,7 @@ import * as requests from "../voss/requests.ts"
 import { useIds } from "./use-ids.ts"
 import { useScreens } from "./use-screens.ts"
 
-/** Names a new baba that is on its way: `what` is its skill, or the firmware file it is made from. */
+/** Names a new baba that is on its way: `what` is its tool, or the firmware file it is made from. */
 export const startKey = (what: string, folder: string): string => `${folder}\n${what}`
 
 export function useBabas({
@@ -100,7 +100,7 @@ export function useBabas({
 
   /** Shows the baba the voss just opened or made, once its screen is ready. */
   const showOpened = useCallback(
-    async (res: ApiOpenBabaResponse, homeDir: string) => {
+    async (res: ApiOpenBabaResponse, folder: string) => {
       const opened = {
         status: "shown",
         gen: res.gen,
@@ -112,7 +112,7 @@ export function useBabas({
       setBabas((cur) =>
         cur.some((b) => b.babaId === res.babaId)
           ? cur.map((b) => (b.babaId === res.babaId ? { ...b, ...opened } : b))
-          : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", address: res.babaId, ...opened }],
+          : [...cur, { babaId: res.babaId, tool: res.tool, folder, route: "/", saved: res.resumed, avatar: "", firmwareAvatar: "", address: res.babaId, ...opened }],
       )
       addOpening(res.babaId)
       keepScreen(res.babaId)
@@ -129,7 +129,7 @@ export function useBabas({
   /** Shows a baba of the list, awake again if it slept. */
   const openBaba = useCallback(
     async (baba: ApiBabaSummary) => {
-      const { babaId, homeDir, skill } = baba
+      const { babaId, folder, tool } = baba
       if (isOpen(baba)) {
         await show(babaId)
 
@@ -137,7 +137,7 @@ export function useBabas({
       }
       addPending(babaId)
       try {
-        await showOpened(await requests.openBaba(api, skill, babaId), homeDir)
+        await showOpened(await requests.openBaba(api, tool, babaId), folder)
       } catch (err) {
         notify(errorText(err))
       } finally {
@@ -147,13 +147,13 @@ export function useBabas({
     [addPending, api, dropPending, notify, show, showOpened],
   )
 
-  /** Makes a baba of a skill that points at the folder. */
+  /** Makes a baba of a tool that points at the folder. */
   const newBaba = useCallback(
-    async (skill: string, folder: string) => {
-      const key = startKey(skill, folder)
+    async (tool: string, folder: string) => {
+      const key = startKey(tool, folder)
       addStarting(key)
       try {
-        await showOpened(await requests.newBaba(api, skill, folder), folder)
+        await showOpened(await requests.newBaba(api, tool, folder), folder)
       } catch (err) {
         notify(errorText(err))
       } finally {
@@ -179,7 +179,7 @@ export function useBabas({
     [addStarting, api, dropStarting, notify, showOpened],
   )
 
-  /** Ends a baba in this tab. If it is in view, another open baba of its skill and folder takes its place, or the palette does. */
+  /** Ends a baba in this tab. If it is in view, another open baba of its tool and folder takes its place, or the palette does. */
   const leave = useCallback(
     async (babaId: string, end: () => Promise<{ readonly stays: boolean }>) => {
       if (closingRef.current.has(babaId)) {
@@ -191,7 +191,7 @@ export function useBabas({
         leaving && activeRef.current === babaId
           ? babasRef.current.filter(
               (b) =>
-                b.babaId !== babaId && b.skill === leaving.skill && b.homeDir === leaving.homeDir && isOpen(b) && !closingRef.current.has(b.babaId),
+                b.babaId !== babaId && b.tool === leaving.tool && b.folder === leaving.folder && isOpen(b) && !closingRef.current.has(b.babaId),
             )
           : []
       const sibling = siblings.find((b) => isReady(b.babaId)) ?? siblings[0]

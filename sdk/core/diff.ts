@@ -337,7 +337,7 @@ export function formatNotices(notices: readonly BabaNotice[]): string {
   return notices
     .map((n) => {
       if (n.kind === "answered") {
-        return `notice: ${n.skill} (${n.babaId}): ${n.text ?? ""}`
+        return `notice: ${n.tool} (${n.babaId}): ${n.text ?? ""}`
       }
 
       const label = n.kind === "opened_by_person"
@@ -346,7 +346,7 @@ export function formatNotices(notices: readonly BabaNotice[]): string {
           ? "closed by person"
           : "reloaded"
 
-      return `notice: ${label}: ${n.skill} (${n.babaId})`
+      return `notice: ${label}: ${n.tool} (${n.babaId})`
     })
     .join("\n")
 }

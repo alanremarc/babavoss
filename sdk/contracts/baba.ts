@@ -20,7 +20,7 @@ export type BabaNoticeKind = "opened_by_person" | "closed_by_person" | "reloaded
 export interface BabaNotice {
   readonly kind: BabaNoticeKind
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly at: string
   // Set on "answered": how the operation ended after the person answered the host call it waited on.
   readonly text?: string
@@ -36,8 +36,8 @@ export interface BabaTransitionEffect {
 /** A baba as the voss knows it at one moment. */
 export interface BabaInfo {
   readonly babaId: string
-  readonly skill: string
-  readonly homeDir: string
+  readonly tool: string
+  readonly folder: string
   readonly status: BabaStatus
   /** The VM that runs the baba, or null while it sleeps. */
   readonly vmId: string | null

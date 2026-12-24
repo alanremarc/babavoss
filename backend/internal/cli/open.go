@@ -1,4 +1,4 @@
-// `baba open` and `baba give`: Studio on this folder, one baba of a skill, or one of a firmware file.
+// `baba open` and `baba give`: Studio on this folder, one baba of a tool, or one of a firmware file.
 package cli
 
 import (
@@ -27,7 +27,7 @@ type openStudioJSON struct {
 }
 
 func (s *session) openStudio(ctx context.Context) (int, error) {
-	folder, _, err := fetch[contracts.ApiPlaceResponse](ctx, s, http.MethodGet, "/__api/place?path="+url.QueryEscape(s.homeDir), nil, "There is no folder at "+s.homeDir)
+	folder, _, err := fetch[contracts.ApiPlaceResponse](ctx, s, http.MethodGet, "/__api/place?path="+url.QueryEscape(s.folder), nil, "There is no folder at "+s.folder)
 	if err != nil {
 		return 1, err
 	}
@@ -66,9 +66,9 @@ func (s *session) openStudio(ctx context.Context) (int, error) {
 	return 0, nil
 }
 
-func (s *session) openSkill(ctx context.Context) (int, error) {
-	req := contracts.ApiOpenBabaRequest{Skill: s.Skill, BabaID: s.Flags.ID, HomeDir: s.homeDir}
-	return ask(ctx, s, http.MethodPost, "/__api/babas", req, "Failed to open "+s.Skill, s.showOpened)
+func (s *session) openTool(ctx context.Context) (int, error) {
+	req := contracts.ApiOpenBabaRequest{Tool: s.Tool, BabaID: s.Flags.ID, Folder: s.folder}
+	return ask(ctx, s, http.MethodPost, "/__api/babas", req, "Failed to open "+s.Tool, s.showOpened)
 }
 
 func (s *session) give(ctx context.Context) (int, error) {
@@ -76,7 +76,7 @@ func (s *session) give(ctx context.Context) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	req := contracts.ApiGiveRequest{File: file, To: s.BabaID, HomeDir: s.homeDir}
+	req := contracts.ApiGiveRequest{File: file, To: s.BabaID, Folder: s.folder}
 	return ask(ctx, s, http.MethodPost, "/__api/give", req, "Failed to give "+file, func(data contracts.ApiGiveResponse) {
 		s.showOpened(data.ApiOpenBabaResponse)
 		fmt.Fprintf(s.Stdout, "version: %s\n", data.Version)
@@ -84,7 +84,7 @@ func (s *session) give(ctx context.Context) (int, error) {
 }
 
 func (s *session) showOpened(data contracts.ApiOpenBabaResponse) {
-	fmt.Fprintf(s.Stdout, "%s  %s  [%s]  gen=%d  %s\n", data.BabaID, data.Skill, data.Status, data.Gen, data.StudioURL)
+	fmt.Fprintf(s.Stdout, "%s  %s  [%s]  gen=%d  %s\n", data.BabaID, data.Tool, data.Status, data.Gen, data.StudioURL)
 	if data.Name != "" {
 		fmt.Fprintf(s.Stdout, "name: %s\n", data.Name)
 	}

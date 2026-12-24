@@ -15,36 +15,37 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func TestEachFolderHasItsOwnSkills(t *testing.T) {
+func TestEachFolderHasItsOwnTools(t *testing.T) {
 	b := newCounterBench(t)
 	other := t.TempDir()
-	dir := makeSkill(t, other, "tally", scopeJS("tally"))
+	dir := makeTool(t, other, "tally", scopeJS("tally"))
 	writeFile(t, filepath.Join(dir, "SKILL.md"), []byte("---\nname: tally\ndescription: Tally promptware\n---\n# Tally\n"))
 	names := func(path string) []string {
 		t.Helper()
 		status, body := b.api(b.info, http.MethodGet, path, nil)
 		var answer struct {
-			Skills []struct {
-				Name, Slug string
-				UserHome   bool
-			}
+			Tools  []struct{ Name string } // of /__api/tools
+			Skills []struct{ Slug string } // of /__api/promptware
 		}
 		if err := json.Unmarshal([]byte(body), &answer); err != nil || status != http.StatusOK {
 			t.Fatalf("%s = %d %s", path, status, body)
 		}
 		var out []string
+		for _, tool := range answer.Tools {
+			out = append(out, tool.Name)
+		}
 		for _, skill := range answer.Skills {
-			out = append(out, skill.Name+skill.Slug)
+			out = append(out, skill.Slug)
 		}
 		return out
 	}
-	if got := names("/__api/skills?homeDir=" + url.QueryEscape(b.home)); !slices.Equal(got, []string{"counter"}) {
+	if got := names("/__api/tools?folder=" + url.QueryEscape(b.folder)); !slices.Equal(got, []string{"counter"}) {
 		t.Errorf("the first folder has %v", got)
 	}
-	if got := names("/__api/skills?homeDir=" + url.QueryEscape(other)); !slices.Equal(got, []string{"tally"}) {
+	if got := names("/__api/tools?folder=" + url.QueryEscape(other)); !slices.Equal(got, []string{"tally"}) {
 		t.Errorf("the other folder has %v", got)
 	}
-	if got := names("/__api/promptware?scope=home&homeDir=" + url.QueryEscape(other)); !slices.Equal(got, []string{"tally"}) {
+	if got := names("/__api/promptware?scope=folder&folder=" + url.QueryEscape(other)); !slices.Equal(got, []string{"tally"}) {
 		t.Errorf("the promptware of the other folder is %v", got)
 	}
 	if got := names("/__api/promptware?scope=person"); slices.Contains(got, "tally") {
@@ -55,7 +56,7 @@ func TestEachFolderHasItsOwnSkills(t *testing.T) {
 func TestFoldersAreThoseThatBabasPointAt(t *testing.T) {
 	b := newCounterBench(t)
 	other := t.TempDir()
-	makeSkill(t, other, "counter", counterJS("v1", takesState))
+	makeTool(t, other, "counter", counterJS("v1", takesState))
 	paths := func(asked string) []string {
 		t.Helper()
 		res, err := b.v.listFolders(t.Context(), asked)
@@ -78,18 +79,18 @@ func TestFoldersAreThoseThatBabasPointAt(t *testing.T) {
 		t.Fatalf("the folder asked for is not listed: %v", got)
 	}
 	id := b.open(b.v, "")
-	second, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: other})
+	second, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: other})
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { // two changes can carry the same millisecond
 		b.act(b.v, id, "inc", b.v.gen(id))
-		return slices.Equal(paths(""), []string{b.home, other})
+		return slices.Equal(paths(""), []string{b.folder, other})
 	})
 
 	// The babas of the folder asked from come first, and the others are there too.
-	for dir, want := range map[string]string{b.home: id, other: second.BabaID} {
-		status, body := b.api(b.info, http.MethodGet, "/__api/babas?peek=1&homeDir="+url.QueryEscape(dir), nil)
+	for dir, want := range map[string]string{b.folder: id, other: second.BabaID} {
+		status, body := b.api(b.info, http.MethodGet, "/__api/babas?peek=1&folder="+url.QueryEscape(dir), nil)
 		var listed contracts.ApiBabasResponse
 		if err := json.Unmarshal([]byte(body), &listed); err != nil || status != http.StatusOK || len(listed.Babas) != 2 || listed.Babas[0].BabaID != want {
 			t.Fatalf("listed from %s: %d %s", dir, status, body)
@@ -98,7 +99,7 @@ func TestFoldersAreThoseThatBabasPointAt(t *testing.T) {
 	if status, _ := b.api(b.info, http.MethodDelete, "/__api/babas/"+second.BabaID, nil); status != http.StatusOK {
 		t.Fatalf("DELETE = %d", status)
 	}
-	if got := paths(""); !slices.Equal(got, []string{b.home}) {
+	if got := paths(""); !slices.Equal(got, []string{b.folder}) {
 		t.Fatalf("after the last baba of a folder is gone: %v", got)
 	}
 }
@@ -118,7 +119,7 @@ func TestABabaOutlivesItsFolder(t *testing.T) {
   boot: () => {},
 }`)
 	writeFile(t, filepath.Join(work, "notes.txt"), []byte("milk"))
-	opened, err := b.v.give(t.Context(), contracts.ApiGiveRequest{File: file, HomeDir: work})
+	opened, err := b.v.give(t.Context(), contracts.ApiGiveRequest{File: file, Folder: work})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +142,7 @@ func TestABabaOutlivesItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if row := b.row(b.v, opened.BabaID); row == nil || row.HomeDir != work {
+	if row := b.row(b.v, opened.BabaID); row == nil || row.Folder != work {
 		t.Fatalf("listed as %+v", row)
 	}
 	if got := read(1); !strings.Contains(got, "no longer exists") || !strings.Contains(got, work) {

@@ -13,11 +13,11 @@ import (
 )
 
 // RunForeground runs a voss until ctx ends, SIGINT or SIGTERM arrives, or it is asked to stop.
-func RunForeground(ctx context.Context, dataDir, homeDir string, port *int) error {
+func RunForeground(ctx context.Context, dataDir, folder string, port *int) error {
 	ctx, stopSignals := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()
 
-	v := New(Options{DataDir: dataDir, Port: port, DefaultHomeDir: homeDir})
+	v := New(Options{DataDir: dataDir, Port: port, DefaultFolder: folder})
 	info, err := v.Start(ctx)
 	if err != nil {
 		return err
@@ -55,7 +55,7 @@ func (v *Voss) runAgain() {
 		v.exit(1)
 	}
 	err := v.machine.Relaunch(
-		[]string{"voss", "start", "--foreground", "--data", v.dataDir, "--port", port, "--home", v.defaultHomeDir},
+		[]string{"voss", "start", "--foreground", "--data", v.dataDir, "--port", port, "--folder", v.defaultFolder},
 		[]string{"BABAVOSS_DATA=" + v.dataDir, "BABAVOSS_PORT=" + port},
 	)
 	if err != nil {

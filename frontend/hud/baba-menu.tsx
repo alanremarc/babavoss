@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
 import { babaName, babaSubject, changedAt, changeOf, isAwake, isOpen, statusOf } from "../core/babas.ts"
 import { timeAgo } from "../core/figures.ts"
-import { skillPageOf } from "../core/skill-entry.ts"
+import { toolPageOf } from "../core/tool-entry.ts"
 import { placeIn } from "../core/studio-routes.ts"
 import { BabaAvatar } from "../parts/baba-face.tsx"
 import { useStudio } from "../tab/context.ts"
@@ -25,7 +25,7 @@ export function BabaMenu({
 }) {
   const { closeBaba, deleteBaba, entriesIn, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio()
   const [renaming, setRenaming] = useState(false)
-  const skill = entriesIn.get(baba.homeDir)?.find((entry) => entry.skill === baba.skill)
+  const tool = entriesIn.get(baba.folder)?.find((entry) => entry.tool === baba.tool)
   const awake = isAwake(baba) || Boolean(baba.runsElsewhere)
   const subject = babaSubject(baba)
   const change = changeOf(baba)
@@ -94,9 +94,9 @@ export function BabaMenu({
         <MenuAction action="pop-out" onRun={then(() => window.open(baba.url, "_blank", "noopener"))}>
           Pop out
         </MenuAction>
-        {skill && (
-          <MenuAction action="show-skill" onRun={then(() => navigate(placeIn(skillPageOf(skill), baba.homeDir)))}>
-            Show skill
+        {tool && (
+          <MenuAction action="show-tool" onRun={then(() => navigate(placeIn(toolPageOf(tool), baba.folder)))}>
+            Show tool
           </MenuAction>
         )}
         <MenuActionTwice action="delete" sure="Delete for good?" onRun={then(() => deleteBaba(baba.babaId))}>

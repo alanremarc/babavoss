@@ -21,12 +21,12 @@ afterEach(async () => {
 describe("screens", () => {
   it("shows one baba, run by the voss, in two browser tabs", async () => {
     const dataDir = await mkdtemp(join(tmpdir(), "baba-e2e-data-"))
-    const home = await mkdtemp(join(tmpdir(), "baba-e2e-home-"))
-    tempDirs.push(dataDir, home)
+    const folder = await mkdtemp(join(tmpdir(), "baba-e2e-folder-"))
+    tempDirs.push(dataDir, folder)
 
-    const skillDir = join(home, "skills", "counter")
+    const skillDir = join(folder, "skills", "counter")
     await mkdir(join(skillDir, "screen"), { recursive: true })
-    const programJs = `let n = 0
+    const firmwareJs = `let n = 0
 window.__baba = {
   form: "test/1",
   about: { name: "counter", description: "Counter" },
@@ -39,18 +39,18 @@ window.__baba = {
   dump: () => ({ n }),
   boot: (found) => { if (found) n = found.body.n },
 }\n`
-    await writeFile(join(skillDir, "firmware.js"), programJs, "utf8")
+    await writeFile(join(skillDir, "firmware.js"), firmwareJs, "utf8")
     await writeFile(
       join(skillDir, "screen", "index.html"),
       `<!doctype html><html><head><title>counter</title></head><body><div id="app"></div></body></html>\n`,
       "utf8",
     )
 
-    const voss = await startVoss({ dataDir, home })
+    const voss = await startVoss({ dataDir, folder })
     running.push(voss)
     const openTab = () => openScreen(voss.info, "counter", "p-cnt1")
 
-    // The page gets no program to run: the voss keeps it.
+    // The page gets no firmware to run: the voss keeps it.
     expect(await (await fetchFromBaba(voss.info, "counter", "p-cnt1", "/firmware.js")).text()).not.toContain("__baba")
 
     const tab1 = await openTab()

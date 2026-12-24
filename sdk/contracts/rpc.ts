@@ -4,11 +4,10 @@ import type { AuditEvent, AuditSettingsPatch, AuditSettingsSnapshot, DiagnosticR
 import type { HeldCall } from "./calls.ts"
 import type { ViewDiff, ViewReadResult } from "./diff.ts"
 import type { HostErrorShape } from "./errors.ts"
-import type { DeclaredPaths, SkillSourceKind } from "./firmware.ts"
+import type { ActResult, BabaView, DeclaredPaths, ToolSourceKind } from "./firmware.ts"
 import type { BabaNotice, BabaStatus } from "./baba.ts"
 import type { BabaChange } from "./save.ts"
-import type { SkillSettingsSnapshot, SkillSettingsValues, StudioSettings } from "./settings.ts"
-import type { ActResult, BabaView } from "./program.ts"
+import type { StudioSettings, ToolSettingsSnapshot, ToolSettingsValues } from "./settings.ts"
 
 export type ScreenToVoss =
   | {
@@ -20,11 +19,11 @@ export type ScreenToVoss =
       readonly route?: string
     }
   | { readonly type: "view"; readonly id: string; readonly route: string }
-  | { readonly type: "skill_settings_get"; readonly id: string }
+  | { readonly type: "tool_settings_get"; readonly id: string }
   | {
-      readonly type: "skill_settings_patch"
+      readonly type: "tool_settings_patch"
       readonly id: string
-      readonly values?: SkillSettingsValues
+      readonly values?: ToolSettingsValues
       readonly reset?: boolean
       readonly keys?: readonly string[]
     }
@@ -48,14 +47,14 @@ export type VossToScreen =
   | { readonly type: "view_push"; readonly gen: number; readonly view: BabaView }
   | { readonly type: "reload" }
   | { readonly type: "appearance_push"; readonly settings: StudioSettings }
-  | { readonly type: "skill_settings_push"; readonly skillSettings: SkillSettingsSnapshot }
+  | { readonly type: "tool_settings_push"; readonly toolSettings: ToolSettingsSnapshot }
   | {
-      readonly type: "skill_settings_result"
+      readonly type: "tool_settings_result"
       readonly id: string
       readonly ok: true
-      readonly skillSettings: SkillSettingsSnapshot
+      readonly toolSettings: ToolSettingsSnapshot
     }
-  | { readonly type: "skill_settings_result"; readonly id: string; readonly ok: false; readonly error: HostErrorShape }
+  | { readonly type: "tool_settings_result"; readonly id: string; readonly ok: false; readonly error: HostErrorShape }
   | {
       // With an id: a request of the screen failed. Without: the baba cannot run, and the connection ends.
       readonly type: "error"
@@ -63,7 +62,7 @@ export type VossToScreen =
       readonly error: HostErrorShape
     }
 
-export interface ApiSkillSummary {
+export interface ApiToolSummary {
   readonly name: string
   readonly description: string
   /** Git's hash of the firmware file. */
@@ -72,13 +71,13 @@ export interface ApiSkillSummary {
   readonly versionLabel?: string
   /** The firmware file. */
   readonly path: string
-  readonly source?: SkillSourceKind
+  readonly source?: ToolSourceKind
   readonly hasUi: boolean
   readonly hasSettings?: boolean
   readonly paths: DeclaredPaths
   /** Why the file cannot be used. */
   readonly broken?: string
-  /** Where the blueprint's image is served. */
+  /** Where the firmware's image is served. */
   readonly avatar: string
 }
 
@@ -95,7 +94,7 @@ export interface ApiFolder {
   readonly repoRoot?: string
 }
 
-/** `GET /__api/folders?homeDir=<dir>`. */
+/** `GET /__api/folders?folder=<dir>`. */
 export interface ApiFoldersResponse {
   /** Those that babas point at, the one with the newest change first, and the one asked for. */
   readonly folders: readonly ApiFolder[]
@@ -103,16 +102,16 @@ export interface ApiFoldersResponse {
   readonly worktrees: readonly ApiFolder[]
 }
 
-export interface ApiSkillsResponse {
-  readonly skills: readonly ApiSkillSummary[]
+export interface ApiToolsResponse {
+  readonly tools: readonly ApiToolSummary[]
 }
 
 export interface ApiBabaSummary {
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly title?: string
   /** The folder the baba points at. */
-  readonly homeDir: string
+  readonly folder: string
   readonly status: BabaStatus
   readonly open?: boolean
   readonly gen: number
@@ -127,7 +126,7 @@ export interface ApiBabaSummary {
   readonly name?: string
   /** Where the two images of its pill are served. */
   readonly avatar: string
-  readonly blueprintAvatar: string
+  readonly firmwareAvatar: string
   readonly change?: BabaChange
   /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
   readonly waits?: string
@@ -157,7 +156,7 @@ export interface ApiAvatarBabaResponse {
   readonly ok: true
   readonly babaId: string
   readonly name?: string
-  /** Why the blueprint's own rule was not used. */
+  /** Why the firmware's own rule was not used. */
   readonly problem?: string
 }
 
@@ -166,16 +165,16 @@ export interface ApiBabasResponse {
   readonly babas: readonly ApiBabaSummary[]
 }
 
-/** `POST /__api/babas`. A new baba points at the folder `homeDir`. */
+/** `POST /__api/babas`. A new baba points at `folder`. */
 export interface ApiOpenBabaRequest {
-  readonly skill: string
+  readonly tool: string
   readonly babaId?: string
-  readonly homeDir?: string
+  readonly folder?: string
 }
 
 export interface ApiOpenBabaResponse {
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly name?: string
   readonly status: BabaStatus
   readonly gen: number
@@ -186,12 +185,12 @@ export interface ApiOpenBabaResponse {
   readonly waits?: string
 }
 
-/** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one that points at `homeDir`. */
+/** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one that points at `folder`. */
 export interface ApiGiveRequest {
   /** An absolute path. */
   readonly file: string
   readonly to?: string
-  readonly homeDir?: string
+  readonly folder?: string
 }
 
 export interface ApiGiveResponse extends ApiOpenBabaResponse {
@@ -210,7 +209,7 @@ export interface ApiCloseBabaResponse {
 export interface ApiReloadBabaResponse {
   readonly ok: true
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly gen: number
   readonly version: string
   /** Why the baba cannot run now: its firmware is missing or broken, or it refused the state. */
@@ -221,7 +220,7 @@ export interface ApiReloadBabaResponse {
 export interface ApiResetBabaResponse {
   readonly ok: true
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly gen: number
   /** It has a snapshot to put back. */
   readonly canUndo: boolean
@@ -255,7 +254,7 @@ export interface ApiUndoRequest {
 export interface ApiUndoResponse {
   readonly ok: true
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly gen: number
   /** The firmware the baba has now. */
   readonly version: string
@@ -274,7 +273,7 @@ export interface ApiViewRequest {
 
 export interface ApiViewResponse {
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly notices: readonly BabaNotice[]
   readonly result: ViewReadResult
   // This baba's host calls that still need the person's answer.
@@ -293,7 +292,7 @@ export interface ApiActOkResponse {
   readonly ok: true
   readonly status: 200
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly gen: number
   readonly quiet: boolean
   readonly route?: string
@@ -306,7 +305,7 @@ export interface ApiActRefusalResponse {
   readonly ok: false
   readonly status: 422
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly gen: number
   readonly reason: string
   readonly notices: readonly BabaNotice[]
@@ -318,7 +317,7 @@ export interface ApiActConflictResponse {
   readonly ok: false
   readonly status: 409
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly expectedGen: number
   readonly currentGen: number
   readonly diff?: ViewDiff
@@ -332,7 +331,7 @@ export interface ApiActWaitingResponse {
   readonly ok: false
   readonly status: 202
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly gen: number
   readonly waiting: HeldCall
   readonly notices: readonly BabaNotice[]
@@ -383,9 +382,9 @@ export interface ApiBatchResponse {
 
 export interface ApiAuditResponse {
   readonly babaId?: string
-  readonly skill?: string
+  readonly tool?: string
   /** The folder the record is narrowed to. */
-  readonly homeDir?: string
+  readonly folder?: string
   readonly events: readonly AuditEvent[]
   readonly journal: readonly JournalEntry[]
   readonly report: DiagnosticReport
@@ -459,7 +458,7 @@ export interface ApiRestartResponse {
 
 export type StudioEventKind =
   | "babas_changed"
-  | "skills_changed"
+  | "tools_changed"
   | "settings_changed"
   | "audit_event"
   | "baba_reloaded"

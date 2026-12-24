@@ -40,7 +40,7 @@ func agentSession(getenv func(string) string) string {
 }
 
 func (s *session) readJournal(ctx context.Context) (int, error) {
-	q := url.Values{"homeDir": {s.homeDir}}
+	q := url.Values{"folder": {s.folder}}
 	if s.BabaID != "" {
 		q.Set("target", s.BabaID)
 	}
@@ -51,12 +51,12 @@ func (s *session) readJournal(ctx context.Context) (int, error) {
 }
 
 func (s *session) writeJournal(ctx context.Context) (int, error) {
-	req := contracts.ApiJournalWriteRequest{Target: s.BabaID, Text: s.Text, HomeDir: s.homeDir, Session: agentSession(os.Getenv)}
+	req := contracts.ApiJournalWriteRequest{Target: s.BabaID, Text: s.Text, Folder: s.folder, Session: agentSession(os.Getenv)}
 	return ask(ctx, s, http.MethodPost, "/__api/journal", req, "Failed to write the journal entry", func(data contracts.ApiJournalWriteResponse) {
 		anchor := ""
 		if data.Entry.After != nil {
 			anchor = " (after " + core.FormatJournalAnchor(*data.Entry.After) + ")"
 		}
-		fmt.Fprintf(s.Stdout, "journaled for %s%s -> %s\n", data.Entry.Skill, anchor, data.File)
+		fmt.Fprintf(s.Stdout, "journaled for %s%s -> %s\n", data.Entry.Tool, anchor, data.File)
 	})
 }

@@ -62,15 +62,15 @@ func (f *fakeServiceManager) Restart(_ context.Context) error {
 
 func TestHealthServiceConsentAndRestart(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 	svc := &fakeServiceManager{}
 	var restarted atomic.Bool
 
 	v, info := startTestVoss(t, Options{
 		DataDir:           dataDir,
 		Port:              intPtr(0),
-		DefaultHomeDir:    home,
-		WatchSkills:       boolPtr(false),
+		DefaultFolder:     folder,
+		WatchTools:        boolPtr(false),
 		RunMode:           contracts.VossRunModeTemporary,
 		NewServiceManager: func(contracts.ServiceSpec) contracts.ServiceManager { return svc },
 		OnRestart: func() {

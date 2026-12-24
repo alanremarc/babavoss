@@ -13,10 +13,10 @@ export function tabTitle(route: StudioRoute, folder: ApiFolder | null, vossName:
 
       return `${baba ? babaName(baba) : route.babaId} · ${where}`
     }
-    case "skill-audit":
-      return `${route.skill} audit · ${where}`
-    case "skill":
-      return `${route.skill} · ${where}`
+    case "tool-audit":
+      return `${route.tool} audit · ${where}`
+    case "tool":
+      return `${route.tool} · ${where}`
     case "audit":
       return `Audit · ${where}`
     default:

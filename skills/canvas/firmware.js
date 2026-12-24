@@ -8,7 +8,7 @@ var ERROR_CODES = {
   E_INVALID_REQUEST: "E_INVALID_REQUEST",
   E_RUNS_ELSEWHERE: "E_RUNS_ELSEWHERE",
   E_UNAUTHORIZED: "E_UNAUTHORIZED",
-  E_PROGRAM_FAILED: "E_PROGRAM_FAILED",
+  E_FIRMWARE_FAILED: "E_FIRMWARE_FAILED",
   E_INTERNAL: "E_INTERNAL"
 };
 // sdk/core/calls.ts
@@ -26,16 +26,16 @@ function getScope() {
   return typeof window !== "undefined" ? window : globalThis;
 }
 
-// sdk/core/program.ts
-function registerBaba(program) {
-  getScope().__baba = program;
-  return program;
+// sdk/core/firmware.ts
+function registerBaba(firmware) {
+  getScope().__baba = firmware;
+  return firmware;
 }
-function defineBlueprint(spec) {
+function defineFirmware(spec) {
   let current = null;
   const booted = () => {
     if (!current) {
-      throw new Error("this program has no state yet: the host must boot it first");
+      throw new Error("this firmware has no state yet: the host must boot it first");
     }
     return current;
   };
@@ -545,7 +545,7 @@ function boot(found) {
   }
   return state;
 }
-var createCanvas = () => defineBlueprint({
+var createCanvas = () => defineFirmware({
   form: FORM,
   about: {
     name: "canvas",

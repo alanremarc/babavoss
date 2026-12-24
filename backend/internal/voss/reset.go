@@ -47,7 +47,7 @@ func (v *Voss) resetBaba(ctx context.Context, target string) (contracts.ApiReset
 	return contracts.ApiResetBabaResponse{
 		OK:      true,
 		BabaID:  baba.id,
-		Skill:   baba.skill(),
+		Tool:    baba.tool(),
 		Gen:     clean.Gen,
 		CanUndo: len(snapshots) > 0,
 		Waits:   waits,
@@ -70,13 +70,13 @@ func (v *Voss) undo(ctx context.Context, target string, gen *int) (contracts.Api
 	if err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
-	program, err := v.firmwareOf(ctx, baba)
+	firmware, err := v.firmwareOf(ctx, baba)
 	if err == nil {
-		err = v.tryFirmware(ctx, baba, program, foundIn(&snapshot.SavedBaba))
+		err = v.tryFirmware(ctx, baba, firmware, foundIn(&snapshot.SavedBaba))
 	}
 	var cannot cannotRun
 	if errors.As(err, &cannot) {
-		return contracts.ApiUndoResponse{}, refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED,
+		return contracts.ApiUndoResponse{}, refuse(http.StatusUnprocessableEntity, contracts.E_FIRMWARE_FAILED,
 			"%s stays as it is. %s %s", baba.id, cannot.reason, whoWrote(snapshot))
 	} else if err != nil {
 		return contracts.ApiUndoResponse{}, err
@@ -103,9 +103,9 @@ func (v *Voss) undo(ctx context.Context, target string, gen *int) (contracts.Api
 	return contracts.ApiUndoResponse{
 		OK:       true,
 		BabaID:   baba.id,
-		Skill:    baba.skill(),
+		Tool:     baba.tool(),
 		Gen:      restored.Gen,
-		Version:  program.Version,
+		Version:  firmware.Version,
 		Snapshot: describeSnapshot(snapshot),
 		CanUndo:  kept,
 		Waits:    waits,

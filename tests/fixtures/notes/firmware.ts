@@ -1,7 +1,7 @@
-// A test program, not an example of a baba: notes it keeps, one it writes to a file, and a few host calls
+// Test firmware, not an example of a baba: notes it keeps, one it writes to a file, and a few host calls
 
 import { getHost, registerBaba } from "babavoss/core"
-import type { ActResult, BabaProgram, BabaView, Found } from "babavoss/contracts"
+import type { ActResult, BabaFirmware, BabaView, Found } from "babavoss/contracts"
 
 interface NotesState {
   notes: string[]
@@ -23,7 +23,7 @@ function refusal(reason: string): ActResult {
   return { ok: false, status: 422, reason }
 }
 
-function createNotes(): BabaProgram {
+function createNotes(): BabaFirmware {
   const empty = (): NotesState => ({ notes: [], picked: null, last: null, tree: null })
   let state = empty()
 
@@ -31,9 +31,9 @@ function createNotes(): BabaProgram {
     form: "notes/1",
     about: {
       name: "notes",
-      description: "A test program: the notes of one baba, and a file it writes one to",
+      description: "Test firmware: the notes of one baba, and a file it writes one to",
       version: "0.1.0",
-      paths: { write: ["$BABA_HOME/notes.txt"] },
+      paths: { write: ["$BABA_FOLDER/notes.txt"] },
       calls: [
         { call: "host.exec", label: "Read git state", kind: "read" },
         { call: "host.fs.write", label: "Write notes.txt", kind: "change" },
@@ -65,11 +65,11 @@ function createNotes(): BabaProgram {
           },
           {
             name: "write",
-            description: "Write one note to notes.txt in the home, in place of what it holds",
+            description: "Write one note to notes.txt in the folder, in place of what it holds",
             params: { text: { type: "string", required: true, description: "What the note says" } },
           },
           { name: "pick", description: "Mark one of the own notes", params: { n: { type: "number", required: true, description: "Its number, from 1" } } },
-          { name: "where", description: "Read which commit and branch the home is on" },
+          { name: "where", description: "Read which commit and branch the folder is on" },
         ],
         links: state.notes.map((_, i) => `/own/${i + 1}`),
       }

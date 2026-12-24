@@ -11,9 +11,9 @@ import (
 
 func TestMultiInstanceBabasResetAndUndo(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
-	makeSkill(t, home, "tally", `let n = 0;
+	makeTool(t, folder, "tally", `let n = 0;
 window.__baba = {
   form: "test/1",
   about: { name: "tally", description: "A tally" },
@@ -28,33 +28,33 @@ window.__baba = {
 };`)
 
 	v, _ := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 
 	ctx := context.Background()
 
 	// Open twice without explicit ID -> makes two babas
-	open1, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
+	open1, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil || !strings.HasPrefix(open1.BabaID, "tally-") || open1.Resumed {
 		t.Fatalf("open1 = (%+v, %v), want fresh tally-* babaId", open1, err)
 	}
-	open2, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
+	open2, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil || !strings.HasPrefix(open2.BabaID, "tally-") || open2.BabaID == open1.BabaID || open2.Resumed {
 		t.Fatalf("open2 = (%+v, %v), want second distinct tally-* babaId", open2, err)
 	}
 
 	// Explicit BabaID returns to that baba
-	resumed, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", BabaID: open1.BabaID, HomeDir: home})
+	resumed, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", BabaID: open1.BabaID, Folder: folder})
 	if err != nil || resumed.BabaID != open1.BabaID || !resumed.Resumed {
 		t.Fatalf("expected resumed open1, got (%+v, %v)", resumed, err)
 	}
 
-	// Bare skill name is refused with the babas it could mean
-	if _, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: "tally", Route: "/"}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.BabaID) || !strings.Contains(err.Error(), open2.BabaID) {
-		t.Fatalf("expected bare skill rejection listing both babas, got %v", err)
+	// Bare tool name is refused with the babas it could mean
+	if _, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: "tally", Route: "/"}); err == nil || !strings.Contains(err.Error(), "tool name") || !strings.Contains(err.Error(), open1.BabaID) || !strings.Contains(err.Error(), open2.BabaID) {
+		t.Fatalf("expected bare tool rejection listing both babas, got %v", err)
 	}
 
 	// Change the first baba; the second stays at n=0
@@ -165,8 +165,8 @@ window.__baba = {
 // The gen a reset moved to must outlive the voss, or an agent could act on a state it has not seen.
 func TestUndoAfterVossRestart(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
-	makeSkill(t, home, "tally", `let n = 0;
+	folder := t.TempDir()
+	makeTool(t, folder, "tally", `let n = 0;
 window.__baba = {
   form: "test/1",
   about: { name: "tally", description: "A tally" },
@@ -175,11 +175,11 @@ window.__baba = {
   dump: () => ({ n }),
   boot: (found) => { const s = found?.body; if (s && typeof s.n === "number") n = s.n; },
 };`)
-	opts := Options{DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home, WatchSkills: boolPtr(false)}
+	opts := Options{DataDir: dataDir, Port: intPtr(0), DefaultFolder: folder, WatchTools: boolPtr(false)}
 	ctx := context.Background()
 
 	first, _ := startTestVoss(t, opts)
-	opened, err := first.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
+	opened, err := first.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
 	}

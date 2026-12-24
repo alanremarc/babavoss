@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import { ActivityIcon, SettingsIcon } from "lucide-react"
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from "babavoss/ui"
 import { folderAt, folderLabel } from "../core/folders.ts"
-import { AUDIT, folderOf, type PageScope, skillPlace } from "../core/studio-routes.ts"
+import { AUDIT, folderOf, type PageScope, toolPlace } from "../core/studio-routes.ts"
 import { parseZoom } from "../core/zoom.ts"
 import { RING } from "../parts/ring.ts"
 import { useStudio } from "../tab/context.ts"
@@ -103,14 +103,14 @@ function IconButton({
 }
 
 export function StudioPage({ scope, children }: { readonly scope: PageScope; readonly children: ReactNode }) {
-  const { bootstrap, folders, here, skillEntries, route, navigate } = useStudio()
+  const { bootstrap, folders, here, toolEntries, route, navigate } = useStudio()
   const [nav, setNav] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
-  const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined
-  const skill = skillEntries.find((e) => e.skill === skillSlug)
+  const toolSlug = scope.kind === "tool" ? scope.toolSlug : undefined
+  const tool = toolEntries.find((e) => e.tool === toolSlug)
   const auditOf = folderOf(route)
   // Deeper levels of the Promptware add their own steps.
-  const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2
+  const atTool = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2
 
   return (
     <PageBarContext.Provider value={{ nav, tools }}>
@@ -119,12 +119,12 @@ export function StudioPage({ scope, children }: { readonly scope: PageScope; rea
         className="flex h-bar shrink-0 items-center gap-1 border-b border-border-subtle bg-background px-2.5"
       >
         <nav aria-label="Breadcrumbs" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
-          {skillSlug ? (
+          {toolSlug ? (
             <>
               <Crumb
                 first
-                label={skill?.title ?? skillSlug}
-                onClick={atSkill || !here ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))}
+                label={tool?.title ?? toolSlug}
+                onClick={atTool || !here ? undefined : () => navigate(tool?.promptware?.at ?? toolPlace(toolSlug))}
               />
               {scope.view === "audit" && <Crumb label="Audit" />}
             </>
@@ -138,18 +138,18 @@ export function StudioPage({ scope, children }: { readonly scope: PageScope; rea
         </nav>
 
         <div ref={setTools} className="flex shrink-0 items-center gap-1.5 empty:hidden" />
-        {skillSlug && skill?.hasBlueprint && (
+        {toolSlug && tool?.hasFirmware && (
           <IconButton
-            label={`${skill.title} audit`}
-            slot="skill-audit"
+            label={`${tool.title} audit`}
+            slot="tool-audit"
             current={scope.view === "audit"}
-            onClick={() => navigate(skillPlace(skillSlug, "/audit"))}
+            onClick={() => navigate(toolPlace(toolSlug, "/audit"))}
           >
             <ActivityIcon aria-hidden />
           </IconButton>
         )}
-        {skillSlug && (
-          <IconButton label={`${skill?.title ?? skillSlug} settings`} slot="settings" onClick={() => navigate(skillPlace(skillSlug, "/settings"))}>
+        {toolSlug && (
+          <IconButton label={`${tool?.title ?? toolSlug} settings`} slot="settings" onClick={() => navigate(toolPlace(toolSlug, "/settings"))}>
             <SettingsIcon aria-hidden />
           </IconButton>
         )}

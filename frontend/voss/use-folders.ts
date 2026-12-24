@@ -1,22 +1,22 @@
-// The folders of the voss, the worktrees beside them, and the skills of those the person looks at
+// The folders of the voss, the worktrees beside them, and the tools of those the person looks at
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { StudioInitialState } from "../../sdk/contracts/index.ts"
 import type { VossApi } from "./connection.ts"
-import { type FolderSkills, listFolders, readFolderSkills } from "./requests.ts"
+import { type FolderTools, listFolders, readFolderTools } from "./requests.ts"
 
-/** Skills are read once per folder, and again after `forget`. */
+/** Tools are read once per folder, and again after `forget`. */
 export function useFolders(api: VossApi, initial: StudioInitialState, here: string | null) {
   const [{ folders, worktrees }, setListed] = useState({ folders: initial.folders, worktrees: initial.worktrees })
-  const [skills, setSkills] = useState<ReadonlyMap<string, FolderSkills>>(
-    () => new Map(initial.homeDir ? [[initial.homeDir, { skills: initial.skills, promptware: initial.promptware?.skills ?? [] }]] : []),
+  const [tools, setTools] = useState<ReadonlyMap<string, FolderTools>>(
+    () => new Map(initial.folder ? [[initial.folder, { tools: initial.tools, promptware: initial.promptware?.skills ?? [] }]] : []),
   )
   const hereRef = useRef(here)
   hereRef.current = here
-  /** Every folder is listed somewhere, so the skills of all are wanted. */
+  /** Every folder is listed somewhere, so the tools of all are wanted. */
   const everyRef = useRef(false)
-  /** Folders whose skills were read since they last changed. */
-  const freshRef = useRef(new Set(skills.keys()))
+  /** Folders whose tools were read since they last changed. */
+  const freshRef = useRef(new Set(tools.keys()))
 
   const look = useCallback(
     async (path: string) => {
@@ -26,8 +26,8 @@ export function useFolders(api: VossApi, initial: StudioInitialState, here: stri
       const fresh = freshRef.current
       fresh.add(path)
       try {
-        const read = await readFolderSkills(api, path)
-        setSkills((cur) => new Map(cur).set(path, read))
+        const read = await readFolderTools(api, path)
+        setTools((cur) => new Map(cur).set(path, read))
       } catch {
         fresh.delete(path)
       }
@@ -42,12 +42,12 @@ export function useFolders(api: VossApi, initial: StudioInitialState, here: stri
     await Promise.all(wanted.map((folder) => look(folder.path)))
   }, [api, look])
 
-  /** The skills of every folder may have changed. */
+  /** The tools of every folder may have changed. */
   const forget = useCallback(() => {
     freshRef.current = new Set()
   }, [])
 
-  /** Reads the skills of every folder too, for as long as all of them are listed. */
+  /** Reads the tools of every folder too, for as long as all of them are listed. */
   const lookEverywhere = useCallback(
     (every: boolean) => {
       everyRef.current = every
@@ -64,5 +64,5 @@ export function useFolders(api: VossApi, initial: StudioInitialState, here: stri
     void refresh().catch(() => {})
   }, [here, refresh])
 
-  return { folders, worktrees, skills, look, lookEverywhere, refresh, forget }
+  return { folders, worktrees, tools, look, lookEverywhere, refresh, forget }
 }

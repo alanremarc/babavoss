@@ -1,4 +1,4 @@
-// The small pieces every page of a skill is made of
+// The small pieces every page of a tool is made of
 
 import { createContext, useContext, useState, type ReactNode } from "react"
 import { cn, Content } from "babavoss/ui"

@@ -1,4 +1,4 @@
-// HTTP bodies for the folders babas point at, the skills in them, and what a typed path leads to.
+// HTTP bodies for the folders babas point at, the tools in them, and what a typed path leads to.
 package contracts
 
 // ApiFolder is a folder as Studio lists it.
@@ -14,7 +14,7 @@ type ApiFolder struct {
 	RepoRoot   string `json:"repoRoot,omitempty"`
 }
 
-// ApiFoldersResponse is returned by GET /__api/folders?homeDir=<dir>.
+// ApiFoldersResponse is returned by GET /__api/folders?folder=<dir>.
 type ApiFoldersResponse struct {
 	// Folders are those that babas point at, the one with the newest change first, and the one asked for.
 	Folders []ApiFolder `json:"folders"`
@@ -22,26 +22,26 @@ type ApiFoldersResponse struct {
 	Worktrees []ApiFolder `json:"worktrees"`
 }
 
-// ApiSkillSummary is a skill entry returned by /__api/skills.
-type ApiSkillSummary struct {
+// ApiToolSummary is a tool entry returned by /__api/tools.
+type ApiToolSummary struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Version is git's hash of the firmware file. VersionLabel is what its author calls it.
-	Version      string          `json:"version"`
-	VersionLabel string          `json:"versionLabel,omitempty"`
-	Path         string          `json:"path"`
-	Source       SkillSourceKind `json:"source,omitempty"`
-	HasUI        bool            `json:"hasUi"`
-	Avatar       string          `json:"avatar"`
-	HasSettings  bool            `json:"hasSettings,omitempty"`
-	Paths        DeclaredPaths   `json:"paths"`
+	Version      string         `json:"version"`
+	VersionLabel string         `json:"versionLabel,omitempty"`
+	Path         string         `json:"path"`
+	Source       ToolSourceKind `json:"source,omitempty"`
+	HasUI        bool           `json:"hasUi"`
+	Avatar       string         `json:"avatar"`
+	HasSettings  bool           `json:"hasSettings,omitempty"`
+	Paths        DeclaredPaths  `json:"paths"`
 	// Broken says why the file cannot be used, or is empty.
 	Broken string `json:"broken,omitempty"`
 }
 
-// ApiSkillsResponse is returned by GET /__api/skills.
-type ApiSkillsResponse struct {
-	Skills []ApiSkillSummary `json:"skills"`
+// ApiToolsResponse is returned by GET /__api/tools.
+type ApiToolsResponse struct {
+	Tools []ApiToolSummary `json:"tools"`
 }
 
 // PlaceKind says what a typed path leads to.

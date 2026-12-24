@@ -31,7 +31,7 @@ func TestSecondVossDoesNotRunAClaimedBaba(t *testing.T) {
 		method, path string
 		body         any
 	}{
-		{"POST", "/__api/babas", map[string]any{"skill": "counter", "babaId": id}},
+		{"POST", "/__api/babas", map[string]any{"tool": "counter", "babaId": id}},
 		{"POST", "/__api/view", map[string]any{"babaId": id}},
 		{"POST", "/__api/act", map[string]any{"babaId": id, "action": "inc", "gen": 1}},
 		{"POST", "/__api/babas/" + id + "/reload", nil},

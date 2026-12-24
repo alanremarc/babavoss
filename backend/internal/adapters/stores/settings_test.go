@@ -1,4 +1,4 @@
-// Tests for what the person set for Studio, for skills, and for the audit.
+// Tests for what the person set for Studio, for tools, and for the audit.
 package stores
 
 import (
@@ -71,27 +71,27 @@ func TestResetDropsKeysAndRemovesAnEmptyFile(t *testing.T) {
 	}
 }
 
-func TestSkillSettingsLieBesideStudios(t *testing.T) {
+func TestToolSettingsLieBesideStudios(t *testing.T) {
 	ctx, paths := context.Background(), ResolveDataDir(t.TempDir())
 	settings := NewFileSettingsStore(paths)
 	must(t, settings.Patch(ctx, contracts.StudioSettingsPatch{Theme: ptr(contracts.ThemeOcean)}))
-	must(t, settings.PatchSkill(ctx, "explorer", map[string]any{"defaultBase": "main", "expandTrace": false}))
+	must(t, settings.PatchTool(ctx, "explorer", map[string]any{"defaultBase": "main", "expandTrace": false}))
 
 	must(t, settings.Reset(ctx, nil))
 	want := map[string]any{"defaultBase": "main", "expandTrace": false}
-	if set, err := settings.LoadSkill(ctx, "explorer"); err != nil || !reflect.DeepEqual(set, want) {
-		t.Fatalf("a reset of Studio's settings changed the skill's: %v, %v", set, err)
+	if set, err := settings.LoadTool(ctx, "explorer"); err != nil || !reflect.DeepEqual(set, want) {
+		t.Fatalf("a reset of Studio's settings changed the tool's: %v, %v", set, err)
 	}
 
-	must(t, settings.PatchSkill(ctx, "explorer", map[string]any{"expandTrace": nil}))
-	if set, _ := settings.LoadSkill(ctx, "explorer"); !reflect.DeepEqual(set, map[string]any{"defaultBase": "main"}) {
+	must(t, settings.PatchTool(ctx, "explorer", map[string]any{"expandTrace": nil}))
+	if set, _ := settings.LoadTool(ctx, "explorer"); !reflect.DeepEqual(set, map[string]any{"defaultBase": "main"}) {
 		t.Fatalf("a nil value must drop its key: %v", set)
 	}
-	must(t, settings.ResetSkill(ctx, "explorer", nil))
+	must(t, settings.ResetTool(ctx, "explorer", nil))
 	if !isGone(paths.SettingsFile) {
 		t.Fatal("settings.json stays with nothing in it")
 	}
-	if err := settings.PatchSkill(ctx, "../x", want); err == nil {
+	if err := settings.PatchTool(ctx, "../x", want); err == nil {
 		t.Fatal("a name that is no slug was accepted")
 	}
 }

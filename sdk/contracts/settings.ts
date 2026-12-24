@@ -1,4 +1,4 @@
-// Settings of Baba Studio and of skills: what counts, and what the person set
+// Settings of Baba Studio and of tools: what counts, and what the person set
 
 import type { CallControls } from "./calls.ts"
 
@@ -36,12 +36,12 @@ export interface SettingsSnapshot {
   readonly file: string
 }
 
-export type SkillSettingsValues = Readonly<Record<string, unknown>>
+export type ToolSettingsValues = Readonly<Record<string, unknown>>
 
-/** What the person set for one skill, and the file that keeps it. The skill knows its defaults. */
-export interface SkillSettingsSnapshot {
-  readonly skill: string
-  readonly set: SkillSettingsValues
+/** What the person set for one tool, and the file that keeps it. The tool knows its defaults. */
+export interface ToolSettingsSnapshot {
+  readonly tool: string
+  readonly set: ToolSettingsValues
   readonly file: string
 }
 

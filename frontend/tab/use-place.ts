@@ -15,7 +15,7 @@ function urlOf(place: string, babas: readonly ApiBabaSummary[]): string {
 }
 
 /** A place names a baba by its id, whatever the link says. `initial` is what the page came with. */
-export function usePlace(initial: Pick<StudioInitialState, "babas" | "homeDir">) {
+export function usePlace(initial: Pick<StudioInitialState, "babas" | "folder">) {
   const babasRef = useRef(initial.babas)
   /** The place a link leads to. A name that no baba has leads to the palette. */
   const read = useCallback((): string => placeOfLink(linkNow(), babasRef.current) ?? "/", [])
@@ -24,7 +24,7 @@ export function usePlace(initial: Pick<StudioInitialState, "babas" | "homeDir">)
     const place = read()
 
     // The voss answers with the whole path of the folder, however the link writes it.
-    return folderOf(place) ? placeIn(place, initial.homeDir ?? null) : place
+    return folderOf(place) ? placeIn(place, initial.folder ?? null) : place
   })
   const addressRef = useRef(address)
   addressRef.current = address
@@ -37,7 +37,7 @@ export function usePlace(initial: Pick<StudioInitialState, "babas" | "homeDir">)
     setRoute(address)
   }
 
-  /** `to` is a place, such as "/-/skills/review". With `replace` it is a place the tab was at, and is taken as it is. */
+  /** `to` is a place, such as "/-/tools/review". With `replace` it is a place the tab was at, and is taken as it is. */
   const navigate = useCallback((to: string, { replace = false }: { readonly replace?: boolean } = {}) => {
     const place = replace ? to : placeFrom(addressRef.current, to)
 

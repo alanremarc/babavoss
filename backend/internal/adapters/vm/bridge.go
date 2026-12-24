@@ -43,15 +43,15 @@ func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
 			if payload == "undefined" { // a value that JSON has no form for, such as a function
 				payload = ""
 			}
-			inst.takeReply(id, programReply{at: at, result: json.RawMessage(payload)})
+			inst.takeReply(id, firmwareReply{at: at, result: json.RawMessage(payload)})
 			return
 		}
-		shape := contracts.HostErrorShape{Message: "the program failed"}
+		shape := contracts.HostErrorShape{Message: "the firmware failed"}
 		_ = json.Unmarshal([]byte(payload), &shape)
 		if shape.Code == "" {
-			shape.Code = contracts.E_PROGRAM_FAILED
+			shape.Code = contracts.E_FIRMWARE_FAILED
 		}
-		inst.takeReply(id, programReply{at: at, err: contracts.ProgramError{Shape: shape}})
+		inst.takeReply(id, firmwareReply{at: at, err: contracts.FirmwareError{Shape: shape}})
 	})
 	setHostFunc(qctx, "__qjsSetTimer", func(args []*qjs.Value) {
 		if len(args) < 3 {
@@ -67,7 +67,7 @@ func (inst *qjsInstance) registerBridge(qctx *qjs.Context) {
 	})
 }
 
-// runStart is what the bootstrap begins with: the time while the program loads, and the seed of its stream of chance.
+// runStart is what the bootstrap begins with: the time while the firmware loads, and the seed of its stream of chance.
 func (inst *qjsInstance) runStart() string {
 	sum := sha256.Sum256([]byte(inst.spec.Seed))
 	start := struct {

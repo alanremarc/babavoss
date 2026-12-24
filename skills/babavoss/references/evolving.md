@@ -1,15 +1,15 @@
-# Fixing a Skill from Evidence
+# Fixing a Tool from Evidence
 
-> **Evidence first:** You change a skill because of something that happened: a finding of `baba diagnose`, a journal note, or a correction by the person. Fix the program before the prose, because a clearer fact, action, or refusal works every time and costs no attention.
+> **Evidence first:** You change a tool because of something that happened: a finding of `baba diagnose`, a journal note, or a correction by the person. Fix the firmware before the prose, because a clearer fact, action, or refusal works every time and costs no attention.
 
 ## When trouble appears in the middle of work
 
-- ~~Rewrite the skill now~~ → **Write a note and finish:** `baba <babaId|skill> journal "expected X, got Y, did Z"`. Fix it at once only if the person asks or it blocks the work.
-- **Attend — Measurements and notes:** Before you edit, read `baba diagnose` and `baba <skill> journal`. A note marked stale was written before the last build. A note is a lead, not proof: open the transcript its `session` names.
+- ~~Rewrite the tool now~~ → **Write a note and finish:** `baba <babaId|tool> journal "expected X, got Y, did Z"`. Fix it at once only if the person asks or it blocks the work.
+- **Attend — Measurements and notes:** Before you edit, read `baba diagnose` and `baba <tool> journal`. A note marked stale was written before the last build. A note is a lead, not proof: open the transcript its `session` names.
 
 ## When choosing where to fix
 
-- **The program > a rule in `SKILL.md`:** A rule competes for attention in every turn.
+- **The firmware > a rule in `SKILL.md`:** A rule competes for attention in every turn.
   - **Reject:** A line that tells agents not to forget a param.
   - **Prefer:** Not offering the action yet, taking the id from `context.route`, or a refusal that names every gap.
 
@@ -32,4 +32,4 @@ wrong skill loaded, or a habit to break     SKILL.md        sharpen the descript
 
 - **Attend — Prove it:** Add a `story()` spec for the failure, with the exact text or refusal, and rebuild. Awake babas start again on the new build by themselves.
 - **Attend — Every new line in `SKILL.md` replaces one.**
-- **Boundary:** Never invent journal notes to justify a change, and tell the person when a skill needs more file paths than before.
+- **Boundary:** Never invent journal notes to justify a change, and tell the person when a tool needs more file paths than before.

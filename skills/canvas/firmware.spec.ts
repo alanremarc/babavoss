@@ -5,14 +5,14 @@ import { formatViewRead, OTHER_ACTIONS_KEY, saidParts, story } from "babavoss/co
 import { createCanvas } from "./firmware.ts"
 import { canvasFacts, CARD_WIDTH } from "./facts.ts"
 
-const canvas = () => story({ skill: "canvas", create: () => createCanvas() })
+const canvas = () => story({ tool: "canvas", create: () => createCanvas() })
 
 /** A canvas with a question, a group of three, a card on its own, and two links. */
 async function drafted() {
   const a = await canvas()
 
   await a.person.act("about", { text: "How are a baba's two views made?" })
-  await a.person.act("add", { title: "One view, two tellings", text: "The program says once what is true and what can be done." })
+  await a.person.act("add", { title: "One view, two tellings", text: "The firmware says once what is true and what can be done." })
   await a.person.act("add", { title: "text(view)", text: "Ordered parts, each with its actions.", near: "c1" })
   await a.person.act("add", { title: "The screen", near: "c1", side: "below" })
   await a.person.act("add", { title: "Sessions" })
@@ -62,7 +62,7 @@ describe("canvas", () => {
       A group of 3, row by row: c1 c2 / c3
 
       c1 One view, two tellings
-         The program says once what is true and what can be done.
+         The firmware says once what is true and what can be done.
          → c2 (so)
 
       c2 text(view)

@@ -19,45 +19,45 @@ func (v *Voss) give(ctx context.Context, req contracts.ApiGiveRequest) (contract
 	if req.To != "" {
 		return v.giveTo(ctx, req.File, req.To)
 	}
-	return v.giveToNothing(ctx, req.File, v.homeOrDefault(req.HomeDir))
+	return v.giveToNothing(ctx, req.File, v.folderOrDefault(req.Folder))
 }
 
 // readGiven describes the file that was given, and fails when it cannot be used.
-func (v *Voss) readGiven(ctx context.Context, homeDir, file string) (*contracts.DiscoveredSkill, error) {
-	skill, err := v.skills.Read(ctx, homeDir, file)
+func (v *Voss) readGiven(ctx context.Context, folder, file string) (*contracts.DiscoveredTool, error) {
+	tool, err := v.tools.Read(ctx, folder, file)
 	if err != nil {
 		return nil, err
 	}
-	if skill == nil {
+	if tool == nil {
 		return nil, notFound("no file at %s", file)
 	}
-	if skill.Broken != "" {
-		return nil, cannotUse(skill)
+	if tool.Broken != "" {
+		return nil, cannotUse(tool)
 	}
-	return skill, nil
+	return tool, nil
 }
 
-// giveToNothing makes a new baba that runs the given file, also where the folder has a skill of the same name. The voss
+// giveToNothing makes a new baba that runs the given file, also where the folder has a tool of the same name. The voss
 // remembers a file that is in no skill the folder knows.
-func (v *Voss) giveToNothing(ctx context.Context, file, homeDir string) (contracts.ApiGiveResponse, error) {
-	skill, err := v.readGiven(ctx, homeDir, file)
+func (v *Voss) giveToNothing(ctx context.Context, file, folder string) (contracts.ApiGiveResponse, error) {
+	tool, err := v.readGiven(ctx, folder, file)
 	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
-	known, err := v.skills.All(ctx, homeDir)
+	known, err := v.tools.All(ctx, folder)
 	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
-	if !slices.ContainsFunc(known, func(one contracts.DiscoveredSkill) bool { return one.File == skill.File }) {
-		if err := v.given.Give(skill.File); err != nil {
+	if !slices.ContainsFunc(known, func(one contracts.DiscoveredTool) bool { return one.File == tool.File }) {
+		if err := v.given.Give(tool.File); err != nil {
 			return contracts.ApiGiveResponse{}, err
 		}
-		v.tell(contracts.StudioEventSkillsChanged, map[string]any{"skill": skill.Name})
+		v.tell(contracts.StudioEventToolsChanged, map[string]any{"tool": tool.Name})
 	}
 
-	baba := v.meet(v.newBabaID(skill.Name), skill.Name, homeDir, skill.File)
+	baba := v.meet(v.newBabaID(tool.Name), tool.Name, folder, tool.File)
 	opened, err := v.wakeOpen(ctx, baba, false)
-	return contracts.ApiGiveResponse{ApiOpenBabaResponse: opened, Version: skill.Version}, err
+	return contracts.ApiGiveResponse{ApiOpenBabaResponse: opened, Version: tool.Version}, err
 }
 
 // giveTo tries a firmware on a baba's state. The baba takes it, or stays as it was. An awake baba starts its next run on it,
@@ -67,7 +67,7 @@ func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGi
 	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
-	skill, err := v.readGiven(ctx, baba.facts().homeDir, file)
+	tool, err := v.readGiven(ctx, baba.facts().folder, file)
 	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
@@ -81,8 +81,8 @@ func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGi
 		return contracts.ApiGiveResponse{}, err
 	}
 	var cannot cannotRun
-	if err := v.tryFirmware(ctx, baba, skill, foundIn(saved)); errors.As(err, &cannot) {
-		return contracts.ApiGiveResponse{}, refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED,
+	if err := v.tryFirmware(ctx, baba, tool, foundIn(saved)); errors.As(err, &cannot) {
+		return contracts.ApiGiveResponse{}, refuse(http.StatusUnprocessableEntity, contracts.E_FIRMWARE_FAILED,
 			"%s keeps the firmware it has. %s", baba.id, cannot.reason)
 	} else if err != nil {
 		return contracts.ApiGiveResponse{}, err
@@ -90,22 +90,22 @@ func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGi
 
 	ctx = context.WithoutCancel(ctx) // from here on the baba has the firmware, also when nobody waits for the answer any more
 	status, before := v.status(baba.id), baba.facts()
-	baba.learn(func(known *facts) { known.firmware, known.skill, known.program = skill.File, skill.Name, skill })
+	baba.learn(func(known *facts) { known.firmware, known.tool, known.loaded = tool.File, tool.Name, tool })
 	if saved != nil {
 		state := baba.envelope(v.gen(baba.id), foundIn(saved))
 		state.SavedAt = saved.SavedAt // its work did not change
 		if err := v.save(ctx, baba, state); err != nil {
 			baba.learn(func(known *facts) {
-				known.firmware, known.skill, known.program = before.firmware, before.skill, before.program
+				known.firmware, known.tool, known.loaded = before.firmware, before.tool, before.loaded
 			})
 			return contracts.ApiGiveResponse{}, err
 		}
 	}
-	v.babas.SetSkill(baba.id, skill.Name)
+	v.babas.SetTool(baba.id, tool.Name)
 	if _, isOpen := v.open.get(baba.id); isOpen {
 		v.noteOpen(baba)
 	}
-	v.watch(skill.File)
+	v.watch(tool.File)
 	if err := v.nextRun(ctx, baba); err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
@@ -113,5 +113,5 @@ func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGi
 		v.noteReloaded(ctx, baba, status)
 	}
 	v.tellBabaChanged(baba.id)
-	return contracts.ApiGiveResponse{ApiOpenBabaResponse: v.openAnswer(baba, true), Version: skill.Version}, nil
+	return contracts.ApiGiveResponse{ApiOpenBabaResponse: v.openAnswer(baba, true), Version: tool.Version}, nil
 }

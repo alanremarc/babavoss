@@ -49,7 +49,7 @@ func (v *Voss) api() http.Handler {
 
 	route("GET /__api/folders", v.apiListFolders)
 	route("GET /__api/place", v.apiPlace)
-	route("GET /__api/skills", v.apiListSkills)
+	route("GET /__api/tools", v.apiListTools)
 	route("GET /__api/promptware", v.apiListPromptware)
 	route("GET /__api/promptware/{slug}", v.apiPromptware)
 

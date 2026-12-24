@@ -99,9 +99,9 @@ func TestFormatJournal(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 	out := FormatJournal([]contracts.JournalEntry{
-		{TS: "not-a-time", Skill: "review", Text: "promptware never mentions --id"},
+		{TS: "not-a-time", Tool: "review", Text: "promptware never mentions --id"},
 		{
-			TS: "not-a-time", Skill: "review", BabaID: "review-1", Gen: 4, Text: "refused thrice", Stale: true,
+			TS: "not-a-time", Tool: "review", BabaID: "review-1", Gen: 4, Text: "refused thrice", Stale: true,
 			After: &contracts.JournalAnchor{Kind: contracts.AuditKindAct, Target: "record_finding", Outcome: "422"},
 		},
 	})

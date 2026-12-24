@@ -1,4 +1,4 @@
-// Stops a VM whose program runs too long, takes too much memory, or crashes the runtime.
+// Stops a VM whose firmware runs too long, takes too much memory, or crashes the runtime.
 package vm
 
 import (

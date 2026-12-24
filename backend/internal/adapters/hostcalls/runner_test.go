@@ -45,11 +45,11 @@ func (m *memAuditLog) Read(_ context.Context, babaID string) ([]contracts.AuditE
 
 func strPtr(s string) *string { return &s }
 
-func makeTestSkill(home string, declared *contracts.DeclaredPaths) contracts.DiscoveredSkill {
-	return contracts.DiscoveredSkill{
+func makeTestTool(folder string, declared *contracts.DeclaredPaths) contracts.DiscoveredTool {
+	return contracts.DiscoveredTool{
 		Name:    "notes",
-		File:    filepath.Join(home, "skills", "notes", "firmware.js"),
-		Source:  contracts.SkillSourceHome,
+		File:    filepath.Join(folder, "skills", "notes", "firmware.js"),
+		Source:  contracts.ToolSourceFolder,
 		Version: "v1",
 		About:   contracts.About{Name: "notes", Description: "Notes", Paths: declared},
 	}
@@ -57,20 +57,20 @@ func makeTestSkill(home string, declared *contracts.DeclaredPaths) contracts.Dis
 
 func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	ctx := context.Background()
-	home := canonicalizeHome(t.TempDir())
-	outside := canonicalizeHome(t.TempDir())
+	folder := canonicalizeFolder(t.TempDir())
+	outside := canonicalizeFolder(t.TempDir())
 
-	if err := os.MkdirAll(filepath.Join(home, "notes"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(folder, "notes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("top-secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(home, "notes", "escape.txt")); err != nil {
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(folder, "notes", "escape.txt")); err != nil {
 		t.Fatal(err)
 	}
-	// Dangling symlink pointing to non-existent file outside home.
-	if err := os.Symlink(filepath.Join(outside, "future-escape.txt"), filepath.Join(home, "notes", "dangling.txt")); err != nil {
+	// Dangling symlink pointing to non-existent file outside folder.
+	if err := os.Symlink(filepath.Join(outside, "future-escape.txt"), filepath.Join(folder, "notes", "dangling.txt")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -79,14 +79,14 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	defer calls.Close()
 
 	declared := &contracts.DeclaredPaths{
-		Read:  []string{"$BABA_HOME/notes/**"},
-		Write: []string{"$BABA_HOME/notes/**"},
+		Read:  []string{"$BABA_FOLDER/notes/**"},
+		Write: []string{"$BABA_FOLDER/notes/**"},
 	}
-	skill := makeTestSkill(home, declared)
+	tool := makeTestTool(folder, declared)
 	callCtx := contracts.CallContext{
-		BabaID:  "p-cap1",
-		Skill:   skill,
-		HomeDir: home,
+		BabaID: "p-cap1",
+		Tool:   tool,
+		Folder: folder,
 	}
 
 	var denied contracts.HostErrorShape
@@ -94,13 +94,13 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 	// 1. Allowed atomic write + read.
 	writeRes, err := calls.Execute(ctx, contracts.CallFsWrite, contracts.FsWriteParams{
 		Path:    "notes/nested/hello.md",
-		Content: strPtr("hello program"),
+		Content: strPtr("hello notes"),
 	}, callCtx)
 	if err != nil {
 		t.Fatalf("expected write allowed, got %v", err)
 	}
 	wr := writeRes.(contracts.FsWriteResult)
-	if wr.BytesWritten == nil || *wr.BytesWritten != len("hello program") {
+	if wr.BytesWritten == nil || *wr.BytesWritten != len("hello notes") {
 		t.Fatalf("unexpected write result: %+v", wr)
 	}
 
@@ -111,7 +111,7 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("expected read allowed, got %v", err)
 	}
 	rr := readRes.(contracts.FsReadResult)
-	if rr.Content == nil || *rr.Content != "hello program" {
+	if rr.Content == nil || *rr.Content != "hello notes" {
 		t.Fatalf("unexpected read content: %+v", rr)
 	}
 
@@ -132,7 +132,7 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 		t.Fatalf("expected dangling symlink write blocked, got %v", err)
 	}
 	if _, statErr := os.Stat(filepath.Join(outside, "future-escape.txt")); !os.IsNotExist(statErr) {
-		t.Fatalf("dangling symlink target should not have been created outside home")
+		t.Fatalf("dangling symlink target should not have been created outside folder")
 	}
 
 	// 4. Exec needs no declaration.
@@ -172,17 +172,17 @@ func TestDeclaredScopeSymlinkEscapeAndAudit(t *testing.T) {
 
 func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	ctx := context.Background()
-	home := canonicalizeHome(t.TempDir())
+	folder := canonicalizeFolder(t.TempDir())
 	audit := newMemAuditLog()
 	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
 	declared := &contracts.DeclaredPaths{
-		Read:  []string{"$BABA_HOME/**"},
-		Write: []string{"$BABA_HOME/**"},
+		Read:  []string{"$BABA_FOLDER/**"},
+		Write: []string{"$BABA_FOLDER/**"},
 	}
-	skill := makeTestSkill(home, declared)
-	callCtx := contracts.CallContext{BabaID: "p-fs", Skill: skill, HomeDir: home}
+	tool := makeTestTool(folder, declared)
+	callCtx := contracts.CallContext{BabaID: "p-fs", Tool: tool, Folder: folder}
 
 	rawBytes := []byte{0x00, 0x01, 0xfe, 0xff, 'o', 'k'}
 	b64 := base64.StdEncoding.EncodeToString(rawBytes)
@@ -229,7 +229,7 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 		t.Fatalf("unexpected sorted entries: %v", entries)
 	}
 
-	// Remove a file with params as a program sends them.
+	// Remove a file with params as firmware sends them.
 	delRes, err := calls.Execute(ctx, contracts.CallFsWrite, map[string]any{
 		"path":   "bin/alpha.txt",
 		"remove": true,
@@ -240,7 +240,7 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 	if !delRes.(contracts.FsWriteResult).Removed {
 		t.Fatalf("expected Removed=true")
 	}
-	if _, statErr := os.Stat(filepath.Join(home, "bin", "alpha.txt")); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(folder, "bin", "alpha.txt")); !os.IsNotExist(statErr) {
 		t.Fatalf("expected alpha.txt removed")
 	}
 
@@ -259,8 +259,8 @@ func TestFsReadWriteDeleteAndBase64(t *testing.T) {
 
 func TestFsWatchAndCloseWatches(t *testing.T) {
 	ctx := context.Background()
-	home := canonicalizeHome(t.TempDir())
-	watchDir := filepath.Join(home, "watched")
+	folder := canonicalizeFolder(t.TempDir())
+	watchDir := filepath.Join(folder, "watched")
 	if err := os.MkdirAll(watchDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -270,15 +270,15 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 	defer calls.Close()
 
 	declared := &contracts.DeclaredPaths{
-		Watch: []string{"$BABA_HOME/watched/**"},
+		Watch: []string{"$BABA_FOLDER/watched/**"},
 	}
-	skill := makeTestSkill(home, declared)
+	tool := makeTestTool(folder, declared)
 
 	eventCh := make(chan contracts.FsWatchEvent, 16)
 	callCtx := contracts.CallContext{
-		BabaID:  "p-watch",
-		Skill:   skill,
-		HomeDir: home,
+		BabaID: "p-watch",
+		Tool:   tool,
+		Folder: folder,
 		EmitWatchEvent: func(ev contracts.FsWatchEvent) {
 			select {
 			case eventCh <- ev:
@@ -335,9 +335,9 @@ func TestFsWatchAndCloseWatches(t *testing.T) {
 
 func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	ctx := context.Background()
-	home := canonicalizeHome(t.TempDir())
-	outside := canonicalizeHome(t.TempDir())
-	if err := os.Symlink(outside, filepath.Join(home, "out-link")); err != nil {
+	folder := canonicalizeFolder(t.TempDir())
+	outside := canonicalizeFolder(t.TempDir())
+	if err := os.Symlink(outside, filepath.Join(folder, "out-link")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -345,8 +345,8 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
-	skill := makeTestSkill(home, nil)
-	callCtx := contracts.CallContext{BabaID: "p-exec", Skill: skill, HomeDir: home}
+	tool := makeTestTool(folder, nil)
+	callCtx := contracts.CallContext{BabaID: "p-exec", Tool: tool, Folder: folder}
 
 	// Non-zero exit code returns ExecResult cleanly (not an error).
 	res, err := calls.Execute(ctx, contracts.CallExec, contracts.ExecParams{
@@ -373,7 +373,7 @@ func TestExecTimeoutNonZeroAndCwdEscape(t *testing.T) {
 
 func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 	ctx := context.Background()
-	home := canonicalizeHome(t.TempDir())
+	folder := canonicalizeFolder(t.TempDir())
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -393,8 +393,8 @@ func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 	calls := NewRunner(audit.Append, nil)
 	defer calls.Close()
 
-	skill := makeTestSkill(home, nil)
-	callCtx := contracts.CallContext{BabaID: "p-net", Skill: skill, HomeDir: home}
+	tool := makeTestTool(folder, nil)
+	callCtx := contracts.CallContext{BabaID: "p-net", Tool: tool, Folder: folder}
 
 	// Allowed POST with headers, body, and secret query param (stripped in audit).
 	res, err := calls.Execute(ctx, contracts.CallNet, contracts.NetParams{
@@ -440,7 +440,7 @@ func TestAMissingFolderFailsFileCallsAndNothingElse(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	defer server.Close()
 	runner := NewRunner(nil, nil)
-	callCtx := contracts.CallContext{BabaID: "notes-1", Skill: makeTestSkill(folder, &contracts.DeclaredPaths{Read: []string{"**"}}), HomeDir: folder}
+	callCtx := contracts.CallContext{BabaID: "notes-1", Tool: makeTestTool(folder, &contracts.DeclaredPaths{Read: []string{"**"}}), Folder: folder}
 	for method, params := range map[contracts.HostCallName]any{
 		contracts.CallFsRead: map[string]any{"path": "a.txt"},
 		contracts.CallExec:   map[string]any{"command": "true"},

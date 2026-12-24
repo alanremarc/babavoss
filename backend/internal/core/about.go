@@ -22,11 +22,11 @@ func BlobHash(content []byte) string {
 	return hex.EncodeToString(digest.Sum(nil))
 }
 
-// CheckAbout reads the about of a program, and names everything that is wrong with it in one error.
+// CheckAbout reads the about of firmware, and names everything that is wrong with it in one error.
 func CheckAbout(raw any) (contracts.About, error) {
 	said, ok := raw.(map[string]any)
 	if !ok {
-		return contracts.About{}, errors.New("the program does not say what it is: give it an about with a name and a description")
+		return contracts.About{}, errors.New("the firmware does not say what it is: give it an about with a name and a description")
 	}
 	var about contracts.About
 	var problems []string

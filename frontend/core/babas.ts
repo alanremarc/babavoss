@@ -2,17 +2,17 @@
 
 import type { ApiBabaSummary, AuditActor, BabaChange } from "../../sdk/contracts/index.ts"
 
-/** The program's title, without the skill's own name in front of it. */
+/** The firmware's title, without the tool's own name in front of it. */
 function plainTitle(baba: ApiBabaSummary): string {
   const raw = baba.title?.trim() ?? ""
-  const escaped = baba.skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const escaped = baba.tool.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
   return raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim() || raw
 }
 
-/** What the baba is about now: its program's title, or its skill until it has one. It stands in for a missing name. */
+/** What the baba is about now: its firmware's title, or its tool until it has one. It stands in for a missing name. */
 export function babaAbout(baba: ApiBabaSummary): string {
-  return plainTitle(baba) || baba.skill
+  return plainTitle(baba) || baba.tool
 }
 
 export function babaName(baba: ApiBabaSummary): string {
@@ -100,5 +100,5 @@ export function changeOf(baba: ApiBabaSummary): string {
 
 /** Who a baba is in words, for whoever cannot see its pill or wants more than it shows. */
 export function babaHint(baba: ApiBabaSummary): string {
-  return [babaName(baba), `${baba.skill} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
+  return [babaName(baba), `${baba.tool} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join("\n")
 }

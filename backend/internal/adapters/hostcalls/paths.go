@@ -1,4 +1,4 @@
-// Where a path really leads, so that no link escapes the paths a blueprint declares.
+// Where a path really leads, so that no link escapes the paths firmware declares.
 package hostcalls
 
 import (
@@ -11,22 +11,22 @@ import (
 
 const maxSymlinkHops = 40
 
-func canonicalizeHome(homeDir string) string {
-	abs := files.Abs(homeDir)
+func canonicalizeFolder(folder string) string {
+	abs := files.Abs(folder)
 	if canonical, err := filepath.EvalSymlinks(abs); err == nil {
 		return canonical
 	}
 	return abs
 }
 
-// resolveCanonicalPath resolves targetPath relative to homeDir and canonicalizes all symlinks,
+// resolveCanonicalPath resolves targetPath relative to folder and canonicalizes all symlinks,
 // including dangling symlinks and nearest existing ancestor directories for not-yet-created targets.
-func resolveCanonicalPath(targetPath, homeDir string) (string, string, error) {
+func resolveCanonicalPath(targetPath, folder string) (string, string, error) {
 	var resolved string
 	if filepath.IsAbs(targetPath) {
 		resolved = filepath.Clean(targetPath)
 	} else {
-		resolved = filepath.Clean(filepath.Join(homeDir, targetPath))
+		resolved = filepath.Clean(filepath.Join(folder, targetPath))
 	}
 
 	canonical, err := evalSymlinksWithDangling(resolved, 0)

@@ -1,4 +1,4 @@
-// Tests boot: what a program finds at the start of a run, and what the envelope then says of the body.
+// Tests boot: what firmware finds at the start of a run, and what the envelope then says of the body.
 package voss
 
 import (
@@ -13,7 +13,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// bootsJS is a program that shows every boot of its run. takes can make a version that refuses what it finds.
+// bootsJS is firmware that shows every boot of its run. takes can make a version that refuses what it finds.
 func bootsJS(version, takes string) string {
 	return fmt.Sprintf(`// %s
 let n = 0;
@@ -28,7 +28,7 @@ window.__baba = {
 };`, version, version, takes)
 }
 
-// boots returns what the running program found at each boot of this run.
+// boots returns what the running firmware found at each boot of this run.
 func (b *counterBench) boots(id string) string {
 	b.t.Helper()
 	res, err := b.v.viewForAgent(context.Background(), contracts.ApiViewRequest{BabaID: id, Full: true})
@@ -42,7 +42,7 @@ func (b *counterBench) boots(id string) string {
 func (b *counterBench) expectBoots(id, when, want string) {
 	b.t.Helper()
 	if got := b.boots(id); got != want {
-		b.t.Fatalf("%s the program booted with %s, want %s", when, got, want)
+		b.t.Fatalf("%s the firmware booted with %s, want %s", when, got, want)
 	}
 }
 
@@ -105,7 +105,7 @@ func TestStateWithoutAFormStillOpens(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	b.close(b.v, id)
 
-	file := filepath.Join(b.folder(id), "state.json")
+	file := filepath.Join(b.babaDir(id), "state.json")
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestRefusalAtBootLeavesTheStateAndIsReported(t *testing.T) {
 func TestNewBabaThatItsFirmwareRefusesLeavesNothing(t *testing.T) {
 	b := newCounterBench(t)
 	b.built(bootsJS("1", `if (!found) throw new Error("not today")`))
-	_, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: b.home})
+	_, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: b.folder})
 	if err == nil || !strings.Contains(err.Error(), "No baba was made. "+"The firmware at "+b.firmware()+" did not make a first state: not today.") {
 		t.Fatalf("open = %v", err)
 	}

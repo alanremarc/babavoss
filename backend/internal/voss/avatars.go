@@ -1,4 +1,4 @@
-// The images of babas and blueprints, and where Studio finds them.
+// The images of babas and firmware, and where Studio finds them.
 package voss
 
 import (
@@ -28,9 +28,9 @@ func avatarOfBaba(babaID, svg string) string {
 	return svg
 }
 
-func avatarOfBlueprint(skill, svg string) string {
+func avatarOfFirmware(tool, svg string) string {
 	if svg == "" {
-		return core.DefaultMark(skill)
+		return core.DefaultMark(tool)
 	}
 	return svg
 }
@@ -39,27 +39,27 @@ func babaAvatarURL(babaID, svg string) string {
 	return fmt.Sprintf("%sbabas/%s.svg?v=%s", avatarPath, url.PathEscape(babaID), avatarVersion(avatarOfBaba(babaID, svg)))
 }
 
-func blueprintAvatarURL(homeDir, skill, svg string) string {
-	query := url.Values{"v": {avatarVersion(avatarOfBlueprint(skill, svg))}}
-	if homeDir != "" {
-		query.Set("homeDir", homeDir)
+func firmwareAvatarURL(folder, tool, svg string) string {
+	query := url.Values{"v": {avatarVersion(avatarOfFirmware(tool, svg))}}
+	if folder != "" {
+		query.Set("folder", folder)
 	}
-	return fmt.Sprintf("%sblueprints/%s.svg?%s", avatarPath, url.PathEscape(skill), query.Encode())
+	return fmt.Sprintf("%sfirmware/%s.svg?%s", avatarPath, url.PathEscape(tool), query.Encode())
 }
 
-// drawnFor is the blueprint's image beside a baba, as its author drew it, or "" for none. Without a baba it is the one a
+// drawnFor is the firmware's image beside a baba, as its author drew it, or "" for none. Without a baba it is the one a
 // folder knows by the name.
-func (v *Voss) drawnFor(ctx context.Context, homeDir, babaID, name string) string {
-	var skill *contracts.DiscoveredSkill
+func (v *Voss) drawnFor(ctx context.Context, folder, babaID, name string) string {
+	var tool *contracts.DiscoveredTool
 	if baba, err := v.knownBaba(ctx, babaID); err == nil && baba != nil {
-		skill, _ = v.firmwareOf(ctx, baba)
+		tool, _ = v.firmwareOf(ctx, baba)
 	} else {
-		skill, _ = v.skills.Find(ctx, homeDir, name)
+		tool, _ = v.tools.Find(ctx, folder, name)
 	}
-	if skill == nil {
+	if tool == nil {
 		return ""
 	}
-	return skill.Avatar
+	return tool.Avatar
 }
 
 // babaAvatar finds a baba's image, wherever the baba is. One that was deleted still shows the default for its id.
@@ -85,9 +85,9 @@ func (v *Voss) serveAvatar(w http.ResponseWriter, r *http.Request) {
 	switch kind {
 	case "babas":
 		svg = v.babaAvatar(r.Context(), id)
-	case "blueprints":
-		homeDir := v.abs(r.URL.Query().Get("homeDir"))
-		svg = avatarOfBlueprint(id, v.drawnFor(r.Context(), homeDir, r.URL.Query().Get("baba"), id))
+	case "firmware":
+		folder := v.abs(r.URL.Query().Get("folder"))
+		svg = avatarOfFirmware(id, v.drawnFor(r.Context(), folder, r.URL.Query().Get("baba"), id))
 	default:
 		http.NotFound(w, r)
 		return

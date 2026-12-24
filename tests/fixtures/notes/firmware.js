@@ -8,7 +8,7 @@ var ERROR_CODES = {
   E_INVALID_REQUEST: "E_INVALID_REQUEST",
   E_RUNS_ELSEWHERE: "E_RUNS_ELSEWHERE",
   E_UNAUTHORIZED: "E_UNAUTHORIZED",
-  E_PROGRAM_FAILED: "E_PROGRAM_FAILED",
+  E_FIRMWARE_FAILED: "E_FIRMWARE_FAILED",
   E_INTERNAL: "E_INTERNAL"
 };
 // sdk/core/calls.ts
@@ -18,15 +18,15 @@ function getScope() {
   return typeof window !== "undefined" ? window : globalThis;
 }
 
-// sdk/core/program.ts
-function registerBaba(program) {
-  getScope().__baba = program;
-  return program;
+// sdk/core/firmware.ts
+function registerBaba(firmware) {
+  getScope().__baba = firmware;
+  return firmware;
 }
 function getHost() {
   const host = getScope().__babaHost;
   if (!host) {
-    throw new Error("window.__babaHost is not there: this code is not the program of a baba");
+    throw new Error("window.__babaHost is not there: this code is not the firmware of a baba");
   }
   return host;
 }
@@ -47,9 +47,9 @@ function createNotes() {
     form: "notes/1",
     about: {
       name: "notes",
-      description: "A test program: the notes of one baba, and a file it writes one to",
+      description: "Test firmware: the notes of one baba, and a file it writes one to",
       version: "0.1.0",
-      paths: { write: ["$BABA_HOME/notes.txt"] },
+      paths: { write: ["$BABA_FOLDER/notes.txt"] },
       calls: [
         { call: "host.exec", label: "Read git state", kind: "read" },
         { call: "host.fs.write", label: "Write notes.txt", kind: "change" }
@@ -77,11 +77,11 @@ function createNotes() {
           },
           {
             name: "write",
-            description: "Write one note to notes.txt in the home, in place of what it holds",
+            description: "Write one note to notes.txt in the folder, in place of what it holds",
             params: { text: { type: "string", required: true, description: "What the note says" } }
           },
           { name: "pick", description: "Mark one of the own notes", params: { n: { type: "number", required: true, description: "Its number, from 1" } } },
-          { name: "where", description: "Read which commit and branch the home is on" }
+          { name: "where", description: "Read which commit and branch the folder is on" }
         ],
         links: state.notes.map((_, i) => `/own/${i + 1}`)
       };

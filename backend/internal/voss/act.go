@@ -132,14 +132,14 @@ func (v *Voss) actForAgent(ctx context.Context, req contracts.ApiActRequest) (co
 	res, held, err := operate(ctx, baba, contracts.AuditActorAgent, func(ctx context.Context, op *operation) (contracts.ApiActResponse, error) {
 		return v.actAtGen(ctx, op, req)
 	}, func(res contracts.ApiActResponse, err error) {
-		v.babas.NoteAnswered(baba.id, baba.skill(), describeLateAct(req.Action, res, err))
+		v.babas.NoteAnswered(baba.id, baba.tool(), describeLateAct(req.Action, res, err))
 	})
 	if held != nil {
 		gen := req.Gen
 		if info, ok := v.babas.Get(baba.id); ok {
 			gen = info.Gen
 		}
-		res = contracts.ApiActResponse{Status: 202, BabaID: baba.id, Skill: baba.skill(), Gen: gen, Waiting: held}
+		res = contracts.ApiActResponse{Status: 202, BabaID: baba.id, Tool: baba.tool(), Gen: gen, Waiting: held}
 	}
 	res.Notices = notices
 	return res, err
@@ -153,7 +153,7 @@ func (v *Voss) actAtGen(ctx context.Context, op *operation, req contracts.ApiAct
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}
-	res := contracts.ApiActResponse{BabaID: baba.id, Skill: baba.skill()}
+	res := contracts.ApiActResponse{BabaID: baba.id, Tool: baba.tool()}
 
 	if check := core.CheckGen(req.Gen, v.gen(baba.id)); !check.OK {
 		view, at, err := v.askView(ctx, op, vm, req.Route)
@@ -161,7 +161,7 @@ func (v *Voss) actAtGen(ctx context.Context, op *operation, req contracts.ApiAct
 			return contracts.ApiActResponse{}, err
 		}
 		v.record(ctx, baba, contracts.AuditEvent{
-			TS:        iso(at), // the program was only asked for its view
+			TS:        iso(at), // the firmware was only asked for its view
 			Actor:     op.actor,
 			Kind:      contracts.AuditKindAct,
 			Action:    req.Action,

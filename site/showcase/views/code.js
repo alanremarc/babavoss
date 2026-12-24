@@ -27,7 +27,7 @@ export function renderCodeView(el, baba, ctx) {
 
   el.innerHTML = `
     <div class="sc-tv-head">
-      <span class="sc-tv-title"><strong>${ctx.esc(baba.name)}</strong> <span class="mono sc-muted">· ${ctx.esc(baba.skill)} · gen ${baba.gen}</span></span>
+      <span class="sc-tv-title"><strong>${ctx.esc(baba.name)}</strong> <span class="mono sc-muted">· ${ctx.esc(baba.tool)} · gen ${baba.gen}</span></span>
       <span class="sc-badge mono ${state.signed ? "ok" : openItems.length === 0 ? "ok" : "warn"}">${
         state.signed ? "signed" : openItems.length === 0 ? "ready to sign" : `${openItems.length} open finding`
       }</span>

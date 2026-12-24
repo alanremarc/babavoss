@@ -8,12 +8,12 @@ import { RING } from "../../parts/ring.ts"
 import { useStudio } from "../../tab/context.ts"
 
 export function SourceLevel({
-  skill,
+  tool,
   doc,
   line,
   dim,
 }: {
-  readonly skill: SkillDetailView
+  readonly tool: SkillDetailView
   readonly doc: PromptDoc
   readonly line?: number
   readonly dim: boolean
@@ -21,15 +21,15 @@ export function SourceLevel({
   const { navigate } = useStudio()
   const target = useRef<HTMLDivElement>(null)
   const lines = useMemo(() => splitLines(doc.text), [doc.text])
-  const anchors = useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file])
+  const anchors = useMemo(() => anchorsOf(tool, doc.file), [tool, doc.file])
   const block = useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line])
   const unmapped = useMemo(
-    () => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)),
-    [skill.budget.unmappedHeadings, doc.file],
+    () => new Set(tool.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)),
+    [tool.budget.unmappedHeadings, doc.file],
   )
   const deadHeadings = useMemo(
-    () => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line!)),
-    [skill.diagnostics, doc.file],
+    () => new Set(tool.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line!)),
+    [tool.diagnostics, doc.file],
   )
   const recede = dim && (doc.kinds ?? []).some((kind) => SALIENT.has(kind))
 

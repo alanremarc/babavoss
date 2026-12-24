@@ -12,8 +12,8 @@ import (
 
 type babaRecord struct {
 	babaID    string
-	skill     string
-	homeDir   string
+	tool      string
+	folder    string
 	vmID      string   // the VM that runs the baba, "" while it sleeps
 	screens   []string // the browser tabs that show it
 	gen       int
@@ -61,8 +61,8 @@ func (r *BabaRegistry) infoLocked(rec *babaRecord) contracts.BabaInfo {
 	}
 	return contracts.BabaInfo{
 		BabaID:    rec.babaID,
-		Skill:     rec.skill,
-		HomeDir:   rec.homeDir,
+		Tool:      rec.tool,
+		Folder:    rec.folder,
 		Status:    rec.status(),
 		VMID:      vmID,
 		ScreenIDs: slices.Clone(rec.screens),
@@ -73,11 +73,11 @@ func (r *BabaRegistry) infoLocked(rec *babaRecord) contracts.BabaInfo {
 	}
 }
 
-func (r *BabaRegistry) pushNoticeLocked(babaID, skill string, kind contracts.BabaNoticeKind) {
+func (r *BabaRegistry) pushNoticeLocked(babaID, tool string, kind contracts.BabaNoticeKind) {
 	r.notices = append(r.notices, contracts.BabaNotice{
 		Kind:   kind,
 		BabaID: babaID,
-		Skill:  skill,
+		Tool:   tool,
 		At:     r.now(),
 	})
 	if extra := len(r.notices) - maxNotices; extra > 0 {
@@ -86,7 +86,7 @@ func (r *BabaRegistry) pushNoticeLocked(babaID, skill string, kind contracts.Bab
 }
 
 // Register adds a sleeping baba at initialGen. A known one stays as it is.
-func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) contracts.BabaInfo {
+func (r *BabaRegistry) Register(babaID, tool, folder string, initialGen int) contracts.BabaInfo {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -97,8 +97,8 @@ func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) c
 	ts := r.now()
 	created := &babaRecord{
 		babaID:    babaID,
-		skill:     skill,
-		homeDir:   homeDir,
+		tool:      tool,
+		folder:    folder,
 		gen:       initialGen,
 		route:     "/",
 		createdAt: ts,
@@ -153,13 +153,13 @@ func (r *BabaRegistry) SetGen(babaID string, gen int) {
 	}
 }
 
-// SetSkill takes the name of the firmware a known baba was given.
-func (r *BabaRegistry) SetSkill(babaID, skill string) {
+// SetTool takes the name of the firmware a known baba was given.
+func (r *BabaRegistry) SetTool(babaID, tool string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	if rec, ok := r.babas[babaID]; ok {
-		rec.skill = skill
+		rec.tool = tool
 	}
 }
 
@@ -223,7 +223,7 @@ func (r *BabaRegistry) SetScreens(babaID string, screenIDs []string, notifyPerso
 	}
 	effect := r.change(rec, before, reason)
 	if effect != nil && notifyPerson {
-		r.pushNoticeLocked(babaID, rec.skill, notice)
+		r.pushNoticeLocked(babaID, rec.tool, notice)
 		effect.Notice = notice
 	}
 	return effect, r.infoLocked(rec)
@@ -273,15 +273,15 @@ func (r *BabaRegistry) NoteReload(babaID string) (contracts.BabaInfo, bool) {
 		return contracts.BabaInfo{}, false
 	}
 	rec.updatedAt = r.now()
-	r.pushNoticeLocked(babaID, rec.skill, contracts.BabaNoticeReloaded)
+	r.pushNoticeLocked(babaID, rec.tool, contracts.BabaNoticeReloaded)
 	return r.infoLocked(rec), true
 }
 
 // NoteAnswered queues how an action or a view ended after the person answered the host call it was waiting on.
-func (r *BabaRegistry) NoteAnswered(babaID, skill, text string) {
+func (r *BabaRegistry) NoteAnswered(babaID, tool, text string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.pushNoticeLocked(babaID, skill, contracts.BabaNoticeAnswered)
+	r.pushNoticeLocked(babaID, tool, contracts.BabaNoticeAnswered)
 	r.notices[len(r.notices)-1].Text = text
 }
 

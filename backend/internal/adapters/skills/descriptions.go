@@ -10,14 +10,14 @@ import (
 
 // descriptions remembers the answer of every version it asked, also a failure.
 type descriptions struct {
-	describe contracts.DescribeProgram
+	describe contracts.DescribeFirmware
 
 	mu    sync.Mutex
 	known map[string]*description
 }
 
 type description struct {
-	mu   sync.Mutex // held while the program is asked, so that nobody asks it a second time meanwhile
+	mu   sync.Mutex // held while the firmware is asked, so that nobody asks it a second time meanwhile
 	done bool
 	said contracts.Description
 	err  error

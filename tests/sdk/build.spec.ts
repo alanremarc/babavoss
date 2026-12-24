@@ -1,4 +1,4 @@
-// Checks what a skill builds into: its firmware in one file, and a screen only when it has one
+// Checks what a tool builds into: its firmware in one file, and a screen only when it has one
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
@@ -8,7 +8,7 @@ import { buildSplitSkill } from "../../scripts/build-skills.ts"
 
 const dirs: string[] = []
 
-async function makeSkill(): Promise<string> {
+async function makeTool(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "baba-build-"))
   dirs.push(dir)
   await writeFile(join(dir, "firmware.ts"), "Object.assign(globalThis, { ran: true })\n")
@@ -22,14 +22,14 @@ afterEach(async () => {
 
 describe("buildSplitSkill", () => {
   it("builds firmware without a screen into one file, and leaves nothing else behind", async () => {
-    const dir = await makeSkill()
+    const dir = await makeTool()
 
     expect((await buildSplitSkill(dir)).files).toEqual(["firmware.js"])
     expect((await readdir(dir)).sort()).toEqual(["firmware.js", "firmware.ts"])
   })
 
   it("replaces the whole screen of the last build", async () => {
-    const dir = await makeSkill()
+    const dir = await makeTool()
     await mkdir(join(dir, "screen"))
     await writeFile(join(dir, "screen", "old.js"), "")
     await mkdir(join(dir, "ui"))
@@ -44,7 +44,7 @@ describe("buildSplitSkill", () => {
   })
 
   it("keeps the last build when the next one fails", async () => {
-    const dir = await makeSkill()
+    const dir = await makeTool()
     await buildSplitSkill(dir)
     const last = await readFile(join(dir, "firmware.js"), "utf8")
     await writeFile(join(dir, "firmware.ts"), 'import "./gone.ts"\n')
@@ -55,7 +55,7 @@ describe("buildSplitSkill", () => {
   })
 
   it("loads only the screen in the page of firmware that has one", async () => {
-    const dir = await makeSkill()
+    const dir = await makeTool()
     await mkdir(join(dir, "ui"))
     await writeFile(join(dir, "ui", "index.tsx"), "Object.assign(globalThis, { shown: true })\n")
 
@@ -64,15 +64,15 @@ describe("buildSplitSkill", () => {
     expect([...page.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/ui.js"])
   })
 
-  it("puts everything the program needs into one file", async () => {
-    const dir = await makeSkill()
+  it("puts everything the firmware needs into one file", async () => {
+    const dir = await makeTool()
     await writeFile(join(dir, "words.ts"), 'export const word = "from another file"\n')
     await writeFile(join(dir, "firmware.ts"), 'import { word } from "./words.ts"\nObject.assign(globalThis, { word })\n')
 
     await buildSplitSkill(dir)
-    const program = await readFile(join(dir, "firmware.js"), "utf8")
-    expect(program).toContain("from another file")
-    expect(program).not.toMatch(/^\s*import\b/m)
+    const firmware = await readFile(join(dir, "firmware.js"), "utf8")
+    expect(firmware).toContain("from another file")
+    expect(firmware).not.toMatch(/^\s*import\b/m)
   })
 
   it("says which file is missing", async () => {

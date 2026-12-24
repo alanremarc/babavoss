@@ -1,6 +1,6 @@
-// What a page of a baba is written with: its connection to the baba, and to the settings of its skill. No dependencies
+// What a page of a baba is written with: its connection to the baba, and to the settings of its tool. No dependencies
 
-import type { BabaScreen, SkillSettingsBridge } from "../contracts/index.ts"
+import type { BabaScreen, ToolSettingsBridge } from "../contracts/index.ts"
 import { getScope } from "../core/global-scope.ts"
 
 export type { ActAnswer, BabaScreen, ViewAnswer, ViewChange } from "../contracts/index.ts"
@@ -9,7 +9,7 @@ export function getBabaId(): string | undefined {
   return getScope().__BABA_ID
 }
 
-/** Whether the page shows the baba or the settings of its skill. */
+/** Whether the page shows the baba or the settings of its tool. */
 export function getPageKind(): "screen" | "settings" {
   return getScope().__BABA_PAGE === "settings" ? "settings" : "screen"
 }
@@ -32,12 +32,12 @@ export function connectBaba(): BabaScreen {
   }
 }
 
-/** What the person set for this page's skill. */
-export function connectSkillSettings(): SkillSettingsBridge {
-  const settings = getScope().__babaSkillSettings
+/** What the person set for this page's tool. */
+export function connectToolSettings(): ToolSettingsBridge {
+  const settings = getScope().__babaToolSettings
 
   if (!settings) {
-    throw new Error("window.__babaSkillSettings is not there: this page was not served by a voss")
+    throw new Error("window.__babaToolSettings is not there: this page was not served by a voss")
   }
 
   return settings

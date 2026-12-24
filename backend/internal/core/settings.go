@@ -260,8 +260,8 @@ func cloneJSONValue(v any) any {
 	return out
 }
 
-// CloneSkillSettingsMap deep-clones JSON-safe non-nil entries from a per-skill settings map.
-func CloneSkillSettingsMap(src map[string]any) map[string]any {
+// CloneToolSettingsMap deep-clones JSON-safe non-nil entries from a per-tool settings map.
+func CloneToolSettingsMap(src map[string]any) map[string]any {
 	out := make(map[string]any, len(src))
 	for k, v := range src {
 		if k == "" || v == nil {
@@ -272,12 +272,12 @@ func CloneSkillSettingsMap(src map[string]any) map[string]any {
 	return out
 }
 
-// SanitizeSkillSettings drops skills that no name rule allows and skills without a value. It returns nil when none is left.
-func SanitizeSkillSettings(raw map[string]map[string]any) map[string]map[string]any {
+// SanitizeToolSettings drops tools that no name rule allows and tools without a value. It returns nil when none is left.
+func SanitizeToolSettings(raw map[string]map[string]any) map[string]map[string]any {
 	out := make(map[string]map[string]any)
-	for skill, values := range raw {
-		if kept := CloneSkillSettingsMap(values); IsValidSlug(skill) && len(kept) > 0 {
-			out[skill] = kept
+	for tool, values := range raw {
+		if kept := CloneToolSettingsMap(values); IsValidSlug(tool) && len(kept) > 0 {
+			out[tool] = kept
 		}
 	}
 	if len(out) == 0 {
@@ -286,9 +286,9 @@ func SanitizeSkillSettings(raw map[string]map[string]any) map[string]map[string]
 	return out
 }
 
-// PatchSkillSettings lays values over the ones the person set for one skill. A nil value drops its key.
-func PatchSkillSettings(held, values map[string]any) map[string]any {
-	out := CloneSkillSettingsMap(held)
+// PatchToolSettings lays values over the ones the person set for one tool. A nil value drops its key.
+func PatchToolSettings(held, values map[string]any) map[string]any {
+	out := CloneToolSettingsMap(held)
 	for key, value := range values {
 		switch {
 		case key == "":
@@ -301,12 +301,12 @@ func PatchSkillSettings(held, values map[string]any) map[string]any {
 	return out
 }
 
-// ResetSkillSettings drops keys from what the person set for one skill, or everything when no key is given.
-func ResetSkillSettings(held map[string]any, keys []string) map[string]any {
+// ResetToolSettings drops keys from what the person set for one tool, or everything when no key is given.
+func ResetToolSettings(held map[string]any, keys []string) map[string]any {
 	if len(keys) == 0 {
 		return nil
 	}
-	out := CloneSkillSettingsMap(held)
+	out := CloneToolSettingsMap(held)
 	for _, key := range keys {
 		delete(out, key)
 	}

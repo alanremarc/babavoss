@@ -21,15 +21,15 @@ import (
 
 func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
-	makeSkill(t, home, "themed", `window.__baba = { form: "test/1", about: { name: "themed", description: "Themed skill" }, view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	makeTool(t, folder, "themed", `window.__baba = { form: "test/1", about: { name: "themed", description: "Themed tool" }, view: (r) => ({ route: r, title: "Themed", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 
 	// Fetch baba HTML to obtain launch token and verify applyAppearance shim.
@@ -49,7 +49,7 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 	// Connect a screen.
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=themed&babaId=p-th1", info.Port, url.QueryEscape(launchToken))
+	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&tool=themed&babaId=p-th1", info.Port, url.QueryEscape(launchToken))
 	conn, _, err := websocket.Dial(wsCtx, wsURL, nil)
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
@@ -160,29 +160,29 @@ func TestSettingsPersistenceHTMLInjectionAndWSAppearancePush(t *testing.T) {
 	}
 }
 
-func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
+func TestToolAuditFilterAndSettingsViewWS(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
-	alphaDir := makeSkill(t, home, "alpha", `window.__baba = { form: "test/1", about: { name: "alpha", description: "Alpha skill", settings: true }, view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	alphaDir := makeTool(t, folder, "alpha", `window.__baba = { form: "test/1", about: { name: "alpha", description: "Alpha tool", settings: true }, view: (r) => ({ route: r, title: "Alpha", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 	writeFile(t, filepath.Join(alphaDir, "screen", "ui.js"), []byte("// stub ui\n"))
 
-	makeSkill(t, home, "beta", `window.__baba = { form: "test/1", about: { name: "beta", description: "Beta skill" }, view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
+	makeTool(t, folder, "beta", `window.__baba = { form: "test/1", about: { name: "beta", description: "Beta tool" }, view: (r) => ({ route: r, title: "Beta", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => ({}), boot: () => {} };`)
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	// Verify hasSettings flag in /__api/skills
-	skillsResp := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/skills?scope=home&homeDir="+url.QueryEscape(home), "", auth, nil))
+	// Verify hasSettings flag in /__api/tools
+	toolsResp := decodeBodyJSON[contracts.ApiToolsResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/tools?scope=folder&folder="+url.QueryEscape(folder), "", auth, nil))
 	var alphaHasSettings, betaHasSettings bool
-	for _, s := range skillsResp.Skills {
+	for _, s := range toolsResp.Tools {
 		if s.Name == "alpha" {
 			alphaHasSettings = s.HasSettings
 		}
@@ -194,42 +194,42 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		t.Fatalf("expected alpha.hasSettings=true and beta.hasSettings=false, got alpha=%v beta=%v", alphaHasSettings, betaHasSettings)
 	}
 
-	// Verify /__api/audit?skill=alpha filters out beta events
+	// Verify /__api/audit?tool=alpha filters out beta events
 	for _, id := range []string{"alpha-1111", "beta-2222"} { // a baba with no folder has no log
 		if err := os.MkdirAll(filepath.Join(dataDir, "babas", id), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := v.appendAudit(ctx, contracts.AuditEvent{
-		TS: nowISO(), BabaID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
-		HomeDir: home, Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+		TS: nowISO(), BabaID: "alpha-1111", Tool: "alpha", Actor: contracts.AuditActorAgent,
+		Folder: folder, Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit alpha: %v", err)
 	}
 	if err := v.appendAudit(ctx, contracts.AuditEvent{
-		TS: nowISO(), BabaID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
-		HomeDir: home, Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+		TS: nowISO(), BabaID: "beta-2222", Tool: "beta", Actor: contracts.AuditActorAgent,
+		Folder: folder, Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit beta: %v", err)
 	}
-	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?homeDir="+url.QueryEscape(home)+"&skill=alpha", "", auth, nil))
-	if auditResp.Skill != "alpha" || len(auditResp.Events) != 1 || auditResp.Events[0].Skill != "alpha" {
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?folder="+url.QueryEscape(folder)+"&tool=alpha", "", auth, nil))
+	if auditResp.Tool != "alpha" || len(auditResp.Events) != 1 || auditResp.Events[0].Tool != "alpha" {
 		t.Fatalf("expected 1 alpha event in filtered audit, got %+v", auditResp)
 	}
 
-	changed, err := v.changeSkillSettings(ctx, "alpha", contracts.ScreenToVoss{
+	changed, err := v.changeToolSettings(ctx, "alpha", contracts.ScreenToVoss{
 		Values: map[string]any{"defaultBase": "main", "expandTrace": false},
 	})
 	if err != nil {
-		t.Fatalf("changeSkillSettings: %v", err)
+		t.Fatalf("changeToolSettings: %v", err)
 	}
 	if changed.Set["defaultBase"] != "main" || changed.Set["expandTrace"] != false {
-		t.Fatalf("unexpected settings of the skill: %+v", changed)
+		t.Fatalf("unexpected settings of the tool: %+v", changed)
 	}
 
 	// Serve settings iframe — must NOT create a baba slot or save file
 	settingsHost := fmt.Sprintf("alpha.baba-settings.localhost:%d", info.Port)
-	settingsHTMLResp := doReq(t, http.MethodGet, baseURL(v)+"/?__page=settings&__homeDir="+url.QueryEscape(home), settingsHost, nil, nil)
+	settingsHTMLResp := doReq(t, http.MethodGet, baseURL(v)+"/?__page=settings&__folder="+url.QueryEscape(folder), settingsHost, nil, nil)
 	settingsToken := settingsHTMLResp.Header.Get("X-Baba-Token")
 	settingsHTML := readBodyString(t, settingsHTMLResp)
 	if settingsHTMLResp.StatusCode != http.StatusOK || settingsToken == "" {
@@ -254,21 +254,21 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	wsCtx, wsCancel := context.WithCancel(context.Background())
 	defer wsCancel()
 
-	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=alpha&babaId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
+	tabConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&tool=alpha&babaId=alpha-tab1", info.Port, url.QueryEscape(tabToken)), nil)
 	if err != nil {
 		t.Fatalf("tab ws dial: %v", err)
 	}
 	defer tabConn.Close(websocket.StatusNormalClosure, "done")
 
-	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=alpha&babaId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
+	settingsConn, _, err := websocket.Dial(wsCtx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&tool=alpha&babaId=baba-settings", info.Port, url.QueryEscape(settingsToken)), nil)
 	if err != nil {
 		t.Fatalf("settings ws dial: %v", err)
 	}
 	defer settingsConn.Close(websocket.StatusNormalClosure, "done")
 
 	type ssMsg struct {
-		Type          string                           `json:"type"`
-		SkillSettings *contracts.SkillSettingsSnapshot `json:"skillSettings,omitempty"`
+		Type         string                          `json:"type"`
+		ToolSettings *contracts.ToolSettingsSnapshot `json:"toolSettings,omitempty"`
 	}
 	var mu sync.Mutex
 	var tabMsgs []ssMsg
@@ -287,8 +287,8 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		}
 	}()
 
-	// A change on the settings page propagates skill_settings_push to the open screen
-	if err := settingsConn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"skill_settings_patch","id":"ss-1","values":{"expandTrace":true}}`)); err != nil {
+	// A change on the settings page propagates tool_settings_push to the open screen
+	if err := settingsConn.Write(wsCtx, websocket.MessageText, []byte(`{"type":"tool_settings_patch","id":"ss-1","values":{"expandTrace":true}}`)); err != nil {
 		t.Fatalf("settings ws patch: %v", err)
 	}
 	var reply ssMsg
@@ -301,27 +301,27 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 		if err := json.Unmarshal(replyRaw, &m); err != nil {
 			t.Fatalf("unmarshal settings ws reply: %v", err)
 		}
-		if m.Type == "skill_settings_result" {
+		if m.Type == "tool_settings_result" {
 			reply = m
 			break
 		}
 	}
-	if reply.Type != "skill_settings_result" || reply.SkillSettings == nil || reply.SkillSettings.Set["expandTrace"] != true {
+	if reply.Type != "tool_settings_result" || reply.ToolSettings == nil || reply.ToolSettings.Set["expandTrace"] != true {
 		t.Fatalf("unexpected settings ws reply: %+v", reply)
 	}
 
-	pollUntil(t, 3*time.Second, 15*time.Millisecond, "skill_settings_push expandTrace=true", func() bool {
+	pollUntil(t, 3*time.Second, 15*time.Millisecond, "tool_settings_push expandTrace=true", func() bool {
 		mu.Lock()
 		defer mu.Unlock()
 		for _, m := range tabMsgs {
-			if m.Type == "skill_settings_push" && m.SkillSettings != nil && m.SkillSettings.Set["expandTrace"] == true {
+			if m.Type == "tool_settings_push" && m.ToolSettings != nil && m.ToolSettings.Set["expandTrace"] == true {
 				return true
 			}
 		}
 		return false
 	})
 
-	afterReset, err := v.changeSkillSettings(ctx, "alpha", contracts.ScreenToVoss{Reset: true, Keys: []string{"expandTrace"}})
+	afterReset, err := v.changeToolSettings(ctx, "alpha", contracts.ScreenToVoss{Reset: true, Keys: []string{"expandTrace"}})
 	if err != nil {
 		t.Fatalf("reset one setting: %v", err)
 	}

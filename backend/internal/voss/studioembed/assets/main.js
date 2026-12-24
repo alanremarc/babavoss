@@ -42197,7 +42197,7 @@ function TooltipContent2({ className, sideOffset = 6, ...props }) {
     }, undefined, false, undefined, this)
   }, undefined, false, undefined, this);
 }
-// sdk/ui/layouts/skill-settings.tsx
+// sdk/ui/layouts/tool-settings.tsx
 var import_react9 = __toESM(require_react(), 1);
 // node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 var import_react8 = __toESM(require_react(), 1);
@@ -42863,7 +42863,7 @@ var __iconData33 = {
 };
 __iconData33.node;
 var X = createLucideIcon(__iconData33);
-// sdk/ui/layouts/skill-settings.tsx
+// sdk/ui/layouts/tool-settings.tsx
 init_cn();
 
 // sdk/ui/components/property-row.tsx
@@ -42983,8 +42983,8 @@ function PropertyRow({
   }, undefined, true, undefined, this);
 }
 
-// sdk/ui/layouts/skill-settings.tsx
-var SkillSettingsContext = import_react9.createContext(null);
+// sdk/ui/layouts/tool-settings.tsx
+var ToolSettingsContext = import_react9.createContext(null);
 // sdk/ui/layouts/frame.tsx
 var import_react16 = __toESM(require_react(), 1);
 init_cn();
@@ -47381,8 +47381,8 @@ var SETTINGS = "/-/settings";
 function babaPlace(babaId) {
   return `/${encodeURIComponent(babaId)}`;
 }
-function skillPlace(skill, view = "") {
-  return `/-/skills/${encodeURIComponent(skill)}${view}`;
+function toolPlace(tool, view = "") {
+  return `/-/tools/${encodeURIComponent(tool)}${view}`;
 }
 function pathOfPlace(place) {
   return place.split("?")[0] || "/";
@@ -47395,10 +47395,10 @@ function placeIn(place, folder) {
   return folder ? `${path}?folder=${encodeURIComponent(folder).replaceAll("%2F", "/")}` : path;
 }
 var partsOf = (place) => pathOfPlace(place).split("/").filter(Boolean);
-var isSkillPlace = (place) => place.startsWith("/-/skills/");
+var isToolPlace = (place) => place.startsWith("/-/tools/");
 function placeFrom(from, to) {
   const path = pathOfPlace(to);
-  const stays = isSkillPlace(from) && (isSkillPlace(path) || path === "/");
+  const stays = isToolPlace(from) && (isToolPlace(path) || path === "/");
   return placeIn(path, folderOf(to) ?? (stays ? folderOf(from) : null));
 }
 function pathOfUrl(url) {
@@ -47422,8 +47422,8 @@ function parseRoute(place) {
   if (first && first !== "-") {
     return { kind: "baba", babaId: decodeURIComponent(first) };
   }
-  if (section === "skills" && name) {
-    return { kind: view === "audit" && more.length === 0 ? "skill-audit" : "skill", skill: decodeURIComponent(name) };
+  if (section === "tools" && name) {
+    return { kind: view === "audit" && more.length === 0 ? "tool-audit" : "tool", tool: decodeURIComponent(name) };
   }
   return { kind: section === "audit" && !name ? "audit" : "palette" };
 }
@@ -47431,20 +47431,20 @@ function pageOf(route) {
   switch (route.kind) {
     case "audit":
       return { kind: "voss", view: "audit" };
-    case "skill-audit":
-      return { kind: "skill", skillSlug: route.skill, view: "audit" };
-    case "skill":
-      return { kind: "skill", skillSlug: route.skill, view: "promptware" };
+    case "tool-audit":
+      return { kind: "tool", toolSlug: route.tool, view: "audit" };
+    case "tool":
+      return { kind: "tool", toolSlug: route.tool, view: "promptware" };
     default:
       return null;
   }
 }
 function settingsScopeOf(place) {
   if (pathOfPlace(place) === SETTINGS) {
-    return { skill: null };
+    return { tool: null };
   }
   const [, , name, view, ...more] = partsOf(place);
-  return isSkillPlace(place) && view === "settings" && more.length === 0 ? { skill: decodeURIComponent(name) } : null;
+  return isToolPlace(place) && view === "settings" && more.length === 0 ? { tool: decodeURIComponent(name) } : null;
 }
 
 // frontend/hud/hud.tsx
@@ -47567,11 +47567,11 @@ var import_react24 = __toESM(require_react(), 1);
 // frontend/core/babas.ts
 function plainTitle(baba) {
   const raw = baba.title?.trim() ?? "";
-  const escaped = baba.skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escaped = baba.tool.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return raw.replace(new RegExp(`^${escaped}\\s*[:·—-]\\s*`, "i"), "").trim() || raw;
 }
 function babaAbout(baba) {
-  return plainTitle(baba) || baba.skill;
+  return plainTitle(baba) || baba.tool;
 }
 function babaName(baba) {
   return baba.name?.trim() || babaAbout(baba);
@@ -47621,7 +47621,7 @@ function changeOf(baba) {
   return baba.change ? changeSentence(baba.change) : baba.gen === 0 ? "Nothing changed yet" : "";
 }
 function babaHint(baba) {
-  return [babaName(baba), `${baba.skill} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join(`
+  return [babaName(baba), `${baba.tool} · ${statusOf(baba)}`, changeOf(baba)].filter(Boolean).join(`
 `);
 }
 
@@ -47686,39 +47686,39 @@ function timeAgo(iso, now = Date.now()) {
   return date.toLocaleDateString("en", { month: "short", day: "numeric", ...sameYear ? {} : { year: "numeric" } });
 }
 
-// frontend/core/skill-entry.ts
-function skillEntriesOf(skills, promptware, babas) {
+// frontend/core/tool-entry.ts
+function toolEntriesOf(tools, promptware, babas) {
   const listed = listBabas(babas);
-  const names = new Set([...skills.map((s) => s.name), ...promptware.map((p) => p.slug), ...listed.map((b) => b.skill)]);
+  const names = new Set([...tools.map((s) => s.name), ...promptware.map((p) => p.slug), ...listed.map((b) => b.tool)]);
   return [...names].map((name) => {
-    const skill = skills.find((s) => s.name === name);
+    const tool = tools.find((s) => s.name === name);
     const pw = promptware.find((p) => p.slug === name);
     return {
-      skill: name,
+      tool: name,
       title: pw?.title || name,
-      description: skill?.broken && `Its firmware cannot be used: ${skill.broken}` || skill?.description || pw?.posture || pw?.thesis || "",
-      opensBabas: Boolean(skill?.hasUi && !skill.broken),
-      hasBlueprint: Boolean(skill || pw?.hasBlueprint),
-      hasSettings: Boolean(skill?.hasSettings),
-      avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,
+      description: tool?.broken && `Its firmware cannot be used: ${tool.broken}` || tool?.description || pw?.posture || pw?.thesis || "",
+      opensBabas: Boolean(tool?.hasUi && !tool.broken),
+      hasFirmware: Boolean(tool || pw?.hasFirmware),
+      hasSettings: Boolean(tool?.hasSettings),
+      avatar: tool?.avatar ?? `/__avatar/firmware/${name}.svg`,
       ...pw ? { promptware: pw } : {},
-      babas: listed.filter((b) => b.skill === name)
+      babas: listed.filter((b) => b.tool === name)
     };
-  }).sort((a, b) => Number(b.opensBabas) - Number(a.opensBabas) || a.skill.localeCompare(b.skill));
+  }).sort((a, b) => Number(b.opensBabas) - Number(a.opensBabas) || a.tool.localeCompare(b.tool));
 }
-function skillPageOf(entry) {
-  return entry.promptware?.at ?? skillPlace(entry.skill, "/settings");
+function toolPageOf(entry) {
+  return entry.promptware?.at ?? toolPlace(entry.tool, "/settings");
 }
 
-// frontend/parts/skill-face.tsx
+// frontend/parts/tool-face.tsx
 var jsx_dev_runtime16 = __toESM(require_jsx_dev_runtime(), 1);
 var FACE_IMAGE = "aspect-square h-full bg-foreground/10 object-cover";
-function BlueprintAvatar({ src, className }) {
+function FirmwareAvatar({ src, className }) {
   return /* @__PURE__ */ jsx_dev_runtime16.jsxDEV("img", {
     alt: "",
     "aria-hidden": true,
     draggable: false,
-    "data-slot": "blueprint-avatar",
+    "data-slot": "firmware-avatar",
     src,
     className: cn("shrink-0 rounded-l-full", FACE_IMAGE, className)
   }, undefined, false, undefined, this);
@@ -47726,8 +47726,8 @@ function BlueprintAvatar({ src, className }) {
 
 // frontend/parts/baba-face.tsx
 var jsx_dev_runtime17 = __toESM(require_jsx_dev_runtime(), 1);
-function blueprintAvatar({ babaId, skill, homeDir }) {
-  return `/__avatar/blueprints/${skill}.svg?${new URLSearchParams({ ...homeDir ? { homeDir } : {}, baba: babaId })}`;
+function firmwareAvatar({ babaId, tool, folder }) {
+  return `/__avatar/firmware/${tool}.svg?${new URLSearchParams({ ...folder ? { folder } : {}, baba: babaId })}`;
 }
 function BabaAvatar({ baba, muted = false, className }) {
   return /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("span", {
@@ -47738,7 +47738,7 @@ function BabaAvatar({ baba, muted = false, className }) {
       /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("img", {
         alt: "",
         draggable: false,
-        src: baba.blueprintAvatar || blueprintAvatar(baba),
+        src: baba.firmwareAvatar || firmwareAvatar(baba),
         className: FACE_IMAGE
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime17.jsxDEV("img", {
@@ -48045,7 +48045,7 @@ function BabaMenu({
 }) {
   const { closeBaba, deleteBaba, entriesIn, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio();
   const [renaming, setRenaming] = import_react24.useState(false);
-  const skill = entriesIn.get(baba.homeDir)?.find((entry) => entry.skill === baba.skill);
+  const tool = entriesIn.get(baba.folder)?.find((entry) => entry.tool === baba.tool);
   const awake = isAwake(baba) || Boolean(baba.runsElsewhere);
   const subject = babaSubject(baba);
   const change = changeOf(baba);
@@ -48151,10 +48151,10 @@ function BabaMenu({
             onRun: then(() => window.open(baba.url, "_blank", "noopener")),
             children: "Pop out"
           }, undefined, false, undefined, this),
-          skill && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
-            action: "show-skill",
-            onRun: then(() => navigate(placeIn(skillPageOf(skill), baba.homeDir))),
-            children: "Show skill"
+          tool && /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuAction, {
+            action: "show-tool",
+            onRun: then(() => navigate(placeIn(toolPageOf(tool), baba.folder))),
+            children: "Show tool"
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime20.jsxDEV(MenuActionTwice, {
             action: "delete",
@@ -48318,7 +48318,7 @@ function describeCause(call) {
 
 // frontend/voss/requests.ts
 var BY_PERSON = { "x-baba-consent": "user-confirmed" };
-var about = (folder) => folder ? `homeDir=${encodeURIComponent(folder)}` : "";
+var about = (folder) => folder ? `folder=${encodeURIComponent(folder)}` : "";
 var babaUrl = (babaId) => `/__api/babas/${encodeURIComponent(babaId)}`;
 var send = (method, body) => ({ method, body: JSON.stringify(body) });
 async function ask(api, path, init) {
@@ -48339,18 +48339,18 @@ async function readSettings(api) {
   return res && !res.error && res.effective ? res : null;
 }
 var listFolders = (api, folder) => ask(api, `/__api/folders?${about(folder)}`, {});
-async function readFolderSkills(api, folder) {
+async function readFolderTools(api, folder) {
   const [firmware, promptware] = await Promise.all([
-    ask(api, `/__api/skills?${about(folder)}&scope=home`, {}),
-    ask(api, `/__api/promptware?${about(folder)}&scope=home`, {})
+    ask(api, `/__api/tools?${about(folder)}&scope=folder`, {}),
+    ask(api, `/__api/promptware?${about(folder)}&scope=folder`, {})
   ]);
-  return { skills: firmware.skills, promptware: promptware.skills };
+  return { tools: firmware.tools, promptware: promptware.skills };
 }
 var readPlace = (api, path, folder) => ask(api, `/__api/place?path=${encodeURIComponent(path)}&${about(folder)}`, {});
 var listBabas2 = (api) => ask(api, "/__api/babas?all=1&peek=1", {});
-var openBaba = (api, skill, babaId) => ask(api, "/__api/babas", send("POST", { skill, babaId }));
-var newBaba = (api, skill, folder) => ask(api, "/__api/babas", send("POST", { skill, homeDir: folder }));
-var giveFile = (api, file, folder) => ask(api, "/__api/give", send("POST", { file, homeDir: folder }));
+var openBaba = (api, tool, babaId) => ask(api, "/__api/babas", send("POST", { tool, babaId }));
+var newBaba = (api, tool, folder) => ask(api, "/__api/babas", send("POST", { tool, folder }));
+var giveFile = (api, file, folder) => ask(api, "/__api/give", send("POST", { file, folder }));
 var closeBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/close`, send("POST", {}));
 var deleteBaba = (api, babaId) => ask(api, babaUrl(babaId), { method: "DELETE" });
 var resetBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/reset`, send("POST", {}));
@@ -48365,13 +48365,13 @@ var answerCall = (api, callId, approve) => {
 };
 var previewSettings = (api, patch) => api("/__api/settings/preview", send("POST", patch));
 var saveSettings = (api, patch, resetKeys) => api("/__api/settings", send("PATCH", { ...patch, ...resetKeys !== undefined ? { resetKeys } : {} }));
-function readAudit(api, folder, skill) {
-  const params = new URLSearchParams({ ...skill ? { skill } : {}, ...folder ? { homeDir: folder } : {} });
+function readAudit(api, folder, tool) {
+  const params = new URLSearchParams({ ...tool ? { tool } : {}, ...folder ? { folder } : {} });
   return api(`/__api/audit?${params}`);
 }
 var saveAuditSettings = (api, patch) => api("/__api/audit/settings", send("PATCH", patch));
-async function readSkill(api, folder, skill) {
-  const res = await api(`/__api/promptware/${encodeURIComponent(skill)}?${about(folder)}&scope=home`);
+async function readTool(api, folder, tool) {
+  const res = await api(`/__api/promptware/${encodeURIComponent(tool)}?${about(folder)}&scope=folder`);
   return res && "slug" in res ? res : null;
 }
 
@@ -48381,7 +48381,7 @@ function HeldCallCard({ call, onPick }) {
   const { api, babas, folders, here, navigate, notify } = useStudio();
   const [answering, setAnswering] = import_react25.useState(false);
   const baba = babas.find((b) => b.babaId === call.babaId);
-  const elsewhere = call.homeDir && call.homeDir !== here ? folderAt(folders, call.homeDir) : null;
+  const elsewhere = call.folder && call.folder !== here ? folderAt(folders, call.folder) : null;
   const answer = async (approve) => {
     setAnswering(true);
     const res = await answerCall(api, call.id, approve).catch(() => ({ error: { message: "Could not reach the voss" } }));
@@ -48402,7 +48402,7 @@ function HeldCallCard({ call, onPick }) {
             href: pathOfUrl(call.studioUrl),
             "data-baba-id": call.babaId,
             "aria-label": "Show the baba that asks",
-            title: baba ? babaHint(baba) : call.skill,
+            title: baba ? babaHint(baba) : call.tool,
             onClick: (e) => {
               if (baba && !isModified(e)) {
                 e.preventDefault();
@@ -48558,13 +48558,13 @@ var time = (at) => Date.parse(at) || 0;
 var isRunning = (world, baba) => isAwake(baba) || Boolean(baba.runsElsewhere) || world.openingIds.has(baba.babaId);
 function babasOf(world, path) {
   const used = (baba) => baba.babaId === world.inViewId ? Infinity : world.usedAt(baba.babaId);
-  const all = world.babas.filter((baba) => baba.homeDir === path);
+  const all = world.babas.filter((baba) => baba.folder === path);
   return [...listBabas(all, world.openingIds)].sort((a, b) => {
     const [first, second] = [used(a), used(b)];
     return first === second ? time(changedAt(b)) - time(changedAt(a)) : second - first;
   });
 }
-var folderUsedAt = (world, { path }) => Math.max(0, ...world.babas.filter((baba) => baba.homeDir === path).map((baba) => Math.max(world.usedAt(baba.babaId), time(changedAt(baba)))));
+var folderUsedAt = (world, { path }) => Math.max(0, ...world.babas.filter((baba) => baba.folder === path).map((baba) => Math.max(world.usedAt(baba.babaId), time(changedAt(baba)))));
 function foldersInOrder(world) {
   const used = new Map(world.folders.map((folder) => [folder, folderUsedAt(world, folder)]));
   const newest = (folders) => Math.max(...folders.map((folder) => used.get(folder)));
@@ -48575,7 +48575,7 @@ function foldersInOrder(world) {
   });
 }
 var babaRow = (baba) => ({ kind: "baba", key: `baba:${baba.babaId}`, baba });
-var firmwareRow = (entry, into) => ({ kind: "firmware", key: `new:${into}:${entry.skill}`, entry, into });
+var firmwareRow = (entry, into) => ({ kind: "firmware", key: `new:${into}:${entry.tool}`, entry, into });
 var vossRow = { kind: "voss", key: "voss" };
 function folderRow(world, folder) {
   const babas = babasOf(world, folder.path);
@@ -48632,9 +48632,9 @@ function matcherFor(query, vossName) {
   return (row) => {
     switch (row.kind) {
       case "baba":
-        return typed([babaName(row.baba), babaAbout(row.baba), row.baba.skill, isAddress ? row.baba.address : ""].join(" "));
+        return typed([babaName(row.baba), babaAbout(row.baba), row.baba.tool, isAddress ? row.baba.address : ""].join(" "));
       case "firmware":
-        return typed(row.entry.skill);
+        return typed(row.entry.tool);
       case "folder": {
         const { folder } = row;
         return typed(`${folderLabel(folder)} ${folder.name} ${folder.branch ?? ""} ${folder.displayPath}`);
@@ -49002,7 +49002,7 @@ function useBabas({
     }
     navigate(babaPlace(babaId));
   }, [addPending, dropPending, isAtHand, keepScreen, navigate, whenReady]);
-  const showOpened = import_react28.useCallback(async (res, homeDir) => {
+  const showOpened = import_react28.useCallback(async (res, folder) => {
     const opened = {
       status: "shown",
       gen: res.gen,
@@ -49011,7 +49011,7 @@ function useBabas({
       updatedAt: new Date().toISOString(),
       ...res.name ? { name: res.name } : {}
     };
-    setBabas((cur) => cur.some((b) => b.babaId === res.babaId) ? cur.map((b) => b.babaId === res.babaId ? { ...b, ...opened } : b) : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", address: res.babaId, ...opened }]);
+    setBabas((cur) => cur.some((b) => b.babaId === res.babaId) ? cur.map((b) => b.babaId === res.babaId ? { ...b, ...opened } : b) : [...cur, { babaId: res.babaId, tool: res.tool, folder, route: "/", saved: res.resumed, avatar: "", firmwareAvatar: "", address: res.babaId, ...opened }]);
     addOpening(res.babaId);
     keepScreen(res.babaId);
     addLoading(res.babaId);
@@ -49021,25 +49021,25 @@ function useBabas({
     navigate(babaPlace(res.babaId));
   }, [addLoading, addOpening, dropOpening, keepScreen, navigate, refresh, whenReady]);
   const openBaba2 = import_react28.useCallback(async (baba) => {
-    const { babaId, homeDir, skill } = baba;
+    const { babaId, folder, tool } = baba;
     if (isOpen(baba)) {
       await show(babaId);
       return;
     }
     addPending(babaId);
     try {
-      await showOpened(await openBaba(api, skill, babaId), homeDir);
+      await showOpened(await openBaba(api, tool, babaId), folder);
     } catch (err) {
       notify(errorText(err));
     } finally {
       dropPending(babaId);
     }
   }, [addPending, api, dropPending, notify, show, showOpened]);
-  const newBaba2 = import_react28.useCallback(async (skill, folder) => {
-    const key = startKey(skill, folder);
+  const newBaba2 = import_react28.useCallback(async (tool, folder) => {
+    const key = startKey(tool, folder);
     addStarting(key);
     try {
-      await showOpened(await newBaba(api, skill, folder), folder);
+      await showOpened(await newBaba(api, tool, folder), folder);
     } catch (err) {
       notify(errorText(err));
     } finally {
@@ -49063,7 +49063,7 @@ function useBabas({
     }
     addClosing(babaId);
     const leaving = babasRef.current.find((b) => b.babaId === babaId);
-    const siblings = leaving && activeRef.current === babaId ? babasRef.current.filter((b) => b.babaId !== babaId && b.skill === leaving.skill && b.homeDir === leaving.homeDir && isOpen(b) && !closingRef.current.has(b.babaId)) : [];
+    const siblings = leaving && activeRef.current === babaId ? babasRef.current.filter((b) => b.babaId !== babaId && b.tool === leaving.tool && b.folder === leaving.folder && isOpen(b) && !closingRef.current.has(b.babaId)) : [];
     const sibling = siblings.find((b) => isReady(b.babaId)) ?? siblings[0];
     try {
       if (sibling) {
@@ -49408,7 +49408,7 @@ function faceOf(row, state) {
     case "firmware": {
       const { entry } = row;
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(BlueprintAvatar, {
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FirmwareAvatar, {
           src: entry.avatar,
           className: "h-5"
         }, undefined, false, undefined, this),
@@ -49416,7 +49416,7 @@ function faceOf(row, state) {
           children: [
             /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "shrink-0 font-medium",
-              children: entry.skill
+              children: entry.tool
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: "min-w-0 truncate text-meta text-muted-foreground",
@@ -49432,11 +49432,11 @@ function faceOf(row, state) {
             }, undefined, false, undefined, this),
             state.named && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
               className: NOTE,
-              children: entry.opensBabas ? "New baba" : "Skill"
+              children: entry.opensBabas ? "New baba" : "Tool"
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        label: entry.opensBabas ? `New ${entry.skill} baba${row.from ? ` in ${row.from}` : ""}` : `The ${entry.skill} skill`,
+        label: entry.opensBabas ? `New ${entry.tool} baba${row.from ? ` in ${row.from}` : ""}` : `The ${entry.tool} tool`,
         title: entry.description
       };
     }
@@ -49609,9 +49609,9 @@ function PaletteLine({
   }, undefined, false, undefined, this);
 }
 
-// frontend/hud/skill-menu.tsx
+// frontend/hud/tool-menu.tsx
 var jsx_dev_runtime27 = __toESM(require_jsx_dev_runtime(), 1);
-function SkillMenu({
+function ToolMenu({
   entry,
   go,
   onNew,
@@ -49622,18 +49622,18 @@ function SkillMenu({
     run();
   };
   return /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("div", {
-    "data-slot": "skill-menu",
-    "data-skill": entry.skill,
+    "data-slot": "tool-menu",
+    "data-tool": entry.tool,
     className: "flex flex-col",
     children: [
       /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuHead, {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(BlueprintAvatar, {
+        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(FirmwareAvatar, {
           src: entry.avatar,
           className: "h-5"
         }, undefined, false, undefined, this),
         children: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
           className: "truncate font-semibold",
-          children: entry.skill
+          children: entry.tool
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
       entry.description && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("p", {
@@ -49649,18 +49649,18 @@ function SkillMenu({
             children: "New baba"
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
-            action: "show-skill",
-            onRun: then(() => go(skillPageOf(entry))),
-            children: "Show skill"
+            action: "show-tool",
+            onRun: then(() => go(toolPageOf(entry))),
+            children: "Show tool"
           }, undefined, false, undefined, this),
-          entry.hasBlueprint && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
-            action: "skill-audit",
-            onRun: then(() => go(skillPlace(entry.skill, "/audit"))),
+          entry.hasFirmware && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
+            action: "tool-audit",
+            onRun: then(() => go(toolPlace(entry.tool, "/audit"))),
             children: "Audit"
           }, undefined, false, undefined, this),
           entry.hasSettings && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(MenuAction, {
-            action: "skill-settings",
-            onRun: then(() => go(skillPlace(entry.skill, "/settings"))),
+            action: "tool-settings",
+            onRun: then(() => go(toolPlace(entry.tool, "/settings"))),
             children: "Settings"
           }, undefined, false, undefined, this)
         ]
@@ -49750,7 +49750,7 @@ function verbOf(row, inView, atVoss) {
     case "baba":
       return inView ? "Back" : "Show";
     case "firmware":
-      return row.entry.opensBabas ? "New baba" : "Show skill";
+      return row.entry.opensBabas ? "New baba" : "Show tool";
     case "file":
       return "New baba";
     case "voss":
@@ -49864,7 +49864,7 @@ function Palette({
       case "baba":
         return pendingIds.has(row.baba.babaId) || closingIds.has(row.baba.babaId);
       case "firmware":
-        return startingKeys.has(startKey(row.entry.skill, row.into));
+        return startingKeys.has(startKey(row.entry.tool, row.into));
       case "file":
         return startingKeys.has(startKey(row.place.path, row.into));
       default:
@@ -49881,9 +49881,9 @@ function Palette({
         break;
       case "firmware":
         if (row.entry.opensBabas) {
-          newBaba(row.entry.skill, row.into);
+          newBaba(row.entry.tool, row.into);
         } else {
-          go(placeIn(skillPageOf(row.entry), row.into));
+          go(placeIn(toolPageOf(row.entry), row.into));
         }
         break;
       case "folder":
@@ -49968,10 +49968,10 @@ function Palette({
       case "baba":
         return babaMenu(row.baba);
       case "firmware":
-        return (close) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(SkillMenu, {
+        return (close) => /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(ToolMenu, {
           entry: row.entry,
           go: (to) => go(placeIn(to, row.into)),
-          onNew: () => void newBaba(row.entry.skill, row.into),
+          onNew: () => void newBaba(row.entry.tool, row.into),
           close
         }, undefined, false, undefined, this);
       case "folder":
@@ -50274,7 +50274,7 @@ function Hud({
             signals: {
               waiting: heldCalls.length > 0,
               stopped: Boolean(activeBaba?.waits),
-              unread: babas.some((baba) => baba.homeDir === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
+              unread: babas.some((baba) => baba.folder === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
             },
             menu: activeBaba ? babaMenu(activeBaba) : null,
             onOpen: () => setAsked(true)
@@ -50359,7 +50359,7 @@ var WOKEN_BY_ITSELF = {
   close: "Closed",
   reload: "Reloaded",
   unused: "Fell asleep, nobody used it",
-  stopped: "Its program stopped by itself",
+  stopped: "Its firmware stopped by itself",
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
   undo: "An earlier state was put back"
@@ -50371,7 +50371,7 @@ var DONE_TO_IT = {
   close: "closed it",
   reload: "reloaded it",
   unused: "left it unused",
-  stopped: "saw its program stop",
+  stopped: "saw its firmware stop",
   shutdown: "stopped the voss",
   reset: "reset it",
   undo: "put back an earlier state"
@@ -50385,7 +50385,7 @@ function babaText(ev, who) {
 }
 function lineOf(ev, limits = DEFAULT_THRESHOLDS) {
   const who = ACTOR_NAME[ev.actor];
-  const base = { at: ev.ts, babaId: ev.babaId, skill: ev.skill, trouble: troubleOf(ev, limits), changed: false, background: false, detail: "", count: 1 };
+  const base = { at: ev.ts, babaId: ev.babaId, tool: ev.tool, trouble: troubleOf(ev, limits), changed: false, background: false, detail: "", count: 1 };
   switch (ev.kind) {
     case "act":
       return {
@@ -50447,7 +50447,7 @@ function filterLines(lines, filter, query, nameOf) {
     if (filter === "changes" && !line.changed || filter === "trouble" && !line.trouble) {
       return false;
     }
-    return matches(`${nameOf(line.babaId)} ${line.skill} ${line.babaId} ${line.text} ${line.detail} ${line.trouble?.text ?? ""}`);
+    return matches(`${nameOf(line.babaId)} ${line.tool} ${line.babaId} ${line.text} ${line.detail} ${line.trouble?.text ?? ""}`);
   });
 }
 function withinWindow(items, window2, now = Date.now()) {
@@ -50463,7 +50463,7 @@ var import_react32 = __toESM(require_react(), 1);
 var import_react_dom3 = __toESM(require_react_dom(), 1);
 
 // frontend/core/zoom.ts
-var LEVEL_NAMES = ["Folder", "Skill", "Framing", "Primitive", "Source"];
+var LEVEL_NAMES = ["Folder", "Tool", "Framing", "Primitive", "Source"];
 var UNSCOPED = "unscoped";
 var SEGMENT = { cue: "cues", leap: "leaps", taste: "taste" };
 var SECTION = { cues: "cue", leaps: "leap", taste: "taste" };
@@ -50475,11 +50475,11 @@ function docKey(file) {
 }
 var docOf = (files, key) => files.find((doc) => docKey(doc.file) === key);
 var paths = {
-  skill: (slug) => `/-/skills/${slug}`,
-  framing: (slug, id) => `/-/skills/${slug}/framings/${id}`,
-  rethink: (slug) => `/-/skills/${slug}/rethink`,
-  primitive: (slug, section, id) => `/-/skills/${slug}/${SEGMENT[section]}/${id}`,
-  source: (slug, file, line) => `/-/skills/${slug}/source/${docKey(file)}${line === undefined ? "" : `/${line}`}`
+  tool: (slug) => `/-/tools/${slug}`,
+  framing: (slug, id) => `/-/tools/${slug}/framings/${id}`,
+  rethink: (slug) => `/-/tools/${slug}/rethink`,
+  primitive: (slug, section, id) => `/-/tools/${slug}/${SEGMENT[section]}/${id}`,
+  source: (slug, file, line) => `/-/tools/${slug}/source/${docKey(file)}${line === undefined ? "" : `/${line}`}`
 };
 var decoded = (segment) => {
   try {
@@ -50492,12 +50492,12 @@ function parseZoom(route) {
   const [root, ...parts] = pathOfPlace(route).split("/").filter(Boolean).map(decoded);
   if (root === undefined)
     return { kind: "folder", level: 1 };
-  if (root !== "-" || parts[0] !== "skills" || parts.length < 2 || parts.length > 5)
+  if (root !== "-" || parts[0] !== "tools" || parts.length < 2 || parts.length > 5)
     return;
   const slug = parts[1];
   const [, , area, id, tail] = parts;
   if (area === undefined)
-    return { kind: "skill", level: 2, slug };
+    return { kind: "tool", level: 2, slug };
   if (area === "rethink" && id === undefined)
     return { kind: "rethink", level: 3, slug };
   if (id === undefined)
@@ -50516,29 +50516,29 @@ function parseZoom(route) {
 function pathOf(zoom) {
   if (zoom.kind === "folder")
     return "/";
-  if (zoom.kind === "skill")
-    return paths.skill(zoom.slug);
+  if (zoom.kind === "tool")
+    return paths.tool(zoom.slug);
   if (zoom.kind === "framing")
     return paths.framing(zoom.slug, zoom.framing);
   if (zoom.kind === "rethink")
     return paths.rethink(zoom.slug);
   if (zoom.kind === "primitive")
     return paths.primitive(zoom.slug, zoom.section, zoom.id);
-  return `/-/skills/${zoom.slug}/source/${zoom.doc}${zoom.line === undefined ? "" : `/${zoom.line}`}`;
+  return `/-/tools/${zoom.slug}/source/${zoom.doc}${zoom.line === undefined ? "" : `/${zoom.line}`}`;
 }
-var framingKey = (skill, framing) => skill.framings.some((f) => f.id === framing) ? framing : UNSCOPED;
-function scopeOf(skill, id) {
-  const framing = skill.framings.find((f) => f.id === id);
+var framingKey = (tool, framing) => tool.framings.some((f) => f.id === framing) ? framing : UNSCOPED;
+function scopeOf(tool, id) {
+  const framing = tool.framings.find((f) => f.id === id);
   if (!framing && id !== UNSCOPED)
     return;
-  const within = (item) => framingKey(skill, item.framing) === id;
+  const within = (item) => framingKey(tool, item.framing) === id;
   const scope = {
     id,
     ...framing ? { framing } : {},
-    situations: (skill.situations ?? []).filter(within),
-    cues: skill.cues.filter(within),
-    leaps: skill.leaps.filter(within),
-    taste: skill.taste.filter(within)
+    situations: (tool.situations ?? []).filter(within),
+    cues: tool.cues.filter(within),
+    leaps: tool.leaps.filter(within),
+    taste: tool.taste.filter(within)
   };
   return framing || scope.cues.length + scope.leaps.length + scope.taste.length > 0 ? scope : undefined;
 }
@@ -50591,65 +50591,65 @@ function sequenceOf2(scope) {
     return groups.flatMap((g) => g.primitives);
   return byOperator(scope.cues, scope.leaps, scope.taste);
 }
-function primitiveOf(skill, section, id) {
+function primitiveOf(tool, section, id) {
   if (section === "cue") {
-    const item = skill.cues.find((c) => c.id === id);
+    const item = tool.cues.find((c) => c.id === id);
     return item && { section, item };
   }
   if (section === "leap") {
-    const item = skill.leaps.find((l) => l.id === id);
+    const item = tool.leaps.find((l) => l.id === id);
     return item && { section, item };
   }
-  const item = skill.taste.find((t) => t.id === id);
+  const item = tool.taste.find((t) => t.id === id);
   return item && { section, item };
 }
 var headlineOf = (p) => p.section === "cue" ? p.item.signal : p.section === "leap" ? p.item.leap : `${p.item.winner} > ${p.item.loser}`;
 var kindOf = (p) => p.section === "cue" ? p.item.kind : p.section;
-function groundedAt(skill, file, line) {
+function groundedAt(tool, file, line) {
   const at = (item) => item.source?.file === file && item.source.line === line;
-  const cue = skill.cues.find(at);
+  const cue = tool.cues.find(at);
   if (cue)
     return { kind: "primitive", section: "cue", id: cue.id };
-  const leap = skill.leaps.find(at);
+  const leap = tool.leaps.find(at);
   if (leap)
     return { kind: "primitive", section: "leap", id: leap.id };
-  const taste = skill.taste.find(at);
+  const taste = tool.taste.find(at);
   if (taste)
     return { kind: "primitive", section: "taste", id: taste.id };
-  const framing = skill.framings.find(at);
+  const framing = tool.framings.find(at);
   if (framing)
     return { kind: "framing", id: framing.id };
-  const situation = (skill.situations ?? []).find(at);
-  return situation && { kind: "framing", id: framingKey(skill, situation.framing) };
+  const situation = (tool.situations ?? []).find(at);
+  return situation && { kind: "framing", id: framingKey(tool, situation.framing) };
 }
 var groundedPath = (slug, grounded) => grounded.kind === "framing" ? paths.framing(slug, grounded.id) : paths.primitive(slug, grounded.section, grounded.id);
-function flaggedOf(skill) {
-  const primitive = (p) => ({ section: p.section, id: p.item.id, headline: headlineOf(p), at: paths.primitive(skill.slug, p.section, p.item.id) });
+function flaggedOf(tool) {
+  const primitive = (p) => ({ section: p.section, id: p.item.id, headline: headlineOf(p), at: paths.primitive(tool.slug, p.section, p.item.id) });
   return [
-    ...skill.framings.filter((f) => f.flagged).map((f) => ({ section: "framing", id: f.id, headline: f.name, at: paths.framing(skill.slug, f.id) })),
-    ...skill.cues.filter((c) => c.flagged).map((item) => primitive({ section: "cue", item })),
-    ...skill.leaps.filter((l) => l.flagged).map((item) => primitive({ section: "leap", item })),
-    ...skill.taste.filter((t) => t.flagged).map((item) => primitive({ section: "taste", item }))
+    ...tool.framings.filter((f) => f.flagged).map((f) => ({ section: "framing", id: f.id, headline: f.name, at: paths.framing(tool.slug, f.id) })),
+    ...tool.cues.filter((c) => c.flagged).map((item) => primitive({ section: "cue", item })),
+    ...tool.leaps.filter((l) => l.flagged).map((item) => primitive({ section: "leap", item })),
+    ...tool.taste.filter((t) => t.flagged).map((item) => primitive({ section: "taste", item }))
   ];
 }
-function trailOf(zoom, skill) {
+function trailOf(zoom, tool) {
   const root = { kind: "folder", level: 1 };
   if (zoom.kind === "folder")
     return [root];
-  const top = { kind: "skill", level: 2, slug: zoom.slug };
-  if (zoom.kind === "skill")
+  const top = { kind: "tool", level: 2, slug: zoom.slug };
+  if (zoom.kind === "tool")
     return [root, top];
   if (zoom.kind === "framing" || zoom.kind === "rethink")
     return [root, top, zoom];
   const under = (section, id) => {
-    const found = skill && primitiveOf(skill, section, id);
+    const found = tool && primitiveOf(tool, section, id);
     const primitive = { kind: "primitive", level: 4, slug: zoom.slug, section, id };
-    return found ? [{ kind: "framing", level: 3, slug: zoom.slug, framing: framingKey(skill, found.item.framing) }, primitive] : [primitive];
+    return found ? [{ kind: "framing", level: 3, slug: zoom.slug, framing: framingKey(tool, found.item.framing) }, primitive] : [primitive];
   };
   if (zoom.kind === "primitive")
     return [root, top, ...under(zoom.section, zoom.id)];
-  const file = skill && docOf(skill.files, zoom.doc)?.file;
-  const grounded = skill && file && zoom.line !== undefined ? groundedAt(skill, file, zoom.line) : undefined;
+  const file = tool && docOf(tool.files, zoom.doc)?.file;
+  const grounded = tool && file && zoom.line !== undefined ? groundedAt(tool, file, zoom.line) : undefined;
   if (!grounded)
     return [root, top, zoom];
   if (grounded.kind === "framing")
@@ -50674,8 +50674,8 @@ function snapLevel(wanted, current, targets) {
   }
   return best;
 }
-function countIn(skill, id) {
-  const scope = scopeOf(skill, id);
+function countIn(tool, id) {
+  const scope = scopeOf(tool, id);
   return scope ? sequenceOf2(scope).length : 0;
 }
 
@@ -50748,13 +50748,13 @@ function IconButton({
   }, undefined, true, undefined, this);
 }
 function StudioPage({ scope, children }) {
-  const { bootstrap, folders, here, skillEntries, route, navigate } = useStudio();
+  const { bootstrap, folders, here, toolEntries, route, navigate } = useStudio();
   const [nav, setNav] = import_react32.useState(null);
   const [tools, setTools] = import_react32.useState(null);
-  const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined;
-  const skill = skillEntries.find((e) => e.skill === skillSlug);
+  const toolSlug = scope.kind === "tool" ? scope.toolSlug : undefined;
+  const tool = toolEntries.find((e) => e.tool === toolSlug);
   const auditOf = folderOf(route);
-  const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2;
+  const atTool = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2;
   return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(PageBarContext.Provider, {
     value: { nav, tools },
     children: [
@@ -50766,12 +50766,12 @@ function StudioPage({ scope, children }) {
             "aria-label": "Breadcrumbs",
             className: "flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden",
             children: [
-              skillSlug ? /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
+              toolSlug ? /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
                 children: [
                   /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Crumb, {
                     first: true,
-                    label: skill?.title ?? skillSlug,
-                    onClick: atSkill || !here ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))
+                    label: tool?.title ?? toolSlug,
+                    onClick: atTool || !here ? undefined : () => navigate(tool?.promptware?.at ?? toolPlace(toolSlug))
                   }, undefined, false, undefined, this),
                   scope.view === "audit" && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Crumb, {
                     label: "Audit"
@@ -50799,19 +50799,19 @@ function StudioPage({ scope, children }) {
             ref: setTools,
             className: "flex shrink-0 items-center gap-1.5 empty:hidden"
           }, undefined, false, undefined, this),
-          skillSlug && skill?.hasBlueprint && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(IconButton, {
-            label: `${skill.title} audit`,
-            slot: "skill-audit",
+          toolSlug && tool?.hasFirmware && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(IconButton, {
+            label: `${tool.title} audit`,
+            slot: "tool-audit",
             current: scope.view === "audit",
-            onClick: () => navigate(skillPlace(skillSlug, "/audit")),
+            onClick: () => navigate(toolPlace(toolSlug, "/audit")),
             children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Activity, {
               "aria-hidden": true
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
-          skillSlug && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(IconButton, {
-            label: `${skill?.title ?? skillSlug} settings`,
+          toolSlug && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(IconButton, {
+            label: `${tool?.title ?? toolSlug} settings`,
             slot: "settings",
-            onClick: () => navigate(skillPlace(skillSlug, "/settings")),
+            onClick: () => navigate(toolPlace(toolSlug, "/settings")),
             children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Settings, {
               "aria-hidden": true
             }, undefined, false, undefined, this)
@@ -50986,7 +50986,7 @@ function AuditEvents({
             const baba = babas.find((b) => b.babaId === line.babaId);
             return /* @__PURE__ */ jsx_dev_runtime33.jsxDEV(EventRow, {
               line,
-              name: baba ? babaName(baba) : line.skill,
+              name: baba ? babaName(baba) : line.tool,
               ...baba ? { onOpen: () => void openBaba(baba) } : {}
             }, `${line.at}-${i}`, false, undefined, this);
           })
@@ -51067,7 +51067,7 @@ function MoreButton({
 // frontend/pages/audit/findings.tsx
 var jsx_dev_runtime35 = __toESM(require_jsx_dev_runtime(), 1);
 var SHOWN2 = 5;
-function Findings({ findings, onOpenSkill }) {
+function Findings({ findings, onOpenTool }) {
   const [whole, setWhole] = import_react34.useState(false);
   const sorted = worstFirst(findings);
   return /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("section", {
@@ -51081,9 +51081,9 @@ function Findings({ findings, onOpenSkill }) {
       (whole ? sorted : sorted.slice(0, SHOWN2)).map((f, i) => /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("button", {
         type: "button",
         title: f.message,
-        disabled: !onOpenSkill,
-        onClick: () => onOpenSkill?.(f.skill),
-        className: cn("grid h-7 grid-cols-[1.125rem_minmax(0,2fr)_minmax(0,3fr)_4rem] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body", RING, onOpenSkill && "cursor-pointer hover:bg-foreground/[0.07]"),
+        disabled: !onOpenTool,
+        onClick: () => onOpenTool?.(f.tool),
+        className: cn("grid h-7 grid-cols-[1.125rem_minmax(0,2fr)_minmax(0,3fr)_4rem] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body", RING, onOpenTool && "cursor-pointer hover:bg-foreground/[0.07]"),
         children: [
           /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             "aria-hidden": true,
@@ -51098,14 +51098,14 @@ function Findings({ findings, onOpenSkill }) {
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             className: "truncate text-meta text-muted-foreground",
-            children: [onOpenSkill ? f.skill : null, f.target].filter(Boolean).join(" · ")
+            children: [onOpenTool ? f.tool : null, f.target].filter(Boolean).join(" · ")
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime35.jsxDEV("span", {
             className: "text-right text-meta text-muted-foreground tabular-nums",
             children: findingMetric(f)
           }, undefined, false, undefined, this)
         ]
-      }, `${f.kind}-${f.skill}-${f.target ?? ""}-${i}`, true, undefined, this)),
+      }, `${f.kind}-${f.tool}-${f.target ?? ""}-${i}`, true, undefined, this)),
       findings.length > SHOWN2 && /* @__PURE__ */ jsx_dev_runtime35.jsxDEV(MoreButton, {
         whole,
         more: `${findings.length - SHOWN2} more`,
@@ -51128,7 +51128,7 @@ var ERROR_CODES = {
   E_INVALID_REQUEST: "E_INVALID_REQUEST",
   E_RUNS_ELSEWHERE: "E_RUNS_ELSEWHERE",
   E_UNAUTHORIZED: "E_UNAUTHORIZED",
-  E_PROGRAM_FAILED: "E_PROGRAM_FAILED",
+  E_FIRMWARE_FAILED: "E_FIRMWARE_FAILED",
   E_INTERNAL: "E_INTERNAL"
 };
 // sdk/contracts/settings.ts
@@ -51312,7 +51312,7 @@ function HostCallsTable({
 var import_react36 = __toESM(require_react(), 1);
 var jsx_dev_runtime37 = __toESM(require_jsx_dev_runtime(), 1);
 var SHOWN3 = 4;
-function Journal({ entries, showSkill }) {
+function Journal({ entries, showTool }) {
   const { babas } = useStudio();
   const [whole, setWhole] = import_react36.useState(false);
   const newestFirst = [...entries].reverse();
@@ -51329,7 +51329,7 @@ function Journal({ entries, showSkill }) {
         className: "flex flex-col gap-2.5 px-2 py-1",
         children: shown.map((entry) => {
           const baba = babas.find((b) => b.babaId === entry.babaId);
-          const about = [baba ? babaName(baba) : null, showSkill || !baba ? entry.skill : null].filter(Boolean);
+          const about = [baba ? babaName(baba) : null, showTool || !baba ? entry.tool : null].filter(Boolean);
           return /* @__PURE__ */ jsx_dev_runtime37.jsxDEV("div", {
             className: "flex flex-col gap-0.5",
             children: [
@@ -51491,18 +51491,18 @@ function AuditSettings({
 
 // frontend/pages/audit/audit-page.tsx
 var jsx_dev_runtime39 = __toESM(require_jsx_dev_runtime(), 1);
-function AuditPage({ skill }) {
+function AuditPage({ tool }) {
   const { api, navigate, notify, route, settingsSnapshot, updateSettings } = useStudio();
   const folder = folderOf(route);
   const [window2, setWindow] = import_react37.useState("all");
   const [data, setData] = import_react37.useState(null);
   const [saving, setSaving] = import_react37.useState(false);
   const load = import_react37.useCallback(async () => {
-    const res = await readAudit(api, folder, skill).catch(() => null);
+    const res = await readAudit(api, folder, tool).catch(() => null);
     if (res?.report) {
       setData(res);
     }
-  }, [api, folder, skill]);
+  }, [api, folder, tool]);
   import_react37.useEffect(() => {
     load();
   }, [load]);
@@ -51540,7 +51540,7 @@ function AuditPage({ skill }) {
               ],
               onChange: setWindow
             }, undefined, false, undefined, this),
-            !skill && cfg && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(AuditSettings, {
+            !tool && cfg && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(AuditSettings, {
               cfg,
               saving,
               onPatch: (patch) => void patchRecording(patch)
@@ -51565,7 +51565,7 @@ function AuditPage({ skill }) {
             className: "flex items-center gap-2 px-2 text-body text-muted-foreground",
             children: [
               "Recording is paused",
-              !skill && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
+              !tool && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Button, {
                 size: "xs",
                 variant: "outline",
                 disabled: saving,
@@ -51581,11 +51581,11 @@ function AuditPage({ skill }) {
           }, undefined, false, undefined, this),
           journal.length > 0 && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Journal, {
             entries: journal,
-            showSkill: !skill
+            showTool: !tool
           }, undefined, false, undefined, this),
           findings.length > 0 && /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(Findings, {
             findings,
-            ...skill ? {} : { onOpenSkill: (name) => navigate(placeIn(skillPlace(name, "/audit"), folder)) }
+            ...tool ? {} : { onOpenTool: (name) => navigate(placeIn(toolPlace(name, "/audit"), folder)) }
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime39.jsxDEV(AuditEvents, {
             events,
@@ -52806,7 +52806,7 @@ function SettingsPage() {
   }, undefined, true, undefined, this);
 }
 
-// frontend/core/skill-settings.ts
+// frontend/core/tool-settings.ts
 function hashOf(text) {
   let hash = 2166136261;
   for (let i = 0;i < text.length; i++) {
@@ -52814,15 +52814,15 @@ function hashOf(text) {
   }
   return (hash >>> 0).toString(36);
 }
-function settingsPageUrl(skill, folder, port) {
-  return `http://${encodeURIComponent(skill)}.baba-settings-${hashOf(folder)}.localhost:${port}/?__page=settings&__homeDir=${encodeURIComponent(folder)}`;
+function settingsPageUrl(tool, folder, port) {
+  return `http://${encodeURIComponent(tool)}.baba-settings-${hashOf(folder)}.localhost:${port}/?__page=settings&__folder=${encodeURIComponent(folder)}`;
 }
-function fileAccessOf(apiSkill) {
-  const { read, write, watch } = apiSkill?.paths ?? {};
+function fileAccessOf(apiTool) {
+  const { read, write, watch } = apiTool?.paths ?? {};
   return [read && "host.fs.read", write && "host.fs.write", watch && "host.fs.watch"].filter((call) => call !== undefined);
 }
 
-// frontend/pages/settings/skill-settings.tsx
+// frontend/pages/settings/tool-settings.tsx
 var jsx_dev_runtime48 = __toESM(require_jsx_dev_runtime(), 1);
 function AboutRow({ label, value, mono = false }) {
   return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
@@ -52839,34 +52839,34 @@ function AboutRow({ label, value, mono = false }) {
     ]
   }, undefined, true, undefined, this);
 }
-function SkillSettingsPanel({ skill }) {
-  const { bootstrap, here, resolvedDark, skillEntries, skills } = useStudio();
-  const entry = skillEntries.find((e) => e.skill === skill);
-  const apiSkill = skills.find((s) => s.name === skill);
-  if (apiSkill?.hasSettings) {
+function ToolSettingsPanel({ tool }) {
+  const { bootstrap, here, resolvedDark, toolEntries, tools } = useStudio();
+  const entry = toolEntries.find((e) => e.tool === tool);
+  const apiTool = tools.find((s) => s.name === tool);
+  if (apiTool?.hasSettings) {
     return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
       className: "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background",
       children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("iframe", {
-        title: `${skill} settings`,
-        "data-skill-settings-frame": skill,
-        src: settingsPageUrl(skill, here ?? "", bootstrap.port),
+        title: `${tool} settings`,
+        "data-tool-settings-frame": tool,
+        src: settingsPageUrl(tool, here ?? "", bootstrap.port),
         style: { colorScheme: resolvedDark ? "dark" : "light" },
         className: "block h-full w-full flex-1 border-0 bg-background"
-      }, `${skill}:${here}`, false, undefined, this)
+      }, `${tool}:${here}`, false, undefined, this)
     }, undefined, false, undefined, this);
   }
   const pw = entry?.promptware;
-  const title = entry?.title ?? skill;
-  const summary = apiSkill?.description || pw?.thesis || pw?.posture || entry?.description || "";
-  const blueprintLabel = apiSkill ? apiSkill.hasUi ? "Has a screen" : "Has no screen" : "None";
-  const access = fileAccessOf(apiSkill);
+  const title = entry?.title ?? tool;
+  const summary = apiTool?.description || pw?.thesis || pw?.posture || entry?.description || "";
+  const firmwareLabel = apiTool ? apiTool.hasUi ? "Has a screen" : "Has no screen" : "None";
+  const access = fileAccessOf(apiTool);
   return /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
     className: "min-h-0 flex-1 overflow-y-auto bg-background",
     children: /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
       className: "mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-7",
       children: [
         /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("section", {
-          "aria-label": "About skill",
+          "aria-label": "About tool",
           className: "flex flex-col gap-3",
           children: [
             /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("div", {
@@ -52887,16 +52887,16 @@ function SkillSettingsPanel({ skill }) {
               children: [
                 /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Name",
-                  value: title !== skill ? `${title} (${skill})` : skill
+                  value: title !== tool ? `${title} (${tool})` : tool
                 }, undefined, false, undefined, this),
-                apiSkill?.versionLabel && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
+                apiTool?.versionLabel && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Version",
-                  value: apiSkill.versionLabel,
+                  value: apiTool.versionLabel,
                   mono: true
                 }, undefined, false, undefined, this),
                 /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
-                  label: "Blueprint",
-                  value: blueprintLabel
+                  label: "Firmware",
+                  value: firmwareLabel
                 }, undefined, false, undefined, this),
                 /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Source",
@@ -52911,21 +52911,21 @@ function SkillSettingsPanel({ skill }) {
                   label: "Promptware",
                   value: pw.mapped ? `Mapped · ${pw.budget.rootLines} root / ${pw.budget.gatedLines} gated lines` : `Plain prose · ${pw.budget.rootLines} lines`
                 }, undefined, false, undefined, this),
-                apiSkill && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
-                  label: "Firmware",
-                  value: apiSkill.path,
+                apiTool && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
+                  label: "Firmware file",
+                  value: apiTool.path,
                   mono: true
                 }, undefined, false, undefined, this),
-                apiSkill && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
+                apiTool && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Firmware hash",
-                  value: apiSkill.version.slice(0, 16),
+                  value: apiTool.version.slice(0, 16),
                   mono: true
                 }, undefined, false, undefined, this),
-                apiSkill?.broken && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
+                apiTool?.broken && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "Broken",
-                  value: apiSkill.broken
+                  value: apiTool.broken
                 }, undefined, false, undefined, this),
-                apiSkill && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
+                apiTool && /* @__PURE__ */ jsx_dev_runtime48.jsxDEV(AboutRow, {
                   label: "File access",
                   value: access.length > 0 ? access.join(" · ") : "None declared",
                   mono: access.length > 0
@@ -52936,7 +52936,7 @@ function SkillSettingsPanel({ skill }) {
         }, undefined, true, undefined, this),
         /* @__PURE__ */ jsx_dev_runtime48.jsxDEV("p", {
           className: "text-meta text-subtle-foreground",
-          children: "This skill does not declare custom settings."
+          children: "This tool does not declare custom settings."
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
@@ -52946,8 +52946,8 @@ function SkillSettingsPanel({ skill }) {
 // frontend/pages/settings/settings-dialog.tsx
 var jsx_dev_runtime49 = __toESM(require_jsx_dev_runtime(), 1);
 function SettingsDialog({ scope }) {
-  const { bootstrap, navigate, route, skillEntries } = useStudio();
-  const entry = skillEntries.find((e) => e.skill === scope.skill);
+  const { bootstrap, navigate, route, toolEntries } = useStudio();
+  const entry = toolEntries.find((e) => e.tool === scope.tool);
   return /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(Dialog2, {
     open: true,
     onOpenChange: (open) => !open && navigate(route, { replace: true }),
@@ -52960,72 +52960,72 @@ function SettingsDialog({ scope }) {
           className: "h-11 shrink-0 justify-center px-5",
           children: /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(DialogTitle2, {
             children: [
-              scope.skill ? entry?.title ?? scope.skill : bootstrap.vossName,
+              scope.tool ? entry?.title ?? scope.tool : bootstrap.vossName,
               " settings"
             ]
           }, undefined, true, undefined, this)
         }, undefined, false, undefined, this),
-        scope.skill ? /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(SkillSettingsPanel, {
-          skill: scope.skill
+        scope.tool ? /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(ToolSettingsPanel, {
+          tool: scope.tool
         }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(SettingsPage, {}, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/skill-page.tsx
+// frontend/pages/tools/tool-page.tsx
 var import_react48 = __toESM(require_react(), 1);
 
-// frontend/core/skill-steps.ts
+// frontend/core/tool-steps.ts
 var ROOT_STEP = { level: 1, route: "/", label: "Folder" };
 var NOWHERE = new Set;
 var KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" };
-function stepsOf(zoom, skill) {
-  return trailOf(zoom, skill).map((z) => {
+function stepsOf(zoom, tool) {
+  return trailOf(zoom, tool).map((z) => {
     if (z.kind === "folder") {
       return ROOT_STEP;
     }
-    if (z.kind === "skill") {
-      return { level: 2, route: pathOf(z), label: skill?.title ?? z.slug };
+    if (z.kind === "tool") {
+      return { level: 2, route: pathOf(z), label: tool?.title ?? z.slug };
     }
     if (z.kind === "framing") {
-      const f = skill?.framings.find((x) => x.id === z.framing);
+      const f = tool?.framings.find((x) => x.id === z.framing);
       return { level: 3, route: pathOf(z), label: f?.name ?? (z.framing === UNSCOPED ? "Unscoped" : z.framing) };
     }
     if (z.kind === "rethink") {
       return { level: 3, route: pathOf(z), label: "Rethink" };
     }
     if (z.kind === "primitive") {
-      const p = skill && primitiveOf(skill, z.section, z.id);
+      const p = tool && primitiveOf(tool, z.section, z.id);
       return { level: 4, route: pathOf(z), label: p ? KIND_TITLE[kindOf(p)] : z.id };
     }
     return { level: 5, route: pathOf(z), label: z.line ? `${z.doc}:${z.line}` : z.doc };
   });
 }
-function targetsOf(steps, skill) {
+function targetsOf(steps, tool) {
   const slots = [undefined, undefined, undefined, undefined, undefined];
   for (const s of steps) {
     slots[s.level - 1] = s;
   }
-  if (skill) {
-    if (!slots[2] && skill.framings[0]) {
-      const f = skill.framings[0];
-      slots[2] = { level: 3, route: paths.framing(skill.slug, f.id), label: f.name };
+  if (tool) {
+    if (!slots[2] && tool.framings[0]) {
+      const f = tool.framings[0];
+      slots[2] = { level: 3, route: paths.framing(tool.slug, f.id), label: f.name };
     }
-    if (!slots[3] && skill.framings[0]) {
-      const sc = scopeOf(skill, skill.framings[0].id);
+    if (!slots[3] && tool.framings[0]) {
+      const sc = scopeOf(tool, tool.framings[0].id);
       const firstP = sc && sequenceOf2(sc)[0];
       if (firstP) {
-        slots[3] = { level: 4, route: paths.primitive(skill.slug, firstP.section, firstP.item.id), label: headlineOf(firstP) };
+        slots[3] = { level: 4, route: paths.primitive(tool.slug, firstP.section, firstP.item.id), label: headlineOf(firstP) };
       }
     }
-    if (!slots[4] && skill.files[0]) {
-      slots[4] = { level: 5, route: paths.source(skill.slug, skill.files[0].file), label: skill.files[0].file };
+    if (!slots[4] && tool.files[0]) {
+      slots[4] = { level: 5, route: paths.source(tool.slug, tool.files[0].file), label: tool.files[0].file };
     }
   }
   return slots;
 }
-function cameFromOf(previous, zoom, skill) {
+function cameFromOf(previous, zoom, tool) {
   if (!previous) {
     return NOWHERE;
   }
@@ -53033,17 +53033,17 @@ function cameFromOf(previous, zoom, skill) {
   if (!prevZoom || prevZoom.level <= zoom.level) {
     return NOWHERE;
   }
-  return new Set([previous, ...trailOf(prevZoom, skill).map(pathOf)]);
+  return new Set([previous, ...trailOf(prevZoom, tool).map(pathOf)]);
 }
-function primitivePlaceOf(zoom, skill) {
-  if (zoom.kind !== "primitive" || !skill) {
+function primitivePlaceOf(zoom, tool) {
+  if (zoom.kind !== "primitive" || !tool) {
     return null;
   }
-  const p = primitiveOf(skill, zoom.section, zoom.id);
+  const p = primitiveOf(tool, zoom.section, zoom.id);
   if (!p) {
     return null;
   }
-  const sc = scopeOf(skill, framingKey(skill, p.item.framing));
+  const sc = scopeOf(tool, framingKey(tool, p.item.framing));
   const seq = sc ? sequenceOf2(sc) : [p];
   const idx = seq.findIndex((x) => x.section === p.section && x.item.id === p.item.id);
   const prevP = idx > 0 ? seq[idx - 1] : undefined;
@@ -53051,24 +53051,24 @@ function primitivePlaceOf(zoom, skill) {
   return {
     primitive: p,
     position: { n: Math.max(1, idx + 1), of: seq.length },
-    previous: prevP ? paths.primitive(skill.slug, prevP.section, prevP.item.id) : undefined,
-    next: nextP ? paths.primitive(skill.slug, nextP.section, nextP.item.id) : undefined
+    previous: prevP ? paths.primitive(tool.slug, prevP.section, prevP.item.id) : undefined,
+    next: nextP ? paths.primitive(tool.slug, nextP.section, nextP.item.id) : undefined
   };
 }
 
-// frontend/voss/use-skill.ts
+// frontend/voss/use-tool.ts
 var import_react42 = __toESM(require_react(), 1);
-function useSkill(api, folder, name) {
+function useTool(api, folder, name) {
   const [read, setRead] = import_react42.useState({});
   const readRef = import_react42.useRef(read);
   readRef.current = read;
-  const keyOf = (skill) => `${folder ?? ""}
-${skill}`;
-  const refresh = async (skill) => {
+  const keyOf = (tool) => `${folder ?? ""}
+${tool}`;
+  const refresh = async (tool) => {
     try {
-      const detail = await readSkill(api, folder, skill);
+      const detail = await readTool(api, folder, tool);
       if (detail) {
-        setRead((cur) => ({ ...cur, [keyOf(skill)]: detail }));
+        setRead((cur) => ({ ...cur, [keyOf(tool)]: detail }));
       }
     } catch {}
   };
@@ -53077,10 +53077,10 @@ ${skill}`;
       refresh(name);
     }
   }, [name, folder]);
-  return { skill: name ? read[keyOf(name)] : undefined, refresh };
+  return { tool: name ? read[keyOf(name)] : undefined, refresh };
 }
 
-// frontend/pages/skills/parts.tsx
+// frontend/pages/tools/parts.tsx
 var import_react43 = __toESM(require_react(), 1);
 var jsx_dev_runtime50 = __toESM(require_jsx_dev_runtime(), 1);
 var CameFromContext = import_react43.createContext(new Set);
@@ -53204,7 +53204,7 @@ function Clamp({ text }) {
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/framing.tsx
+// frontend/pages/tools/framing.tsx
 var jsx_dev_runtime51 = __toESM(require_jsx_dev_runtime(), 1);
 var GATE_KICKER = {
   always: "Standing framing · always loaded",
@@ -53271,16 +53271,16 @@ function Headline({ primitive }) {
     ]
   }, undefined, true, undefined, this);
 }
-function FramingLevel({ skill, scope }) {
-  const [axis, setAxis] = usePref("babavoss.skills.framingAxis", "moments");
+function FramingLevel({ tool, scope }) {
+  const [axis, setAxis] = usePref("babavoss.tools.framingAxis", "moments");
   const { framing } = scope;
   const primitives = sequenceOf2(scope);
   const moments = situationsOf(scope);
   const hasMoments = moments.some((m) => m.when !== "");
   const byMoments = hasMoments && axis === "moments";
-  const colliding = framing?.gate === "always" && skill.framings.filter((f) => f.gate === "always").length > 1;
-  const grounded = framing?.source && skill.files.some((doc) => doc.file === framing.source?.file) ? framing.source : undefined;
-  const refDoc = framing?.file ? skill.files.find((doc) => doc.file === framing.file) : undefined;
+  const colliding = framing?.gate === "always" && tool.framings.filter((f) => f.gate === "always").length > 1;
+  const grounded = framing?.source && tool.files.some((doc) => doc.file === framing.source?.file) ? framing.source : undefined;
+  const refDoc = framing?.file ? tool.files.find((doc) => doc.file === framing.file) : undefined;
   return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Content.Prose, {
     children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Column, {
       children: [
@@ -53305,7 +53305,7 @@ function FramingLevel({ skill, scope }) {
                       ]
                     }, undefined, true, undefined, this),
                     grounded && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Anchor, {
-                      slug: skill.slug,
+                      slug: tool.slug,
                       source: grounded
                     }, undefined, false, undefined, this)
                   ]
@@ -53349,7 +53349,7 @@ function FramingLevel({ skill, scope }) {
         }, undefined, false, undefined, this) : byMoments ? /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
           className: "flex flex-col gap-4",
           children: moments.map((moment, idx) => {
-            const momentSource = moment.source && skill.files.some((doc) => doc.file === moment.source?.file) ? moment.source : undefined;
+            const momentSource = moment.source && tool.files.some((doc) => doc.file === moment.source?.file) ? moment.source : undefined;
             return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("section", {
               className: "flex flex-col",
               children: [
@@ -53360,7 +53360,7 @@ function FramingLevel({ skill, scope }) {
                   count: moment.primitives.length,
                   children: [
                     momentSource && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Anchor, {
-                      slug: skill.slug,
+                      slug: tool.slug,
                       source: momentSource
                     }, undefined, false, undefined, this),
                     idx === 0 && /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(AxisToggle, {
@@ -53373,7 +53373,7 @@ function FramingLevel({ skill, scope }) {
                   children: moment.primitives.map((p) => {
                     const kind = kindOf(p);
                     return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(ZoomRow, {
-                      to: paths.primitive(skill.slug, p.section, p.item.id),
+                      to: paths.primitive(tool.slug, p.section, p.item.id),
                       leading: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Label2, {
                         tone: OPERATOR_TONE[kind],
                         children: kind
@@ -53412,7 +53412,7 @@ function FramingLevel({ skill, scope }) {
                   }, undefined, false, undefined, this),
                   /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Rows, {
                     children: items.map((p) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(ZoomRow, {
-                      to: paths.primitive(skill.slug, p.section, p.item.id),
+                      to: paths.primitive(tool.slug, p.section, p.item.id),
                       title: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Headline, {
                         primitive: p
                       }, undefined, false, undefined, this),
@@ -53432,7 +53432,7 @@ function FramingLevel({ skill, scope }) {
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/primitive.tsx
+// frontend/pages/tools/primitive.tsx
 var jsx_dev_runtime52 = __toESM(require_jsx_dev_runtime(), 1);
 var KICKER = {
   attend: { text: "Attend · a signal to foreground", tone: "text-success" },
@@ -53550,7 +53550,7 @@ function Body2({ primitive, hero }) {
   }, undefined, true, undefined, this);
 }
 function PrimitiveLevel({
-  skill,
+  tool,
   primitive,
   position,
   previous,
@@ -53559,7 +53559,7 @@ function PrimitiveLevel({
   const { navigate } = useStudio();
   const { item } = primitive;
   const kicker = KICKER[kindOf(primitive)];
-  const source = item.source && skill.files.some((doc) => doc.file === item.source?.file) ? item.source : undefined;
+  const source = item.source && tool.files.some((doc) => doc.file === item.source?.file) ? item.source : undefined;
   return /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Content.Prose, {
     children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Column, {
       className: "gap-5",
@@ -53627,7 +53627,7 @@ function PrimitiveLevel({
           className: "border-t border-border/60 pt-2",
           children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Rows, {
             children: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(ZoomRow, {
-              to: paths.source(skill.slug, source.file, source.line),
+              to: paths.source(tool.slug, source.file, source.line),
               leading: /* @__PURE__ */ jsx_dev_runtime52.jsxDEV(Label2, {
                 children: "source"
               }, undefined, false, undefined, this),
@@ -53646,11 +53646,11 @@ function PrimitiveLevel({
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/rethink.tsx
+// frontend/pages/tools/rethink.tsx
 var jsx_dev_runtime53 = __toESM(require_jsx_dev_runtime(), 1);
-function RethinkLevel({ skill }) {
-  const warnings = skill.diagnostics.filter((d) => d.severity === "warn");
-  const notes = skill.diagnostics.filter((d) => d.severity === "note");
+function RethinkLevel({ tool }) {
+  const warnings = tool.diagnostics.filter((d) => d.severity === "warn");
+  const notes = tool.diagnostics.filter((d) => d.severity === "note");
   return /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Content.Prose, {
     children: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Column, {
       children: [
@@ -53664,7 +53664,7 @@ function RethinkLevel({ skill }) {
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Rows, {
               children: warnings.map((d, idx) => d.file ? /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ZoomRow, {
-                to: paths.source(skill.slug, d.file, d.line),
+                to: paths.source(tool.slug, d.file, d.line),
                 leading: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
                   tone: "text-warning",
                   children: d.code
@@ -53706,7 +53706,7 @@ function RethinkLevel({ skill }) {
             }, undefined, false, undefined, this),
             /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Rows, {
               children: notes.map((d, idx) => d.file ? /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(ZoomRow, {
-                to: paths.source(skill.slug, d.file, d.line),
+                to: paths.source(tool.slug, d.file, d.line),
                 leading: /* @__PURE__ */ jsx_dev_runtime53.jsxDEV(Label2, {
                   children: d.code
                 }, undefined, false, undefined, this),
@@ -53737,16 +53737,16 @@ function RethinkLevel({ skill }) {
             }, undefined, false, undefined, this)
           ]
         }, undefined, true, undefined, this),
-        skill.diagnostics.length === 0 && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
+        tool.diagnostics.length === 0 && /* @__PURE__ */ jsx_dev_runtime53.jsxDEV("p", {
           className: "text-body text-muted-foreground",
-          children: "No Salience GFM diagnostics flagged for this skill."
+          children: "No Salience GFM diagnostics flagged for this tool."
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/skill.tsx
+// frontend/pages/tools/tool.tsx
 var import_react44 = __toESM(require_react(), 1);
 var jsx_dev_runtime54 = __toESM(require_jsx_dev_runtime(), 1);
 function hurtNote(counts) {
@@ -53755,11 +53755,11 @@ function hurtNote(counts) {
     counts.flagged > 0 ? `${counts.flagged} flagged` : ""
   ].filter(Boolean).join(" · ");
 }
-function Standing({ skill, framing, colliding }) {
+function Standing({ tool, framing, colliding }) {
   const { navigate } = useStudio();
-  const to = paths.framing(skill.slug, framing.id);
+  const to = paths.framing(tool.slug, framing.id);
   const last = import_react44.useContext(CameFromContext).has(to);
-  const count = countIn(skill, framing.id);
+  const count = countIn(tool, framing.id);
   return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
     children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("button", {
       type: "button",
@@ -53790,57 +53790,57 @@ function Standing({ skill, framing, colliding }) {
         /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("span", {
           className: "text-large text-pretty text-foreground/80",
           children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
-            text: firstSentence(skill.thesis || framing.stance)
+            text: firstSentence(tool.thesis || framing.stance)
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       ]
     }, undefined, true, undefined, this)
   }, undefined, false, undefined, this);
 }
-function Unmapped({ skill }) {
+function Unmapped({ tool }) {
   return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
     className: "flex flex-col gap-1.5",
     children: [
       /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Kicker, {
-        children: skill.draft ? "Unbound draft" : "Unmapped"
+        children: tool.draft ? "Unbound draft" : "Unmapped"
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
         className: "text-title font-semibold tracking-tight text-foreground",
-        children: skill.draft ? "Nothing written yet" : "Plain prose"
+        children: tool.draft ? "Nothing written yet" : "Plain prose"
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
         className: "text-large text-pretty text-foreground/80",
-        children: skill.draft ? "No files on disk and nothing drafted: its framings, cues, leaps and taste appear here as they are written." : "Nothing here is written in Salience GFM, so there is no framing, cue, leap or taste to read: only its source."
+        children: tool.draft ? "No files on disk and nothing drafted: its framings, cues, leaps and taste appear here as they are written." : "Nothing here is written in Salience GFM, so there is no framing, cue, leap or taste to read: only its source."
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
 }
-function SkillLevel({ skill }) {
-  const standing = skill.framings.find((framing) => framing.gate === "always");
-  const gated = skill.framings.filter((framing) => framing !== standing);
-  const unscoped = countIn(skill, UNSCOPED);
-  const colliding = skill.framings.filter((framing) => framing.gate === "always").length > 1;
-  const warnings = skill.diagnostics.filter((d) => d.severity === "warn").length;
-  const notes = skill.diagnostics.length - warnings;
-  const flagged = flaggedOf(skill).length;
+function ToolLevel({ tool }) {
+  const standing = tool.framings.find((framing) => framing.gate === "always");
+  const gated = tool.framings.filter((framing) => framing !== standing);
+  const unscoped = countIn(tool, UNSCOPED);
+  const colliding = tool.framings.filter((framing) => framing.gate === "always").length > 1;
+  const warnings = tool.diagnostics.filter((d) => d.severity === "warn").length;
+  const notes = tool.diagnostics.length - warnings;
+  const flagged = flaggedOf(tool).length;
   const hurts = warnings + flagged > 0;
   const rethink = [hurtNote({ warnings, flagged }), notes > 0 ? plural(notes, "note") : ""].filter(Boolean).join(" · ");
-  const references = skill.files.length - 1;
-  const { rootLines, gatedLines } = skill.budget;
+  const references = tool.files.length - 1;
+  const { rootLines, gatedLines } = tool.budget;
   return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Content.Prose, {
     children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Column, {
       children: [
         standing ? /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Standing, {
-          skill,
+          tool,
           framing: standing,
           colliding
-        }, undefined, false, undefined, this) : skill.mapped ? skill.thesis && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
+        }, undefined, false, undefined, this) : tool.mapped ? tool.thesis && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("p", {
           className: "text-large text-pretty text-foreground/80",
           children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Run, {
-            text: skill.thesis
+            text: tool.thesis
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Unmapped, {
-          skill
+          tool
         }, undefined, false, undefined, this),
         gated.length + unscoped > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("section", {
           className: "flex flex-col",
@@ -53852,10 +53852,10 @@ function SkillLevel({ skill }) {
             /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
               children: [
                 gated.map((framing) => {
-                  const count = countIn(skill, framing.id);
+                  const count = countIn(tool, framing.id);
                   const overloaded = framing.metrics?.overloaded;
                   return /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
-                    to: paths.framing(skill.slug, framing.id),
+                    to: paths.framing(tool.slug, framing.id),
                     leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Gate, {
                       gate: framing.gate,
                       colliding
@@ -53874,7 +53874,7 @@ function SkillLevel({ skill }) {
                   }, framing.id, false, undefined, this);
                 }),
                 unscoped > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
-                  to: paths.framing(skill.slug, UNSCOPED),
+                  to: paths.framing(tool.slug, UNSCOPED),
                   leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                     children: "unscoped"
                   }, undefined, false, undefined, this),
@@ -53890,7 +53890,7 @@ function SkillLevel({ skill }) {
           children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Rows, {
             children: [
               rethink && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
-                to: paths.rethink(skill.slug),
+                to: paths.rethink(tool.slug),
                 leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                   tone: hurts ? "text-warning" : undefined,
                   children: "rethink"
@@ -53900,8 +53900,8 @@ function SkillLevel({ skill }) {
                   children: rethink
                 }, undefined, false, undefined, this)
               }, undefined, false, undefined, this),
-              skill.files.length > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
-                to: paths.source(skill.slug, skill.files[0].file),
+              tool.files.length > 0 && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(ZoomRow, {
+                to: paths.source(tool.slug, tool.files[0].file),
                 leading: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
                   children: "source"
                 }, undefined, false, undefined, this),
@@ -53920,7 +53920,7 @@ function SkillLevel({ skill }) {
                   ]
                 }, undefined, true, undefined, this)
               }, undefined, false, undefined, this),
-              skill.boundary && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
+              tool.boundary && /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
                 className: "flex items-baseline gap-2.5 px-2 py-1.5",
                 children: [
                   /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Label2, {
@@ -53929,7 +53929,7 @@ function SkillLevel({ skill }) {
                   /* @__PURE__ */ jsx_dev_runtime54.jsxDEV("div", {
                     className: "min-w-0 flex-1 text-body text-muted-foreground",
                     children: /* @__PURE__ */ jsx_dev_runtime54.jsxDEV(Clamp, {
-                      text: skill.boundary
+                      text: tool.boundary
                     }, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
                 ]
@@ -53942,7 +53942,7 @@ function SkillLevel({ skill }) {
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/ladder.tsx
+// frontend/pages/tools/ladder.tsx
 var import_react45 = __toESM(require_react(), 1);
 var jsx_dev_runtime55 = __toESM(require_jsx_dev_runtime(), 1);
 var HEIGHTS = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
@@ -54138,10 +54138,10 @@ function Ladder({ targets, level }) {
   }, undefined, true, undefined, this);
 }
 
-// frontend/pages/skills/skill-tools.tsx
+// frontend/pages/tools/tool-bar.tsx
 var jsx_dev_runtime56 = __toESM(require_jsx_dev_runtime(), 1);
-function SkillTools({
-  skill,
+function ToolBar({
+  tool,
   entry,
   isSource,
   doc,
@@ -54151,18 +54151,18 @@ function SkillTools({
   onDim,
   onRescan
 }) {
-  const { continueSkill, navigate } = useStudio();
+  const { continueTool, navigate } = useStudio();
   return /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
     className: "flex items-center gap-1.5",
     children: [
-      isSource && skill && skill.files.length > 1 && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
+      isSource && tool && tool.files.length > 1 && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV("div", {
         className: "hidden items-center gap-1 md:flex",
-        children: skill.files.map((f) => {
+        children: tool.files.map((f) => {
           const active = doc?.file === f.file;
           return /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
             size: "xs",
             variant: active ? "secondary" : "ghost",
-            onClick: () => navigate(paths.source(skill.slug, f.file)),
+            onClick: () => navigate(paths.source(tool.slug, f.file)),
             children: f.file.replace(/^references\//, "")
           }, f.file, false, undefined, this);
         })
@@ -54176,7 +54176,7 @@ function SkillTools({
       entry?.opensBabas && /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
         size: "xs",
         variant: "default",
-        onClick: () => continueSkill(entry),
+        onClick: () => continueTool(entry),
         children: [
           /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Play, {
             className: "size-3"
@@ -54197,7 +54197,7 @@ function SkillTools({
       /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(Button, {
         size: "icon-xs",
         variant: "ghost",
-        tip: "Rescan skills",
+        tip: "Rescan tools",
         onClick: onRescan,
         children: /* @__PURE__ */ jsx_dev_runtime56.jsxDEV(RefreshCw, {
           className: "size-3.5"
@@ -54207,7 +54207,7 @@ function SkillTools({
   }, undefined, true, undefined, this);
 }
 
-// frontend/pages/skills/source.tsx
+// frontend/pages/tools/source.tsx
 var import_react46 = __toESM(require_react(), 1);
 
 // frontend/core/promptware-source.ts
@@ -54222,26 +54222,26 @@ function splitLines(text) {
 `);
   return lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines;
 }
-function anchorsOf(skill, file) {
+function anchorsOf(tool, file) {
   const anchors = new Map;
   const add = (source, grounded, label) => {
     if (source?.file === file && source.line !== undefined) {
-      anchors.set(source.line, { to: groundedPath(skill.slug, grounded), label });
+      anchors.set(source.line, { to: groundedPath(tool.slug, grounded), label });
     }
   };
-  for (const framing of skill.framings) {
+  for (const framing of tool.framings) {
     add(framing.source, { kind: "framing", id: framing.id }, framing.name);
   }
-  for (const sit of skill.situations ?? []) {
-    add(sit.source, { kind: "framing", id: framingKey(skill, sit.framing) }, sit.when);
+  for (const sit of tool.situations ?? []) {
+    add(sit.source, { kind: "framing", id: framingKey(tool, sit.framing) }, sit.when);
   }
-  for (const item of skill.cues) {
+  for (const item of tool.cues) {
     add(item.source, { kind: "primitive", section: "cue", id: item.id }, headlineOf({ section: "cue", item }));
   }
-  for (const item of skill.leaps) {
+  for (const item of tool.leaps) {
     add(item.source, { kind: "primitive", section: "leap", id: item.id }, headlineOf({ section: "leap", item }));
   }
-  for (const item of skill.taste) {
+  for (const item of tool.taste) {
     add(item.source, { kind: "primitive", section: "taste", id: item.id }, headlineOf({ section: "taste", item }));
   }
   return anchors;
@@ -54261,10 +54261,10 @@ function blockFrom(lines, kinds, line) {
   return [line, end];
 }
 
-// frontend/pages/skills/source.tsx
+// frontend/pages/tools/source.tsx
 var jsx_dev_runtime57 = __toESM(require_jsx_dev_runtime(), 1);
 function SourceLevel({
-  skill,
+  tool,
   doc,
   line,
   dim
@@ -54272,10 +54272,10 @@ function SourceLevel({
   const { navigate } = useStudio();
   const target = import_react46.useRef(null);
   const lines = import_react46.useMemo(() => splitLines(doc.text), [doc.text]);
-  const anchors = import_react46.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
+  const anchors = import_react46.useMemo(() => anchorsOf(tool, doc.file), [tool, doc.file]);
   const block = import_react46.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
-  const unmapped = import_react46.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
-  const deadHeadings = import_react46.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
+  const unmapped = import_react46.useMemo(() => new Set(tool.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [tool.budget.unmappedHeadings, doc.file]);
+  const deadHeadings = import_react46.useMemo(() => new Set(tool.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [tool.diagnostics, doc.file]);
   const recede = dim && (doc.kinds ?? []).some((kind) => SALIENT.has(kind));
   import_react46.useEffect(() => {
     target.current?.scrollIntoView({ block: "center" });
@@ -54333,7 +54333,7 @@ function SourceLevel({
   }, undefined, false, undefined, this);
 }
 
-// frontend/pages/skills/use-zoom-keys.ts
+// frontend/pages/tools/use-zoom-keys.ts
 var import_react47 = __toESM(require_react(), 1);
 function isTyping(el) {
   return el instanceof HTMLElement && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
@@ -54397,7 +54397,7 @@ function useZoomKeys({
   }, [steps, targets, level, primitive, stageEl, navigate]);
 }
 
-// frontend/pages/skills/skill-page.tsx
+// frontend/pages/tools/tool-page.tsx
 var jsx_dev_runtime58 = __toESM(require_jsx_dev_runtime(), 1);
 function usePrevious(route) {
   const [seen, setSeen] = import_react48.useState({ route });
@@ -54406,18 +54406,18 @@ function usePrevious(route) {
   }
   return seen.route === route ? seen.previous : seen.route;
 }
-function SkillPage() {
-  const { api, here, navigate, rescan, route, skillEntries } = useStudio();
-  const [dim, setDim] = usePref("babavoss.skills.dimMechanics", true);
+function ToolPage() {
+  const { api, here, navigate, rescan, route, toolEntries } = useStudio();
+  const [dim, setDim] = usePref("babavoss.tools.dimMechanics", true);
   const [stageEl, setStageEl] = import_react48.useState(null);
   const previous = usePrevious(route);
   const zoom = import_react48.useMemo(() => parseZoom(route) ?? { kind: "folder", level: 1 }, [route]);
   const slug = zoom.kind === "folder" ? undefined : zoom.slug;
-  const { skill, refresh } = useSkill(api, here, slug);
-  const steps = import_react48.useMemo(() => stepsOf(zoom, skill), [zoom, skill]);
-  const targets = import_react48.useMemo(() => targetsOf(steps, skill), [steps, skill]);
-  const cameFrom = import_react48.useMemo(() => cameFromOf(previous, zoom, skill), [previous, zoom, skill]);
-  const place = import_react48.useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill]);
+  const { tool, refresh } = useTool(api, here, slug);
+  const steps = import_react48.useMemo(() => stepsOf(zoom, tool), [zoom, tool]);
+  const targets = import_react48.useMemo(() => targetsOf(steps, tool), [steps, tool]);
+  const cameFrom = import_react48.useMemo(() => cameFromOf(previous, zoom, tool), [previous, zoom, tool]);
+  const place = import_react48.useMemo(() => primitivePlaceOf(zoom, tool), [zoom, tool]);
   useZoomKeys({ steps, targets, level: zoom.level, primitive: place, stageEl });
   const subSteps = steps.slice(2);
   const headerNav = subSteps.length > 0 && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(jsx_dev_runtime58.Fragment, {
@@ -54433,10 +54433,10 @@ function SkillPage() {
       }, undefined, false, undefined, this)
     ]
   }, undefined, true, undefined, this);
-  const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined;
-  const headerTools = zoom.level > 1 && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(SkillTools, {
-    skill,
-    entry: skillEntries.find((e) => e.skill === slug),
+  const doc = zoom.kind === "source" && tool ? docOf(tool.files, zoom.doc) ?? tool.files[0] : undefined;
+  const headerTools = zoom.level > 1 && /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(ToolBar, {
+    tool,
+    entry: toolEntries.find((e) => e.tool === slug),
     isSource: zoom.kind === "source",
     doc,
     dim,
@@ -54453,7 +54453,7 @@ function SkillPage() {
   let body;
   if (zoom.kind === "folder") {
     body = null;
-  } else if (!skill) {
+  } else if (!tool) {
     body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Prose, {
       children: /* @__PURE__ */ jsx_dev_runtime58.jsxDEV("p", {
         className: "text-body text-muted-foreground",
@@ -54464,43 +54464,43 @@ function SkillPage() {
         ]
       }, undefined, true, undefined, this)
     }, undefined, false, undefined, this);
-  } else if (zoom.kind === "skill") {
-    body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(SkillLevel, {
-      skill
+  } else if (zoom.kind === "tool") {
+    body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(ToolLevel, {
+      tool
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "rethink") {
     body = /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(RethinkLevel, {
-      skill
+      tool
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "framing") {
-    const scope = scopeOf(skill, zoom.framing);
+    const scope = scopeOf(tool, zoom.framing);
     body = scope ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(FramingLevel, {
-      skill,
+      tool,
       scope
     }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Error, {
       title: "Framing not found",
-      message: `No framing "${zoom.framing}" in ${skill.slug}`
+      message: `No framing "${zoom.framing}" in ${tool.slug}`
     }, undefined, false, undefined, this);
   } else if (zoom.kind === "primitive") {
     body = place ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(PrimitiveLevel, {
-      skill,
+      tool,
       primitive: place.primitive,
       position: place.position,
       previous: place.previous,
       next: place.next
     }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Error, {
       title: "Primitive not found",
-      message: `No primitive "${zoom.id}" in ${skill.slug}`
+      message: `No primitive "${zoom.id}" in ${tool.slug}`
     }, undefined, false, undefined, this);
   } else {
     body = doc ? /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(SourceLevel, {
-      skill,
+      tool,
       doc,
       line: zoom.line,
       dim
     }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Error, {
       title: "Source not found",
-      message: `No promptware file "${zoom.doc}" in ${skill.slug}`
+      message: `No promptware file "${zoom.doc}" in ${tool.slug}`
     }, undefined, false, undefined, this);
   }
   return /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(CameFromContext.Provider, {
@@ -54548,10 +54548,10 @@ function tabTitle(route, folder, vossName, babas) {
       const baba = babas.find((b) => b.babaId === route.babaId);
       return `${baba ? babaName(baba) : route.babaId} · ${where}`;
     }
-    case "skill-audit":
-      return `${route.skill} audit · ${where}`;
-    case "skill":
-      return `${route.skill} · ${where}`;
+    case "tool-audit":
+      return `${route.tool} audit · ${where}`;
+    case "tool":
+      return `${route.tool} · ${where}`;
     case "audit":
       return `Audit · ${where}`;
     default:
@@ -54675,11 +54675,11 @@ function useVossConnection(bootstrap, listeners) {
 var import_react50 = __toESM(require_react(), 1);
 function useFolders(api, initial, here) {
   const [{ folders, worktrees }, setListed] = import_react50.useState({ folders: initial.folders, worktrees: initial.worktrees });
-  const [skills, setSkills] = import_react50.useState(() => new Map(initial.homeDir ? [[initial.homeDir, { skills: initial.skills, promptware: initial.promptware?.skills ?? [] }]] : []));
+  const [tools, setTools] = import_react50.useState(() => new Map(initial.folder ? [[initial.folder, { tools: initial.tools, promptware: initial.promptware?.skills ?? [] }]] : []));
   const hereRef = import_react50.useRef(here);
   hereRef.current = here;
   const everyRef = import_react50.useRef(false);
-  const freshRef = import_react50.useRef(new Set(skills.keys()));
+  const freshRef = import_react50.useRef(new Set(tools.keys()));
   const look = import_react50.useCallback(async (path) => {
     if (freshRef.current.has(path)) {
       return;
@@ -54687,8 +54687,8 @@ function useFolders(api, initial, here) {
     const fresh = freshRef.current;
     fresh.add(path);
     try {
-      const read = await readFolderSkills(api, path);
-      setSkills((cur) => new Map(cur).set(path, read));
+      const read = await readFolderTools(api, path);
+      setTools((cur) => new Map(cur).set(path, read));
     } catch {
       fresh.delete(path);
     }
@@ -54712,7 +54712,7 @@ function useFolders(api, initial, here) {
   import_react50.useEffect(() => {
     refresh().catch(() => {});
   }, [here, refresh]);
-  return { folders, worktrees, skills, look, lookEverywhere, refresh, forget };
+  return { folders, worktrees, tools, look, lookEverywhere, refresh, forget };
 }
 
 // frontend/voss/use-held-calls.ts
@@ -54778,7 +54778,7 @@ function usePlace(initial) {
   const read = import_react53.useCallback(() => placeOfLink(linkNow(), babasRef.current) ?? "/", []);
   const [address, setAddress] = import_react53.useState(() => {
     const place = read();
-    return folderOf(place) ? placeIn(place, initial.homeDir ?? null) : place;
+    return folderOf(place) ? placeIn(place, initial.folder ?? null) : place;
   });
   const addressRef = import_react53.useRef(address);
   addressRef.current = address;
@@ -54967,8 +54967,8 @@ function useTab(bootstrap) {
   const { receive, wasReloaded, ...babaLife } = useBabas({ bootstrap, activeId: activeBabaId, api, notify, navigate, refresh });
   const { babas, newBaba, openBaba } = babaLife;
   import_react58.useEffect(() => relink(babas), [babas, relink, address]);
-  const here = folderOf(address) ?? babas.find((baba) => baba.babaId === activeBabaId)?.homeDir ?? folderOf(route);
-  const { folders, worktrees, skills: skillsIn, look, lookEverywhere, refresh: refreshFolders, forget } = useFolders(api, bootstrap.initial, here);
+  const here = folderOf(address) ?? babas.find((baba) => baba.babaId === activeBabaId)?.folder ?? folderOf(route);
+  const { folders, worktrees, tools: toolsIn, look, lookEverywhere, refresh: refreshFolders, forget } = useFolders(api, bootstrap.initial, here);
   import_react58.useEffect(() => {
     if (lostLink) {
       notify(`This voss has no baba named ${lostLink}`);
@@ -54998,7 +54998,7 @@ function useTab(bootstrap) {
     } else if (hearCalls(event)) {} else if (event.type === "baba_reloaded" && event.payload) {
       wasReloaded(event.payload.babaId);
       refresh();
-    } else if (event.type === "skills_changed") {
+    } else if (event.type === "tools_changed") {
       rescan();
     } else if (event.type !== "audit_event") {
       refresh();
@@ -55007,12 +55007,12 @@ function useTab(bootstrap) {
   import_react58.useEffect(() => {
     document.title = tabTitle(parsedRoute, here ? folderAt(folders, here) : null, bootstrap.vossName, babas);
   }, [parsedRoute, babas, bootstrap.vossName, folders, here]);
-  const entriesIn = import_react58.useMemo(() => new Map([...skillsIn].map(([path, { skills, promptware }]) => [path, skillEntriesOf(skills, promptware, babas.filter((baba) => baba.homeDir === path))])), [babas, skillsIn]);
-  const continueSkill = import_react58.useCallback((entry) => {
+  const entriesIn = import_react58.useMemo(() => new Map([...toolsIn].map(([path, { tools, promptware }]) => [path, toolEntriesOf(tools, promptware, babas.filter((baba) => baba.folder === path))])), [babas, toolsIn]);
+  const continueTool = import_react58.useCallback((entry) => {
     if (entry.babas[0]) {
       openBaba(entry.babas[0]);
     } else if (here) {
-      newBaba(entry.skill, here);
+      newBaba(entry.tool, here);
     }
   }, [here, newBaba, openBaba]);
   const studio = {
@@ -55022,8 +55022,8 @@ function useTab(bootstrap) {
     here,
     folders,
     worktrees,
-    skills: here && skillsIn.get(here)?.skills || [],
-    skillEntries: here && entriesIn.get(here) || [],
+    tools: here && toolsIn.get(here)?.tools || [],
+    toolEntries: here && entriesIn.get(here) || [],
     entriesIn,
     look,
     lookEverywhere,
@@ -55036,7 +55036,7 @@ function useTab(bootstrap) {
     api,
     previewSettings,
     updateSettings,
-    continueSkill,
+    continueTool,
     ...vossActions,
     notify,
     rescan
@@ -55090,8 +55090,8 @@ function Studio({ bootstrap }) {
                   children: /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(StudioPage, {
                     scope: page,
                     children: page.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(AuditPage, {
-                      skill: page.kind === "skill" ? page.skillSlug : undefined
-                    }, page.kind, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(SkillPage, {}, undefined, false, undefined, this)
+                      tool: page.kind === "tool" ? page.toolSlug : undefined
+                    }, page.kind, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(ToolPage, {}, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
                 /* @__PURE__ */ jsx_dev_runtime60.jsxDEV(BabaScreens, {

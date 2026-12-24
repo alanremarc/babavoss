@@ -1,4 +1,4 @@
-// Opening: a new baba of a skill, or the way back to one there is.
+// Opening: a new baba of a tool, or the way back to one there is.
 package voss
 
 import (
@@ -12,9 +12,9 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// openBaba makes a new baba of a skill, or returns to the one named by BabaID, and wakes it.
+// openBaba makes a new baba of a tool, or returns to the one named by BabaID, and wakes it.
 func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (contracts.ApiOpenBabaResponse, error) {
-	homeDir := v.homeOrDefault(req.HomeDir)
+	folder := v.folderOrDefault(req.Folder)
 
 	babaID := strings.TrimSpace(req.BabaID)
 	var baba *liveBaba
@@ -26,27 +26,27 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 		if err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
-		if known != nil && known.skill() != req.Skill {
-			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to skill %q, not %q`, babaID, known.skill(), req.Skill)
+		if known != nil && known.tool() != req.Tool {
+			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`babaId %q belongs to tool %q, not %q`, babaID, known.tool(), req.Tool)
 		}
 		baba = known
 	}
 	resumed := baba != nil
 	if !resumed {
-		skill, err := v.findSkill(ctx, homeDir, req.Skill)
+		tool, err := v.findTool(ctx, folder, req.Tool)
 		if err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
-		if skill == nil {
-			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Skill "%s" not found in %s`, req.Skill, homeDir)
+		if tool == nil {
+			return contracts.ApiOpenBabaResponse{}, fmt.Errorf(`Tool "%s" not found in %s`, req.Tool, folder)
 		}
-		if skill.Broken != "" {
-			return contracts.ApiOpenBabaResponse{}, cannotUse(skill)
+		if tool.Broken != "" {
+			return contracts.ApiOpenBabaResponse{}, cannotUse(tool)
 		}
 		if babaID == "" {
-			babaID = v.newBabaID(skill.Name)
+			babaID = v.newBabaID(tool.Name)
 		}
-		baba = v.meet(babaID, skill.Name, homeDir, skill.File)
+		baba = v.meet(babaID, tool.Name, folder, tool.File)
 	}
 
 	return v.wakeOpen(ctx, baba, resumed)
@@ -63,7 +63,7 @@ func (v *Voss) wakeOpen(ctx context.Context, baba *liveBaba, resumed bool) (cont
 		_, err := v.wake(ctx, baba)
 		if waits, err = waitsIn(err); waits != "" && !resumed {
 			v.forget(baba.id)
-			err = refuse(http.StatusUnprocessableEntity, contracts.E_PROGRAM_FAILED, "No baba was made. %s", waits)
+			err = refuse(http.StatusUnprocessableEntity, contracts.E_FIRMWARE_FAILED, "No baba was made. %s", waits)
 		}
 		baba.release()
 		if err != nil {
@@ -82,19 +82,19 @@ func (v *Voss) openAnswer(baba *liveBaba, resumed bool) contracts.ApiOpenBabaRes
 	name := baba.facts().name
 	return contracts.ApiOpenBabaResponse{
 		BabaID:    baba.id,
-		Skill:     baba.skill(),
+		Tool:      baba.tool(),
 		Name:      name,
 		Status:    v.status(baba.id),
 		Gen:       v.gen(baba.id),
-		URL:       v.babaURL(baba.skill(), baba.id),
+		URL:       v.babaURL(baba.tool(), baba.id),
 		StudioURL: v.studioURL(baba.id, name),
 		Resumed:   resumed,
 	}
 }
 
-// newBabaID makes an id no baba has: the skill's name and a few random letters.
-func (v *Voss) newBabaID(skill string) string {
-	base := strings.ToLower(strings.TrimSpace(skill))
+// newBabaID makes an id no baba has: the tool's name and a few random letters.
+func (v *Voss) newBabaID(tool string) string {
+	base := strings.ToLower(strings.TrimSpace(tool))
 	base = strings.TrimRight(base[:min(len(base), 54)], "-")
 	if !core.IsValidSlug(base) {
 		base = "p"

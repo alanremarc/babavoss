@@ -48,8 +48,8 @@ export interface CallCause {
 
 export interface HostCall {
   readonly babaId: string
-  readonly skill: string
-  readonly homeDir?: string
+  readonly tool: string
+  readonly folder?: string
   readonly call: HostCallName
   readonly label?: string
   readonly kind?: CallKind

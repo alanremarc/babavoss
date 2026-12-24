@@ -1,14 +1,14 @@
-// React hooks (`useBaba`, `useSkillSettings`) and `mountScreen`, which renders a page of a baba
+// React hooks (`useBaba`, `useToolSettings`) and `mountScreen`, which renders a page of a baba
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { createRoot } from "react-dom/client"
 import type {
-  SkillSettingsSnapshot,
-  SkillSettingsValues,
+  ToolSettingsSnapshot,
+  ToolSettingsValues,
   BabaView,
 } from "../contracts/index.ts"
 import {
-  connectSkillSettings,
+  connectToolSettings,
   connectBaba,
   getBabaId,
   getPageKind,
@@ -28,23 +28,23 @@ export interface UseBabaState {
   readonly act: (action: string, payload?: unknown, route?: string) => Promise<ActAnswer>
 }
 
-export interface UseSkillSettingsState<T extends Record<string, unknown>> {
+export interface UseToolSettingsState<T extends Record<string, unknown>> {
   /** The values the person set, and the defaults for the others. */
   readonly effective: T
-  readonly snapshot: SkillSettingsSnapshot | null
-  readonly patch: (values: Partial<T>) => Promise<SkillSettingsSnapshot>
-  readonly reset: (keys?: readonly (keyof T & string)[]) => Promise<SkillSettingsSnapshot>
-  readonly refresh: () => Promise<SkillSettingsSnapshot>
+  readonly snapshot: ToolSettingsSnapshot | null
+  readonly patch: (values: Partial<T>) => Promise<ToolSettingsSnapshot>
+  readonly reset: (keys?: readonly (keyof T & string)[]) => Promise<ToolSettingsSnapshot>
+  readonly refresh: () => Promise<ToolSettingsSnapshot>
 }
 
 export interface ScreenOptions {
-  /** The page of the skill's settings. */
+  /** The page of the tool's settings. */
   readonly settings?: ComponentType
   readonly rootId?: string
 }
 
-export function useSkillSettings<T extends Record<string, unknown>>(defaults: T): UseSkillSettingsState<T> {
-  const connectionRef = useRef(connectSkillSettings())
+export function useToolSettings<T extends Record<string, unknown>>(defaults: T): UseToolSettingsState<T> {
+  const connectionRef = useRef(connectToolSettings())
   const connection = connectionRef.current
 
   const subscribe = useCallback((fn: () => void) => connection.subscribe(fn), [connection])
@@ -62,7 +62,7 @@ export function useSkillSettings<T extends Record<string, unknown>>(defaults: T)
     return merged as T
   }, [defaults, snapshot])
 
-  const patch = useCallback((values: Partial<T>) => connection.patch(values as SkillSettingsValues), [connection])
+  const patch = useCallback((values: Partial<T>) => connection.patch(values as ToolSettingsValues), [connection])
 
   const reset = useCallback((keys?: readonly (keyof T & string)[]) => connection.reset(keys), [connection])
 
@@ -222,7 +222,7 @@ export function mountScreen(Page: ComponentType, options?: string | ScreenOption
           <Settings />
         ) : (
           <div className="flex h-dvh items-center justify-center bg-background p-6 text-body text-muted-foreground">
-            No settings component registered for this skill.
+            No settings component registered for this tool.
           </div>
         )}
       </TooltipProvider>,

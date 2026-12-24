@@ -150,7 +150,7 @@ export function Hud({
             signals={{
               waiting: heldCalls.length > 0,
               stopped: Boolean(activeBaba?.waits),
-              unread: babas.some((baba) => baba.homeDir === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId)),
+              unread: babas.some((baba) => baba.folder === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId)),
             }}
             menu={activeBaba ? babaMenu(activeBaba) : null}
             onOpen={() => setAsked(true)}

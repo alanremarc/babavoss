@@ -20,7 +20,7 @@ const (
 	BabaTransitionUnused   BabaTransitionReason = "unused" // it fell asleep after sitting unused on no screen
 	BabaTransitionClose    BabaTransitionReason = "close"
 	BabaTransitionReload   BabaTransitionReason = "reload"
-	BabaTransitionStopped  BabaTransitionReason = "stopped" // its program ended by itself
+	BabaTransitionStopped  BabaTransitionReason = "stopped" // its firmware ended by itself
 	BabaTransitionShutdown BabaTransitionReason = "shutdown"
 	BabaTransitionReset    BabaTransitionReason = "reset"
 	BabaTransitionUndo     BabaTransitionReason = "undo" // a snapshot was put back
@@ -41,7 +41,7 @@ const (
 type BabaNotice struct {
 	Kind   BabaNoticeKind `json:"kind"`
 	BabaID string         `json:"babaId"`
-	Skill  string         `json:"skill"`
+	Tool   string         `json:"tool"`
 	At     string         `json:"at"`
 	Text   string         `json:"text,omitempty"`
 }
@@ -56,10 +56,10 @@ type BabaTransitionEffect struct {
 
 // BabaInfo is what the registry knows of one baba at one moment.
 type BabaInfo struct {
-	BabaID  string     `json:"babaId"`
-	Skill   string     `json:"skill"`
-	HomeDir string     `json:"homeDir"`
-	Status  BabaStatus `json:"status"`
+	BabaID string     `json:"babaId"`
+	Tool   string     `json:"tool"`
+	Folder string     `json:"folder"`
+	Status BabaStatus `json:"status"`
 	// VMID names the VM that runs the baba, or is nil while it sleeps.
 	VMID *string `json:"vmId"`
 	// ScreenIDs names the browser tabs that show it.

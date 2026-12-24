@@ -1,4 +1,4 @@
-// Level 2 · Skill: standing framing hero, situation gates topology, rethink diagnostics, promptware files, and boundary
+// Level 2 · Tool: standing framing hero, situation gates topology, rethink diagnostics, promptware files, and boundary
 
 import { useContext } from "react"
 import { cn, Content } from "babavoss/ui"
@@ -8,7 +8,7 @@ import { countIn, flaggedOf, paths, UNSCOPED } from "../../core/zoom.ts"
 import { useStudio } from "../../tab/context.ts"
 import { CameFromContext, Clamp, Column, Gate, Head, Kicker, Label, Rows, Run, STRUCK, ZoomRow } from "./parts.tsx"
 
-/** What a skill's promptware suffers from, in a few words. */
+/** What a tool's promptware suffers from, in a few words. */
 function hurtNote(counts: { readonly warnings: number; readonly flagged: number }): string {
   return [
     counts.warnings > 0 ? plural(counts.warnings, "warning") : "",
@@ -18,11 +18,11 @@ function hurtNote(counts: { readonly warnings: number; readonly flagged: number 
     .join(" · ")
 }
 
-function Standing({ skill, framing, colliding }: { readonly skill: SkillDetailView; readonly framing: Framing; readonly colliding: boolean }) {
+function Standing({ tool, framing, colliding }: { readonly tool: SkillDetailView; readonly framing: Framing; readonly colliding: boolean }) {
   const { navigate } = useStudio()
-  const to = paths.framing(skill.slug, framing.id)
+  const to = paths.framing(tool.slug, framing.id)
   const last = useContext(CameFromContext).has(to)
-  const count = countIn(skill, framing.id)
+  const count = countIn(tool, framing.id)
 
   return (
     <Rows>
@@ -49,20 +49,20 @@ function Standing({ skill, framing, colliding }: { readonly skill: SkillDetailVi
           <Run text={framing.name} />
         </span>
         <span className="text-large text-pretty text-foreground/80">
-          <Run text={firstSentence(skill.thesis || framing.stance)} />
+          <Run text={firstSentence(tool.thesis || framing.stance)} />
         </span>
       </button>
     </Rows>
   )
 }
 
-function Unmapped({ skill }: { readonly skill: SkillDetailView }) {
+function Unmapped({ tool }: { readonly tool: SkillDetailView }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Kicker>{skill.draft ? "Unbound draft" : "Unmapped"}</Kicker>
-      <p className="text-title font-semibold tracking-tight text-foreground">{skill.draft ? "Nothing written yet" : "Plain prose"}</p>
+      <Kicker>{tool.draft ? "Unbound draft" : "Unmapped"}</Kicker>
+      <p className="text-title font-semibold tracking-tight text-foreground">{tool.draft ? "Nothing written yet" : "Plain prose"}</p>
       <p className="text-large text-pretty text-foreground/80">
-        {skill.draft
+        {tool.draft
           ? "No files on disk and nothing drafted: its framings, cues, leaps and taste appear here as they are written."
           : "Nothing here is written in Salience GFM, so there is no framing, cue, leap or taste to read: only its source."}
       </p>
@@ -70,36 +70,36 @@ function Unmapped({ skill }: { readonly skill: SkillDetailView }) {
   )
 }
 
-export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
-  const standing = skill.framings.find((framing) => framing.gate === "always")
-  const gated = skill.framings.filter((framing) => framing !== standing)
-  const unscoped = countIn(skill, UNSCOPED)
-  const colliding = skill.framings.filter((framing) => framing.gate === "always").length > 1
+export function ToolLevel({ tool }: { readonly tool: SkillDetailView }) {
+  const standing = tool.framings.find((framing) => framing.gate === "always")
+  const gated = tool.framings.filter((framing) => framing !== standing)
+  const unscoped = countIn(tool, UNSCOPED)
+  const colliding = tool.framings.filter((framing) => framing.gate === "always").length > 1
 
-  const warnings = skill.diagnostics.filter((d) => d.severity === "warn").length
-  const notes = skill.diagnostics.length - warnings
-  const flagged = flaggedOf(skill).length
+  const warnings = tool.diagnostics.filter((d) => d.severity === "warn").length
+  const notes = tool.diagnostics.length - warnings
+  const flagged = flaggedOf(tool).length
   const hurts = warnings + flagged > 0
   const rethink = [hurtNote({ warnings, flagged }), notes > 0 ? plural(notes, "note") : ""]
     .filter(Boolean)
     .join(" · ")
 
-  const references = skill.files.length - 1
-  const { rootLines, gatedLines } = skill.budget
+  const references = tool.files.length - 1
+  const { rootLines, gatedLines } = tool.budget
 
   return (
     <Content.Prose>
       <Column>
         {standing ? (
-          <Standing skill={skill} framing={standing} colliding={colliding} />
-        ) : skill.mapped ? (
-          skill.thesis && (
+          <Standing tool={tool} framing={standing} colliding={colliding} />
+        ) : tool.mapped ? (
+          tool.thesis && (
             <p className="text-large text-pretty text-foreground/80">
-              <Run text={skill.thesis} />
+              <Run text={tool.thesis} />
             </p>
           )
         ) : (
-          <Unmapped skill={skill} />
+          <Unmapped tool={tool} />
         )}
 
         {gated.length + unscoped > 0 && (
@@ -107,13 +107,13 @@ export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
             <Head title="Situation gates" count={gated.length} />
             <Rows>
               {gated.map((framing) => {
-                const count = countIn(skill, framing.id)
+                const count = countIn(tool, framing.id)
                 const overloaded = framing.metrics?.overloaded
 
                 return (
                   <ZoomRow
                     key={framing.id}
-                    to={paths.framing(skill.slug, framing.id)}
+                    to={paths.framing(tool.slug, framing.id)}
                     leading={<Gate gate={framing.gate} colliding={colliding} />}
                     title={<Run text={framing.name} />}
                     subtitle={framing.when ? <Run text={framing.when} /> : undefined}
@@ -124,7 +124,7 @@ export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
               })}
               {unscoped > 0 && (
                 <ZoomRow
-                  to={paths.framing(skill.slug, UNSCOPED)}
+                  to={paths.framing(tool.slug, UNSCOPED)}
                   leading={<Label>unscoped</Label>}
                   title="Outside any framing"
                   meta={unscoped}
@@ -138,14 +138,14 @@ export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
           <Rows>
             {rethink && (
               <ZoomRow
-                to={paths.rethink(skill.slug)}
+                to={paths.rethink(tool.slug)}
                 leading={<Label tone={hurts ? "text-warning" : undefined}>rethink</Label>}
                 title={<span className={cn(hurts ? "text-foreground" : "text-muted-foreground")}>{rethink}</span>}
               />
             )}
-            {skill.files.length > 0 && (
+            {tool.files.length > 0 && (
               <ZoomRow
-                to={paths.source(skill.slug, skill.files[0]!.file)}
+                to={paths.source(tool.slug, tool.files[0]!.file)}
                 leading={<Label>source</Label>}
                 title={
                   <span className="font-mono text-meta">
@@ -159,11 +159,11 @@ export function SkillLevel({ skill }: { readonly skill: SkillDetailView }) {
                 }
               />
             )}
-            {skill.boundary && (
+            {tool.boundary && (
               <div className="flex items-baseline gap-2.5 px-2 py-1.5">
                 <Label>boundary</Label>
                 <div className="min-w-0 flex-1 text-body text-muted-foreground">
-                  <Clamp text={skill.boundary} />
+                  <Clamp text={tool.boundary} />
                 </div>
               </div>
             )}

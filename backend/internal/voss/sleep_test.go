@@ -43,7 +43,7 @@ func TestUnchangedBabaLeavesNothing(t *testing.T) {
 	gone := func(when string) {
 		t.Helper()
 		pollUntil(t, 10*time.Second, 10*time.Millisecond, "nothing left "+when, func() bool {
-			_, err := os.Stat(filepath.Join(b.home, ".baba"))
+			_, err := os.Stat(filepath.Join(b.folder, ".baba"))
 			return os.IsNotExist(err)
 		})
 	}
@@ -72,14 +72,14 @@ func TestUnchangedBabaLeavesNothing(t *testing.T) {
 
 	// A voss that crashed leaves a folder, and the next start clears it.
 	id = b.open(b.v, "counter-crash")
-	if err := os.CopyFS(filepath.Join(b.home, "copy"), os.DirFS(b.folder(id))); err != nil {
+	if err := os.CopyFS(filepath.Join(b.folder, "copy"), os.DirFS(b.babaDir(id))); err != nil {
 		t.Fatal(err)
 	}
 	b.close(b.v, id)
-	if err := os.MkdirAll(filepath.Dir(b.folder(id)), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(b.babaDir(id)), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(filepath.Join(b.home, "copy"), b.folder(id)); err != nil {
+	if err := os.Rename(filepath.Join(b.folder, "copy"), b.babaDir(id)); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.v.saves.SetClaim(id, &contracts.RuntimeClaim{PID: 1 << 30, Port: 1}); err != nil {

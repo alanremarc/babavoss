@@ -29,12 +29,12 @@ func NewFileJournalStore(paths DataPaths) *FileJournalStore {
 	return &FileJournalStore{paths: paths}
 }
 
-// File returns the journal path for homeDir, or the journal for no folder when homeDir is empty.
-func (s *FileJournalStore) File(homeDir string) string {
-	if strings.TrimSpace(homeDir) == "" {
+// File returns the journal path for folder, or the journal for no folder when folder is empty.
+func (s *FileJournalStore) File(folder string) string {
+	if strings.TrimSpace(folder) == "" {
 		return s.paths.JournalFile
 	}
-	dir := files.Abs(homeDir)
+	dir := files.Abs(folder)
 	sum := sha256.Sum256([]byte(dir))
 	return filepath.Join(s.paths.JournalsDir, fmt.Sprintf("%s-%x.json", filepath.Base(dir), sum[:4]))
 }
@@ -60,15 +60,15 @@ func (s *FileJournalStore) load(filePath string) (contracts.JournalFile, error) 
 	return file, nil
 }
 
-// Append adds entry to the journal for homeDir, dropping the oldest entries past MaxJournalEntries.
-func (s *FileJournalStore) Append(ctx context.Context, homeDir string, entry contracts.JournalEntry) error {
+// Append adds entry to the journal for folder, dropping the oldest entries past MaxJournalEntries.
+func (s *FileJournalStore) Append(ctx context.Context, folder string, entry contracts.JournalEntry) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	filePath := s.File(homeDir)
+	filePath := s.File(folder)
 	file, err := s.load(filePath)
 	if err != nil {
 		return err
@@ -81,16 +81,16 @@ func (s *FileJournalStore) Append(ctx context.Context, homeDir string, entry con
 	return writeJSON(filePath, file)
 }
 
-// Read returns the journal for homeDir, or every journal when it is empty, the oldest entry first.
-func (s *FileJournalStore) Read(ctx context.Context, homeDir string) ([]contracts.JournalEntry, error) {
+// Read returns the journal for folder, or every journal when it is empty, the oldest entry first.
+func (s *FileJournalStore) Read(ctx context.Context, folder string) ([]contracts.JournalEntry, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	paths := []string{s.File(homeDir)}
-	if strings.TrimSpace(homeDir) == "" {
+	paths := []string{s.File(folder)}
+	if strings.TrimSpace(folder) == "" {
 		others, err := filepath.Glob(filepath.Join(s.paths.JournalsDir, "*.json"))
 		if err != nil {
 			return nil, err

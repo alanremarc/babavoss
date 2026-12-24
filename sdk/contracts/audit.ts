@@ -8,12 +8,12 @@ import type { BabaStatus, BabaTransitionReason } from "./baba.ts"
 export type AuditActor = "agent" | "person" | "system"
 
 export interface AuditEventBase {
-  // For a view, an action, and the start of a run, this is the very time the program was given.
+  // For a view, an action, and the start of a run, this is the very time the firmware was given.
   readonly ts: string
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   readonly actor: AuditActor
-  readonly homeDir?: string
+  readonly folder?: string
   readonly version?: string
 }
 
@@ -95,21 +95,21 @@ export interface JournalAnchor {
   readonly reason?: string
 }
 
-// One line of testimony about a skill. The author writes `text`; the CLI and the voss stamp everything else.
+// One line of testimony about a tool. The author writes `text`; the CLI and the voss stamp everything else.
 export interface JournalEntry {
   readonly ts: string
-  readonly skill: string
+  readonly tool: string
   readonly text: string
   readonly actor: AuditActor
   readonly babaId?: string
   // The checkout the author worked in: one journal serves every worktree of a repository.
-  readonly homeDir?: string
+  readonly folder?: string
   // The agent session that wrote the entry, as "<harness>:<id>".
   readonly session?: string
   readonly gen?: number
   readonly version?: string
   readonly after?: JournalAnchor
-  // Derived on read: the skill has been rebuilt since this entry was written.
+  // Derived on read: the tool has been rebuilt since this entry was written.
   readonly stale?: boolean
 }
 
@@ -134,7 +134,7 @@ export type DiagnosticSeverity = "info" | "warn" | "error"
 export interface DiagnosticFinding {
   readonly kind: DiagnosticKind
   readonly severity: DiagnosticSeverity
-  readonly skill: string
+  readonly tool: string
   readonly message: string
   readonly count?: number
   readonly metric?: number

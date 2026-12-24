@@ -1,11 +1,11 @@
-// Unit specs for defineBlueprint authoring helper and black-box story() harness
+// Unit specs for defineFirmware authoring helper and black-box story() harness
 
 import { describe, expect, it } from "bun:test"
 import type { BabaView, Host } from "../../sdk/contracts/index.ts"
-import { defineBlueprint, story } from "../../sdk/core/index.ts"
+import { defineFirmware, story } from "../../sdk/core/index.ts"
 
-function createCounterBlueprint(host: Host) {
-  return defineBlueprint<{ count: number; lastExport?: string }>({
+function createCounterFirmware(host: Host) {
+  return defineFirmware<{ count: number; lastExport?: string }>({
     form: "counter/1",
     about: { name: "counter", description: "A test", calls: [{ call: "host.fs.write", label: "Export count", kind: "change" }] },
     boot: (found) => (found ? (found.body as { count: number }) : { count: 0 }),
@@ -43,14 +43,14 @@ function createCounterBlueprint(host: Host) {
   })
 }
 
-describe("defineBlueprint + story()", () => {
+describe("defineFirmware + story()", () => {
   it("runs black-box agent/person flows, 422 refusals, 409 conflicts, round-trips, and checked host calls", async () => {
     const writes: Array<{ path: string; content?: string }> = []
     const s = await story({
-      skill: "counter",
-      homeDir: "/home",
-      declaredPaths: { write: ["$BABA_HOME/**"] },
-      create: createCounterBlueprint,
+      tool: "counter",
+      folder: "/home",
+      declaredPaths: { write: ["$BABA_FOLDER/**"] },
+      create: createCounterFirmware,
       host: {
         fsWrite: (params) => {
           writes.push({ path: params.path, content: params.content })
@@ -92,10 +92,10 @@ describe("defineBlueprint + story()", () => {
 
   it("refuses host.* calls outside the declared paths", async () => {
     const s = await story({
-      skill: "counter",
-      homeDir: "/home",
-      declaredPaths: { write: ["$BABA_HOME/out/**"] },
-      create: createCounterBlueprint,
+      tool: "counter",
+      folder: "/home",
+      declaredPaths: { write: ["$BABA_FOLDER/out/**"] },
+      create: createCounterFirmware,
     })
 
     await s.agent.act("inc", { by: 1 }, { gen: 0 })
@@ -103,10 +103,10 @@ describe("defineBlueprint + story()", () => {
     expect(s.calls[0]?.allowed).toBe(false)
   })
 
-  it("lists the calls the program does not name, and runs them", async () => {
+  it("lists the calls the firmware does not name, and runs them", async () => {
     const s = await story({
       create: (host) =>
-        defineBlueprint<null>({
+        defineFirmware<null>({
           form: "stray/1",
           about: { name: "stray", description: "A test", calls: [{ call: "host.exec", label: "Build", kind: "run" }] },
           boot: () => null,
@@ -165,14 +165,14 @@ describe("defineBlueprint + story()", () => {
   })
 
   it("has no state before boot, and starts from what boot finds", async () => {
-    const program = createCounterBlueprint({} as Host)
+    const firmware = createCounterFirmware({} as Host)
 
-    await expect(Promise.resolve(program.view("/"))).rejects.toThrow("must boot it first")
-    await expect(Promise.resolve(program.act("inc"))).rejects.toThrow("must boot it first")
-    expect(() => program.dump()).toThrow("must boot it first")
+    await expect(Promise.resolve(firmware.view("/"))).rejects.toThrow("must boot it first")
+    await expect(Promise.resolve(firmware.act("inc"))).rejects.toThrow("must boot it first")
+    expect(() => firmware.dump()).toThrow("must boot it first")
 
     const body = { count: 3 }
-    const s = await story({ create: createCounterBlueprint, found: { form: "counter/1", version: "v", body } })
+    const s = await story({ create: createCounterFirmware, found: { form: "counter/1", version: "v", body } })
 
     expect((await s.agent.view("/")).view.facts.count).toBe(3)
     await s.agent.act("inc")

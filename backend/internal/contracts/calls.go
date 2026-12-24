@@ -76,14 +76,14 @@ type CallCause struct {
 
 // HostCall is one host.* call as the person sees it.
 type HostCall struct {
-	BabaID  string       `json:"babaId"`
-	Skill   string       `json:"skill"`
-	HomeDir string       `json:"homeDir,omitempty"`
-	Call    HostCallName `json:"call"`
-	Label   string       `json:"label,omitempty"`
-	Kind    CallKind     `json:"kind,omitempty"`
-	Target  string       `json:"target"`
-	Cause   CallCause    `json:"cause"`
+	BabaID string       `json:"babaId"`
+	Tool   string       `json:"tool"`
+	Folder string       `json:"folder,omitempty"`
+	Call   HostCallName `json:"call"`
+	Label  string       `json:"label,omitempty"`
+	Kind   CallKind     `json:"kind,omitempty"`
+	Target string       `json:"target"`
+	Cause  CallCause    `json:"cause"`
 }
 
 // HeldCall is a call waiting for the person's answer. It lives only in the voss's memory.
@@ -111,9 +111,9 @@ type ApiAnswerCallRequest struct {
 
 // CallCheck carries all inputs needed to check a host call before it runs.
 type CallCheck struct {
-	Skill               string
+	Tool                string
 	Call                HostCallName
-	HomeDir             string
+	Folder              string
 	Declared            *DeclaredPaths
 	TargetPath          string
 	CanonicalTargetPath string

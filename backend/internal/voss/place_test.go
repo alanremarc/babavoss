@@ -15,7 +15,7 @@ import (
 
 func (b *counterBench) place(typed string, status int) contracts.ApiPlaceResponse {
 	b.t.Helper()
-	got, body := b.api(b.info, http.MethodGet, "/__api/place?path="+url.QueryEscape(typed)+"&homeDir="+url.QueryEscape(b.home), nil)
+	got, body := b.api(b.info, http.MethodGet, "/__api/place?path="+url.QueryEscape(typed)+"&folder="+url.QueryEscape(b.folder), nil)
 	if got != status {
 		b.t.Fatalf("place %q = %d %s, want %d", typed, got, body, status)
 	}
@@ -49,7 +49,7 @@ func TestPlaceOfATypedPath(t *testing.T) {
 		t.Errorf("place of a firmware file = %+v", got)
 	}
 	if got := b.place(b.firmware(), 200); got.Name != "counter" {
-		t.Errorf("place of a skill's firmware = %+v", got)
+		t.Errorf("place of a tool's firmware = %+v", got)
 	}
 	if given, err := b.v.given.Paths(); err != nil || len(given) != 0 {
 		t.Errorf("asking gave the file: %v, %v", given, err)
@@ -102,8 +102,8 @@ func TestFoldersTellTheWorktreesNoBabaPointsAt(t *testing.T) {
 	if _, worktrees := list(); len(worktrees) != 0 {
 		t.Fatalf("no baba points into the repository, and it lists %v", worktrees)
 	}
-	makeSkill(t, opened, "counter", counterJS("v1", takesState))
-	if _, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: opened}); err != nil {
+	makeTool(t, opened, "counter", counterJS("v1", takesState))
+	if _, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: opened}); err != nil {
 		t.Fatal(err)
 	}
 	folders, worktrees := list()

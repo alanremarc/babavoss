@@ -14,15 +14,15 @@ Build bottom-up. Never import from a higher layer.
 | **1 Core** (no I/O) | `backend/internal/core/`, `backend/internal/salience/`, `sdk/core/` | 0 |
 | **2 Adapters** (the machine) | `backend/internal/adapters/*/` | 0, 1 |
 | **3 Programs** | `backend/internal/voss/`, `backend/internal/cli/`, `sdk/client/`, `sdk/ui/`, `frontend/` | 0, 1, and adapters only in `voss/wire.go` and `backend/cmd/baba/` |
-| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | skills see only `window.__baba*` and `babavoss/*` |
+| **4 Skills and tests** | `skills/`, `scripts/`, `tests/` | tools see only `window.__baba*` and `babavoss/*` |
 
 - `cli/` never imports `voss/`.
 - In `frontend/`, each folder imports only what stands before it: `core`, `voss`, `tab`, `parts`, then `hud` and `pages`.
 
 ## Easy to break
 
-- **The program runs without its screen:** `firmware.js` never imports `ui/`. `ui/` reaches the program only through `useBaba` or `window.__babaScreen`, and makes no host calls.
-- **The voss never compiles a skill.** It serves, hashes, and watches `firmware.js` and `screen/`.
+- **Firmware runs without its screen:** `firmware.js` never imports `ui/`. `ui/` reaches the firmware only through `useBaba` or `window.__babaScreen`, and makes no host calls.
+- **The voss never compiles a tool.** It serves, hashes, and watches `firmware.js` and `screen/`.
 - **`gen` only grows,** through `reset` and `undo` too.
 - **When you rename something, rename it everywhere.** Keep no alias and no reader of the old form.
 

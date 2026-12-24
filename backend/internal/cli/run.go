@@ -28,7 +28,7 @@ type Deps struct {
 	RemoveVossInfo    func(dataDir string) error
 	NewServiceManager contracts.NewServiceManager
 	ProcessAlive      func(pid int) bool
-	RunForegroundVoss func(ctx context.Context, dataDir, homeDir string, port *int) error
+	RunForegroundVoss func(ctx context.Context, dataDir, folder string, port *int) error
 }
 
 // exitWaiting means the operation has not finished: a host call waits for the person's answer.
@@ -39,7 +39,7 @@ type session struct {
 	Deps
 	command
 	dataDir string
-	homeDir string
+	folder  string
 	voss    *contracts.VossInfo
 }
 
@@ -72,7 +72,7 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 	}
 
 	s.dataDir = deps.ResolveDataDir(cmd.Flags.DataDir)
-	if s.homeDir, err = filepath.Abs(orCurrent(cmd.Flags.HomeDir)); err != nil {
+	if s.folder, err = filepath.Abs(orCurrent(cmd.Flags.Folder)); err != nil {
 		return 1, err
 	}
 	switch cmd.Kind {
@@ -89,15 +89,15 @@ func run(ctx context.Context, argv []string, deps Deps) (int, error) {
 		return 1, err
 	}
 	switch cmd.Kind {
-	case commandSkills:
-		return s.skills(ctx)
+	case commandTools:
+		return s.tools(ctx)
 	case commandList:
 		return s.list(ctx)
 	case commandOpen:
-		if s.Skill == "" {
+		if s.Tool == "" {
 			return s.openStudio(ctx)
 		}
-		return s.openSkill(ctx)
+		return s.openTool(ctx)
 	case commandGive:
 		return s.give(ctx)
 	case commandClose:
@@ -161,7 +161,7 @@ func (s *session) findAddressed(ctx context.Context) error {
 	return nil
 }
 
-// babaAt asks the voss which baba an address names. A single word that names none may be a skill,
+// babaAt asks the voss which baba an address names. A single word that names none may be a tool,
 // so it comes back as it is.
 func (s *session) babaAt(ctx context.Context, target string) (string, error) {
 	if strings.TrimSpace(target) == "" {

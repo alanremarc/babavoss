@@ -10,7 +10,7 @@ import { MoreButton } from "./more-button.tsx"
 
 const SHOWN = 5
 
-export function Findings({ findings, onOpenSkill }: { readonly findings: readonly DiagnosticFinding[]; readonly onOpenSkill?: (skill: string) => void }) {
+export function Findings({ findings, onOpenTool }: { readonly findings: readonly DiagnosticFinding[]; readonly onOpenTool?: (tool: string) => void }) {
   const [whole, setWhole] = useState(false)
   const sorted = worstFirst(findings)
 
@@ -19,15 +19,15 @@ export function Findings({ findings, onOpenSkill }: { readonly findings: readonl
       <Heading title="Worth a look" count={findings.length} />
       {(whole ? sorted : sorted.slice(0, SHOWN)).map((f, i) => (
         <button
-          key={`${f.kind}-${f.skill}-${f.target ?? ""}-${i}`}
+          key={`${f.kind}-${f.tool}-${f.target ?? ""}-${i}`}
           type="button"
           title={f.message}
-          disabled={!onOpenSkill}
-          onClick={() => onOpenSkill?.(f.skill)}
+          disabled={!onOpenTool}
+          onClick={() => onOpenTool?.(f.tool)}
           className={cn(
             "grid h-7 grid-cols-[1.125rem_minmax(0,2fr)_minmax(0,3fr)_4rem] items-center gap-x-2.5 rounded-[5px] px-2 text-left text-body",
             RING,
-            onOpenSkill && "cursor-pointer hover:bg-foreground/[0.07]",
+            onOpenTool && "cursor-pointer hover:bg-foreground/[0.07]",
           )}
         >
           <span aria-hidden className="grid size-4.5 place-items-center">
@@ -40,7 +40,7 @@ export function Findings({ findings, onOpenSkill }: { readonly findings: readonl
           </span>
           <span className="truncate text-foreground">{FINDING_LABEL[f.kind]}</span>
           <span className="truncate text-meta text-muted-foreground">
-            {[onOpenSkill ? f.skill : null, f.target].filter(Boolean).join(" · ")}
+            {[onOpenTool ? f.tool : null, f.target].filter(Boolean).join(" · ")}
           </span>
           <span className="text-right text-meta text-muted-foreground tabular-nums">{findingMetric(f)}</span>
         </button>

@@ -39,48 +39,48 @@ func TestInspectViewMetricsAndViewQualityDiagnostics(t *testing.T) {
 	events := []contracts.AuditEvent{
 		// Unstructured fact + undocumented action + identical factsHash across / and /1 (unscoped_route) + read storm
 		{
-			TS: "2026-12-19T10:00:00Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:00Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/", Gen: 0, ViewBytes: 2200, DiffBytes: 2200,
 			MaxFactBytes: 1500, MaxFactDepth: 4, FactsHash: "aabbccddeeff", UndocumentedActions: 1, FullRead: true,
 		},
 		{
-			TS: "2026-12-19T10:00:01Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:01Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/1", Gen: 0, ViewBytes: 2200, DiffBytes: 2200,
 			FactsHash: "aabbccddeeff",
 		},
 		{
-			TS: "2026-12-19T10:00:02Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:02Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/", Gen: 0, ViewBytes: 2200, DiffBytes: 2200, FullRead: true,
 		},
 		{
-			TS: "2026-12-19T10:00:03Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:03Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/", Gen: 1, ViewBytes: 2200, DiffBytes: 2200, FullRead: true,
 		},
 		// Dedicated /ui route must NOT trigger unstructured_fact
 		{
-			TS: "2026-12-19T10:00:03Z", BabaID: "t-1", Skill: "cleanui", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:03Z", BabaID: "t-1", Tool: "cleanui", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindView, Route: "/ui", Gen: 0, ViewBytes: 4000, DiffBytes: 4000,
 			MaxFactBytes: 3000, MaxFactDepth: 5,
 		},
 		// Offered action refused with no params schema + vague reason
 		{
-			TS: "2026-12-19T10:00:04Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:04Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindAct, Action: "publish", GenBefore: 1, GenAfter: 1, Status: 422,
 			Offered: &yes, ActionHasParams: &no, Reason: "bad",
 		},
 		// Non-quiet empty-diff gen churn (x2) + empty summary (x2) + diff amplification
 		{
-			TS: "2026-12-19T10:00:05Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:05Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindAct, Action: "select", GenBefore: 1, GenAfter: 2, Status: 200,
 			Quiet: false, EmptySummary: true, EmptyDiff: true,
 		},
 		{
-			TS: "2026-12-19T10:00:06Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:06Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindAct, Action: "select", GenBefore: 2, GenAfter: 3, Status: 200,
 			Quiet: false, EmptySummary: true, EmptyDiff: true,
 		},
 		{
-			TS: "2026-12-19T10:00:07Z", BabaID: "t-1", Skill: "sloppy", Actor: contracts.AuditActorAgent,
+			TS: "2026-12-19T10:00:07Z", BabaID: "t-1", Tool: "sloppy", Actor: contracts.AuditActorAgent,
 			Kind: contracts.AuditKindAct, Action: "edit", GenBefore: 3, GenAfter: 4, Status: 200,
 			ViewBytes: 3000, DiffBytes: 2600,
 		},
@@ -89,7 +89,7 @@ func TestInspectViewMetricsAndViewQualityDiagnostics(t *testing.T) {
 	report := AnalyzeAuditEvents(events, DiagnoseOptions{})
 	kinds := make(map[contracts.DiagnosticKind]bool)
 	for _, f := range report.Findings {
-		if f.Skill == "cleanui" {
+		if f.Tool == "cleanui" {
 			t.Fatalf("unexpected finding on /ui route: %+v", f)
 		}
 		kinds[f.Kind] = true

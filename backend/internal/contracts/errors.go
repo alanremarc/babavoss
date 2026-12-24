@@ -21,7 +21,7 @@ const (
 	E_INVALID_REQUEST ErrorCode = "E_INVALID_REQUEST"
 	E_RUNS_ELSEWHERE  ErrorCode = "E_RUNS_ELSEWHERE" // another voss runs this baba
 	E_UNAUTHORIZED    ErrorCode = "E_UNAUTHORIZED"
-	E_PROGRAM_FAILED  ErrorCode = "E_PROGRAM_FAILED" // the baba's program did not start, crashed, or did not answer
+	E_FIRMWARE_FAILED ErrorCode = "E_FIRMWARE_FAILED" // the baba's firmware did not start, crashed, or did not answer
 	E_INTERNAL        ErrorCode = "E_INTERNAL"
 )
 
@@ -37,11 +37,11 @@ func (e HostErrorShape) Error() string {
 	return string(e.Code) + ": " + e.Message
 }
 
-// ProgramError is what a baba's program answered instead of a result. It reads as the program's own words.
-type ProgramError struct {
+// FirmwareError is what a baba's firmware answered instead of a result. It reads as the firmware's own words.
+type FirmwareError struct {
 	Shape HostErrorShape
 }
 
-func (e ProgramError) Error() string { return e.Shape.Message }
+func (e FirmwareError) Error() string { return e.Shape.Message }
 
-func (e ProgramError) Unwrap() error { return e.Shape }
+func (e FirmwareError) Unwrap() error { return e.Shape }

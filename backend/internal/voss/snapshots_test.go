@@ -172,7 +172,7 @@ func TestUndoBootsTheFirmwareAtThePath(t *testing.T) {
 	b.expectSnapshots(id, "after two versions wrote", "2 version, 1 version")
 
 	// It refuses: nothing changes, and the voss says who wrote the snapshot.
-	file, running := filepath.Join(b.folder(id), "state.json"), b.v.vmOf(b.v.liveBaba(id)).ID()
+	file, running := filepath.Join(b.babaDir(id), "state.json"), b.v.vmOf(b.v.liveBaba(id)).ID()
 	before, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestTheVersionOfASnapshotComesBackFromGit(t *testing.T) {
 	b := newCounterBench(t)
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", b.home, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		cmd := exec.Command("git", append([]string{"-C", b.folder, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
 		out, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -240,10 +240,10 @@ func TestUndoKeepsTheFirmwareTheBabaWasGiven(t *testing.T) {
 	b.give(file, id, http.StatusOK)
 	b.act(b.v, id, "add", 1)
 	b.expectSnapshots(id, "after other firmware wrote", "1 version")
-	if res, _ := b.undo(id, -1, http.StatusOK); res.Skill != "tally" || res.Gen != 3 || res.Version != versionOf(scopeJS("tally")) {
+	if res, _ := b.undo(id, -1, http.StatusOK); res.Tool != "tally" || res.Gen != 3 || res.Version != versionOf(scopeJS("tally")) {
 		t.Fatalf("undo = %+v", res)
 	}
-	if saved := b.saved(id); saved.Firmware != file || saved.Skill != "tally" || saved.Version != versionOf(counterJS("v1", takesState)) {
+	if saved := b.saved(id); saved.Firmware != file || saved.Tool != "tally" || saved.Version != versionOf(counterJS("v1", takesState)) {
 		t.Fatalf("saved %+v", saved)
 	}
 }

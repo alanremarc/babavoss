@@ -27,7 +27,7 @@ export interface Trouble {
 export interface AuditLine {
   readonly at: string
   readonly babaId: string
-  readonly skill: string
+  readonly tool: string
   /** Who did what: "An agent read /findings". */
   readonly text: string
   /** What it was about, or why it was refused. */
@@ -108,7 +108,7 @@ const WOKEN_BY_ITSELF: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   close: "Closed",
   reload: "Reloaded",
   unused: "Fell asleep, nobody used it",
-  stopped: "Its program stopped by itself",
+  stopped: "Its firmware stopped by itself",
   shutdown: "Fell asleep, the voss stopped",
   reset: "Reset",
   undo: "An earlier state was put back",
@@ -121,7 +121,7 @@ const DONE_TO_IT: Readonly<Record<AuditBabaEvent["reason"], string>> = {
   close: "closed it",
   reload: "reloaded it",
   unused: "left it unused",
-  stopped: "saw its program stop",
+  stopped: "saw its firmware stop",
   shutdown: "stopped the voss",
   reset: "reset it",
   undo: "put back an earlier state",
@@ -139,7 +139,7 @@ function babaText(ev: AuditBabaEvent, who: string): string {
 
 export function lineOf(ev: AuditEvent, limits: DiagnosticThresholds = DEFAULT_THRESHOLDS): AuditLine {
   const who = ACTOR_NAME[ev.actor]
-  const base = { at: ev.ts, babaId: ev.babaId, skill: ev.skill, trouble: troubleOf(ev, limits), changed: false, background: false, detail: "", count: 1 }
+  const base = { at: ev.ts, babaId: ev.babaId, tool: ev.tool, trouble: troubleOf(ev, limits), changed: false, background: false, detail: "", count: 1 }
 
   switch (ev.kind) {
     case "act":
@@ -225,7 +225,7 @@ export function filterLines(
       return false
     }
 
-    return matches(`${nameOf(line.babaId)} ${line.skill} ${line.babaId} ${line.text} ${line.detail} ${line.trouble?.text ?? ""}`)
+    return matches(`${nameOf(line.babaId)} ${line.tool} ${line.babaId} ${line.text} ${line.detail} ${line.trouble?.text ?? ""}`)
   })
 }
 

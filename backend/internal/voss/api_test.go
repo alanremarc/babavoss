@@ -14,12 +14,12 @@ import (
 
 func TestControlPlaneHTTPBatchAuditAndTraversal(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
-	makeSkill(t, home, "vault", `let items = [];
+	makeTool(t, folder, "vault", `let items = [];
 window.__baba = {
   form: "test/1",
-  about: { name: "vault", description: "Vault skill with fs.read", paths: { read: ["$BABA_HOME/**"] } },
+  about: { name: "vault", description: "Vault tool with fs.read", paths: { read: ["$BABA_FOLDER/**"] } },
   view: (route) => ({ route, title: "Vault", facts: { count: items.length }, actions: [{ name: "add", description: "Add item" }] }),
   act: (h, p) => {
     if (h !== "add") return { ok: false, status: 422, reason: "unknown action" };
@@ -31,10 +31,10 @@ window.__baba = {
 };`)
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
@@ -47,8 +47,8 @@ window.__baba = {
 
 	// Over HTTP: open -> batch -> act with an old gen (409).
 	openResp := decodeBodyJSON[contracts.ApiOpenBabaResponse](t, doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{
-		"skill":   "vault",
-		"homeDir": home,
+		"tool":   "vault",
+		"folder": folder,
 	}))
 	if !strings.HasPrefix(openResp.BabaID, "vault-") || openResp.Status != contracts.BabaAwake {
 		t.Fatalf("unexpected answer to open: %+v", openResp)

@@ -1,18 +1,18 @@
-// The pages of one skill: its promptware at five levels of zoom, from the skill to its source
+// The pages of one tool: its promptware at five levels of zoom, from the tool to its source
 
 import { useMemo, useState, type ReactNode } from "react"
 import { Content, usePref } from "babavoss/ui"
-import { cameFromOf, primitivePlaceOf, stepsOf, targetsOf } from "../../core/skill-steps.ts"
+import { cameFromOf, primitivePlaceOf, stepsOf, targetsOf } from "../../core/tool-steps.ts"
 import { docOf, parseZoom, scopeOf, type Zoom } from "../../core/zoom.ts"
 import { useStudio } from "../../tab/context.ts"
-import { useSkill } from "../../voss/use-skill.ts"
+import { useTool } from "../../voss/use-tool.ts"
 import { Crumb, PageBar } from "../studio-page.tsx"
 import { FramingLevel } from "./framing.tsx"
 import { CameFromContext, Run } from "./parts.tsx"
 import { PrimitiveLevel } from "./primitive.tsx"
 import { RethinkLevel } from "./rethink.tsx"
-import { SkillLevel } from "./skill.tsx"
-import { SkillTools } from "./skill-tools.tsx"
+import { ToolLevel } from "./tool.tsx"
+import { ToolBar } from "./tool-bar.tsx"
 import { SourceLevel } from "./source.tsx"
 import { useZoomKeys } from "./use-zoom-keys.ts"
 
@@ -27,22 +27,22 @@ function usePrevious(route: string): string | undefined {
   return seen.route === route ? seen.previous : seen.route
 }
 
-export function SkillPage() {
-  const { api, here, navigate, rescan, route, skillEntries } = useStudio()
-  const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
+export function ToolPage() {
+  const { api, here, navigate, rescan, route, toolEntries } = useStudio()
+  const [dim, setDim] = usePref<boolean>("babavoss.tools.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const previous = usePrevious(route)
   const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "folder", level: 1 }, [route])
   const slug = zoom.kind === "folder" ? undefined : zoom.slug
-  const { skill, refresh } = useSkill(api, here, slug)
+  const { tool, refresh } = useTool(api, here, slug)
 
-  const steps = useMemo(() => stepsOf(zoom, skill), [zoom, skill])
-  const targets = useMemo(() => targetsOf(steps, skill), [steps, skill])
-  const cameFrom = useMemo(() => cameFromOf(previous, zoom, skill), [previous, zoom, skill])
-  const place = useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill])
+  const steps = useMemo(() => stepsOf(zoom, tool), [zoom, tool])
+  const targets = useMemo(() => targetsOf(steps, tool), [steps, tool])
+  const cameFrom = useMemo(() => cameFromOf(previous, zoom, tool), [previous, zoom, tool])
+  const place = useMemo(() => primitivePlaceOf(zoom, tool), [zoom, tool])
   useZoomKeys({ steps, targets, level: zoom.level, primitive: place, stageEl })
 
-  // Zoom crumbs below the skill; the page bar already names the skill.
+  // Zoom crumbs below the tool; the page bar already names the tool.
   const subSteps = steps.slice(2)
   const headerNav: ReactNode = subSteps.length > 0 && (
     <>
@@ -53,12 +53,12 @@ export function SkillPage() {
     </>
   )
 
-  const doc = zoom.kind === "source" && skill ? docOf(skill.files, zoom.doc) ?? skill.files[0] : undefined
+  const doc = zoom.kind === "source" && tool ? docOf(tool.files, zoom.doc) ?? tool.files[0] : undefined
 
   const headerTools: ReactNode = zoom.level > 1 && (
-    <SkillTools
-      skill={skill}
-      entry={skillEntries.find((e) => e.skill === slug)}
+    <ToolBar
+      tool={tool}
+      entry={toolEntries.find((e) => e.tool === slug)}
       isSource={zoom.kind === "source"}
       doc={doc}
       dim={dim}
@@ -78,40 +78,40 @@ export function SkillPage() {
 
   if (zoom.kind === "folder") {
     body = null
-  } else if (!skill) {
+  } else if (!tool) {
     body = (
       <Content.Prose>
         <p className="text-body text-muted-foreground">Loading {zoom.slug}…</p>
       </Content.Prose>
     )
-  } else if (zoom.kind === "skill") {
-    body = <SkillLevel skill={skill} />
+  } else if (zoom.kind === "tool") {
+    body = <ToolLevel tool={tool} />
   } else if (zoom.kind === "rethink") {
-    body = <RethinkLevel skill={skill} />
+    body = <RethinkLevel tool={tool} />
   } else if (zoom.kind === "framing") {
-    const scope = scopeOf(skill, zoom.framing)
+    const scope = scopeOf(tool, zoom.framing)
     body = scope ? (
-      <FramingLevel skill={skill} scope={scope} />
+      <FramingLevel tool={tool} scope={scope} />
     ) : (
-      <Content.Error title="Framing not found" message={`No framing "${zoom.framing}" in ${skill.slug}`} />
+      <Content.Error title="Framing not found" message={`No framing "${zoom.framing}" in ${tool.slug}`} />
     )
   } else if (zoom.kind === "primitive") {
     body = place ? (
       <PrimitiveLevel
-        skill={skill}
+        tool={tool}
         primitive={place.primitive}
         position={place.position}
         previous={place.previous}
         next={place.next}
       />
     ) : (
-      <Content.Error title="Primitive not found" message={`No primitive "${zoom.id}" in ${skill.slug}`} />
+      <Content.Error title="Primitive not found" message={`No primitive "${zoom.id}" in ${tool.slug}`} />
     )
   } else {
     body = doc ? (
-      <SourceLevel skill={skill} doc={doc} line={zoom.line} dim={dim} />
+      <SourceLevel tool={tool} doc={doc} line={zoom.line} dim={dim} />
     ) : (
-      <Content.Error title="Source not found" message={`No promptware file "${zoom.doc}" in ${skill.slug}`} />
+      <Content.Error title="Source not found" message={`No promptware file "${zoom.doc}" in ${tool.slug}`} />
     )
   }
 

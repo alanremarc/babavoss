@@ -16,7 +16,7 @@ import (
 func (s *session) view(ctx context.Context) (int, error) {
 	req := contracts.ApiViewRequest{BabaID: s.BabaID, Route: s.Route, Full: s.Flags.Full}
 	code, err := ask(ctx, s, http.MethodPost, "/__api/view", req, "Failed to read "+s.BabaID, func(data contracts.ApiViewResponse) {
-		label := fmt.Sprintf("%s (%s)", data.Skill, data.BabaID)
+		label := fmt.Sprintf("%s (%s)", data.Tool, data.BabaID)
 		fmt.Fprintln(s.Stdout, core.FormatViewRead(label, data.Result, data.Notices))
 		for _, call := range data.Waiting {
 			fmt.Fprintf(s.Stdout, "waiting: %s\n", core.FormatHeldCall(call))
@@ -86,7 +86,7 @@ func formatActOutcome(res contracts.ApiActResponse) string {
 	if noticeLine != "" {
 		prefix = noticeLine + "\n"
 	}
-	label := fmt.Sprintf("%s (%s)", res.Skill, res.BabaID)
+	label := fmt.Sprintf("%s (%s)", res.Tool, res.BabaID)
 
 	if res.OK {
 		quietPart := ""
@@ -134,7 +134,7 @@ func journalInviteLine(res contracts.ApiActResponse) string {
 		return ""
 	}
 	return fmt.Sprintf(
-		"\nThis keeps happening. If the skill misled you, tell its author in one line: baba %s journal \"<what you expected, what happened>\"",
+		"\nThis keeps happening. If the tool misled you, tell its author in one line: baba %s journal \"<what you expected, what happened>\"",
 		res.BabaID,
 	)
 }

@@ -17,7 +17,7 @@ import {
   rowsOf,
   stepRow,
 } from "../core/palette.ts"
-import { skillPageOf } from "../core/skill-entry.ts"
+import { toolPageOf } from "../core/tool-entry.ts"
 import { folderOf, placeIn } from "../core/studio-routes.ts"
 import { vossFacts } from "../core/voss-facts.ts"
 import { FolderMark, FolderName } from "../parts/folder-face.tsx"
@@ -30,7 +30,7 @@ import { usePlaceAt } from "../voss/use-place-at.ts"
 import { FolderMenu } from "./folder-menu.tsx"
 import { Menu, type MenuOf } from "./menu.tsx"
 import { PaletteLine, rowId } from "./palette-row.tsx"
-import { SkillMenu } from "./skill-menu.tsx"
+import { ToolMenu } from "./tool-menu.tsx"
 import { VossMenu } from "./voss-menu.tsx"
 
 function useNow(everyMs: number): number {
@@ -59,7 +59,7 @@ function verbOf(row: PaletteRow, inView: boolean, atVoss: boolean): string {
     case "baba":
       return inView ? "Back" : "Show"
     case "firmware":
-      return row.entry.opensBabas ? "New baba" : "Show skill"
+      return row.entry.opensBabas ? "New baba" : "Show tool"
     case "file":
       return "New baba"
     case "voss":
@@ -206,7 +206,7 @@ export function Palette({
       case "baba":
         return pendingIds.has(row.baba.babaId) || closingIds.has(row.baba.babaId)
       case "firmware":
-        return startingKeys.has(startKey(row.entry.skill, row.into))
+        return startingKeys.has(startKey(row.entry.tool, row.into))
       case "file":
         return startingKeys.has(startKey(row.place.path, row.into))
       default:
@@ -224,9 +224,9 @@ export function Palette({
         break
       case "firmware":
         if (row.entry.opensBabas) {
-          void newBaba(row.entry.skill, row.into)
+          void newBaba(row.entry.tool, row.into)
         } else {
-          go(placeIn(skillPageOf(row.entry), row.into))
+          go(placeIn(toolPageOf(row.entry), row.into))
         }
         break
       case "folder":
@@ -310,7 +310,7 @@ export function Palette({
         return babaMenu(row.baba)
       case "firmware":
         return (close) => (
-          <SkillMenu entry={row.entry} go={(to) => go(placeIn(to, row.into))} onNew={() => void newBaba(row.entry.skill, row.into)} close={close} />
+          <ToolMenu entry={row.entry} go={(to) => go(placeIn(to, row.into))} onNew={() => void newBaba(row.entry.tool, row.into)} close={close} />
         )
       case "folder":
         return folderMenu(row.folder)

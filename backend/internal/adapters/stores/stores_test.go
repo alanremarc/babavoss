@@ -13,7 +13,7 @@ import (
 func TestConcurrentStoreAccess(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveDataDir(t.TempDir())
-	home := t.TempDir()
+	folder := t.TempDir()
 	saves := NewFileBabaStore(paths)
 	audit := NewFileAuditLog(paths)
 
@@ -26,8 +26,8 @@ func TestConcurrentStoreAccess(t *testing.T) {
 			if err := saves.Save(ctx, contracts.SavedBaba{
 				SchemaVersion: 1,
 				BabaID:        babaID,
-				Skill:         "demo",
-				HomeDir:       home,
+				Tool:          "demo",
+				Folder:        folder,
 				Gen:           n,
 				SavedAt:       "2026-12-17T20:00:00Z",
 				State:         map[string]any{"n": n},
@@ -37,7 +37,7 @@ func TestConcurrentStoreAccess(t *testing.T) {
 			if err := audit.Append(ctx, contracts.AuditEvent{
 				TS:     "2026-12-17T20:00:00Z",
 				BabaID: babaID,
-				Skill:  "demo",
+				Tool:   "demo",
 				Actor:  contracts.AuditActorAgent,
 				Kind:   contracts.AuditKindView,
 				Route:  "/",

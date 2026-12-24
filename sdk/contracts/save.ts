@@ -6,7 +6,7 @@ import type { AuditActor } from "./audit.ts"
 export interface BabaChange {
   readonly by: AuditActor
   readonly action: string
-  /** The program's own sentence about the change, when it gave one. */
+  /** The firmware's own sentence about the change, when it gave one. */
   readonly summary?: string
   readonly at: string
 }
@@ -22,13 +22,13 @@ export interface Birth {
 export interface SavedBaba extends Birth {
   readonly schemaVersion: 1
   readonly babaId: string
-  readonly skill: string
-  /** What the program's view calls its subject. */
+  readonly tool: string
+  /** What the firmware's view calls its subject. */
   readonly title?: string
   /** A person or an agent picked the name or the avatar after birth. */
   readonly chosen?: boolean
   /** The folder the baba points at. */
-  readonly homeDir: string
+  readonly folder: string
   readonly gen: number
   readonly savedAt: string
   readonly change?: BabaChange
@@ -36,7 +36,7 @@ export interface SavedBaba extends Birth {
   readonly form?: string
   /** The hash of the firmware that wrote the body. Missing when `form` is. */
   readonly version?: string
-  /** The body: what the program dumped, or `null` for a baba that starts clean. */
+  /** The body: what the firmware dumped, or `null` for a baba that starts clean. */
   readonly state: unknown
 }
 

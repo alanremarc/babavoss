@@ -10,9 +10,9 @@ import (
 
 func TestOpenBabasPersistAcrossVossRestart(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
-	makeSkill(t, home, "tally", `let n = 0;
+	makeTool(t, folder, "tally", `let n = 0;
 window.__baba = {
   form: "test/1",
   about: { name: "tally", description: "A tally" },
@@ -28,24 +28,24 @@ window.__baba = {
 
 	ctx := context.Background()
 	v1 := New(Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 	if _, err := v1.Start(ctx); err != nil {
 		t.Fatalf("v1.Start: %v", err)
 	}
 
 	// Open two babas: one changed (so it is saved) and one untouched (gen 0, no save file yet).
-	t1, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
+	t1, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba t1: %v", err)
 	}
 	if _, err := v1.actForAgent(ctx, contracts.ApiActRequest{BabaID: t1.BabaID, Action: "inc", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct t1: %v", err)
 	}
-	t2, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
+	t2, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "tally", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba t2: %v", err)
 	}
@@ -56,10 +56,10 @@ window.__baba = {
 
 	// Restart voss on the same BABAVOSS_DATA.
 	v2, _ := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 
 	listed, err := v2.listBabas(ctx, true, false)

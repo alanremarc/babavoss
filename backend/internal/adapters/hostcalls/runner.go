@@ -52,37 +52,37 @@ func (r *Runner) Execute(
 	callCtx contracts.CallContext,
 ) (any, error) {
 	start := time.Now()
-	home := canonicalizeHome(callCtx.HomeDir)
+	folder := canonicalizeFolder(callCtx.Folder)
 	given, _ := decodeStruct[contracts.CallLabel](params)
-	named, isNamed := core.NameCall(callCtx.Skill.About.Calls, method, given.Label)
+	named, isNamed := core.NameCall(callCtx.Tool.About.Calls, method, given.Label)
 	cause := callCtx.Cause
 	if cause.Actor == "" {
 		cause.Actor = contracts.AuditActorSystem
 	}
 
 	var waited time.Duration
-	call, err := r.prepare(method, params, named, home, callCtx)
+	call, err := r.prepare(method, params, named, folder, callCtx)
 	if err == nil {
 		if verdict := core.CheckCall(call.check); !verdict.Allowed {
 			err = contracts.HostErrorShape{Code: verdict.Code, Message: verdict.Reason}
 		}
 	}
-	if err == nil && method != contracts.CallNet && !files.IsDir(home) {
+	if err == nil && method != contracts.CallNet && !files.IsDir(folder) {
 		err = contracts.HostErrorShape{
 			Code:    contracts.E_NOT_FOUND,
-			Message: fmt.Sprintf("the folder this baba points at no longer exists: %s", callCtx.HomeDir),
+			Message: fmt.Sprintf("the folder this baba points at no longer exists: %s", callCtx.Folder),
 		}
 	}
 	if err == nil && r.gate != nil {
 		waited, err = r.gate(ctx, contracts.HostCall{
-			BabaID:  callCtx.BabaID,
-			Skill:   callCtx.Skill.Name,
-			HomeDir: home,
-			Call:    method,
-			Label:   named.Label,
-			Kind:    named.Kind,
-			Target:  call.target,
-			Cause:   cause,
+			BabaID: callCtx.BabaID,
+			Tool:   callCtx.Tool.Name,
+			Folder: folder,
+			Call:   method,
+			Label:  named.Label,
+			Kind:   named.Kind,
+			Target: call.target,
+			Cause:  cause,
 		})
 	}
 	var result any
@@ -93,9 +93,9 @@ func (r *Runner) Execute(
 	event := contracts.AuditEvent{
 		TS:        time.Now().UTC().Format(contracts.TimeLayout),
 		BabaID:    callCtx.BabaID,
-		Skill:     callCtx.Skill.Name,
+		Tool:      callCtx.Tool.Name,
 		Actor:     cause.Actor,
-		HomeDir:   home,
+		Folder:    folder,
 		Kind:      contracts.AuditKindCall,
 		Call:      method,
 		Label:     cmp.Or(named.Label, core.CleanCallLabel(given.Label)),

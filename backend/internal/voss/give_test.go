@@ -19,7 +19,7 @@ import (
 // give asks for POST /__api/give and expects the status.
 func (b *counterBench) give(file, to string, status int) (contracts.ApiGiveResponse, string) {
 	b.t.Helper()
-	got, body := b.api(b.info, http.MethodPost, "/__api/give", contracts.ApiGiveRequest{File: file, To: to, HomeDir: b.home})
+	got, body := b.api(b.info, http.MethodPost, "/__api/give", contracts.ApiGiveRequest{File: file, To: to, Folder: b.folder})
 	if got != status {
 		b.t.Fatalf("give %s to %q = %d %s, want %d", file, to, got, body, status)
 	}
@@ -44,11 +44,11 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 	b := newCounterBench(t)
 	file := b.file("tally.js", scopeJS("tally"))
 	given, _ := b.give(file, "", http.StatusOK)
-	if given.Skill != "tally" || given.Resumed || given.Status != contracts.BabaAwake || given.Version != core.BlobHash([]byte(scopeJS("tally"))) {
+	if given.Tool != "tally" || given.Resumed || given.Status != contracts.BabaAwake || given.Version != core.BlobHash([]byte(scopeJS("tally"))) {
 		t.Fatalf("given = %+v", given)
 	}
 	b.act(b.v, given.BabaID, "add", 0)
-	if saved := b.saved(given.BabaID); saved.Version != given.Version || saved.Form != "test/1" || saved.Skill != "tally" || saved.Firmware != file {
+	if saved := b.saved(given.BabaID); saved.Version != given.Version || saved.Form != "test/1" || saved.Tool != "tally" || saved.Firmware != file {
 		t.Fatalf("saved %+v", saved)
 	}
 
@@ -58,18 +58,18 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ := b.start(data)
-	listed, err := v.listSkills(context.Background(), b.home, contracts.ScopeAll)
-	if err != nil || len(listed.Skills) != 2 || listed.Skills[0].Name != "counter" || listed.Skills[1].Name != "tally" || listed.Skills[1].Path != file {
+	listed, err := v.listTools(context.Background(), b.folder, contracts.ScopeAll)
+	if err != nil || len(listed.Tools) != 2 || listed.Tools[0].Name != "counter" || listed.Tools[1].Name != "tally" || listed.Tools[1].Path != file {
 		t.Fatalf("listed %+v, %v", listed, err)
 	}
-	if opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: b.home}); err != nil || opened.BabaID == given.BabaID {
+	if opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "tally", Folder: b.folder}); err != nil || opened.BabaID == given.BabaID {
 		t.Fatalf("open tally = %+v, %v", opened, err)
 	}
-	other, err := v.listSkills(context.Background(), t.TempDir(), contracts.ScopeAll)
-	if err != nil || len(other.Skills) != 1 || other.Skills[0].Name != "tally" {
+	other, err := v.listTools(context.Background(), t.TempDir(), contracts.ScopeAll)
+	if err != nil || len(other.Tools) != 1 || other.Tools[0].Name != "tally" {
 		t.Fatalf("another folder knows %+v, %v", other, err)
 	}
-	if entries, err := os.ReadDir(b.home); err != nil || len(entries) != 1 {
+	if entries, err := os.ReadDir(b.folder); err != nil || len(entries) != 1 {
 		t.Fatalf("the voss wrote into the folder: %v, %v", entries, err)
 	}
 }
@@ -91,7 +91,7 @@ func TestABabaWithoutAScreenHasAPageThatSaysSo(t *testing.T) {
 	}
 }
 
-func TestAGivenFileOfASkillIsNotRemembered(t *testing.T) {
+func TestAGivenFileOfAToolIsNotRemembered(t *testing.T) {
 	b := newCounterBench(t)
 	given, _ := b.give(b.firmware(), "", http.StatusOK)
 	b.expect(b.v, given.BabaID, "v1", 0, 0)
@@ -119,7 +119,7 @@ func TestABabaOfAGivenFileFollowsTheFile(t *testing.T) {
 	b.act(b.v, old, "inc", 0)
 	given, _ := b.give(b.file("mine.js", counterJS("mine", takesState)), "", http.StatusOK)
 	b.expect(b.v, given.BabaID, "mine", 0, 0)
-	b.expect(b.v, b.open(b.v, ""), "v1", 0, 0) // the folder's own skill of that name stands before a given file
+	b.expect(b.v, b.open(b.v, ""), "v1", 0, 0) // the folder's own tool of that name stands before a given file
 
 	b.built(counterJS("v2", takesState))
 	b.expect(b.v, old, "v2", 1, 1)
@@ -130,7 +130,7 @@ func TestGiveToABabaThatTakesIt(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	b.act(b.v, id, "peek", 1) // quiet, so only the running program knows it
+	b.act(b.v, id, "peek", 1) // quiet, so only the running firmware knows it
 	file := b.file("mine.js", counterJS("mine", takesState))
 	given, _ := b.give(file, id, http.StatusOK)
 	if given.BabaID != id || !given.Resumed || given.Gen != 1 {
@@ -172,8 +172,8 @@ func TestGiveToABabaThatRefusesIt(t *testing.T) {
 		t.Fatalf("a baba that runs is listed as waiting: %q", row.Waits)
 	}
 	b.expect(b.v, id, "v1", 2, 1)
-	if skills, _ := b.v.listSkills(context.Background(), b.home, contracts.ScopeAll); len(skills.Skills) != 1 || skills.Skills[0].Path == file {
-		t.Fatalf("listed %+v", skills)
+	if tools, _ := b.v.listTools(context.Background(), b.folder, contracts.ScopeAll); len(tools.Tools) != 1 || tools.Tools[0].Path == file {
+		t.Fatalf("listed %+v", tools)
 	}
 }
 
@@ -214,21 +214,21 @@ func TestGiveFirmwareOfAnotherName(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	name := b.row(b.v, id).Name
 	file := b.file("tally.js", scopeJS("tally"))
-	if given, _ := b.give(file, id, http.StatusOK); given.Skill != "tally" || given.Status != contracts.BabaAwake || given.Gen != 1 || given.Name != name {
+	if given, _ := b.give(file, id, http.StatusOK); given.Tool != "tally" || given.Status != contracts.BabaAwake || given.Gen != 1 || given.Name != name {
 		t.Fatalf("given = %+v", given)
 	}
-	if row := b.row(b.v, id); row.Skill != "tally" || !row.Open || row.Name != name {
+	if row := b.row(b.v, id); row.Tool != "tally" || !row.Open || row.Name != name {
 		t.Fatalf("listed as %+v", row)
 	}
 	b.act(b.v, id, "add", 1)
 	b.close(b.v, id)
 	saved := b.saved(id)
-	if saved.Skill != "tally" || fmt.Sprint(saved.State) != "map[n:2]" || saved.Version != core.BlobHash([]byte(scopeJS("tally"))) {
+	if saved.Tool != "tally" || fmt.Sprint(saved.State) != "map[n:2]" || saved.Version != core.BlobHash([]byte(scopeJS("tally"))) {
 		t.Fatalf("saved %+v", saved)
 	}
 
 	// Asleep it takes another one just as well.
-	if given, _ := b.give(b.firmware(), id, http.StatusOK); given.Skill != "counter" || given.Status != contracts.BabaAsleep {
+	if given, _ := b.give(b.firmware(), id, http.StatusOK); given.Tool != "counter" || given.Status != contracts.BabaAsleep {
 		t.Fatalf("given = %+v", given)
 	}
 	b.expect(b.v, id, "v1", 2, 2)
@@ -249,7 +249,7 @@ func TestScreenChangeLeavesTheRunAlone(t *testing.T) {
 		t.Fatalf("the page got %q", body)
 	}
 	if now := b.v.vmOf(b.v.liveBaba(id)).ID(); now != running {
-		t.Fatal("the program was started again for a change of its screen")
+		t.Fatal("the firmware was started again for a change of its screen")
 	}
 	b.act(b.v, id, "inc", 1)
 	if after := b.saved(id).Version; after != version {
@@ -274,21 +274,21 @@ func TestAGivenFileBringsWhatLiesBesideIt(t *testing.T) {
 			t.Fatalf("the page got the firmware at %s: %d", path, res.StatusCode)
 		}
 	}
-	if row := b.row(b.v, given.BabaID); b.avatar(row.BlueprintAvatar) != svgCalled("mine") {
+	if row := b.row(b.v, given.BabaID); b.avatar(row.FirmwareAvatar) != svgCalled("mine") {
 		t.Fatalf("listed as %+v", row)
 	}
 }
 
 func TestWatcherFollowsAGivenFile(t *testing.T) {
-	home := t.TempDir()
+	folder := t.TempDir()
 	file := filepath.Join(t.TempDir(), "counter.js")
 	writeFile(t, file, []byte(counterJS("v1", takesState)))
-	v, _ := startTestVoss(t, Options{DefaultHomeDir: home})
-	given, err := v.give(context.Background(), contracts.ApiGiveRequest{File: file, HomeDir: home})
+	v, _ := startTestVoss(t, Options{DefaultFolder: folder})
+	given, err := v.give(context.Background(), contracts.ApiGiveRequest{File: file, Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &counterBench{t: t, home: home, v: v}
+	b := &counterBench{t: t, folder: folder, v: v}
 	b.act(v, given.BabaID, "inc", 0)
 	writeFile(t, file, []byte(counterJS("v2", takesState)))
 	pollUntil(t, 6*time.Second, 25*time.Millisecond, "the baba to run the new version", func() bool {

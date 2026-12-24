@@ -24,7 +24,7 @@ func TestAuditStore(t *testing.T) {
 	if err := audit.Append(ctx, contracts.AuditEvent{
 		TS:        "2026-12-17T20:00:00Z",
 		BabaID:    "p-alpha",
-		Skill:     "notes",
+		Tool:      "notes",
 		Actor:     contracts.AuditActorAgent,
 		Kind:      contracts.AuditKindView,
 		Route:     "/",
@@ -38,7 +38,7 @@ func TestAuditStore(t *testing.T) {
 	if err := audit.Append(ctx, contracts.AuditEvent{
 		TS:        "2026-12-17T19:59:00Z",
 		BabaID:    "p-other",
-		Skill:     "notes",
+		Tool:      "notes",
 		Actor:     contracts.AuditActorPerson,
 		Kind:      contracts.AuditKindAct,
 		Action:    "add",
@@ -55,7 +55,7 @@ func TestAuditStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open audit file failed: %v", err)
 	}
-	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","babaId":"p-alpha","skill":"demo","actor":"agent","kind":"wave"}` + "\n")
+	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","babaId":"p-alpha","tool":"demo","actor":"agent","kind":"wave"}` + "\n")
 	_, _ = f.WriteString(`{"ts":"2026-12-17T20:01:00Z","babaId":"p-alpha"`)
 	_ = f.Close()
 

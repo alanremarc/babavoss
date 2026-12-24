@@ -9,7 +9,7 @@ function call(over: Partial<AuditCallEvent>): AuditCallEvent {
     kind: "call",
     ts: "2026-12-21T10:00:00.000Z",
     babaId: "im-1",
-    skill: "imagine",
+    tool: "imagine",
     actor: "agent",
     call: "host.exec",
     target: "git status",

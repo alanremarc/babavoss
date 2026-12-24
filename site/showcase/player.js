@@ -1,7 +1,7 @@
 // The interactive Studio on the landing page: two babas you can use, and three examples
 
 import { createInitialBabas, identiconSvg } from "./data/babas.js"
-import { HOMES } from "./data/homes.js"
+import { FOLDERS } from "./data/folders.js"
 import { renderStudioModal } from "./views/audit-modal.js"
 import { renderCodeView } from "./views/code.js"
 import { renderFinanceView } from "./views/finance.js"
@@ -48,13 +48,13 @@ export function mountStudioShowcase(root, options = {}) {
 
   const babas = createInitialBabas()
   const state = {
-    activeHomeId: "acme-api",
-    selectedSkillId: "review",
-    activeBabaId: null, // starts on the home with its babas
+    activeFolderId: "acme-api",
+    selectedToolId: "review",
+    activeBabaId: null, // starts on the folder with its babas
     modal: null,
     menuOpen: false,
     filterQuery: "",
-    // the homes of the two usable babas start unfolded
+    // the folders of the two usable babas start unfolded
     collapsedGroups: new Set(["studio-kit", "growth-desk", "cutroom"]),
   }
 
@@ -76,15 +76,15 @@ export function mountStudioShowcase(root, options = {}) {
       <div class="sc-sm-backdrop" data-sc-sm-backdrop hidden></div>
       <div class="sc-start-menu" data-sc-start-menu role="region" aria-label="Start menu" hidden>
         <div class="sc-sm-col sc-sm-ws">
-          <div class="sc-sm-head"><span>Homes</span><span class="mono" data-sc-ws-count></span></div>
+          <div class="sc-sm-head"><span>Folders</span><span class="mono" data-sc-ws-count></span></div>
           <div class="sc-sm-list" data-sc-ws-list></div>
           <div class="sc-sm-filter">
             <span class="sc-search-glyph mono" aria-hidden="true">⌕</span>
-            <input type="text" data-sc-ws-filter placeholder="Filter homes…" aria-label="Filter homes" spellcheck="false" autocomplete="off">
+            <input type="text" data-sc-ws-filter placeholder="Filter folders…" aria-label="Filter folders" spellcheck="false" autocomplete="off">
           </div>
         </div>
         <div class="sc-sm-col sc-sm-sk">
-          <div class="sc-sm-head"><span>Skills</span><span class="mono" data-sc-sk-count></span></div>
+          <div class="sc-sm-head"><span>Tools</span><span class="mono" data-sc-sk-count></span></div>
           <div class="sc-sm-list" data-sc-sk-list></div>
           <div class="sc-sm-foot"><span class="mono sc-muted" data-sc-ws-domain></span></div>
         </div>
@@ -118,8 +118,8 @@ export function mountStudioShowcase(root, options = {}) {
   const newBabaBtn = root.querySelector("[data-sc-new-baba]")
   const barEl = root.querySelector("[data-sc-bar]")
 
-  function getHome(id = state.activeHomeId) {
-    return HOMES.find((w) => w.id === id) || HOMES[0]
+  function getFolder(id = state.activeFolderId) {
+    return FOLDERS.find((w) => w.id === id) || FOLDERS[0]
   }
 
   function getBaba(babaId) {
@@ -130,39 +130,39 @@ export function mountStudioShowcase(root, options = {}) {
     const t = getBaba(babaId)
     if (!t) return
     t.open = true
-    state.activeHomeId = t.homeId
-    state.selectedSkillId = t.skillId
+    state.activeFolderId = t.folderId
+    state.selectedToolId = t.toolId
     state.activeBabaId = t.babaId
     state.modal = null
     state.menuOpen = false
-    state.collapsedGroups.delete(t.homeId)
+    state.collapsedGroups.delete(t.folderId)
     render()
   }
 
-  function openSkill(skillId) {
-    const target = babas.find((t) => t.skillId === skillId)
+  function openTool(toolId) {
+    const target = babas.find((t) => t.toolId === toolId)
     if (target) {
       focusBaba(target.babaId)
     }
   }
 
   function renderDesktop() {
-    const home = getHome()
+    const folder = getFolder()
     const rows = babas
-      .filter((b) => b.homeId === home.id)
+      .filter((b) => b.folderId === folder.id)
       .map(
         (b) => `
         <button type="button" class="sc-wp-baba" data-wp-baba="${esc(b.babaId)}">
           ${identiconSvg(b.babaId, 28)}
           <span class="sc-wp-baba-text"><strong>${esc(b.name)}</strong><span>${esc(b.lastChange)}</span></span>
-          <span class="mono sc-muted">${esc(b.skill)}</span>
+          <span class="mono sc-muted">${esc(b.tool)}</span>
         </button>`,
       )
       .join("")
 
     wpEl.innerHTML = `
-      <div class="sc-wp-home">
-        <div class="sc-wp-foot mono"><span>${esc(home.name)}</span><span>${esc(home.branch)}</span></div>
+      <div class="sc-wp-folder">
+        <div class="sc-wp-foot mono"><span>${esc(folder.name)}</span><span>${esc(folder.branch)}</span></div>
         ${rows}
       </div>`
 
@@ -199,7 +199,7 @@ export function mountStudioShowcase(root, options = {}) {
         },
       })
     } else {
-      renderTeaserView(babaEl, baba, { onJumpDemo: openSkill })
+      renderTeaserView(babaEl, baba, { onJumpDemo: openTool })
     }
   }
 
@@ -211,20 +211,20 @@ export function mountStudioShowcase(root, options = {}) {
       return
     }
     modalEl.hidden = false
-    const home = getHome()
-    const skill = state.modal.skillId ? home.skills.find((s) => s.id === state.modal.skillId) || null : null
+    const folder = getFolder()
+    const tool = state.modal.toolId ? folder.tools.find((s) => s.id === state.modal.toolId) || null : null
     renderStudioModal(modalEl, {
-      home: home,
-      homes: HOMES,
+      folder,
+      folders: FOLDERS,
       view: state.modal.view,
-      skill,
+      tool,
       esc,
       onClose() {
         state.modal = null
         render()
       },
-      onSelectHome(wsId) {
-        state.activeHomeId = wsId
+      onSelectFolder(wsId) {
+        state.activeFolderId = wsId
         if (state.modal.view === "promptware") {
           state.modal = { view: "audit" }
         }
@@ -242,23 +242,23 @@ export function mountStudioShowcase(root, options = {}) {
     smBackdropEl.hidden = !state.menuOpen
     if (!state.menuOpen) return
 
-    const home = getHome()
+    const folder = getFolder()
     const q = state.filterQuery.trim().toLowerCase()
-    const filteredHomes = HOMES.filter(
+    const filteredFolders = FOLDERS.filter(
       (w) => !q || w.name.toLowerCase().includes(q) || w.domain.toLowerCase().includes(q) || w.branch.toLowerCase().includes(q),
     )
 
-    wsCountEl.textContent = q ? `${filteredHomes.length}/${HOMES.length}` : String(HOMES.length)
-    wsDomainEl.textContent = `${home.domain} · ${home.branch}`
+    wsCountEl.textContent = q ? `${filteredFolders.length}/${FOLDERS.length}` : String(FOLDERS.length)
+    wsDomainEl.textContent = `${folder.domain} · ${folder.branch}`
 
-    wsListEl.innerHTML = filteredHomes
+    wsListEl.innerHTML = filteredFolders
       .map((w) => {
-        const openCount = babas.filter((t) => t.homeId === w.id && t.open).length
-        const active = w.id === home.id
+        const openCount = babas.filter((t) => t.folderId === w.id && t.open).length
+        const active = w.id === folder.id
 
         return `
         <div class="sc-sm-row-wrap${active ? " active" : ""}">
-          <button type="button" class="sc-sm-row" data-home="${esc(w.id)}">
+          <button type="button" class="sc-sm-row" data-folder="${esc(w.id)}">
             <span class="sc-ws-sq mono ${w.tone}">${esc(w.badge)}</span>
             <span class="sc-sm-name">${esc(w.name)}</span>
             <span class="sc-sm-sub">${esc(w.domain)}</span>
@@ -272,12 +272,12 @@ export function mountStudioShowcase(root, options = {}) {
       })
       .join("")
 
-    wsListEl.querySelectorAll("[data-home]").forEach((btn) => {
+    wsListEl.querySelectorAll("[data-folder]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.activeHomeId = btn.dataset.home
-        const nextWs = getHome()
-        const firstUi = nextWs.skills.find((s) => s.ui) || nextWs.skills[0]
-        state.selectedSkillId = firstUi.id
+        state.activeFolderId = btn.dataset.folder
+        const nextWs = getFolder()
+        const firstUi = nextWs.tools.find((s) => s.ui) || nextWs.tools[0]
+        state.selectedToolId = firstUi.id
         render()
       })
     })
@@ -285,23 +285,23 @@ export function mountStudioShowcase(root, options = {}) {
       btn.addEventListener("click", (e) => {
         e.stopPropagation()
         const [view, wsId] = btn.dataset.wsAct.split(":")
-        state.activeHomeId = wsId
+        state.activeFolderId = wsId
         state.menuOpen = false
         state.modal = { view }
         render()
       })
     })
 
-    const activeSkill =
-      home.skills.find((s) => s.id === state.selectedSkillId && s.ui) ||
-      home.skills.find((s) => s.ui) ||
-      home.skills[0]
-    state.selectedSkillId = activeSkill.id
-    skCountEl.textContent = String(home.skills.length)
+    const activeTool =
+      folder.tools.find((s) => s.id === state.selectedToolId && s.ui) ||
+      folder.tools.find((s) => s.ui) ||
+      folder.tools[0]
+    state.selectedToolId = activeTool.id
+    skCountEl.textContent = String(folder.tools.length)
 
-    skListEl.innerHTML = home.skills
+    skListEl.innerHTML = folder.tools
       .map((sk) => {
-        const selected = sk.ui && sk.id === activeSkill.id
+        const selected = sk.ui && sk.id === activeTool.id
 
         return `
         <div class="sc-sm-row-wrap${selected ? " active" : ""}">
@@ -319,14 +319,14 @@ export function mountStudioShowcase(root, options = {}) {
 
     skListEl.querySelectorAll("[data-sk]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const sk = home.skills.find((s) => s.id === btn.dataset.sk)
+        const sk = folder.tools.find((s) => s.id === btn.dataset.sk)
         if (!sk) return
         if (sk.ui) {
-          state.selectedSkillId = sk.id
+          state.selectedToolId = sk.id
           render()
         } else {
           state.menuOpen = false
-          state.modal = { view: "promptware", skillId: sk.id }
+          state.modal = { view: "promptware", toolId: sk.id }
           render()
         }
       })
@@ -335,40 +335,40 @@ export function mountStudioShowcase(root, options = {}) {
       btn.addEventListener("click", (e) => {
         e.stopPropagation()
         state.menuOpen = false
-        state.modal = { view: "promptware", skillId: btn.dataset.skPw }
+        state.modal = { view: "promptware", toolId: btn.dataset.skPw }
         render()
       })
     })
 
-    tkTitleEl.textContent = activeSkill.title
-    newBabaBtn.textContent = `Open ${activeSkill.title}`
-    const openCount = babas.filter((t) => t.homeId === home.id && t.skillId === activeSkill.id && t.open).length
+    tkTitleEl.textContent = activeTool.title
+    newBabaBtn.textContent = `Open ${activeTool.title}`
+    const openCount = babas.filter((t) => t.folderId === folder.id && t.toolId === activeTool.id && t.open).length
     tkListEl.innerHTML = `<div class="sc-sm-empty">${
-      openCount > 0 ? `${openCount} open in the bar below` : `${activeSkill.summary}`
+      openCount > 0 ? `${openCount} open in the bar below` : `${activeTool.summary}`
     }</div>`
   }
 
   function renderBar() {
-    const orderedHomes = [
-      HOMES.find((w) => w.id === "acme-api"),
-      HOMES.find((w) => w.id === "ledger"),
-      HOMES.find((w) => w.id === "studio-kit"),
-      HOMES.find((w) => w.id === "growth-desk"),
-      HOMES.find((w) => w.id === "cutroom"),
+    const orderedFolders = [
+      FOLDERS.find((w) => w.id === "acme-api"),
+      FOLDERS.find((w) => w.id === "ledger"),
+      FOLDERS.find((w) => w.id === "studio-kit"),
+      FOLDERS.find((w) => w.id === "growth-desk"),
+      FOLDERS.find((w) => w.id === "cutroom"),
     ].filter(Boolean)
 
-    const groupsHtml = orderedHomes
-      .map((home) => {
-        const openBabas = babas.filter((t) => t.homeId === home.id && t.open)
+    const groupsHtml = orderedFolders
+      .map((folder) => {
+        const openBabas = babas.filter((t) => t.folderId === folder.id && t.open)
         if (openBabas.length === 0) return ""
-        const collapsed = state.collapsedGroups.has(home.id)
+        const collapsed = state.collapsedGroups.has(folder.id)
         const hasActive = openBabas.some((t) => t.babaId === state.activeBabaId)
         const tabsHtml = collapsed
           ? ""
           : openBabas
               .map(
                 (t) => `
-                <button type="button" class="sc-bar-tab${t.babaId === state.activeBabaId ? " active" : ""}" data-bar-tab="${esc(t.babaId)}" title="${esc(home.name)} · ${esc(t.name)} (${esc(t.babaId)})">
+                <button type="button" class="sc-bar-tab${t.babaId === state.activeBabaId ? " active" : ""}" data-bar-tab="${esc(t.babaId)}" title="${esc(folder.name)} · ${esc(t.name)} (${esc(t.babaId)})">
                   ${identiconSvg(t.babaId, 18)}
                   <span>${esc(t.name)}</span>
                 </button>`,
@@ -377,8 +377,8 @@ export function mountStudioShowcase(root, options = {}) {
 
         return `
           <div class="sc-bar-group">
-            <button type="button" class="sc-bar-ws${collapsed && hasActive ? " active" : ""}" data-bar-home="${esc(home.id)}" title="${esc(home.name)} (${esc(home.domain)}) · click to ${collapsed ? "expand" : "collapse"}">
-              <span class="sc-ws-sq lg mono ${home.tone}">${esc(home.badge)}</span>
+            <button type="button" class="sc-bar-ws${collapsed && hasActive ? " active" : ""}" data-bar-folder="${esc(folder.id)}" title="${esc(folder.name)} (${esc(folder.domain)}) · click to ${collapsed ? "expand" : "collapse"}">
+              <span class="sc-ws-sq lg mono ${folder.tone}">${esc(folder.badge)}</span>
               ${collapsed ? `<span class="sc-bar-cnt mono">${openBabas.length}</span>` : ""}
             </button>
             ${tabsHtml}
@@ -395,19 +395,19 @@ export function mountStudioShowcase(root, options = {}) {
       render()
     })
 
-    barEl.querySelectorAll("[data-bar-home]").forEach((btn) => {
+    barEl.querySelectorAll("[data-bar-folder]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const wsId = btn.dataset.barHome
+        const wsId = btn.dataset.barFolder
         const collapsing = !state.collapsedGroups.has(wsId)
         if (collapsing) {
           state.collapsedGroups.add(wsId)
           const active = state.activeBabaId ? getBaba(state.activeBabaId) : null
-          if (active && active.homeId === wsId) {
+          if (active && active.folderId === wsId) {
             state.activeBabaId = null
           }
         } else {
           state.collapsedGroups.delete(wsId)
-          state.activeHomeId = wsId
+          state.activeFolderId = wsId
         }
         render()
       })
@@ -440,13 +440,13 @@ export function mountStudioShowcase(root, options = {}) {
 
   function renderUrl() {
     const page = state.modal
-      ? state.modal.view === "promptware" && state.modal.skillId
-        ? `/skills/${state.modal.skillId}`
+      ? state.modal.view === "promptware" && state.modal.toolId
+        ? `/tools/${state.modal.toolId}`
         : `/${state.modal.view}`
       : state.activeBabaId
         ? `/babas/${state.activeBabaId}`
         : ""
-    const nextUrl = `localhost:7777/${state.activeHomeId}${page}`
+    const nextUrl = `localhost:7777/${state.activeFolderId}${page}`
     if (urlEl) {
       urlEl.textContent = nextUrl
     }
@@ -483,15 +483,15 @@ export function mountStudioShowcase(root, options = {}) {
 
   openPwBtn.addEventListener("click", () => {
     state.menuOpen = false
-    state.modal = { view: "promptware", skillId: state.selectedSkillId }
+    state.modal = { view: "promptware", toolId: state.selectedToolId }
     render()
   })
 
   newBabaBtn.addEventListener("click", () => {
-    const home = getHome()
+    const folder = getFolder()
     const target =
-      babas.find((t) => t.homeId === home.id && t.skillId === state.selectedSkillId) ||
-      babas.find((t) => t.homeId === home.id)
+      babas.find((t) => t.folderId === folder.id && t.toolId === state.selectedToolId) ||
+      babas.find((t) => t.folderId === folder.id)
     if (target) {
       focusBaba(target.babaId)
     }
@@ -511,7 +511,7 @@ export function mountStudioShowcase(root, options = {}) {
   render()
 
   return {
-    openSkill,
+    openTool,
     openReview({ resolved = false } = {}) {
       const t = getBaba("review-77b9")
       if (!t) return
@@ -530,7 +530,7 @@ export function mountStudioShowcase(root, options = {}) {
       focusBaba("budget-50d1")
     },
     openAudit(wsId = "acme-api") {
-      state.activeHomeId = wsId
+      state.activeFolderId = wsId
       state.menuOpen = false
       state.modal = { view: "audit" }
       render()

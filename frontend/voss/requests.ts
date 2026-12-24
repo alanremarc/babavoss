@@ -18,8 +18,8 @@ import type {
   ApiResetBabaResponse,
   ApiRestartResponse,
   ApiServiceActionResponse,
-  ApiSkillsResponse,
-  ApiSkillSummary,
+  ApiToolsResponse,
+  ApiToolSummary,
   ApiStatusResponse,
   ApiUndoResponse,
   SettingsSnapshot,
@@ -39,7 +39,7 @@ type Refusable<T> = T & { readonly error?: { readonly message: string } }
 const BY_PERSON = { "x-baba-consent": "user-confirmed" }
 
 /** The folder a request is about. Without one the voss takes the folder it was started in. */
-const about = (folder: string | null): string => (folder ? `homeDir=${encodeURIComponent(folder)}` : "")
+const about = (folder: string | null): string => (folder ? `folder=${encodeURIComponent(folder)}` : "")
 const babaUrl = (babaId: string): string => `/__api/babas/${encodeURIComponent(babaId)}`
 const send = (method: "POST" | "PATCH", body: object): RequestInit => ({ method, body: JSON.stringify(body) })
 
@@ -79,19 +79,19 @@ export async function readSettings(api: VossApi): Promise<SettingsSnapshot | nul
 /** The folders that babas point at and the worktrees beside them, and `folder` even when no baba points at it. */
 export const listFolders = (api: VossApi, folder: string | null): Promise<ApiFoldersResponse> => ask(api, `/__api/folders?${about(folder)}`, {})
 
-/** What a skill can offer in one folder. */
-export interface FolderSkills {
-  readonly skills: readonly ApiSkillSummary[]
+/** What a tool can offer in one folder. */
+export interface FolderTools {
+  readonly tools: readonly ApiToolSummary[]
   readonly promptware: readonly SkillSummary[]
 }
 
-export async function readFolderSkills(api: VossApi, folder: string): Promise<FolderSkills> {
+export async function readFolderTools(api: VossApi, folder: string): Promise<FolderTools> {
   const [firmware, promptware] = await Promise.all([
-    ask<ApiSkillsResponse>(api, `/__api/skills?${about(folder)}&scope=home`, {}),
-    ask<SkillsView>(api, `/__api/promptware?${about(folder)}&scope=home`, {}),
+    ask<ApiToolsResponse>(api, `/__api/tools?${about(folder)}&scope=folder`, {}),
+    ask<SkillsView>(api, `/__api/promptware?${about(folder)}&scope=folder`, {}),
   ])
 
-  return { skills: firmware.skills, promptware: promptware.skills }
+  return { tools: firmware.tools, promptware: promptware.skills }
 }
 
 /** What a typed path leads to. Throws the voss's reason when that is neither a folder nor firmware. */
@@ -103,16 +103,16 @@ export const readPlace = (api: VossApi, path: string, folder: string | null): Pr
 /** Every baba of the voss, those asleep too. */
 export const listBabas = (api: VossApi): Promise<ApiBabasResponse> => ask(api, "/__api/babas?all=1&peek=1", {})
 
-export const openBaba = (api: VossApi, skill: string, babaId: string): Promise<ApiOpenBabaResponse> =>
-  ask(api, "/__api/babas", send("POST", { skill, babaId }))
+export const openBaba = (api: VossApi, tool: string, babaId: string): Promise<ApiOpenBabaResponse> =>
+  ask(api, "/__api/babas", send("POST", { tool, babaId }))
 
 /** Makes a baba that points at the folder. */
-export const newBaba = (api: VossApi, skill: string, folder: string): Promise<ApiOpenBabaResponse> =>
-  ask(api, "/__api/babas", send("POST", { skill, homeDir: folder }))
+export const newBaba = (api: VossApi, tool: string, folder: string): Promise<ApiOpenBabaResponse> =>
+  ask(api, "/__api/babas", send("POST", { tool, folder }))
 
 /** Makes a baba that points at the folder, from a firmware file. */
 export const giveFile = (api: VossApi, file: string, folder: string): Promise<ApiGiveResponse> =>
-  ask(api, "/__api/give", send("POST", { file, homeDir: folder }))
+  ask(api, "/__api/give", send("POST", { file, folder }))
 
 export const closeBaba = (api: VossApi, babaId: string): Promise<ApiCloseBabaResponse> => ask(api, `${babaUrl(babaId)}/close`, send("POST", {}))
 
@@ -154,11 +154,11 @@ export const saveSettings = (
 ): Promise<SettingsSnapshot> =>
   api("/__api/settings", send("PATCH", { ...patch, ...(resetKeys !== undefined ? { resetKeys } : {}) }))
 
-// The audit, and a skill's promptware
+// The audit, and a tool's promptware
 
-/** The record of the voss. `folder` and `skill` each narrow it. */
-export function readAudit(api: VossApi, folder: string | null, skill?: string): Promise<ApiAuditResponse> {
-  const params = new URLSearchParams({ ...(skill ? { skill } : {}), ...(folder ? { homeDir: folder } : {}) })
+/** The record of the voss. `folder` and `tool` each narrow it. */
+export function readAudit(api: VossApi, folder: string | null, tool?: string): Promise<ApiAuditResponse> {
+  const params = new URLSearchParams({ ...(tool ? { tool } : {}), ...(folder ? { folder } : {}) })
 
   return api(`/__api/audit?${params}`)
 }
@@ -166,9 +166,9 @@ export function readAudit(api: VossApi, folder: string | null, skill?: string): 
 export const saveAuditSettings = (api: VossApi, patch: ApiAuditSettingsPatchRequest): Promise<unknown> =>
   api("/__api/audit/settings", send("PATCH", patch))
 
-/** Null when the folder has no such skill. */
-export async function readSkill(api: VossApi, folder: string | null, skill: string): Promise<SkillDetailView | null> {
-  const res = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(skill)}?${about(folder)}&scope=home`)
+/** Null when the folder has no such tool. */
+export async function readTool(api: VossApi, folder: string | null, tool: string): Promise<SkillDetailView | null> {
+  const res = await api<SkillDetailView>(`/__api/promptware/${encodeURIComponent(tool)}?${about(folder)}&scope=folder`)
 
   return res && "slug" in res ? res : null
 }

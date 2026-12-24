@@ -1,10 +1,10 @@
-// What every part of a tab shares: where it is, the babas, the folders and their skills, the settings, and how to ask the voss
+// What every part of a tab shares: where it is, the babas, the folders and their tools, the settings, and how to ask the voss
 
 import { createContext, useContext } from "react"
 import type {
   ApiFolder,
   ApiServiceActionResponse,
-  ApiSkillSummary,
+  ApiToolSummary,
   ApiStatusResponse,
   HeldCall,
   SettingsSnapshot,
@@ -13,7 +13,7 @@ import type {
   StudioSettings,
   StudioSettingsPatch,
 } from "../../sdk/contracts/index.ts"
-import type { SkillEntry } from "../core/skill-entry.ts"
+import type { ToolEntry } from "../core/tool-entry.ts"
 import type { VossApi } from "../voss/connection.ts"
 import type { Babas } from "./use-babas.ts"
 
@@ -29,15 +29,15 @@ export interface StudioContextValue extends Babas {
   readonly folders: readonly ApiFolder[]
   /** The other checkouts of their repositories, which no baba points at. */
   readonly worktrees: readonly ApiFolder[]
-  /** The skills of `here`. */
-  readonly skills: readonly ApiSkillSummary[]
-  /** One entry per skill of `here`, with its babas. */
-  readonly skillEntries: readonly SkillEntry[]
-  /** The entries of every folder whose skills were read, by its path. */
-  readonly entriesIn: ReadonlyMap<string, readonly SkillEntry[]>
-  /** Reads the skills of one folder. */
+  /** The tools of `here`. */
+  readonly tools: readonly ApiToolSummary[]
+  /** One entry per tool of `here`, with its babas. */
+  readonly toolEntries: readonly ToolEntry[]
+  /** The entries of every folder whose tools were read, by its path. */
+  readonly entriesIn: ReadonlyMap<string, readonly ToolEntry[]>
+  /** Reads the tools of one folder. */
   readonly look: (path: string) => Promise<void>
-  /** Reads the skills of every folder, for as long as it was last called with true. */
+  /** Reads the tools of every folder, for as long as it was last called with true. */
   readonly lookEverywhere: (every: boolean) => void
   readonly status: ApiStatusResponse | null
   /** Host calls waiting for the person's answer. */
@@ -50,14 +50,14 @@ export interface StudioContextValue extends Babas {
   readonly previewSettings: (patch: StudioSettingsPatch) => void
   /** Drops the values of `resetKeys` first, or every value when the list is empty. */
   readonly updateSettings: (patch: StudioSettingsPatch, resetKeys?: readonly StudioSettingKey[]) => Promise<void>
-  /** Goes on with the baba of this skill that changed last, or starts its first one. */
-  readonly continueSkill: (entry: SkillEntry) => void
+  /** Goes on with the baba of this tool that changed last, or starts its first one. */
+  readonly continueTool: (entry: ToolEntry) => void
   readonly refreshStatus: () => Promise<ApiStatusResponse | null>
   readonly installVossService: () => Promise<ApiServiceActionResponse>
   readonly removeVossService: () => Promise<ApiServiceActionResponse>
   readonly restartVoss: () => Promise<void>
   readonly notify: (text: string) => void
-  /** Reads the babas, the folders, their skills, the status and the settings again. */
+  /** Reads the babas, the folders, their tools, the status and the settings again. */
   readonly rescan: () => Promise<void>
 }
 

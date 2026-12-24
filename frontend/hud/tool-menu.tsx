@@ -1,17 +1,17 @@
 // The menu of the firmware of a folder: what it is for, a new baba from it, and its pages
 
-import { type SkillEntry, skillPageOf } from "../core/skill-entry.ts"
-import { skillPlace } from "../core/studio-routes.ts"
-import { BlueprintAvatar } from "../parts/skill-face.tsx"
+import { type ToolEntry, toolPageOf } from "../core/tool-entry.ts"
+import { toolPlace } from "../core/studio-routes.ts"
+import { FirmwareAvatar } from "../parts/tool-face.tsx"
 import { MenuAction, MenuActions, MenuHead } from "./menu.tsx"
 
-export function SkillMenu({
+export function ToolMenu({
   entry,
   go,
   onNew,
   close,
 }: {
-  readonly entry: SkillEntry
+  readonly entry: ToolEntry
   /** Shows a page of it, in its folder. */
   readonly go: (place: string) => void
   /** Makes a new baba from it. */
@@ -24,9 +24,9 @@ export function SkillMenu({
   }
 
   return (
-    <div data-slot="skill-menu" data-skill={entry.skill} className="flex flex-col">
-      <MenuHead mark={<BlueprintAvatar src={entry.avatar} className="h-5" />}>
-        <span className="truncate font-semibold">{entry.skill}</span>
+    <div data-slot="tool-menu" data-tool={entry.tool} className="flex flex-col">
+      <MenuHead mark={<FirmwareAvatar src={entry.avatar} className="h-5" />}>
+        <span className="truncate font-semibold">{entry.tool}</span>
       </MenuHead>
       {entry.description && (
         <p className="line-clamp-4 px-3 pb-2.5 text-meta text-muted-foreground" title={entry.description}>
@@ -39,16 +39,16 @@ export function SkillMenu({
             New baba
           </MenuAction>
         )}
-        <MenuAction action="show-skill" onRun={then(() => go(skillPageOf(entry)))}>
-          Show skill
+        <MenuAction action="show-tool" onRun={then(() => go(toolPageOf(entry)))}>
+          Show tool
         </MenuAction>
-        {entry.hasBlueprint && (
-          <MenuAction action="skill-audit" onRun={then(() => go(skillPlace(entry.skill, "/audit")))}>
+        {entry.hasFirmware && (
+          <MenuAction action="tool-audit" onRun={then(() => go(toolPlace(entry.tool, "/audit")))}>
             Audit
           </MenuAction>
         )}
         {entry.hasSettings && (
-          <MenuAction action="skill-settings" onRun={then(() => go(skillPlace(entry.skill, "/settings")))}>
+          <MenuAction action="tool-settings" onRun={then(() => go(toolPlace(entry.tool, "/settings")))}>
             Settings
           </MenuAction>
         )}

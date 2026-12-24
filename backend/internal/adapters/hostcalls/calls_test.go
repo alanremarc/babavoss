@@ -24,17 +24,17 @@ type callBench struct {
 }
 
 func newCallBench(t *testing.T, declared *contracts.DeclaredPaths, gate contracts.CallGate) *callBench {
-	home := canonicalizeHome(t.TempDir())
+	folder := canonicalizeFolder(t.TempDir())
 	audit := newMemAuditLog()
 	calls := NewRunner(audit.Append, gate)
 	t.Cleanup(func() { _ = calls.Close() })
 	return &callBench{t: t, calls: calls, audit: audit, callCtx: contracts.CallContext{
-		BabaID: "p-1", Skill: makeTestSkill(home, declared), HomeDir: home,
+		BabaID: "p-1", Tool: makeTestTool(folder, declared), Folder: folder,
 	}}
 }
 
 // name has the firmware name its calls.
-func (b *callBench) name(calls ...contracts.NamedCall) { b.callCtx.Skill.About.Calls = calls }
+func (b *callBench) name(calls ...contracts.NamedCall) { b.callCtx.Tool.About.Calls = calls }
 
 // run executes a call and returns the one event it recorded, with its JSON form.
 func (b *callBench) run(method contracts.HostCallName, params any) (contracts.AuditEvent, string, error) {
@@ -162,7 +162,7 @@ func TestGateRefusalsNeverRunTheCall(t *testing.T) {
 			t.Fatalf("%s: got error %v, event %s", code, err, raw)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(b.callCtx.HomeDir, "ran")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(b.callCtx.Folder, "ran")); !os.IsNotExist(err) {
 		t.Fatalf("a refused call ran")
 	}
 

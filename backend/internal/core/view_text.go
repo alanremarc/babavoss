@@ -127,7 +127,7 @@ func FormatNotices(notices []contracts.BabaNotice) string {
 	lines := make([]string, 0, len(notices))
 	for _, n := range notices {
 		if n.Kind == contracts.BabaNoticeAnswered {
-			lines = append(lines, fmt.Sprintf("notice: %s (%s): %s", n.Skill, n.BabaID, n.Text))
+			lines = append(lines, fmt.Sprintf("notice: %s (%s): %s", n.Tool, n.BabaID, n.Text))
 			continue
 		}
 		var label string
@@ -139,7 +139,7 @@ func FormatNotices(notices []contracts.BabaNotice) string {
 		default:
 			label = "reloaded"
 		}
-		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Skill, n.BabaID))
+		lines = append(lines, fmt.Sprintf("notice: %s: %s (%s)", label, n.Tool, n.BabaID))
 	}
 	return strings.Join(lines, "\n")
 }

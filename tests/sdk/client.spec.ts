@@ -1,14 +1,14 @@
 // Unit specs for what a page is written with: its connection to the baba and to the settings, and where there is none
 
 import { afterEach, describe, expect, it } from "bun:test"
-import { type BabaScreen, connectBaba, connectSkillSettings, getBabaId, getPageKind, type ViewChange } from "../../sdk/client/index.ts"
-import type { SkillSettingsBridge } from "../../sdk/contracts/index.ts"
+import { type BabaScreen, connectBaba, connectToolSettings, getBabaId, getPageKind, type ViewChange } from "../../sdk/client/index.ts"
+import type { ToolSettingsBridge } from "../../sdk/contracts/index.ts"
 
 interface Page {
   __BABA_ID?: string
   __BABA_PAGE?: "screen" | "settings"
   __babaScreen?: BabaScreen
-  __babaSkillSettings?: SkillSettingsBridge
+  __babaToolSettings?: ToolSettingsBridge
 }
 
 const page = globalThis as unknown as Page
@@ -17,7 +17,7 @@ afterEach(() => {
   delete page.__BABA_ID
   delete page.__BABA_PAGE
   delete page.__babaScreen
-  delete page.__babaSkillSettings
+  delete page.__babaToolSettings
 })
 
 describe("sdk/client", () => {
@@ -68,7 +68,7 @@ describe("sdk/client", () => {
 
   it("throws where no voss served the page", () => {
     expect(() => connectBaba()).toThrow("__babaScreen")
-    expect(() => connectSkillSettings()).toThrow("__babaSkillSettings")
+    expect(() => connectToolSettings()).toThrow("__babaToolSettings")
   })
 
   it("says which page of which baba this is", () => {

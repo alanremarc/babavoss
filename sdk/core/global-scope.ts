@@ -1,4 +1,4 @@
-// Where the voss leaves what a program and a screen need: `window`, or the VM's global object
+// Where the voss leaves what firmware and a screen need: `window`, or the VM's global object
 
 import type { BabaBootstrapEnv } from "../contracts/index.ts"
 

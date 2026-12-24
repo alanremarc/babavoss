@@ -1,4 +1,4 @@
-// End-to-end check that a program's `text` reaches an agent: the `baba` binary prints it in place of the facts, and later only the parts that changed
+// End-to-end check that a firmware's `text` reaches an agent: the `baba` binary prints it in place of the facts, and later only the parts that changed
 
 import { afterEach, describe, expect, it } from "bun:test"
 import { cp, mkdtemp, rm } from "node:fs/promises"
@@ -22,17 +22,17 @@ afterEach(async () => {
 describe("a view told in text", () => {
   it("is what an agent reads: whole at first, then the changed parts, and in a 409", async () => {
     const dataDir = await mkdtemp(join(tmpdir(), "baba-text-data-"))
-    const home = await mkdtemp(join(tmpdir(), "baba-text-home-"))
+    const folder = await mkdtemp(join(tmpdir(), "baba-text-folder-"))
 
-    tempDirs.push(dataDir, home)
-    await cp(CANVAS, join(home, "skills", "canvas"), { recursive: true })
-    const voss = await startVoss({ dataDir, home })
+    tempDirs.push(dataDir, folder)
+    await cp(CANVAS, join(folder, "skills", "canvas"), { recursive: true })
+    const voss = await startVoss({ dataDir, folder })
 
     running.push(voss)
 
-    const baba = (...args: string[]) => runBaba(args, { dataDir, cwd: home })
+    const baba = (...args: string[]) => runBaba(args, { dataDir, cwd: folder })
 
-    expect((await baba("skills")).stdout).toContain("  canvas — Make one to draft and explore an idea in space")
+    expect((await baba("tools")).stdout).toContain("  canvas — Make one to draft and explore an idea in space")
 
     const opened = await baba("open", "canvas", "--json")
     const id = (JSON.parse(opened.stdout) as { babaId: string }).babaId

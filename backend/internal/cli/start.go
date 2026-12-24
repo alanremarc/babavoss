@@ -49,7 +49,7 @@ func (s *session) startVoss(ctx context.Context) (*contracts.VossInfo, error) {
 	args := []string{
 		"voss", "start", "--foreground",
 		"--data", s.dataDir,
-		"--home", s.homeDir,
+		"--folder", s.folder,
 	}
 	env := append(os.Environ(), "BABAVOSS_DATA="+s.dataDir) // the last value of a name counts
 	if s.Flags.Port != nil {

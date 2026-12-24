@@ -32,9 +32,9 @@ func bodyRoute[B, T any](answer func(ctx context.Context, body B) (T, error)) fu
 func (v *Voss) apiListBabas(r *http.Request) (any, error) {
 	query := r.URL.Query()
 	res, err := v.listBabas(r.Context(), query.Get("all") == "1", query.Get("peek") != "1")
-	if here := v.homeFromQuery(r); here != "" {
+	if here := v.folderFromQuery(r); here != "" {
 		distance := func(baba contracts.ApiBabaSummary) int {
-			if v.abs(baba.HomeDir) == here {
+			if v.abs(baba.Folder) == here {
 				return 0
 			}
 			return 1

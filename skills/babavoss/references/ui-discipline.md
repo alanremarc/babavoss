@@ -1,6 +1,6 @@
 # What Every Screen Must Obey
 
-Read this whenever you build or review a skill's `ui/`. Draw it with whatever fits: the [`babavoss/ui` kit](./ui-kit.md) by default, or Three.js, PixiJS, Canvas, SVG, WebGL, Svelte, WASM, or plain DOM. Every baba has its own origin, so any library works. These seven rules hold for all of them.
+Read this whenever you build or review a tool's `ui/`. Draw it with whatever fits: the [`babavoss/ui` kit](./ui-kit.md) by default, or Three.js, PixiJS, Canvas, SVG, WebGL, Svelte, WASM, or plain DOM. Every baba has its own origin, so any library works. These seven rules hold for all of them.
 
 ---
 
@@ -29,7 +29,7 @@ Conditional state must never alter intrinsic box geometry; reserve the envelope 
   - *Naive:* Flip `active ? "font-medium" : "font-normal"`, mount `border-l-2`, or reserve an invisible inline gap for a conditional badge/dot inside a horizontal sequence (`A › B › C`), causing either sibling jumps or asymmetric holes that overshoot underlines.
   - *Leap:* Reserve space vertically (`min-h-5`) or at a trailing edge — never as an invisible hole inside an inline chain. For horizontal tabs/chains, stack an `inline-grid` `invisible` `aria-hidden` `font-medium` ghost copy for bold-on-active, float conditional counts/dots out-of-flow (`absolute` top-right superscript inside existing padding) or render the zero-state quietly, and use fixed padding + tint fills (`bg-primary/12`) for toggles.
 - **Mode- or layer-specific sections above shared controls**
-  - *Naive:* Put a context-only section (e.g., `Home`) above shared sections (`Appearance`, `Interface`) so switching tabs shifts everything below.
+  - *Naive:* Put a context-only section (e.g., `Folder`) above shared sections (`Appearance`, `Interface`) so switching tabs shifts everything below.
   - *Leap:* Order invariant-first: pin shared anchors at the top and append context-specific blocks below.
 - **Scrollbars or dynamic readouts resizing containers**
   - *Naive:* Let an `8px` scrollbar pop in/out or proportional digits (`95%` → `100%`) shift centered columns and neighboring controls.

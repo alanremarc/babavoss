@@ -1,6 +1,6 @@
 // Per-route net-diff and optimistic concurrency view/response contracts
 
-import type { ActionDescriptor, BabaView } from "./program.ts"
+import type { ActionDescriptor, BabaView } from "./firmware.ts"
 
 export type FactChangeKind = "added" | "changed" | "removed"
 

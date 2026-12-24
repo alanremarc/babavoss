@@ -59,14 +59,14 @@ func ask[T any](
 	}
 }
 
-// timed is an answer with the time the program was given for the request.
+// timed is an answer with the time the firmware was given for the request.
 type timed[T any] struct {
 	value T
 	at    time.Time
 }
 
-// askView asks for the view at route, "/" when it is empty, and completes what the program left out. at is the time the
-// program was given for it.
+// askView asks for the view at route, "/" when it is empty, and completes what the firmware left out. at is the time the
+// firmware was given for it.
 func (v *Voss) askView(ctx context.Context, op *operation, vm contracts.VM, route string) (view contracts.BabaView, at time.Time, err error) {
 	route = cmp.Or(route, "/")
 	answer, err := ask(ctx, v, op, vm, contracts.CallCause{Route: route},
@@ -88,7 +88,7 @@ func (v *Voss) askView(ctx context.Context, op *operation, vm contracts.VM, rout
 	return view, answer.at, nil
 }
 
-// askAct runs an action. at is the time the program was given for it.
+// askAct runs an action. at is the time the firmware was given for it.
 func (v *Voss) askAct(ctx context.Context, op *operation, vm contracts.VM, req actRequest) (result contracts.ActResult, at time.Time, err error) {
 	answer, err := ask(ctx, v, op, vm, contracts.CallCause{Action: req.action, Route: req.route},
 		func(ctx context.Context, cause *contracts.CallCause) (timed[contracts.ActResult], error) {
@@ -103,7 +103,7 @@ func (v *Voss) askDump(ctx context.Context, vm contracts.VM) (any, error) {
 		func(ctx context.Context, _ *contracts.CallCause) (any, error) { return vm.Dump(ctx) })
 }
 
-// askBoot has the program meet the body it goes on from, or make the first one when found is nil.
+// askBoot has the firmware meet the body it goes on from, or make the first one when found is nil.
 func (v *Voss) askBoot(ctx context.Context, vm contracts.VM, found *contracts.Found) error {
 	_, err := ask(ctx, v, nil, vm, contracts.CallCause{},
 		func(ctx context.Context, _ *contracts.CallCause) (struct{}, error) {

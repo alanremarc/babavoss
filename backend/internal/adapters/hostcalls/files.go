@@ -194,7 +194,7 @@ func (r *Runner) watchFile(
 	return contracts.FsWatchResult{WatchID: watchID}, nil
 }
 
-// writeFile writes a file whole. A program gets the system's own error, without the step it came from.
+// writeFile writes a file whole. Firmware gets the system's own error, without the step it came from.
 func writeFile(path string, content []byte) error {
 	if err := files.WriteAtomic(path, content); err != nil {
 		return errors.Unwrap(err)

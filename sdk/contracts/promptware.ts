@@ -143,7 +143,7 @@ export type SkillSummary = {
   readonly title: string
   readonly path: string
   readonly userHome: boolean
-  readonly hasBlueprint: boolean
+  readonly hasFirmware: boolean
   readonly thesis: string
   readonly posture: string
   readonly gates: GateKind[]
@@ -157,7 +157,7 @@ export type SkillSummary = {
 export type SkillsView = {
   readonly title: string
   readonly how: string
-  readonly home: string
+  readonly folder: string
   readonly skills: SkillSummary[]
 }
 
@@ -166,7 +166,7 @@ export type SkillDetailView = {
   readonly slug: string
   readonly title: string
   readonly path: string
-  readonly hasBlueprint: boolean
+  readonly hasFirmware: boolean
   readonly thesis: string
   readonly boundary: string
   readonly mapped: boolean

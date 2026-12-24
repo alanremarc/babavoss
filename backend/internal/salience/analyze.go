@@ -22,15 +22,15 @@ var (
 
 // AnalyzeSkillInput holds the inputs needed to analyze a skill's promptware files.
 type AnalyzeSkillInput struct {
-	Slug         string
-	Title        string
-	Path         string
-	UserHome     bool
-	HasBlueprint bool
-	Files        []PromptDoc
+	Slug        string
+	Title       string
+	Path        string
+	UserHome    bool
+	HasFirmware bool
+	Files       []PromptDoc
 }
 
-// AnalyzedSkill pairs the Level 1 home summary with the Level 2+ detail view.
+// AnalyzedSkill pairs the Level 1 folder summary with the Level 2+ detail view.
 type AnalyzedSkill struct {
 	Summary SkillSummary    `json:"summary"`
 	Detail  SkillDetailView `json:"detail"`
@@ -336,18 +336,18 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 	}
 
 	summary := SkillSummary{
-		At:           "/-/skills/" + input.Slug,
-		Slug:         input.Slug,
-		Title:        title,
-		Path:         input.Path,
-		UserHome:     input.UserHome,
-		HasBlueprint: input.HasBlueprint,
-		Thesis:       parsed.Thesis,
-		Posture:      posture,
-		Gates:        gates,
-		Mapped:       mapped,
-		Draft:        draft,
-		Status:       status,
+		At:          "/-/tools/" + input.Slug,
+		Slug:        input.Slug,
+		Title:       title,
+		Path:        input.Path,
+		UserHome:    input.UserHome,
+		HasFirmware: input.HasFirmware,
+		Thesis:      parsed.Thesis,
+		Posture:     posture,
+		Gates:       gates,
+		Mapped:      mapped,
+		Draft:       draft,
+		Status:      status,
 		Counts: SkillCounts{
 			Framings: len(enrichedFramings),
 			Attend:   totalAttend,
@@ -364,24 +364,24 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 	}
 
 	detail := SkillDetailView{
-		At:           "/-/skills/" + input.Slug,
-		Slug:         input.Slug,
-		Title:        title,
-		Path:         input.Path,
-		HasBlueprint: input.HasBlueprint,
-		Thesis:       parsed.Thesis,
-		Boundary:     parsed.Boundary,
-		Mapped:       mapped,
-		Draft:        draft,
-		Status:       status,
-		Budget:       budget,
-		Framings:     enrichedFramings,
-		Situations:   parsed.Situations,
-		Cues:         parsed.Cues,
-		Leaps:        parsed.Leaps,
-		Taste:        parsed.Taste,
-		Diagnostics:  diagnostics,
-		Files:        annotatedFiles,
+		At:          "/-/tools/" + input.Slug,
+		Slug:        input.Slug,
+		Title:       title,
+		Path:        input.Path,
+		HasFirmware: input.HasFirmware,
+		Thesis:      parsed.Thesis,
+		Boundary:    parsed.Boundary,
+		Mapped:      mapped,
+		Draft:       draft,
+		Status:      status,
+		Budget:      budget,
+		Framings:    enrichedFramings,
+		Situations:  parsed.Situations,
+		Cues:        parsed.Cues,
+		Leaps:       parsed.Leaps,
+		Taste:       parsed.Taste,
+		Diagnostics: diagnostics,
+		Files:       annotatedFiles,
 	}
 
 	return AnalyzedSkill{

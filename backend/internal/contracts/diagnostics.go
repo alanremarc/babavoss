@@ -33,7 +33,7 @@ const (
 type DiagnosticFinding struct {
 	Kind     DiagnosticKind     `json:"kind"`
 	Severity DiagnosticSeverity `json:"severity"`
-	Skill    string             `json:"skill"`
+	Tool     string             `json:"tool"`
 	Message  string             `json:"message"`
 	Count    *int               `json:"count,omitempty"`
 	Metric   *float64           `json:"metric,omitempty"`

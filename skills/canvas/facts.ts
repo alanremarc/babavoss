@@ -1,6 +1,6 @@
-// What a canvas's view holds: the one shape its program makes, and its text and its screen both read
+// What a canvas's view holds: the one shape its firmware makes, and its text and its screen both read
 
-/** Every card is this wide. The program decides a card's size, so the text and the screen agree on what stands close. */
+/** Every card is this wide. The firmware decides a card's size, so the text and the screen agree on what stands close. */
 export const CARD_WIDTH = 240
 
 export const SIDES = ["right", "below", "left", "above"] as const

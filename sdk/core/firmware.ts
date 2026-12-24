@@ -1,53 +1,53 @@
-// What a program is written with: `registerBaba` gives it to the voss, `getHost` reaches outside, `defineBlueprint` keeps its state
+// What firmware is written with: `registerBaba` gives it to the voss, `getHost` reaches outside, `defineFirmware` keeps its state
 
-import type { About, ActContext, ActResult, BabaProgram, BabaView, Found, Host } from "../contracts/index.ts"
+import type { About, ActContext, ActResult, BabaFirmware, BabaView, Found, Host } from "../contracts/index.ts"
 import { getScope } from "./global-scope.ts"
 import { cloneJson, withActions } from "./json.ts"
 
-/** Sets `window.__baba`: the program the voss runs. */
-export function registerBaba<T extends BabaProgram>(program: T): T {
-  getScope().__baba = program
+/** Sets `window.__baba`: the firmware the voss runs. */
+export function registerBaba<T extends BabaFirmware>(firmware: T): T {
+  getScope().__baba = firmware
 
-  return program
+  return firmware
 }
 
-/** What a program calls when it reaches for anything outside itself. */
+/** What firmware calls when it reaches for anything outside itself. */
 export function getHost(): Host {
   const host = getScope().__babaHost
 
   if (!host) {
-    throw new Error("window.__babaHost is not there: this code is not the program of a baba")
+    throw new Error("window.__babaHost is not there: this code is not the firmware of a baba")
   }
 
   return host
 }
 
-export interface BlueprintSpec<TState> {
-  /** The form of the body this program writes, by name and number: "canvas/1". */
+export interface FirmwareSpec<TState> {
+  /** The form of the body this firmware writes, by name and number: "canvas/1". */
   readonly form: string
-  /** What the blueprint is called, and what a baba of it is for. */
+  /** What the firmware is called, and what a baba of it is for. */
   readonly about: About
   /** Returns the state to run with: the first one when `found` is null, or the one found. Throws to refuse it. */
   readonly boot: (found: Found | null) => TState
   readonly view: (state: Readonly<TState>, route: string) => BabaView | Promise<BabaView>
   /** Tells a view in words for an agent. It gets the view alone, never the state. */
-  readonly text?: BabaProgram["text"]
+  readonly text?: BabaFirmware["text"]
   readonly act: (
     state: TState,
     action: string,
     payload: unknown,
     context?: ActContext,
   ) => ActResult | Promise<ActResult>
-  /** The blueprint's own rule for the name and the avatar of a new baba. */
-  readonly birth?: BabaProgram["birth"]
+  /** The firmware's own rule for the name and the avatar of a new baba. */
+  readonly birth?: BabaFirmware["birth"]
   readonly enforceOfferedActions?: boolean
 }
 
-export function defineBlueprint<TState>(spec: BlueprintSpec<TState>): BabaProgram {
+export function defineFirmware<TState>(spec: FirmwareSpec<TState>): BabaFirmware {
   let current: { state: TState } | null = null
   const booted = (): { state: TState } => {
     if (!current) {
-      throw new Error("this program has no state yet: the host must boot it first")
+      throw new Error("this firmware has no state yet: the host must boot it first")
     }
 
     return current

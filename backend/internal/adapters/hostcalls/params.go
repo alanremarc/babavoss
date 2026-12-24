@@ -52,14 +52,14 @@ func (r *Runner) prepare(
 	method contracts.HostCallName,
 	params any,
 	named contracts.NamedCall,
-	home string,
+	folder string,
 	callCtx contracts.CallContext,
 ) (preparedCall, error) {
 	call := preparedCall{check: contracts.CallCheck{
-		Skill:    callCtx.Skill.Name,
+		Tool:     callCtx.Tool.Name,
 		Call:     method,
-		HomeDir:  filepath.ToSlash(home),
-		Declared: callCtx.Skill.About.Paths,
+		Folder:   filepath.ToSlash(folder),
+		Declared: callCtx.Tool.About.Paths,
 	}}
 
 	resolveTarget := func(target string) (string, error) {
@@ -67,7 +67,7 @@ func (r *Runner) prepare(
 		if target == "" {
 			return "", nil
 		}
-		resolved, canonical, err := resolveCanonicalPath(target, home)
+		resolved, canonical, err := resolveCanonicalPath(target, folder)
 		if err != nil {
 			return "", notDeclared(fmt.Sprintf("failed to canonicalize path %q: %v", target, err))
 		}
@@ -110,9 +110,9 @@ func (r *Runner) prepare(
 			return call, invalidParams(method, err)
 		}
 		call.target = core.ExecTarget(p.Command, p.Args, named)
-		canonicalCwd := home
+		canonicalCwd := folder
 		if p.Cwd != "" {
-			_, canonicalCwd, err = resolveCanonicalPath(p.Cwd, home)
+			_, canonicalCwd, err = resolveCanonicalPath(p.Cwd, folder)
 			if err != nil {
 				return call, notDeclared(fmt.Sprintf("failed to canonicalize cwd %q: %v", p.Cwd, err))
 			}

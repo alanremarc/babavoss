@@ -12,7 +12,7 @@ import type { PaletteRow } from "../core/palette.ts"
 import { pathOfUrl, placeIn } from "../core/studio-routes.ts"
 import { BabaAvatar } from "../parts/baba-face.tsx"
 import { BranchName, FolderMark } from "../parts/folder-face.tsx"
-import { BlueprintAvatar } from "../parts/skill-face.tsx"
+import { FirmwareAvatar } from "../parts/tool-face.tsx"
 import { VossMark } from "../parts/voss-face.tsx"
 import { Menu, MenuDots, type MenuOf } from "./menu.tsx"
 import { MARK, ROW } from "./row.ts"
@@ -109,20 +109,20 @@ function faceOf(row: PaletteRow, state: RowState): Face {
       const { entry } = row
 
       return {
-        mark: <BlueprintAvatar src={entry.avatar} className="h-5" />,
+        mark: <FirmwareAvatar src={entry.avatar} className="h-5" />,
         name: (
           <>
-            <span className="shrink-0 font-medium">{entry.skill}</span>
+            <span className="shrink-0 font-medium">{entry.tool}</span>
             <span className="min-w-0 truncate text-meta text-muted-foreground">{entry.description}</span>
           </>
         ),
         note: (
           <>
             {row.from && <span className={cn(NOTE, "max-w-40 truncate")}>{row.from}</span>}
-            {state.named && <span className={NOTE}>{entry.opensBabas ? "New baba" : "Skill"}</span>}
+            {state.named && <span className={NOTE}>{entry.opensBabas ? "New baba" : "Tool"}</span>}
           </>
         ),
-        label: entry.opensBabas ? `New ${entry.skill} baba${row.from ? ` in ${row.from}` : ""}` : `The ${entry.skill} skill`,
+        label: entry.opensBabas ? `New ${entry.tool} baba${row.from ? ` in ${row.from}` : ""}` : `The ${entry.tool} tool`,
         title: entry.description,
       }
     }

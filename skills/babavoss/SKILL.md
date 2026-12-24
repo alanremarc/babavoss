@@ -3,14 +3,14 @@ name: babavoss
 description: >-
   Use to open Baba Studio on a project, to see which babas a project has or can make,
   to read or change a baba through the `baba` CLI, to handle its `409`, `422`, or `202`
-  answers, to write or rebuild a blueprint, or to fix one from audit findings and journal notes.
+  answers, to write or rebuild firmware, or to fix it from audit findings and journal notes.
 ---
 
 # babavoss
 
-> A **baba** is one folder with a program and its state. The **voss** is the program that runs the babas of this machine. You and the person change the same state, so read before you act, and never work around it.
+> A **baba** is one folder with firmware and its state. The **voss** is the program that runs the babas of this machine. You and the person change the same state, so read before you act, and never work around it.
 
-- **Blueprint, baba:** the voss makes babas from a blueprint, and many can point at one folder. `baba skills` lists the blueprints of a folder and says when to make a baba from each.
+- **Firmware, baba:** the voss makes babas from firmware, and many can point at one folder. `baba tools` lists the tools of a folder and says when to make a baba from each.
 - **Folder:** where a baba's files and programs are looked for. The voss keeps the baba itself. Each git worktree is a folder of its own.
 - **Asleep, awake, shown:** a baba sleeps on disk, runs in the voss, or runs while a browser tab shows it. Any read or action wakes it with its state.
 
@@ -25,8 +25,8 @@ description: >-
 
 ```text
 baba list [--all]                             babas marked [awake] or [shown]; --all adds [asleep]
-baba skills                                   blueprints in this folder, and when to make a baba from each
-baba open <skill> [--id <babaId>]             make a baba, or wake that one; prints its URL, opens no browser
+baba tools                                    tools in this folder, and when to make a baba from each
+baba open <tool> [--id <babaId>]              make a baba, or wake that one; prints its URL, opens no browser
 baba give <file> [--to <babaId>]              make a baba from a firmware file, or hand the file to that baba
 baba <babaId> [route] [--full]                read; later reads show only what changed
 baba <babaId> [route] <action> k=v --gen N    act; N is the gen you last read
@@ -36,25 +36,25 @@ baba avatar <babaId> [file.svg]               draw it a new avatar, or give it a
 baba reset | reload | close <babaId>          clear, restart, put to sleep
 baba snapshots <babaId>                       states kept before a reset, an undo, or new firmware's first write
 baba undo <babaId> [gen]                      put back the newest snapshot, or the one of that gen
-baba <babaId|skill> journal "<text>"          tell the skill's author what misled you
+baba <babaId|tool> journal "<text>"           tell the tool's author what misled you
 baba diagnose [babaId]                        what the audit log says went wrong
 ```
 
 - **Attend — A baba explains itself:** Its first read says what it is for and how to work with it, and each later read only what changed. Follow that text. Working on a baba needs no other skill.
-- ~~Address the skill~~ → **Address a `babaId`:** A bare skill name is refused. Look in `baba list --all` for a baba about the same subject before you make a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/name`) works wherever a `babaId` does, and so does `name` alone, from any folder.
+- ~~Address the tool~~ → **Address a `babaId`:** A bare tool name is refused. Look in `baba list --all` for a baba about the same subject before you make a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/name`) works wherever a `babaId` does, and so does `name` alone, from any folder.
 - **Mute — Renaming it for its subject:** Its title already says that. Rename a baba only when the person asks.
 - **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
 - **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
 - **Attend — `202`, waiting (exit code `4`):** The person must approve a host call. Tell them which one, share the URL, and do not repeat the action. Your next `baba` command says how it ended.
 - **Mute — Going around a no:** `E_DECLINED` and `E_OFF` are the person's decision. Never do the same thing in the shell. Stop and ask.
 - **Mute — Editing state files:** Never write into the voss's data folder.
-- **Attend — Trouble leaves a note:** If a skill or a baba was wrong or unclear, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
+- **Attend — Trouble leaves a note:** If a tool or a baba was wrong or unclear, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
 
-## When writing or fixing a skill
+## When writing or fixing a tool
 
 - **What is settled about a good baba: one view told as text and as a screen, what belongs in its state** → [references/authoring.md](references/authoring.md)
 - **`firmware.ts` with `about`, `form` and `boot`, `text`, `host.*` calls, builds, `story()` specs** → [references/protocol.md](references/protocol.md)
-- **A screen from the `babavoss/ui` kit, and skill settings** → [references/ui-kit.md](references/ui-kit.md)
+- **A screen from the `babavoss/ui` kit, and tool settings** → [references/ui-kit.md](references/ui-kit.md)
 - **What any screen must obey, whatever draws it** → [references/ui-discipline.md](references/ui-discipline.md)
-- **Fixing a skill from audit findings and the journal** → [references/evolving.md](references/evolving.md)
+- **Fixing a tool from audit findings and the journal** → [references/evolving.md](references/evolving.md)
 - **Boundary:** Tests never touch `~/.babavoss` or port `7777`. Run them with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0`.

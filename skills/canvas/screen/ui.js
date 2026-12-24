@@ -8,7 +8,7 @@ import {
   require_jsx_runtime,
   require_jsx_dev_runtime
 } from "./chunk-index-5gtcqgy5.js";
-__chunks(import.meta.url,["wh8mqr98","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
+__chunks(import.meta.url,["rm6gaarv","6v0qv2fx","5gtcqgy5"],[["./ui.js",2],["./chunk-markdown-render-6v0qv2fx.js",2],["./chunk-index-5gtcqgy5.js"]],0);
 
 // node_modules/scheduler/cjs/scheduler.development.js
 var require_scheduler_development = __commonJS(function(exports) {
@@ -24868,7 +24868,7 @@ function mountScreen(Page, options) {
     import_client.createRoot(root).render(/* @__PURE__ */ jsx_dev_runtime2.jsxDEV(TooltipProvider2, {
       children: Settings ? /* @__PURE__ */ jsx_dev_runtime2.jsxDEV(Settings, {}, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime2.jsxDEV("div", {
         className: "flex h-dvh items-center justify-center bg-background p-6 text-body text-muted-foreground",
-        children: "No settings component registered for this skill."
+        children: "No settings component registered for this tool."
       }, undefined, false, undefined, this)
     }, undefined, false, undefined, this));
     return;
@@ -24877,9 +24877,9 @@ function mountScreen(Page, options) {
     children: /* @__PURE__ */ jsx_dev_runtime2.jsxDEV(Page, {}, undefined, false, undefined, this)
   }, undefined, false, undefined, this));
 }
-// sdk/ui/layouts/skill-settings.tsx
+// sdk/ui/layouts/tool-settings.tsx
 var import_react9 = __toESM(require_react(), 1);
-var SkillSettingsContext = import_react9.createContext(null);
+var ToolSettingsContext = import_react9.createContext(null);
 // sdk/ui/layouts/frame.tsx
 var import_react15 = __toESM(require_react(), 1);
 

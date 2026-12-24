@@ -28,7 +28,7 @@ func FormatDiagnosticReport(report contracts.DiagnosticReport) string {
 
 	lines = append(lines, fmt.Sprintf("findings (%d):", len(report.Findings)))
 	for _, f := range report.Findings {
-		lines = append(lines, fmt.Sprintf("  [%s] %s (%s): %s", f.Severity, f.Skill, f.Kind, f.Message))
+		lines = append(lines, fmt.Sprintf("  [%s] %s (%s): %s", f.Severity, f.Tool, f.Kind, f.Message))
 	}
 
 	return strings.Join(lines, "\n")

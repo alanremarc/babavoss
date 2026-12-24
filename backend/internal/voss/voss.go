@@ -26,12 +26,12 @@ const vossVersion = "0.95.0"
 
 // Voss runs babas. It serves Baba Studio, the pages of its babas (*.localhost), their screens, and /__api/*.
 type Voss struct {
-	dataDir        string
-	defaultHomeDir string // the folder of a request that names none
-	requestedPort  int
-	mode           contracts.VossRunMode
-	token          string // protects /__api/*
-	bootID         string
+	dataDir       string
+	defaultFolder string // the folder of a request that names none
+	requestedPort int
+	mode          contracts.VossRunMode
+	token         string // protects /__api/*
+	bootID        string
 
 	files         contracts.Files
 	machine       contracts.Machine
@@ -45,10 +45,10 @@ type Voss struct {
 	audit         contracts.AuditLog
 	journal       contracts.JournalStore
 	self          contracts.VossStore
-	skills        contracts.SkillRegistry
+	tools         contracts.ToolRegistry
 	given         contracts.GivenStore
 	promptware    promptware
-	watchSkills   contracts.WatchSkills // nil when nothing is watched
+	watchTools    contracts.WatchTools // nil when nothing is watched
 	newService    contracts.NewServiceManager
 	restart       func()
 	exit          func(code int)
@@ -73,7 +73,7 @@ type Voss struct {
 	runMu     sync.RWMutex
 	server    *http.Server
 	ln        net.Listener
-	watcher   contracts.SkillWatcher
+	watcher   contracts.ToolWatcher
 	boundPort int
 	startedAt time.Time
 	stopped   bool
@@ -136,8 +136,8 @@ func (v *Voss) Start(ctx context.Context) (contracts.VossInfo, error) {
 	v.server = srv
 	v.boundPort = tcpAddr.Port
 	v.startedAt = startedAt
-	if v.watchSkills != nil {
-		if watcher, err := v.watchSkills(v.firmwareChanged, v.promptwareChanged); err == nil {
+	if v.watchTools != nil {
+		if watcher, err := v.watchTools(v.firmwareChanged, v.promptwareChanged); err == nil {
 			v.watcher = watcher
 		}
 	}

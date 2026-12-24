@@ -6,7 +6,7 @@ type StudioEventKind string
 
 const (
 	StudioEventBabasChanged    StudioEventKind = "babas_changed"
-	StudioEventSkillsChanged   StudioEventKind = "skills_changed"
+	StudioEventToolsChanged    StudioEventKind = "tools_changed"
 	StudioEventSettingsChanged StudioEventKind = "settings_changed"
 	StudioEventAuditEvent      StudioEventKind = "audit_event"
 	StudioEventBabaReloaded    StudioEventKind = "baba_reloaded"

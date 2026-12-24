@@ -2,19 +2,19 @@
 
 import type { HeldCall } from "./calls.ts"
 import type { SkillsView } from "./promptware.ts"
-import type { ApiBabaSummary, ApiFolder, ApiSkillSummary, ApiStatusResponse } from "./rpc.ts"
+import type { ApiBabaSummary, ApiFolder, ApiToolSummary, ApiStatusResponse } from "./rpc.ts"
 import type { SettingsSnapshot, StudioSettings } from "./settings.ts"
 
 /** What the page starts with. */
 export interface StudioInitialState {
   /** The folder the address is about: the one it names, or the one its baba points at. */
-  readonly homeDir?: string
+  readonly folder?: string
   readonly folders: readonly ApiFolder[]
   readonly worktrees: readonly ApiFolder[]
   /** Every baba of the voss, those asleep too. */
   readonly babas: readonly ApiBabaSummary[]
-  /** The skills and the promptware of `homeDir`. */
-  readonly skills: readonly ApiSkillSummary[]
+  /** The tools and the promptware of `folder`. */
+  readonly tools: readonly ApiToolSummary[]
   readonly promptware?: SkillsView
   /** Every call that waits. */
   readonly calls: readonly HeldCall[]

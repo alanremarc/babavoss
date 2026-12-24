@@ -1,4 +1,4 @@
-// The settings of Studio and of skills: what counts, and what the person set.
+// The settings of Studio and of tools: what counts, and what the person set.
 package contracts
 
 // AppearanceMode selects light, dark, or system appearance.
@@ -88,11 +88,11 @@ type SettingsSnapshot struct {
 	File      string              `json:"file"`
 }
 
-// SkillSettingsSnapshot is what the person set for one skill, and the file that keeps it. The skill knows its defaults.
-type SkillSettingsSnapshot struct {
-	Skill string         `json:"skill"`
-	Set   map[string]any `json:"set"`
-	File  string         `json:"file"`
+// ToolSettingsSnapshot is what the person set for one tool, and the file that keeps it. The tool knows its defaults.
+type ToolSettingsSnapshot struct {
+	Tool string         `json:"tool"`
+	Set  map[string]any `json:"set"`
+	File string         `json:"file"`
 }
 
 // DefaultStudioSettings are the built-in Studio appearance defaults.

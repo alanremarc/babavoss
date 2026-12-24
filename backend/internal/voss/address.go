@@ -22,7 +22,7 @@ func (v *Voss) studioURL(babaID, name string) string {
 }
 
 // babaAt finds the id of the baba an address names: "baba", or "voss/baba". The last part is a baba's name or its id. A
-// single word that names no baba answers "", for it may be a skill.
+// single word that names no baba answers "", for it may be a tool.
 func (v *Voss) babaAt(ctx context.Context, target string) (string, error) {
 	target = strings.TrimSpace(target)
 	addr, ok := core.SplitAddress(target)

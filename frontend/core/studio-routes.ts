@@ -6,8 +6,8 @@ import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
 export type StudioRoute =
   | { readonly kind: "palette" }
   | { readonly kind: "audit" }
-  | { readonly kind: "skill"; readonly skill: string }
-  | { readonly kind: "skill-audit"; readonly skill: string }
+  | { readonly kind: "tool"; readonly tool: string }
+  | { readonly kind: "tool-audit"; readonly tool: string }
   | { readonly kind: "baba"; readonly babaId: string }
 
 export const AUDIT = "/-/audit"
@@ -17,8 +17,8 @@ export function babaPlace(babaId: string): string {
   return `/${encodeURIComponent(babaId)}`
 }
 
-export function skillPlace(skill: string, view: "" | "/audit" | "/settings" = ""): string {
-  return `/-/skills/${encodeURIComponent(skill)}${view}`
+export function toolPlace(tool: string, view: "" | "/audit" | "/settings" = ""): string {
+  return `/-/tools/${encodeURIComponent(tool)}${view}`
 }
 
 /** A place without the folder it is about. */
@@ -40,15 +40,15 @@ export function placeIn(place: string, folder: string | null): string {
 
 const partsOf = (place: string): readonly string[] => pathOfPlace(place).split("/").filter(Boolean)
 
-const isSkillPlace = (place: string): boolean => place.startsWith("/-/skills/")
+const isToolPlace = (place: string): boolean => place.startsWith("/-/tools/")
 
 /**
- * The place that `to` leads to from another one. The pages of a skill are those of one folder's skill, so moving
+ * The place that `to` leads to from another one. The pages of a tool are those of one folder's tool, so moving
  * between them, and up from them, stays with that folder.
  */
 export function placeFrom(from: string, to: string): string {
   const path = pathOfPlace(to)
-  const stays = isSkillPlace(from) && (isSkillPlace(path) || path === "/")
+  const stays = isToolPlace(from) && (isToolPlace(path) || path === "/")
 
   return placeIn(path, folderOf(to) ?? (stays ? folderOf(from) : null))
 }
@@ -82,8 +82,8 @@ export function parseRoute(place: string): StudioRoute {
   if (first && first !== "-") {
     return { kind: "baba", babaId: decodeURIComponent(first) }
   }
-  if (section === "skills" && name) {
-    return { kind: view === "audit" && more.length === 0 ? "skill-audit" : "skill", skill: decodeURIComponent(name) }
+  if (section === "tools" && name) {
+    return { kind: view === "audit" && more.length === 0 ? "tool-audit" : "tool", tool: decodeURIComponent(name) }
   }
 
   return { kind: section === "audit" && !name ? "audit" : "palette" }
@@ -92,33 +92,33 @@ export function parseRoute(place: string): StudioRoute {
 /** The page a route shows. */
 export type PageScope =
   | { readonly kind: "voss"; readonly view: "audit" }
-  | { readonly kind: "skill"; readonly skillSlug: string; readonly view: "promptware" | "audit" }
+  | { readonly kind: "tool"; readonly toolSlug: string; readonly view: "promptware" | "audit" }
 
 /** Null for a baba, and where nothing is in view. */
 export function pageOf(route: StudioRoute): PageScope | null {
   switch (route.kind) {
     case "audit":
       return { kind: "voss", view: "audit" }
-    case "skill-audit":
-      return { kind: "skill", skillSlug: route.skill, view: "audit" }
-    case "skill":
-      return { kind: "skill", skillSlug: route.skill, view: "promptware" }
+    case "tool-audit":
+      return { kind: "tool", toolSlug: route.tool, view: "audit" }
+    case "tool":
+      return { kind: "tool", toolSlug: route.tool, view: "promptware" }
     default:
       return null
   }
 }
 
-/** Whose settings: Studio's own (`null` skill), or one skill's. */
+/** Whose settings: Studio's own (`null` tool), or one tool's. */
 export interface SettingsScope {
-  readonly skill: string | null
+  readonly tool: string | null
 }
 
 /** Whose settings a place asks for, if any. */
 export function settingsScopeOf(place: string): SettingsScope | null {
   if (pathOfPlace(place) === SETTINGS) {
-    return { skill: null }
+    return { tool: null }
   }
   const [, , name, view, ...more] = partsOf(place)
 
-  return isSkillPlace(place) && view === "settings" && more.length === 0 ? { skill: decodeURIComponent(name!) } : null
+  return isToolPlace(place) && view === "settings" && more.length === 0 ? { tool: decodeURIComponent(name!) } : null
 }

@@ -1,4 +1,4 @@
-// What agents write in the journal of a folder about a skill, and the trouble each entry was written after.
+// What agents write in the journal of a folder about a tool, and the trouble each entry was written after.
 package contracts
 
 const (
@@ -20,18 +20,18 @@ type JournalAnchor struct {
 // JournalEntry is one line of testimony. The author writes Text; the CLI and the voss stamp everything else.
 type JournalEntry struct {
 	TS     string     `json:"ts"`
-	Skill  string     `json:"skill"`
+	Tool   string     `json:"tool"`
 	Text   string     `json:"text"`
 	Actor  AuditActor `json:"actor"`
 	BabaID string     `json:"babaId,omitempty"`
-	// HomeDir is the checkout the author worked in. One journal serves every worktree of a repository.
-	HomeDir string `json:"homeDir,omitempty"`
+	// Folder is the checkout the author worked in. One journal serves every worktree of a repository.
+	Folder string `json:"folder,omitempty"`
 	// Session names the agent session that wrote the entry, as "<harness>:<id>", so a reader can open its transcript.
 	Session string         `json:"session,omitempty"`
 	Gen     int            `json:"gen,omitempty"`
 	Version string         `json:"version,omitempty"`
 	After   *JournalAnchor `json:"after,omitempty"`
-	// Stale is derived on read, never stored: the skill has been rebuilt since this entry was written.
+	// Stale is derived on read, never stored: the tool has been rebuilt since this entry was written.
 	Stale bool `json:"stale,omitempty"`
 }
 
@@ -41,11 +41,11 @@ type JournalFile struct {
 	Entries       []JournalEntry `json:"entries"`
 }
 
-// ApiJournalWriteRequest is sent to POST /__api/journal. Target is a babaId or a skill name.
+// ApiJournalWriteRequest is sent to POST /__api/journal. Target is a babaId or a tool name.
 type ApiJournalWriteRequest struct {
 	Target  string `json:"target"`
 	Text    string `json:"text"`
-	HomeDir string `json:"homeDir,omitempty"`
+	Folder  string `json:"folder,omitempty"`
 	Session string `json:"session,omitempty"`
 }
 

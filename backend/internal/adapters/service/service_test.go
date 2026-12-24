@@ -40,8 +40,8 @@ func TestBuildUnitAndDetectRunMode(t *testing.T) {
 	if !strings.Contains(linux.Text, "/opt/baba/run.ts") {
 		t.Fatal("expected entry path in systemd unit")
 	}
-	if strings.Contains(linux.Text, "--home") {
-		t.Fatal("systemd unit must not contain --home")
+	if strings.Contains(linux.Text, "--folder") {
+		t.Fatal("systemd unit must not contain --folder")
 	}
 
 	// Custom XDG_CONFIG_HOME on Linux + special characters escaping in systemd.

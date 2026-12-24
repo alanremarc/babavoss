@@ -1,6 +1,6 @@
-// Example homes for the showcase: design, programming, personal finance, social media, and video
+// Example folders for the showcase: design, programming, personal finance, social media, and video
 
-export const HOMES = [
+export const FOLDERS = [
   {
     id: "studio-kit",
     name: "studio-kit",
@@ -23,7 +23,7 @@ export const HOMES = [
         { name: "Noisy gen churn", metric: "2×", fix: "Mark swatch hover previews quiet: true." },
       ],
     },
-    skills: [
+    tools: [
       {
         id: "tokens",
         title: "Tokens",
@@ -73,7 +73,7 @@ export const HOMES = [
         { name: "Noisy gen churn", metric: "3×", fix: "Mark focus transitions quiet: true." },
       ],
     },
-    skills: [
+    tools: [
       {
         id: "review",
         title: "Review",
@@ -121,7 +121,7 @@ export const HOMES = [
         { name: "Diff amplification", metric: "14%", fix: "Return only mutated envelope rows after categorise()." },
       ],
     },
-    skills: [
+    tools: [
       {
         id: "budget",
         title: "Budget",
@@ -170,7 +170,7 @@ export const HOMES = [
         { name: "Vague answer", metric: "1×", fix: "Return exact missing slot id on validation refusal." },
       ],
     },
-    skills: [
+    tools: [
       {
         id: "campaigns",
         title: "Campaigns",
@@ -218,7 +218,7 @@ export const HOMES = [
         { name: "Noisy gen churn", metric: "2×", fix: "Keep playhead scrub quiet: true; commit only on release." },
       ],
     },
-    skills: [
+    tools: [
       {
         id: "cutlist",
         title: "Cutlist",

@@ -1,4 +1,4 @@
-// Lists: the babas and the skills there are, and the links to babas.
+// Lists: the babas and the tools there are, and the links to babas.
 package voss
 
 import (
@@ -12,36 +12,36 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// listSkills lists the skills a baba of a folder can use.
-func (v *Voss) listSkills(ctx context.Context, homeDir string, scope contracts.SkillScope) (contracts.ApiSkillsResponse, error) {
-	discovered, err := v.skills.Discover(ctx, homeDir)
+// listTools lists the tools a baba of a folder can use.
+func (v *Voss) listTools(ctx context.Context, folder string, scope contracts.SkillScope) (contracts.ApiToolsResponse, error) {
+	discovered, err := v.tools.Discover(ctx, folder)
 	if err != nil {
-		return contracts.ApiSkillsResponse{}, err
+		return contracts.ApiToolsResponse{}, err
 	}
-	skills := make([]contracts.ApiSkillSummary, 0, len(discovered))
-	for _, skill := range discovered {
-		if (scope == contracts.ScopePerson && skill.Source != contracts.SkillSourceGlobal) ||
-			(scope == contracts.ScopeHome && skill.Source != contracts.SkillSourceHome) {
+	tools := make([]contracts.ApiToolSummary, 0, len(discovered))
+	for _, tool := range discovered {
+		if (scope == contracts.ScopePerson && tool.Source != contracts.ToolSourceGlobal) ||
+			(scope == contracts.ScopeFolder && tool.Source != contracts.ToolSourceFolder) {
 			continue
 		}
-		summary := contracts.ApiSkillSummary{
-			Name:         skill.Name,
-			Description:  skill.About.Description,
-			Version:      skill.Version,
-			VersionLabel: skill.About.Version,
-			Path:         skill.File,
-			Source:       skill.Source,
-			HasUI:        skill.HasUI,
-			HasSettings:  skill.About.Settings && skill.HasUI,
-			Broken:       skill.Broken,
-			Avatar:       blueprintAvatarURL(homeDir, skill.Name, skill.Avatar),
+		summary := contracts.ApiToolSummary{
+			Name:         tool.Name,
+			Description:  tool.About.Description,
+			Version:      tool.Version,
+			VersionLabel: tool.About.Version,
+			Path:         tool.File,
+			Source:       tool.Source,
+			HasUI:        tool.HasUI,
+			HasSettings:  tool.About.Settings && tool.HasUI,
+			Broken:       tool.Broken,
+			Avatar:       firmwareAvatarURL(folder, tool.Name, tool.Avatar),
 		}
-		if skill.About.Paths != nil {
-			summary.Paths = *skill.About.Paths
+		if tool.About.Paths != nil {
+			summary.Paths = *tool.About.Paths
 		}
-		skills = append(skills, summary)
+		tools = append(tools, summary)
 	}
-	return contracts.ApiSkillsResponse{Skills: skills}, nil
+	return contracts.ApiToolsResponse{Tools: tools}, nil
 }
 
 // listBabas lists the babas that are awake, and the sleeping ones when asked, with what an agent has not been told yet.
@@ -74,7 +74,7 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 			RunsElsewhere: runsElsewhere(baba.Claim),
 		}
 		if saved := baba.Save; saved != nil {
-			row.Skill, row.HomeDir, row.Name, row.Title, row.Change = saved.Skill, saved.HomeDir, saved.Name, saved.Title, saved.Change
+			row.Tool, row.Folder, row.Name, row.Title, row.Change = saved.Tool, saved.Folder, saved.Name, saved.Title, saved.Change
 			row.Gen, row.UpdatedAt = saved.Gen, saved.SavedAt
 			avatars[baba.BabaID], files[baba.BabaID] = saved.Avatar, saved.Firmware
 		}
@@ -89,7 +89,7 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		if !hasFolder {
 			row = contracts.ApiBabaSummary{BabaID: open.BabaID, Status: contracts.BabaAsleep, Route: "/"}
 		}
-		row.Skill, row.HomeDir, row.Open = open.Skill, cmp.Or(row.HomeDir, open.HomeDir), true
+		row.Tool, row.Folder, row.Open = open.Tool, cmp.Or(row.Folder, open.Folder), true
 		row.Title, row.Name = cmp.Or(row.Title, open.Title), cmp.Or(row.Name, open.Name)
 		row.UpdatedAt = cmp.Or(row.UpdatedAt, open.OpenedAt)
 		avatars[open.BabaID] = cmp.Or(avatars[open.BabaID], open.Avatar)
@@ -102,7 +102,7 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 
 	for _, info := range v.babas.List(false) {
 		row := inFolder[info.BabaID]
-		row.BabaID, row.Skill, row.HomeDir = info.BabaID, info.Skill, info.HomeDir
+		row.BabaID, row.Tool, row.Folder = info.BabaID, info.Tool, info.Folder
 		row.Status, row.Gen, row.Route, row.UpdatedAt = info.Status, info.Gen, info.Route, info.UpdatedAt
 		row.Saved = row.Saved || info.Gen > 0
 		if baba := v.liveBaba(info.BabaID); baba != nil {
@@ -114,8 +114,8 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 	}
 
 	type reading struct {
-		skill *contracts.DiscoveredSkill
-		err   error
+		tool *contracts.DiscoveredTool
+		err  error
 	}
 	readings := make(map[string]reading) // many babas share a file
 	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
@@ -123,18 +123,18 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		row.Avatar = babaAvatarURL(id, avatars[id])
 		at, read := readings[files[id]]
 		if !read {
-			at.skill, at.err = v.firmwareAt(ctx, row.HomeDir, files[id])
+			at.tool, at.err = v.firmwareAt(ctx, row.Folder, files[id])
 			readings[files[id]] = at
 		}
 		drawn := ""
-		if at.skill != nil {
-			drawn = at.skill.Avatar
+		if at.tool != nil {
+			drawn = at.tool.Avatar
 		}
-		row.BlueprintAvatar = blueprintAvatarURL(row.HomeDir, row.Skill, drawn) + "&baba=" + url.QueryEscape(id)
+		row.FirmwareAvatar = firmwareAvatarURL(row.Folder, row.Tool, drawn) + "&baba=" + url.QueryEscape(id)
 		if row.Status == contracts.BabaAsleep && !row.RunsElsewhere {
-			row.Waits = waitsNow(v.liveBaba(id), at.skill, at.err)
+			row.Waits = waitsNow(v.liveBaba(id), at.tool, at.err)
 		}
-		row.URL, row.StudioURL = v.babaURL(row.Skill, id), v.studioURL(id, row.Name)
+		row.URL, row.StudioURL = v.babaURL(row.Tool, id), v.studioURL(id, row.Name)
 		row.Address = core.JoinAddress(v.address(), addressPart(id, row.Name))
 		babas = append(babas, row)
 	}
@@ -153,6 +153,6 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 }
 
 // babaURL is where a baba's own page lives. Each baba has an origin of its own.
-func (v *Voss) babaURL(skill, babaID string) string {
-	return fmt.Sprintf("http://%s.%s.localhost:%d/", skill, babaID, v.port())
+func (v *Voss) babaURL(tool, babaID string) string {
+	return fmt.Sprintf("http://%s.%s.localhost:%d/", tool, babaID, v.port())
 }

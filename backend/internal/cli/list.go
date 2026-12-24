@@ -1,4 +1,4 @@
-// `baba list` and `baba skills`: what the voss has, and what this folder can make.
+// `baba list` and `baba tools`: what the voss has, and what this folder can make.
 package cli
 
 import (
@@ -14,34 +14,34 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-func (s *session) skills(ctx context.Context) (int, error) {
-	path := "/__api/skills?homeDir=" + url.QueryEscape(s.homeDir)
-	return ask(ctx, s, http.MethodGet, path, nil, "Failed to list skills", func(data contracts.ApiSkillsResponse) {
+func (s *session) tools(ctx context.Context) (int, error) {
+	path := "/__api/tools?folder=" + url.QueryEscape(s.folder)
+	return ask(ctx, s, http.MethodGet, path, nil, "Failed to list tools", func(data contracts.ApiToolsResponse) {
 		fmt.Fprintf(s.Stdout, "studio: http://localhost:%d/\n", s.voss.Port)
-		if len(data.Skills) == 0 {
-			fmt.Fprintln(s.Stdout, "  (no skills discovered)")
+		if len(data.Tools) == 0 {
+			fmt.Fprintln(s.Stdout, "  (no tools discovered)")
 			return
 		}
-		for _, skill := range data.Skills {
-			fmt.Fprintln(s.Stdout, skillLine(skill))
+		for _, tool := range data.Tools {
+			fmt.Fprintln(s.Stdout, toolLine(tool))
 		}
 	})
 }
 
-// skillLine says which firmware a folder can use and, in its own words, when to make a baba from it, or why it is broken.
-func skillLine(skill contracts.ApiSkillSummary) string {
-	line := "  " + skill.Name
-	if what := strings.TrimSpace(skill.Description); what != "" {
+// toolLine says which firmware a folder can use and, in its own words, when to make a baba from it, or why it is broken.
+func toolLine(tool contracts.ApiToolSummary) string {
+	line := "  " + tool.Name
+	if what := strings.TrimSpace(tool.Description); what != "" {
 		line += " — " + what
 	}
-	if skill.Broken != "" {
-		line += "  (broken) " + strings.Join(strings.Fields(skill.Broken), " ") + "  " + skill.Path
+	if tool.Broken != "" {
+		line += "  (broken) " + strings.Join(strings.Fields(tool.Broken), " ") + "  " + tool.Path
 	}
 	return line
 }
 
 func (s *session) list(ctx context.Context) (int, error) {
-	path := "/__api/babas?homeDir=" + url.QueryEscape(s.homeDir)
+	path := "/__api/babas?folder=" + url.QueryEscape(s.folder)
 	if s.Flags.All {
 		path += "&all=1"
 	}
@@ -51,7 +51,7 @@ func (s *session) list(ctx context.Context) (int, error) {
 		}
 		fmt.Fprintf(s.Stdout, "studio: http://localhost:%d/\n", s.voss.Port)
 		if len(data.Babas) == 0 {
-			fmt.Fprintln(s.Stdout, "  (no open babas — open one in Baba Studio or run `baba open <skill>`)")
+			fmt.Fprintln(s.Stdout, "  (no open babas — open one in Baba Studio or run `baba open <tool>`)")
 			return
 		}
 		for _, p := range data.Babas {
@@ -59,13 +59,13 @@ func (s *session) list(ctx context.Context) (int, error) {
 				s.Stdout,
 				"  %s  %s  [%s]  gen=%d  %s  %s\n",
 				p.BabaID,
-				p.Skill,
+				p.Tool,
 				p.Status,
 				p.Gen,
 				p.Route,
 				p.StudioURL,
 			)
-			for _, line := range describeBaba(p, s.homeDir, time.Now()) {
+			for _, line := range describeBaba(p, s.folder, time.Now()) {
 				fmt.Fprintf(s.Stdout, "      %s\n", line)
 			}
 		}
@@ -94,8 +94,8 @@ func describeBaba(p contracts.ApiBabaSummary, here string, now time.Time) []stri
 		parts = append(parts, change)
 	}
 	lines := []string{strings.Join(parts, "  ")}
-	if p.HomeDir != here {
-		lines = append(lines, "in "+p.HomeDir)
+	if p.Folder != here {
+		lines = append(lines, "in "+p.Folder)
 	}
 	if p.RunsElsewhere {
 		lines = append(lines, "runs in another voss on this computer")

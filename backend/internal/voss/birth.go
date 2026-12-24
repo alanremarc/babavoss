@@ -1,4 +1,4 @@
-// Birth: a baba gets its name and its avatar once, by its blueprint's rule or the default one.
+// Birth: a baba gets its name and its avatar once, by its firmware's rule or the default one.
 package voss
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// birthTimeout bounds how long a blueprint's own rule may hold up a birth.
+// birthTimeout bounds how long a firmware's own rule may hold up a birth.
 const birthTimeout = 3 * time.Second
 
 // giveBirth gives a baba its name and avatar, unless it has them. Caller has the turn.
@@ -24,7 +24,7 @@ func (v *Voss) giveBirth(ctx context.Context, baba *liveBaba) {
 	defer v.birthMu.Unlock()
 	birth, problem := v.drawBirth(ctx, baba, baba.id)
 	if problem != "" {
-		v.logf("%s (%s): %s", baba.id, baba.skill(), problem)
+		v.logf("%s (%s): %s", baba.id, baba.tool(), problem)
 	}
 	baba.setBirth(birth)
 }
@@ -56,7 +56,7 @@ func (v *Voss) drawBirth(ctx context.Context, baba *liveBaba, seed string) (birt
 		birth.Avatar = core.DefaultAvatar(seed)
 	}
 	if err := errors.Join(problems...); err != nil {
-		problem = "the blueprint's birth rule was not used: " + strings.ReplaceAll(err.Error(), "\n", "; ")
+		problem = "the firmware's birth rule was not used: " + strings.ReplaceAll(err.Error(), "\n", "; ")
 	}
 	return birth, problem
 }
@@ -76,25 +76,25 @@ func (v *Voss) namesBeside(ctx context.Context, babaID string) []string {
 	return taken
 }
 
-// askBirthRule runs the blueprint's birth rule in a VM of its own. It answers nothing when the program has no rule.
+// askBirthRule runs the firmware's birth rule in a VM of its own. It answers nothing when the firmware has no rule.
 func (v *Voss) askBirthRule(ctx context.Context, baba *liveBaba, input contracts.BirthInput) (contracts.Birth, error) {
-	program, err := v.firmwareOf(ctx, baba)
+	firmware, err := v.firmwareOf(ctx, baba)
 	if err != nil {
 		return contracts.Birth{}, nil // without it there is no rule to ask
 	}
-	if version, _ := v.withoutBirthRule.Load(program.File); version == program.Version {
+	if version, _ := v.withoutBirthRule.Load(firmware.File); version == firmware.Version {
 		return contracts.Birth{}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, birthTimeout)
 	defer cancel()
-	trial, err := v.startTrial(ctx, "trial", baba.id, program)
+	trial, err := v.startTrial(ctx, "trial", baba.id, firmware)
 	if err != nil {
 		return contracts.Birth{}, err
 	}
 	defer endVM(trial.vm)
 	birth, rule, err := trial.vm.Birth(ctx, input)
 	if err == nil && !rule {
-		v.withoutBirthRule.Store(program.File, program.Version)
+		v.withoutBirthRule.Store(firmware.File, firmware.Version)
 	}
 	return birth, err
 }

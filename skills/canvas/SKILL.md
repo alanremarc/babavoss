@@ -1,13 +1,13 @@
 ---
 name: canvas
 description: >-
-  Use when changing, trying, or debugging the canvas blueprint in `skills/canvas`.
+  Use when changing, trying, or debugging the canvas firmware in `skills/canvas`.
   Working on a canvas needs no skill: its own text says how.
 ---
 
-# The canvas blueprint
+# The canvas firmware
 
-> A canvas is where a person and an agent think in space about one question. It is also the first blueprint written as one view told twice, so a change here should keep that shape plain.
+> A canvas is where a person and an agent think in space about one question. It is also the first firmware written as one view told twice, so a change here should keep that shape plain.
 
 ## Intent
 
@@ -27,7 +27,7 @@ description: >-
 
 - **Decide in `firmware.ts` whatever both tellings must agree on,** and put it in `facts`: a card's height, the groups, the reading order. If `text.ts` and `ui/` each work it out, they will differ.
 - **A card's height follows from its text** (`heightOf`). `ui/board.tsx` draws that height and clips. Change the type size there and the constants here together, then look at a card with six lines of text.
-- **`groups` is derived in every view.** `CLOSE` decides what stands close, `GAP` how far apart the program puts cards of one group, and `GAP` must stay below `CLOSE`.
+- **`groups` is derived in every view.** `CLOSE` decides what stands close, `GAP` how far apart the firmware puts cards of one group, and `GAP` must stay below `CLOSE`.
 - **A card's id is never used twice,** so what somebody said about `c3` stays true.
 
 ## When changing it

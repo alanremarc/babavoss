@@ -33,7 +33,7 @@ func (o *openBabas) put(baba contracts.OpenBabaRecord) {
 		o.list = append(o.list, baba)
 	} else {
 		before := o.list[i]
-		baba.HomeDir, baba.Title = cmp.Or(baba.HomeDir, before.HomeDir), cmp.Or(baba.Title, before.Title)
+		baba.Folder, baba.Title = cmp.Or(baba.Folder, before.Folder), cmp.Or(baba.Title, before.Title)
 		baba.OpenedAt = before.OpenedAt
 		if baba == before {
 			return
@@ -76,8 +76,8 @@ func (v *Voss) noteOpen(baba *liveBaba) {
 	known := baba.facts()
 	v.open.put(contracts.OpenBabaRecord{
 		BabaID:   baba.id,
-		Skill:    known.skill,
-		HomeDir:  known.homeDir,
+		Tool:     known.tool,
+		Folder:   known.folder,
 		Firmware: known.firmware,
 		Title:    known.title,
 		OpenedAt: nowISO(),

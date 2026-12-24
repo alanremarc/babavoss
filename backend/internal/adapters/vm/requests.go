@@ -1,4 +1,4 @@
-// What the voss asks of a program and what the program asks of the voss, as messages through the VM's inbox.
+// What the voss asks of firmware and what the firmware asks of the voss, as messages through the VM's inbox.
 package vm
 
 import (
@@ -19,7 +19,7 @@ type message struct {
 	ID      string                    `json:"id,omitempty"`
 	Route   string                    `json:"route"`
 	Action  string                    `json:"action,omitempty"`
-	Payload any                       `json:"payload,omitempty"` // the program gets undefined for none
+	Payload any                       `json:"payload,omitempty"` // the firmware gets undefined for none
 	Found   *contracts.Found          `json:"found"`
 	Input   *contracts.BirthInput     `json:"input,omitempty"`
 	Cause   *contracts.CallCause      `json:"cause,omitempty"`
@@ -29,8 +29,8 @@ type message struct {
 	Event   *contracts.FsWatchEvent   `json:"event,omitempty"`
 }
 
-type programReply struct {
-	at     time.Time // the time the program was given for the request
+type firmwareReply struct {
+	at     time.Time // the time the firmware was given for the request
 	result json.RawMessage
 	err    error
 }
@@ -92,11 +92,11 @@ func (inst *qjsInstance) post(ctx context.Context, msg message) error {
 	}
 }
 
-// ask sends one request to the program and waits for its answer, which comes with the time the program was given for the
-// request. A program that answers null gives the zero value.
+// ask sends one request to the firmware and waits for its answer, which comes with the time the firmware was given for the
+// request. Firmware that answers null gives the zero value.
 func ask[T any](ctx context.Context, inst *qjsInstance, msg message) (T, time.Time, error) {
 	var out, zero T
-	answered := make(chan programReply, 1)
+	answered := make(chan firmwareReply, 1)
 	inst.requestsMu.Lock()
 	inst.requestSeq++
 	msg.ID = strconv.Itoa(inst.requestSeq)
@@ -129,8 +129,8 @@ func ask[T any](ctx context.Context, inst *qjsInstance, msg message) (T, time.Ti
 	}
 }
 
-// takeReply hands the program's answer to whoever waits for it. The actor calls it, so it never blocks.
-func (inst *qjsInstance) takeReply(id string, reply programReply) {
+// takeReply hands the firmware's answer to whoever waits for it. The actor calls it, so it never blocks.
+func (inst *qjsInstance) takeReply(id string, reply firmwareReply) {
 	inst.requestsMu.Lock()
 	answered := inst.requests[id]
 	delete(inst.requests, id)
@@ -140,7 +140,7 @@ func (inst *qjsInstance) takeReply(id string, reply programReply) {
 	}
 }
 
-// runCall makes one host call for the program, away from the actor, and posts back how it ended.
+// runCall makes one host call for the firmware, away from the actor, and posts back how it ended.
 func (inst *qjsInstance) runCall(id string, name contracts.HostCallName, params json.RawMessage, cause *contracts.CallCause) {
 	result, err := inst.spec.Calls.Call(inst.ctx, inst, name, params, cause)
 	if err == nil {

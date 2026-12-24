@@ -18,8 +18,8 @@ var (
 
 // prepareModuleForSandbox converts a built ES module into a script executable inside the QuickJS global sandbox.
 func prepareModuleForSandbox(code string) string {
-	out := reImportMetaURL.ReplaceAllString(code, `"http://program.local/firmware.js"`)
-	out = reImportMeta.ReplaceAllString(out, `({ url: "http://program.local/firmware.js" })`)
+	out := reImportMetaURL.ReplaceAllString(code, `"http://firmware.local/firmware.js"`)
+	out = reImportMeta.ReplaceAllString(out, `({ url: "http://firmware.local/firmware.js" })`)
 	out = reExportBraces.ReplaceAllString(out, "")
 	out = reExportDefault.ReplaceAllString(out, "")
 	out = reExportDecl.ReplaceAllString(out, "$1")
@@ -30,7 +30,7 @@ func prepareModuleForSandbox(code string) string {
 // one. It is looked for only after a failure, since the same words may stand inside a string.
 func explainFailure(code string, failure error) error {
 	if imported := reImportFrom.FindStringSubmatch(code); imported != nil {
-		return fmt.Errorf("the program must be one file, and it imports %q", imported[1])
+		return fmt.Errorf("the firmware must be one file, and it imports %q", imported[1])
 	}
 	return failure
 }

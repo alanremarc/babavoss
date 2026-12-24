@@ -7,7 +7,7 @@ import type { AuditActEvent, AuditBabaEvent, AuditEvent, AuditCallEvent, AuditVi
 // Local noon, so that days do not depend on where the spec runs.
 const NOW = new Date(2026, 11, 22, 12).getTime()
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
-const base = { ts: ago(1), babaId: "review-1", skill: "review", homeDir: "/work/shop", actor: "agent" } as const
+const base = { ts: ago(1), babaId: "review-1", tool: "review", folder: "/work/shop", actor: "agent" } as const
 
 const act = (more: Partial<AuditActEvent> = {}): AuditEvent =>
   ({ ...base, kind: "act", action: "add_finding", status: 200, genBefore: 1, genAfter: 2, latencyMs: 5, ...more }) as AuditActEvent

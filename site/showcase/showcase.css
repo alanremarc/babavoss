@@ -109,7 +109,7 @@
   -webkit-mask-image: radial-gradient(ellipse 75% 80% at 52% 50%, black 42%, transparent 94%);
 }
 
-/* The home: its babas */
+/* The folder: its babas */
 .sc-wallpaper {
   position: absolute;
   inset: 0;
@@ -118,7 +118,7 @@
   justify-content: center;
   padding: 24px;
 }
-.sc-wp-home { width: 100%; max-width: 420px }
+.sc-wp-folder { width: 100%; max-width: 420px }
 .sc-wp-baba {
   display: flex;
   width: 100%;

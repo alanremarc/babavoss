@@ -1,27 +1,27 @@
-// Unit specs for the skills of a folder, the keys of the HUD, and the addresses it leads to
+// Unit specs for the tools of a folder, the keys of the HUD, and the addresses it leads to
 
 import { describe, expect, test } from "bun:test"
 import { isPaletteKey, paletteAskedIn, type Spot, stepOption } from "../../frontend/core/keys.ts"
-import { skillEntriesOf, skillPageOf } from "../../frontend/core/skill-entry.ts"
-import { babaPlace, folderOf, linkOf, parseRoute, placeFrom, placeIn, placeOfLink, settingsScopeOf, skillPlace } from "../../frontend/core/studio-routes.ts"
-import type { ApiBabaSummary, ApiSkillSummary, SkillSummary } from "../../sdk/contracts/index.ts"
+import { toolEntriesOf, toolPageOf } from "../../frontend/core/tool-entry.ts"
+import { babaPlace, folderOf, linkOf, parseRoute, placeFrom, placeIn, placeOfLink, settingsScopeOf, toolPlace } from "../../frontend/core/studio-routes.ts"
+import type { ApiBabaSummary, ApiToolSummary, SkillSummary } from "../../sdk/contracts/index.ts"
 
-const skill = (name: string, more: Partial<ApiSkillSummary> = {}): ApiSkillSummary =>
-  ({ name, description: "", version: "1", hasUi: true, path: "", paths: {}, ...more }) as ApiSkillSummary
-const promptware = (slug: string, hasBlueprint = false): SkillSummary =>
-  ({ at: `/-/skills/${slug}`, slug, title: slug, thesis: `What ${slug} is for`, posture: "", hasBlueprint }) as SkillSummary
+const tool = (name: string, more: Partial<ApiToolSummary> = {}): ApiToolSummary =>
+  ({ name, description: "", version: "1", hasUi: true, path: "", paths: {}, ...more }) as ApiToolSummary
+const promptware = (slug: string, hasFirmware = false): SkillSummary =>
+  ({ at: `/-/tools/${slug}`, slug, title: slug, thesis: `What ${slug} is for`, posture: "", hasFirmware }) as SkillSummary
 const baba = (babaId: string, of: string): ApiBabaSummary =>
-  ({ babaId, skill: of, status: "asleep", saved: true, updatedAt: "2026-12-22T10:00:00Z" }) as ApiBabaSummary
+  ({ babaId, tool: of, status: "asleep", saved: true, updatedAt: "2026-12-22T10:00:00Z" }) as ApiBabaSummary
 
-describe("the skills of a folder", () => {
-  const entries = skillEntriesOf(
-    [skill("review"), skill("agent-only", { hasUi: false })],
+describe("the tools of a folder", () => {
+  const entries = toolEntriesOf(
+    [tool("review"), tool("agent-only", { hasUi: false })],
     [promptware("review", true), promptware("jira")],
     [baba("gone-1", "gone"), baba("review-1", "review")],
   )
 
   test("those that open babas come first, then by name", () => {
-    expect(entries.map((e) => [e.skill, e.opensBabas, e.hasBlueprint])).toEqual([
+    expect(entries.map((e) => [e.tool, e.opensBabas, e.hasFirmware])).toEqual([
       ["review", true, true],
       ["agent-only", false, true],
       ["gone", false, false],
@@ -31,12 +31,12 @@ describe("the skills of a folder", () => {
 
   test("each keeps its own babas", () => {
     expect(entries[0]!.babas.map((b) => b.babaId)).toEqual(["review-1"])
-    expect(entries.find((e) => e.skill === "gone")!.babas).toHaveLength(1)
+    expect(entries.find((e) => e.tool === "gone")!.babas).toHaveLength(1)
   })
 
-  test("a skill leads to its promptware, or to its settings when none was read", () => {
-    expect(skillPageOf(entries[0]!)).toBe("/-/skills/review")
-    expect(skillPageOf(entries[1]!)).toBe("/-/skills/agent-only/settings")
+  test("a tool leads to its promptware, or to its settings when none was read", () => {
+    expect(toolPageOf(entries[0]!)).toBe("/-/tools/review")
+    expect(toolPageOf(entries[1]!)).toBe("/-/tools/agent-only/settings")
   })
 })
 
@@ -82,8 +82,8 @@ describe("places", () => {
     expect(parseRoute(placeIn("/", SHOP))).toEqual({ kind: "palette" })
     expect(parseRoute("/-/audit?x=1")).toEqual({ kind: "audit" })
     expect(parseRoute(babaPlace("review-1"))).toEqual({ kind: "baba", babaId: "review-1" })
-    expect(parseRoute(skillPlace("review"))).toEqual({ kind: "skill", skill: "review" })
-    expect(parseRoute(placeIn(skillPlace("review", "/audit"), SHOP))).toEqual({ kind: "skill-audit", skill: "review" })
+    expect(parseRoute(toolPlace("review"))).toEqual({ kind: "tool", tool: "review" })
+    expect(parseRoute(placeIn(toolPlace("review", "/audit"), SHOP))).toEqual({ kind: "tool-audit", tool: "review" })
     expect(parseRoute("/-/nowhere")).toEqual({ kind: "palette" })
   })
 
@@ -92,11 +92,11 @@ describe("places", () => {
     expect(settingsScopeOf("/settings")).toBeNull()
   })
 
-  test("settings belong to Studio or to one skill", () => {
-    expect(settingsScopeOf("/-/settings")).toEqual({ skill: null })
+  test("settings belong to Studio or to one tool", () => {
+    expect(settingsScopeOf("/-/settings")).toEqual({ tool: null })
     expect(settingsScopeOf("/-/settings/other")).toBeNull()
-    expect(settingsScopeOf(placeIn(skillPlace("review", "/settings"), SHOP))).toEqual({ skill: "review" })
-    expect(settingsScopeOf(skillPlace("review"))).toBeNull()
+    expect(settingsScopeOf(placeIn(toolPlace("review", "/settings"), SHOP))).toEqual({ tool: "review" })
+    expect(settingsScopeOf(toolPlace("review"))).toBeNull()
   })
 
   test("a place says which folder it is about", () => {
@@ -106,9 +106,9 @@ describe("places", () => {
     expect(placeIn(placeIn("/", SHOP), null)).toBe("/")
   })
 
-  test("the pages of a skill, and the way up from them, stay with its folder", () => {
-    const from = placeIn(skillPlace("review"), SHOP)
-    expect(placeFrom(from, skillPlace("review", "/audit"))).toBe(placeIn(skillPlace("review", "/audit"), SHOP))
+  test("the pages of a tool, and the way up from them, stay with its folder", () => {
+    const from = placeIn(toolPlace("review"), SHOP)
+    expect(placeFrom(from, toolPlace("review", "/audit"))).toBe(placeIn(toolPlace("review", "/audit"), SHOP))
     expect(placeFrom(from, "/")).toBe(placeIn("/", SHOP))
     expect(placeFrom(from, placeIn("/", "/other"))).toBe(placeIn("/", "/other"))
     expect(placeFrom(from, "/-/audit")).toBe("/-/audit")
@@ -133,7 +133,7 @@ describe("links by name", () => {
   })
 
   test("the pages of Studio stay what they are, and an unknown name leads nowhere", () => {
-    for (const page of ["/", "/?folder=/work", "/-/audit?folder=/work", "/-/settings", "/-/skills/review"]) {
+    for (const page of ["/", "/?folder=/work", "/-/audit?folder=/work", "/-/settings", "/-/tools/review"]) {
       expect(placeOfLink(page, babas)).toBe(page)
     }
     expect(placeOfLink("/nobody", babas)).toBeNull()

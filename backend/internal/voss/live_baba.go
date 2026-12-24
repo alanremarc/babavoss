@@ -24,15 +24,15 @@ type identity struct {
 // facts is what the voss knows of a baba besides its state.
 type facts struct {
 	identity
-	homeDir  string // the folder it points at
+	folder   string // the folder it points at
 	firmware string // the path of the file that runs it
-	skill    string // what that firmware calls itself
+	tool     string // what that firmware calls itself
 	title    string // what it is about now
 	change   *contracts.BabaChange
-	program  *contracts.DiscoveredSkill // the firmware as its run read it, or the last one did
-	waits    *waiting                   // set while no run could start
-	wroteBy  *string                    // the version that wrote the body on disk, or nil when there is no body
-	onlyHot  bool                       // an accepted change is not saved yet: a quiet one, or one whose save failed
+	loaded   *contracts.DiscoveredTool // the firmware as its run read it, or the last one did
+	waits    *waiting                  // set while no run could start
+	wroteBy  *string                   // the version that wrote the body on disk, or nil when there is no body
+	onlyHot  bool                      // an accepted change is not saved yet: a quiet one, or one whose save failed
 }
 
 // waiting is why no run of a baba could start.
@@ -51,10 +51,10 @@ func (f facts) othersBody() bool {
 
 // version names the firmware the baba runs, or "" before it first woke.
 func (f facts) version() string {
-	if f.program == nil {
+	if f.loaded == nil {
 		return ""
 	}
-	return f.program.Version
+	return f.loaded.Version
 }
 
 // liveBaba is a baba this voss has met. It stays while the baba sleeps, until nothing of the baba is left.
@@ -83,8 +83,8 @@ func (b *liveBaba) facts() facts {
 	return b.known
 }
 
-// skill is what the baba's firmware calls itself.
-func (b *liveBaba) skill() string { return b.facts().skill }
+// tool is what the baba's firmware calls itself.
+func (b *liveBaba) tool() string { return b.facts().tool }
 
 // isWanted says whether a baba that has no run was to be awake: its firmware could not run it, or a tab shows it.
 func (b *liveBaba) isWanted() bool {
@@ -121,7 +121,7 @@ func (b *liveBaba) take(saved *contracts.SavedBaba) {
 			return
 		}
 		known.identity = identity{name: saved.Name, avatar: saved.Avatar, chosen: saved.Chosen}
-		known.firmware, known.skill = saved.Firmware, saved.Skill
+		known.firmware, known.tool = saved.Firmware, saved.Tool
 		known.title, known.change = saved.Title, saved.Change
 	})
 }
@@ -135,12 +135,12 @@ func (b *liveBaba) envelope(gen int, body *contracts.Found) contracts.SavedBaba 
 	return contracts.SavedBaba{
 		SchemaVersion: 1,
 		BabaID:        b.id,
-		Skill:         known.skill,
+		Tool:          known.tool,
 		Name:          known.name,
 		Avatar:        known.avatar,
 		Chosen:        known.chosen,
 		Title:         known.title,
-		HomeDir:       known.homeDir,
+		Folder:        known.folder,
 		Firmware:      known.firmware,
 		Gen:           gen,
 		SavedAt:       nowISO(),
@@ -224,14 +224,14 @@ func (v *Voss) liveBabas() []*liveBaba {
 }
 
 // meet returns the baba of an id, asleep when the voss did not know it. One it knows stays as it is.
-func (v *Voss) meet(babaID, skill, homeDir, firmware string) *liveBaba {
+func (v *Voss) meet(babaID, tool, folder, firmware string) *liveBaba {
 	v.liveMu.Lock()
 	defer v.liveMu.Unlock()
 	baba, met := v.live[babaID]
 	if !met {
 		baba = &liveBaba{
 			id:      babaID,
-			known:   facts{homeDir: homeDir, firmware: firmware, skill: skill},
+			known:   facts{folder: folder, firmware: firmware, tool: tool},
 			turn:    make(chan struct{}, 1),
 			screens: make(map[*screen]bool),
 			usedAt:  time.Now(),
@@ -239,7 +239,7 @@ func (v *Voss) meet(babaID, skill, homeDir, firmware string) *liveBaba {
 		v.live[babaID] = baba
 	}
 	known := baba.facts()
-	v.babas.Register(babaID, known.skill, known.homeDir, 0)
+	v.babas.Register(babaID, known.tool, known.folder, 0)
 	return baba
 }
 

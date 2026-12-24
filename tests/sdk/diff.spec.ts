@@ -51,7 +51,7 @@ describe("diff & concurrency guard", () => {
     const third = cursors.read("p-1", VIEW_B, 1)
     expect(third.kind).toBe("diff")
     const formatted = formatViewRead("notes (p-1)", third, [
-      { kind: "opened_by_person", skill: "board", babaId: "p-2", at: "2026-12-17T20:00:00Z" },
+      { kind: "opened_by_person", tool: "board", babaId: "p-2", at: "2026-12-17T20:00:00Z" },
     ])
     expect(formatted).toContain("notice: opened by person: board (p-2)")
     expect(formatted).toContain("diff gen 0 -> 1")

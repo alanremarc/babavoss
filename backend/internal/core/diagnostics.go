@@ -91,63 +91,63 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	}
 
 	type viewBloatEntry struct {
-		skill string
+		tool  string
 		route string
 		bytes int
 		count int
 	}
 	type refusalEntry struct {
-		skill      string
+		tool       string
 		action     string
 		count      int
 		lastReason string
 	}
 	type slowPathEntry struct {
-		skill  string
+		tool   string
 		target string
 		maxMs  float64
 		count  int
 	}
 	type deniedEntry struct {
-		skill      string
+		tool       string
 		call       contracts.HostCallName
 		count      int
 		lastReason string
 	}
 	type unnamedEntry struct {
-		skill string
+		tool  string
 		call  contracts.HostCallName
 		label string
 		count int
 	}
 	type unstructuredEntry struct {
-		skill    string
+		tool     string
 		route    string
 		maxBytes int
 		maxDepth int
 		count    int
 	}
 	type unscopedEntry struct {
-		skill  string
+		tool   string
 		routeA string
 		routeB string
 		count  int
 	}
 	type diffAmpEntry struct {
-		skill    string
+		tool     string
 		action   string
 		maxRatio float64
 		maxBytes int
 		count    int
 	}
 	type actionCountEntry struct {
-		skill      string
+		tool       string
 		target     string
 		count      int
 		lastReason string
 	}
 	type routeGenKey struct {
-		skill  string
+		tool   string
 		babaID string
 		gen    int
 	}
@@ -158,7 +158,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	refusalsByAction := make(map[string]*refusalEntry)
 	refusalOrder := make([]string, 0)
 
-	conflictsBySkill := make(map[string]int)
+	conflictsByTool := make(map[string]int)
 	conflictOrder := make([]string, 0)
 
 	slowPaths := make(map[string]*slowPathEntry)
@@ -173,9 +173,9 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	unstructuredByRoute := make(map[string]*unstructuredEntry)
 	unstructuredOrder := make([]string, 0)
 
-	// (skill, babaId, gen, factsHash) -> first non-UI route seen with that hash
+	// (tool, babaId, gen, factsHash) -> first non-UI route seen with that hash
 	routeHashFirst := make(map[string]string)
-	unscopedBySkill := make(map[string]*unscopedEntry)
+	unscopedByTool := make(map[string]*unscopedEntry)
 	unscopedOrder := make([]string, 0)
 
 	diffAmpByAction := make(map[string]*diffAmpEntry)
@@ -199,7 +199,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 	viewsPerBabaGen := make(map[routeGenKey]int)
 	fullReadsByRoute := make(map[string]*actionCountEntry)
 	fullReadOrder := make([]string, 0)
-	stormBySkill := make(map[string]*actionCountEntry)
+	stormByTool := make(map[string]*actionCountEntry)
 	stormOrder := make([]string, 0)
 
 	for _, event := range events {
@@ -208,12 +208,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		switch event.Kind {
 		case contracts.AuditKindView:
 			if event.ViewBytes > thresholds.MaxViewBytes {
-				key := event.Skill + "\x00" + event.Route
+				key := event.Tool + "\x00" + event.Route
 				existing, ok := maxViewByRoute[key]
 				if !ok {
 					maxViewOrder = append(maxViewOrder, key)
 					maxViewByRoute[key] = &viewBloatEntry{
-						skill: event.Skill,
+						tool:  event.Tool,
 						route: event.Route,
 						bytes: event.ViewBytes,
 						count: 1,
@@ -227,12 +227,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			}
 
 			if event.LatencyMs > float64(thresholds.SlowViewMs) {
-				key := event.Skill + "\x00view:" + event.Route
+				key := event.Tool + "\x00view:" + event.Route
 				existing, ok := slowPaths[key]
 				if !ok {
 					slowOrder = append(slowOrder, key)
 					slowPaths[key] = &slowPathEntry{
-						skill:  event.Skill,
+						tool:   event.Tool,
 						target: "view " + event.Route,
 						maxMs:  event.LatencyMs,
 						count:  1,
@@ -247,12 +247,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 			if event.Actor == contracts.AuditActorAgent && !isUIRoute(event.Route) {
 				if event.MaxFactBytes > maxSingleFactBytes || event.MaxFactDepth > maxFactNestingDepth {
-					key := event.Skill + "\x00" + event.Route
+					key := event.Tool + "\x00" + event.Route
 					existing, ok := unstructuredByRoute[key]
 					if !ok {
 						unstructuredOrder = append(unstructuredOrder, key)
 						unstructuredByRoute[key] = &unstructuredEntry{
-							skill:    event.Skill,
+							tool:     event.Tool,
 							route:    event.Route,
 							maxBytes: event.MaxFactBytes,
 							maxDepth: event.MaxFactDepth,
@@ -270,15 +270,15 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 
 				if event.FactsHash != "" && event.ViewBytes >= minUnscopedRouteBytes {
-					hKey := fmt.Sprintf("%s\x00%s\x00%d\x00%s", event.Skill, event.BabaID, event.Gen, event.FactsHash)
+					hKey := fmt.Sprintf("%s\x00%s\x00%d\x00%s", event.Tool, event.BabaID, event.Gen, event.FactsHash)
 					if firstRoute, seen := routeHashFirst[hKey]; !seen {
 						routeHashFirst[hKey] = event.Route
 					} else if firstRoute != event.Route {
-						existing, ok := unscopedBySkill[event.Skill]
+						existing, ok := unscopedByTool[event.Tool]
 						if !ok {
-							unscopedOrder = append(unscopedOrder, event.Skill)
-							unscopedBySkill[event.Skill] = &unscopedEntry{
-								skill:  event.Skill,
+							unscopedOrder = append(unscopedOrder, event.Tool)
+							unscopedByTool[event.Tool] = &unscopedEntry{
+								tool:   event.Tool,
 								routeA: firstRoute,
 								routeB: event.Route,
 								count:  1,
@@ -290,12 +290,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 
 				if event.UndocumentedActions > 0 {
-					key := event.Skill + "\x00" + event.Route
+					key := event.Tool + "\x00" + event.Route
 					existing, ok := undocByTarget[key]
 					if !ok {
 						undocOrder = append(undocOrder, key)
 						undocByTarget[key] = &actionCountEntry{
-							skill:      event.Skill,
+							tool:       event.Tool,
 							target:     event.Route,
 							count:      event.UndocumentedActions,
 							lastReason: "missing action description",
@@ -305,14 +305,14 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 				}
 
-				rgKey := routeGenKey{skill: event.Skill, babaID: event.BabaID, gen: event.Gen}
+				rgKey := routeGenKey{tool: event.Tool, babaID: event.BabaID, gen: event.Gen}
 				viewsPerBabaGen[rgKey]++
 				if viewsPerBabaGen[rgKey] == readStormCount {
-					existing, ok := stormBySkill[event.Skill]
+					existing, ok := stormByTool[event.Tool]
 					if !ok {
-						stormOrder = append(stormOrder, event.Skill)
-						stormBySkill[event.Skill] = &actionCountEntry{
-							skill:      event.Skill,
+						stormOrder = append(stormOrder, event.Tool)
+						stormByTool[event.Tool] = &actionCountEntry{
+							tool:       event.Tool,
 							target:     event.Route,
 							count:      viewsPerBabaGen[rgKey],
 							lastReason: fmt.Sprintf("gen %d read %d+ times without acting", event.Gen, readStormCount),
@@ -321,7 +321,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						existing.count++
 					}
 				} else if viewsPerBabaGen[rgKey] > readStormCount {
-					if existing, ok := stormBySkill[event.Skill]; ok {
+					if existing, ok := stormByTool[event.Tool]; ok {
 						if viewsPerBabaGen[rgKey] > existing.count {
 							existing.count = viewsPerBabaGen[rgKey]
 						}
@@ -329,12 +329,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 				}
 
 				if event.FullRead {
-					key := event.Skill + "\x00" + event.Route
+					key := event.Tool + "\x00" + event.Route
 					existing, ok := fullReadsByRoute[key]
 					if !ok {
 						fullReadOrder = append(fullReadOrder, key)
 						fullReadsByRoute[key] = &actionCountEntry{
-							skill:  event.Skill,
+							tool:   event.Tool,
 							target: event.Route,
 							count:  1,
 						}
@@ -346,7 +346,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 		case contracts.AuditKindAct:
 			if event.Status == 422 {
-				key := event.Skill + "\x00" + event.Action
+				key := event.Tool + "\x00" + event.Action
 				existing, ok := refusalsByAction[key]
 				if !ok {
 					reason := event.Reason
@@ -355,7 +355,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 					refusalOrder = append(refusalOrder, key)
 					refusalsByAction[key] = &refusalEntry{
-						skill:      event.Skill,
+						tool:       event.Tool,
 						action:     event.Action,
 						count:      1,
 						lastReason: reason,
@@ -373,7 +373,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						if !ok {
 							offeredRefusedOrder = append(offeredRefusedOrder, key)
 							offeredRefusedByAction[key] = &actionCountEntry{
-								skill:      event.Skill,
+								tool:       event.Tool,
 								target:     event.Action,
 								count:      1,
 								lastReason: event.Reason,
@@ -386,12 +386,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						}
 
 						if event.ActionHasParams != nil && !*event.ActionHasParams {
-							uKey := event.Skill + "\x00action:" + event.Action
+							uKey := event.Tool + "\x00action:" + event.Action
 							uExisting, ok := undocByTarget[uKey]
 							if !ok {
 								undocOrder = append(undocOrder, uKey)
 								undocByTarget[uKey] = &actionCountEntry{
-									skill:      event.Skill,
+									tool:       event.Tool,
 									target:     event.Action,
 									count:      1,
 									lastReason: "offered action refused without declared params schema",
@@ -407,7 +407,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						if !ok {
 							vagueRefusalOrder = append(vagueRefusalOrder, key)
 							vagueRefusalByAction[key] = &actionCountEntry{
-								skill:      event.Skill,
+								tool:       event.Tool,
 								target:     event.Action,
 								count:      1,
 								lastReason: strings.TrimSpace(event.Reason),
@@ -418,18 +418,18 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 				}
 			} else if event.Status == 409 {
-				if _, ok := conflictsBySkill[event.Skill]; !ok {
-					conflictOrder = append(conflictOrder, event.Skill)
+				if _, ok := conflictsByTool[event.Tool]; !ok {
+					conflictOrder = append(conflictOrder, event.Tool)
 				}
-				conflictsBySkill[event.Skill]++
+				conflictsByTool[event.Tool]++
 			} else if event.Status == 200 && event.Actor == contracts.AuditActorAgent {
-				key := event.Skill + "\x00" + event.Action
+				key := event.Tool + "\x00" + event.Action
 				if event.EmptySummary {
 					eExisting, ok := emptySummaryByAction[key]
 					if !ok {
 						emptySummaryOrder = append(emptySummaryOrder, key)
 						emptySummaryByAction[key] = &actionCountEntry{
-							skill:  event.Skill,
+							tool:   event.Tool,
 							target: event.Action,
 							count:  1,
 						}
@@ -443,7 +443,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					if !ok {
 						noisyGenOrder = append(noisyGenOrder, key)
 						noisyGenByAction[key] = &actionCountEntry{
-							skill:  event.Skill,
+							tool:   event.Tool,
 							target: event.Action,
 							count:  1,
 						}
@@ -459,7 +459,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 						if !ok {
 							diffAmpOrder = append(diffAmpOrder, key)
 							diffAmpByAction[key] = &diffAmpEntry{
-								skill:    event.Skill,
+								tool:     event.Tool,
 								action:   event.Action,
 								maxRatio: ratio,
 								maxBytes: event.DiffBytes,
@@ -479,12 +479,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			}
 
 			if event.LatencyMs > float64(thresholds.SlowActMs) {
-				key := event.Skill + "\x00act:" + event.Action
+				key := event.Tool + "\x00act:" + event.Action
 				existing, ok := slowPaths[key]
 				if !ok {
 					slowOrder = append(slowOrder, key)
 					slowPaths[key] = &slowPathEntry{
-						skill:  event.Skill,
+						tool:   event.Tool,
 						target: "act " + event.Action,
 						maxMs:  event.LatencyMs,
 						count:  1,
@@ -499,7 +499,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 
 		case contracts.AuditKindCall:
 			if event.Code == contracts.E_NOT_DECLARED {
-				key := event.Skill + "\x00" + string(event.Call)
+				key := event.Tool + "\x00" + string(event.Call)
 				existing, ok := deniedByCall[key]
 				if !ok {
 					reason := event.Reason
@@ -508,7 +508,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 					}
 					deniedOrder = append(deniedOrder, key)
 					deniedByCall[key] = &deniedEntry{
-						skill:      event.Skill,
+						tool:       event.Tool,
 						call:       event.Call,
 						count:      1,
 						lastReason: reason,
@@ -522,23 +522,23 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			}
 
 			if event.Unnamed {
-				key := event.Skill + "\x00" + string(event.Call) + "\x00" + event.Label
+				key := event.Tool + "\x00" + string(event.Call) + "\x00" + event.Label
 				existing, ok := unnamedByCall[key]
 				if !ok {
 					unnamedOrder = append(unnamedOrder, key)
-					unnamedByCall[key] = &unnamedEntry{skill: event.Skill, call: event.Call, label: event.Label, count: 1}
+					unnamedByCall[key] = &unnamedEntry{tool: event.Tool, call: event.Call, label: event.Label, count: 1}
 				} else {
 					existing.count++
 				}
 			}
 
 			if event.LatencyMs > float64(thresholds.SlowCallMs) {
-				key := event.Skill + "\x00call:" + string(event.Call)
+				key := event.Tool + "\x00call:" + string(event.Call)
 				existing, ok := slowPaths[key]
 				if !ok {
 					slowOrder = append(slowOrder, key)
 					slowPaths[key] = &slowPathEntry{
-						skill:  event.Skill,
+						tool:   event.Tool,
 						target: "call " + string(event.Call),
 						maxMs:  event.LatencyMs,
 						count:  1,
@@ -564,7 +564,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticViewBloat,
 			Severity: sev,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.route,
 			Count:    intPtr(item.count),
 			Metric:   floatPtr(float64(item.bytes)),
@@ -578,7 +578,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticRefusalLoop,
 				Severity: contracts.SeverityWarn,
-				Skill:    item.skill,
+				Tool:     item.tool,
 				Target:   item.action,
 				Count:    intPtr(item.count),
 				Message:  fmt.Sprintf(`action "%s" refused (422) %d times (last: %s)`, item.action, item.count, item.lastReason),
@@ -586,13 +586,13 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		}
 	}
 
-	for _, skill := range conflictOrder {
-		count := conflictsBySkill[skill]
+	for _, tool := range conflictOrder {
+		count := conflictsByTool[tool]
 		if count >= thresholds.ConflictChurnCount {
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticConflictChurn,
 				Severity: contracts.SeverityWarn,
-				Skill:    skill,
+				Tool:     tool,
 				Count:    intPtr(count),
 				Message:  fmt.Sprintf("%d optimistic concurrency conflicts (409) detected", count),
 			})
@@ -608,7 +608,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticSlowPath,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.target,
 			Count:    intPtr(item.count),
 			Metric:   floatPtr(item.maxMs),
@@ -626,7 +626,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticUndeclaredPath,
 				Severity: contracts.SeverityError,
-				Skill:    item.skill,
+				Tool:     item.tool,
 				Target:   string(item.call),
 				Count:    intPtr(item.count),
 				Message:  fmt.Sprintf("%s denied %d time%s (%s)", item.call, item.count, plural, item.lastReason),
@@ -646,7 +646,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticUnnamedCall,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   string(item.call),
 			Count:    intPtr(item.count),
 			Message:  fmt.Sprintf("%s %s was made %d time%s, and the firmware does not name it — add it to about.calls", item.call, carried, item.count, plural),
@@ -670,7 +670,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticUnstructuredFact,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.route,
 			Count:    intPtr(item.count),
 			Metric:   floatPtr(metric),
@@ -678,12 +678,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		})
 	}
 
-	for _, skill := range unscopedOrder {
-		item := unscopedBySkill[skill]
+	for _, tool := range unscopedOrder {
+		item := unscopedByTool[tool]
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticUnscopedRoute,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.routeB,
 			Count:    intPtr(item.count),
 			Message:  fmt.Sprintf("routes %s and %s returned identical facts — scope reads per route", item.routeA, item.routeB),
@@ -697,7 +697,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticDiffAmplification,
 				Severity: contracts.SeverityWarn,
-				Skill:    item.skill,
+				Tool:     item.tool,
 				Target:   item.action,
 				Count:    intPtr(item.count),
 				Metric:   floatPtr(pct),
@@ -719,7 +719,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticOfferedActionRefused,
 			Severity: sev,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.target,
 			Count:    intPtr(item.count),
 			Message:  fmt.Sprintf(`offered action "%s" refused (422) %d time(s)%s — omit illegal actions or expose preconditions`, item.target, item.count, suffix),
@@ -731,7 +731,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticUndocumentedAction,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.target,
 			Count:    intPtr(item.count),
 			Message:  fmt.Sprintf(`%s: %s`, item.target, item.lastReason),
@@ -747,7 +747,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticVagueAnswer,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.target,
 			Count:    intPtr(item.count),
 			Message:  fmt.Sprintf(`action "%s" returned vague 422 reason %q — name missing fields or legal values`, item.target, shown),
@@ -760,7 +760,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticVagueAnswer,
 				Severity: contracts.SeverityWarn,
-				Skill:    item.skill,
+				Tool:     item.tool,
 				Target:   item.target,
 				Count:    intPtr(item.count),
 				Message:  fmt.Sprintf(`action "%s" succeeded %d times without a summary — return a concise one-line outcome`, item.target, item.count),
@@ -774,7 +774,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticNoisyGenChurn,
 				Severity: contracts.SeverityWarn,
-				Skill:    item.skill,
+				Tool:     item.tool,
 				Target:   item.target,
 				Count:    intPtr(item.count),
 				Message:  fmt.Sprintf(`action "%s" advanced gen %d times with an empty view diff — mark quiet: true if ephemeral`, item.target, item.count),
@@ -782,12 +782,12 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 		}
 	}
 
-	for _, skill := range stormOrder {
-		item := stormBySkill[skill]
+	for _, tool := range stormOrder {
+		item := stormByTool[tool]
 		findings = append(findings, contracts.DiagnosticFinding{
 			Kind:     contracts.DiagnosticReadStorm,
 			Severity: contracts.SeverityWarn,
-			Skill:    item.skill,
+			Tool:     item.tool,
 			Target:   item.target,
 			Count:    intPtr(item.count),
 			Message:  fmt.Sprintf("read storm on %s (%s)", item.target, item.lastReason),
@@ -800,7 +800,7 @@ func AnalyzeAuditEvents(events []contracts.AuditEvent, opts DiagnoseOptions) con
 			findings = append(findings, contracts.DiagnosticFinding{
 				Kind:     contracts.DiagnosticReadStorm,
 				Severity: contracts.SeverityWarn,
-				Skill:    item.skill,
+				Tool:     item.tool,
 				Target:   item.target,
 				Count:    intPtr(item.count),
 				Message:  fmt.Sprintf("route %s requested --full %d times — net-diff or facts may be missing context", item.target, item.count),

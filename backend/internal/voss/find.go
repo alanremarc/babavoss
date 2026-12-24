@@ -17,7 +17,7 @@ func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) 
 		return baba, nil
 	}
 	open, _ := v.open.get(babaID)
-	skill, homeDir, firmware := open.Skill, open.HomeDir, open.Firmware
+	tool, folder, firmware := open.Tool, open.Folder, open.Firmware
 	var saved *contracts.SavedBaba
 	if v.saves.Has(babaID) {
 		var err error
@@ -25,13 +25,13 @@ func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) 
 			return nil, err
 		}
 		if saved != nil {
-			skill, homeDir, firmware = saved.Skill, saved.HomeDir, saved.Firmware
+			tool, folder, firmware = saved.Tool, saved.Folder, saved.Firmware
 		}
 	}
-	if skill == "" {
+	if tool == "" {
 		return nil, nil
 	}
-	baba := v.meet(babaID, skill, cmp.Or(homeDir, v.defaultHomeDir), firmware)
+	baba := v.meet(babaID, tool, cmp.Or(folder, v.defaultFolder), firmware)
 	if saved != nil {
 		baba.take(saved)
 		v.babas.SetGen(babaID, saved.Gen)
@@ -42,7 +42,7 @@ func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) 
 	return baba, nil
 }
 
-// findBaba finds the baba an agent or a person names. A bare skill name is refused with the babas it could mean.
+// findBaba finds the baba an agent or a person names. A bare tool name is refused with the babas it could mean.
 func (v *Voss) findBaba(ctx context.Context, target string) (*liveBaba, error) {
 	if baba, err := v.knownBaba(ctx, target); baba != nil || err != nil {
 		return baba, err
@@ -50,7 +50,7 @@ func (v *Voss) findBaba(ctx context.Context, target string) (*liveBaba, error) {
 	var labels []string
 	if all, err := v.listBabas(ctx, true, false); err == nil {
 		for _, row := range all.Babas {
-			if row.Skill != target {
+			if row.Tool != target {
 				continue
 			}
 			label := row.BabaID
@@ -62,12 +62,12 @@ func (v *Voss) findBaba(ctx context.Context, target string) (*liveBaba, error) {
 	}
 	if len(labels) > 0 {
 		sort.Strings(labels)
-		return nil, fmt.Errorf(`%q is a skill name, not a babaId. Its babas: %s — pass an explicit babaId or run "baba open %s"`, target, strings.Join(labels, ", "), target)
+		return nil, fmt.Errorf(`%q is a tool name, not a babaId. Its babas: %s — pass an explicit babaId or run "baba open %s"`, target, strings.Join(labels, ", "), target)
 	}
-	if skill, err := v.findSkill(ctx, v.defaultHomeDir, target); err == nil && skill != nil {
-		return nil, fmt.Errorf(`%q is a skill name, not a babaId. Run "baba open %s" to create a baba first`, target, skill.Name)
+	if tool, err := v.findTool(ctx, v.defaultFolder, target); err == nil && tool != nil {
+		return nil, fmt.Errorf(`%q is a tool name, not a babaId. Run "baba open %s" to create a baba first`, target, tool.Name)
 	}
-	return nil, fmt.Errorf(`Baba %q not found (run "baba list" or "baba open <skill>")`, target)
+	return nil, fmt.Errorf(`Baba %q not found (run "baba list" or "baba open <tool>")`, target)
 }
 
 // displayName is what a list calls a baba: its name, and what it is about now.

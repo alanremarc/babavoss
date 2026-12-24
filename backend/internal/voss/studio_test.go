@@ -31,7 +31,7 @@ func loadStudio(t *testing.T, v *Voss, path string) studioPage {
 }
 
 func TestStudioStartsWithTheSettings(t *testing.T) {
-	v, _ := startTestVoss(t, Options{DefaultHomeDir: t.TempDir(), WatchSkills: boolPtr(false)})
+	v, _ := startTestVoss(t, Options{DefaultFolder: t.TempDir(), WatchTools: boolPtr(false)})
 	ocean, dark := contracts.ThemeOcean, contracts.AppearanceDark
 	if _, err := v.changeSettings(t.Context(), settingsChange{
 		StudioSettingsPatch: contracts.StudioSettingsPatch{Theme: &ocean, Mode: &dark},
@@ -47,13 +47,13 @@ func TestStudioStartsWithTheSettings(t *testing.T) {
 	}
 }
 
-func TestStudioShowsEveryBabaAndTheSkillsOfOneFolder(t *testing.T) {
+func TestStudioShowsEveryBabaAndTheToolsOfOneFolder(t *testing.T) {
 	dirs := map[string]string{"alpha": t.TempDir(), "beta": t.TempDir()}
-	v, info := startTestVoss(t, Options{DefaultHomeDir: dirs["alpha"], WatchSkills: boolPtr(false)})
+	v, info := startTestVoss(t, Options{DefaultFolder: dirs["alpha"], WatchTools: boolPtr(false)})
 	opened := map[string]contracts.ApiOpenBabaResponse{}
 	for name, dir := range dirs {
-		makeSkill(t, dir, name, scopeJS(name))
-		baba, err := v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Skill: name, HomeDir: dir})
+		makeTool(t, dir, name, scopeJS(name))
+		baba, err := v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Tool: name, Folder: dir})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,16 +74,16 @@ func TestStudioShowsEveryBabaAndTheSkillsOfOneFolder(t *testing.T) {
 		"/nobody":  "",
 	} {
 		got := loadStudio(t, v, path).Initial
-		if got.HomeDir != dirs[folder] || len(got.Babas) != 2 || len(got.Folders) != 2 {
+		if got.Folder != dirs[folder] || len(got.Babas) != 2 || len(got.Folders) != 2 {
 			t.Errorf("%s starts with %+v", path, got)
 		}
-		if (folder == "") != (len(got.Skills) == 0) || (folder != "" && got.Skills[0].Name != folder) {
-			t.Errorf("%s starts with the skills %+v", path, got.Skills)
+		if (folder == "") != (len(got.Tools) == 0) || (folder != "" && got.Tools[0].Name != folder) {
+			t.Errorf("%s starts with the tools %+v", path, got.Tools)
 		}
 	}
 	// A folder no baba points at is there while somebody looks at it.
 	empty := t.TempDir()
-	if got := loadStudio(t, v, "/?folder="+url.QueryEscape(empty)).Initial; got.HomeDir != empty || len(got.Folders) != 3 {
+	if got := loadStudio(t, v, "/?folder="+url.QueryEscape(empty)).Initial; got.Folder != empty || len(got.Folders) != 3 {
 		t.Errorf("the page of an empty folder starts with %+v", got.Folders)
 	}
 

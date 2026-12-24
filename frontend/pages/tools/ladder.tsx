@@ -1,8 +1,8 @@
-// The ladder of a skill's pages: five bars, from its folder to its source, to click, drag over, or step with the arrow keys
+// The ladder of a tool's pages: five bars, from its folder to its source, to click, drag over, or step with the arrow keys
 
 import { useEffect, useRef, useState } from "react"
 import { cn } from "babavoss/ui"
-import type { Step } from "../../core/skill-steps.ts"
+import type { Step } from "../../core/tool-steps.ts"
 import { LEVEL_NAMES, snapLevel, type Level } from "../../core/zoom.ts"
 import { RING } from "../../parts/ring.ts"
 import { useStudio } from "../../tab/context.ts"

@@ -22,9 +22,9 @@ import (
 // servedPage says what a page shows, so that its connection can only reach that.
 type servedPage struct {
 	babaID   string
-	skill    string
-	homeDir  string
-	settings bool // it shows the settings of the skill, and belongs to no baba
+	tool     string
+	folder   string
+	settings bool // it shows the settings of the tool, and belongs to no baba
 }
 
 // servedPages lists the pages that a browser loads or shows now, the latest one last. Pages that show the same share a token.
@@ -96,13 +96,13 @@ func (p *servedPages) forget(babaID string) {
 	p.entries = slices.DeleteFunc(p.entries, func(e *pageEntry) bool { return !e.settings && e.babaID == babaID })
 }
 
-// settingsHome is the folder of the settings page an origin served last. The files of that page are asked for without it.
-func (p *servedPages) settingsHome(skill, babaID string) string {
+// settingsFolder is the folder of the settings page an origin served last. The files of that page are asked for without it.
+func (p *servedPages) settingsFolder(tool, babaID string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, e := range slices.Backward(p.entries) {
-		if e.settings && e.skill == skill && e.babaID == babaID {
-			return e.homeDir
+		if e.settings && e.tool == tool && e.babaID == babaID {
+			return e.folder
 		}
 	}
 	return ""
@@ -122,14 +122,14 @@ func pageErrorf(status int, format string, args ...any) error {
 	return pageError{status, fmt.Errorf(format, args...)}
 }
 
-// serveOrigin answers a request to the origin of a baba, or of a skill's settings.
-func (v *Voss) serveOrigin(w http.ResponseWriter, r *http.Request, skill, babaID string) {
+// serveOrigin answers a request to the origin of a baba, or of a tool's settings.
+func (v *Voss) serveOrigin(w http.ResponseWriter, r *http.Request, tool, babaID string) {
 	if r.URL.Path == "/__baba/ping" { // a page that lost its voss asks here until one answers
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if err := v.servePageFile(w, r, skill, babaID); err != nil {
+	if err := v.servePageFile(w, r, tool, babaID); err != nil {
 		status := http.StatusInternalServerError
 		var failed pageError
 		if errors.As(err, &failed) {
@@ -139,32 +139,32 @@ func (v *Voss) serveOrigin(w http.ResponseWriter, r *http.Request, skill, babaID
 	}
 }
 
-func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, babaID string) error {
+func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, tool, babaID string) error {
 	name := strings.TrimLeft(r.URL.Path, "/")
 	if name == "" {
 		name = "index.html"
 	}
 	isHTML := strings.EqualFold(path.Ext(name), ".html")
 
-	page := servedPage{babaID: babaID, skill: skill}
+	page := servedPage{babaID: babaID, tool: tool}
 	query := r.URL.Query()
-	var program *contracts.DiscoveredSkill
+	var firmware *contracts.DiscoveredTool
 	var err error
 	if query.Get("__page") == "settings" || isSettingsID(babaID) {
 		page.settings = true
-		if query.Has("__page") || query.Has("__homeDir") {
-			page.homeDir = v.abs(query.Get("__homeDir"))
+		if query.Has("__page") || query.Has("__folder") {
+			page.folder = v.abs(query.Get("__folder"))
 		} else {
-			page.homeDir = v.pages.settingsHome(skill, babaID)
+			page.folder = v.pages.settingsFolder(tool, babaID)
 		}
-		program, err = v.settingsProgram(r.Context(), page.homeDir, skill)
+		firmware, err = v.settingsFirmware(r.Context(), page.folder, tool)
 	} else {
 		var baba *liveBaba
-		if baba, err = v.pageBaba(r.Context(), babaID, skill, isHTML); err != nil {
+		if baba, err = v.pageBaba(r.Context(), babaID, tool, isHTML); err != nil {
 			return err
 		}
-		program, err = v.pageProgram(r.Context(), baba, isHTML)
-		page.skill, page.homeDir = baba.skill(), baba.facts().homeDir
+		firmware, err = v.pageFirmware(r.Context(), baba, isHTML)
+		page.tool, page.folder = baba.tool(), baba.facts().folder
 	}
 	if waits, other := waitsIn(err); other != nil {
 		return other
@@ -175,11 +175,11 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	notFound := pageErrorf(http.StatusNotFound, "Asset not found: %s", r.URL.Path)
 	var data []byte
 	err = fs.ErrNotExist
-	if program.Screen != "" {
-		data, err = v.files.ReadInside(program.Screen, name)
+	if firmware.Screen != "" {
+		data, err = v.files.ReadInside(firmware.Screen, name)
 	}
-	if errors.Is(err, fs.ErrNotExist) && name == contracts.BlueprintAvatarFile { // the one file beside the screen that it may show
-		data, err = v.files.ReadInside(filepath.Dir(program.File), name)
+	if errors.Is(err, fs.ErrNotExist) && name == contracts.FirmwareAvatarFile { // the one file beside the screen that it may show
+		data, err = v.files.ReadInside(filepath.Dir(firmware.File), name)
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && name == "index.html" && !page.settings:
@@ -195,7 +195,7 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	header := w.Header()
 	header.Set("Content-Type", studioembed.ContentType(name))
 	header.Set("Cache-Control", "no-store")
-	if program.About.CoopCoep {
+	if firmware.About.CoopCoep {
 		header.Set("Cross-Origin-Opener-Policy", "same-origin")
 		header.Set("Cross-Origin-Embedder-Policy", "require-corp")
 	}
@@ -247,48 +247,48 @@ func (v *Voss) completePage(r *http.Request, header http.Header, page servedPage
 	script := pageConfig{
 		Page:     "screen",
 		RPCURL:   fmt.Sprintf("ws://%s/__baba/rpc?token=%s", r.Host, url.QueryEscape(token)),
-		Skill:    page.skill,
+		Tool:     page.tool,
 		BabaID:   page.babaID,
 		Settings: &settings,
 	}
 	if page.settings {
 		script.Page = "settings"
 	}
-	if own, err := v.skillSettings(r.Context(), page.skill); err == nil {
-		script.SkillSettings = &own
+	if own, err := v.toolSettings(r.Context(), page.tool); err == nil {
+		script.ToolSettings = &own
 	}
 	return addPageScript(html, script)
 }
 
-// settingsProgram returns the firmware of the skill itself, since a settings page belongs to no baba.
-func (v *Voss) settingsProgram(ctx context.Context, homeDir, name string) (*contracts.DiscoveredSkill, error) {
-	skill, err := v.findSkill(ctx, homeDir, name)
-	if err != nil || skill == nil {
-		return nil, pageErrorf(http.StatusNotFound, `Skill "%s" not found`, name)
+// settingsFirmware returns the firmware of the tool itself, since a settings page belongs to no baba.
+func (v *Voss) settingsFirmware(ctx context.Context, folder, name string) (*contracts.DiscoveredTool, error) {
+	tool, err := v.findTool(ctx, folder, name)
+	if err != nil || tool == nil {
+		return nil, pageErrorf(http.StatusNotFound, `Tool "%s" not found`, name)
 	}
-	if skill.Broken != "" {
-		return nil, pageError{http.StatusUnprocessableEntity, cannotUse(skill)}
+	if tool.Broken != "" {
+		return nil, pageError{http.StatusUnprocessableEntity, cannotUse(tool)}
 	}
-	return skill, nil
+	return tool, nil
 }
 
 // pageBaba finds the baba of an origin. Its id alone decides, for its firmware can have another name than it had when the
-// page was opened. A page that names a skill and a new id makes a baba.
-func (v *Voss) pageBaba(ctx context.Context, babaID, skillName string, loading bool) (*liveBaba, error) {
+// page was opened. A page that names a tool and a new id makes a baba.
+func (v *Voss) pageBaba(ctx context.Context, babaID, toolName string, loading bool) (*liveBaba, error) {
 	baba, err := v.knownBaba(ctx, babaID)
 	if baba != nil || err != nil {
 		return baba, err
 	}
 	if loading {
-		if skill, err := v.findSkill(ctx, v.defaultHomeDir, skillName); err == nil && skill != nil {
-			return v.meet(babaID, skillName, v.defaultHomeDir, skill.File), nil
+		if tool, err := v.findTool(ctx, v.defaultFolder, toolName); err == nil && tool != nil {
+			return v.meet(babaID, toolName, v.defaultFolder, tool.File), nil
 		}
 	}
-	return nil, pageErrorf(http.StatusNotFound, `Skill "%s" not found`, skillName)
+	return nil, pageErrorf(http.StatusNotFound, `Tool "%s" not found`, toolName)
 }
 
-// pageProgram returns the firmware whose screen a page of the baba shows. A page about to load wakes the baba first.
-func (v *Voss) pageProgram(ctx context.Context, baba *liveBaba, loading bool) (*contracts.DiscoveredSkill, error) {
+// pageFirmware returns the firmware whose screen a page of the baba shows. A page about to load wakes the baba first.
+func (v *Voss) pageFirmware(ctx context.Context, baba *liveBaba, loading bool) (*contracts.DiscoveredTool, error) {
 	if loading {
 		if err := v.prepareForPage(ctx, baba); err != nil {
 			if waits, _ := waitsIn(err); waits != "" {
@@ -298,8 +298,8 @@ func (v *Voss) pageProgram(ctx context.Context, baba *liveBaba, loading bool) (*
 			return nil, pageError{status, err}
 		}
 	}
-	if program := baba.facts().program; program != nil {
-		return program, nil
+	if firmware := baba.facts().loaded; firmware != nil {
+		return firmware, nil
 	}
 	return nil, pageErrorf(http.StatusNotFound, `Baba "%s" is not open`, baba.id)
 }

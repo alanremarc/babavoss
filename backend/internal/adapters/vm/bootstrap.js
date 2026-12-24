@@ -1,4 +1,4 @@
-// Runs first in every VM: gives the program the globals of a browser and window.__babaHost, takes away everything that
+// Runs first in every VM: gives the firmware the globals of a browser and window.__babaHost, takes away everything that
 // reaches the machine, and returns the object by which the voss drives window.__baba.
 (function() {
   const runStart = JSON.parse(globalThis.__qjsRunStart);
@@ -15,7 +15,7 @@
   delete globalThis.__qjsSetTimer;
   delete globalThis.__qjsClearTimer;
 
-  // Remove QuickJS-libc modules and non-browser globals so skills have zero ambient authority.
+  // Remove QuickJS-libc modules and non-browser globals so tools have zero ambient authority.
   const scrub = [
     "std", "os", "bjson", "scriptArgs", "print", "loadScript", "loadFile",
     "Bun", "process", "require", "module", "exports", "Buffer", "Deno",
@@ -123,7 +123,7 @@
     };
   }
 
-  // Capturing noop console so skill logging never leaks to the stdout of the voss/stderr.
+  // Capturing noop console so tool logging never leaks to the stdout of the voss/stderr.
   const consoleLogs = [];
   const pushLog = function(level, args) {
     if (consoleLogs.length >= 200) {
@@ -289,10 +289,10 @@
   };
 
   // Track window.__baba registration and say that it is ready at most once.
-  let programRef = undefined;
+  let firmwareRef = undefined;
   let readySent = false;
   function maybeSendReady() {
-    if (readySent || !programRef) {
+    if (readySent || !firmwareRef) {
       return;
     }
     readySent = true;
@@ -303,10 +303,10 @@
     configurable: true,
     enumerable: true,
     get() {
-      return programRef;
+      return firmwareRef;
     },
     set(val) {
-      programRef = val;
+      firmwareRef = val;
       if (val) {
         maybeSendReady();
       }
@@ -318,7 +318,7 @@
       return err.shape;
     }
     const message = err instanceof Error ? err.message : String(err);
-    return { code: "E_PROGRAM_FAILED", message };
+    return { code: "E_FIRMWARE_FAILED", message };
   }
 
   function handleMessage(at, raw) {
@@ -362,34 +362,34 @@
       const reqId = String(msg.id || "");
       (async () => {
         try {
-          if (!programRef) {
-            throw new Error("window.__baba was not registered by skill bundle");
+          if (!firmwareRef) {
+            throw new Error("window.__baba was not registered by tool bundle");
           }
           let result;
           if (msg.type === "describe") {
-            const form = programRef.form;
+            const form = firmwareRef.form;
             if (typeof form !== "string" || !form) {
-              throw new Error('the program names no form: give it a form, the name and number of its body\'s shape, such as "canvas/1"');
+              throw new Error('the firmware names no form: give it a form, the name and number of its body\'s shape, such as "canvas/1"');
             }
-            result = { form, about: programRef.about };
+            result = { form, about: firmwareRef.about };
           } else if (msg.type === "view") {
             result = await descend(msg.cause, async () => {
-              const view = await programRef.view(msg.route);
-              if (typeof programRef.text !== "function" || !view || typeof view !== "object") {
+              const view = await firmwareRef.view(msg.route);
+              if (typeof firmwareRef.text !== "function" || !view || typeof view !== "object") {
                 return view;
               }
-              return { ...view, text: await programRef.text(view) };
+              return { ...view, text: await firmwareRef.text(view) };
             });
           } else if (msg.type === "act") {
-            result = await descend(msg.cause, () => programRef.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
+            result = await descend(msg.cause, () => firmwareRef.act(msg.action, msg.payload, msg.route ? { route: msg.route } : undefined));
           } else if (msg.type === "dump") {
-            result = await programRef.dump();
+            result = await firmwareRef.dump();
           } else if (msg.type === "birth") {
-            const rule = typeof programRef.birth === "function";
-            const born = rule ? await programRef.birth(msg.input) : null;
+            const rule = typeof firmwareRef.birth === "function";
+            const born = rule ? await firmwareRef.birth(msg.input) : null;
             result = { rule, name: born && born.name, avatar: born && born.avatar };
           } else {
-            await programRef.boot(msg.found);
+            await firmwareRef.boot(msg.found);
             result = { ok: true };
           }
           const jsonOut = result === undefined ? "null" : JSON.stringify(result);

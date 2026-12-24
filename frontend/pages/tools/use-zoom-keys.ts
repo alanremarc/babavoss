@@ -1,7 +1,7 @@
-// The keys of a skill's pages: Escape and Left zoom out, Right zooms in, Up and Down lead to the neighbours or along the rows
+// The keys of a tool's pages: Escape and Left zoom out, Right zooms in, Up and Down lead to the neighbours or along the rows
 
 import { useEffect } from "react"
-import type { PrimitivePlace, Step } from "../../core/skill-steps.ts"
+import type { PrimitivePlace, Step } from "../../core/tool-steps.ts"
 import type { Level } from "../../core/zoom.ts"
 import { isOverlayOpen } from "../../parts/dom.ts"
 import { useStudio } from "../../tab/context.ts"

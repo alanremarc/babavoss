@@ -34,15 +34,15 @@ type qjsInstance struct {
 	cancel context.CancelFunc
 
 	inbox     chan actorEvent // what the actor does next, in order
-	evaluated chan error      // how evaluating the program ended
-	ready     chan struct{}   // closed when the program set window.__baba
+	evaluated chan error      // how evaluating the firmware ended
+	ready     chan struct{}   // closed when the firmware set window.__baba
 	actorDone chan struct{}
 
 	stopOnce sync.Once
 
 	requestsMu sync.Mutex
 	requestSeq int
-	requests   map[string]chan programReply // requests the program has not answered yet
+	requests   map[string]chan firmwareReply // requests the firmware has not answered yet
 
 	timersMu sync.Mutex
 	timers   map[int64]*qjsTimer
@@ -71,7 +71,7 @@ func (inst *qjsInstance) Stop(ctx context.Context) error {
 
 func (inst *qjsInstance) abort(reason string) {
 	inst.stopOnce.Do(func() {
-		fmt.Fprintf(os.Stderr, "[qjs] aborting baba=%s skill=%s: %s\n", inst.spec.BabaID, inst.spec.Skill.Name, reason)
+		fmt.Fprintf(os.Stderr, "[qjs] aborting baba=%s tool=%s: %s\n", inst.spec.BabaID, inst.spec.Tool.Name, reason)
 		inst.cancel()
 		inst.stopAllTimers()
 	})

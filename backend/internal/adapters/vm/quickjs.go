@@ -74,10 +74,10 @@ func (r *QuickJS) Name() string {
 	return "qjs"
 }
 
-// Launch evaluates the program in a new VM and returns once it described itself.
+// Launch evaluates the firmware in a new VM and returns once it described itself.
 func (r *QuickJS) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.VM, error) {
 	if spec.Code == "" {
-		return nil, fmt.Errorf("the firmware of %q is empty", spec.Skill.Name)
+		return nil, fmt.Errorf("the firmware of %q is empty", spec.Tool.Name)
 	}
 	sandboxDir, err := os.MkdirTemp("", "babavoss-qjs-sandbox-*")
 	if err != nil {
@@ -96,7 +96,7 @@ func (r *QuickJS) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.
 		evaluated:    make(chan error, 1),
 		ready:        make(chan struct{}),
 		actorDone:    make(chan struct{}),
-		requests:     make(map[string]chan programReply),
+		requests:     make(map[string]chan firmwareReply),
 		timers:       make(map[int64]*qjsTimer),
 	}
 	go inst.runActor()
@@ -110,7 +110,7 @@ func (r *QuickJS) Launch(ctx context.Context, spec contracts.VMSpec) (contracts.
 	return inst, nil
 }
 
-// start waits until the program is ready and has said what it is.
+// start waits until the firmware is ready and has said what it is.
 func (inst *qjsInstance) start(ctx context.Context) error {
 	if err := inst.waitReady(ctx); err != nil {
 		return err
@@ -129,12 +129,12 @@ func (inst *qjsInstance) start(ctx context.Context) error {
 	return err
 }
 
-// waitReady waits until the program is evaluated and has set window.__baba, which it may do later than at once.
+// waitReady waits until the firmware is evaluated and has set window.__baba, which it may do later than at once.
 func (inst *qjsInstance) waitReady(ctx context.Context) error {
 	limit := inst.limits.bootTimeout
 	timer := time.NewTimer(limit)
 	defer timer.Stop()
-	timedOut := func() error { return fmt.Errorf("qjs timed out starting %q after %s", inst.spec.Skill.Name, limit) }
+	timedOut := func() error { return fmt.Errorf("qjs timed out starting %q after %s", inst.spec.Tool.Name, limit) }
 
 	select {
 	case err := <-inst.evaluated: // also when the VM was aborted meanwhile

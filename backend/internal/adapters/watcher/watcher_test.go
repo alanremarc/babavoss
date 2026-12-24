@@ -12,7 +12,7 @@ import (
 
 // bench is a watcher, and the firmware it told of.
 type bench struct {
-	*SkillWatcher
+	*ToolWatcher
 	t          *testing.T
 	firmware   chan string
 	promptware chan string
@@ -20,18 +20,18 @@ type bench struct {
 
 func newBench(t *testing.T) *bench {
 	b := &bench{t: t, firmware: make(chan string, 16), promptware: make(chan string, 16)}
-	w, err := newSkillWatcher(func(file string) { b.firmware <- file }, func(file string) { b.promptware <- file }, 60*time.Millisecond)
+	w, err := newToolWatcher(func(file string) { b.firmware <- file }, func(file string) { b.promptware <- file }, 60*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.SkillWatcher = w
+	b.ToolWatcher = w
 	t.Cleanup(func() { _ = w.Close() })
 	return b
 }
 
 func (b *bench) watch(file string) {
 	b.t.Helper()
-	if err := b.WatchSkill(file); err != nil {
+	if err := b.WatchTool(file); err != nil {
 		b.t.Fatal(err)
 	}
 }
@@ -109,8 +109,8 @@ func TestWhatComesAndGoes(t *testing.T) {
 	file, screen := filepath.Join(dir, "firmware.js"), filepath.Join(dir, "screen")
 	b.watch(file) // neither the file nor its folder is there yet
 	put(t, file, "1")
-	b.hears(b.firmware, file, "a new skill")
-	b.hears(b.promptware, file, "a new skill")
+	b.hears(b.firmware, file, "a new tool")
+	b.hears(b.promptware, file, "a new tool")
 
 	put(t, filepath.Join(screen, "index.html"), "1")
 	b.hears(b.firmware, file, "a new screen")
@@ -136,9 +136,9 @@ func TestWhatComesAndGoes(t *testing.T) {
 	remove(t, file)
 	b.hears(b.firmware, file, "a deleted firmware")
 	remove(t, dir)
-	b.hears(b.firmware, file, "a deleted skill")
+	b.hears(b.firmware, file, "a deleted tool")
 	put(t, file, "3")
-	b.hears(b.firmware, file, "a skill that is back")
+	b.hears(b.firmware, file, "a tool that is back")
 }
 
 func TestLinksLeadToTheSameFolder(t *testing.T) {
@@ -185,7 +185,7 @@ func TestCloseEndsEveryWatch(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "firmware.js")
 	put(t, file, "1")
 	b.watch(file)
-	if err := b.WatchSkill("firmware.js"); err != errNotAbsolute {
+	if err := b.WatchTool("firmware.js"); err != errNotAbsolute {
 		t.Fatalf("a relative path = %v", err)
 	}
 	put(t, file, "2") // its signal may be on the way while the watcher closes
@@ -194,7 +194,7 @@ func TestCloseEndsEveryWatch(t *testing.T) {
 		wg.Go(func() { _ = b.Close() })
 	}
 	wg.Wait()
-	if err := b.WatchSkill(file); err != errWatcherClosed {
+	if err := b.WatchTool(file); err != errWatcherClosed {
 		t.Fatalf("watching after the end = %v", err)
 	}
 }

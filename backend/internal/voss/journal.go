@@ -1,4 +1,4 @@
-// The journal: what agents write down about babas and skills, stamped with where it was written and what it followed.
+// The journal: what agents write down about babas and tools, stamped with where it was written and what it followed.
 package voss
 
 import (
@@ -15,15 +15,15 @@ import (
 )
 
 type journalTarget struct {
-	skill   string
-	babaID  string
-	homeDir string
-	gen     int
+	tool   string
+	babaID string
+	folder string
+	gen    int
 }
 
-// journalHome maps a directory to the folder that owns its journal: the main checkout of its repository,
+// journalFolder maps a directory to the folder that owns its journal: the main checkout of its repository,
 // so every worktree writes to and reads from one journal. A directory outside git has its own.
-func (v *Voss) journalHome(dir string) string {
+func (v *Voss) journalFolder(dir string) string {
 	if dir == "" {
 		return ""
 	}
@@ -37,28 +37,28 @@ func (v *Voss) journalHome(dir string) string {
 	}
 }
 
-// findJournalTarget accepts an open babaId, a saved babaId, or a bare skill name. Unlike view and act, a bare skill is
-// fine here: an entry changes no baba, and a complaint may come before any baba exists. The skill may be promptware only,
-// without a program.
-func (v *Voss) findJournalTarget(ctx context.Context, target, homeDir string) (journalTarget, error) {
+// findJournalTarget accepts an open babaId, a saved babaId, or a bare tool name. Unlike view and act, a bare tool is
+// fine here: an entry changes no baba, and a complaint may come before any baba exists. It may be a skill that has only
+// promptware, and no firmware.
+func (v *Voss) findJournalTarget(ctx context.Context, target, folder string) (journalTarget, error) {
 	target = strings.TrimSpace(target)
 	if target == "" {
-		return journalTarget{}, fmt.Errorf("missing babaId or skill")
+		return journalTarget{}, fmt.Errorf("missing babaId or tool")
 	}
 	if baba := v.liveBaba(target); baba != nil {
-		return journalTarget{skill: baba.skill(), babaID: baba.id, homeDir: baba.facts().homeDir, gen: v.genNow(ctx, baba.id)}, nil
+		return journalTarget{tool: baba.tool(), babaID: baba.id, folder: baba.facts().folder, gen: v.genNow(ctx, baba.id)}, nil
 	}
 	if saved, err := v.saves.Load(ctx, target); err == nil && saved != nil {
-		return journalTarget{skill: saved.Skill, babaID: saved.BabaID, homeDir: cmp.Or(saved.HomeDir, homeDir), gen: saved.Gen}, nil
+		return journalTarget{tool: saved.Tool, babaID: saved.BabaID, folder: cmp.Or(saved.Folder, folder), gen: saved.Gen}, nil
 	}
-	if skill, err := v.skills.Find(ctx, homeDir, target); err == nil && skill != nil {
-		return journalTarget{skill: skill.Name, homeDir: homeDir}, nil
+	if tool, err := v.tools.Find(ctx, folder, target); err == nil && tool != nil {
+		return journalTarget{tool: tool.Name, folder: folder}, nil
 	}
 	slug := salience.ToSlug(target)
-	if v.promptware.Detail(homeDir, slug, contracts.ScopeAll) != nil {
-		return journalTarget{skill: slug, homeDir: homeDir}, nil
+	if v.promptware.Detail(folder, slug, contracts.ScopeAll) != nil {
+		return journalTarget{tool: slug, folder: folder}, nil
 	}
-	return journalTarget{}, fmt.Errorf(`"%s" is not an open or saved babaId, nor a skill (see baba list --all, baba skills)`, target)
+	return journalTarget{}, fmt.Errorf(`"%s" is not an open or saved babaId, nor a tool (see baba list --all, baba tools)`, target)
 }
 
 // writeJournal appends one entry of an agent, stamped with the baba, its gen and code, and the trouble it follows.
@@ -67,26 +67,26 @@ func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 	if err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
-	target, err := v.findJournalTarget(ctx, req.Target, v.homeOrDefault(req.HomeDir))
+	target, err := v.findJournalTarget(ctx, req.Target, v.folderOrDefault(req.Folder))
 	if err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
 
 	entry := contracts.JournalEntry{
 		TS:      nowISO(),
-		Skill:   target.skill,
+		Tool:    target.tool,
 		Text:    text,
 		Actor:   contracts.AuditActorAgent,
 		BabaID:  target.babaID,
-		HomeDir: target.homeDir,
+		Folder:  target.folder,
 		Session: strings.TrimSpace(req.Session),
 		Gen:     target.gen,
 	}
-	if skill, err := v.skills.Find(ctx, target.homeDir, target.skill); err == nil && skill != nil {
-		entry.Version = skill.Version
+	if tool, err := v.tools.Find(ctx, target.folder, target.tool); err == nil && tool != nil {
+		entry.Version = tool.Version
 	}
 	if target.babaID != "" {
-		if baba := v.liveBaba(target.babaID); baba != nil && baba.facts().program != nil {
+		if baba := v.liveBaba(target.babaID); baba != nil && baba.facts().loaded != nil {
 			entry.Version = baba.facts().version() // the one the agent met
 		}
 		if events, err := v.audit.Read(ctx, target.babaID); err == nil {
@@ -94,47 +94,47 @@ func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 		}
 	}
 
-	home := v.journalHome(target.homeDir)
-	if err := v.journal.Append(ctx, home, entry); err != nil {
+	folder := v.journalFolder(target.folder)
+	if err := v.journal.Append(ctx, folder, entry); err != nil {
 		return contracts.ApiJournalWriteResponse{}, err
 	}
-	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: v.journal.File(home)}, nil
+	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: v.journal.File(folder)}, nil
 }
 
-// readJournal returns one folder's journal, whichever of its worktrees asks, narrowed to a baba or skill when target is given.
-func (v *Voss) readJournal(ctx context.Context, target, homeDir string) (contracts.ApiJournalResponse, error) {
-	about := journalTarget{homeDir: v.homeOrDefault(homeDir)}
+// readJournal returns one folder's journal, whichever of its worktrees asks, narrowed to a baba or tool when target is given.
+func (v *Voss) readJournal(ctx context.Context, target, folder string) (contracts.ApiJournalResponse, error) {
+	about := journalTarget{folder: v.folderOrDefault(folder)}
 	if target = strings.TrimSpace(target); target != "" {
-		found, err := v.findJournalTarget(ctx, target, about.homeDir)
+		found, err := v.findJournalTarget(ctx, target, about.folder)
 		if err != nil {
 			return contracts.ApiJournalResponse{}, err
 		}
 		about = found
 	}
-	entries, err := v.journalEntries(ctx, about.homeDir, about.skill, about.babaID)
+	entries, err := v.journalEntries(ctx, about.folder, about.tool, about.babaID)
 	if err != nil {
 		return contracts.ApiJournalResponse{}, err
 	}
-	return contracts.ApiJournalResponse{Target: target, File: v.journal.File(v.journalHome(about.homeDir)), Entries: entries}, nil
+	return contracts.ApiJournalResponse{Target: target, File: v.journal.File(v.journalFolder(about.folder)), Entries: entries}, nil
 }
 
-// journalEntries reads the journal of homeDir (every journal when empty), filters it, and marks entries as
-// stale once the checkout they were written in has a newer build of their skill. Nobody resolves an entry: a rebuild ages it.
-func (v *Voss) journalEntries(ctx context.Context, homeDir, skill, babaID string) ([]contracts.JournalEntry, error) {
-	all, err := v.journal.Read(ctx, v.journalHome(homeDir))
+// journalEntries reads the journal of folder (every journal when empty), filters it, and marks entries as
+// stale once the checkout they were written in has a newer build of their tool. Nobody resolves an entry: a rebuild ages it.
+func (v *Voss) journalEntries(ctx context.Context, folder, tool, babaID string) ([]contracts.JournalEntry, error) {
+	all, err := v.journal.Read(ctx, v.journalFolder(folder))
 	if err != nil {
 		return nil, err
 	}
-	builds := map[[2]string]string{} // by folder and skill, the version of its code now
+	builds := map[[2]string]string{} // by folder and tool, the version of its code now
 	entries := make([]contracts.JournalEntry, 0, len(all))
 	for _, entry := range all {
-		if (babaID != "" && entry.BabaID != babaID) || (skill != "" && entry.Skill != skill) {
+		if (babaID != "" && entry.BabaID != babaID) || (tool != "" && entry.Tool != tool) {
 			continue
 		}
-		key := [2]string{cmp.Or(entry.HomeDir, homeDir), entry.Skill}
+		key := [2]string{cmp.Or(entry.Folder, folder), entry.Tool}
 		version, seen := builds[key]
 		if !seen {
-			if found, err := v.skills.Find(ctx, key[0], key[1]); err == nil && found != nil {
+			if found, err := v.tools.Find(ctx, key[0], key[1]); err == nil && found != nil {
 				version = found.Version
 			}
 			builds[key] = version

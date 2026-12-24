@@ -1,14 +1,14 @@
-// The settings of Studio or of one skill, open over the page they were asked from
+// The settings of Studio or of one tool, open over the page they were asked from
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "babavoss/ui"
 import type { SettingsScope } from "../../core/studio-routes.ts"
 import { useStudio } from "../../tab/context.ts"
 import { SettingsPage } from "./settings-page.tsx"
-import { SkillSettingsPanel } from "./skill-settings.tsx"
+import { ToolSettingsPanel } from "./tool-settings.tsx"
 
 export function SettingsDialog({ scope }: { readonly scope: SettingsScope }) {
-  const { bootstrap, navigate, route, skillEntries } = useStudio()
-  const entry = skillEntries.find((e) => e.skill === scope.skill)
+  const { bootstrap, navigate, route, toolEntries } = useStudio()
+  const entry = toolEntries.find((e) => e.tool === scope.tool)
 
   return (
     <Dialog open onOpenChange={(open) => !open && navigate(route, { replace: true })}>
@@ -19,10 +19,10 @@ export function SettingsDialog({ scope }: { readonly scope: SettingsScope }) {
       >
         <DialogHeader className="h-11 shrink-0 justify-center px-5">
           <DialogTitle>
-            {scope.skill ? (entry?.title ?? scope.skill) : bootstrap.vossName} settings
+            {scope.tool ? (entry?.title ?? scope.tool) : bootstrap.vossName} settings
           </DialogTitle>
         </DialogHeader>
-        {scope.skill ? <SkillSettingsPanel skill={scope.skill} /> : <SettingsPage />}
+        {scope.tool ? <ToolSettingsPanel tool={scope.tool} /> : <SettingsPage />}
       </DialogContent>
     </Dialog>
   )

@@ -1,7 +1,7 @@
-// The program of a canvas: cards placed in space, the links between them, and the groups that follow from where they stand
+// The firmware of a canvas: cards placed in space, the links between them, and the groups that follow from where they stand
 
-import { defineBlueprint, registerBaba } from "babavoss/core"
-import type { ActionDescriptor, ActResult, BabaProgram, BabaView, Found } from "babavoss/contracts"
+import { defineFirmware, registerBaba } from "babavoss/core"
+import type { ActionDescriptor, ActResult, BabaFirmware, BabaView, Found } from "babavoss/contracts"
 import { CARD_WIDTH, rowsOf, SIDES, type CanvasFacts, type CardFact, type Side } from "./facts.ts"
 import { tellCanvas } from "./text.ts"
 
@@ -35,7 +35,7 @@ const MAX_CARDS = 200
 
 /** Positions lie on this grid. */
 const GRID = 20
-/** How far apart the program puts two cards of one group. */
+/** How far apart the firmware puts two cards of one group. */
 const GAP = 60
 /** Two cards no further apart than this stand close: they are in one group. */
 const CLOSE = 80
@@ -521,8 +521,8 @@ function boot(found: Found | null): CanvasState {
   return state as CanvasState
 }
 
-export const createCanvas = (): BabaProgram =>
-  defineBlueprint<CanvasState>({
+export const createCanvas = (): BabaFirmware =>
+  defineFirmware<CanvasState>({
     form: FORM,
     about: {
       name: "canvas",

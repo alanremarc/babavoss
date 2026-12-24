@@ -4,8 +4,8 @@ package contracts
 // ApiAuditResponse is returned by GET /__api/audit.
 type ApiAuditResponse struct {
 	BabaID   string                 `json:"babaId,omitempty"`
-	Skill    string                 `json:"skill,omitempty"`
-	HomeDir  string                 `json:"homeDir,omitempty"`
+	Tool     string                 `json:"tool,omitempty"`
+	Folder   string                 `json:"folder,omitempty"`
 	Events   []AuditEvent           `json:"events"`
 	Journal  []JournalEntry         `json:"journal"`
 	Report   DiagnosticReport       `json:"report"`

@@ -11,7 +11,7 @@ import (
 
 // record writes down what somebody did to a baba, now unless the event names its time.
 func (v *Voss) record(ctx context.Context, baba *liveBaba, event contracts.AuditEvent) {
-	event.TS, event.BabaID, event.Skill = cmp.Or(event.TS, nowISO()), baba.id, baba.skill()
+	event.TS, event.BabaID, event.Tool = cmp.Or(event.TS, nowISO()), baba.id, baba.tool()
 	_ = v.appendAudit(ctx, event)
 }
 
@@ -36,15 +36,15 @@ func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) erro
 	if baba := v.liveBaba(event.BabaID); baba != nil {
 		known = baba.facts()
 	}
-	event.HomeDir = cmp.Or(event.HomeDir, known.homeDir)
+	event.Folder = cmp.Or(event.Folder, known.folder)
 	if settings, err := v.auditSettingsSnapshot(ctx); err == nil && !settings.Effective.Enabled {
 		return nil
 	}
 
 	event.Version = cmp.Or(event.Version, known.version())
-	if event.Version == "" && event.HomeDir != "" {
-		if skill, err := v.skills.Find(ctx, event.HomeDir, event.Skill); err == nil && skill != nil {
-			event.Version = skill.Version
+	if event.Version == "" && event.Folder != "" {
+		if tool, err := v.tools.Find(ctx, event.Folder, event.Tool); err == nil && tool != nil {
+			event.Version = tool.Version
 		}
 	}
 	if err := v.audit.Append(ctx, event); err != nil {
@@ -83,7 +83,7 @@ func (v *Voss) changeAuditSettings(ctx context.Context, req contracts.ApiAuditSe
 	v.tell(contracts.StudioEventAuditEvent, contracts.AuditEvent{
 		TS:     nowISO(),
 		BabaID: "studio",
-		Skill:  "babavoss",
+		Tool:   "babavoss",
 		Actor:  contracts.AuditActorPerson,
 		Kind:   contracts.AuditKindBaba,
 		From:   contracts.BabaAsleep,
@@ -93,11 +93,11 @@ func (v *Voss) changeAuditSettings(ctx context.Context, req contracts.ApiAuditSe
 	return changed, nil
 }
 
-// auditQuery narrows the audit to a baba, a skill, or a folder.
+// auditQuery narrows the audit to a baba, a tool, or a folder.
 type auditQuery struct {
-	babaID  string
-	skill   string
-	homeDir string
+	babaID string
+	tool   string
+	folder string
 }
 
 // readAudit reads the audit events that are asked for, the journal beside them, and what they say about trouble.
@@ -108,7 +108,7 @@ func (v *Voss) readAudit(ctx context.Context, query auditQuery) (contracts.ApiAu
 	}
 	events := make([]contracts.AuditEvent, 0, len(all))
 	for _, event := range all {
-		if (query.skill == "" || event.Skill == query.skill) && (query.homeDir == "" || v.abs(event.HomeDir) == query.homeDir) {
+		if (query.tool == "" || event.Tool == query.tool) && (query.folder == "" || v.abs(event.Folder) == query.folder) {
 			events = append(events, event)
 		}
 	}
@@ -116,15 +116,15 @@ func (v *Voss) readAudit(ctx context.Context, query auditQuery) (contracts.ApiAu
 	if err != nil {
 		return contracts.ApiAuditResponse{}, err
 	}
-	// The journal rides along with its skill's audit: telemetry says what went wrong, the journal says why.
-	journal, err := v.journalEntries(ctx, query.homeDir, query.skill, query.babaID)
+	// The journal rides along with its tool's audit: telemetry says what went wrong, the journal says why.
+	journal, err := v.journalEntries(ctx, query.folder, query.tool, query.babaID)
 	if err != nil {
 		return contracts.ApiAuditResponse{}, err
 	}
 	return contracts.ApiAuditResponse{
 		BabaID:   query.babaID,
-		Skill:    query.skill,
-		HomeDir:  query.homeDir,
+		Tool:     query.tool,
+		Folder:   query.folder,
 		Events:   events,
 		Journal:  journal,
 		Report:   core.AnalyzeAuditEvents(events, core.DiagnoseOptions{Thresholds: thresholdsToPatch(settings.Effective.Thresholds)}),

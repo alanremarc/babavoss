@@ -86,7 +86,7 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 	viewEv := AuditEvent{
 		TS:        "2026-12-17T20:00:00Z",
 		BabaID:    "p-1",
-		Skill:     "board",
+		Tool:      "board",
 		Actor:     AuditActorAgent,
 		Kind:      AuditKindView,
 		Route:     "/",
@@ -103,7 +103,7 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("unmarshal failed: %v", err)
 	}
-	for _, required := range []string{"ts", "babaId", "skill", "actor", "kind", "route", "gen", "viewBytes", "diffBytes", "latencyMs"} {
+	for _, required := range []string{"ts", "babaId", "tool", "actor", "kind", "route", "gen", "viewBytes", "diffBytes", "latencyMs"} {
 		if _, ok := m[required]; !ok {
 			t.Fatalf("missing required field %q in %s", required, string(b))
 		}
@@ -115,7 +115,7 @@ func TestAuditEventJSONKindParity(t *testing.T) {
 	actEv := AuditEvent{
 		TS:        "2026-12-17T20:00:01Z",
 		BabaID:    "p-1",
-		Skill:     "board",
+		Tool:      "board",
 		Actor:     AuditActorAgent,
 		Kind:      AuditKindAct,
 		Action:    "move",
@@ -157,7 +157,7 @@ func TestApiActResponseAndBabaInfoJSONParity(t *testing.T) {
 		OK:          false,
 		Status:      409,
 		BabaID:      "p-1",
-		Skill:       "notes",
+		Tool:        "notes",
 		ExpectedGen: 0,
 		CurrentGen:  2,
 		Notices:     nil,
@@ -183,8 +183,8 @@ func TestApiActResponseAndBabaInfoJSONParity(t *testing.T) {
 
 	info := BabaInfo{
 		BabaID:    "p-1",
-		Skill:     "notes",
-		HomeDir:   "/work",
+		Tool:      "notes",
+		Folder:    "/work",
 		Status:    BabaAsleep,
 		VMID:      nil,
 		ScreenIDs: []string{},
@@ -209,16 +209,16 @@ func TestApiActResponseAndBabaInfoJSONParity(t *testing.T) {
 
 func TestAuditEventBytes(t *testing.T) {
 	yes, exit := true, 0
-	base := AuditEvent{TS: "t", BabaID: "b", Skill: "s", Actor: AuditActorAgent}
+	base := AuditEvent{TS: "t", BabaID: "b", Tool: "s", Actor: AuditActorAgent}
 	full := AuditEvent{
-		TS: "t", BabaID: "b", Skill: "s", Actor: AuditActorAgent, HomeDir: "/h", Version: "x",
+		TS: "t", BabaID: "b", Tool: "s", Actor: AuditActorAgent, Folder: "/h", Version: "x",
 		Route: "/r", Gen: 1, ViewBytes: 2, DiffBytes: 3, MaxFactBytes: 4, MaxFactDepth: 5, FactsHash: "f", UndocumentedActions: 6, FullRead: true,
 		Action: "a", GenBefore: 7, GenAfter: 8, Status: 200, Quiet: true, Offered: &yes, ActionHasParams: &yes, EmptySummary: true, EmptyDiff: true,
 		Call: CallExec, Label: "l", CallKind: CallKindRun, Target: "g", Outcome: CallOK, Code: E_OFF, ExitCode: &exit, HTTPStatus: 9, ResultBytes: 10, WaitMs: 11,
 		From: BabaAsleep, To: BabaAwake, Reason: "why", LatencyMs: 12,
 	}
-	const head = `{"ts":"t","babaId":"b","skill":"s","actor":"agent",`
-	const fullHead = head + `"homeDir":"/h","version":"x",`
+	const head = `{"ts":"t","babaId":"b","tool":"s","actor":"agent",`
+	const fullHead = head + `"folder":"/h","version":"x",`
 	for _, c := range []struct {
 		kind         AuditEventKind
 		empty, whole string
@@ -249,10 +249,10 @@ func TestAuditEventBytes(t *testing.T) {
 func TestApiActResponseBytes(t *testing.T) {
 	view := &ViewReadResult{Kind: ViewReadKindUnchanged, Gen: 2, Route: "/"}
 	for want, answer := range map[string]ApiActResponse{
-		`{"ok":true,"status":200,"babaId":"b","skill":"s","gen":0,"quiet":false,"notices":[],"view":{"kind":"unchanged","gen":2,"route":"/"}}`:                        {OK: true, Status: 200, BabaID: "b", Skill: "s", View: view},
-		`{"ok":false,"status":202,"babaId":"b","skill":"s","gen":0,"waiting":null,"notices":[]}`:                                                                      {Status: 202, BabaID: "b", Skill: "s"},
-		`{"ok":false,"status":422,"babaId":"b","skill":"s","gen":0,"reason":"","notices":[],"journalInvite":true}`:                                                    {Status: 422, BabaID: "b", Skill: "s", JournalInvite: true},
-		`{"ok":false,"status":409,"babaId":"b","skill":"s","expectedGen":0,"currentGen":3,"view":{"route":"/","title":"T","facts":null,"actions":null},"notices":[]}`: {Status: 409, BabaID: "b", Skill: "s", CurrentGen: 3, ConflictView: &BabaView{Route: "/", Title: "T"}},
+		`{"ok":true,"status":200,"babaId":"b","tool":"s","gen":0,"quiet":false,"notices":[],"view":{"kind":"unchanged","gen":2,"route":"/"}}`:                        {OK: true, Status: 200, BabaID: "b", Tool: "s", View: view},
+		`{"ok":false,"status":202,"babaId":"b","tool":"s","gen":0,"waiting":null,"notices":[]}`:                                                                      {Status: 202, BabaID: "b", Tool: "s"},
+		`{"ok":false,"status":422,"babaId":"b","tool":"s","gen":0,"reason":"","notices":[],"journalInvite":true}`:                                                    {Status: 422, BabaID: "b", Tool: "s", JournalInvite: true},
+		`{"ok":false,"status":409,"babaId":"b","tool":"s","expectedGen":0,"currentGen":3,"view":{"route":"/","title":"T","facts":null,"actions":null},"notices":[]}`: {Status: 409, BabaID: "b", Tool: "s", CurrentGen: 3, ConflictView: &BabaView{Route: "/", Title: "T"}},
 	} {
 		got, err := json.Marshal(answer)
 		if err != nil || string(got) != want {

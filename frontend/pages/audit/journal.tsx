@@ -12,7 +12,7 @@ import { MoreButton } from "./more-button.tsx"
 const SHOWN = 4
 
 /** The agents' own words: the one place here where text is the data. */
-export function Journal({ entries, showSkill }: { readonly entries: readonly JournalEntry[]; readonly showSkill: boolean }) {
+export function Journal({ entries, showTool }: { readonly entries: readonly JournalEntry[]; readonly showTool: boolean }) {
   const { babas } = useStudio()
   const [whole, setWhole] = useState(false)
   const newestFirst = [...entries].reverse()
@@ -24,7 +24,7 @@ export function Journal({ entries, showSkill }: { readonly entries: readonly Jou
       <div className="flex flex-col gap-2.5 px-2 py-1">
         {shown.map((entry) => {
           const baba = babas.find((b) => b.babaId === entry.babaId)
-          const about = [baba ? babaName(baba) : null, showSkill || !baba ? entry.skill : null].filter(Boolean)
+          const about = [baba ? babaName(baba) : null, showTool || !baba ? entry.tool : null].filter(Boolean)
 
           return (
             <div key={entry.ts + entry.text} className="flex flex-col gap-0.5">

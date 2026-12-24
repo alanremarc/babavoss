@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react"
 import type { StudioBootstrap, StudioEvent } from "../../sdk/contracts/index.ts"
 import { folderAt } from "../core/folders.ts"
-import { type SkillEntry, skillEntriesOf } from "../core/skill-entry.ts"
+import { type ToolEntry, toolEntriesOf } from "../core/tool-entry.ts"
 import { folderOf, parseRoute } from "../core/studio-routes.ts"
 import { tabTitle } from "../core/tab-title.ts"
 import { useVossConnection } from "../voss/connection.ts"
@@ -51,8 +51,8 @@ export function useTab(bootstrap: StudioBootstrap) {
   const { babas, newBaba, openBaba } = babaLife
   useEffect(() => relink(babas), [babas, relink, address])
 
-  const here = folderOf(address) ?? babas.find((baba) => baba.babaId === activeBabaId)?.homeDir ?? folderOf(route)
-  const { folders, worktrees, skills: skillsIn, look, lookEverywhere, refresh: refreshFolders, forget } = useFolders(api, bootstrap.initial, here)
+  const here = folderOf(address) ?? babas.find((baba) => baba.babaId === activeBabaId)?.folder ?? folderOf(route)
+  const { folders, worktrees, tools: toolsIn, look, lookEverywhere, refresh: refreshFolders, forget } = useFolders(api, bootstrap.initial, here)
 
   useEffect(() => {
     if (lostLink) {
@@ -91,7 +91,7 @@ export function useTab(bootstrap: StudioBootstrap) {
     } else if (event.type === "baba_reloaded" && event.payload) {
       wasReloaded((event.payload as { readonly babaId: string }).babaId)
       void refresh()
-    } else if (event.type === "skills_changed") {
+    } else if (event.type === "tools_changed") {
       void rescan()
     } else if (event.type !== "audit_event") {
       void refresh()
@@ -102,20 +102,20 @@ export function useTab(bootstrap: StudioBootstrap) {
     document.title = tabTitle(parsedRoute, here ? folderAt(folders, here) : null, bootstrap.vossName, babas)
   }, [parsedRoute, babas, bootstrap.vossName, folders, here])
 
-  const entriesIn = useMemo<ReadonlyMap<string, readonly SkillEntry[]>>(
+  const entriesIn = useMemo<ReadonlyMap<string, readonly ToolEntry[]>>(
     () =>
       new Map(
-        [...skillsIn].map(([path, { skills, promptware }]) => [path, skillEntriesOf(skills, promptware, babas.filter((baba) => baba.homeDir === path))]),
+        [...toolsIn].map(([path, { tools, promptware }]) => [path, toolEntriesOf(tools, promptware, babas.filter((baba) => baba.folder === path))]),
       ),
-    [babas, skillsIn],
+    [babas, toolsIn],
   )
 
-  const continueSkill = useCallback(
-    (entry: SkillEntry) => {
+  const continueTool = useCallback(
+    (entry: ToolEntry) => {
       if (entry.babas[0]) {
         void openBaba(entry.babas[0])
       } else if (here) {
-        void newBaba(entry.skill, here)
+        void newBaba(entry.tool, here)
       }
     },
     [here, newBaba, openBaba],
@@ -128,8 +128,8 @@ export function useTab(bootstrap: StudioBootstrap) {
     here,
     folders,
     worktrees,
-    skills: (here && skillsIn.get(here)?.skills) || [],
-    skillEntries: (here && entriesIn.get(here)) || [],
+    tools: (here && toolsIn.get(here)?.tools) || [],
+    toolEntries: (here && entriesIn.get(here)) || [],
     entriesIn,
     look,
     lookEverywhere,
@@ -142,7 +142,7 @@ export function useTab(bootstrap: StudioBootstrap) {
     api,
     previewSettings,
     updateSettings,
-    continueSkill,
+    continueTool,
     ...vossActions,
     notify,
     rescan,

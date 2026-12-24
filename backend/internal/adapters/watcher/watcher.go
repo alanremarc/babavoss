@@ -23,7 +23,7 @@ const (
 )
 
 var (
-	errWatcherClosed = errors.New("skill watcher is closed")
+	errWatcherClosed = errors.New("tool watcher is closed")
 	errNotAbsolute   = errors.New("watch a firmware by its absolute path")
 )
 
@@ -54,10 +54,10 @@ type watched struct {
 	timers   map[change]*time.Timer
 }
 
-var _ contracts.SkillWatcher = (*SkillWatcher)(nil)
+var _ contracts.ToolWatcher = (*ToolWatcher)(nil)
 
-// SkillWatcher hears of changes from the file system, and tells of each firmware once a change is over.
-type SkillWatcher struct {
+// ToolWatcher hears of changes from the file system, and tells of each firmware once a change is over.
+type ToolWatcher struct {
 	tell   map[change]func(firmware string)
 	wait   map[change]time.Duration
 	events *fsnotify.Watcher
@@ -67,7 +67,7 @@ type SkillWatcher struct {
 
 	mu     sync.Mutex
 	closed bool
-	skills map[string]*watched // by the path of the firmware
+	tools  map[string]*watched // by the path of the firmware
 	heard  map[string]bool     // the folders that events come from
 }
 
@@ -77,32 +77,32 @@ type firing struct {
 	timer    *time.Timer
 }
 
-// NewSkillWatcher starts a watcher. Both functions get the path of a firmware, and are called one at a time.
-func NewSkillWatcher(onFirmware, onPromptware func(firmware string)) (*SkillWatcher, error) {
-	return newSkillWatcher(onFirmware, onPromptware, firmwareDebounce)
+// NewToolWatcher starts a watcher. Both functions get the path of a firmware, and are called one at a time.
+func NewToolWatcher(onFirmware, onPromptware func(firmware string)) (*ToolWatcher, error) {
+	return newToolWatcher(onFirmware, onPromptware, firmwareDebounce)
 }
 
-func newSkillWatcher(onFirmware, onPromptware func(firmware string), debounce time.Duration) (*SkillWatcher, error) {
+func newToolWatcher(onFirmware, onPromptware func(firmware string), debounce time.Duration) (*ToolWatcher, error) {
 	events, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
 	}
-	w := &SkillWatcher{
+	w := &ToolWatcher{
 		tell:   map[change]func(string){firmwareChange: onFirmware, promptwareChange: onPromptware},
 		wait:   map[change]time.Duration{firmwareChange: debounce, promptwareChange: min(debounce, promptwareDebounce)},
 		events: events,
 		fired:  make(chan firing),
 		stop:   make(chan struct{}),
 		done:   make(chan struct{}),
-		skills: make(map[string]*watched),
+		tools:  make(map[string]*watched),
 		heard:  make(map[string]bool),
 	}
 	go w.run()
 	return w, nil
 }
 
-// WatchSkill watches a firmware file from now on, also while nothing lies at its path.
-func (w *SkillWatcher) WatchSkill(firmware string) error {
+// WatchTool watches a firmware file from now on, also while nothing lies at its path.
+func (w *ToolWatcher) WatchTool(firmware string) error {
 	if !filepath.IsAbs(firmware) {
 		return errNotAbsolute
 	}
@@ -112,16 +112,16 @@ func (w *SkillWatcher) WatchSkill(firmware string) error {
 	if w.closed {
 		return errWatcherClosed
 	}
-	if w.skills[firmware] != nil {
+	if w.tools[firmware] != nil {
 		return nil
 	}
-	skill := &watched{firmware: firmware, timers: make(map[change]*time.Timer)}
-	w.skills[firmware] = skill
-	return w.attach(skill)
+	tool := &watched{firmware: firmware, timers: make(map[change]*time.Timer)}
+	w.tools[firmware] = tool
+	return w.attach(tool)
 }
 
 // Close ends the watcher. Nothing is told after it returns.
-func (w *SkillWatcher) Close() error {
+func (w *ToolWatcher) Close() error {
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
@@ -129,8 +129,8 @@ func (w *SkillWatcher) Close() error {
 		return nil
 	}
 	w.closed = true
-	for _, skill := range w.skills {
-		for _, timer := range skill.timers {
+	for _, tool := range w.tools {
+		for _, timer := range tool.timers {
 			timer.Stop()
 		}
 	}
@@ -141,7 +141,7 @@ func (w *SkillWatcher) Close() error {
 	return err
 }
 
-func (w *SkillWatcher) run() {
+func (w *ToolWatcher) run() {
 	defer close(w.done)
 	for {
 		select {
@@ -158,10 +158,10 @@ func (w *SkillWatcher) run() {
 			}
 		case over := <-w.fired:
 			w.mu.Lock()
-			skill := w.skills[over.firmware]
-			last := !w.closed && skill.timers[over.change] == over.timer // a later change started another one
+			tool := w.tools[over.firmware]
+			last := !w.closed && tool.timers[over.change] == over.timer // a later change started another one
 			if last {
-				delete(skill.timers, over.change)
+				delete(tool.timers, over.change)
 			}
 			w.mu.Unlock()
 			if last {
@@ -172,7 +172,7 @@ func (w *SkillWatcher) run() {
 }
 
 // hear finds the firmware an event is about. A folder that comes, goes, or is replaced changes what is watched.
-func (w *SkillWatcher) hear(event fsnotify.Event) {
+func (w *ToolWatcher) hear(event fsnotify.Event) {
 	if event.Op == fsnotify.Chmod {
 		return
 	}
@@ -186,46 +186,46 @@ func (w *SkillWatcher) hear(event fsnotify.Event) {
 	if moved {
 		w.drop(path)
 	}
-	for _, skill := range w.skills {
+	for _, tool := range w.tools {
 		var means [2]change
-		for _, as := range skill.folders[filepath.Dir(path)] {
-			switch meaning(skill, as, filepath.Base(path)) {
+		for _, as := range tool.folders[filepath.Dir(path)] {
+			switch meaning(tool, as, filepath.Base(path)) {
 			case firmwareChange:
 				means[0] = firmwareChange
 			case promptwareChange:
 				means[1] = promptwareChange
 			}
 		}
-		if moved && skill.isTouched(path) {
-			wasMissing := skill.isMissing()
-			_ = w.attach(skill)
-			if wasMissing && !skill.isMissing() {
+		if moved && tool.isTouched(path) {
+			wasMissing := tool.isMissing()
+			_ = w.attach(tool)
+			if wasMissing && !tool.isMissing() {
 				means = [2]change{firmwareChange, promptwareChange}
 			}
 		}
 		for _, one := range means {
 			if one != noChange {
-				w.schedule(skill, one)
+				w.schedule(tool, one)
 			}
 		}
 	}
 }
 
 // meaning says what a file or folder called name is to a firmware, in a folder with a role.
-func meaning(skill *watched, as role, name string) change {
+func meaning(tool *watched, as role, name string) change {
 	if isScratch(name) {
 		return noChange
 	}
 	switch as {
 	case roleBeside:
 		switch name {
-		case filepath.Base(skill.firmware), contracts.ScreenFolder, contracts.BlueprintAvatarFile:
+		case filepath.Base(tool.firmware), contracts.ScreenFolder, contracts.FirmwareAvatarFile:
 			return firmwareChange
 		case "SKILL.md", "references":
 			return promptwareChange
 		}
 	case roleLinked:
-		if real, err := filepath.EvalSymlinks(skill.firmware); err != nil || filepath.Base(real) == name {
+		if real, err := filepath.EvalSymlinks(tool.firmware); err != nil || filepath.Base(real) == name {
 			return firmwareChange
 		}
 	case roleScreen:
@@ -239,8 +239,8 @@ func meaning(skill *watched, as role, name string) change {
 }
 
 // isMissing says whether the folder of the firmware was not there at the last look.
-func (skill *watched) isMissing() bool {
-	for _, roles := range skill.folders {
+func (tool *watched) isMissing() bool {
+	for _, roles := range tool.folders {
 		for _, as := range roles {
 			if as == roleAbove {
 				return true
@@ -251,11 +251,11 @@ func (skill *watched) isMissing() bool {
 }
 
 // isTouched says whether something that came or went at a path can change which folders tell of the firmware.
-func (skill *watched) isTouched(path string) bool {
-	if len(skill.folders[filepath.Dir(path)]) > 0 {
+func (tool *watched) isTouched(path string) bool {
+	if len(tool.folders[filepath.Dir(path)]) > 0 {
 		return true
 	}
-	for folder := range skill.folders {
+	for folder := range tool.folders {
 		if files.IsBelow(path, folder) {
 			return true
 		}
@@ -264,10 +264,10 @@ func (skill *watched) isTouched(path string) bool {
 }
 
 // attach looks which folders tell of a firmware now, and listens to those it did not hear yet.
-func (w *SkillWatcher) attach(skill *watched) error {
-	skill.folders = foldersOf(skill.firmware)
+func (w *ToolWatcher) attach(tool *watched) error {
+	tool.folders = foldersOf(tool.firmware)
 	var failed []error
-	for folder := range skill.folders {
+	for folder := range tool.folders {
 		if w.heard[folder] {
 			continue
 		}
@@ -281,7 +281,7 @@ func (w *SkillWatcher) attach(skill *watched) error {
 }
 
 // drop forgets a folder that is gone or replaced, and those below it. One that is still there is listened to anew.
-func (w *SkillWatcher) drop(path string) {
+func (w *ToolWatcher) drop(path string) {
 	for folder := range w.heard {
 		if files.IsBelow(path, folder) {
 			_ = w.events.Remove(folder) // it may have ended by itself
@@ -329,11 +329,11 @@ func foldersOf(firmware string) map[string][]role {
 }
 
 // schedule tells of a change once no other of its kind came for a while.
-func (w *SkillWatcher) schedule(skill *watched, what change) {
-	if earlier := skill.timers[what]; earlier != nil {
+func (w *ToolWatcher) schedule(tool *watched, what change) {
+	if earlier := tool.timers[what]; earlier != nil {
 		earlier.Stop()
 	}
-	over := firing{firmware: skill.firmware, change: what}
+	over := firing{firmware: tool.firmware, change: what}
 	ready := make(chan struct{})
 	over.timer = time.AfterFunc(w.wait[what], func() {
 		<-ready
@@ -342,7 +342,7 @@ func (w *SkillWatcher) schedule(skill *watched, what change) {
 		case <-w.stop:
 		}
 	})
-	skill.timers[what] = over.timer
+	tool.timers[what] = over.timer
 	close(ready)
 }
 

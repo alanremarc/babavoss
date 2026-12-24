@@ -17,7 +17,7 @@ import (
 
 func TestStudioOriginsVMSandboxAndLiveReload(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
 	makeSource := func(versionLabel string) string {
 		return fmt.Sprintf(`let state = { count: 0 };
@@ -31,7 +31,7 @@ const sandboxReport = {
 };
 window.__baba = {
   form: "test/1",
-  about: { name: "probe", description: "Sandbox probe skill", coopCoep: true },
+  about: { name: "probe", description: "Sandbox probe tool", coopCoep: true },
   view(route) {
     return {
       route,
@@ -51,14 +51,14 @@ window.__baba = {
 `, versionLabel, versionLabel)
 	}
 
-	skillDir := makeSkill(t, home, "probe", makeSource("v1"))
+	skillDir := makeTool(t, folder, "probe", makeSource("v1"))
 	writeFile(t, filepath.Join(skillDir, "screen", "engine.wasm"), []byte{0x00, 0x61, 0x73, 0x6d})
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 	if info.Port <= 0 {
 		t.Fatalf("expected port > 0, got %d", info.Port)
@@ -71,7 +71,7 @@ window.__baba = {
 	}
 
 	// 1. Multi-route Baba Studio SPA served on localhost.
-	for _, route := range []string{"/", "/?folder=/tmp", "/-/skills/review", "/-/audit", "/-/settings", "/nobody"} {
+	for _, route := range []string{"/", "/?folder=/tmp", "/-/tools/review", "/-/audit", "/-/settings", "/nobody"} {
 		resp := doReq(t, http.MethodGet, fmt.Sprintf("%s%s", baseURL(v), route), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 		if resp.StatusCode != 200 {
 			t.Fatalf("route %s: expected 200, got %d", route, resp.StatusCode)
@@ -126,7 +126,7 @@ description: Sandbox probe promptware.
 
 ## Sandbox Rules
 
-> Keep every program completely isolated.
+> Keep every baba completely isolated.
 
 - **Attend — zero Bun globals:** the VM exposes no globals of the machine.
 - **Mute — implicit access:** everything goes through host calls.
@@ -139,9 +139,9 @@ description: Sandbox probe promptware.
 	}
 	pwList := decodeBodyJSON[struct {
 		Skills []struct {
-			Slug         string `json:"slug"`
-			HasBlueprint bool   `json:"hasBlueprint"`
-			Counts       struct {
+			Slug        string `json:"slug"`
+			HasFirmware bool   `json:"hasFirmware"`
+			Counts      struct {
 				Attend int `json:"attend"`
 				Mute   int `json:"mute"`
 			} `json:"counts"`
@@ -152,8 +152,8 @@ description: Sandbox probe promptware.
 	for _, s := range pwList.Skills {
 		if s.Slug == "probe" {
 			foundProbe = true
-			if !s.HasBlueprint {
-				t.Fatalf("expected probe.hasBlueprint == true")
+			if !s.HasFirmware {
+				t.Fatalf("expected probe.hasFirmware == true")
 			}
 			if s.Counts.Attend+s.Counts.Mute < 2 {
 				t.Fatalf("expected attend+mute >= 2, got %+v", s.Counts)
@@ -161,7 +161,7 @@ description: Sandbox probe promptware.
 		}
 	}
 	if !foundProbe {
-		t.Fatalf("probe skill not found in promptware list: %+v", pwList.Skills)
+		t.Fatalf("probe tool not found in promptware list: %+v", pwList.Skills)
 	}
 
 	pwDetailResp := doReq(t, http.MethodGet, baseURL(v)+"/__api/promptware/probe", "", authHeaders, nil)
@@ -179,7 +179,7 @@ description: Sandbox probe promptware.
 		t.Fatalf("unexpected promptware detail: %+v", pwDetail)
 	}
 
-	// 3. Skill subdomain asset serving + bootstrap injection + CSP + COOP/COEP + WASM MIME + real 404.
+	// 3. Tool subdomain asset serving + bootstrap injection + CSP + COOP/COEP + WASM MIME + real 404.
 	babaHost := fmt.Sprintf("probe.p-test.localhost:%d", info.Port)
 	indexResp := doReq(t, http.MethodGet, baseURL(v)+"/", babaHost, nil, nil)
 	if indexResp.StatusCode != 200 {
@@ -241,8 +241,8 @@ description: Sandbox probe promptware.
 	// 5. Open a baba without a browser: it gets an id of its own and runs in a VM.
 	ctx := context.Background()
 	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{
-		Skill:   "probe",
-		HomeDir: home,
+		Tool:   "probe",
+		Folder: folder,
 	})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
@@ -268,7 +268,7 @@ description: Sandbox probe promptware.
 	if !ok {
 		t.Fatalf("expected sandbox map, got %T", viewRes.Result.View.Facts["sandbox"])
 	}
-	if sandboxMap["pageGlobals"] != "__BABA_ID __BABA_SKILL __baba __babaHost" ||
+	if sandboxMap["pageGlobals"] != "__BABA_ID __BABA_TOOL __baba __babaHost" ||
 		sandboxMap["bunType"] != "undefined" ||
 		sandboxMap["processType"] != "undefined" ||
 		sandboxMap["globalBunType"] != "undefined" ||
@@ -359,15 +359,15 @@ func TestPagesThatAreGoneLeaveNothing(t *testing.T) {
 	res, _ := b.get(b.info, id, "/") // a page that never connects
 	b.close(b.v, id)
 	gone("the page of a sleeping baba to be forgotten")
-	old := doReq(t, http.MethodGet, fmt.Sprintf("%s/__baba/rpc?token=%s&skill=counter&babaId=%s", baseURL(b.v), res.Header.Get("X-Baba-Token"), id), "", nil, nil)
+	old := doReq(t, http.MethodGet, fmt.Sprintf("%s/__baba/rpc?token=%s&tool=counter&babaId=%s", baseURL(b.v), res.Header.Get("X-Baba-Token"), id), "", nil, nil)
 	if _ = old.Body.Close(); old.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("the token of a page that is gone answers %d", old.StatusCode)
 	}
 
-	settings := func() { b.get(b.info, "baba-settings", "/?__page=settings&__homeDir="+url.QueryEscape(b.home)) }
+	settings := func() { b.get(b.info, "baba-settings", "/?__page=settings&__folder="+url.QueryEscape(b.folder)) }
 	settings()
 	settings()
 	if n := served(b.v); n != 1 {
-		t.Fatalf("%d pages are remembered for the settings of one skill", n)
+		t.Fatalf("%d pages are remembered for the settings of one tool", n)
 	}
 }

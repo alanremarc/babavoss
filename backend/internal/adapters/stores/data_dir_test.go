@@ -30,7 +30,7 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	}
 
 	// BABAVOSS_DATA names another folder
-	envRoot := filepath.Join(t.TempDir(), "custom-home")
+	envRoot := filepath.Join(t.TempDir(), "custom-data")
 	t.Setenv("BABAVOSS_DATA", envRoot)
 	fromEnv := ResolveDataDir("")
 	if fromEnv.Root != envRoot {
@@ -41,7 +41,7 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	}
 
 	// Explicit override takes precedence over BABAVOSS_DATA
-	explicitRoot := filepath.Join(t.TempDir(), "explicit-home")
+	explicitRoot := filepath.Join(t.TempDir(), "explicit-data")
 	fromExplicit := ResolveDataDir(explicitRoot)
 	if fromExplicit.Root != explicitRoot {
 		t.Fatalf("explicit Root = %q, want %q", fromExplicit.Root, explicitRoot)

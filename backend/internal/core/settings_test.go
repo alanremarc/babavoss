@@ -63,9 +63,9 @@ func TestEffectiveAuditSettings(t *testing.T) {
 	}
 }
 
-func TestPatchSkillSettings(t *testing.T) {
+func TestPatchToolSettings(t *testing.T) {
 	tags := []string{"a"}
-	got := PatchSkillSettings(map[string]any{"base": "main", "tags": tags, "old": 1}, map[string]any{"base": "develop", "old": nil})
+	got := PatchToolSettings(map[string]any{"base": "main", "tags": tags, "old": 1}, map[string]any{"base": "develop", "old": nil})
 	if _, kept := got["old"]; kept || got["base"] != "develop" {
 		t.Fatalf("patched = %v", got)
 	}

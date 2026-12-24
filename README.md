@@ -1,6 +1,6 @@
 # babavoss
 
-**A baba is one folder with a program and its state.** You use it as a screen, and your agent uses the same baba as text. A **voss** is the program that runs the babas of your machine.
+**A baba is one folder with firmware and its state.** You use it as a screen, and your agent uses the same baba as text. A **voss** is the program that runs the babas of your machine.
 
 ![Without baba you describe a visual change in a long chat message; with baba you click it](site/point.svg)
 
@@ -26,7 +26,7 @@ Then ask your agent to open Baba Studio on your project:
 
 1. It downloads the `baba` binary from GitHub Releases, starts the voss, and gives you a link.
 2. If the voss does not start by itself yet, your agent also gives you a link to `Settings`, where you can turn that on.
-3. Studio starts empty, because babavoss brings no babas of its own. Ask your agent to write a skill with a **blueprint**, which is what babas are made from. Writing one with the UI kit needs Bun 1.4+.
+3. Studio starts empty, because babavoss brings no babas of its own. Ask your agent to write a **tool**: a skill with **firmware**, which is what babas are made from. Writing one with the UI kit needs Bun 1.4+.
 
 ## How it works
 

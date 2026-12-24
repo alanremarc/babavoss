@@ -30,33 +30,33 @@ func readFile(t *testing.T, path string) string {
 	return string(raw)
 }
 
-func savedIn(home, id string, gen int) contracts.SavedBaba {
+func savedIn(folder, id string, gen int) contracts.SavedBaba {
 	return contracts.SavedBaba{
-		SchemaVersion: 1, BabaID: id, Skill: "notes", HomeDir: home, Gen: gen,
+		SchemaVersion: 1, BabaID: id, Tool: "notes", Folder: folder, Gen: gen,
 		SavedAt: "2026-12-17T20:00:00.000Z", State: map[string]any{"items": []any{"one"}},
 	}
 }
 
 func TestBabaIsOneFolderOfTheDataFolder(t *testing.T) {
-	ctx, home, paths := context.Background(), t.TempDir(), ResolveDataDir(t.TempDir())
+	ctx, folder, paths := context.Background(), t.TempDir(), ResolveDataDir(t.TempDir())
 	store := NewFileBabaStore(paths)
 
 	if saved, err := store.Load(ctx, "notes-1"); saved != nil || err != nil || store.Has("notes-1") {
 		t.Fatalf("missing baba = (%v, %v)", saved, err)
 	}
-	want := savedIn(home, "notes-1", 3)
+	want := savedIn(folder, "notes-1", 3)
 	if err := store.Save(ctx, want); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(paths.Root, "babas", "notes-1", "state.json")); err != nil {
 		t.Fatal(err)
 	}
-	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+	if entries, err := os.ReadDir(folder); err != nil || len(entries) != 0 {
 		t.Fatalf("the folder a baba points at holds %v, %v", entries, err)
 	}
 
 	// The folder is a fact of the baba, so the baba outlives it.
-	if err := os.Remove(home); err != nil {
+	if err := os.Remove(folder); err != nil {
 		t.Fatal(err)
 	}
 	fresh := NewFileBabaStore(paths)
@@ -75,9 +75,9 @@ func TestBabaIsOneFolderOfTheDataFolder(t *testing.T) {
 }
 
 func TestUnreadableStateIsAnErrorAndHidesNothingElse(t *testing.T) {
-	ctx, home := context.Background(), t.TempDir()
+	ctx, folder := context.Background(), t.TempDir()
 	store := NewFileBabaStore(ResolveDataDir(t.TempDir()))
-	if err := store.Save(ctx, savedIn(home, "good", 1)); err != nil {
+	if err := store.Save(ctx, savedIn(folder, "good", 1)); err != nil {
 		t.Fatal(err)
 	}
 	putFile(t, filepath.Join(store.babaDir("bad"), "state.json"), "{not-json")
@@ -94,13 +94,13 @@ func TestUnreadableStateIsAnErrorAndHidesNothingElse(t *testing.T) {
 }
 
 func TestSnapshotsAreOneFileEachAndOnlyTheNewestStay(t *testing.T) {
-	ctx, home := context.Background(), t.TempDir()
+	ctx, folder := context.Background(), t.TempDir()
 	store := NewFileBabaStore(ResolveDataDir(t.TempDir()))
 	if kept, err := store.Snapshots(ctx, "notes-1"); kept != nil || err != nil {
 		t.Fatalf("snapshots of no baba = (%v, %v)", kept, err)
 	}
 	for gen := 1; gen <= contracts.KeptSnapshots+2; gen++ { // past 9, where names no longer sort like numbers
-		one := contracts.Snapshot{Reason: contracts.SnapshotBeforeReset, TakenAt: "2026-12-17T20:00:00.000Z", SavedBaba: savedIn(home, "notes-1", gen)}
+		one := contracts.Snapshot{Reason: contracts.SnapshotBeforeReset, TakenAt: "2026-12-17T20:00:00.000Z", SavedBaba: savedIn(folder, "notes-1", gen)}
 		if err := store.SaveSnapshot(ctx, one); err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func TestSnapshotsAreOneFileEachAndOnlyTheNewestStay(t *testing.T) {
 		t.Fatalf("kept %d, %v", len(kept), err)
 	}
 	for i, one := range kept {
-		if one.Gen != contracts.KeptSnapshots+2-i || one.Reason != contracts.SnapshotBeforeReset || !reflect.DeepEqual(one.State, savedIn(home, "notes-1", 1).State) {
+		if one.Gen != contracts.KeptSnapshots+2-i || one.Reason != contracts.SnapshotBeforeReset || !reflect.DeepEqual(one.State, savedIn(folder, "notes-1", 1).State) {
 			t.Fatalf("snapshot %d is %+v", i, one)
 		}
 	}

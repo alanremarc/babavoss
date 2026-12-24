@@ -13,7 +13,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:00Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindView,
 			Route:     "/",
@@ -25,7 +25,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:01Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
 			Action:    "move",
@@ -39,7 +39,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:02Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
 			Action:    "move",
@@ -53,7 +53,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:03Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
 			Action:    "move",
@@ -67,7 +67,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:04Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
 			Action:    "add",
@@ -80,7 +80,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:05Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
 			Action:    "add",
@@ -93,7 +93,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:06Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorAgent,
 			Kind:      contracts.AuditKindAct,
 			Action:    "add",
@@ -106,7 +106,7 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 		{
 			TS:        "2026-12-17T20:00:07Z",
 			BabaID:    "p-1",
-			Skill:     "board",
+			Tool:      "board",
 			Actor:     contracts.AuditActorSystem,
 			Kind:      contracts.AuditKindCall,
 			Call:      contracts.CallFsWrite,
@@ -116,9 +116,9 @@ func TestAnalyzeAuditEventsAndFormat(t *testing.T) {
 			Reason:    "not declared",
 			LatencyMs: 2,
 		},
-		{TS: "2026-12-17T20:00:08Z", Skill: "board", Kind: contracts.AuditKindCall, Call: contracts.CallFsRead, Unnamed: true},
-		{TS: "2026-12-17T20:00:09Z", Skill: "board", Kind: contracts.AuditKindCall, Call: contracts.CallFsRead, Unnamed: true},
-		{TS: "2026-12-17T20:00:10Z", Skill: "board", Kind: contracts.AuditKindCall, Call: contracts.CallNet, Label: "Pull", Unnamed: true},
+		{TS: "2026-12-17T20:00:08Z", Tool: "board", Kind: contracts.AuditKindCall, Call: contracts.CallFsRead, Unnamed: true},
+		{TS: "2026-12-17T20:00:09Z", Tool: "board", Kind: contracts.AuditKindCall, Call: contracts.CallFsRead, Unnamed: true},
+		{TS: "2026-12-17T20:00:10Z", Tool: "board", Kind: contracts.AuditKindCall, Call: contracts.CallNet, Label: "Pull", Unnamed: true},
 	}
 
 	report := AnalyzeAuditEvents(events, DiagnoseOptions{})

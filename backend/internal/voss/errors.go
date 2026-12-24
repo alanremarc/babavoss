@@ -39,11 +39,11 @@ func statusOf(err error) (int, contracts.HostErrorShape) {
 	return errorStatus(shape), shape
 }
 
-// programFailure is what a screen is told when its baba did not answer.
-func programFailure(err error) contracts.HostErrorShape {
+// firmwareFailure is what a screen is told when its baba did not answer.
+func firmwareFailure(err error) contracts.HostErrorShape {
 	shape := errorShape(err)
 	if shape.Code == contracts.E_INTERNAL {
-		shape.Code = contracts.E_PROGRAM_FAILED
+		shape.Code = contracts.E_FIRMWARE_FAILED
 	}
 	return shape
 }
@@ -56,5 +56,5 @@ func actFailure(err error) contracts.HostErrorShape {
 		shape.Message = "The change was not saved: " + shape.Message
 		return shape
 	}
-	return programFailure(err)
+	return firmwareFailure(err)
 }

@@ -32,7 +32,7 @@ export function renderFinanceView(el, baba, ctx) {
 
   el.innerHTML = `
     <div class="sc-tv-head">
-      <span class="sc-tv-title"><strong>${ctx.esc(baba.name)}</strong> <span class="mono sc-muted">· ${ctx.esc(baba.skill)} · gen ${baba.gen}</span></span>
+      <span class="sc-tv-title"><strong>${ctx.esc(baba.name)}</strong> <span class="mono sc-muted">· ${ctx.esc(baba.tool)} · gen ${baba.gen}</span></span>
       <span class="sc-badge mono ${state.closed ? "ok" : flagged.length === 0 ? "ok" : "warn"}">${
         state.closed ? "reconciled" : `$${totalCap - totalSpent} under cap`
       }</span>

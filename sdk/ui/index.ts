@@ -4,18 +4,18 @@ export { cn } from "./cn.ts"
 export { readPref, usePref, writePref } from "./prefs.ts"
 export {
   mountScreen,
-  useSkillSettings,
+  useToolSettings,
   useBaba,
   type ScreenOptions,
-  type UseSkillSettingsState,
+  type UseToolSettingsState,
   type UseBabaState,
 } from "./baba.tsx"
 export {
-  SkillSettingRow,
-  SkillSettingsSheet,
-  type SkillSettingRowProps,
-  type SkillSettingsSheetProps,
-} from "./layouts/skill-settings.tsx"
+  ToolSettingRow,
+  ToolSettingsSheet,
+  type ToolSettingRowProps,
+  type ToolSettingsSheetProps,
+} from "./layouts/tool-settings.tsx"
 export { Content, Frame, Header, Sidebar, Toolbar, useNarrow, useSidebar, type SidebarTabItem, type StatusTone, type TableColumn } from "./layouts/parts.tsx"
 export type { MarkdownDensity, MarkdownProps } from "./layouts/parts.tsx"
 export { Button, buttonVariants } from "./components/button.tsx"

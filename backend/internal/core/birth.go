@@ -1,4 +1,4 @@
-// The name and the avatars a baba and a blueprint get when their author gives no rule, and what any rule's answer must be.
+// The name and the avatars a baba and a firmware get when their author gives no rule, and what any rule's answer must be.
 package core
 
 import (
@@ -184,9 +184,9 @@ var marks = []string{
 	`<path d="M32 26v48M50 40v34M68 32v42" stroke="INK" stroke-width="11" stroke-linecap="round"/>`,
 }
 
-// DefaultMark is a blueprint's half when its author drew none: one flat, bold mark.
-func DefaultMark(skill string) string {
-	draw := draws("blueprint " + skill)
+// DefaultMark is a firmware's half when its author drew none: one flat, bold mark.
+func DefaultMark(tool string) string {
+	draw := draws("firmware " + tool)
 	hue := int(draw()*12) * 30
 	mark := strings.ReplaceAll(pick(draw, marks), "INK", ink)
 	return square(fmt.Sprintf(`<rect width="100" height="100" fill="oklch(.42 .09 %d)"/>%s`, hue, mark))

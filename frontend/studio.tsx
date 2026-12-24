@@ -8,7 +8,7 @@ import { Hud } from "./hud/hud.tsx"
 import { AuditPage } from "./pages/audit/audit-page.tsx"
 import { BabaScreens } from "./pages/baba-screens.tsx"
 import { SettingsDialog } from "./pages/settings/settings-dialog.tsx"
-import { SkillPage } from "./pages/skills/skill-page.tsx"
+import { ToolPage } from "./pages/tools/tool-page.tsx"
 import { StudioPage } from "./pages/studio-page.tsx"
 import { Toasts } from "./parts/toasts.tsx"
 import { StudioContext } from "./tab/context.ts"
@@ -42,14 +42,14 @@ export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
             {/* With no baba and no page in view, the palette is the page */}
             {alone && <section data-slot="nothing-in-view" className="absolute inset-0 z-10 bg-well" />}
 
-            {/* An audit and one skill's views are pages of their own; settings open over them */}
+            {/* An audit and one tool's views are pages of their own; settings open over them */}
             {page && (
               <section className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background">
                 <StudioPage scope={page}>
                   {page.view === "audit" ? (
-                    <AuditPage key={page.kind} skill={page.kind === "skill" ? page.skillSlug : undefined} />
+                    <AuditPage key={page.kind} tool={page.kind === "tool" ? page.toolSlug : undefined} />
                   ) : (
-                    <SkillPage />
+                    <ToolPage />
                   )}
                 </StudioPage>
               </section>

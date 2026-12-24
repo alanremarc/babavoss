@@ -185,7 +185,7 @@ const (
 	StatusDraft SkillStatus = "draft"
 )
 
-// SkillCounts aggregates primitive and issue counts for home rows.
+// SkillCounts aggregates primitive and issue counts for folder rows.
 type SkillCounts struct {
 	Framings int `json:"framings"`
 	Attend   int `json:"attend"`
@@ -202,52 +202,52 @@ type SkillSummaryBudget struct {
 	GatedLines int `json:"gatedLines"`
 }
 
-// SkillSummary is the Level 1 home row for a skill.
+// SkillSummary is the Level 1 folder row for a skill.
 type SkillSummary struct {
-	At           string             `json:"at"`
-	Slug         string             `json:"slug"`
-	Title        string             `json:"title"`
-	Path         string             `json:"path"`
-	UserHome     bool               `json:"userHome"`
-	HasBlueprint bool               `json:"hasBlueprint"`
-	Thesis       string             `json:"thesis"`
-	Posture      string             `json:"posture"`
-	Gates        []GateKind         `json:"gates"`
-	Mapped       bool               `json:"mapped"`
-	Draft        bool               `json:"draft"`
-	Status       SkillStatus        `json:"status"`
-	Counts       SkillCounts        `json:"counts"`
-	Budget       SkillSummaryBudget `json:"budget"`
+	At          string             `json:"at"`
+	Slug        string             `json:"slug"`
+	Title       string             `json:"title"`
+	Path        string             `json:"path"`
+	UserHome    bool               `json:"userHome"`
+	HasFirmware bool               `json:"hasFirmware"`
+	Thesis      string             `json:"thesis"`
+	Posture     string             `json:"posture"`
+	Gates       []GateKind         `json:"gates"`
+	Mapped      bool               `json:"mapped"`
+	Draft       bool               `json:"draft"`
+	Status      SkillStatus        `json:"status"`
+	Counts      SkillCounts        `json:"counts"`
+	Budget      SkillSummaryBudget `json:"budget"`
 }
 
 // SkillsView is the response payload for GET /__api/promptware.
 type SkillsView struct {
 	Title  string         `json:"title"`
 	How    string         `json:"how"`
-	Home   string         `json:"home"`
+	Folder string         `json:"folder"`
 	Skills []SkillSummary `json:"skills"`
 }
 
 // SkillDetailView is the response payload for GET /__api/promptware/:slug.
 type SkillDetailView struct {
-	At           string       `json:"at"`
-	Slug         string       `json:"slug"`
-	Title        string       `json:"title"`
-	Path         string       `json:"path"`
-	HasBlueprint bool         `json:"hasBlueprint"`
-	Thesis       string       `json:"thesis"`
-	Boundary     string       `json:"boundary"`
-	Mapped       bool         `json:"mapped"`
-	Draft        bool         `json:"draft"`
-	Status       SkillStatus  `json:"status"`
-	Budget       SkillBudget  `json:"budget"`
-	Framings     []Framing    `json:"framings"`
-	Situations   []Situation  `json:"situations"`
-	Cues         []Cue        `json:"cues"`
-	Leaps        []Leap       `json:"leaps"`
-	Taste        []TasteAxis  `json:"taste"`
-	Diagnostics  []Diagnostic `json:"diagnostics"`
-	Files        []PromptDoc  `json:"files"`
+	At          string       `json:"at"`
+	Slug        string       `json:"slug"`
+	Title       string       `json:"title"`
+	Path        string       `json:"path"`
+	HasFirmware bool         `json:"hasFirmware"`
+	Thesis      string       `json:"thesis"`
+	Boundary    string       `json:"boundary"`
+	Mapped      bool         `json:"mapped"`
+	Draft       bool         `json:"draft"`
+	Status      SkillStatus  `json:"status"`
+	Budget      SkillBudget  `json:"budget"`
+	Framings    []Framing    `json:"framings"`
+	Situations  []Situation  `json:"situations"`
+	Cues        []Cue        `json:"cues"`
+	Leaps       []Leap       `json:"leaps"`
+	Taste       []TasteAxis  `json:"taste"`
+	Diagnostics []Diagnostic `json:"diagnostics"`
+	Files       []PromptDoc  `json:"files"`
 }
 
 // Frontmatter holds the parsed YAML frontmatter name and description fields.

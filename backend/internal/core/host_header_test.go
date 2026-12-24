@@ -18,8 +18,8 @@ func TestParseHostHeaderAndSlug(t *testing.T) {
 		{"localhost:7777", ParsedHostRoute{Kind: HostRouteStudio}},
 		{"127.0.0.1:7777", ParsedHostRoute{Kind: HostRouteStudio}},
 		{"[::1]:7777", ParsedHostRoute{Kind: HostRouteStudio}},
-		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRouteBaba, Skill: "board", BabaID: "p-a1b2"}},
-		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRouteBaba, Skill: "board", BabaID: "p-a1b2"}},
+		{"board.p-a1b2.localhost:7777", ParsedHostRoute{Kind: HostRouteBaba, Tool: "board", BabaID: "p-a1b2"}},
+		{"BOARD.P-A1B2.LOCALHOST:7777", ParsedHostRoute{Kind: HostRouteBaba, Tool: "board", BabaID: "p-a1b2"}},
 		{"a.b.c.localhost:7777", ParsedHostRoute{Kind: HostRouteInvalid, Host: "a.b.c.localhost"}},
 		{"example.com:80", ParsedHostRoute{Kind: HostRouteInvalid, Host: "example.com"}},
 	}

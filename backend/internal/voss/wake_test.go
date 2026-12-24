@@ -17,16 +17,16 @@ import (
 
 func TestBrokenFirmwareAndClosingAStuckVM(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 	var logs syncBuffer
 
-	makeSkill(t, home, "broken", `throw new Error("half a build")`)
+	makeTool(t, folder, "broken", `throw new Error("half a build")`)
 
-	// A program that never returns
-	makeSkill(t, home, "loopy", `
+	// Firmware that never returns
+	makeTool(t, folder, "loopy", `
 window.__baba = {
   form: "test/1",
-  about: { name: "loopy", description: "Loop skill" },
+  about: { name: "loopy", description: "Loop tool" },
   view() { return { title: "Loopy", facts: {}, actions: [{ name: "spin", description: "spin" }] }; },
   act(h) { if (h === "spin") { while (true) {} } return { ok: true }; },
   dump() { return {}; },
@@ -35,25 +35,25 @@ window.__baba = {
 `)
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
-		VMRunner:       vm.NewQuickJS(vm.WithExecTimeout(8 * time.Second)),
-		LogWriter:      &logs,
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
+		VMRunner:      vm.NewQuickJS(vm.WithExecTimeout(8 * time.Second)),
+		LogWriter:     &logs,
 	})
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
 	// 1. A broken firmware is listed with its reason. Its page says that too, and no baba is made of it.
-	listed, err := v.listSkills(context.Background(), home, contracts.ScopeAll)
-	if err != nil || len(listed.Skills) != 2 || listed.Skills[0].Name != "broken" || !strings.Contains(listed.Skills[0].Broken, "half a build") || listed.Skills[1].Broken != "" {
+	listed, err := v.listTools(context.Background(), folder, contracts.ScopeAll)
+	if err != nil || len(listed.Tools) != 2 || listed.Tools[0].Name != "broken" || !strings.Contains(listed.Tools[0].Broken, "half a build") || listed.Tools[1].Broken != "" {
 		t.Fatalf("listed %+v, %v", listed, err)
 	}
 	page := doReq(t, http.MethodGet, baseURL(v)+"/", fmt.Sprintf("broken.p-u1.localhost:%d", info.Port), nil, nil)
 	if body := readBodyString(t, page); page.StatusCode != http.StatusOK || !strings.Contains(body, "This baba waits.") || !strings.Contains(body, "half a build") {
 		t.Fatalf("page of a broken firmware: %d %s", page.StatusCode, body)
 	}
-	open := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{"skill": "broken", "babaId": "p-u2"})
+	open := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{"tool": "broken", "babaId": "p-u2"})
 	if body := readBodyString(t, open); open.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "half a build") {
 		t.Fatalf("opening a broken firmware: %d %s", open.StatusCode, body)
 	}
@@ -63,7 +63,7 @@ window.__baba = {
 
 	// 2. CloseBaba unblocks and tears down a wedged infinite-loop VM cleanly without deadlocking.
 	openLoopResp := doReq(t, http.MethodPost, baseURL(v)+"/__api/babas", "", auth, map[string]any{
-		"skill": "loopy",
+		"tool": "loopy",
 	})
 	if openLoopResp.StatusCode != http.StatusOK {
 		t.Fatalf("open loopy: status=%d body=%s", openLoopResp.StatusCode, readBodyString(t, openLoopResp))
@@ -105,12 +105,12 @@ window.__baba = {
 	}
 }
 
-// stuckRunner starts no program: the VM of a baba stays in its start until the voss gives up on it.
+// stuckRunner starts no firmware: the VM of a baba stays in its start until the voss gives up on it.
 type stuckRunner struct{ ended chan error }
 
 func (stuckRunner) Name() string { return "stuck" }
 
-// describedVM is a VM that is only asked what its program is.
+// describedVM is a VM that is only asked what its firmware is.
 type describedVM struct{ contracts.VM }
 
 func (describedVM) Describe() contracts.Description {
@@ -132,14 +132,14 @@ func (r stuckRunner) Launch(ctx context.Context, spec contracts.VMSpec) (contrac
 }
 
 func TestClosingEndsAStartThatIsStuck(t *testing.T) {
-	home := t.TempDir()
-	makeSkill(t, home, "stuck", "1;")
+	folder := t.TempDir()
+	makeTool(t, folder, "stuck", "1;")
 	runner := stuckRunner{ended: make(chan error, 1)}
-	v, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false), VMRunner: runner})
+	v, _ := startTestVoss(t, Options{DefaultFolder: folder, WatchTools: boolPtr(false), VMRunner: runner})
 
 	opened := make(chan error, 1)
 	go func() {
-		_, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "stuck", BabaID: "stuck-1", HomeDir: home})
+		_, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "stuck", BabaID: "stuck-1", Folder: folder})
 		opened <- err
 	}()
 	pollUntil(t, 5*time.Second, 5*time.Millisecond, "the start of the VM", func() bool {
@@ -167,10 +167,10 @@ window.__baba = {
   act: (action) => action === "no" ? { ok: false, status: 422, reason: String(Date.now()) } : { ok: true, summary: String(Date.now()) },
   dump: () => null, boot: () => {},
 };`
-	ctx, home := context.Background(), t.TempDir()
-	makeSkill(t, home, "fate", source)
-	v, _ := startTestVoss(t, Options{DefaultHomeDir: home, WatchSkills: boolPtr(false)})
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "fate", HomeDir: home})
+	ctx, folder := context.Background(), t.TempDir()
+	makeTool(t, folder, "fate", source)
+	v, _ := startTestVoss(t, Options{DefaultFolder: folder, WatchTools: boolPtr(false)})
+	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "fate", Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,13 +219,13 @@ window.__baba = {
 		}
 	}
 	if !reflect.DeepEqual(logged, given) {
-		t.Fatalf("the log says %v, the program was given %v", logged, given)
+		t.Fatalf("the log says %v, the firmware was given %v", logged, given)
 	}
 	if len(seeds) != 2 || seeds[0] == "" || seeds[0] == seeds[1] {
 		t.Fatalf("every run has a seed of its own, got %q", seeds)
 	}
 
-	// What the log holds is enough to start the program in the same way again.
+	// What the log holds is enough to start the firmware in the same way again.
 	again, err := v.vms.Launch(ctx, contracts.VMSpec{ID: "again", Code: source, Seed: seeds[0], StartedAt: began, Calls: &trial{}})
 	if err != nil {
 		t.Fatal(err)
@@ -233,6 +233,6 @@ window.__baba = {
 	defer endVM(again)
 	view, _, err := again.View(ctx, "/", nil)
 	if err != nil || !reflect.DeepEqual(view.Facts["loaded"], facts["loaded"]) {
-		t.Fatalf("the program loaded with %v, and again with %v (%v)", facts["loaded"], view.Facts["loaded"], err)
+		t.Fatalf("the firmware loaded with %v, and again with %v (%v)", facts["loaded"], view.Facts["loaded"], err)
 	}
 }

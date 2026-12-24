@@ -1,4 +1,4 @@
-// Voss tests for the agent journal: friction invites, anchoring, the home file, worktrees, plain skills, the audit join, and stale marking.
+// Voss tests for the agent journal: friction invites, anchoring, the folder's file, worktrees, plain skills, the audit join, and stale marking.
 package voss
 
 import (
@@ -15,9 +15,9 @@ import (
 
 func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
-	const program = `window.__baba = {
+	const firmware = `window.__baba = {
   form: "test/1",
   about: { name: "picky", description: "Refuses everything but ok" },
   view: (route) => ({ route, title: "Picky", facts: {}, actions: [{ name: "ok", description: "Works" }] }),
@@ -26,18 +26,18 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
   boot: () => {},
 };
 `
-	skillDir := makeSkill(t, home, "picky", program)
+	skillDir := makeTool(t, folder, "picky", firmware)
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "picky", HomeDir: home})
+	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "picky", Folder: folder})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatal("must not nag after the invite")
 	}
 
-	journalFile := v.journal.File(home)
+	journalFile := v.journal.File(folder)
 	post := func(body map[string]any) *http.Response {
 		t.Helper()
 		return doReq(t, http.MethodPost, baseURL(v)+"/__api/journal", "", auth, body)
@@ -76,14 +76,14 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	if !written.OK || written.File != journalFile {
 		t.Fatalf("unexpected write response: %+v", written)
 	}
-	if entry.Skill != "picky" || entry.BabaID != opened.BabaID || entry.Actor != contracts.AuditActorAgent {
+	if entry.Tool != "picky" || entry.BabaID != opened.BabaID || entry.Actor != contracts.AuditActorAgent {
 		t.Fatalf("entry not stamped with its baba: %+v", entry)
 	}
 	if entry.Text != "record refused me; facts never say a review must be open" {
 		t.Fatalf("text not folded to one line: %q", entry.Text)
 	}
 	if entry.Version == "" {
-		t.Fatal("entry must carry the skill's bundle hash")
+		t.Fatal("entry must carry the tool's bundle hash")
 	}
 	if entry.After == nil || entry.After.Target != "record" || entry.After.Outcome != "422" || entry.After.Reason != "needs an open review" {
 		t.Fatalf("entry not anchored to the refusal: %+v", entry.After)
@@ -92,12 +92,12 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatalf("journal of the folder not written: %v", statErr)
 	}
 
-	// A bare skill is a valid target: a complaint may come before any baba exists.
-	skillLevel := decodeBodyJSON[contracts.ApiJournalWriteResponse](t, post(map[string]any{
-		"target": "picky", "text": "promptware never says how to open a review", "homeDir": home,
+	// A bare tool is a valid target: a complaint may come before any baba exists.
+	toolLevel := decodeBodyJSON[contracts.ApiJournalWriteResponse](t, post(map[string]any{
+		"target": "picky", "text": "promptware never says how to open a review", "folder": folder,
 	}))
-	if skillLevel.Entry.BabaID != "" || skillLevel.Entry.After != nil || skillLevel.Entry.Skill != "picky" {
-		t.Fatalf("unexpected skill-level entry: %+v", skillLevel.Entry)
+	if toolLevel.Entry.BabaID != "" || toolLevel.Entry.After != nil || toolLevel.Entry.Tool != "picky" {
+		t.Fatalf("unexpected tool-level entry: %+v", toolLevel.Entry)
 	}
 
 	if resp := post(map[string]any{"target": "ghost-0000", "text": "x"}); resp.StatusCode != http.StatusBadRequest {
@@ -107,18 +107,18 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatalf("empty text: status %d, want 400", resp.StatusCode)
 	}
 
-	// The journal rides along with the skill's audit, and narrows to a baba on request.
-	auditURL := baseURL(v) + "/__api/audit?homeDir=" + url.QueryEscape(home) + "&skill=picky"
+	// The journal rides along with the tool's audit, and narrows to a baba on request.
+	auditURL := baseURL(v) + "/__api/audit?folder=" + url.QueryEscape(folder) + "&tool=picky"
 	audit := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(audit.Journal) != 2 || audit.Journal[0].BabaID != opened.BabaID || audit.Journal[1].BabaID != "" {
-		t.Fatalf("expected both entries oldest-first in the skill audit, got %+v", audit.Journal)
+		t.Fatalf("expected both entries oldest-first in the tool audit, got %+v", audit.Journal)
 	}
 	if audit.Journal[0].Stale || audit.Journal[1].Stale {
 		t.Fatal("entries written against the current build must not be stale")
 	}
-	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?homeDir="+url.QueryEscape(home)+"&skill=elsewhere", "", auth, nil))
+	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?folder="+url.QueryEscape(folder)+"&tool=elsewhere", "", auth, nil))
 	if len(other.Journal) != 0 {
-		t.Fatalf("another skill's audit must not show these entries: %+v", other.Journal)
+		t.Fatalf("another tool's audit must not show these entries: %+v", other.Journal)
 	}
 	paged := decodeBodyJSON[contracts.ApiJournalResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/journal?target="+url.QueryEscape(opened.BabaID), "", auth, nil))
 	if len(paged.Entries) != 1 || paged.File != journalFile {
@@ -130,8 +130,8 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatalf("expected ok act, got %+v err=%v", ok, actErr)
 	}
 
-	// Rebuilding the skill ages every entry written against the old build. Nobody resolves anything.
-	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(program+"// rebuilt\n"))
+	// Rebuilding the tool ages every entry written against the old build. Nobody resolves anything.
+	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(firmware+"// rebuilt\n"))
 	aged := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(aged.Journal) != 2 || !aged.Journal[0].Stale || !aged.Journal[1].Stale {
 		t.Fatalf("expected both entries stale after a rebuild, got %+v", aged.Journal)
@@ -154,20 +154,20 @@ func TestJournalIsSharedByWorktreesAndTakesPlainSkills(t *testing.T) {
 	git("commit", "-qm", "init")
 	git("worktree", "add", "-q", worktree)
 
-	v, _ := startTestVoss(t, Options{DataDir: t.TempDir(), Port: intPtr(0), DefaultHomeDir: repo, WatchSkills: boolPtr(false)})
+	v, _ := startTestVoss(t, Options{DataDir: t.TempDir(), Port: intPtr(0), DefaultFolder: repo, WatchTools: boolPtr(false)})
 	ctx := context.Background()
 
-	// A skill without a program is a valid target.
+	// A skill without firmware is a valid target.
 	res, err := v.writeJournal(ctx, contracts.ApiJournalWriteRequest{
-		Target: "prose", Text: "steps 2 and 5 disagree", HomeDir: worktree, Session: "claude:abc",
+		Target: "prose", Text: "steps 2 and 5 disagree", Folder: worktree, Session: "claude:abc",
 	})
 	if err != nil {
 		t.Fatalf("WriteJournal: %v", err)
 	}
-	if res.Entry.Skill != "prose" || res.Entry.HomeDir != worktree || res.Entry.Session != "claude:abc" {
+	if res.Entry.Tool != "prose" || res.Entry.Folder != worktree || res.Entry.Session != "claude:abc" {
 		t.Fatalf("entry not stamped with its checkout and session: %+v", res.Entry)
 	}
-	if nested := v.journalHome(filepath.Join(worktree, ".agents", "skills")); nested != repo {
+	if nested := v.journalFolder(filepath.Join(worktree, ".agents", "skills")); nested != repo {
 		t.Fatalf("a folder inside a worktree belongs to %q, want %q", nested, repo)
 	}
 

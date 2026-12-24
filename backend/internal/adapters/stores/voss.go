@@ -57,7 +57,7 @@ func (s *FileVossStore) OpenBabas() ([]contracts.OpenBabaRecord, error) {
 	out := make([]contracts.OpenBabaRecord, 0, len(held.Babas))
 	seen := make(map[string]bool)
 	for _, rec := range held.Babas {
-		if rec.BabaID == "" || rec.Skill == "" || seen[rec.BabaID] {
+		if rec.BabaID == "" || rec.Tool == "" || seen[rec.BabaID] {
 			continue
 		}
 		seen[rec.BabaID] = true

@@ -77,11 +77,11 @@ func (v *Voss) serveConnection(w http.ResponseWriter, r *http.Request, host core
 		return
 	}
 	if host.Kind == core.HostRouteBaba {
-		if host.BabaID != page.babaID || page.settings && host.Skill != page.skill {
+		if host.BabaID != page.babaID || page.settings && host.Tool != page.tool {
 			http.Error(w, "Launch token origin mismatch", http.StatusForbidden)
 			return
 		}
-	} else if query.Get("babaId") != page.babaID || page.settings && query.Get("skill") != page.skill {
+	} else if query.Get("babaId") != page.babaID || page.settings && query.Get("tool") != page.tool {
 		http.Error(w, "Launch token scope mismatch", http.StatusForbidden)
 		return
 	}
@@ -136,7 +136,7 @@ func (v *Voss) serveScreen(s *screen) {
 	}()
 	s.receive(func(msg contracts.ScreenToVoss) {
 		if msg.Type == "call" {
-			s.refuse(msg.ID, contracts.HostErrorShape{Code: contracts.E_INVALID_REQUEST, Message: "a page makes no host calls: the baba's program makes them"})
+			s.refuse(msg.ID, contracts.HostErrorShape{Code: contracts.E_INVALID_REQUEST, Message: "a page makes no host calls: the baba's firmware makes them"})
 			return
 		}
 		select {
@@ -157,7 +157,7 @@ func (v *Voss) answerScreen(s *screen, baba *liveBaba, msg contracts.ScreenToVos
 	case "view":
 		answer = v.viewForScreen
 	default:
-		v.answerSkillSettings(s, msg)
+		v.answerToolSettings(s, msg)
 		return
 	}
 	// It goes on without waiting when a host call waits for the person, so the page's other requests keep flowing.

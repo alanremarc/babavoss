@@ -13,7 +13,7 @@ type ApiViewRequest struct {
 // ApiViewResponse is returned by POST /__api/view.
 type ApiViewResponse struct {
 	BabaID  string         `json:"babaId"`
-	Skill   string         `json:"skill"`
+	Tool    string         `json:"tool"`
 	Notices []BabaNotice   `json:"notices"`
 	Result  ViewReadResult `json:"result"`
 	// Waiting lists this baba's host calls that still need the person's answer.
@@ -34,7 +34,7 @@ type ApiActResponse struct {
 	OK           bool            `json:"ok"`
 	Status       int             `json:"status"`
 	BabaID       string          `json:"babaId"`
-	Skill        string          `json:"skill"`
+	Tool         string          `json:"tool"`
 	Gen          int             `json:"gen,omitempty"`
 	Quiet        bool            `json:"quiet,omitempty"`
 	Route        string          `json:"route,omitempty"`
@@ -64,7 +64,7 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			OK      bool            `json:"ok"`
 			Status  int             `json:"status"`
 			BabaID  string          `json:"babaId"`
-			Skill   string          `json:"skill"`
+			Tool    string          `json:"tool"`
 			Gen     int             `json:"gen"`
 			Quiet   bool            `json:"quiet"`
 			Route   string          `json:"route,omitempty"`
@@ -72,7 +72,7 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			Notices []BabaNotice    `json:"notices"`
 			View    *ViewReadResult `json:"view,omitempty"`
 		}{
-			OK: true, Status: 200, BabaID: r.BabaID, Skill: r.Skill,
+			OK: true, Status: 200, BabaID: r.BabaID, Tool: r.Tool,
 			Gen: r.Gen, Quiet: r.Quiet, Route: r.Route, Summary: r.Summary,
 			Notices: notices, View: r.View,
 		})
@@ -81,12 +81,12 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			OK      bool         `json:"ok"`
 			Status  int          `json:"status"`
 			BabaID  string       `json:"babaId"`
-			Skill   string       `json:"skill"`
+			Tool    string       `json:"tool"`
 			Gen     int          `json:"gen"`
 			Waiting *HeldCall    `json:"waiting"`
 			Notices []BabaNotice `json:"notices"`
 		}{
-			OK: false, Status: 202, BabaID: r.BabaID, Skill: r.Skill,
+			OK: false, Status: 202, BabaID: r.BabaID, Tool: r.Tool,
 			Gen: r.Gen, Waiting: r.Waiting, Notices: notices,
 		})
 	case 422:
@@ -94,13 +94,13 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			OK      bool         `json:"ok"`
 			Status  int          `json:"status"`
 			BabaID  string       `json:"babaId"`
-			Skill   string       `json:"skill"`
+			Tool    string       `json:"tool"`
 			Gen     int          `json:"gen"`
 			Reason  string       `json:"reason"`
 			Notices []BabaNotice `json:"notices"`
 			Invite  bool         `json:"journalInvite,omitempty"`
 		}{
-			OK: false, Status: 422, BabaID: r.BabaID, Skill: r.Skill,
+			OK: false, Status: 422, BabaID: r.BabaID, Tool: r.Tool,
 			Gen: r.Gen, Reason: r.Reason, Notices: notices, Invite: r.JournalInvite,
 		})
 	case 409:
@@ -108,7 +108,7 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			OK          bool         `json:"ok"`
 			Status      int          `json:"status"`
 			BabaID      string       `json:"babaId"`
-			Skill       string       `json:"skill"`
+			Tool        string       `json:"tool"`
 			ExpectedGen int          `json:"expectedGen"`
 			CurrentGen  int          `json:"currentGen"`
 			Diff        *ViewDiff    `json:"diff,omitempty"`
@@ -116,7 +116,7 @@ func (r ApiActResponse) MarshalJSON() ([]byte, error) {
 			Notices     []BabaNotice `json:"notices"`
 			Invite      bool         `json:"journalInvite,omitempty"`
 		}{
-			OK: false, Status: 409, BabaID: r.BabaID, Skill: r.Skill,
+			OK: false, Status: 409, BabaID: r.BabaID, Tool: r.Tool,
 			ExpectedGen: r.ExpectedGen, CurrentGen: r.CurrentGen,
 			Diff: r.Diff, View: r.ConflictView, Notices: notices, Invite: r.JournalInvite,
 		})

@@ -1,4 +1,4 @@
-// The spec harness `story()`: a person and an agent operate one program, with mocked host calls
+// The spec harness `story()`: a person and an agent operate one firmware, with mocked host calls
 
 import { ERROR_CODES } from "../contracts/index.ts"
 import type {
@@ -18,7 +18,7 @@ import type {
   NetParams,
   NetResult,
   HostErrorShape,
-  BabaProgram,
+  BabaFirmware,
   ViewDiff,
   ViewReadResult,
   BabaView,
@@ -47,12 +47,12 @@ export interface RecordedCall {
 }
 
 export interface StoryOptions {
-  readonly skill?: string
-  readonly homeDir?: string
+  readonly tool?: string
+  readonly folder?: string
   readonly declaredPaths?: DeclaredPaths
-  readonly create: (host: Host) => BabaProgram | Promise<BabaProgram>
+  readonly create: (host: Host) => BabaFirmware | Promise<BabaFirmware>
   readonly host?: MockHostHandlers
-  /** What the program finds at its first boot. Without it the story begins with a new baba. */
+  /** What the firmware finds at its first boot. Without it the story begins with a new baba. */
   readonly found?: Found
 }
 
@@ -78,7 +78,7 @@ export interface StoryHarness {
   /** The state as it was saved after the last accepted action that was not quiet. */
   readonly saved: unknown
   dump(): Promise<unknown>
-  /** Ends this run and starts the next: a fresh program boots with `found`, or as a new baba. One that refuses changes nothing. */
+  /** Ends this run and starts the next: a fresh firmware boots with `found`, or as a new baba. One that refuses changes nothing. */
   boot(found: Found | null): Promise<void>
   roundTrip(route?: string): Promise<{ readonly before: BabaView; readonly after: BabaView; readonly identical: boolean }>
 }
@@ -94,8 +94,8 @@ export class MockHostError extends Error {
 }
 
 function createMockHost(options: StoryOptions, calls: RecordedCall[]): Host {
-  const skill = options.skill ?? "story-skill"
-  const homeDir = options.homeDir ?? "/home"
+  const tool = options.tool ?? "story-tool"
+  const folder = options.folder ?? "/home"
   const declared = options.declaredPaths
   const handlers = options.host ?? {}
   let watchSeq = 0
@@ -106,9 +106,9 @@ function createMockHost(options: StoryOptions, calls: RecordedCall[]): Host {
     params: unknown,
   ): void {
     const verdict = checkCall({
-      skill,
+      tool,
       call,
-      homeDir,
+      folder,
       declared,
       ...(extra.targetPath !== undefined ? { targetPath: extra.targetPath, canonicalTargetPath: extra.targetPath } : {}),
       ...(extra.command !== undefined ? { command: extra.command } : {}),
@@ -183,23 +183,23 @@ function createMockHost(options: StoryOptions, calls: RecordedCall[]): Host {
 export async function story(options: StoryOptions): Promise<StoryHarness> {
   const calls: RecordedCall[] = []
   const host = createMockHost(options, calls)
-  const start = async (found: Found | null): Promise<BabaProgram> => {
+  const start = async (found: Found | null): Promise<BabaFirmware> => {
     const fresh = await options.create(host)
     await fresh.boot(cloneJson(found))
 
     return fresh
   }
-  let program = await start(options.found ?? null)
+  let firmware = await start(options.found ?? null)
   let currentGen = 0
   let saved: unknown = options.found ? cloneJson(options.found.body) : undefined
 
   const show = async (route: string): Promise<BabaView> => {
-    const view = withActions(await program.view(route))
+    const view = withActions(await firmware.view(route))
 
-    return program.text ? { ...view, text: await program.text(view) } : view
+    return firmware.text ? { ...view, text: await firmware.text(view) } : view
   }
   const cursors = new RouteCursorStore()
-  const skillName = options.skill ?? "story-skill"
+  const toolName = options.tool ?? "story-tool"
 
   function makeActor(name: "agent" | "person"): StoryActor {
     return {
@@ -210,7 +210,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
 
       async view(route = "/", opts?: { full?: boolean }) {
         const view = await show(route)
-        const read = cursors.read(`${name}:${skillName}`, view, currentGen, opts?.full ?? false)
+        const read = cursors.read(`${name}:${toolName}`, view, currentGen, opts?.full ?? false)
 
         return { gen: currentGen, view, read }
       },
@@ -221,7 +221,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
 
           if (!check.ok) {
             const latestView = await show(opts.route ?? "/")
-            const diff = cursors.diffAgainstCursor(`${name}:${skillName}`, latestView)
+            const diff = cursors.diffAgainstCursor(`${name}:${toolName}`, latestView)
 
             return {
               ok: false,
@@ -233,7 +233,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
           }
         }
 
-        const result = await program.act(action, payload, opts?.route ? { route: opts.route } : undefined)
+        const result = await firmware.act(action, payload, opts?.route ? { route: opts.route } : undefined)
 
         if (!result.ok) {
           return {
@@ -248,7 +248,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
 
         if (!quiet) {
           currentGen += 1
-          saved = cloneJson(await program.dump())
+          saved = cloneJson(await firmware.dump())
         }
 
         return {
@@ -271,7 +271,7 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
     person,
     calls,
     get unnamedCalls(): readonly RecordedCall[] {
-      return calls.filter(({ method, params }) => !isNamedCall(program.about.calls, method, (params as CallLabel).label))
+      return calls.filter(({ method, params }) => !isNamedCall(firmware.about.calls, method, (params as CallLabel).label))
     },
     get gen(): number {
       return currentGen
@@ -280,15 +280,15 @@ export async function story(options: StoryOptions): Promise<StoryHarness> {
       return saved
     },
     async dump(): Promise<unknown> {
-      return cloneJson(await program.dump())
+      return cloneJson(await firmware.dump())
     },
     async boot(found: Found | null): Promise<void> {
-      program = await start(found)
+      firmware = await start(found)
     },
     async roundTrip(route = "/"): Promise<{ readonly before: BabaView; readonly after: BabaView; readonly identical: boolean }> {
       const before = await show(route)
-      const dumped = cloneJson(await program.dump())
-      program = await start({ form: program.form, version: "", body: dumped })
+      const dumped = cloneJson(await firmware.dump())
+      firmware = await start({ form: firmware.form, version: "", body: dumped })
       const after = await show(route)
       const identical = JSON.stringify(before) === JSON.stringify(after)
 

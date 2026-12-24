@@ -16,27 +16,27 @@ export function splitLines(text: string): string[] {
   return lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines
 }
 
-export function anchorsOf(skill: SkillDetailView, file: string): Map<number, { to: string; label: string }> {
+export function anchorsOf(tool: SkillDetailView, file: string): Map<number, { to: string; label: string }> {
   const anchors = new Map<number, { to: string; label: string }>()
   const add = (source: { readonly file: string; readonly line?: number } | undefined, grounded: Grounded, label: string) => {
     if (source?.file === file && source.line !== undefined) {
-      anchors.set(source.line, { to: groundedPath(skill.slug, grounded), label })
+      anchors.set(source.line, { to: groundedPath(tool.slug, grounded), label })
     }
   }
 
-  for (const framing of skill.framings) {
+  for (const framing of tool.framings) {
     add(framing.source, { kind: "framing", id: framing.id }, framing.name)
   }
-  for (const sit of skill.situations ?? []) {
-    add(sit.source, { kind: "framing", id: framingKey(skill, sit.framing) }, sit.when)
+  for (const sit of tool.situations ?? []) {
+    add(sit.source, { kind: "framing", id: framingKey(tool, sit.framing) }, sit.when)
   }
-  for (const item of skill.cues) {
+  for (const item of tool.cues) {
     add(item.source, { kind: "primitive", section: "cue", id: item.id }, headlineOf({ section: "cue", item }))
   }
-  for (const item of skill.leaps) {
+  for (const item of tool.leaps) {
     add(item.source, { kind: "primitive", section: "leap", id: item.id }, headlineOf({ section: "leap", item }))
   }
-  for (const item of skill.taste) {
+  for (const item of tool.taste) {
     add(item.source, { kind: "primitive", section: "taste", id: item.id }, headlineOf({ section: "taste", item }))
   }
 

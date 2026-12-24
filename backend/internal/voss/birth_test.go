@@ -31,7 +31,7 @@ func TestBirthByDefault(t *testing.T) {
 	if want := core.DefaultName(id, nil); row.Name != want {
 		t.Fatalf("born as %q, want %q", row.Name, want)
 	}
-	if b.avatar(row.Avatar) != core.DefaultAvatar(id) || b.avatar(row.BlueprintAvatar) != core.DefaultMark("counter") {
+	if b.avatar(row.Avatar) != core.DefaultAvatar(id) || b.avatar(row.FirmwareAvatar) != core.DefaultMark("counter") {
 		t.Fatal("not the default images")
 	}
 	if res := b.close(b.v, id); res.Saved || b.hasFolder(id) {
@@ -43,12 +43,12 @@ func TestBirthByDefault(t *testing.T) {
 	if env := b.saved(id); env.Name != row.Name || env.Avatar != core.DefaultAvatar(id) || env.Chosen {
 		t.Fatalf("saved %+v", env)
 	}
-	if other := b.row(b.v, b.open(b.v, "")); other.Name == row.Name || other.Avatar == row.Avatar || other.BlueprintAvatar == "" {
+	if other := b.row(b.v, b.open(b.v, "")); other.Name == row.Name || other.Avatar == row.Avatar || other.FirmwareAvatar == "" {
 		t.Fatalf("two alike: %+v", other)
 	}
 }
 
-func TestBirthByTheBlueprintsRule(t *testing.T) {
+func TestBirthByTheFirmwaresRule(t *testing.T) {
 	b := newCounterBench(t)
 	b.built(withBirth(`async ({ seed, taken }) => ({ name: "No " + (taken.length + 1), avatar: '` + testSVG + `'.replace("ID", seed) })`))
 	one, two := b.open(b.v, ""), b.open(b.v, "")
@@ -85,7 +85,7 @@ func TestBirthSurvivesABadRule(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			b := newCounterBench(t)
-			b.v.saves.Save(context.Background(), contracts.SavedBaba{BabaID: "counter-first", Skill: "counter", HomeDir: b.home, Name: "First", Avatar: testSVG, Gen: 1})
+			b.v.saves.Save(context.Background(), contracts.SavedBaba{BabaID: "counter-first", Tool: "counter", Folder: b.folder, Name: "First", Avatar: testSVG, Gen: 1})
 			b.built(withBirth(tc.rule))
 			id := b.open(b.v, "")
 			if row := b.row(b.v, id); row.Name != core.DefaultName(id, []string{"First"}) || b.avatar(row.Avatar) != core.DefaultAvatar(id) {
@@ -103,9 +103,9 @@ func TestNamesAreUniqueInTheVoss(t *testing.T) {
 	b := newCounterBench(t)
 	b.built(withBirth(`() => ({ name: "Kuro" })`))
 	other := t.TempDir()
-	makeSkill(t, other, "counter", withBirth(`() => ({ name: "Kuro" })`))
+	makeTool(t, other, "counter", withBirth(`() => ({ name: "Kuro" })`))
 	first := b.open(b.v, "")
-	second, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: other})
+	second, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", Folder: other})
 	if err != nil {
 		t.Fatal(err)
 	}

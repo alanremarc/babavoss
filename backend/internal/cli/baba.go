@@ -29,7 +29,7 @@ func (s *session) closeBaba(ctx context.Context) (int, error) {
 
 func (s *session) reload(ctx context.Context) (int, error) {
 	return change(ctx, s, "reload", nil, "reload", func(data contracts.ApiReloadBabaResponse) {
-		fmt.Fprintf(s.Stdout, "reloaded %s (%s, gen %d, version=%s)\n", data.BabaID, data.Skill, data.Gen, data.Version)
+		fmt.Fprintf(s.Stdout, "reloaded %s (%s, gen %d, version=%s)\n", data.BabaID, data.Tool, data.Gen, data.Version)
 		s.sayWaits(data.Waits)
 	})
 }
@@ -43,7 +43,7 @@ func (s *session) sayWaits(why string) {
 
 func (s *session) reset(ctx context.Context) (int, error) {
 	return change(ctx, s, "reset", nil, "reset", func(data contracts.ApiResetBabaResponse) {
-		fmt.Fprintf(s.Stdout, "reset %s (%s, gen %d)\n", data.BabaID, data.Skill, data.Gen)
+		fmt.Fprintf(s.Stdout, "reset %s (%s, gen %d)\n", data.BabaID, data.Tool, data.Gen)
 		s.sayWaits(data.Waits)
 		if data.CanUndo {
 			fmt.Fprintf(s.Stdout, "undo: baba undo %s\n", data.BabaID)
@@ -54,7 +54,7 @@ func (s *session) reset(ctx context.Context) (int, error) {
 func (s *session) undo(ctx context.Context) (int, error) {
 	req := contracts.ApiUndoRequest{Gen: s.SnapshotGen}
 	return change(ctx, s, "undo", req, "undo", func(data contracts.ApiUndoResponse) {
-		fmt.Fprintf(s.Stdout, "put back the snapshot of gen %d in %s (%s, gen %d)\n", data.Snapshot.Gen, data.BabaID, data.Skill, data.Gen)
+		fmt.Fprintf(s.Stdout, "put back the snapshot of gen %d in %s (%s, gen %d)\n", data.Snapshot.Gen, data.BabaID, data.Tool, data.Gen)
 		s.sayWaits(data.Waits)
 		if data.CanUndo {
 			fmt.Fprintf(s.Stdout, "the state before is kept: baba undo %s returns to it\n", data.BabaID)

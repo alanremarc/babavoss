@@ -89,7 +89,7 @@ func TestRouteCursorStoreAndFormatting(t *testing.T) {
 	}
 
 	formatted := FormatViewRead("notes (p-1)", third, []contracts.BabaNotice{
-		{Kind: contracts.BabaNoticeOpenedByPerson, Skill: "board", BabaID: "p-2", At: "2026-12-17T20:00:00Z"},
+		{Kind: contracts.BabaNoticeOpenedByPerson, Tool: "board", BabaID: "p-2", At: "2026-12-17T20:00:00Z"},
 	})
 	for _, substr := range []string{
 		"notice: opened by person: board (p-2)",

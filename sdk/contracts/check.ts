@@ -4,9 +4,9 @@ import type { ErrorCode } from "./errors.ts"
 import type { DeclaredPaths, HostCallName } from "./firmware.ts"
 
 export interface CallCheck {
-  readonly skill: string
+  readonly tool: string
   readonly call: HostCallName
-  readonly homeDir: string
+  readonly folder: string
   readonly declared: DeclaredPaths | undefined
   readonly targetPath?: string
   readonly canonicalTargetPath?: string

@@ -14,14 +14,14 @@ import (
 
 func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
 	v1 := New(Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
-		VMRunner:       vm.NewQuickJS(),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
+		VMRunner:      vm.NewQuickJS(),
 	})
 	info1, err := v1.Start(context.Background())
 	if err != nil {
@@ -46,10 +46,10 @@ func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 
 	// Second voss boot generates a distinct bootId.
 	v2, info2 := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(false),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(false),
 	})
 	ping2 := decodeBodyJSON[struct {
 		OK     bool   `json:"ok"`
@@ -61,14 +61,14 @@ func TestPingBootIDRotationAndStopCleanup(t *testing.T) {
 }
 
 func TestStopSavesQuietState(t *testing.T) {
-	dataDir, home := t.TempDir(), t.TempDir()
-	makeSkill(t, home, "alpha", scopeJS("alpha"))
+	dataDir, folder := t.TempDir(), t.TempDir()
+	makeTool(t, folder, "alpha", scopeJS("alpha"))
 	v, _ := startTestVoss(t, Options{
-		DataDir: dataDir, Port: intPtr(0), DefaultHomeDir: home,
-		WatchSkills: boolPtr(false), VMRunner: vm.NewQuickJS(),
+		DataDir: dataDir, Port: intPtr(0), DefaultFolder: folder,
+		WatchTools: boolPtr(false), VMRunner: vm.NewQuickJS(),
 	})
 	ctx := context.Background()
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "alpha", HomeDir: home})
+	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Tool: "alpha", Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}

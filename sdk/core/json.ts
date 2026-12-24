@@ -1,4 +1,4 @@
-// What the core does to values of a program: a copy as JSON, keys in one order, and a view whose actions are always a list
+// What the core does to values of firmware: a copy as JSON, keys in one order, and a view whose actions are always a list
 
 import type { BabaView } from "../contracts/index.ts"
 
@@ -6,7 +6,7 @@ export function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-/** A program written in plain JavaScript can leave `actions` out, which means none. */
+/** Firmware written in plain JavaScript can leave `actions` out, which means none. */
 export function withActions(view: BabaView): BabaView {
   const { actions } = view as Partial<BabaView>
 

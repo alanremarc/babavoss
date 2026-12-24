@@ -68,15 +68,15 @@ export async function runBaba(
 
 export async function startVoss(opts: {
   readonly dataDir: string
-  readonly home: string
+  readonly folder: string
   readonly extraEnv?: Readonly<Record<string, string>>
 }): Promise<RunningVoss> {
   requireBinary()
   await mkdir(opts.dataDir, { recursive: true })
 
   const proc = Bun.spawn(
-    [BABA_BIN, "voss", "start", "--foreground", "--data", opts.dataDir, "--port", "0", "--home", opts.home],
-    { cwd: opts.home, env: isolatedEnv(opts.dataDir, opts.extraEnv), stdout: "pipe", stderr: "pipe" },
+    [BABA_BIN, "voss", "start", "--foreground", "--data", opts.dataDir, "--port", "0", "--folder", opts.folder],
+    { cwd: opts.folder, env: isolatedEnv(opts.dataDir, opts.extraEnv), stdout: "pipe", stderr: "pipe" },
   )
 
   const infoFile = join(opts.dataDir, "runtime", "voss.json")
@@ -143,9 +143,9 @@ export async function startVoss(opts: {
 }
 
 /** Asks a baba's own origin for a file, as a browser does: the `Host` header names the baba. */
-export function fetchFromBaba(info: VossInfo, skill: string, babaId: string, path = "/"): Promise<Response> {
+export function fetchFromBaba(info: VossInfo, tool: string, babaId: string, path = "/"): Promise<Response> {
   return fetch(`http://127.0.0.1:${info.port}${path}`, {
-    headers: { host: `${skill}.${babaId}.localhost:${info.port}` },
+    headers: { host: `${tool}.${babaId}.localhost:${info.port}` },
   })
 }
 
@@ -162,15 +162,15 @@ export interface TestScreen {
 }
 
 /** Shows a baba the way a browser tab does: it loads the page, then speaks over the page's WebSocket. */
-export async function openScreen(info: VossInfo, skill: string, babaId: string): Promise<TestScreen> {
-  const page = await fetchFromBaba(info, skill, babaId)
+export async function openScreen(info: VossInfo, tool: string, babaId: string): Promise<TestScreen> {
+  const page = await fetchFromBaba(info, tool, babaId)
   const token = page.headers.get("x-baba-token")
 
   if (!page.ok || !token) {
     throw new Error(`The page of ${babaId} answered ${page.status}, ${token ? "with" : "without"} a token`)
   }
 
-  const query = new URLSearchParams({ token, skill, babaId })
+  const query = new URLSearchParams({ token, tool, babaId })
   const socket = new WebSocket(`ws://127.0.0.1:${info.port}/__baba/rpc?${query}`)
   const waiting = new Map<string, { resolve: (answer: ScreenAnswer) => void; reject: (reason: Error) => void }>()
   const listeners: ((change: { readonly gen: number; readonly view: BabaView }) => void)[] = []

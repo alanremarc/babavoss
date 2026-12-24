@@ -19,7 +19,7 @@ function HeldCallCard({ call, onPick }: { readonly call: HeldCall; readonly onPi
   const [answering, setAnswering] = useState(false)
   const baba = babas.find((b) => b.babaId === call.babaId)
   /** The folder is named when it is not the one this tab is about. */
-  const elsewhere = call.homeDir && call.homeDir !== here ? folderAt(folders, call.homeDir) : null
+  const elsewhere = call.folder && call.folder !== here ? folderAt(folders, call.folder) : null
 
   const answer = async (approve: boolean) => {
     setAnswering(true)
@@ -42,7 +42,7 @@ function HeldCallCard({ call, onPick }: { readonly call: HeldCall; readonly onPi
           href={pathOfUrl(call.studioUrl)}
           data-baba-id={call.babaId}
           aria-label="Show the baba that asks"
-          title={baba ? babaHint(baba) : call.skill}
+          title={baba ? babaHint(baba) : call.tool}
           onClick={(e) => {
             if (baba && !isModified(e)) {
               e.preventDefault()

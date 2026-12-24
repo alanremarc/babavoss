@@ -44,14 +44,14 @@ func normalizePosixPath(input string) string {
 	return joined
 }
 
-func resolvePattern(pattern, homeDir string) string {
-	cleanRoot := strings.TrimRight(normalizePosixPath(homeDir), "/")
+func resolvePattern(pattern, folder string) string {
+	cleanRoot := strings.TrimRight(normalizePosixPath(folder), "/")
 
-	if pattern == "$BABA_HOME" {
+	if pattern == "$BABA_FOLDER" {
 		return cleanRoot
 	}
-	if strings.HasPrefix(pattern, "$BABA_HOME/") {
-		return normalizePosixPath(cleanRoot + "/" + strings.TrimPrefix(pattern, "$BABA_HOME/"))
+	if strings.HasPrefix(pattern, "$BABA_FOLDER/") {
+		return normalizePosixPath(cleanRoot + "/" + strings.TrimPrefix(pattern, "$BABA_FOLDER/"))
 	}
 	if strings.HasPrefix(pattern, "/") {
 		return normalizePosixPath(pattern)
@@ -60,12 +60,12 @@ func resolvePattern(pattern, homeDir string) string {
 }
 
 // matchesPathPattern checks whether candidatePath matches a glob pattern of a folder.
-func matchesPathPattern(candidatePath, pattern, homeDir string) bool {
+func matchesPathPattern(candidatePath, pattern, folder string) bool {
 	normalizedCandidate := strings.TrimRight(normalizePosixPath(candidatePath), "/")
 	if normalizedCandidate == "" {
 		normalizedCandidate = "/"
 	}
-	resolvedPattern := strings.TrimRight(resolvePattern(pattern, homeDir), "/")
+	resolvedPattern := strings.TrimRight(resolvePattern(pattern, folder), "/")
 	if resolvedPattern == "" {
 		resolvedPattern = "/"
 	}
@@ -91,9 +91,9 @@ func matchesPathPattern(candidatePath, pattern, homeDir string) bool {
 	return err == nil && matched
 }
 
-func matchesAnyPath(candidatePath string, patterns []string, homeDir string) bool {
+func matchesAnyPath(candidatePath string, patterns []string, folder string) bool {
 	for _, pattern := range patterns {
-		if matchesPathPattern(candidatePath, pattern, homeDir) {
+		if matchesPathPattern(candidatePath, pattern, folder) {
 			return true
 		}
 	}
@@ -127,7 +127,7 @@ func checkPath(
 		if strings.HasPrefix(rawTarget, "/") {
 			resolvedRaw = normalizePosixPath(rawTarget)
 		} else {
-			resolvedRaw = normalizePosixPath(req.HomeDir + "/" + rawTarget)
+			resolvedRaw = normalizePosixPath(req.Folder + "/" + rawTarget)
 		}
 	} else {
 		resolvedRaw = canonicalTarget
@@ -137,13 +137,13 @@ func checkPath(
 	if strings.HasPrefix(canonicalTarget, "/") {
 		resolvedCanonical = normalizePosixPath(canonicalTarget)
 	} else {
-		resolvedCanonical = normalizePosixPath(req.HomeDir + "/" + canonicalTarget)
+		resolvedCanonical = normalizePosixPath(req.Folder + "/" + canonicalTarget)
 	}
 
-	if !matchesAnyPath(resolvedRaw, globs, req.HomeDir) {
+	if !matchesAnyPath(resolvedRaw, globs, req.Folder) {
 		return notDeclared(fmt.Sprintf(`path "%s" is outside the paths declared for %s`, resolvedRaw, req.Call))
 	}
-	if !matchesAnyPath(resolvedCanonical, globs, req.HomeDir) {
+	if !matchesAnyPath(resolvedCanonical, globs, req.Folder) {
 		return notDeclared(fmt.Sprintf(`canonical path "%s" escapes the paths declared for %s`, resolvedCanonical, req.Call))
 	}
 
@@ -182,7 +182,7 @@ func CheckCall(req contracts.CallCheck) contracts.CallVerdict {
 	}
 	globs := req.Declared.For(req.Call)
 	if len(globs) == 0 {
-		return notDeclared(fmt.Sprintf(`skill "%s" declares no paths for %s`, req.Skill, req.Call))
+		return notDeclared(fmt.Sprintf(`tool "%s" declares no paths for %s`, req.Tool, req.Call))
 	}
 	return checkPath(req, globs)
 }

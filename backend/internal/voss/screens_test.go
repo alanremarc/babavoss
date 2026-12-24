@@ -34,7 +34,7 @@ func TestScreensShowOneRunningBaba(t *testing.T) {
 	second := b.page(id)
 	second.wait(t, "screen")
 
-	// A person's action runs in the same program the agent uses, and every other tab is told.
+	// A person's action runs in the same firmware the agent uses, and every other tab is told.
 	if frame := first.act(t, "inc"); frame.Gen != 3 || fmt.Sprint(frame.View.Facts) != "map[n:3 version:v1]" {
 		t.Fatalf("person's action: %+v", frame)
 	}
@@ -76,7 +76,7 @@ func TestAScreenCannotMakeHostCalls(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	page := b.page(id)
-	target := filepath.Join(b.home, "written-by-a-screen")
+	target := filepath.Join(b.folder, "written-by-a-screen")
 	page.send(t, map[string]any{"type": "call", "id": "c1", "method": "exec", "params": map[string]any{"command": []string{"touch", target}}})
 	if frame := page.wait(t, "error"); frame.ID != "c1" || frame.Error == nil || frame.Error.Code != contracts.E_INVALID_REQUEST {
 		t.Fatalf("answered with %+v %+v", frame, frame.Error)

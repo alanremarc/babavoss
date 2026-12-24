@@ -3,7 +3,7 @@
 import type { ApiBabaSummary, ApiFolder, ApiPlaceResponse } from "../../sdk/contracts/index.ts"
 import { babaAbout, babaName, changedAt, isAwake, listBabas } from "./babas.ts"
 import { folderAt, folderLabel, isPathQuery } from "./folders.ts"
-import type { SkillEntry } from "./skill-entry.ts"
+import type { ToolEntry } from "./tool-entry.ts"
 import { sequenceOf } from "./words.ts"
 
 /** Where the palette stands: at the baba in view and what is around it, inside one folder, or at the voss with every folder. */
@@ -18,7 +18,7 @@ export interface PaletteWorld {
   /** Every baba of the voss. */
   readonly babas: readonly ApiBabaSummary[]
   /** By the path of the folder. */
-  readonly firmware: ReadonlyMap<string, readonly SkillEntry[]>
+  readonly firmware: ReadonlyMap<string, readonly ToolEntry[]>
   /** The path of the folder this tab is about: the one its baba points at. Null on a page of the voss. */
   readonly here: string | null
   readonly inViewId: string | null
@@ -41,7 +41,7 @@ interface RowBase {
 export type PaletteRow = RowBase &
   (
     | { readonly kind: "baba"; readonly baba: ApiBabaSummary; readonly from?: string }
-    | { readonly kind: "firmware"; readonly entry: SkillEntry; readonly into: string; readonly from?: string }
+    | { readonly kind: "firmware"; readonly entry: ToolEntry; readonly into: string; readonly from?: string }
     | { readonly kind: "folder"; readonly folder: ApiFolder; readonly babas: number; readonly running: number }
     | { readonly kind: "file"; readonly place: ApiPlaceResponse; readonly into: string; readonly from: string }
     | { readonly kind: "voss" }
@@ -83,7 +83,7 @@ const isRunning = (world: PaletteWorld, baba: ApiBabaSummary): boolean =>
 /** The babas that point at a folder, the one used last on top. Those the person never saw follow, the newest change first. */
 function babasOf(world: PaletteWorld, path: string): readonly ApiBabaSummary[] {
   const used = (baba: ApiBabaSummary): number => (baba.babaId === world.inViewId ? Infinity : world.usedAt(baba.babaId))
-  const all = world.babas.filter((baba) => baba.homeDir === path)
+  const all = world.babas.filter((baba) => baba.folder === path)
 
   return [...listBabas(all, world.openingIds)].sort((a, b) => {
     const [first, second] = [used(a), used(b)]
@@ -94,7 +94,7 @@ function babasOf(world: PaletteWorld, path: string): readonly ApiBabaSummary[] {
 
 /** When a baba of the folder was last used or changed. */
 const folderUsedAt = (world: PaletteWorld, { path }: ApiFolder): number =>
-  Math.max(0, ...world.babas.filter((baba) => baba.homeDir === path).map((baba) => Math.max(world.usedAt(baba.babaId), time(changedAt(baba)))))
+  Math.max(0, ...world.babas.filter((baba) => baba.folder === path).map((baba) => Math.max(world.usedAt(baba.babaId), time(changedAt(baba)))))
 
 interface FolderInOrder {
   readonly folder: ApiFolder
@@ -118,7 +118,7 @@ function foldersInOrder(world: PaletteWorld): readonly FolderInOrder[] {
 }
 
 const babaRow = (baba: ApiBabaSummary): PaletteRow => ({ kind: "baba", key: `baba:${baba.babaId}`, baba })
-const firmwareRow = (entry: SkillEntry, into: string): PaletteRow => ({ kind: "firmware", key: `new:${into}:${entry.skill}`, entry, into })
+const firmwareRow = (entry: ToolEntry, into: string): PaletteRow => ({ kind: "firmware", key: `new:${into}:${entry.tool}`, entry, into })
 const vossRow: PaletteRow = { kind: "voss", key: "voss" }
 
 function folderRow(world: PaletteWorld, folder: ApiFolder): PaletteRow {
@@ -196,9 +196,9 @@ function matcherFor(query: string, vossName: string): Matches {
   return (row) => {
     switch (row.kind) {
       case "baba":
-        return typed([babaName(row.baba), babaAbout(row.baba), row.baba.skill, isAddress ? row.baba.address : ""].join(" "))
+        return typed([babaName(row.baba), babaAbout(row.baba), row.baba.tool, isAddress ? row.baba.address : ""].join(" "))
       case "firmware":
-        return typed(row.entry.skill)
+        return typed(row.entry.tool)
       case "folder": {
         const { folder } = row
 

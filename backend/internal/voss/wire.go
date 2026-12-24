@@ -24,15 +24,15 @@ import (
 
 // Options configures a voss. What is left out comes from the environment and the machine.
 type Options struct {
-	DataDir        string
-	Port           *int
-	DefaultHomeDir string
-	RunMode        contracts.VossRunMode
-	WatchSkills    *bool
-	RestAfter      time.Duration // how long a baba stays awake unseen and unused; 15 minutes when zero
-	ScreenGrace    time.Duration // how long a baba counts as shown after its last screen left; 1.5 seconds when zero
-	LogWriter      io.Writer
-	OnRestart      func()
+	DataDir       string
+	Port          *int
+	DefaultFolder string
+	RunMode       contracts.VossRunMode
+	WatchTools    *bool
+	RestAfter     time.Duration // how long a baba stays awake unseen and unused; 15 minutes when zero
+	ScreenGrace   time.Duration // how long a baba counts as shown after its last screen left; 1.5 seconds when zero
+	LogWriter     io.Writer
+	OnRestart     func()
 
 	VMRunner          contracts.VMRunner
 	NewServiceManager contracts.NewServiceManager
@@ -40,9 +40,9 @@ type Options struct {
 
 // promptware is the port to what agents read of skills. It lies here because salience is above the contracts.
 type promptware interface {
-	List(homeDir string, scope contracts.SkillScope) salience.SkillsView
+	List(folder string, scope contracts.SkillScope) salience.SkillsView
 	// Detail returns nil when the scope has no such skill.
-	Detail(homeDir, slug string, scope contracts.SkillScope) *salience.SkillDetailView
+	Detail(folder, slug string, scope contracts.SkillScope) *salience.SkillDetailView
 }
 
 // New puts a voss together without listening yet.
@@ -91,18 +91,18 @@ func New(opts Options) *Voss {
 	}
 
 	// Without a folder of its own, the voss takes the one it was started in.
-	v.defaultHomeDir = disk.Abs(strings.TrimSpace(opts.DefaultHomeDir))
+	v.defaultFolder = disk.Abs(strings.TrimSpace(opts.DefaultFolder))
 	v.open.restore(v.self)
 	v.hostCalls = hostcalls.NewRunner(v.appendAudit, v.gateCall)
 
 	v.given = stores.NewFileGivenStore(paths)
-	v.skills = skills.NewRegistry(v.describe, v.given, func(file, problem string) {
+	v.tools = skills.NewRegistry(v.describe, v.given, func(file, problem string) {
 		v.logf("%s cannot be used: %s", file, problem)
 	}, paths.GlobalSkillDirs...)
 
-	if opts.WatchSkills == nil || *opts.WatchSkills {
-		v.watchSkills = func(onFirmware, onPromptware func(firmware string)) (contracts.SkillWatcher, error) {
-			return watcher.NewSkillWatcher(onFirmware, onPromptware)
+	if opts.WatchTools == nil || *opts.WatchTools {
+		v.watchTools = func(onFirmware, onPromptware func(firmware string)) (contracts.ToolWatcher, error) {
+			return watcher.NewToolWatcher(onFirmware, onPromptware)
 		}
 	}
 	if v.vms == nil {

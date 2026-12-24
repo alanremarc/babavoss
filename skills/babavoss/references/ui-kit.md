@@ -27,19 +27,19 @@ Use `babavoss/ui` with `babavoss/styles.css` for a screen unless something else 
 
   mountScreen(Page)
   ```
-- **Settings of the skill (optional):** set `settings: true` in the blueprint's `about` and call `mountScreen(Page, { settings: SettingsPage })`. Studio shows that component in the skill's `Settings`. The voss saves the values the person sets under `skills.<name>` in its own settings file. Open screens get a change at once:
+- **Settings of the tool (optional):** set `settings: true` in the firmware's `about` and call `mountScreen(Page, { settings: SettingsPage })`. Studio shows that component in the tool's `Settings`. The voss saves the values the person sets under `tools.<name>` in its own settings file. Open screens get a change at once:
   ```tsx
-  import { Input, SkillSettingRow, SkillSettingsSheet, useSkillSettings } from "babavoss/ui"
+  import { Input, ToolSettingRow, ToolSettingsSheet, useToolSettings } from "babavoss/ui"
 
   const DEFAULTS = { defaultBase: "main" } as const
   function SettingsPage() {
-    const { snapshot, patch, reset } = useSkillSettings({ ...DEFAULTS })
+    const { snapshot, patch, reset } = useToolSettings({ ...DEFAULTS })
     return (
-      <SkillSettingsSheet title="Settings" snapshot={snapshot} defaults={DEFAULTS} onReset={reset}>
-        <SkillSettingRow settingKey="defaultBase" label="Default base branch">
+      <ToolSettingsSheet title="Settings" snapshot={snapshot} defaults={DEFAULTS} onReset={reset}>
+        <ToolSettingRow settingKey="defaultBase" label="Default base branch">
           {(value) => <Input defaultValue={String(value)} onBlur={(e) => void patch({ defaultBase: e.target.value })} />}
-        </SkillSettingRow>
-      </SkillSettingsSheet>
+        </ToolSettingRow>
+      </ToolSettingsSheet>
     )
   }
   ```

@@ -26,9 +26,9 @@ func (v *Voss) apiSettings(r *http.Request) (any, error) {
 func (v *Voss) apiAudit(r *http.Request) (any, error) {
 	query := r.URL.Query()
 	return v.readAudit(r.Context(), auditQuery{
-		babaID:  query.Get("babaId"),
-		skill:   query.Get("skill"),
-		homeDir: v.homeFromQuery(r),
+		babaID: query.Get("babaId"),
+		tool:   query.Get("tool"),
+		folder: v.folderFromQuery(r),
 	})
 }
 
@@ -39,7 +39,7 @@ func (v *Voss) apiDiagnose(r *http.Request) (any, error) {
 }
 
 func (v *Voss) apiReadJournal(r *http.Request) (any, error) {
-	res, err := v.readJournal(r.Context(), r.URL.Query().Get("target"), v.homeFromQuery(r))
+	res, err := v.readJournal(r.Context(), r.URL.Query().Get("target"), v.folderFromQuery(r))
 	if err != nil {
 		return nil, invalid(err)
 	}

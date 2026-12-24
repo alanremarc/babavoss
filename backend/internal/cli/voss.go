@@ -26,7 +26,7 @@ func (s *session) manageVoss(ctx context.Context) (int, error) {
 		return s.stopVoss(ctx)
 	}
 	if s.Foreground {
-		return 0, s.RunForegroundVoss(ctx, s.dataDir, s.homeDir, s.Flags.Port)
+		return 0, s.RunForegroundVoss(ctx, s.dataDir, s.folder, s.Flags.Port)
 	}
 	return s.startAndSay(ctx)
 }

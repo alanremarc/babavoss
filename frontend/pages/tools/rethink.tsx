@@ -5,9 +5,9 @@ import type { SkillDetailView } from "../../../sdk/contracts/index.ts"
 import { paths } from "../../core/zoom.ts"
 import { Column, Head, Label, Rows, ZoomRow } from "./parts.tsx"
 
-export function RethinkLevel({ skill }: { readonly skill: SkillDetailView }) {
-  const warnings = skill.diagnostics.filter((d) => d.severity === "warn")
-  const notes = skill.diagnostics.filter((d) => d.severity === "note")
+export function RethinkLevel({ tool }: { readonly tool: SkillDetailView }) {
+  const warnings = tool.diagnostics.filter((d) => d.severity === "warn")
+  const notes = tool.diagnostics.filter((d) => d.severity === "note")
 
   return (
     <Content.Prose>
@@ -20,7 +20,7 @@ export function RethinkLevel({ skill }: { readonly skill: SkillDetailView }) {
                 d.file ? (
                   <ZoomRow
                     key={`${d.code}-${idx}`}
-                    to={paths.source(skill.slug, d.file, d.line)}
+                    to={paths.source(tool.slug, d.file, d.line)}
                     leading={<Label tone="text-warning">{d.code}</Label>}
                     title={d.summary}
                     subtitle={d.detail}
@@ -48,7 +48,7 @@ export function RethinkLevel({ skill }: { readonly skill: SkillDetailView }) {
                 d.file ? (
                   <ZoomRow
                     key={`${d.code}-${idx}`}
-                    to={paths.source(skill.slug, d.file, d.line)}
+                    to={paths.source(tool.slug, d.file, d.line)}
                     leading={<Label>{d.code}</Label>}
                     title={d.summary}
                     subtitle={d.detail}
@@ -68,8 +68,8 @@ export function RethinkLevel({ skill }: { readonly skill: SkillDetailView }) {
           </section>
         )}
 
-        {skill.diagnostics.length === 0 && (
-          <p className="text-body text-muted-foreground">No Salience GFM diagnostics flagged for this skill.</p>
+        {tool.diagnostics.length === 0 && (
+          <p className="text-body text-muted-foreground">No Salience GFM diagnostics flagged for this tool.</p>
         )}
       </Column>
     </Content.Prose>

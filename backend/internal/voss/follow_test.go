@@ -18,15 +18,15 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-func TestSkillWatcherAutoReloadAndPromptwareSSE(t *testing.T) {
+func TestToolWatcherAutoReloadAndPromptwareSSE(t *testing.T) {
 	dataDir := t.TempDir()
-	home := t.TempDir()
+	folder := t.TempDir()
 
 	makeSrc := func(tag string) string {
 		return fmt.Sprintf(`let n = 0;
 window.__baba = {
   form: "test/1",
-  about: { name: "live", description: "Live reload skill" },
+  about: { name: "live", description: "Live reload tool" },
   view: (route) => ({ route, title: "Live %s", facts: { tag: "%s", n }, actions: [{ name: "inc", description: "Inc" }] }),
   act: (h) => { if (h !== "inc") return { ok: false, status: 422, reason: "no" }; n += 1; return { ok: true }; },
   dump: () => ({ n }),
@@ -35,20 +35,20 @@ window.__baba = {
 `, tag, tag)
 	}
 
-	skillDir := makeSkill(t, home, "live", makeSrc("rev1"))
+	skillDir := makeTool(t, folder, "live", makeSrc("rev1"))
 	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: live\ndescription: Live v1\n---\n# Live\n"))
 
 	v, info := startTestVoss(t, Options{
-		DataDir:        dataDir,
-		Port:           intPtr(0),
-		DefaultHomeDir: home,
-		WatchSkills:    boolPtr(true),
+		DataDir:       dataDir,
+		Port:          intPtr(0),
+		DefaultFolder: folder,
+		WatchTools:    boolPtr(true),
 	})
 
 	ctx := context.Background()
 	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{
-		Skill:   "live",
-		HomeDir: home,
+		Tool:   "live",
+		Folder: folder,
 	})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
@@ -62,7 +62,7 @@ window.__baba = {
 		t.Fatalf("PerformAct failed: %+v err=%v", acted, err)
 	}
 
-	// Subscribe to SSE /__api/events using ?token= query param to observe baba_reloaded and skills_changed.
+	// Subscribe to SSE /__api/events using ?token= query param to observe baba_reloaded and tools_changed.
 	sseCtx, sseCancel := context.WithCancel(context.Background())
 	defer sseCancel()
 
@@ -101,7 +101,7 @@ window.__baba = {
 		}
 	}()
 
-	// Modify firmware.js on disk -> SkillWatcher should auto-reload preserving n=1 and emit baba_reloaded.
+	// Modify firmware.js on disk -> ToolWatcher should auto-reload preserving n=1 and emit baba_reloaded.
 	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(makeSrc("rev2")))
 
 	var preservedN float64 = -1
@@ -133,13 +133,13 @@ window.__baba = {
 		return false
 	})
 
-	// Modify SKILL.md -> SkillWatcher should emit skills_changed SSE.
+	// Modify SKILL.md -> ToolWatcher should emit tools_changed SSE.
 	writeFile(t, filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: live\ndescription: Live v2\n---\n# Live Updated\n"))
-	pollUntil(t, 3*time.Second, 25*time.Millisecond, "skills_changed SSE event", func() bool {
+	pollUntil(t, 3*time.Second, 25*time.Millisecond, "tools_changed SSE event", func() bool {
 		sseMu.Lock()
 		defer sseMu.Unlock()
 		for _, ev := range sseEvents {
-			if ev.Type == contracts.StudioEventSkillsChanged {
+			if ev.Type == contracts.StudioEventToolsChanged {
 				return true
 			}
 		}
@@ -151,7 +151,7 @@ func TestAwakeBabaRunsANewVersionAtOnce(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	b.act(b.v, id, "peek", 1) // quiet, so only the running program knows it
+	b.act(b.v, id, "peek", 1) // quiet, so only the running firmware knows it
 	b.built(counterJS("v2", takesState))
 	b.expect(b.v, id, "v2", 2, 1)
 }
@@ -181,7 +181,7 @@ func TestABabaWaitsWhileItsFirmwareCannotRunIt(t *testing.T) {
 		t.Fatalf("reload = (%+v, %v)", res, err)
 	}
 	// Somebody can open it all the same, for its page says why.
-	opened, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", BabaID: id, HomeDir: b.home})
+	opened, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", BabaID: id, Folder: b.folder})
 	if err != nil || opened.Status != contracts.BabaAsleep || opened.Waits != res.Waits {
 		t.Fatalf("open = (%+v, %v)", opened, err)
 	}
@@ -243,7 +243,7 @@ func TestTrialMakesNoHostCalls(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	target := filepath.Join(b.home, "written-by-a-trial")
+	target := filepath.Join(b.folder, "written-by-a-trial")
 	calls := counterJS("v2", `n = s.n; __babaHost.exec({ command: ["touch", "`+target+`"] }).catch(() => {})`)
 	// The running baba may run it when it has the firmware. The trial, which comes first, must have been refused.
 	b.give(b.file("calls.js", calls), id, http.StatusOK)
@@ -278,7 +278,7 @@ func TestPagesAreServedFromBesideTheFirmware(t *testing.T) {
 	if res, body := b.get(b.info, id, "/firmware.js"); res.StatusCode != http.StatusNotFound || strings.Contains(body, "__baba") {
 		t.Fatalf("the page got the firmware, which only the voss runs: %d\n%s", res.StatusCode, body)
 	}
-	if entries, err := os.ReadDir(b.folder(id)); err != nil || len(entries) != 3 { // state.json, runtime.json, and the log
+	if entries, err := os.ReadDir(b.babaDir(id)); err != nil || len(entries) != 3 { // state.json, runtime.json, and the log
 		t.Fatalf("the voss keeps %v of the baba (%v)", entries, err)
 	}
 }

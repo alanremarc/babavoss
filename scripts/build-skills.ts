@@ -17,7 +17,7 @@ const FIRMWARE = "firmware.js"
 const UI_ENTRY = join("ui", "index.tsx")
 const SCREEN = "screen"
 
-/** The page of a screen loads `ui.js` alone: the voss runs the program, and connects the page to it. */
+/** The page of a screen loads `ui.js` alone: the voss runs the firmware, and connects the page to it. */
 function buildPageHtml(title: string, cssFiles: readonly string[]): string {
   const head = cssFiles.map((file) => `  <link rel="stylesheet" href="/${file}" />\n`).join("")
 
@@ -85,7 +85,7 @@ async function buildInto(workDir: string, skillDir: string, name: string): Promi
   const uiPath = resolve(skillDir, UI_ENTRY)
   const screenDir = join(workDir, SCREEN)
 
-  // Phase 1: the program, one self-contained file with no UI and no chunks, which the voss runs in QuickJS
+  // Phase 1: the firmware, one self-contained file with no UI and no chunks, which the voss runs in QuickJS
   const phase1Result = await Bun.build({
     entrypoints: [entryPath],
     outdir: workDir,

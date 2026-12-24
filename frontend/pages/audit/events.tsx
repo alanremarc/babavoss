@@ -131,7 +131,7 @@ export function AuditEvents({
               <EventRow
                 key={`${line.at}-${i}`}
                 line={line}
-                name={baba ? babaName(baba) : line.skill}
+                name={baba ? babaName(baba) : line.tool}
                 {...(baba ? { onOpen: () => void openBaba(baba) } : {})}
               />
             )

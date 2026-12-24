@@ -5,15 +5,15 @@ package contracts
 type SavedBaba struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	BabaID        string `json:"babaId"`
-	Skill         string `json:"skill"`
-	// Name and Avatar, a square SVG, are given at birth and stay. Title is what the program's view calls its subject.
+	Tool          string `json:"tool"`
+	// Name and Avatar, a square SVG, are given at birth and stay. Title is what the firmware's view calls its subject.
 	Name   string `json:"name,omitempty"`
 	Avatar string `json:"avatar,omitempty"`
 	Title  string `json:"title,omitempty"`
 	// Chosen says that a person or an agent picked the name or the avatar after birth.
 	Chosen bool `json:"chosen,omitempty"`
-	// HomeDir is the folder the baba points at.
-	HomeDir string `json:"homeDir"`
+	// Folder is the folder the baba points at.
+	Folder string `json:"folder"`
 	// Firmware is the absolute path of the file that runs the baba. The voss runs what is there when the baba wakes.
 	Firmware string `json:"firmware"`
 	Gen      int    `json:"gen"`
@@ -24,7 +24,7 @@ type SavedBaba struct {
 	// the body was written before forms existed, or when there is none.
 	Form    string `json:"form,omitempty"`
 	Version string `json:"version,omitempty"`
-	// State is the body: what the program dumped, or nil for a baba that starts clean.
+	// State is the body: what the firmware dumped, or nil for a baba that starts clean.
 	State any `json:"state"`
 }
 
@@ -39,7 +39,7 @@ type Birth struct {
 	Avatar string `json:"avatar,omitempty"`
 }
 
-// BirthInput is what a blueprint's own birth rule decides from. The same input must give the same birth.
+// BirthInput is what a firmware's own birth rule decides from. The same input must give the same birth.
 type BirthInput struct {
 	Seed string `json:"seed"`
 	// Taken holds the names of the other babas of the voss.
@@ -50,7 +50,7 @@ type BirthInput struct {
 type BabaChange struct {
 	By     AuditActor `json:"by"`
 	Action string     `json:"action"`
-	// Summary is the program's own sentence about the change, when it gave one.
+	// Summary is the firmware's own sentence about the change, when it gave one.
 	Summary string `json:"summary,omitempty"`
 	At      string `json:"at"`
 }
@@ -102,8 +102,8 @@ type VossInfo struct {
 // OpenBabaRecord persists a baba that was open, so that it is open again after the voss restarts.
 type OpenBabaRecord struct {
 	BabaID   string `json:"babaId"`
-	Skill    string `json:"skill"`
-	HomeDir  string `json:"homeDir"`
+	Tool     string `json:"tool"`
+	Folder   string `json:"folder"`
 	Firmware string `json:"firmware"`
 	Title    string `json:"title,omitempty"`
 	OpenedAt string `json:"openedAt"`

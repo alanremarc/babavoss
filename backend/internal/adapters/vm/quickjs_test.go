@@ -19,7 +19,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// fakeCalls answers the host calls of a program in a test.
+// fakeCalls answers the host calls of firmware in a test.
 type fakeCalls func(name contracts.HostCallName, params json.RawMessage) (any, error)
 
 func (f fakeCalls) Call(_ context.Context, _ contracts.VM, name contracts.HostCallName, params json.RawMessage, _ *contracts.CallCause) (any, error) {
@@ -35,17 +35,17 @@ type testVM struct {
 	t *testing.T
 }
 
-// launch starts a program and stops it when the test ends.
-func launch(t *testing.T, rt *QuickJS, skill, code string, calls contracts.VMCalls) testVM {
+// launch starts firmware and stops it when the test ends.
+func launch(t *testing.T, rt *QuickJS, tool, code string, calls contracts.VMCalls) testVM {
 	t.Helper()
 	if calls == nil {
 		calls = fakeCalls(nil)
 	}
 	started, err := rt.Launch(context.Background(), contracts.VMSpec{
-		ID: "vm-" + skill, BabaID: "baba-" + skill, Skill: contracts.DiscoveredSkill{Name: skill}, Code: code, Calls: calls,
+		ID: "vm-" + tool, BabaID: "baba-" + tool, Tool: contracts.DiscoveredTool{Name: tool}, Code: code, Calls: calls,
 	})
 	if err != nil {
-		t.Fatalf("launch %s: %v", skill, err)
+		t.Fatalf("launch %s: %v", tool, err)
 	}
 	v := testVM{VM: started, t: t}
 	t.Cleanup(func() { _ = started.Stop(within(t, 5*time.Second)) })
@@ -116,11 +116,11 @@ func (v testVM) aborted(action string, limit time.Duration) {
 	}
 }
 
-// notesSkill is the test program in tests/fixtures/notes, built by `bun run build:skills`.
-var notesSkill = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "notes")
+// notesTool is the test firmware in tests/fixtures/notes, built by `bun run build:skills`.
+var notesTool = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "notes")
 
-// builtProgram reads the firmware of a skill as the voss does before it starts a VM.
-func builtProgram(t *testing.T, skillDir string) string {
+// builtFirmware reads the firmware of a tool as the voss does before it starts a VM.
+func builtFirmware(t *testing.T, skillDir string) string {
 	t.Helper()
 	code, err := os.ReadFile(filepath.Join(skillDir, contracts.FirmwareFile))
 	if err != nil {
@@ -129,13 +129,13 @@ func builtProgram(t *testing.T, skillDir string) string {
 	return string(code)
 }
 
-func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
+func TestQuickJS_BuiltToolRoundTrips(t *testing.T) {
 	rt := NewQuickJS()
 	if rt.Name() != "qjs" {
 		t.Fatalf("expected Name() == qjs, got %q", rt.Name())
 	}
 
-	type skillCase struct {
+	type toolCase struct {
 		name      string
 		skillDir  string
 		actAction string
@@ -143,10 +143,10 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 		verifyAct func(t *testing.T, res contracts.ActResult, view contracts.BabaView)
 	}
 
-	cases := []skillCase{
+	cases := []toolCase{
 		{
 			name:      "notes",
-			skillDir:  notesSkill,
+			skillDir:  notesTool,
 			actAction: "add",
 			actArgs:   map[string]any{"text": "Where is the VM?"},
 			verifyAct: func(t *testing.T, res contracts.ActResult, view contracts.BabaView) {
@@ -163,7 +163,7 @@ func TestQuickJS_BuiltSkillRoundTrips(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Start a VM from a real firmware.js: view, act, view, dump.
-			code := builtProgram(t, tc.skillDir)
+			code := builtFirmware(t, tc.skillDir)
 			first := launch(t, rt, tc.name, code, nil)
 			first.boot(nil)
 			if view := first.view("/"); view.Title == "" {
@@ -199,7 +199,7 @@ func TestQuickJS_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 			typeofBjson: typeof bjson,
 			typeofFetch: typeof fetch,
 			typeofWebSocket: typeof WebSocket,
-			skill: window.__BABA_SKILL,
+			tool: window.__BABA_TOOL,
 			babaId: window.__BABA_ID,
 			globals: Object.keys(globalThis).filter((key) => /baba/i.test(key)).sort().join(" "),
 			windowIsGlobal: window === globalThis && self === globalThis,
@@ -209,7 +209,7 @@ func TestQuickJS_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 			b64RoundTrip: atob(btoa("hello qjs")),
 			bridgeLeaked: typeof globalThis.__qjsEmitCall !== "undefined" || typeof globalThis.__qjsSendReply !== "undefined",
 		};
-		console.log("isolated log should not break anything", probe.skill);
+		console.log("isolated log should not break anything", probe.tool);
 
 		window.__baba = {
 			form: "test/1", about: { name: "test", description: "A test" },
@@ -250,9 +250,9 @@ func TestQuickJS_SandboxIsolationAndBrowserGlobals(t *testing.T) {
 	assertFact("typeofBjson", "undefined")
 	assertFact("typeofFetch", "undefined")
 	assertFact("typeofWebSocket", "undefined")
-	assertFact("skill", "iso-probe")
+	assertFact("tool", "iso-probe")
 	assertFact("babaId", "baba-iso-probe")
-	assertFact("globals", "__BABA_ID __BABA_SKILL __baba __babaHost")
+	assertFact("globals", "__BABA_ID __BABA_TOOL __baba __babaHost")
 	assertFact("windowIsGlobal", true)
 	assertFact("b64RoundTrip", "hello qjs")
 	assertFact("bridgeLeaked", false)
@@ -359,9 +359,9 @@ func TestQuickJS_AsyncHostCallsAndErrorShapePropagation(t *testing.T) {
 
 	// 3. Uncaught denied host call fails the act with exactly its HostErrorShape.
 	_, _, err := inst.Act(within(t, 5*time.Second), "read_denied_uncaught", nil, "", nil)
-	var failed contracts.ProgramError
+	var failed contracts.FirmwareError
 	if !errors.As(err, &failed) {
-		t.Fatalf("expected a program error for an uncaught denied host call, got %v", err)
+		t.Fatalf("expected a firmware error for an uncaught denied host call, got %v", err)
 	}
 	if failed.Shape.Code != contracts.E_NOT_DECLARED {
 		t.Fatalf("expected error code %q, got %q", contracts.E_NOT_DECLARED, failed.Shape.Code)
@@ -379,11 +379,11 @@ func TestQuickJS_AsyncHostCallsAndErrorShapePropagation(t *testing.T) {
 	view := inst.view("/")
 	evMap, ok := view.Facts["lastWatchEvent"].(map[string]any)
 	if !ok || evMap["path"] != "notes.md" || evMap["eventType"] != "change" {
-		t.Fatalf("expected the watch event to reach the program, got %#v", view.Facts["lastWatchEvent"])
+		t.Fatalf("expected the watch event to reach the firmware, got %#v", view.Facts["lastWatchEvent"])
 	}
 }
 
-func TestQuickJS_BuiltSkillCallsTheHostSeveralTimesInOneAct(t *testing.T) {
+func TestQuickJS_BuiltToolCallsTheHostSeveralTimesInOneAct(t *testing.T) {
 	calls := fakeCalls(func(method contracts.HostCallName, params json.RawMessage) (any, error) {
 		if method != contracts.CallExec {
 			return nil, contracts.HostErrorShape{Code: contracts.E_NOT_DECLARED, Message: "only exec allowed"}
@@ -403,7 +403,7 @@ func TestQuickJS_BuiltSkillCallsTheHostSeveralTimesInOneAct(t *testing.T) {
 		}
 	})
 
-	inst := launch(t, NewQuickJS(), "notes", builtProgram(t, notesSkill), calls)
+	inst := launch(t, NewQuickJS(), "notes", builtFirmware(t, notesTool), calls)
 	res := inst.act("where", nil)
 	if !res.OK {
 		t.Fatalf("notes where failed: %+v", res)
@@ -416,7 +416,7 @@ func TestQuickJS_BuiltSkillCallsTheHostSeveralTimesInOneAct(t *testing.T) {
 
 func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 	rt := NewQuickJS()
-	const program = `
+	const firmware = `
 		let count = 0;
 		window.__baba = {
 			form: "test/1", about: { name: "test", description: "A test" },
@@ -435,7 +435,7 @@ func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 			ctx := within(t, 5*time.Second)
 			inst, err := rt.Launch(ctx, contracts.VMSpec{
 				ID: fmt.Sprintf("vm-%d", i), BabaID: fmt.Sprintf("pg-race-%d", i), Calls: fakeCalls(nil),
-				Skill: contracts.DiscoveredSkill{Name: fmt.Sprintf("counter-%d", i)}, Code: program,
+				Tool: contracts.DiscoveredTool{Name: fmt.Sprintf("counter-%d", i)}, Code: firmware,
 			})
 			if err != nil {
 				errCh <- err
@@ -473,8 +473,8 @@ func TestQuickJS_StopCleanTeardownAndConcurrency(t *testing.T) {
 	}
 }
 
-func TestProgramIsOneFile(t *testing.T) {
-	program := `window.__baba = ` + quietProgram + ";\n"
+func TestFirmwareIsOneFile(t *testing.T) {
+	firmware := `window.__baba = ` + quietFirmware + ";\n"
 	for _, line := range []string{
 		`import { greeting } from "./chunk-a.js";`,
 		`import "./chunk-a.js"`,
@@ -483,21 +483,21 @@ func TestProgramIsOneFile(t *testing.T) {
 		"import {\n  greeting,\n} from \"./chunk-a.js\"",
 	} {
 		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
-			Skill: contracts.DiscoveredSkill{Name: "split"}, Calls: fakeCalls(nil), Code: line + "\n" + program,
+			Tool: contracts.DiscoveredTool{Name: "split"}, Calls: fakeCalls(nil), Code: line + "\n" + firmware,
 		})
 		if err == nil || !strings.Contains(err.Error(), `it imports "./chunk-a.js"`) {
-			t.Errorf("launch of a program with %s: %v", line, err)
+			t.Errorf("launch of firmware with %s: %v", line, err)
 		}
 	}
 	// The same words in a string are no import.
-	launch(t, NewQuickJS(), "quoting", "const help = `\nimport { x } from \"./x.js\"\n`;\n"+program+"export { help };\n", nil)
+	launch(t, NewQuickJS(), "quoting", "const help = `\nimport { x } from \"./x.js\"\n`;\n"+firmware+"export { help };\n", nil)
 }
 
 func TestQjsInfiniteLoopAbort(t *testing.T) {
 	dir := t.TempDir()
-	skillDir := filepath.Join(dir, "skill")
+	skillDir := filepath.Join(dir, "tool")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
-		t.Fatalf("mkdir skill: %v", err)
+		t.Fatalf("mkdir tool: %v", err)
 	}
 	bundle := `
 window.__baba = {
@@ -513,7 +513,7 @@ window.__baba = {
 	}
 
 	rt := NewQuickJS(WithExecTimeout(350 * time.Millisecond))
-	code := builtProgram(t, skillDir)
+	code := builtFirmware(t, skillDir)
 	inst := launch(t, rt, "infloop", code, nil)
 	inst.aborted("spin", 2*time.Second)
 	inst.stop()
@@ -528,9 +528,9 @@ window.__baba = {
 
 func TestQjsMemoryBombAbort(t *testing.T) {
 	dir := t.TempDir()
-	skillDir := filepath.Join(dir, "skill")
+	skillDir := filepath.Join(dir, "tool")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
-		t.Fatalf("mkdir skill: %v", err)
+		t.Fatalf("mkdir tool: %v", err)
 	}
 	// Allocate until stopped (capped at 1M strings of 1KB so test can never use up the memory).
 	bundle := `
@@ -559,7 +559,7 @@ window.__baba = {
 		WithMemoryLimit(16*1024*1024),
 		WithExecTimeout(5*time.Second),
 	)
-	inst := launch(t, rt, "membomb", builtProgram(t, skillDir), nil)
+	inst := launch(t, rt, "membomb", builtFirmware(t, skillDir), nil)
 	inst.aborted("alloc", 4*time.Second)
 	inst.stop()
 }
@@ -567,9 +567,9 @@ window.__baba = {
 // A baba that stores nothing must not grow with the traffic through it, in any direction: act payloads in, results out,
 // host call params out, and host call results in.
 func TestQuickJS_TrafficDoesNotGrowMemory(t *testing.T) {
-	skillDir := filepath.Join(t.TempDir(), "skill")
+	skillDir := filepath.Join(t.TempDir(), "tool")
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
-		t.Fatalf("mkdir skill: %v", err)
+		t.Fatalf("mkdir tool: %v", err)
 	}
 	bundle := `
 window.__baba = {
@@ -592,7 +592,7 @@ window.__baba = {
 		return contracts.ExecResult{Stdout: p.Args[0]}, nil
 	})
 	// The VM is aborted past twice this limit. The traffic below is several times that.
-	inst := launch(t, NewQuickJS(WithMemoryLimit(16*1024*1024)), "traffic", builtProgram(t, skillDir), calls)
+	inst := launch(t, NewQuickJS(WithMemoryLimit(16*1024*1024)), "traffic", builtFirmware(t, skillDir), calls)
 
 	// Two-byte letters and a quote prove the text also survives the trip unchanged.
 	filler := strings.Repeat("ї\"", 65_000)
@@ -604,61 +604,61 @@ window.__baba = {
 	}
 }
 
-func TestLaunchNeedsAProgram(t *testing.T) {
-	_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{Skill: contracts.DiscoveredSkill{Name: "unbuilt"}})
+func TestLaunchNeedsAFirmware(t *testing.T) {
+	_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{Tool: contracts.DiscoveredTool{Name: "unbuilt"}})
 	if err == nil || !strings.Contains(err.Error(), "is empty") {
-		t.Fatalf("launch without a program: %v", err)
+		t.Fatalf("launch without firmware: %v", err)
 	}
 }
 
-const quietProgram = `{ form: "quiet/1", about: { name: "quiet", description: "Says nothing" }, view: (route) => ({ route, title: "Late", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => null, boot: () => {} }`
+const quietFirmware = `{ form: "quiet/1", about: { name: "quiet", description: "Says nothing" }, view: (route) => ({ route, title: "Late", facts: {}, actions: [] }), act: () => ({ ok: true }), dump: () => null, boot: () => {} }`
 
-func TestLaunchReturnsWhenTheProgramIsReady(t *testing.T) {
-	late := launch(t, NewQuickJS(), "late", `setTimeout(() => { window.__baba = `+quietProgram+`; }, 20);`, nil)
+func TestLaunchReturnsWhenTheFirmwareIsReady(t *testing.T) {
+	late := launch(t, NewQuickJS(), "late", `setTimeout(() => { window.__baba = `+quietFirmware+`; }, 20);`, nil)
 	if view := late.view("/"); view.Title != "Late" {
 		t.Fatalf("view after a late start: %+v", view)
 	}
 
 	_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
-		Skill: contracts.DiscoveredSkill{Name: "broken"}, Calls: fakeCalls(nil),
-		Code: `window.__baba = ` + quietProgram + `; throw new Error("no luck");`,
+		Tool: contracts.DiscoveredTool{Name: "broken"}, Calls: fakeCalls(nil),
+		Code: `window.__baba = ` + quietFirmware + `; throw new Error("no luck");`,
 	})
 	if err == nil || !strings.Contains(err.Error(), "no luck") {
-		t.Fatalf("launch of a program that throws: %v", err)
+		t.Fatalf("launch of firmware that throws: %v", err)
 	}
 
 	_, err = NewQuickJS().Launch(within(t, 100*time.Millisecond), contracts.VMSpec{
-		Skill: contracts.DiscoveredSkill{Name: "silent"}, Calls: fakeCalls(nil), Code: `1;`,
+		Tool: contracts.DiscoveredTool{Name: "silent"}, Calls: fakeCalls(nil), Code: `1;`,
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("launch of a program that sets no window.__baba: %v", err)
+		t.Fatalf("launch of firmware that sets no window.__baba: %v", err)
 	}
 }
 
 func TestLaunchNeedsAFormAndAnAboutAndDescribesThem(t *testing.T) {
 	for _, form := range []string{``, `form: "",`, `form: 1,`} {
 		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
-			Skill: contracts.DiscoveredSkill{Name: "formless"}, Calls: fakeCalls(nil), Code: `window.__baba = { ` + form + ` view() {}, boot() {} }`,
+			Tool: contracts.DiscoveredTool{Name: "formless"}, Calls: fakeCalls(nil), Code: `window.__baba = { ` + form + ` view() {}, boot() {} }`,
 		})
 		if err == nil || !strings.Contains(err.Error(), "names no form") {
-			t.Fatalf("launch of a program with %q: %v", form, err)
+			t.Fatalf("launch of firmware with %q: %v", form, err)
 		}
 	}
 	for _, about := range []string{``, `about: 1,`, `about: { name: "quiet" },`, `about: { name: "Not Usable", description: "x" },`} {
 		_, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
-			Skill: contracts.DiscoveredSkill{Name: "nameless"}, Calls: fakeCalls(nil), Code: `window.__baba = { form: "x/1", ` + about + ` view() {}, boot() {} }`,
+			Tool: contracts.DiscoveredTool{Name: "nameless"}, Calls: fakeCalls(nil), Code: `window.__baba = { form: "x/1", ` + about + ` view() {}, boot() {} }`,
 		})
 		if err == nil || !strings.Contains(err.Error(), "about") {
-			t.Fatalf("launch of a program with %q: %v", about, err)
+			t.Fatalf("launch of firmware with %q: %v", about, err)
 		}
 	}
-	inst := launch(t, NewQuickJS(), "quiet", `window.__baba = `+quietProgram, nil)
+	inst := launch(t, NewQuickJS(), "quiet", `window.__baba = `+quietFirmware, nil)
 	if got := inst.Describe(); got.Form != "quiet/1" || got.About.Name != "quiet" || got.About.Description != "Says nothing" {
 		t.Fatalf("description = %+v", got)
 	}
 }
 
-func TestProgramGetsExactlyWhatItWasAsked(t *testing.T) {
+func TestFirmwareGetsExactlyWhatItWasAsked(t *testing.T) {
 	inst := launch(t, NewQuickJS(), "echo", `
 		const seen = [];
 		window.__baba = {
@@ -678,7 +678,7 @@ func TestProgramGetsExactlyWhatItWasAsked(t *testing.T) {
 	inst.boot(&contracts.Found{Form: "echo/1", Version: "abc", Body: map[string]any{"n": 1}})
 	want := []any{"boot null", `"bare" undefined undefined`, `"full" {"n":1} {"route":"/x"}`, `boot {"form":"echo/1","version":"abc","body":{"n":1}}`}
 	if got := inst.view("/").Facts["seen"]; !reflect.DeepEqual(got, want) {
-		t.Fatalf("the program saw %v, want %v", got, want)
+		t.Fatalf("the firmware saw %v, want %v", got, want)
 	}
 	if state := inst.dump(); state != nil {
 		t.Fatalf("dump of undefined = %v", state)
@@ -745,7 +745,7 @@ func TestSeveralHostCallsInFlightAndTheirCauses(t *testing.T) {
 	}
 }
 
-const clockProgram = `
+const clockFirmware = `
 	const seen = { load: Date.now(), timers: 0, watched: null };
 	const read = () => ({
 		now: Date.now(), made: new Date().getTime(), called: Date().slice(0, 15) === new Date().toString().slice(0, 15),
@@ -783,7 +783,7 @@ func TestTheClockStandsBetweenMessages(t *testing.T) {
 	})
 	loaded := time.UnixMilli(1_000_000)
 	started, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
-		ID: "vm-clock", Skill: contracts.DiscoveredSkill{Name: "clock"}, Code: clockProgram, Calls: calls, StartedAt: loaded,
+		ID: "vm-clock", Tool: contracts.DiscoveredTool{Name: "clock"}, Code: clockFirmware, Calls: calls, StartedAt: loaded,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -800,7 +800,7 @@ func TestTheClockStandsBetweenMessages(t *testing.T) {
 	given := float64(at.UnixMilli())
 	for _, key := range []string{"now", "made", "escaped", "sub"} {
 		if view.Facts[key] != given {
-			t.Errorf("%s = %v, the program was given %v", key, view.Facts[key], given)
+			t.Errorf("%s = %v, the firmware was given %v", key, view.Facts[key], given)
 		}
 	}
 	if view.Facts["called"] != true || view.Facts["load"] != float64(loaded.UnixMilli()) || view.Facts["boot"].(float64) < float64(before) {
@@ -836,7 +836,7 @@ func TestTheClockStandsBetweenMessages(t *testing.T) {
 }
 
 func TestChanceFollowsFromTheSeed(t *testing.T) {
-	program := `
+	firmware := `
 		const loaded = Math.random();
 		const draws = () => [Math.random(), crypto.randomUUID(), Math.random()];
 		window.__baba = {
@@ -848,7 +848,7 @@ func TestChanceFollowsFromTheSeed(t *testing.T) {
 		};`
 	run := func(seed string) (said []any, mean float64) {
 		started, err := NewQuickJS().Launch(context.Background(), contracts.VMSpec{
-			ID: "vm-" + seed, Skill: contracts.DiscoveredSkill{Name: "chance"}, Code: program, Calls: fakeCalls(nil), Seed: seed,
+			ID: "vm-" + seed, Tool: contracts.DiscoveredTool{Name: "chance"}, Code: firmware, Calls: fakeCalls(nil), Seed: seed,
 		})
 		if err != nil {
 			t.Fatal(err)

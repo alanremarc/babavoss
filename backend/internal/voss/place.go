@@ -13,7 +13,7 @@ import (
 
 // placeAt answers only for a folder that exists, and for a file that describes itself as firmware. It keeps nothing: the
 // file counts as given when the person picks it.
-func (v *Voss) placeAt(ctx context.Context, typed, homeDir string) (contracts.ApiPlaceResponse, error) {
+func (v *Voss) placeAt(ctx context.Context, typed, folder string) (contracts.ApiPlaceResponse, error) {
 	typed = strings.TrimSpace(typed)
 	if !strings.HasPrefix(typed, "/") && typed != "~" && !strings.HasPrefix(typed, "~/") {
 		return contracts.ApiPlaceResponse{}, refuse(http.StatusBadRequest, contracts.E_INVALID_REQUEST, "give a path that starts with / or ~, not %q", typed)
@@ -32,11 +32,11 @@ func (v *Voss) placeAt(ctx context.Context, typed, homeDir string) (contracts.Ap
 	if filepath.Ext(path) != ".js" {
 		return contracts.ApiPlaceResponse{}, notFound("no folder and no firmware file at %s", place.DisplayPath)
 	}
-	skill, err := v.readGiven(ctx, homeDir, path)
+	tool, err := v.readGiven(ctx, folder, path)
 	if err != nil {
 		return contracts.ApiPlaceResponse{}, err
 	}
-	place.Kind, place.Name = contracts.PlaceFirmware, skill.Name
-	place.Description, place.HasUI = skill.About.Description, skill.HasUI
+	place.Kind, place.Name = contracts.PlaceFirmware, tool.Name
+	place.Description, place.HasUI = tool.About.Description, tool.HasUI
 	return place, nil
 }

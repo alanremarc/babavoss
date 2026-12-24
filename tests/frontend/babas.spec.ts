@@ -19,9 +19,9 @@ const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOS
 function baba(babaId: string, more: Partial<ApiBabaSummary> = {}): ApiBabaSummary {
   return {
     babaId,
-    skill: "review",
+    tool: "review",
     title: "",
-    homeDir: "/work/shop",
+    folder: "/work/shop",
     status: "asleep",
     gen: 1,
     route: "/",
@@ -30,7 +30,7 @@ function baba(babaId: string, more: Partial<ApiBabaSummary> = {}): ApiBabaSummar
     updatedAt: ago(10),
     saved: true,
     avatar: "",
-    blueprintAvatar: "",
+    firmwareAvatar: "",
     address: `rocinante/${babaId}`,
     ...more,
   }
@@ -44,14 +44,14 @@ const change = (by: BabaChange["by"], action: string, summary?: string, minutes 
 })
 
 describe("name", () => {
-  test("its name, and until it has one its title or its skill", () => {
+  test("its name, and until it has one its title or its tool", () => {
     expect(babaName(baba("a", { name: "Login bug", title: "Reviews (3)" }))).toBe("Login bug")
     expect(babaName(baba("a", { title: "Reviews (3)" }))).toBe("Reviews (3)")
     expect(babaName(baba("a"))).toBe("review")
     expect(babaName(baba("a", { name: "  ", title: " " }))).toBe("review")
   })
 
-  test("a title does not repeat its skill in front", () => {
+  test("a title does not repeat its tool in front", () => {
     expect(babaName(baba("a", { title: "Review: login" }))).toBe("login")
     expect(babaName(baba("a", { title: "review:" }))).toBe("review:")
     expect(babaName(baba("a", { title: "Reviewers" }))).toBe("Reviewers")

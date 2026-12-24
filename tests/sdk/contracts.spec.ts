@@ -7,7 +7,7 @@ describe("contracts", () => {
   it("exposes all canonical error codes", () => {
     expect(ERROR_CODES.E_NOT_DECLARED).toBe("E_NOT_DECLARED")
     expect(ERROR_CODES.E_RUNS_ELSEWHERE).toBe("E_RUNS_ELSEWHERE")
-    expect(ERROR_CODES.E_PROGRAM_FAILED).toBe("E_PROGRAM_FAILED")
+    expect(ERROR_CODES.E_FIRMWARE_FAILED).toBe("E_FIRMWARE_FAILED")
   })
 
   it("lists every host call", () => {

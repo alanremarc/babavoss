@@ -34,14 +34,14 @@ export function normalizePosixPath(input: string): string {
   return isAbsolute ? `/${joined}` : joined
 }
 
-function resolvePattern(pattern: string, homeDir: string): string {
-  const cleanRoot = normalizePosixPath(homeDir).replace(/\/+$/, "")
+function resolvePattern(pattern: string, folder: string): string {
+  const cleanRoot = normalizePosixPath(folder).replace(/\/+$/, "")
 
-  if (pattern === "$BABA_HOME") {
+  if (pattern === "$BABA_FOLDER") {
     return cleanRoot
   }
-  if (pattern.startsWith("$BABA_HOME/")) {
-    return normalizePosixPath(`${cleanRoot}/${pattern.slice("$BABA_HOME/".length)}`)
+  if (pattern.startsWith("$BABA_FOLDER/")) {
+    return normalizePosixPath(`${cleanRoot}/${pattern.slice("$BABA_FOLDER/".length)}`)
   }
   if (pattern.startsWith("/")) {
     return normalizePosixPath(pattern)
@@ -87,9 +87,9 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(out)
 }
 
-export function matchesPathPattern(candidatePath: string, pattern: string, homeDir: string): boolean {
+export function matchesPathPattern(candidatePath: string, pattern: string, folder: string): boolean {
   const normalizedCandidate = normalizePosixPath(candidatePath).replace(/\/+$/, "") || "/"
-  const resolvedPattern = resolvePattern(pattern, homeDir).replace(/\/+$/, "") || "/"
+  const resolvedPattern = resolvePattern(pattern, folder).replace(/\/+$/, "") || "/"
 
   if (!resolvedPattern.includes("*") && !resolvedPattern.includes("?")) {
     return normalizedCandidate === resolvedPattern || normalizedCandidate.startsWith(`${resolvedPattern}/`)
@@ -106,8 +106,8 @@ export function matchesPathPattern(candidatePath: string, pattern: string, homeD
   return globToRegExp(resolvedPattern).test(normalizedCandidate)
 }
 
-function matchesAnyPath(candidatePath: string, patterns: readonly string[], homeDir: string): boolean {
-  return patterns.some((pattern) => matchesPathPattern(candidatePath, pattern, homeDir))
+function matchesAnyPath(candidatePath: string, patterns: readonly string[], folder: string): boolean {
+  return patterns.some((pattern) => matchesPathPattern(candidatePath, pattern, folder))
 }
 
 function checkPath(req: CallCheck, declared: readonly string[] | undefined): CallVerdict {
@@ -115,7 +115,7 @@ function checkPath(req: CallCheck, declared: readonly string[] | undefined): Cal
     return {
       allowed: false,
       code: ERROR_CODES.E_NOT_DECLARED,
-      reason: `skill "${req.skill}" did not declare ${req.call}`,
+      reason: `tool "${req.tool}" did not declare ${req.call}`,
     }
   }
 
@@ -131,20 +131,20 @@ function checkPath(req: CallCheck, declared: readonly string[] | undefined): Cal
   }
 
   const resolvedRaw = rawTarget
-    ? (rawTarget.startsWith("/") ? normalizePosixPath(rawTarget) : normalizePosixPath(`${req.homeDir}/${rawTarget}`))
+    ? (rawTarget.startsWith("/") ? normalizePosixPath(rawTarget) : normalizePosixPath(`${req.folder}/${rawTarget}`))
     : canonicalTarget
   const resolvedCanonical = canonicalTarget.startsWith("/")
     ? normalizePosixPath(canonicalTarget)
-    : normalizePosixPath(`${req.homeDir}/${canonicalTarget}`)
+    : normalizePosixPath(`${req.folder}/${canonicalTarget}`)
 
-  if (!matchesAnyPath(resolvedRaw, declared, req.homeDir)) {
+  if (!matchesAnyPath(resolvedRaw, declared, req.folder)) {
     return {
       allowed: false,
       code: ERROR_CODES.E_NOT_DECLARED,
       reason: `path "${resolvedRaw}" is outside declared ${req.call} scope`,
     }
   }
-  if (!matchesAnyPath(resolvedCanonical, declared, req.homeDir)) {
+  if (!matchesAnyPath(resolvedCanonical, declared, req.folder)) {
     return {
       allowed: false,
       code: ERROR_CODES.E_NOT_DECLARED,

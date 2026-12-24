@@ -34,7 +34,7 @@ func NameCall(named []contracts.NamedCall, call contracts.HostCallName, label st
 	return contracts.NamedCall{}, false
 }
 
-// CleanCallLabel folds the label a program gave a call to one short line for the log.
+// CleanCallLabel folds the label firmware gave a call to one short line for the log.
 func CleanCallLabel(label string) string {
 	return foldAndCap(label, maxCallLabelRunes)
 }

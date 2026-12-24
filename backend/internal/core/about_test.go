@@ -19,7 +19,7 @@ func TestCheckAbout(t *testing.T) {
 		"version":     "0.1.0",
 		"settings":    true,
 		"coopCoep":    true,
-		"paths":       map[string]any{"write": []any{"$BABA_HOME/notes/**"}},
+		"paths":       map[string]any{"write": []any{"$BABA_FOLDER/notes/**"}},
 		"calls": []any{
 			map[string]any{"call": "host.fs.write", "label": "Export", "kind": "change"},
 			map[string]any{"call": "host.net", "label": "Post it", "kind": "send", "sensitive": true},
@@ -37,7 +37,7 @@ func TestCheckAbout(t *testing.T) {
 	}; !slices.Equal(about.Calls, want) {
 		t.Fatalf("calls = %+v", about.Calls)
 	}
-	if got := about.Paths.For(contracts.CallFsWrite); !slices.Equal(got, []string{"$BABA_HOME/notes/**"}) {
+	if got := about.Paths.For(contracts.CallFsWrite); !slices.Equal(got, []string{"$BABA_FOLDER/notes/**"}) {
 		t.Fatalf("paths to write = %v", got)
 	}
 	if got := about.Paths.For(contracts.CallFsRead); got != nil {

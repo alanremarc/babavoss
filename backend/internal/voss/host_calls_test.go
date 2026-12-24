@@ -54,7 +54,7 @@ window.__baba = {
 type mailBench struct {
 	t      *testing.T
 	v      *Voss
-	home   string
+	folder string
 	babaID string
 	auth   map[string]string
 	port   int
@@ -62,15 +62,15 @@ type mailBench struct {
 
 func newMailBench(t *testing.T, dataDir string) *mailBench {
 	t.Helper()
-	home := t.TempDir()
-	makeSkill(t, home, "mail", mailSource)
-	v, info := startTestVoss(t, Options{DataDir: dataDir, DefaultHomeDir: home, WatchSkills: boolPtr(false)})
-	opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "mail", HomeDir: home})
+	folder := t.TempDir()
+	makeTool(t, folder, "mail", mailSource)
+	v, info := startTestVoss(t, Options{DataDir: dataDir, DefaultFolder: folder, WatchTools: boolPtr(false)})
+	opened, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "mail", Folder: folder})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &mailBench{
-		t: t, v: v, home: home, babaID: opened.BabaID, port: info.Port,
+		t: t, v: v, folder: folder, babaID: opened.BabaID, port: info.Port,
 		auth: map[string]string{"Authorization": "Bearer " + info.Token},
 	}
 }
@@ -95,7 +95,7 @@ func (b *mailBench) answer(id string, approve bool) int {
 }
 
 func (b *mailBench) sent() string {
-	raw, _ := os.ReadFile(filepath.Join(b.home, "sent.txt"))
+	raw, _ := os.ReadFile(filepath.Join(b.folder, "sent.txt"))
 	return string(raw)
 }
 
@@ -242,7 +242,7 @@ func TestHeldCallDroppedOnRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	next, info := startTestVoss(t, Options{DataDir: dataDir, DefaultHomeDir: b.home, WatchSkills: boolPtr(false)})
+	next, info := startTestVoss(t, Options{DataDir: dataDir, DefaultFolder: b.folder, WatchTools: boolPtr(false)})
 	b.v, b.auth = next, map[string]string{"Authorization": "Bearer " + info.Token}
 	if len(b.held()) != 0 || b.answer(id, true) != http.StatusNotFound {
 		t.Fatalf("a held call survived the restart")
@@ -330,7 +330,7 @@ func TestAScreenLeavesAHeldCallWaiting(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=mail&babaId=%s",
+	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&tool=mail&babaId=%s",
 		b.port, url.QueryEscape(page.Header.Get("X-Baba-Token")), b.babaID), nil)
 	if err != nil {
 		t.Fatal(err)

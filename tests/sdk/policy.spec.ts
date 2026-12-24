@@ -1,4 +1,4 @@
-// Unit specs for checking host calls against the paths a blueprint declares
+// Unit specs for checking host calls against the paths firmware declares
 
 import { describe, expect, it } from "bun:test"
 import { ERROR_CODES } from "../../sdk/contracts/index.ts"
@@ -6,23 +6,23 @@ import type { DeclaredPaths } from "../../sdk/contracts/index.ts"
 import { checkCall, matchesPathPattern, normalizePosixPath } from "../../sdk/core/index.ts"
 
 const DECLARED: DeclaredPaths = {
-  read: ["$BABA_HOME/**"],
-  write: ["$BABA_HOME/notes/**"],
+  read: ["$BABA_FOLDER/**"],
+  write: ["$BABA_FOLDER/notes/**"],
 }
 
 describe("checkCall", () => {
-  it("normalizes paths and matches home globs", () => {
+  it("normalizes paths and matches globs of the folder", () => {
     expect(normalizePosixPath("/work/a/../b/./c.txt")).toBe("/work/b/c.txt")
-    expect(matchesPathPattern("/work/notes/today.md", "$BABA_HOME/notes/**", "/work")).toBe(true)
-    expect(matchesPathPattern("/work/notes", "$BABA_HOME/notes/**", "/work")).toBe(true)
-    expect(matchesPathPattern("/work/secret.env", "$BABA_HOME/notes/**", "/work")).toBe(false)
+    expect(matchesPathPattern("/work/notes/today.md", "$BABA_FOLDER/notes/**", "/work")).toBe(true)
+    expect(matchesPathPattern("/work/notes", "$BABA_FOLDER/notes/**", "/work")).toBe(true)
+    expect(matchesPathPattern("/work/secret.env", "$BABA_FOLDER/notes/**", "/work")).toBe(false)
   })
 
   it("allows what the firmware declares and nothing else", () => {
     const undeclared = checkCall({
-      skill: "notes",
+      tool: "notes",
       call: "host.fs.watch",
-      homeDir: "/work",
+      folder: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/a.md",
     })
@@ -32,9 +32,9 @@ describe("checkCall", () => {
     }
 
     const declared = checkCall({
-      skill: "other",
+      tool: "other",
       call: "host.fs.read",
-      homeDir: "/work",
+      folder: "/work",
       declared: DECLARED,
       targetPath: "/work/README.md",
     })
@@ -43,9 +43,9 @@ describe("checkCall", () => {
 
   it("blocks symlink escapes via canonicalTargetPath and path traversal", () => {
     const allowed = checkCall({
-      skill: "notes",
+      tool: "notes",
       call: "host.fs.write",
-      homeDir: "/work",
+      folder: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/item.md",
       canonicalTargetPath: "/work/notes/item.md",
@@ -53,9 +53,9 @@ describe("checkCall", () => {
     expect(allowed.allowed).toBe(true)
 
     const symlinkEscape = checkCall({
-      skill: "notes",
+      tool: "notes",
       call: "host.fs.write",
-      homeDir: "/work",
+      folder: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/link.md",
       canonicalTargetPath: "/etc/passwd",
@@ -63,9 +63,9 @@ describe("checkCall", () => {
     expect(symlinkEscape.allowed).toBe(false)
 
     const traversal = checkCall({
-      skill: "notes",
+      tool: "notes",
       call: "host.fs.write",
-      homeDir: "/work",
+      folder: "/work",
       declared: DECLARED,
       targetPath: "/work/notes/../../etc/hosts",
       canonicalTargetPath: "/etc/hosts",
@@ -75,7 +75,7 @@ describe("checkCall", () => {
 
   it("needs no declaration for exec and net, and refuses malformed ones", () => {
     const check = (call: "host.exec" | "host.net", rest: { command?: string; netUrl?: string }) =>
-      checkCall({ skill: "notes", call, homeDir: "/work", declared: undefined, ...rest })
+      checkCall({ tool: "notes", call, folder: "/work", declared: undefined, ...rest })
 
     expect(check("host.exec", { command: "git" }).allowed).toBe(true)
     expect(check("host.net", { netUrl: "https://api.example.com/v1/items" }).allowed).toBe(true)

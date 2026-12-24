@@ -13,16 +13,16 @@ import (
 // pageConfig is what the page script knows: whose page it is, how to reach the baba, and the settings to start with.
 type pageConfig struct {
 	// Page is "screen" or "settings".
-	Page          string                           `json:"page"`
-	RPCURL        string                           `json:"rpcUrl"`
-	Skill         string                           `json:"skill"`
-	BabaID        string                           `json:"babaId"`
-	Settings      *contracts.StudioSettings        `json:"settings,omitempty"`
-	SkillSettings *contracts.SkillSettingsSnapshot `json:"skillSettings,omitempty"`
+	Page         string                          `json:"page"`
+	RPCURL       string                          `json:"rpcUrl"`
+	Tool         string                          `json:"tool"`
+	BabaID       string                          `json:"babaId"`
+	Settings     *contracts.StudioSettings       `json:"settings,omitempty"`
+	ToolSettings *contracts.ToolSettingsSnapshot `json:"toolSettings,omitempty"`
 }
 
 // renderPageScript renders the page script with its config. The page asks for views, sends actions, and is told
-// when the view changes. It runs none of the program.
+// when the view changes. It runs none of the firmware.
 func renderPageScript(config pageConfig) string {
 	raw, err := json.Marshal(config)
 	if err != nil {
@@ -35,11 +35,11 @@ func renderPageScript(config pageConfig) string {
   const g = typeof window !== "undefined" ? window : globalThis;
   g.__BABA_PAGE = cfg.page;
   g.__BABA_RPC_URL = cfg.rpcUrl;
-  g.__BABA_SKILL = cfg.skill;
+  g.__BABA_TOOL = cfg.tool;
   g.__BABA_ID = cfg.babaId;
 
   let currentSettings = cfg.settings || null;
-  let currentSkillSettings = cfg.skillSettings || null;
+  let currentToolSettings = cfg.toolSettings || null;
 
   function applyAppearance(s) {
     if (!s || typeof document === "undefined" || !document.documentElement) return;
@@ -101,14 +101,14 @@ func renderPageScript(config pageConfig) string {
   let openPromiseResolve = null;
   const openPromise = new Promise((resolve) => { openPromiseResolve = resolve; });
   const pendingRequests = new Map();
-  const pendingSkillSettings = new Map();
+  const pendingToolSettings = new Map();
   const viewListeners = new Set();
-  const skillSettingsListeners = new Set();
+  const toolSettingsListeners = new Set();
 
-  function notifySkillSettings(snap) {
+  function notifyToolSettings(snap) {
     if (!snap) return;
-    currentSkillSettings = snap;
-    for (const fn of skillSettingsListeners) {
+    currentToolSettings = snap;
+    for (const fn of toolSettingsListeners) {
       try { fn(snap); } catch {}
     }
   }
@@ -142,7 +142,7 @@ func renderPageScript(config pageConfig) string {
     await openPromise;
     return new Promise((resolve, reject) => {
       if (!ws || ws.readyState !== 1) {
-        reject(makeError({ code: "E_PROGRAM_FAILED", message: "The connection to the baba ended" }));
+        reject(makeError({ code: "E_FIRMWARE_FAILED", message: "The connection to the baba ended" }));
         return;
       }
       const id = nextId(prefix);
@@ -161,15 +161,15 @@ func renderPageScript(config pageConfig) string {
     act: (action, payload, route = "/") => ask(pendingRequests, "act", { type: "act", action, payload, route })
   };
 
-  g.__babaSkillSettings = {
-    getSnapshot() { return currentSkillSettings; },
+  g.__babaToolSettings = {
+    getSnapshot() { return currentToolSettings; },
     subscribe(fn) {
-      skillSettingsListeners.add(fn);
-      return () => skillSettingsListeners.delete(fn);
+      toolSettingsListeners.add(fn);
+      return () => toolSettingsListeners.delete(fn);
     },
-    refresh: () => ask(pendingSkillSettings, "settings", { type: "skill_settings_get" }),
-    patch: (values) => ask(pendingSkillSettings, "settings", { type: "skill_settings_patch", values }),
-    reset: (keys) => ask(pendingSkillSettings, "settings", { type: "skill_settings_patch", reset: true, keys })
+    refresh: () => ask(pendingToolSettings, "settings", { type: "tool_settings_get" }),
+    patch: (values) => ask(pendingToolSettings, "settings", { type: "tool_settings_patch", values }),
+    reset: (keys) => ask(pendingToolSettings, "settings", { type: "tool_settings_patch", reset: true, keys })
   };
 
   // note covers the page with one line and one way on.
@@ -205,11 +205,11 @@ func renderPageScript(config pageConfig) string {
   };
 
   function endPending(message) {
-    const err = () => makeError({ code: "E_PROGRAM_FAILED", message });
+    const err = () => makeError({ code: "E_FIRMWARE_FAILED", message });
     for (const pending of pendingRequests.values()) pending.reject(err());
-    for (const pending of pendingSkillSettings.values()) pending.reject(err());
+    for (const pending of pendingToolSettings.values()) pending.reject(err());
     pendingRequests.clear();
-    pendingSkillSettings.clear();
+    pendingToolSettings.clear();
   }
 
   // The voss went away. The page loads again as soon as one answers, and wakes its baba by that.
@@ -278,23 +278,23 @@ func renderPageScript(config pageConfig) string {
       return;
     }
 
-    if (msg.type === "skill_settings_push") {
-      notifySkillSettings(msg.skillSettings);
+    if (msg.type === "tool_settings_push") {
+      notifyToolSettings(msg.toolSettings);
       return;
     }
 
-    if (msg.type === "skill_settings_result") {
-      const pending = pendingSkillSettings.get(msg.id);
+    if (msg.type === "tool_settings_result") {
+      const pending = pendingToolSettings.get(msg.id);
       if (pending) {
-        pendingSkillSettings.delete(msg.id);
+        pendingToolSettings.delete(msg.id);
         if (msg.ok) {
-          if (msg.skillSettings) notifySkillSettings(msg.skillSettings);
-          pending.resolve(msg.skillSettings);
+          if (msg.toolSettings) notifyToolSettings(msg.toolSettings);
+          pending.resolve(msg.toolSettings);
         } else {
           pending.reject(makeError(msg.error));
         }
-      } else if (msg.ok && msg.skillSettings) {
-        notifySkillSettings(msg.skillSettings);
+      } else if (msg.ok && msg.toolSettings) {
+        notifyToolSettings(msg.toolSettings);
       }
       return;
     }

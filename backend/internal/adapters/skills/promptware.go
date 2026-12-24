@@ -102,12 +102,12 @@ type scanRoot struct {
 }
 
 // scan reads the skills of a scope by slug. Of two with one slug, the one in the earlier folder wins.
-func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string]salience.AnalyzedSkill {
-	absHome := files.Abs(homeDir)
+func (p *Promptware) scan(folder string, scope contracts.SkillScope) map[string]salience.AnalyzedSkill {
+	absFolder := files.Abs(folder)
 
 	roots := []scanRoot{}
-	if scope == contracts.ScopeAll || scope == contracts.ScopeHome {
-		for _, dir := range HomeSkillDirs(absHome) {
+	if scope == contracts.ScopeAll || scope == contracts.ScopeFolder {
+		for _, dir := range FolderSkillDirs(absFolder) {
 			roots = append(roots, scanRoot{dir: dir})
 		}
 	}
@@ -180,7 +180,7 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 			if title == "" {
 				title = salience.DisplayTitle(slug)
 			}
-			hasBlueprint := files.IsFile(FirmwareOf(candidateDir))
+			hasFirmware := files.IsFile(FirmwareOf(candidateDir))
 
 			var relPath string
 			if root.userHome {
@@ -190,7 +190,7 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 					relPath = candidateDir
 				}
 			} else {
-				rel, relErr := filepath.Rel(absHome, candidateDir)
+				rel, relErr := filepath.Rel(absFolder, candidateDir)
 				if relErr != nil || rel == "" {
 					relPath = "."
 				} else {
@@ -199,12 +199,12 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 			}
 
 			analyzed := salience.AnalyzePromptSkill(salience.AnalyzeSkillInput{
-				Slug:         slug,
-				Title:        title,
-				Path:         relPath,
-				UserHome:     root.userHome,
-				HasBlueprint: hasBlueprint,
-				Files:        docs,
+				Slug:        slug,
+				Title:       title,
+				Path:        relPath,
+				UserHome:    root.userHome,
+				HasFirmware: hasFirmware,
+				Files:       docs,
 			})
 			found[slug] = analyzed
 		}
@@ -214,8 +214,8 @@ func (p *Promptware) scan(homeDir string, scope contracts.SkillScope) map[string
 }
 
 // List sums up every skill of a scope.
-func (p *Promptware) List(homeDir string, scope contracts.SkillScope) salience.SkillsView {
-	scanned := p.scan(homeDir, scope)
+func (p *Promptware) List(folder string, scope contracts.SkillScope) salience.SkillsView {
+	scanned := p.scan(folder, scope)
 	skills := make([]salience.SkillSummary, 0, len(scanned))
 	for _, a := range scanned {
 		skills = append(skills, a.Summary)
@@ -228,27 +228,27 @@ func (p *Promptware) List(homeDir string, scope contracts.SkillScope) salience.S
 	})
 
 	title := "Skills"
-	home := "~"
+	name := "~"
 	if scope == contracts.ScopePerson {
 		title = "Your skills"
 	} else {
-		home = core.FolderName(files.Abs(homeDir))
+		name = core.FolderName(files.Abs(folder))
 	}
 
 	return salience.SkillsView{
 		Title:  title,
 		How:    "Zoom into any skill to inspect its Salience GFM framings, cues, leaps, taste axes, and source.",
-		Home:   home,
+		Folder: name,
 		Skills: skills,
 	}
 }
 
 // Detail reads one skill, or returns nil when the scope has none of that slug.
-func (p *Promptware) Detail(homeDir, slug string, scope contracts.SkillScope) *salience.SkillDetailView {
-	scanned := p.scan(homeDir, scope)
+func (p *Promptware) Detail(folder, slug string, scope contracts.SkillScope) *salience.SkillDetailView {
+	scanned := p.scan(folder, scope)
 	analyzed, ok := scanned[slug]
-	if !ok && slug == "babavoss" && scope == contracts.ScopeHome {
-		personScanned := p.scan(homeDir, contracts.ScopePerson)
+	if !ok && slug == "babavoss" && scope == contracts.ScopeFolder {
+		personScanned := p.scan(folder, contracts.ScopePerson)
 		analyzed, ok = personScanned[slug]
 	}
 	if !ok {

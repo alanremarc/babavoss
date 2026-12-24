@@ -11,13 +11,13 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-func (v *Voss) homeOrDefault(dir string) string {
-	return cmp.Or(v.abs(strings.TrimSpace(dir)), v.defaultHomeDir)
+func (v *Voss) folderOrDefault(dir string) string {
+	return cmp.Or(v.abs(strings.TrimSpace(dir)), v.defaultFolder)
 }
 
-// homeFromQuery is the folder a request is about, or "" when it names none.
-func (v *Voss) homeFromQuery(r *http.Request) string {
-	return v.abs(strings.TrimSpace(r.URL.Query().Get("homeDir")))
+// folderFromQuery is the folder a request is about, or "" when it names none.
+func (v *Voss) folderFromQuery(r *http.Request) string {
+	return v.abs(strings.TrimSpace(r.URL.Query().Get("folder")))
 }
 
 // listFolders lists the folders that babas point at, the one with the newest change first, and the one asked for even
@@ -36,7 +36,7 @@ func (v *Voss) listFolders(ctx context.Context, asked string) (contracts.ApiFold
 		}
 	}
 	for _, baba := range all.Babas {
-		add(&res.Folders, v.abs(baba.HomeDir))
+		add(&res.Folders, v.abs(baba.Folder))
 	}
 	add(&res.Folders, asked)
 

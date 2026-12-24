@@ -12,7 +12,7 @@ import {
   rowsOf,
   stepRow,
 } from "../../frontend/core/palette.ts"
-import type { SkillEntry } from "../../frontend/core/skill-entry.ts"
+import type { ToolEntry } from "../../frontend/core/tool-entry.ts"
 import type { ApiBabaSummary, ApiFolder, ApiPlaceResponse } from "../../sdk/contracts/index.ts"
 
 const AROUND: Level = { kind: "around" }
@@ -21,13 +21,13 @@ const inside = (path: string): Level => ({ kind: "folder", path })
 const at = (minute: number): string => new Date(Date.UTC(2026, 11, 23, 10, minute)).toISOString()
 
 const folder = (name: string, more: Partial<ApiFolder> = {}): ApiFolder => ({ name, path: `/work/${name}`, displayPath: `~/${name}`, ...more })
-const baba = (babaId: string, homeDir: string, changed: number, more: Partial<ApiBabaSummary> = {}): ApiBabaSummary =>
+const baba = (babaId: string, folder: string, changed: number, more: Partial<ApiBabaSummary> = {}): ApiBabaSummary =>
   ({
     babaId,
-    skill: "canvas",
+    tool: "canvas",
     name: babaId,
     title: `About ${babaId}`,
-    homeDir,
+    folder,
     status: "awake",
     saved: true,
     updatedAt: at(changed),
@@ -35,7 +35,7 @@ const baba = (babaId: string, homeDir: string, changed: number, more: Partial<Ap
     studioUrl: `http://localhost:7777/${babaId}`,
     ...more,
   }) as ApiBabaSummary
-const firmware = (skill: string, opensBabas = true): SkillEntry => ({ skill, description: "", opensBabas }) as SkillEntry
+const firmware = (tool: string, opensBabas = true): ToolEntry => ({ tool, description: "", opensBabas }) as ToolEntry
 
 const SHOP = "/work/shop"
 const MONEY = "/work/money"

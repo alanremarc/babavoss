@@ -1,11 +1,11 @@
-// The Audit page: the record of what happened in the voss, for one folder, or with one skill, and what the person allows its calls to do
+// The Audit page: the record of what happened in the voss, for one folder, or with one tool, and what the person allows its calls to do
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCwIcon } from "lucide-react"
 import { Button, Segmented } from "babavoss/ui"
 import type { ApiAuditResponse, ApiAuditSettingsPatchRequest } from "../../../sdk/contracts/index.ts"
 import { type AuditWindow, DEFAULT_THRESHOLDS, withinWindow } from "../../core/audit-record.ts"
-import { folderOf, placeIn, skillPlace } from "../../core/studio-routes.ts"
+import { folderOf, placeIn, toolPlace } from "../../core/studio-routes.ts"
 import { useStudio } from "../../tab/context.ts"
 import { readAudit, saveAuditSettings } from "../../voss/requests.ts"
 import { PageBar } from "../studio-page.tsx"
@@ -15,7 +15,7 @@ import { HostCallsTable } from "./host-calls-table.tsx"
 import { Journal } from "./journal.tsx"
 import { AuditSettings } from "./recording.tsx"
 
-export function AuditPage({ skill }: { readonly skill: string | undefined }) {
+export function AuditPage({ tool }: { readonly tool: string | undefined }) {
   const { api, navigate, notify, route, settingsSnapshot, updateSettings } = useStudio()
   /** The address can narrow the record to one folder. */
   const folder = folderOf(route)
@@ -24,11 +24,11 @@ export function AuditPage({ skill }: { readonly skill: string | undefined }) {
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    const res = await readAudit(api, folder, skill).catch(() => null)
+    const res = await readAudit(api, folder, tool).catch(() => null)
     if (res?.report) {
       setData(res)
     }
-  }, [api, folder, skill])
+  }, [api, folder, tool])
 
   useEffect(() => {
     void load()
@@ -68,7 +68,7 @@ export function AuditPage({ skill }: { readonly skill: string | undefined }) {
               ]}
               onChange={setWindow}
             />
-            {!skill && cfg && (
+            {!tool && cfg && (
               <AuditSettings cfg={cfg} saving={saving} onPatch={(patch) => void patchRecording(patch)} />
             )}
             <Button size="icon-xs" variant="ghost" tip="Refresh" onClick={() => void load()}>
@@ -82,7 +82,7 @@ export function AuditPage({ skill }: { readonly skill: string | undefined }) {
           {!recording && (
             <p className="flex items-center gap-2 px-2 text-body text-muted-foreground">
               Recording is paused
-              {!skill && (
+              {!tool && (
                 <Button size="xs" variant="outline" disabled={saving} onClick={() => void patchRecording({ enabled: true })}>
                   Resume
                 </Button>
@@ -95,11 +95,11 @@ export function AuditPage({ skill }: { readonly skill: string | undefined }) {
             controls={settingsSnapshot?.set.calls}
             onChange={(calls) => void updateSettings({ calls }, ["calls"]).catch(() => notify("Could not save this control"))}
           />
-          {journal.length > 0 && <Journal entries={journal} showSkill={!skill} />}
+          {journal.length > 0 && <Journal entries={journal} showTool={!tool} />}
           {findings.length > 0 && (
             <Findings
               findings={findings}
-              {...(skill ? {} : { onOpenSkill: (name: string) => navigate(placeIn(skillPlace(name, "/audit"), folder)) })}
+              {...(tool ? {} : { onOpenTool: (name: string) => navigate(placeIn(toolPlace(name, "/audit"), folder)) })}
             />
           )}
           <AuditEvents events={events} limits={cfg?.effective.thresholds ?? DEFAULT_THRESHOLDS} recording={recording} />

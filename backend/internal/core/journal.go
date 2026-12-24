@@ -118,9 +118,9 @@ func FormatJournal(entries []contracts.JournalEntry) string {
 		if ts, err := time.Parse(time.RFC3339Nano, e.TS); err == nil {
 			when = ts.Local().Format("2006-01-02 15:04")
 		}
-		where := e.Skill
+		where := e.Tool
 		if e.BabaID != "" {
-			where = fmt.Sprintf("%s (%s, gen %d)", e.Skill, e.BabaID, e.Gen)
+			where = fmt.Sprintf("%s (%s, gen %d)", e.Tool, e.BabaID, e.Gen)
 		}
 		head := when + "  " + where
 		if e.After != nil {

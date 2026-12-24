@@ -16,42 +16,42 @@ import (
 func TestFileJournalStore(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveDataDir(t.TempDir())
-	home := t.TempDir()
+	folder := t.TempDir()
 	store := NewFileJournalStore(paths)
 
-	wantHomeFile := store.File(home)
-	if filepath.Dir(wantHomeFile) != filepath.Join(paths.Root, "state", "journals") {
-		t.Fatalf("a folder's journal must live in the data folder, got %q", wantHomeFile)
+	wantFile := store.File(folder)
+	if filepath.Dir(wantFile) != filepath.Join(paths.Root, "state", "journals") {
+		t.Fatalf("a folder's journal must live in the data folder, got %q", wantFile)
 	}
-	if sibling := store.File(filepath.Join(t.TempDir(), filepath.Base(home))); sibling == wantHomeFile {
+	if sibling := store.File(filepath.Join(t.TempDir(), filepath.Base(folder))); sibling == wantFile {
 		t.Fatal("two folders with the same name must not share a journal")
 	}
 	if got := store.File(""); got != filepath.Join(paths.Root, "state", "journal.json") {
 		t.Fatalf("journal for no folder = %q", got)
 	}
 
-	if entries, err := store.Read(ctx, home); err != nil || len(entries) != 0 {
+	if entries, err := store.Read(ctx, folder); err != nil || len(entries) != 0 {
 		t.Fatalf("missing journal = (%v, %v), want empty", entries, err)
 	}
 
 	first := contracts.JournalEntry{
-		TS: "2026-12-19T12:00:00.000Z", Skill: "review", Text: "refused thrice", Actor: contracts.AuditActorAgent,
+		TS: "2026-12-19T12:00:00.000Z", Tool: "review", Text: "refused thrice", Actor: contracts.AuditActorAgent,
 		BabaID: "review-1", Gen: 4, Version: "abc", Stale: true,
 		After: &contracts.JournalAnchor{TS: "2026-12-19T11:59:00.000Z", Kind: contracts.AuditKindAct, Target: "sign", Outcome: "422"},
 	}
-	if err := store.Append(ctx, home, first); err != nil {
+	if err := store.Append(ctx, folder, first); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Append(ctx, home, contracts.JournalEntry{TS: "2026-12-19T12:01:00.000Z", Skill: "explorer", Text: "second"}); err != nil {
+	if err := store.Append(ctx, folder, contracts.JournalEntry{TS: "2026-12-19T12:01:00.000Z", Tool: "explorer", Text: "second"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Append(ctx, "", contracts.JournalEntry{TS: "2026-12-19T12:02:00.000Z", Skill: "notes", Text: "in no folder"}); err != nil {
+	if err := store.Append(ctx, "", contracts.JournalEntry{TS: "2026-12-19T12:02:00.000Z", Tool: "notes", Text: "in no folder"}); err != nil {
 		t.Fatal(err)
 	}
 
-	entries, err := store.Read(ctx, home)
+	entries, err := store.Read(ctx, folder)
 	if err != nil || len(entries) != 2 {
-		t.Fatalf("home entries = (%v, %v)", entries, err)
+		t.Fatalf("folder entries = (%v, %v)", entries, err)
 	}
 	if entries[0].Text != "refused thrice" || entries[1].Text != "second" {
 		t.Fatalf("entries out of order: %+v", entries)
@@ -63,11 +63,11 @@ func TestFileJournalStore(t *testing.T) {
 		t.Fatalf("anchor or bundle hash lost: %+v", entries[0])
 	}
 	every, err := store.Read(ctx, "")
-	if err != nil || len(every) != 3 || every[0].Skill != "review" || every[2].Skill != "notes" {
+	if err != nil || len(every) != 3 || every[0].Tool != "review" || every[2].Tool != "notes" {
 		t.Fatalf("every entry = (%v, %v)", every, err)
 	}
 
-	raw, err := os.ReadFile(wantHomeFile)
+	raw, err := os.ReadFile(wantFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,14 +83,14 @@ func TestFileJournalStore(t *testing.T) {
 func TestFileJournalStoreCapAndCorruptFile(t *testing.T) {
 	ctx := context.Background()
 	store := NewFileJournalStore(ResolveDataDir(t.TempDir()))
-	home := t.TempDir()
+	folder := t.TempDir()
 
 	for i := 0; i < contracts.MaxJournalEntries+3; i++ {
-		if err := store.Append(ctx, home, contracts.JournalEntry{Skill: "s", Text: fmt.Sprintf("n%d", i)}); err != nil {
+		if err := store.Append(ctx, folder, contracts.JournalEntry{Tool: "s", Text: fmt.Sprintf("n%d", i)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	entries, err := store.Read(ctx, home)
+	entries, err := store.Read(ctx, folder)
 	if err != nil || len(entries) != contracts.MaxJournalEntries {
 		t.Fatalf("capped entries = (%d, %v)", len(entries), err)
 	}
@@ -105,7 +105,7 @@ func TestFileJournalStoreCapAndCorruptFile(t *testing.T) {
 	if err := os.WriteFile(store.File(broken), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Append(ctx, broken, contracts.JournalEntry{Skill: "s", Text: "x"}); err == nil {
+	if err := store.Append(ctx, broken, contracts.JournalEntry{Tool: "s", Text: "x"}); err == nil {
 		t.Fatal("appending to an unparseable journal must fail rather than overwrite it")
 	}
 	if raw, _ := os.ReadFile(store.File(broken)); string(raw) != "{not json" {

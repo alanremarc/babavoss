@@ -21,7 +21,7 @@ const (
 	commandVersion   commandKind = "version"
 	commandService   commandKind = "service"
 	commandVoss      commandKind = "voss"
-	commandSkills    commandKind = "skills"
+	commandTools     commandKind = "tools"
 	commandList      commandKind = "list"
 	commandOpen      commandKind = "open"
 	commandGive      commandKind = "give"
@@ -49,7 +49,7 @@ type flags struct {
 	Gen     *int
 	DataDir string
 	Port    *int
-	HomeDir string
+	Folder  string
 }
 
 // command is the structured result of parsing CLI arguments.
@@ -57,7 +57,7 @@ type command struct {
 	Kind       commandKind
 	Subcommand string
 	Foreground bool
-	Skill      string
+	Tool       string
 	BabaID     string
 	Text       string
 	Route      string
@@ -314,12 +314,12 @@ func parseArgs(argv []string) (command, error) {
 				return command{}, fmt.Errorf("Invalid --port value: %s", value)
 			}
 			set.Port = &parsed
-		case "--home":
-			value, err := next("value for --home")
+		case "--folder":
+			value, err := next("value for --folder")
 			if err != nil {
 				return command{}, err
 			}
-			set.HomeDir = value
+			set.Folder = value
 		case "-e":
 			value, err := next("expression for -e")
 			if err != nil {
@@ -391,8 +391,8 @@ func parseArgs(argv []string) (command, error) {
 	case "list":
 		return command{Kind: commandList, Flags: set}, nil
 
-	case "skills":
-		return command{Kind: commandSkills, Flags: set}, nil
+	case "tools":
+		return command{Kind: commandTools, Flags: set}, nil
 
 	case "service":
 		sub := "status"
@@ -427,13 +427,13 @@ func parseArgs(argv []string) (command, error) {
 		}, nil
 
 	case "open":
-		skill := ""
+		tool := ""
 		if len(positional) > 1 {
-			skill = positional[1]
+			tool = positional[1]
 		}
 		return command{
 			Kind:  commandOpen,
-			Skill: skill,
+			Tool:  tool,
 			Flags: set,
 		}, nil
 
@@ -496,7 +496,7 @@ func parseArgs(argv []string) (command, error) {
 		}, nil
 	}
 
-	// `baba journal` reads the journal of this folder; `baba <babaId|skill> journal [text...]` reads or appends.
+	// `baba journal` reads the journal of this folder; `baba <babaId|tool> journal [text...]` reads or appends.
 	if head == "journal" && len(positional) == 1 {
 		return command{Kind: commandJournal, Flags: set}, nil
 	}

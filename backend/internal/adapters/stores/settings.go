@@ -1,4 +1,4 @@
-// FileSettingsStore: what the person set for Studio and for skills, in one file of the data folder.
+// FileSettingsStore: what the person set for Studio and for tools, in one file of the data folder.
 package stores
 
 import (
@@ -27,7 +27,7 @@ func NewFileSettingsStore(paths DataPaths) *FileSettingsStore {
 type settingsFile struct {
 	SchemaVersion int `json:"schemaVersion"`
 	contracts.StudioSettingsPatch
-	Skills map[string]map[string]any `json:"skills,omitempty"`
+	Tools map[string]map[string]any `json:"tools,omitempty"`
 }
 
 // File is where the settings are kept.
@@ -42,7 +42,7 @@ func (s *FileSettingsStore) load(ctx context.Context) (settingsFile, error) {
 		return settingsFile{}, err
 	}
 	held.StudioSettingsPatch = core.SanitizeSettingsPatch(&held.StudioSettingsPatch)
-	held.Skills = core.SanitizeSkillSettings(held.Skills)
+	held.Tools = core.SanitizeToolSettings(held.Tools)
 	return held, nil
 }
 
@@ -50,8 +50,8 @@ func (s *FileSettingsStore) load(ctx context.Context) (settingsFile, error) {
 func (s *FileSettingsStore) save(held settingsFile) error {
 	held.SchemaVersion = 1
 	held.StudioSettingsPatch = core.SanitizeSettingsPatch(&held.StudioSettingsPatch)
-	held.Skills = core.SanitizeSkillSettings(held.Skills)
-	if held.StudioSettingsPatch == (contracts.StudioSettingsPatch{}) && held.Skills == nil {
+	held.Tools = core.SanitizeToolSettings(held.Tools)
+	if held.StudioSettingsPatch == (contracts.StudioSettingsPatch{}) && held.Tools == nil {
 		return files.Remove(s.path)
 	}
 	return writeJSON(s.path, held)
@@ -83,35 +83,35 @@ func (s *FileSettingsStore) Patch(ctx context.Context, patch contracts.StudioSet
 	})
 }
 
-// Reset drops the values of keys, or all of them when no key is given. The settings of skills stay.
+// Reset drops the values of keys, or all of them when no key is given. The settings of tools stay.
 func (s *FileSettingsStore) Reset(ctx context.Context, keys []contracts.StudioSettingKey) error {
 	return s.change(ctx, func(held *settingsFile) {
 		held.StudioSettingsPatch = core.ResetSettings(held.StudioSettingsPatch, keys)
 	})
 }
 
-func checkSkillName(skill string) error {
-	if !core.IsValidSlug(skill) {
-		return fmt.Errorf("invalid skill name %q", skill)
+func checkToolName(tool string) error {
+	if !core.IsValidSlug(tool) {
+		return fmt.Errorf("invalid tool name %q", tool)
 	}
 	return nil
 }
 
-func (s *FileSettingsStore) changeSkill(ctx context.Context, skill string, change func(held map[string]any) map[string]any) error {
-	if err := checkSkillName(skill); err != nil {
+func (s *FileSettingsStore) changeTool(ctx context.Context, tool string, change func(held map[string]any) map[string]any) error {
+	if err := checkToolName(tool); err != nil {
 		return err
 	}
 	return s.change(ctx, func(held *settingsFile) {
-		if held.Skills == nil {
-			held.Skills = make(map[string]map[string]any)
+		if held.Tools == nil {
+			held.Tools = make(map[string]map[string]any)
 		}
-		held.Skills[skill] = change(held.Skills[skill])
+		held.Tools[tool] = change(held.Tools[tool])
 	})
 }
 
-// LoadSkill returns what the person set for a skill. It is empty when that is nothing.
-func (s *FileSettingsStore) LoadSkill(ctx context.Context, skill string) (map[string]any, error) {
-	if err := checkSkillName(skill); err != nil {
+// LoadTool returns what the person set for a tool. It is empty when that is nothing.
+func (s *FileSettingsStore) LoadTool(ctx context.Context, tool string) (map[string]any, error) {
+	if err := checkToolName(tool); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
@@ -120,19 +120,19 @@ func (s *FileSettingsStore) LoadSkill(ctx context.Context, skill string) (map[st
 	if err != nil {
 		return nil, err
 	}
-	return core.CloneSkillSettingsMap(held.Skills[skill]), nil
+	return core.CloneToolSettingsMap(held.Tools[tool]), nil
 }
 
-// PatchSkill lays values over the ones the person set for a skill. A nil value drops its key.
-func (s *FileSettingsStore) PatchSkill(ctx context.Context, skill string, values map[string]any) error {
-	return s.changeSkill(ctx, skill, func(held map[string]any) map[string]any {
-		return core.PatchSkillSettings(held, values)
+// PatchTool lays values over the ones the person set for a tool. A nil value drops its key.
+func (s *FileSettingsStore) PatchTool(ctx context.Context, tool string, values map[string]any) error {
+	return s.changeTool(ctx, tool, func(held map[string]any) map[string]any {
+		return core.PatchToolSettings(held, values)
 	})
 }
 
-// ResetSkill drops keys of a skill's settings, or all of them when no key is given.
-func (s *FileSettingsStore) ResetSkill(ctx context.Context, skill string, keys []string) error {
-	return s.changeSkill(ctx, skill, func(held map[string]any) map[string]any {
-		return core.ResetSkillSettings(held, keys)
+// ResetTool drops keys of a tool's settings, or all of them when no key is given.
+func (s *FileSettingsStore) ResetTool(ctx context.Context, tool string, keys []string) error {
+	return s.changeTool(ctx, tool, func(held map[string]any) map[string]any {
+		return core.ResetToolSettings(held, keys)
 	})
 }

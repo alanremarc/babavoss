@@ -7,49 +7,49 @@ import (
 	"time"
 )
 
-// VMSpec is what a VMRunner needs to start one baba's program.
+// VMSpec is what a VMRunner needs to start one baba's firmware.
 type VMSpec struct {
 	ID     string // names this run
 	BabaID string
-	Skill  DiscoveredSkill
-	Code   string // the whole program: one file that imports nothing
+	Tool   DiscoveredTool
+	Code   string // the whole firmware: one file that imports nothing
 	Calls  VMCalls
-	// Seed decides every chance value of the run. StartedAt is the time the program is given while it loads.
+	// Seed decides every chance value of the run. StartedAt is the time the firmware is given while it loads.
 	Seed      string
 	StartedAt time.Time
 }
 
-// VMCalls is a program's only outside: the host calls it makes. Call runs on a goroutine of its own, so several calls of
-// one program can be in flight, some even before Launch returns. Its ctx ends with the VM. The program gets the result,
+// VMCalls is a firmware's only outside: the host calls it makes. Call runs on a goroutine of its own, so several calls of
+// one firmware can be in flight, some even before Launch returns. Its ctx ends with the VM. The firmware gets the result,
 // or the error as a HostErrorShape. vm is the one that calls, and later events of a watch go to its WatchEvent.
 type VMCalls interface {
 	Call(ctx context.Context, vm VM, name HostCallName, params json.RawMessage, cause *CallCause) (any, error)
 }
 
-// VM is one running program. It answers its requests in the order they came. A request fails with a ProgramError when the
-// program itself failed. A cause comes back with every host call that descends from the request. The program's clock stands
-// at the host's time of whatever reached it last. View and Act return the time the program was given for that request.
+// VM is one running firmware. It answers its requests in the order they came. A request fails with a FirmwareError when the
+// firmware itself failed. A cause comes back with every host call that descends from the request. The firmware's clock stands
+// at the host's time of whatever reached it last. View and Act return the time the firmware was given for that request.
 type VM interface {
 	ID() string
-	// Describe returns what the program said of itself when it started.
+	// Describe returns what the firmware said of itself when it started.
 	Describe() Description
-	// Boot gives the program the body it goes on from, or nil to make the first one. It comes once, before any view, act,
-	// or dump. The program refuses a body by failing.
+	// Boot gives the firmware the body it goes on from, or nil to make the first one. It comes once, before any view, act,
+	// or dump. The firmware refuses a body by failing.
 	Boot(ctx context.Context, found *Found) error
 	View(ctx context.Context, route string, cause *CallCause) (view BabaView, at time.Time, err error)
 	// Act runs an action. route is the one the operator is at, or "".
 	Act(ctx context.Context, action string, payload any, route string, cause *CallCause) (result ActResult, at time.Time, err error)
 	Dump(ctx context.Context) (any, error)
-	// Birth asks the program's birth rule. rule is false when it has none.
+	// Birth asks the firmware's birth rule. rule is false when it has none.
 	Birth(ctx context.Context, input BirthInput) (birth Birth, rule bool, err error)
-	// WatchEvent tells the program of a change it watches. A request made after it already knows the change.
+	// WatchEvent tells the firmware of a change it watches. A request made after it already knows the change.
 	WatchEvent(event FsWatchEvent)
 	// Done is closed when the VM ended, by Stop or by itself.
 	Done() <-chan struct{}
 	Stop(ctx context.Context) error
 }
 
-// VMRunner starts VMs (embedded QuickJS). Launch returns when the program has described itself and is ready to boot; ctx bounds only the start.
+// VMRunner starts VMs (embedded QuickJS). Launch returns when the firmware has described itself and is ready to boot; ctx bounds only the start.
 type VMRunner interface {
 	Name() string
 	Launch(ctx context.Context, spec VMSpec) (VM, error)
@@ -58,8 +58,8 @@ type VMRunner interface {
 // CallContext says which baba makes a host call, and why.
 type CallContext struct {
 	BabaID         string
-	Skill          DiscoveredSkill
-	HomeDir        string
+	Tool           DiscoveredTool
+	Folder         string
 	Cause          CallCause
 	EmitWatchEvent func(event FsWatchEvent)
 }
@@ -98,22 +98,22 @@ type AuditLog interface {
 	Read(ctx context.Context, babaID string) ([]AuditEvent, error)
 }
 
-// JournalStore keeps what agents write about skills in the data folder, one journal per folder.
+// JournalStore keeps what agents write about tools in the data folder, one journal per folder.
 type JournalStore interface {
-	Append(ctx context.Context, homeDir string, entry JournalEntry) error
-	// Read returns the journal of a folder, or every journal when homeDir is empty, the oldest entry first.
-	Read(ctx context.Context, homeDir string) ([]JournalEntry, error)
-	File(homeDir string) string
+	Append(ctx context.Context, folder string, entry JournalEntry) error
+	// Read returns the journal of a folder, or every journal when folder is empty, the oldest entry first.
+	Read(ctx context.Context, folder string) ([]JournalEntry, error)
+	File(folder string) string
 }
 
-// SettingsStore keeps what the person set for Studio and for skills.
+// SettingsStore keeps what the person set for Studio and for tools.
 type SettingsStore interface {
 	Load(ctx context.Context) (StudioSettingsPatch, error)
 	Patch(ctx context.Context, patch StudioSettingsPatch) error
 	Reset(ctx context.Context, keys []StudioSettingKey) error
-	LoadSkill(ctx context.Context, skill string) (map[string]any, error)
-	PatchSkill(ctx context.Context, skill string, values map[string]any) error
-	ResetSkill(ctx context.Context, skill string, keys []string) error
+	LoadTool(ctx context.Context, tool string) (map[string]any, error)
+	PatchTool(ctx context.Context, tool string, values map[string]any) error
+	ResetTool(ctx context.Context, tool string, keys []string) error
 	File() string
 }
 
@@ -133,17 +133,17 @@ type VossStore interface {
 	SetOpenBabas(babas []OpenBabaRecord) error
 }
 
-// SkillRegistry knows the firmware a baba of a folder can use: what lies in the folder's skills, what was given to the
+// ToolRegistry knows the firmware a baba of a folder can use: what lies in the folder's skills, what was given to the
 // voss, and what lies in the person's own skills. Of two with one name the first in this order wins, and of two given ones
 // the one given last.
-type SkillRegistry interface {
+type ToolRegistry interface {
 	// Discover lists the firmware, also files that cannot be described, which say why in Broken.
-	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
+	Discover(ctx context.Context, folder string) ([]DiscoveredTool, error)
 	// Read describes the firmware at a path, or returns nil when no file is there.
-	Read(ctx context.Context, homeDir, file string) (*DiscoveredSkill, error)
-	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
+	Read(ctx context.Context, folder, file string) (*DiscoveredTool, error)
+	Find(ctx context.Context, folder string, toolName string) (*DiscoveredTool, error)
 	// All returns every firmware file, also the ones that Discover leaves out because another one has their name.
-	All(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
+	All(ctx context.Context, folder string) ([]DiscoveredTool, error)
 }
 
 // GivenStore remembers the firmware files the voss was given outside any skill, as absolute paths.
@@ -153,15 +153,15 @@ type GivenStore interface {
 	Give(file string) error
 }
 
-// SkillWatcher tells when a firmware file, or what lies beside it, changes, comes, or goes.
-type SkillWatcher interface {
-	WatchSkill(firmware string) error
+// ToolWatcher tells when a firmware file, or what lies beside it, changes, comes, or goes.
+type ToolWatcher interface {
+	WatchTool(firmware string) error
 	Close() error
 }
 
-// WatchSkills starts a SkillWatcher that reports by the path of the firmware: onFirmware for the file, its screen, and its
+// WatchTools starts a ToolWatcher that reports by the path of the firmware: onFirmware for the file, its screen, and its
 // avatar, and onPromptware for what agents read beside it.
-type WatchSkills func(onFirmware, onPromptware func(firmware string)) (SkillWatcher, error)
+type WatchTools func(onFirmware, onPromptware func(firmware string)) (ToolWatcher, error)
 
 // ServiceSpec is the voss to run as a service: its program and arguments, its data folder, and its port.
 type ServiceSpec struct {

@@ -38,11 +38,11 @@ func writeFile(t *testing.T, path string, data []byte) {
 	}
 }
 
-// makeSkill puts a tool with a screen into a folder. The program says its own name, which is the folder's here.
-func makeSkill(t *testing.T, homeDir, name, programJS string) string {
+// makeTool puts a tool with a screen into a folder. The firmware says its own name, which is the folder's here.
+func makeTool(t *testing.T, folder, name, firmwareJS string) string {
 	t.Helper()
-	skillDir := filepath.Join(homeDir, "skills", name)
-	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(programJS))
+	skillDir := filepath.Join(folder, "skills", name)
+	writeFile(t, filepath.Join(skillDir, "firmware.js"), []byte(firmwareJS))
 	writeFile(t, filepath.Join(skillDir, "screen", "index.html"), []byte(fmt.Sprintf(`<!doctype html>
 <html>
 <head><meta charset="utf-8" /><title>%s</title></head>
@@ -161,7 +161,7 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// scopeJS is a program called name that counts its actions.
+// scopeJS is firmware called name that counts its actions.
 func scopeJS(name string) string {
 	return fmt.Sprintf(`
 let n = 0
@@ -175,7 +175,7 @@ window.__baba = {
 }`, name)
 }
 
-// counterJS is a program that says which version it is. takes is what boot does with a saved state s, and can make a
+// counterJS is firmware that says which version it is. takes is what boot does with a saved state s, and can make a
 // version that refuses it.
 func counterJS(version, takes string) string {
 	return fmt.Sprintf(`let n = 0;
@@ -192,13 +192,13 @@ window.__baba = {
 const takesState = `n = s.n`
 
 type counterBench struct {
-	t    *testing.T
-	home string
-	dir  string // of the counter skill
-	logs *syncBuffer
-	opts Options
-	v    *Voss
-	info contracts.VossInfo
+	t      *testing.T
+	folder string
+	dir    string // of the counter tool
+	logs   *syncBuffer
+	opts   Options
+	v      *Voss
+	info   contracts.VossInfo
 }
 
 func newCounterBench(t *testing.T) *counterBench {
@@ -207,8 +207,8 @@ func newCounterBench(t *testing.T) *counterBench {
 
 // newCounterBenchWith starts the bench's voss with its own timing.
 func newCounterBenchWith(t *testing.T, opts Options) *counterBench {
-	b := &counterBench{t: t, home: t.TempDir(), logs: &syncBuffer{}, opts: opts}
-	b.dir = makeSkill(t, b.home, "counter", counterJS("v1", takesState))
+	b := &counterBench{t: t, folder: t.TempDir(), logs: &syncBuffer{}, opts: opts}
+	b.dir = makeTool(t, b.folder, "counter", counterJS("v1", takesState))
 	b.v, b.info = b.start(t.TempDir())
 	return b
 }
@@ -216,13 +216,13 @@ func newCounterBenchWith(t *testing.T, opts Options) *counterBench {
 // start runs one more voss. With another data folder it is a stranger to the first.
 func (b *counterBench) start(dataDir string) (*Voss, contracts.VossInfo) {
 	opts := b.opts
-	opts.DataDir, opts.DefaultHomeDir, opts.WatchSkills, opts.LogWriter = dataDir, b.home, boolPtr(false), b.logs
+	opts.DataDir, opts.DefaultFolder, opts.WatchTools, opts.LogWriter = dataDir, b.folder, boolPtr(false), b.logs
 	return startTestVoss(b.t, opts)
 }
 
 func (b *counterBench) open(v *Voss, id string) string {
 	b.t.Helper()
-	res, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", BabaID: id, HomeDir: b.home})
+	res, err := v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Tool: "counter", BabaID: id, Folder: b.folder})
 	if err != nil {
 		b.t.Fatalf("open: %v", err)
 	}
@@ -275,7 +275,7 @@ func (b *counterBench) built(js string) {
 // expectWaits checks that the baba does not run, and says why to an agent and in a list. Its state must stay as it is.
 func (b *counterBench) expectWaits(id, why string) {
 	b.t.Helper()
-	file := filepath.Join(b.folder(id), "state.json")
+	file := filepath.Join(b.babaDir(id), "state.json")
 	before, err := os.ReadFile(file)
 	if err != nil {
 		b.t.Fatal(err)
@@ -306,10 +306,10 @@ func (b *counterBench) row(v *Voss, id string) *contracts.ApiBabaSummary {
 	return nil
 }
 
-func (b *counterBench) folder(id string) string { return filepath.Join(b.v.dataDir, "babas", id) }
+func (b *counterBench) babaDir(id string) string { return filepath.Join(b.v.dataDir, "babas", id) }
 
 func (b *counterBench) hasFolder(id string) bool {
-	_, err := os.Stat(b.folder(id))
+	_, err := os.Stat(b.babaDir(id))
 	return err == nil
 }
 
@@ -340,7 +340,7 @@ func (b *counterBench) page(id string) *counterPage {
 	res, _ := b.get(b.info, id, "/")
 	ctx, cancel := context.WithCancel(context.Background())
 	b.t.Cleanup(cancel)
-	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&skill=counter&babaId=%s",
+	conn, _, err := websocket.Dial(ctx, fmt.Sprintf("ws://127.0.0.1:%d/__baba/rpc?token=%s&tool=counter&babaId=%s",
 		b.info.Port, url.QueryEscape(res.Header.Get("X-Baba-Token")), id), nil)
 	if err != nil {
 		b.t.Fatal(err)

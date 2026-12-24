@@ -1,28 +1,28 @@
-# Writing a Blueprint
+# Writing Firmware
 
 ```text
 <skill-dir>/
-├── SKILL.md           # for whoever changes the blueprint
-├── firmware.ts        # the program: what it is, when to make a baba, state, view, act
+├── SKILL.md           # for whoever changes the firmware
+├── firmware.ts        # the firmware: what it is, when to make a baba, state, view, act
 ├── text.ts            # the view told for an agent, if it has a text
 ├── avatar.svg         # its square image, if it has one
 ├── ui/                # the view drawn for a person, if there is a screen
-├── firmware.js        # built: the whole program, in one file, which the voss runs
+├── firmware.js        # built: the whole firmware, in one file, which the voss runs
 └── screen/            # built: index.html and its files, if there is a screen
 ```
 
 ## `firmware.ts`
 
 ```ts
-import { defineBlueprint, registerBaba } from "babavoss/core"
+import { defineFirmware, registerBaba } from "babavoss/core"
 
 export const createCounter = () =>
-  defineBlueprint<{ count: number }>({
+  defineFirmware<{ count: number }>({
     form: "counter/1",
     about: {
       name: "counter",
       description: "Make one to …: the one line that says when",
-      paths: { read: ["$BABA_HOME/**"], write: ["$BABA_HOME/notes/**"] },
+      paths: { read: ["$BABA_FOLDER/**"], write: ["$BABA_FOLDER/notes/**"] },
     },
     boot: (found) => {
       if (!found) return { count: 0 }
@@ -53,27 +53,27 @@ if (typeof window !== "undefined") {
 ```
 
 - **It runs in a VM of the voss,** which has `window` but no DOM, no Node, and no Bun. Never import from `ui/`.
-- **`about` is all the voss knows of the blueprint.** `name` and `description` are required. `version` is your own label. `paths` lists what `host.fs` may `read`, `write`, and `watch`: a path outside them fails with `E_NOT_DECLARED`. `calls` names the other host calls (below). There is no manifest file.
-- **Loading the file must only define the program.** The voss runs it once just to read `form` and `about`, with a host that refuses every call. Do everything else in `boot`, `view`, or `act`.
+- **`about` is all the voss knows of the firmware.** `name` and `description` are required. `version` is your own label. `paths` lists what `host.fs` may `read`, `write`, and `watch`: a path outside them fails with `E_NOT_DECLARED`. `calls` names the other host calls (below). There is no manifest file.
+- **Loading the file must only define the firmware.** The voss runs it once just to read `form` and `about`, with a host that refuses every call. Do everything else in `boot`, `view`, or `act`.
 - **`boot` runs once at the start of every run, before anything else.** `found` is `null` for a new baba: return the first state. Otherwise it holds `form`, `version`, and `body`: return your state from the body, or throw to refuse it. `found.form` is `""` for a state saved before forms existed.
 - **`form` names the shape of the state,** as a name and a number. Raise the number when the shape changes, and let `boot` bring the older forms into the new one.
 - **`view` changes nothing** and returns `{ route, title, facts, actions, links? }`. It may be `async` and read through `host.*`.
-- **`text` tells a view to an agent.** Give `defineBlueprint` a `text: (view) => [{ key, text, actions? }]`: parts in reading order, each naming the actions to list under it. It gets the view alone. The voss writes the action lines, leaves out an action the view does not offer, and lists an offered one that no part named at the end.
-- **`act` accepts or refuses.** Its fourth argument is `context`, and `context.route` is the route the caller stood on. A refusal leaves the state as it was: `defineBlueprint` puts it back. Acceptance advances `gen` and saves. With `quiet: true` the change stays in memory, and it does neither.
-- **State is JSON.** `defineBlueprint` writes `dump()` for you from the state `boot` returned.
+- **`text` tells a view to an agent.** Give `defineFirmware` a `text: (view) => [{ key, text, actions? }]`: parts in reading order, each naming the actions to list under it. It gets the view alone. The voss writes the action lines, leaves out an action the view does not offer, and lists an offered one that no part named at the end.
+- **`act` accepts or refuses.** Its fourth argument is `context`, and `context.route` is the route the caller stood on. A refusal leaves the state as it was: `defineFirmware` puts it back. Acceptance advances `gen` and saves. With `quiet: true` the change stays in memory, and it does neither.
+- **State is JSON.** `defineFirmware` writes `dump()` for you from the state `boot` returned.
 - **The clock stands still inside one `view` or `act`.** The voss sets the time with each message it sends, and `Math.random()` follows a seed the voss chose for the run. A loop that waits for `Date.now()` to move never ends.
 
 ## Name and avatars
 
-A baba shows as a pill: its blueprint's image on the left, its own on the right, and its name beside it.
+A baba shows as a pill: its firmware's image on the left, its own on the right, and its name beside it.
 
-- **The blueprint's image** is `avatar.svg` beside `firmware.js`. Without it, the voss draws a mark from the skill's name.
-- **The baba's name and image** come from the voss, unless the blueprint has a `birth` rule. Leave out what the voss should decide:
+- **The firmware's image** is `avatar.svg` beside `firmware.js`. Without it, the voss draws a mark from the tool's name.
+- **The baba's name and image** come from the voss, unless the firmware has a `birth` rule. Leave out what the voss should decide:
 
 ```ts
-import { defineBlueprint, drawsFrom, squareSvg } from "babavoss/core"
+import { defineFirmware, drawsFrom, squareSvg } from "babavoss/core"
 
-defineBlueprint({
+defineFirmware({
   // form, about, boot, view, act …
   birth: ({ seed, taken }) => {
     const draw = drawsFrom(seed)
@@ -95,17 +95,17 @@ defineBlueprint({
 
 ## `ui/index.tsx`
 
-A page loads only `ui.js`, never the program:
+A page loads only `ui.js`, never the firmware:
 
 ```tsx
 mountScreen(Page)
 ```
 
-`mountScreen` and `useBaba` come from `babavoss/ui` ([ui-kit.md](ui-kit.md)). Without the kit, use `window.__babaScreen`: `gen`, `view(route)`, `act(action, payload, route)`, and `subscribe(listener)`. A screen makes no host calls. If it needs one, give the program an action that makes it.
+`mountScreen` and `useBaba` come from `babavoss/ui` ([ui-kit.md](ui-kit.md)). Without the kit, use `window.__babaScreen`: `gen`, `view(route)`, `act(action, payload, route)`, and `subscribe(listener)`. A screen makes no host calls. If it needs one, give the firmware an action that makes it.
 
 ## Host calls
 
-`getHost()` from `babavoss/core` returns the `host` inside a program. Name every call in `about.calls`, then make it by its label.
+`getHost()` from `babavoss/core` returns the `host` inside firmware. Name every call in `about.calls`, then make it by its label.
 
 ```ts
 about: {
@@ -133,7 +133,7 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 
 ## Build
 
-Build `firmware.ts` into one `firmware.js` without any import, and `ui/` into `screen/ui.js`, `screen/styles.css`, and a `screen/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other tool will do. A program small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
+Build `firmware.ts` into one `firmware.js` without any import, and `ui/` into `screen/ui.js`, `screen/styles.css`, and a `screen/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other bundler will do. Firmware small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
 
 - **The voss finds `firmware.js` in a skill folder by itself.** For a file anywhere else, run `baba give <file>`: it makes a baba from it, and the voss remembers the file.
 - **A baba runs the file at its path.** The voss keeps no copy and watches the file: a new build ends the run of an awake baba and starts the next one. If `boot` refuses the state, the baba waits, with its state untouched, until a build accepts it.
@@ -142,7 +142,7 @@ Build `firmware.ts` into one `firmware.js` without any import, and `ui/` into `s
 ## Specs
 
 ```ts
-const a = await story({ skill: "example", create: (host) => createExample(host) })
+const a = await story({ tool: "example", create: (host) => createExample(host) })
 await a.agent.view("/")
 expect(await a.agent.act("add", { by: 2 }, { gen: 0 })).toMatchObject({ ok: true, gen: 1 })
 expect((await a.roundTrip("/")).identical).toBe(true)

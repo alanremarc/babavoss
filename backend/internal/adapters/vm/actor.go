@@ -1,4 +1,4 @@
-// The one goroutine that touches a VM: it boots the program, then hands it one message or timer at a time.
+// The one goroutine that touches a VM: it boots the firmware, then hands it one message or timer at a time.
 package vm
 
 import (
@@ -55,7 +55,7 @@ func (inst *qjsInstance) runActor() {
 
 	// Set the launch globals directly, so that no JS string escaping is needed.
 	global := qctx.Global()
-	global.SetPropertyStr("__BABA_SKILL", newString(qctx, inst.spec.Skill.Name))
+	global.SetPropertyStr("__BABA_TOOL", newString(qctx, inst.spec.Tool.Name))
 	global.SetPropertyStr("__BABA_ID", newString(qctx, inst.spec.BabaID))
 	global.SetPropertyStr("__qjsRunStart", newString(qctx, inst.runStart()))
 
@@ -71,18 +71,18 @@ func (inst *qjsInstance) runActor() {
 	var evalVal *qjs.Value
 	var evalErr error
 	panicked := inst.runProtected("bundle boot", func() {
-		evalVal, evalErr = rt.Eval(inst.spec.Skill.Name+"/firmware.js", qjs.Code(inst.preparedCode))
+		evalVal, evalErr = rt.Eval(inst.spec.Tool.Name+"/firmware.js", qjs.Code(inst.preparedCode))
 	})
 	stopBootWatch()
 	if evalVal != nil {
 		evalVal.Free()
 	}
 	if panicked {
-		inst.evaluated <- fmt.Errorf("evaluate skill bundle %q aborted", inst.spec.Skill.Name)
+		inst.evaluated <- fmt.Errorf("evaluate tool bundle %q aborted", inst.spec.Tool.Name)
 		return
 	}
 	if evalErr != nil {
-		inst.evaluated <- explainFailure(inst.spec.Code, fmt.Errorf("evaluate skill bundle %q: %w", inst.spec.Skill.Name, evalErr))
+		inst.evaluated <- explainFailure(inst.spec.Code, fmt.Errorf("evaluate tool bundle %q: %w", inst.spec.Tool.Name, evalErr))
 		return
 	}
 
@@ -93,7 +93,7 @@ func (inst *qjsInstance) runActor() {
 		}
 		drainMicrotasks(rt)
 	}) {
-		inst.evaluated <- fmt.Errorf("skill bundle %q aborted during ready check", inst.spec.Skill.Name)
+		inst.evaluated <- fmt.Errorf("tool bundle %q aborted during ready check", inst.spec.Tool.Name)
 		return
 	}
 
@@ -119,7 +119,7 @@ func (inst *qjsInstance) runActor() {
 	}
 }
 
-// dispatch hands one message to the bootstrap, with the time at which the program's clock stands from now on, and runs what
+// dispatch hands one message to the bootstrap, with the time at which the firmware's clock stands from now on, and runs what
 // follows from it. It reports false when the VM was aborted.
 func (inst *qjsInstance) dispatch(rt *qjs.Runtime, bridge *qjs.Value, label, method string, newArg func() *qjs.Value) bool {
 	stopWatch := inst.startExecWatchdog(label, inst.limits.execTimeout)

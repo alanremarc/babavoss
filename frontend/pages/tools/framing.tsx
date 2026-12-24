@@ -69,16 +69,16 @@ function Headline({ primitive }: { readonly primitive: Primitive }): ReactNode {
   )
 }
 
-export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView; readonly scope: Scope }) {
-  const [axis, setAxis] = usePref<FramingAxis>("babavoss.skills.framingAxis", "moments")
+export function FramingLevel({ tool, scope }: { readonly tool: SkillDetailView; readonly scope: Scope }) {
+  const [axis, setAxis] = usePref<FramingAxis>("babavoss.tools.framingAxis", "moments")
   const { framing } = scope
   const primitives = sequenceOf(scope)
   const moments = situationsOf(scope)
   const hasMoments = moments.some((m) => m.when !== "")
   const byMoments = hasMoments && axis === "moments"
-  const colliding = framing?.gate === "always" && skill.framings.filter((f) => f.gate === "always").length > 1
-  const grounded = framing?.source && skill.files.some((doc) => doc.file === framing.source?.file) ? framing.source : undefined
-  const refDoc = framing?.file ? skill.files.find((doc) => doc.file === framing.file) : undefined
+  const colliding = framing?.gate === "always" && tool.framings.filter((f) => f.gate === "always").length > 1
+  const grounded = framing?.source && tool.files.some((doc) => doc.file === framing.source?.file) ? framing.source : undefined
+  const refDoc = framing?.file ? tool.files.find((doc) => doc.file === framing.file) : undefined
 
   return (
     <Content.Prose>
@@ -95,7 +95,7 @@ export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView
                     {framing.metrics.windowLines}L window
                   </span>
                 )}
-                {grounded && <Anchor slug={skill.slug} source={grounded} />}
+                {grounded && <Anchor slug={tool.slug} source={grounded} />}
               </span>
             )}
           </div>
@@ -126,12 +126,12 @@ export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView
         ) : byMoments ? (
           <div className="flex flex-col gap-4">
             {moments.map((moment, idx) => {
-              const momentSource = moment.source && skill.files.some((doc) => doc.file === moment.source?.file) ? moment.source : undefined
+              const momentSource = moment.source && tool.files.some((doc) => doc.file === moment.source?.file) ? moment.source : undefined
 
               return (
                 <section key={moment.id} className="flex flex-col">
                   <Head title={moment.when ? <Run text={moment.when} /> : "Standing"} count={moment.primitives.length}>
-                    {momentSource && <Anchor slug={skill.slug} source={momentSource} />}
+                    {momentSource && <Anchor slug={tool.slug} source={momentSource} />}
                     {idx === 0 && <AxisToggle axis={axis} onChange={setAxis} />}
                   </Head>
                   <Rows>
@@ -141,7 +141,7 @@ export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView
                       return (
                         <ZoomRow
                           key={p.item.id}
-                          to={paths.primitive(skill.slug, p.section, p.item.id)}
+                          to={paths.primitive(tool.slug, p.section, p.item.id)}
                           leading={<Label tone={OPERATOR_TONE[kind]}>{kind}</Label>}
                           title={<Headline primitive={p} />}
                           struck={p.item.flagged}
@@ -176,7 +176,7 @@ export function FramingLevel({ skill, scope }: { readonly skill: SkillDetailView
                       {items.map((p) => (
                         <ZoomRow
                           key={p.item.id}
-                          to={paths.primitive(skill.slug, p.section, p.item.id)}
+                          to={paths.primitive(tool.slug, p.section, p.item.id)}
                           title={<Headline primitive={p} />}
                           subtitle={p.item.situation ? <Run text={p.item.situation} /> : undefined}
                           struck={p.item.flagged}

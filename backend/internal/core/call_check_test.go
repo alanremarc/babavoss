@@ -9,34 +9,34 @@ import (
 
 var (
 	policyDeclared = &contracts.DeclaredPaths{
-		Read:  []string{"$BABA_HOME/**"},
-		Write: []string{"$BABA_HOME/notes/**"},
+		Read:  []string{"$BABA_FOLDER/**"},
+		Write: []string{"$BABA_FOLDER/notes/**"},
 	}
 )
 
 func TestMatchesPathPattern(t *testing.T) {
-	if !matchesPathPattern("/work/notes/today.md", "$BABA_HOME/notes/**", "/work") {
+	if !matchesPathPattern("/work/notes/today.md", "$BABA_FOLDER/notes/**", "/work") {
 		t.Fatalf("expected nested note path to match")
 	}
-	if !matchesPathPattern("/work/notes", "$BABA_HOME/notes/**", "/work") {
+	if !matchesPathPattern("/work/notes", "$BABA_FOLDER/notes/**", "/work") {
 		t.Fatalf("expected directory root itself to match /** pattern")
 	}
-	if matchesPathPattern("/work/secret.env", "$BABA_HOME/notes/**", "/work") {
+	if matchesPathPattern("/work/secret.env", "$BABA_FOLDER/notes/**", "/work") {
 		t.Fatalf("expected secret.env outside notes/ not to match")
 	}
-	if !matchesPathPattern("/work/notes/2026/a.md", "$BABA_HOME/**/*.md", "/work") {
+	if !matchesPathPattern("/work/notes/2026/a.md", "$BABA_FOLDER/**/*.md", "/work") {
 		t.Fatalf("expected doublestar **/*.md pattern to match")
 	}
-	if matchesPathPattern("/work/notes/2026/a.txt", "$BABA_HOME/**/*.md", "/work") {
+	if matchesPathPattern("/work/notes/2026/a.txt", "$BABA_FOLDER/**/*.md", "/work") {
 		t.Fatalf("expected non-.md file not to match **/*.md")
 	}
 }
 
 func TestCheckCallDeclaredOnly(t *testing.T) {
 	undeclared := CheckCall(contracts.CallCheck{
-		Skill:      "notes",
+		Tool:       "notes",
 		Call:       contracts.CallFsWatch,
-		HomeDir:    "/work",
+		Folder:     "/work",
 		Declared:   policyDeclared,
 		TargetPath: "/work/notes/a.md",
 	})
@@ -45,9 +45,9 @@ func TestCheckCallDeclaredOnly(t *testing.T) {
 	}
 
 	declared := CheckCall(contracts.CallCheck{
-		Skill:      "other",
+		Tool:       "other",
 		Call:       contracts.CallFsRead,
-		HomeDir:    "/work",
+		Folder:     "/work",
 		Declared:   policyDeclared,
 		TargetPath: "/work/README.md",
 	})
@@ -59,9 +59,9 @@ func TestCheckCallDeclaredOnly(t *testing.T) {
 
 func TestCheckCallSymlinkEscapeAndTraversal(t *testing.T) {
 	allowed := CheckCall(contracts.CallCheck{
-		Skill:               "notes",
+		Tool:                "notes",
 		Call:                contracts.CallFsWrite,
-		HomeDir:             "/work",
+		Folder:              "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/item.md",
 		CanonicalTargetPath: "/work/notes/item.md",
@@ -71,9 +71,9 @@ func TestCheckCallSymlinkEscapeAndTraversal(t *testing.T) {
 	}
 
 	symlinkEscape := CheckCall(contracts.CallCheck{
-		Skill:               "notes",
+		Tool:                "notes",
 		Call:                contracts.CallFsWrite,
-		HomeDir:             "/work",
+		Folder:              "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/link.md",
 		CanonicalTargetPath: "/etc/passwd",
@@ -83,9 +83,9 @@ func TestCheckCallSymlinkEscapeAndTraversal(t *testing.T) {
 	}
 
 	traversal := CheckCall(contracts.CallCheck{
-		Skill:               "notes",
+		Tool:                "notes",
 		Call:                contracts.CallFsWrite,
-		HomeDir:             "/work",
+		Folder:              "/work",
 		Declared:            policyDeclared,
 		TargetPath:          "/work/notes/../../etc/hosts",
 		CanonicalTargetPath: "/etc/hosts",

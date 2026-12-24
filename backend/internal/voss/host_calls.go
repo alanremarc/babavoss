@@ -1,4 +1,4 @@
-// Host calls: what a baba's program asks of this machine, the person's control over it, and the calls that wait for them.
+// Host calls: what a baba's firmware asks of this machine, the person's control over it, and the calls that wait for them.
 package voss
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// babaCalls answers the host calls of a baba's program.
+// babaCalls answers the host calls of a baba's firmware.
 type babaCalls struct {
 	v      *Voss
 	babaID string
@@ -25,13 +25,13 @@ func (c babaCalls) Call(ctx context.Context, vm contracts.VM, name contracts.Hos
 	if baba := c.v.liveBaba(c.babaID); baba != nil {
 		known = baba.facts()
 	}
-	if known.program == nil {
+	if known.loaded == nil {
 		return nil, callRefused(contracts.E_NOT_FOUND, `baba "%s" has no firmware here`, c.babaID)
 	}
 	call := contracts.CallContext{
 		BabaID:         c.babaID,
-		Skill:          *known.program,
-		HomeDir:        known.homeDir,
+		Tool:           *known.loaded,
+		Folder:         known.folder,
 		EmitWatchEvent: vm.WatchEvent,
 	}
 	if cause != nil {

@@ -102,16 +102,16 @@ func TestParseAndAnalyzeSampleSkill(t *testing.T) {
 	}
 
 	analyzed := AnalyzePromptSkill(AnalyzeSkillInput{
-		Slug:         "sample-craft",
-		Title:        "Sample Craft",
-		Path:         "/tmp/sample-craft",
-		UserHome:     false,
-		HasBlueprint: true,
-		Files:        files,
+		Slug:        "sample-craft",
+		Title:       "Sample Craft",
+		Path:        "/tmp/sample-craft",
+		UserHome:    false,
+		HasFirmware: true,
+		Files:       files,
 	})
 
-	if !analyzed.Summary.HasBlueprint {
-		t.Fatalf("expected hasBlueprint=true")
+	if !analyzed.Summary.HasFirmware {
+		t.Fatalf("expected hasFirmware=true")
 	}
 	if analyzed.Summary.Counts.Attend < 2 {
 		t.Fatalf("expected attend >= 2, got %d", analyzed.Summary.Counts.Attend)
@@ -396,7 +396,7 @@ func TestJSONParityNoNullArraysAndExactFields(t *testing.T) {
 		t.Fatalf("expected summary.gates to serialize as JSON array []")
 	}
 	// Verify required booleans/numbers are never omitted even when zero/false.
-	for _, k := range []string{"userHome", "hasBlueprint", "mapped", "draft", "thesis", "posture"} {
+	for _, k := range []string{"userHome", "hasFirmware", "mapped", "draft", "thesis", "posture"} {
 		if _, ok := summaryMap[k]; !ok {
 			t.Fatalf("missing required summary key %q", k)
 		}

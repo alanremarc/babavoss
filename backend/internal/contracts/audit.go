@@ -24,12 +24,12 @@ const (
 
 // AuditEvent is the tagged union of view, act, call, and baba audit events.
 type AuditEvent struct {
-	// TS is when it happened. For a view, an action, and the start of a run, it is the very time the program was given.
+	// TS is when it happened. For a view, an action, and the start of a run, it is the very time the firmware was given.
 	TS      string         `json:"ts"`
 	BabaID  string         `json:"babaId"`
-	Skill   string         `json:"skill"`
+	Tool    string         `json:"tool"`
 	Actor   AuditActor     `json:"actor"`
-	HomeDir string         `json:"homeDir,omitempty"`
+	Folder  string         `json:"folder,omitempty"`
 	Version string         `json:"version,omitempty"`
 	Kind    AuditEventKind `json:"kind"`
 
@@ -82,9 +82,9 @@ type AuditEvent struct {
 type auditHead struct {
 	TS      string         `json:"ts"`
 	BabaID  string         `json:"babaId"`
-	Skill   string         `json:"skill"`
+	Tool    string         `json:"tool"`
 	Actor   AuditActor     `json:"actor"`
-	HomeDir string         `json:"homeDir,omitempty"`
+	Folder  string         `json:"folder,omitempty"`
 	Version string         `json:"version,omitempty"`
 	Kind    AuditEventKind `json:"kind"`
 }
@@ -92,8 +92,8 @@ type auditHead struct {
 // MarshalJSON emits the exact field set for each AuditEvent kind, preserving zero values.
 func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	head := auditHead{
-		TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
-		HomeDir: e.HomeDir, Version: e.Version, Kind: e.Kind,
+		TS: e.TS, BabaID: e.BabaID, Tool: e.Tool, Actor: e.Actor,
+		Folder: e.Folder, Version: e.Version, Kind: e.Kind,
 	}
 	switch e.Kind {
 	case AuditKindView:

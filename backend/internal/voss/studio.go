@@ -27,7 +27,7 @@ func (v *Voss) handler() http.Handler {
 		case r.URL.Path == "/__baba/rpc":
 			v.serveConnection(w, r, host)
 		case host.Kind == core.HostRouteBaba:
-			v.serveOrigin(w, r, host.Skill, host.BabaID)
+			v.serveOrigin(w, r, host.Tool, host.BabaID)
 		case host.Kind != core.HostRouteStudio:
 			http.Error(w, fmt.Sprintf("Invalid Host header: %s", host.Host), http.StatusBadRequest)
 		case strings.HasPrefix(r.URL.Path, avatarPath):
@@ -51,13 +51,13 @@ func serveStudioFile(w http.ResponseWriter, name string) {
 	_, _ = w.Write(data)
 }
 
-// studioStart is what a page of Studio starts with. The skills are those of one folder.
+// studioStart is what a page of Studio starts with. The tools are those of one folder.
 type studioStart struct {
-	HomeDir    string                       `json:"homeDir,omitempty"`
+	Folder     string                       `json:"folder,omitempty"`
 	Folders    []contracts.ApiFolder        `json:"folders"`
 	Worktrees  []contracts.ApiFolder        `json:"worktrees"`
 	Babas      []contracts.ApiBabaSummary   `json:"babas"`
-	Skills     []contracts.ApiSkillSummary  `json:"skills"`
+	Tools      []contracts.ApiToolSummary   `json:"tools"`
 	Promptware *salience.SkillsView         `json:"promptware,omitempty"`
 	Calls      []contracts.HeldCall         `json:"calls"`
 	Status     *contracts.ApiStatusResponse `json:"status,omitempty"`
@@ -68,30 +68,30 @@ type studioStart struct {
 func (v *Voss) serveStudio(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	babas, _ := v.listBabas(ctx, true, false)
-	homeDir := v.abs(strings.TrimSpace(r.URL.Query().Get("folder")))
-	if homeDir == "" {
+	folder := v.abs(strings.TrimSpace(r.URL.Query().Get("folder")))
+	if folder == "" {
 		name, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
 		if babaID, err := v.babaAt(ctx, name); err == nil && babaID != "" {
 			i := slices.IndexFunc(babas.Babas, func(baba contracts.ApiBabaSummary) bool { return baba.BabaID == babaID })
 			if i >= 0 {
-				homeDir = v.abs(babas.Babas[i].HomeDir)
+				folder = v.abs(babas.Babas[i].Folder)
 			}
 		}
 	}
 
-	folders, _ := v.listFolders(ctx, homeDir)
+	folders, _ := v.listFolders(ctx, folder)
 	start := studioStart{
-		HomeDir:   homeDir,
+		Folder:    folder,
 		Folders:   folders.Folders,
 		Worktrees: folders.Worktrees,
 		Babas:     babas.Babas,
-		Skills:    []contracts.ApiSkillSummary{},
+		Tools:     []contracts.ApiToolSummary{},
 		Calls:     v.held.all(),
 	}
-	if homeDir != "" {
-		skills, _ := v.listSkills(ctx, homeDir, contracts.ScopeHome)
-		start.Skills = skills.Skills
-		promptware := v.promptware.List(homeDir, contracts.ScopeHome)
+	if folder != "" {
+		tools, _ := v.listTools(ctx, folder, contracts.ScopeFolder)
+		start.Tools = tools.Tools
+		promptware := v.promptware.List(folder, contracts.ScopeFolder)
 		start.Promptware = &promptware
 	}
 	if status, err := v.statusNow(ctx); err == nil {
