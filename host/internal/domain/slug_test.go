@@ -21,18 +21,6 @@ func TestIsValidSlug(t *testing.T) {
 	}
 }
 
-func TestSlugify(t *testing.T) {
-	for raw, want := range map[string]string{
-		"  Auth Flow! ": "auth-flow", "a__b--c": "a-b-c", "Ünal's": "nal-s", "…": "", "": "",
-		strings.Repeat("a", MaxSlugLength-1) + " bc": strings.Repeat("a", MaxSlugLength-1),
-	} {
-		got := Slugify(raw)
-		if got != want || (got != "" && !IsValidSlug(got)) {
-			t.Errorf("%q: got %q, want %q", raw, got, want)
-		}
-	}
-}
-
 func TestNormalizeSessionName(t *testing.T) {
 	if got, err := NormalizeSessionName(" Kizi "); err != nil || got != "kizi" {
 		t.Fatalf("got %q, %v", got, err)

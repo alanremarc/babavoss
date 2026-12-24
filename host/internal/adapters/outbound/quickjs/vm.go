@@ -50,13 +50,13 @@ type vm struct {
 	actorDone chan struct{}
 	wake      chan struct{} // the inbox has something
 
-	mu      sync.Mutex
-	inbox   []string // messages for the actor, in order
-	turnSeq int
-	waiting []*turn // requests that wait for the current one
-	current *turn   // the request the program works on
-	calls   int     // host calls in flight
-	timers  map[int64]*time.Timer
+	mu        sync.Mutex
+	inbox     []string // messages for the actor, in order
+	turnSeq   int
+	waiting   []*turn          // requests that wait for the current one
+	current   *turn            // the request the program works on
+	callTurns map[string]*turn // by host call in flight, the request it was made in
+	timers    map[int64]*time.Timer
 }
 
 // turn is one request, from when it is asked until the program has answered it.
@@ -64,9 +64,10 @@ type turn struct {
 	id      string
 	raw     string
 	answer  chan reply
-	started time.Time
-	spent   time.Duration
-	limit   *time.Timer
+	calls   int           // its host calls in flight
+	started time.Time     // when the program last began to work without a host call
+	spent   time.Duration // on the work before started
+	limit   *time.Timer   // stopped while calls are in flight
 }
 
 type reply struct {
@@ -203,16 +204,11 @@ func (v *vm) startNextTurn() {
 	v.post(next.raw)
 }
 
-// checkTurn ends the VM when cumulative non-host-call execution exceeds turnTimeout.
+// checkTurn ends the VM when the program has worked on a request for longer than turnTimeout, host calls not counted.
 func (v *vm) checkTurn(t *turn) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if v.current != t {
-		return
-	}
-	if v.calls > 0 {
-		left := max(v.limits.turnTimeout-t.spent, 10*time.Millisecond)
-		t.limit.Reset(left)
+	if v.current != t || t.calls > 0 {
 		return
 	}
 	left := v.limits.turnTimeout - (t.spent + time.Since(t.started))
@@ -243,21 +239,30 @@ func (v *vm) takeReply(id string, ok bool, text string) {
 	}
 }
 
-// startCall makes a host call away from the actor, and posts how it ended.
+// startCall makes a host call away from the actor, and posts how it ended. The request it was made in spends no time while
+// one of its calls is in flight.
 func (v *vm) startCall(id string, name domain.HostCallName, params json.RawMessage, cause ports.CallCause) {
 	v.mu.Lock()
-	if v.calls == 0 && v.current != nil {
-		v.current.spent += time.Since(v.current.started)
+	if t := v.current; t != nil {
+		if t.calls == 0 {
+			t.spent += time.Since(t.started)
+			t.limit.Stop()
+		}
+		t.calls++
+		v.callTurns[id] = t
 	}
-	v.calls++
 	v.mu.Unlock()
 	go func() {
 		raw := v.runCall(id, name, params, cause)
 		v.mu.Lock()
 		defer v.mu.Unlock()
-		v.calls--
-		if v.calls == 0 && v.current != nil {
-			v.current.started = time.Now()
+		if t := v.callTurns[id]; t != nil {
+			delete(v.callTurns, id)
+			t.calls--
+			if t.calls == 0 && v.current == t && v.ctx.Err() == nil {
+				t.started = time.Now()
+				t.limit.Reset(v.limits.turnTimeout - t.spent) // at once when nothing is left
+			}
 		}
 		v.post(raw)
 	}()

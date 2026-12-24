@@ -265,6 +265,9 @@ func TestANewWorkdirHidesNoChange(t *testing.T) {
 	}
 	defer closer.Close()
 	build(t, canvas, "canvas", "two")
+	if err := os.MkdirAll(at.work, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	r.follow(at.work)
 	select {
 	case skill := <-changes:
@@ -273,5 +276,58 @@ func TestANewWorkdirHidesNoChange(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("nothing was told")
+	}
+}
+
+func TestWorkdirsThatAreGoneAreForgotten(t *testing.T) {
+	at := newPlaces(t)
+	r := New(at.dist, "", quickjs.DescribeCode)
+	followed := func() []string {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return slices.Clone(r.workdirs)
+	}
+	remove := func(dir string) {
+		t.Helper()
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	r.follow(at.work)
+	if got := followed(); len(got) != 0 {
+		t.Fatalf("a workdir that does not exist is followed: %q", got)
+	}
+	// Without a watcher, the next workdir makes the registry forget.
+	first, second := filepath.Join(at.work, "first"), filepath.Join(at.work, "second")
+	build(t, filepath.Join(first, "skills/notes/dist"), "notes", "1")
+	build(t, filepath.Join(second, "skills/board/dist"), "board", "1")
+	r.follow(first)
+	remove(first)
+	r.follow(second)
+	if got := followed(); !slices.Equal(got, []string{second}) {
+		t.Fatalf("followed = %q", got)
+	}
+
+	// With one, a look does, and still tells of the skills that went.
+	changes := make(chan string, 10)
+	closer, err := r.Watch(func(skill string) { changes <- skill })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closer.Close()
+	remove(second)
+	select {
+	case skill := <-changes:
+		if skill != "board" {
+			t.Fatalf("told of %q", skill)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("nothing was told")
+	}
+	for limit := time.Now().Add(10 * time.Second); len(followed()) != 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(limit) {
+			t.Fatalf("followed = %q", followed())
+		}
 	}
 }

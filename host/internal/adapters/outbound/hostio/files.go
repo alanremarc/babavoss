@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/host/internal/ports"
@@ -22,7 +23,7 @@ func checkEncoding(encoding string) error {
 	return nil
 }
 
-func readFile(params domain.FsReadParams, hctx ports.HostCallContext) (domain.FsReadResult, error) {
+func (e *Executor) readFile(params domain.FsReadParams, hctx ports.HostCallContext) (domain.FsReadResult, error) {
 	none := domain.FsReadResult{}
 	if err := checkEncoding(params.Encoding); err != nil {
 		return none, err
@@ -63,7 +64,12 @@ func readFile(params domain.FsReadParams, hctx ports.HostCallContext) (domain.Fs
 		return domain.FsReadResult{Path: params.Path, Entries: &names}, nil
 	}
 
-	data, err := root.ReadFile(at.rel)
+	file, err := root.Open(at.rel)
+	if err != nil {
+		return none, fileError(params.Path, err)
+	}
+	defer file.Close()
+	data, err := readUpTo(file, e.maxPayload, strconv.Quote(params.Path))
 	if err != nil {
 		return none, fileError(params.Path, err)
 	}

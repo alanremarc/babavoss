@@ -8,10 +8,8 @@ type ErrorCode string
 
 const (
 	E_NOT_FOUND    ErrorCode = "E_NOT_FOUND"    // no such session, skill, or snapshot
-	E_AMBIGUOUS    ErrorCode = "E_AMBIGUOUS"    // a reference fits more than one session
 	E_SKILL_NAME   ErrorCode = "E_SKILL_NAME"   // a skill was named where a session is needed
 	E_CONFLICT     ErrorCode = "E_CONFLICT"     // the expected gen is not the current one, or a name is taken
-	E_REFUSED      ErrorCode = "E_REFUSED"      // the program refused the action
 	E_SCHEMA       ErrorCode = "E_SCHEMA"       // the program does not support the saved schema
 	E_PROGRAM      ErrorCode = "E_PROGRAM"      // the program is missing, malformed, or threw
 	E_NOT_DECLARED ErrorCode = "E_NOT_DECLARED" // a file path is not covered by about.paths
@@ -31,10 +29,8 @@ type Error struct {
 // Sentinels for errors.Is. Each matches every Error with the same code, whatever its message.
 var (
 	ErrNotFound    = &Error{Code: E_NOT_FOUND}
-	ErrAmbiguous   = &Error{Code: E_AMBIGUOUS}
 	ErrConflict    = &Error{Code: E_CONFLICT}
 	ErrNotDeclared = &Error{Code: E_NOT_DECLARED}
-	ErrOutside     = &Error{Code: E_OUTSIDE}
 	ErrOff         = &Error{Code: E_OFF}
 )
 
@@ -63,15 +59,13 @@ func (e *Error) HTTPStatus() int {
 		return 404
 	case E_CONFLICT:
 		return 409
-	case E_REFUSED:
-		return 422
 	case E_NOT_DECLARED, E_OUTSIDE, E_OFF:
 		return 403
 	case E_TIMEOUT:
 		return 504
 	case E_UNAUTHORIZED:
 		return 401
-	case E_INVALID, E_AMBIGUOUS, E_SKILL_NAME:
+	case E_INVALID, E_SKILL_NAME:
 		return 400
 	default: // E_SCHEMA, E_PROGRAM
 		return 500

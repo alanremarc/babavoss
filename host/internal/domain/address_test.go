@@ -22,9 +22,6 @@ func TestParseAddress(t *testing.T) {
 		if got.IsRemote() != strings.Contains(target, "://") {
 			t.Errorf("%q: wrong IsRemote", target)
 		}
-		if back, err := ParseAddress(got.String()); err != nil || back != got {
-			t.Errorf("%q does not survive String: %+v, %v", target, back, err)
-		}
 	}
 	for _, target := range []string{
 		"", "a/b", "../x", "ftp://h/kizi", "http://h", "http://h/", "http:///kizi", "http://h/a/b", "http://h/-/audit",

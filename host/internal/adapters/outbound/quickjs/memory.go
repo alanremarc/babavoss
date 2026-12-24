@@ -1,5 +1,4 @@
-// The memory of one VM. The heap limit of QuickJS does not count what the wasm build allocates, so the limit is set here,
-// on the linear memory as a whole.
+// The memory of one VM, and its limit.
 package quickjs
 
 import (
@@ -8,7 +7,8 @@ import (
 	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
-// boundedMemory grows up to limit. A VM that asks for more is ended.
+// boundedMemory grows up to limit. A VM that asks for more is ended. The heap limit of QuickJS does not count what the wasm
+// build allocates, so the limit is set on the linear memory as a whole.
 type boundedMemory struct {
 	buffer []byte
 	limit  uint64

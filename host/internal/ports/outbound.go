@@ -22,7 +22,7 @@ type MutationCommit struct {
 	// Session is the session after the write. Its title, source, schema, hash, gen, route, state, and updatedAt are saved,
 	// and its saved error is cleared. Its name, workdir, and createdAt are not touched.
 	Session domain.Session
-	// ExpectedGen is the gen the write builds on. It equals Session.Gen when a boot makes or migrates the state.
+	// ExpectedGen is the gen the write builds on. It equals Session.Gen when boot initializes a new or reset session.
 	ExpectedGen int
 	// Snapshot, when set, is kept, and the oldest ones beyond domain.MaxSnapshotsPerSession are dropped.
 	Snapshot *domain.Snapshot
@@ -52,13 +52,16 @@ type Store interface {
 	SearchSessions(ctx context.Context, query string, limit int) ([]domain.Session, error)
 	// CommitMutation fails with domain.ErrConflict, and saves nothing, when the saved gen is not ExpectedGen.
 	CommitMutation(ctx context.Context, commit MutationCommit) error
+	// UpdateSessionMeta does not touch updatedAt, so that it never reorders ListSessions.
 	UpdateSessionMeta(ctx context.Context, sessionID string, patch SessionMetaPatch, now time.Time) error
-	// SetSessionError saves why a session cannot run, or clears it when message is empty. The state is not touched.
+	// SetSessionError saves why a session cannot run, or clears it when message is empty. The state and updatedAt are not
+	// touched.
 	SetSessionError(ctx context.Context, sessionID, message string, now time.Time) error
 	RenameSession(ctx context.Context, ref, name string, now time.Time) (*domain.Session, error)
 	// DeleteSession deletes a session and its snapshots.
 	DeleteSession(ctx context.Context, ref string) error
-	// ForkSession copies the current state, or the snapshot at snapshotGen, into a new session that keeps that gen.
+	// ForkSession copies the current state, or the snapshot at snapshotGen, into a new session that keeps that gen. The
+	// fork of a snapshot has no title until its program gives one.
 	ForkSession(ctx context.Context, ref string, snapshotGen *int, newID, newName string, now time.Time) (*domain.Session, error)
 
 	// ListSnapshots returns the snapshots of a session, the newest first.

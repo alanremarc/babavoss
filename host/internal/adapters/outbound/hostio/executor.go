@@ -24,6 +24,7 @@ type Options struct {
 // Executor runs host calls with the rights of the local user, and keeps the file watches of every session.
 type Executor struct {
 	off        bool
+	maxPayload int64
 	httpClient http.Client
 
 	mu       sync.Mutex
@@ -33,7 +34,7 @@ type Executor struct {
 
 // New creates an Executor.
 func New(opts Options) *Executor {
-	e := &Executor{off: opts.UntrustedRemote, watches: make(map[string][]*watch)}
+	e := &Executor{off: opts.UntrustedRemote, maxPayload: maxPayloadBytes, watches: make(map[string][]*watch)}
 	if opts.HTTPClient != nil {
 		e.httpClient = *opts.HTTPClient
 	}
@@ -50,7 +51,7 @@ func (e *Executor) Execute(ctx context.Context, call domain.HostCallName, rawPar
 	switch call {
 	case domain.CallFsRead:
 		return run(call, rawParams, func(params domain.FsReadParams) (domain.FsReadResult, error) {
-			return readFile(params, hctx)
+			return e.readFile(params, hctx)
 		})
 	case domain.CallFsWrite:
 		return run(call, rawParams, func(params domain.FsWriteParams) (domain.FsWriteResult, error) {
@@ -62,7 +63,7 @@ func (e *Executor) Execute(ctx context.Context, call domain.HostCallName, rawPar
 		})
 	case domain.CallExec:
 		return run(call, rawParams, func(params domain.ExecParams) (domain.ExecResult, error) {
-			return runCommand(ctx, params, hctx.Workdir)
+			return e.runCommand(ctx, params, hctx.Workdir)
 		})
 	case domain.CallNet:
 		return run(call, rawParams, func(params domain.NetParams) (domain.NetResult, error) {

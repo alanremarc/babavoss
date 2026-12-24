@@ -24,7 +24,7 @@ type Session struct {
 	Skill     string          `json:"skill"`
 	Source    string          `json:"source,omitempty"` // logical skill URI, such as "github:owner/repo/skills/canvas"
 	Schema    string          `json:"schema"`
-	Hash      string          `json:"hash"` // SHA-1 of the program.js that last wrote the state
+	Hash      string          `json:"hash"` // SHA-1 of the program.js its VM runs, or of the last saved one while idle
 	Gen       int             `json:"gen"`
 	Route     string          `json:"route"` // the last active route
 	Workdir   string          `json:"workdir,omitempty"`
@@ -46,7 +46,6 @@ const (
 	SnapshotReset     SnapshotReason = "reset"
 	SnapshotUndo      SnapshotReason = "undo"
 	SnapshotMigration SnapshotReason = "migration" // before the first write of another schema or program
-	SnapshotManual    SnapshotReason = "manual"
 )
 
 // MaxSnapshotsPerSession is how many snapshots a session keeps. The oldest go first.
