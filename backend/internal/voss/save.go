@@ -3,7 +3,6 @@ package voss
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -43,21 +42,15 @@ func (v *Voss) takeTurn(ctx context.Context, baba *liveBaba) (*contracts.SavedBa
 	return saved, nil
 }
 
-// readFolder reads what the baba's folder holds. A sleeping baba takes its gen, names, and home from there, since another
-// voss or a moved folder may have changed them. An awake one knows better itself. Caller has the turn.
+// readFolder reads what the baba's folder holds. A sleeping baba takes its gen and names from there, since another voss on
+// the same data folder may have changed them. An awake one knows better itself. Caller has the turn.
 func (v *Voss) readFolder(ctx context.Context, baba *liveBaba) (*contracts.SavedBaba, error) {
-	asleep := !v.awake(baba.id)
-	if asleep {
-		if home := v.saves.Find(ctx, baba.id); home != "" {
-			v.moveTo(baba, home)
-		}
-	}
 	saved, err := v.saves.Load(ctx, baba.id)
 	if err != nil {
 		return nil, err
 	}
 	baba.noteCold(saved)
-	if asleep {
+	if !v.awake(baba.id) {
 		baba.take(saved)
 		gen := 0
 		if saved != nil {
@@ -70,25 +63,9 @@ func (v *Voss) readFolder(ctx context.Context, baba *liveBaba) (*contracts.Saved
 	return saved, nil
 }
 
-func (v *Voss) moveTo(baba *liveBaba, homeDir string) {
-	if homeDir != baba.facts().homeDir {
-		baba.learn(func(known *facts) { known.homeDir = homeDir })
-		v.babas.Register(baba.id, baba.skill, homeDir, 0)
-	}
-}
-
-// save writes a baba's state into its home, or into the place the home was moved to.
+// save writes a baba's state into its folder.
 func (v *Voss) save(ctx context.Context, baba *liveBaba, state contracts.SavedBaba) error {
 	err := v.saves.Save(ctx, state)
-	if errors.Is(err, contracts.ErrHomeGone) {
-		home := v.saves.Find(ctx, baba.id)
-		if home == "" {
-			return err
-		}
-		v.moveTo(baba, home)
-		state.HomeDir = home
-		err = v.saves.Save(ctx, state)
-	}
 	if err == nil {
 		baba.noteCold(&state)
 	}

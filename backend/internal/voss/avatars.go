@@ -46,10 +46,10 @@ func blueprintAvatarURL(homeDir, skill, svg string) string {
 	return fmt.Sprintf("%sblueprints/%s.svg?%s", avatarPath, url.PathEscape(skill), query.Encode())
 }
 
-// blueprintAvatars gives the image a skill's author drew, "" for none, and whether the home has the skill at all.
+// blueprintAvatars gives the image a skill's author drew, "" for none, and whether the folder has the skill at all.
 type blueprintAvatars func(homeDir, skill string) (svg string, found bool)
 
-// blueprintAvatars answers for many babas at once and reads every home's blueprints one time.
+// blueprintAvatars answers for many babas at once and reads every folder's blueprints one time.
 func (v *Voss) blueprintAvatars(ctx context.Context) blueprintAvatars {
 	byHome := make(map[string]map[string]string)
 	return func(homeDir, skill string) (string, bool) {
@@ -68,7 +68,7 @@ func (v *Voss) drawnFor(homeDir, babaID, skill string, blueprints blueprintAvata
 	if svg, found := blueprints(homeDir, skill); found {
 		return svg
 	}
-	if code, _ := v.saves.Code(homeDir, babaID); code != nil {
+	if code, _ := v.saves.Code(babaID); code != nil {
 		return code.Avatar
 	}
 	return ""

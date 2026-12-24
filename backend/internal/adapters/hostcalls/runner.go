@@ -5,11 +5,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/alanremarc/babavoss/backend/internal/adapters/files"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -65,6 +67,12 @@ func (r *Runner) Execute(
 			err = contracts.HostErrorShape{Code: verdict.Code, Message: verdict.Reason}
 		}
 	}
+	if err == nil && method != contracts.CallNet && !files.IsDir(home) {
+		err = contracts.HostErrorShape{
+			Code:    contracts.E_NOT_FOUND,
+			Message: fmt.Sprintf("the folder this baba points at no longer exists: %s", callCtx.HomeDir),
+		}
+	}
 	if err == nil && r.gate != nil {
 		waited, err = r.gate(ctx, contracts.HostCall{
 			BabaID:  callCtx.BabaID,
@@ -88,7 +96,6 @@ func (r *Runner) Execute(
 		Skill:     callCtx.Skill.Name,
 		Actor:     cause.Actor,
 		HomeDir:   home,
-		Scope:     auditScope(callCtx.Skill.Source),
 		Kind:      contracts.AuditKindCall,
 		Call:      method,
 		Label:     cmp.Or(named.Label, core.CleanCallLabel(given.Label)),

@@ -6,9 +6,6 @@ import "errors"
 // TimeLayout is how a time is written in files and messages: UTC, to the millisecond.
 const TimeLayout = "2006-01-02T15:04:05.000Z"
 
-// ErrHomeGone says the folder a baba should be written to no longer exists, so nothing was written.
-var ErrHomeGone = errors.New("the home folder no longer exists")
-
 // ErrOutside says that a path leads out of the folder it was asked from.
 var ErrOutside = errors.New("the path leads out of its folder")
 

@@ -22,13 +22,13 @@ func change[T any](ctx context.Context, s *session, verb string, body any, failu
 }
 
 func (s *session) closeBaba(ctx context.Context) (int, error) {
-	return change(ctx, s, "close", contracts.ApiHomeRequest{HomeDir: s.homeDir}, "close", func(data contracts.ApiCloseBabaResponse) {
+	return change(ctx, s, "close", nil, "close", func(data contracts.ApiCloseBabaResponse) {
 		fmt.Fprintf(s.Stdout, "closed %s (gen %d, saved=%t)\n", data.BabaID, data.Gen, data.Saved)
 	})
 }
 
 func (s *session) reload(ctx context.Context) (int, error) {
-	return change(ctx, s, "reload", contracts.ApiHomeRequest{HomeDir: s.homeDir}, "reload", func(data contracts.ApiReloadBabaResponse) {
+	return change(ctx, s, "reload", nil, "reload", func(data contracts.ApiReloadBabaResponse) {
 		fmt.Fprintf(s.Stdout, "reloaded %s (%s, gen %d, version=%s)\n", data.BabaID, data.Skill, data.Gen, data.Version)
 		if data.UpdateFailed != "" {
 			fmt.Fprintln(s.Stdout, "Runs its old code. "+data.UpdateFailed)
@@ -37,7 +37,7 @@ func (s *session) reload(ctx context.Context) (int, error) {
 }
 
 func (s *session) reset(ctx context.Context) (int, error) {
-	return change(ctx, s, "reset", contracts.ApiHomeRequest{HomeDir: s.homeDir}, "reset", func(data contracts.ApiResetBabaResponse) {
+	return change(ctx, s, "reset", nil, "reset", func(data contracts.ApiResetBabaResponse) {
 		fmt.Fprintf(s.Stdout, "reset %s (%s, gen %d)\n", data.BabaID, data.Skill, data.Gen)
 		if data.CanUndo {
 			fmt.Fprintf(s.Stdout, "undo: baba undo %s\n", data.BabaID)
@@ -46,7 +46,7 @@ func (s *session) reset(ctx context.Context) (int, error) {
 }
 
 func (s *session) undo(ctx context.Context) (int, error) {
-	req := contracts.ApiUndoRequest{Gen: s.SnapshotGen, HomeDir: s.homeDir}
+	req := contracts.ApiUndoRequest{Gen: s.SnapshotGen}
 	return change(ctx, s, "undo", req, "undo", func(data contracts.ApiUndoResponse) {
 		fmt.Fprintf(s.Stdout, "put back the snapshot of gen %d in %s (%s, gen %d)\n", data.Snapshot.Gen, data.BabaID, data.Skill, data.Gen)
 		if !data.Snapshot.Found {
@@ -62,7 +62,7 @@ func (s *session) undo(ctx context.Context) (int, error) {
 }
 
 func (s *session) snapshots(ctx context.Context) (int, error) {
-	path := fmt.Sprintf("/__api/babas/%s/snapshots?homeDir=%s", url.PathEscape(s.BabaID), url.QueryEscape(s.homeDir))
+	path := fmt.Sprintf("/__api/babas/%s/snapshots", url.PathEscape(s.BabaID))
 	return ask(ctx, s, http.MethodGet, path, nil, "Failed to list the snapshots of "+s.BabaID, func(data contracts.ApiSnapshotsResponse) {
 		if len(data.Snapshots) == 0 {
 			fmt.Fprintf(s.Stdout, "%s has no snapshots\n", data.BabaID)
@@ -99,14 +99,14 @@ func shortVersion(version string) string {
 }
 
 func (s *session) rename(ctx context.Context) (int, error) {
-	req := contracts.ApiRenameBabaRequest{Name: s.Text, HomeDir: s.homeDir}
+	req := contracts.ApiRenameBabaRequest{Name: s.Text}
 	return change(ctx, s, "rename", req, "rename", func(data contracts.ApiRenameBabaResponse) {
 		fmt.Fprintf(s.Stdout, "renamed %s to %q\n", data.BabaID, data.Name)
 	})
 }
 
 func (s *session) avatar(ctx context.Context) (int, error) {
-	req := contracts.ApiAvatarBabaRequest{HomeDir: s.homeDir}
+	req := contracts.ApiAvatarBabaRequest{}
 	if s.Text != "" {
 		svg, err := os.ReadFile(s.Text)
 		if err != nil {

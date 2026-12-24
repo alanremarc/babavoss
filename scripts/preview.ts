@@ -49,7 +49,7 @@ async function saved(): Promise<PreviewStatus> {
 
 async function answers(url: string | undefined): Promise<boolean> {
   try {
-    return url !== undefined && (await fetch(`${url}__api/ping`, { signal: AbortSignal.timeout(1500) })).ok
+    return url !== undefined && (await fetch(new URL("/__api/ping", url), { signal: AbortSignal.timeout(1500) })).ok
   } catch {
     return false
   }
@@ -116,9 +116,8 @@ async function start(): Promise<PreviewStatus> {
     if (url === undefined || voss.pid === undefined) {
       throw new Error("the voss did not start: see .local/preview/voss.log")
     }
-    // The checkout is the one home of its preview.
-    await run(BIN, ["open", "--home", REPO_ROOT])
-    const next: PreviewStatus = { running: true, url, pid: voss.pid, builtAt: new Date().toISOString() }
+    // The preview opens on the checkout.
+    const next: PreviewStatus = { running: true, url: `${url}?folder=${REPO_ROOT}`, pid: voss.pid, builtAt: new Date().toISOString() }
 
     await writeFile(STATUS, JSON.stringify(next, null, 2))
 

@@ -24,14 +24,14 @@ export interface Step {
   readonly label: string
 }
 
-const ROOT_STEP: Step = { level: 1, route: "/", label: "Home" }
+const ROOT_STEP: Step = { level: 1, route: "/", label: "Folder" }
 const NOWHERE: ReadonlySet<string> = new Set()
 const KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" } as const
 
-/** The steps from the home down to the lens in view. */
+/** The steps from the folder down to the lens in view. */
 export function stepsOf(zoom: Zoom, skill: SkillDetailView | undefined): readonly Step[] {
   return trailOf(zoom, skill).map((z): Step => {
-    if (z.kind === "home") {
+    if (z.kind === "folder") {
       return ROOT_STEP
     }
     if (z.kind === "skill") {

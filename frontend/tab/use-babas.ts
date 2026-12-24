@@ -1,4 +1,4 @@
-// The babas of one home as this tab holds them: which are listed, on their way in or out, or changed, and what the person does to them
+// The babas of the voss as this tab holds them: which are listed, on their way in or out, or changed, and what the person does to them
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { ApiBabaSummary, ApiOpenBabaResponse, StudioBootstrap } from "../../sdk/contracts/index.ts"
@@ -10,10 +10,11 @@ import * as requests from "../voss/requests.ts"
 import { useIds } from "./use-ids.ts"
 import { useScreens } from "./use-screens.ts"
 
+/** Names a new baba that is on its way: `what` is its skill, or the firmware file it is made from. */
+export const startKey = (what: string, folder: string): string => `${folder}\n${what}`
+
 export function useBabas({
   bootstrap,
-  slug,
-  homeDir,
   activeId,
   api,
   notify,
@@ -21,8 +22,6 @@ export function useBabas({
   refresh,
 }: {
   readonly bootstrap: StudioBootstrap
-  readonly slug: string
-  readonly homeDir: string
   /** The baba in view. */
   readonly activeId: string | null
   readonly api: VossApi
@@ -44,12 +43,12 @@ export function useBabas({
     isAtHand,
     whenReady,
     frameLoaded,
-  } = useScreens({ slug, port: bootstrap.port })
+  } = useScreens({ port: bootstrap.port })
   /** Asked for by id, and not in view yet. */
   const [pendingIds, addPending, dropPending] = useIds()
   const [closingIds, addClosing, dropClosing] = useIds()
-  /** Skills whose new baba is on its way. */
-  const [openingSkills, addOpeningSkill, dropOpeningSkill] = useIds()
+  /** New babas on their way, each as `startKey` names it. */
+  const [startingKeys, addStarting, dropStarting] = useIds()
   /** Opened here, and perhaps still asleep in what the voss reports. */
   const [openingIds, addOpening, dropOpening] = useIds()
   const [unreadIds, addUnread, dropUnread] = useIds()
@@ -101,7 +100,7 @@ export function useBabas({
 
   /** Shows the baba the voss just opened or made, once its screen is ready. */
   const showOpened = useCallback(
-    async (res: ApiOpenBabaResponse) => {
+    async (res: ApiOpenBabaResponse, homeDir: string) => {
       const opened = {
         status: "shown",
         gen: res.gen,
@@ -113,7 +112,7 @@ export function useBabas({
       setBabas((cur) =>
         cur.some((b) => b.babaId === res.babaId)
           ? cur.map((b) => (b.babaId === res.babaId ? { ...b, ...opened } : b))
-          : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", ...opened }],
+          : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", address: res.babaId, ...opened }],
       )
       addOpening(res.babaId)
       keepScreen(res.babaId)
@@ -124,44 +123,63 @@ export function useBabas({
       await whenReady(res.babaId)
       navigate(babaPlace(res.babaId))
     },
-    [addLoading, addOpening, dropOpening, homeDir, keepScreen, navigate, refresh, whenReady],
+    [addLoading, addOpening, dropOpening, keepScreen, navigate, refresh, whenReady],
   )
 
-  /** Opens the baba named by `babaId`, or a new one. */
+  /** Shows a baba of the list, awake again if it slept. */
   const openBaba = useCallback(
-    async (skill: string, babaId?: string) => {
-      if (babaId && babasRef.current.some((b) => b.babaId === babaId && isOpen(b))) {
+    async (baba: ApiBabaSummary) => {
+      const { babaId, homeDir, skill } = baba
+      if (isOpen(baba)) {
         await show(babaId)
 
         return
       }
-      const [begin, end] = babaId ? [addPending, dropPending] : [addOpeningSkill, dropOpeningSkill]
-      const key = babaId ?? skill
-      begin(key)
+      addPending(babaId)
       try {
-        await showOpened(await requests.openBaba(api, slug, skill, babaId))
+        await showOpened(await requests.openBaba(api, skill, babaId), homeDir)
       } catch (err) {
         notify(errorText(err))
       } finally {
-        end(key)
+        dropPending(babaId)
       }
     },
-    [addOpeningSkill, addPending, api, dropOpeningSkill, dropPending, notify, show, showOpened, slug],
+    [addPending, api, dropPending, notify, show, showOpened],
   )
 
-  /** Makes a baba from a firmware file of this computer. */
-  const giveFile = useCallback(
-    async (file: string) => {
+  /** Makes a baba of a skill that points at the folder. */
+  const newBaba = useCallback(
+    async (skill: string, folder: string) => {
+      const key = startKey(skill, folder)
+      addStarting(key)
       try {
-        await showOpened(await requests.giveFile(api, slug, file))
+        await showOpened(await requests.newBaba(api, skill, folder), folder)
       } catch (err) {
         notify(errorText(err))
+      } finally {
+        dropStarting(key)
       }
     },
-    [api, notify, showOpened, slug],
+    [addStarting, api, dropStarting, notify, showOpened],
   )
 
-  /** Ends a baba in this tab. If it is in view, another open baba of its skill takes its place, or home does. */
+  /** Makes a baba that points at the folder, from a firmware file of this computer. */
+  const giveFile = useCallback(
+    async (file: string, folder: string) => {
+      const key = startKey(file, folder)
+      addStarting(key)
+      try {
+        await showOpened(await requests.giveFile(api, file, folder), folder)
+      } catch (err) {
+        notify(errorText(err))
+      } finally {
+        dropStarting(key)
+      }
+    },
+    [addStarting, api, dropStarting, notify, showOpened],
+  )
+
+  /** Ends a baba in this tab. If it is in view, another open baba of its skill and folder takes its place, or the palette does. */
   const leave = useCallback(
     async (babaId: string, end: () => Promise<{ readonly stays: boolean }>) => {
       if (closingRef.current.has(babaId)) {
@@ -172,7 +190,8 @@ export function useBabas({
       const siblings =
         leaving && activeRef.current === babaId
           ? babasRef.current.filter(
-              (b) => b.babaId !== babaId && b.skill === leaving.skill && isOpen(b) && !closingRef.current.has(b.babaId),
+              (b) =>
+                b.babaId !== babaId && b.skill === leaving.skill && b.homeDir === leaving.homeDir && isOpen(b) && !closingRef.current.has(b.babaId),
             )
           : []
       const sibling = siblings.find((b) => isReady(b.babaId)) ?? siblings[0]
@@ -206,11 +225,11 @@ export function useBabas({
   const closeBaba = useCallback(
     (babaId: string) =>
       leave(babaId, async () => {
-        const { saved } = await requests.closeBaba(api, slug, babaId)
+        const { saved } = await requests.closeBaba(api, babaId)
 
         return { stays: saved }
       }),
-    [api, leave, slug],
+    [api, leave],
   )
 
   const deleteBaba = useCallback(
@@ -243,7 +262,7 @@ export function useBabas({
 
   const resetBaba = useCallback(
     async (babaId: string) => {
-      const res = await answerOf(requests.resetBaba(api, slug, babaId))
+      const res = await answerOf(requests.resetBaba(api, babaId))
       if (!res) {
         return
       }
@@ -253,12 +272,12 @@ export function useBabas({
       }
       await refresh()
     },
-    [addLoading, answerOf, api, nameOf, notify, refresh, slug],
+    [addLoading, answerOf, api, nameOf, notify, refresh],
   )
 
   const undoBaba = useCallback(
     async (babaId: string) => {
-      const res = await answerOf(requests.undoBaba(api, slug, babaId))
+      const res = await answerOf(requests.undoBaba(api, babaId))
       if (!res) {
         return
       }
@@ -268,18 +287,18 @@ export function useBabas({
       }
       await refresh()
     },
-    [addLoading, answerOf, api, nameOf, notify, refresh, slug],
+    [addLoading, answerOf, api, nameOf, notify, refresh],
   )
 
   /** Wakes the baba on its blueprint's code of now. A failed update is tried again the same way. */
   const reloadBaba = useCallback(
     async (babaId: string) => {
       addLoading(babaId)
-      await answerOf(requests.reloadBaba(api, slug, babaId))
+      await answerOf(requests.reloadBaba(api, babaId))
       dropLoading(babaId)
       await refresh()
     },
-    [addLoading, answerOf, api, dropLoading, refresh, slug],
+    [addLoading, answerOf, api, dropLoading, refresh],
   )
 
   const redrawBaba = useCallback(
@@ -313,7 +332,7 @@ export function useBabas({
           }),
         )
       rename(next)
-      const res = await answerOf(requests.renameBaba(api, babaId, { name: next, homeDir: baba.homeDir }))
+      const res = await answerOf(requests.renameBaba(api, babaId, { name: next }))
       rename(res ? res.name : baba.name)
     },
     [answerOf, api],
@@ -347,7 +366,7 @@ export function useBabas({
     keepScreens((id) => open.has(id) || openingIds.has(id) || pendingIds.has(id) || closingIds.has(id))
   }, [babas, closingIds, dropOpening, keepScreens, openingIds, pendingIds, readyIds])
 
-  // The address can name a sleeping baba, which wakes, or one that is gone, which leads home.
+  // The address can name a sleeping baba, which wakes, or one that is gone, which leads to the palette.
   useEffect(() => {
     if (!activeId || openingIds.has(activeId) || closingIds.has(activeId)) {
       return
@@ -357,7 +376,7 @@ export function useBabas({
       navigate("/")
     } else if (baba.status === "asleep" && !reopened.current.has(activeId)) {
       reopened.current.add(activeId)
-      void openBaba(baba.skill, activeId)
+      void openBaba(baba)
     }
   }, [activeId, babas, closingIds, navigate, openBaba, openingIds])
 
@@ -368,7 +387,7 @@ export function useBabas({
     pendingIds,
     closingIds,
     openingIds,
-    openingSkills,
+    startingKeys,
     loadingIds,
     unreadIds,
     receive,
@@ -376,6 +395,7 @@ export function useBabas({
     wasReloaded,
     show,
     openBaba,
+    newBaba,
     giveFile,
     closeBaba,
     deleteBaba,

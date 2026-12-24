@@ -7,62 +7,52 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// knownBaba finds a baba by its id: met before, in a home, or open but never changed. It returns nil when there is none.
+// knownBaba finds a baba by its id: met before, kept, or open but never changed. It returns nil when there is none.
 func (v *Voss) knownBaba(ctx context.Context, babaID string) (*liveBaba, error) {
 	if baba := v.liveBaba(babaID); baba != nil {
 		return baba, nil
 	}
-	open, isOpen := v.open.get(babaID)
-	if home := v.saves.Find(ctx, babaID); home != "" {
-		saved, err := v.saves.Load(ctx, babaID)
-		if err != nil {
+	open, _ := v.open.get(babaID)
+	skill, homeDir := open.Skill, open.HomeDir
+	var saved *contracts.SavedBaba
+	if v.saves.Has(babaID) {
+		var err error
+		if saved, err = v.saves.Load(ctx, babaID); err != nil {
 			return nil, err
 		}
-		skill := open.Skill
 		if saved != nil {
-			skill = saved.Skill
-		} else if code, _ := v.saves.Code(home, babaID); code != nil {
+			skill, homeDir = saved.Skill, saved.HomeDir
+		} else if code, _ := v.saves.Code(babaID); code != nil {
 			skill = code.About.Name
 		}
-		if skill != "" {
-			baba := v.meet(babaID, skill, home)
-			if saved != nil {
-				baba.take(saved)
-				v.babas.SetGen(babaID, saved.Gen)
-			}
-			return baba, nil
-		}
 	}
-	if !isOpen {
+	if skill == "" {
 		return nil, nil
 	}
-	baba := v.meet(babaID, open.Skill, cmp.Or(open.HomeDir, v.defaultHomeDir))
-	baba.setTitle(open.Title)
-	baba.setBirth(open.Birth)
+	baba := v.meet(babaID, skill, cmp.Or(homeDir, v.defaultHomeDir))
+	if saved != nil {
+		baba.take(saved)
+		v.babas.SetGen(babaID, saved.Gen)
+	} else {
+		baba.setTitle(open.Title)
+		baba.setBirth(open.Birth)
+	}
 	return baba, nil
 }
 
 // findBaba finds the baba an agent or a person names. A bare skill name is refused with the babas it could mean.
-func (v *Voss) findBaba(ctx context.Context, target, homeDir string) (*liveBaba, error) {
+func (v *Voss) findBaba(ctx context.Context, target string) (*liveBaba, error) {
 	if baba, err := v.knownBaba(ctx, target); baba != nil || err != nil {
 		return baba, err
-	}
-	v.meetHome(ctx, homeDir)
-	if baba, err := v.knownBaba(ctx, target); baba != nil || err != nil {
-		return baba, err
-	}
-
-	dir := v.homeOrDefault(homeDir)
-	skill, err := v.findSkill(ctx, dir, target)
-	if err != nil || skill == nil {
-		return nil, fmt.Errorf(`Baba %q not found (run "baba list" or "baba open <skill>")`, target)
 	}
 	var labels []string
 	if all, err := v.listBabas(ctx, true, false); err == nil {
-		for _, row := range v.babasIn(all.Babas, dir) {
-			if row.Skill != skill.Name {
+		for _, row := range all.Babas {
+			if row.Skill != target {
 				continue
 			}
 			label := row.BabaID
@@ -72,11 +62,14 @@ func (v *Voss) findBaba(ctx context.Context, target, homeDir string) (*liveBaba,
 			labels = append(labels, label)
 		}
 	}
-	if len(labels) == 0 {
+	if len(labels) > 0 {
+		sort.Strings(labels)
+		return nil, fmt.Errorf(`%q is a skill name, not a babaId. Its babas: %s — pass an explicit babaId or run "baba open %s"`, target, strings.Join(labels, ", "), target)
+	}
+	if skill, err := v.findSkill(ctx, v.defaultHomeDir, target); err == nil && skill != nil {
 		return nil, fmt.Errorf(`%q is a skill name, not a babaId. Run "baba open %s" to create a baba first`, target, skill.Name)
 	}
-	sort.Strings(labels)
-	return nil, fmt.Errorf(`%q is a skill name, not a babaId. Its babas here: %s — pass an explicit babaId or run "baba open %s"`, target, strings.Join(labels, ", "), skill.Name)
+	return nil, fmt.Errorf(`Baba %q not found (run "baba list" or "baba open <skill>")`, target)
 }
 
 // displayName is what a list calls a baba: its name, and what it is about now.

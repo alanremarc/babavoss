@@ -435,3 +435,23 @@ func TestHostNetManualRedirectAndAuditSanitization(t *testing.T) {
 		t.Fatalf("expected sanitized audit target without query string, got %q", events[0].Target)
 	}
 }
+
+func TestAMissingFolderFailsFileCallsAndNothingElse(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "gone")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	defer server.Close()
+	runner := NewRunner(nil, nil)
+	callCtx := contracts.CallContext{BabaID: "notes-1", Skill: makeTestSkill(folder, &contracts.DeclaredPaths{Read: []string{"**"}}), HomeDir: folder}
+	for method, params := range map[contracts.HostCallName]any{
+		contracts.CallFsRead: map[string]any{"path": "a.txt"},
+		contracts.CallExec:   map[string]any{"command": "true"},
+	} {
+		_, err := runner.Execute(context.Background(), method, params, callCtx)
+		if err == nil || !strings.Contains(err.Error(), "no longer exists: "+folder) {
+			t.Errorf("%s in a missing folder: %v", method, err)
+		}
+	}
+	if _, err := runner.Execute(context.Background(), contracts.CallNet, map[string]any{"url": server.URL}, callCtx); err != nil {
+		t.Errorf("a request over the network needs no folder: %v", err)
+	}
+}

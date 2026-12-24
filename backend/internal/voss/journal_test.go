@@ -37,10 +37,6 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	added, err := v.addHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "journal"})
-	if err != nil {
-		t.Fatalf("AddHome: %v", err)
-	}
 	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "picky", HomeDir: home})
 	if err != nil {
 		t.Fatalf("OpenBaba: %v", err)
@@ -93,10 +89,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 		t.Fatalf("entry not anchored to the refusal: %+v", entry.After)
 	}
 	if _, statErr := os.Stat(journalFile); statErr != nil {
-		t.Fatalf("home journal not written: %v", statErr)
-	}
-	if _, statErr := os.Stat(filepath.Join(dataDir, "journal.json")); !os.IsNotExist(statErr) {
-		t.Fatalf("a home entry must not touch the person's own journal: %v", statErr)
+		t.Fatalf("journal of the folder not written: %v", statErr)
 	}
 
 	// A bare skill is a valid target: a complaint may come before any baba exists.
@@ -115,7 +108,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	}
 
 	// The journal rides along with the skill's audit, and narrows to a baba on request.
-	auditURL := baseURL(v) + "/__api/audit?scope=home&home=" + url.QueryEscape(added.Slug) + "&skill=picky"
+	auditURL := baseURL(v) + "/__api/audit?homeDir=" + url.QueryEscape(home) + "&skill=picky"
 	audit := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, auditURL, "", auth, nil))
 	if len(audit.Journal) != 2 || audit.Journal[0].BabaID != opened.BabaID || audit.Journal[1].BabaID != "" {
 		t.Fatalf("expected both entries oldest-first in the skill audit, got %+v", audit.Journal)
@@ -123,7 +116,7 @@ func TestJournalInviteAnchorAuditJoinAndStale(t *testing.T) {
 	if audit.Journal[0].Stale || audit.Journal[1].Stale {
 		t.Fatal("entries written against the current build must not be stale")
 	}
-	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?scope=home&home="+url.QueryEscape(added.Slug)+"&skill=elsewhere", "", auth, nil))
+	other := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?homeDir="+url.QueryEscape(home)+"&skill=elsewhere", "", auth, nil))
 	if len(other.Journal) != 0 {
 		t.Fatalf("another skill's audit must not show these entries: %+v", other.Journal)
 	}

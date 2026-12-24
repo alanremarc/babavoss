@@ -5,11 +5,9 @@ import "encoding/json"
 
 // ApiViewRequest is sent to POST /__api/view.
 type ApiViewRequest struct {
-	BabaID  string `json:"babaId"`
-	Route   string `json:"route"`
-	Full    bool   `json:"full,omitempty"`
-	Home    string `json:"home,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
+	BabaID string `json:"babaId"`
+	Route  string `json:"route"`
+	Full   bool   `json:"full,omitempty"`
 }
 
 // ApiViewResponse is returned by POST /__api/view.
@@ -29,8 +27,6 @@ type ApiActRequest struct {
 	Payload any    `json:"payload,omitempty"`
 	Gen     int    `json:"gen"`
 	Route   string `json:"route,omitempty"`
-	Home    string `json:"home,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
 }
 
 // ApiActResponse represents 200 OK, 202 Waiting (a host call needs the person's answer), 422 Refusal, or 409 Conflict responses from POST /__api/act.
@@ -161,8 +157,6 @@ type ApiBatchStep struct {
 // ApiBatchRequest is sent to POST /__api/batch.
 type ApiBatchRequest struct {
 	StartGen *int           `json:"startGen,omitempty"`
-	Home     string         `json:"home,omitempty"`
-	HomeDir  string         `json:"homeDir,omitempty"`
 	Steps    []ApiBatchStep `json:"steps"`
 }
 

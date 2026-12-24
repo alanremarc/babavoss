@@ -1,26 +1,24 @@
-// `baba open` and `baba give`: Studio on this home, one baba of a skill, or one of a firmware file.
+// `baba open` and `baba give`: Studio on this folder, one baba of a skill, or one of a firmware file.
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"sync"
+	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-type openStudioHomeJSON struct {
-	Slug string `json:"slug"`
+type openStudioFolderJSON struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
 }
 
 type openStudioJSON struct {
-	Home             openStudioHomeJSON    `json:"home"`
+	Folder           openStudioFolderJSON  `json:"folder"`
 	StudioURL        string                `json:"studioUrl"`
 	VossURL          string                `json:"vossUrl"`
 	Mode             contracts.VossRunMode `json:"mode"`
@@ -29,48 +27,36 @@ type openStudioJSON struct {
 }
 
 func (s *session) openStudio(ctx context.Context) (int, error) {
-	var home contracts.ApiHomeSummary
-	var status contracts.ApiStatusResponse
-	var homeErr, statusErr error
-	var both sync.WaitGroup
-	both.Go(func() {
-		home, _, homeErr = fetch[contracts.ApiHomeSummary](ctx, s, http.MethodPost, "/__api/homes", contracts.ApiAddHomeRequest{Path: s.homeDir}, "Failed to add home "+s.homeDir)
-	})
-	both.Go(func() {
-		status, _, statusErr = fetch[contracts.ApiStatusResponse](ctx, s, http.MethodGet, "/__api/status", nil, "Failed to read voss status")
-	})
-	both.Wait()
-	if err := cmp.Or(homeErr, statusErr); err != nil {
+	folder, _, err := fetch[contracts.ApiPlaceResponse](ctx, s, http.MethodGet, "/__api/place?path="+url.QueryEscape(s.homeDir), nil, "There is no folder at "+s.homeDir)
+	if err != nil {
+		return 1, err
+	}
+	status, _, err := fetch[contracts.ApiStatusResponse](ctx, s, http.MethodGet, "/__api/status", nil, "Failed to read voss status")
+	if err != nil {
 		return 1, err
 	}
 
-	studioURL := fmt.Sprintf("http://localhost:%d/%s", s.voss.Port, url.PathEscape(home.Slug))
 	vossURL := fmt.Sprintf("http://localhost:%d/", s.voss.Port)
+	studioURL := vossURL + "?folder=" + strings.ReplaceAll(url.QueryEscape(folder.Path), "%2F", "/")
 	serviceInstalled := status.Mode == contracts.VossRunModeService || status.Service.Installed
 
 	if s.Flags.JSON {
-		payload := openStudioJSON{
-			Home: openStudioHomeJSON{
-				Slug: home.Slug,
-				Name: home.Name,
-				Path: home.Path,
-			},
+		return 0, writeJSON(s.Stdout, openStudioJSON{
+			Folder:           openStudioFolderJSON{Name: folder.Name, Path: folder.Path},
 			StudioURL:        studioURL,
 			VossURL:          vossURL,
 			Mode:             status.Mode,
 			ServiceInstalled: serviceInstalled,
 			ServiceSupported: status.Service.Supported,
-		}
-		return 0, writeJSON(s.Stdout, payload)
+		})
 	}
 
 	fmt.Fprintf(s.Stdout, "studio:  %s\n", studioURL)
-	fmt.Fprintf(s.Stdout, "home:    %s (%s)\n", home.Name, home.Path)
+	fmt.Fprintf(s.Stdout, "folder:  %s (%s)\n", folder.Name, folder.Path)
 	if serviceInstalled {
 		fmt.Fprintf(s.Stdout, "voss:    installed (%s)\n", status.Service.Manager)
 	} else {
 		fmt.Fprintln(s.Stdout, "voss:    temporary (it does not start at login)")
-		fmt.Fprintf(s.Stdout, "homes:   %s\n", vossURL)
 		fmt.Fprintf(
 			s.Stdout,
 			"tip:     let the voss start at login from Settings, so it is always there on port %d\n",

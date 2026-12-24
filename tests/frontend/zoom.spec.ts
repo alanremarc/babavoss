@@ -5,7 +5,7 @@ import { parseZoom, pathOf, trailOf } from "../../frontend/core/zoom.ts"
 import type { SkillDetailView } from "../../sdk/contracts/index.ts"
 
 const SAMPLE_DETAIL: SkillDetailView = {
-  at: "/skills/sample-craft",
+  at: "/-/skills/sample-craft",
   slug: "sample-craft",
   title: "Sample Craft",
   path: "/tmp/sample-craft",
@@ -45,29 +45,29 @@ const SAMPLE_DETAIL: SkillDetailView = {
 
 describe("frontend Salience zoom grammar", () => {
   it("parses all 5 zoom levels cleanly", () => {
-    expect(parseZoom("/skills")).toEqual({ level: 1, kind: "home" })
-    expect(parseZoom("/skills/program")).toEqual({ level: 2, kind: "skill", slug: "program" })
-    expect(parseZoom("/skills/program/framings/f-1")).toEqual({
+    expect(parseZoom("/?folder=/work/shop")).toEqual({ level: 1, kind: "folder" })
+    expect(parseZoom("/-/skills/program?folder=/work/shop")).toEqual({ level: 2, kind: "skill", slug: "program" })
+    expect(parseZoom("/-/skills/program/framings/f-1")).toEqual({
       level: 3,
       kind: "framing",
       slug: "program",
       framing: "f-1",
     })
-    expect(parseZoom("/skills/program/leaps/l-2")).toEqual({
+    expect(parseZoom("/-/skills/program/leaps/l-2")).toEqual({
       level: 4,
       kind: "primitive",
       slug: "program",
       section: "leap",
       id: "l-2",
     })
-    expect(parseZoom("/skills/program/source/ui/14")).toEqual({
+    expect(parseZoom("/-/skills/program/source/ui/14")).toEqual({
       level: 5,
       kind: "source",
       slug: "program",
       doc: "ui",
       line: 14,
     })
-    expect(parseZoom("/skills/program/rethink")).toEqual({
+    expect(parseZoom("/-/skills/program/rethink")).toEqual({
       level: 3,
       kind: "rethink",
       slug: "program",
@@ -82,6 +82,6 @@ describe("frontend Salience zoom grammar", () => {
 
     expect(trail.map((s) => s.level)).toEqual([1, 2, 3, 4])
     expect(pathOf(trail[0]!)).toBe("/")
-    expect(pathOf(trail[1]!)).toBe("/skills/sample-craft")
+    expect(pathOf(trail[1]!)).toBe("/-/skills/sample-craft")
   })
 })

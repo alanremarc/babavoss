@@ -10,11 +10,11 @@ func printHelp(w io.Writer) {
 	fmt.Fprintln(w, `baba — opens, reads, and changes the babas of this computer
 
 Usage:
-  baba open                                          Open Baba Studio on this home
+  baba open                                          Open Baba Studio on this folder
   baba open <skill> [--id <babaId>]                  Create a baba, or wake the one with this babaId
   baba give <file> [--to <babaId>]                   Make a baba from a firmware file, or put the file into this baba
-  baba list [--all]                                  List open babas (add --all for every saved one)
-  baba skills                                        List the firmware this home can make a baba from
+  baba list [--all]                                  List open babas, those of this folder first (add --all for every saved one)
+  baba skills                                        List the firmware this folder can make a baba from
   baba <babaId> [route] [--full]                     Read a baba: what changed since your last read
   baba <babaId> [route] <action> [k=v] --gen N       Run an action on the state you read at gen N
   baba -e "<expr>" -e "<expr>" [--gen N]             Read and act in several steps, one after another
@@ -27,11 +27,11 @@ Usage:
   baba avatar <babaId> [file.svg]                    Draw a baba a new avatar, or give it a square SVG
   baba diagnose [babaId]                             Report friction from the audit log
   baba <babaId|skill> journal "<what went wrong>"    Tell the author of any skill what misled you
-  baba [babaId|skill] journal                        Read the home journal, shared by its worktrees
+  baba [babaId|skill] journal                        Read the journal of this folder, shared by its worktrees
   baba voss start|stop|status|restart [--port N]     Manage the running voss (add --foreground)
   baba service [status|install|remove]               Start the voss at every login, or stop doing so
 
-A <babaId> may be the baba's address instead: name, home/name, or voss/home/name (`+"`baba list`"+` shows it).
+A <babaId> may be the baba's address instead: its name, or voss/name (`+"`baba list`"+` shows it).
 
 Flags:
   --id <babaId>      The babaId to create or wake
@@ -42,7 +42,7 @@ Flags:
   --json             Print the answer as JSON
   --data <dir>       Data folder (BABAVOSS_DATA, default ~/.babavoss)
   --port <N>         Port of the voss (BABAVOSS_PORT, default 7777, 0 for any free one)
-  --home <dir>       Act from another home (default: the current folder)
+  --home <dir>       The folder a new baba points at (default: the current one)
   -v, --version      Print version
   -h, --help         Show this help`)
 }

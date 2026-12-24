@@ -40,7 +40,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     const { info } = voss
     expect(info.port).toBeGreaterThan(0)
 
-    // 1. Open a baba without a browser -> it gets a babaId -> act -> its state.json in the home
+    // 1. Open a baba without a browser -> it gets a babaId -> act -> its state.json in the voss's data
     const openNotes = await runBaba(["open", "notes", "--json", "--home", home], {
       dataDir,
       cwd: home,
@@ -60,7 +60,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(act1.exitCode).toBe(0)
     expect(act1.stdout).toContain(`200 OK notes (${notesBabaId}) (gen 1)`)
 
-    const savePath = join(home, ".baba", "babas", notesBabaId, "state.json")
+    const savePath = join(dataDir, "babas", notesBabaId, "state.json")
     const saved1 = JSON.parse(await readFile(savePath, "utf8")) as SavedBaba
     expect(saved1.schemaVersion).toBe(1)
     expect(saved1.babaId).toBe(notesBabaId)
@@ -158,7 +158,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect((await writeNote("three", 5)).exitCode).toBe(4)
     await answerHeldCall(false)
     await pollUntil(async () => {
-      const audit = await readFile(join(dataDir, "state", "audit", `${notesBabaId}.jsonl`), "utf8")
+      const audit = await readFile(join(dataDir, "babas", notesBabaId, "log.jsonl"), "utf8")
 
       return audit.includes('"outcome":"declined"')
     })
@@ -179,7 +179,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(afterTab.stdout).toContain(`notice: closed by person: notes (${notesBabaId})`)
     expect(afterTab.stdout).toContain(`${notesBabaId}  notes  [awake]  gen=5`)
 
-    // Close it -> its state stays in the home -> visible in `baba list --all` and resumable!
+    // Close it -> its state stays -> visible in `baba list --all` and resumable!
     expect((await runBaba(["close", notesBabaId], { dataDir, cwd: home })).exitCode).toBe(0)
     expect(await statusNow()).toBe("asleep")
     const allBabas = await runBaba(["list", "--all"], { dataDir, cwd: home })
@@ -193,7 +193,7 @@ describe("Baba Studio Go binary E2E runtime", () => {
     expect(resumedView.stdout).toContain("Agent note")
 
     // 6. Audit JSONL captures views, actions, host calls, and what woke or ended the baba; diagnose analyzes them
-    const auditPath = join(dataDir, "state", "audit", `${notesBabaId}.jsonl`)
+    const auditPath = join(dataDir, "babas", notesBabaId, "log.jsonl")
     const rawAudit = await readFile(auditPath, "utf8")
     const events = rawAudit
       .trim()
@@ -254,7 +254,7 @@ window.__baba = {
     }, 8_000)
 
     // 8. Unauthenticated /__api/ping exposes bootId (matching Studio bootstrap + embedded SPA assets) while /__api/status stays 401;
-    //    restarting the voss rotates bootId and still serves the saved babas of every home
+    //    restarting the voss rotates bootId and still serves the saved babas
     const ping1 = await fetch(`http://127.0.0.1:${info.port}/__api/ping`)
     expect(ping1.status).toBe(200)
     const ping1Body = (await ping1.json()) as { ok: boolean; bootId: string; version: string }
@@ -289,13 +289,13 @@ window.__baba = {
     expect(ping2Body.ok).toBe(true)
     expect(ping2Body.bootId).not.toBe(ping1Body.bootId)
 
-    // A saved baba is found through its own home, whichever home the voss was started for
+    // A saved baba is found whichever folder the voss was started in
     const recoveredBaba = await fetchFromBaba(restarted.info, "notes", notesBabaId)
     expect(recoveredBaba.status).toBe(200)
     expect(await recoveredBaba.text()).toContain(`"babaId":"${notesBabaId}"`)
   }, 30_000)
 
-  it("opens Baba Studio on the current home via `baba open` and says whether the voss is temporary or installed", async () => {
+  it("opens Baba Studio on the current folder via `baba open` and says whether the voss is temporary or installed", async () => {
     const dataDir = await makeTempDir("baba-e2e-open-home-")
     const home = await makeTempDir("baba-e2e-open-dir-")
 
@@ -306,14 +306,14 @@ window.__baba = {
     const jsonRes = await runBaba(["open", "--json", "--home", home], { dataDir, cwd: home })
     expect(jsonRes.exitCode).toBe(0)
     const payload = JSON.parse(jsonRes.stdout) as {
-      home: { slug: string; path: string }
+      folder: { name: string; path: string }
       studioUrl: string
       vossUrl: string
       mode: string
       serviceInstalled: boolean
     }
-    expect(payload.home.path).toBe(home)
-    expect(payload.studioUrl).toBe(`http://localhost:${info.port}/${payload.home.slug}`)
+    expect(payload.folder.path).toBe(home)
+    expect(payload.studioUrl).toBe(`http://localhost:${info.port}/?folder=${home}`)
     expect(payload.vossUrl).toBe(`http://localhost:${info.port}/`)
     expect(payload.mode).toBe("temporary")
     expect(payload.serviceInstalled).toBe(false)
@@ -322,7 +322,7 @@ window.__baba = {
     expect(textRes.exitCode).toBe(0)
     expect(textRes.stdout).toContain(`studio:  ${payload.studioUrl}`)
     expect(textRes.stdout).toMatch(/^voss: +temporary/m)
-    expect(textRes.stdout).toContain(`homes:   ${payload.vossUrl}`)
+    expect(textRes.stdout).toContain(`folder:  ${payload.folder.name} (${home})`)
 
     await voss.stop()
     running.pop()
@@ -337,7 +337,7 @@ window.__baba = {
     const installedRes = await runBaba(["open", "--home", home], { dataDir, cwd: home })
     expect(installedRes.exitCode).toBe(0)
     expect(installedRes.stdout).toMatch(/^voss: +installed/m)
-    expect(installedRes.stdout).not.toContain("homes:   ")
+    expect(installedRes.stdout).not.toContain("temporary")
   }, 20_000)
 
   it("runs several babas of one skill, rejects a bare skill name, and keeps reset and undo per baba", async () => {
@@ -466,7 +466,7 @@ window.__baba = {
 
     const journals = join(dataDir, "state", "journals")
     const file = join(journals, (await readdir(journals))[0] ?? "missing")
-    expect(await Bun.file(join(home, ".baba", "journal.local.json")).exists()).toBe(false)
+    expect(await Bun.file(join(home, ".baba")).exists()).toBe(false)
     const stored = JSON.parse(await readFile(file, "utf8")) as {
       schemaVersion: number
       entries: { text: string; skill: string; babaId: string; actor: string; after?: { target: string; outcome: string; reason?: string } }[]

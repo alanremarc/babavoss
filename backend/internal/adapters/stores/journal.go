@@ -1,4 +1,4 @@
-// FileJournalStore: one agent journal per home under state/journals/, or state/journal.json outside a home.
+// FileJournalStore: one agent journal per folder under state/journals/, or state/journal.json for none.
 package stores
 
 import (
@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -23,12 +24,12 @@ type FileJournalStore struct {
 	paths DataPaths
 }
 
-// NewFileJournalStore creates a FileJournalStore whose journal outside a home lives at paths.JournalFile.
+// NewFileJournalStore creates a FileJournalStore whose journal for no folder lives at paths.JournalFile.
 func NewFileJournalStore(paths DataPaths) *FileJournalStore {
 	return &FileJournalStore{paths: paths}
 }
 
-// File returns the journal path for homeDir, or the journal outside a home when homeDir is empty.
+// File returns the journal path for homeDir, or the journal for no folder when homeDir is empty.
 func (s *FileJournalStore) File(homeDir string) string {
 	if strings.TrimSpace(homeDir) == "" {
 		return s.paths.JournalFile
@@ -80,7 +81,7 @@ func (s *FileJournalStore) Append(ctx context.Context, homeDir string, entry con
 	return writeJSON(filePath, file)
 }
 
-// Read returns the journal for homeDir, oldest first.
+// Read returns the journal for homeDir, or every journal when it is empty, the oldest entry first.
 func (s *FileJournalStore) Read(ctx context.Context, homeDir string) ([]contracts.JournalEntry, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -88,9 +89,22 @@ func (s *FileJournalStore) Read(ctx context.Context, homeDir string) ([]contract
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	file, err := s.load(s.File(homeDir))
-	if err != nil {
-		return nil, err
+	paths := []string{s.File(homeDir)}
+	if strings.TrimSpace(homeDir) == "" {
+		others, err := filepath.Glob(filepath.Join(s.paths.JournalsDir, "*.json"))
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, others...)
 	}
-	return file.Entries, nil
+	entries := []contracts.JournalEntry{}
+	for _, path := range paths {
+		file, err := s.load(path)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, file.Entries...)
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].TS < entries[j].TS })
+	return entries, nil
 }

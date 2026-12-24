@@ -82,9 +82,9 @@ func TestUnchangedBabaLeavesNothing(t *testing.T) {
 	if err := os.Rename(filepath.Join(b.home, "copy"), b.folder(id)); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.v.saves.SetClaim(b.home, id, &contracts.RuntimeClaim{PID: 1 << 30, Port: 1}); err != nil {
+	if err := b.v.saves.SetClaim(id, &contracts.RuntimeClaim{PID: 1 << 30, Port: 1}); err != nil {
 		t.Fatal(err)
 	}
-	b.start(t.TempDir())
+	b.start(b.v.dataDir)
 	gone("after a crash and a new start")
 }

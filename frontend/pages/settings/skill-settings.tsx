@@ -16,7 +16,7 @@ function AboutRow({ label, value, mono = false }: { readonly label: string; read
 }
 
 export function SkillSettingsPanel({ skill }: { readonly skill: string }) {
-  const { bootstrap, home, resolvedDark, skillEntries, skills } = useStudio()
+  const { bootstrap, here, resolvedDark, skillEntries, skills } = useStudio()
   const entry = skillEntries.find((e) => e.skill === skill)
   const apiSkill = skills.find((s) => s.name === skill)
 
@@ -24,10 +24,10 @@ export function SkillSettingsPanel({ skill }: { readonly skill: string }) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
         <iframe
-          key={`${skill}:${home.slug}`}
+          key={`${skill}:${here}`}
           title={`${skill} settings`}
           data-skill-settings-frame={skill}
-          src={settingsPageUrl(skill, home.slug, bootstrap.port)}
+          src={settingsPageUrl(skill, here ?? "", bootstrap.port)}
           style={{ colorScheme: resolvedDark ? "dark" : "light" }}
           className="block h-full w-full flex-1 border-0 bg-background"
         />
@@ -58,7 +58,7 @@ export function SkillSettingsPanel({ skill }: { readonly skill: string }) {
             <AboutRow label="Name" value={title !== skill ? `${title} (${skill})` : skill} />
             {apiSkill?.versionLabel && <AboutRow label="Version" value={apiSkill.versionLabel} mono />}
             <AboutRow label="Blueprint" value={blueprintLabel} />
-            <AboutRow label="Source" value="Home" />
+            <AboutRow label="Source" value="Folder" />
             {pw?.path && <AboutRow label="Path" value={pw.path} mono />}
             {pw && (
               <AboutRow

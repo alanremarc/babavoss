@@ -2,62 +2,36 @@
 
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "babavoss/ui"
-import type { ApiBabaSummary, ApiHomeSummary, StudioBootstrap } from "../../sdk/contracts/index.ts"
+import type { ApiBabaSummary, ApiFolder } from "../../sdk/contracts/index.ts"
 import { babaName, changeOf } from "../core/babas.ts"
-import { homePath, isPathQuery, pathOfUrl, placeLabel } from "../core/homes.ts"
+import { folderAt, folderLabel, isPathQuery } from "../core/folders.ts"
 import {
   firstLevel,
   firstSelected,
-  homeForFile,
+  folderForFile,
   type Level,
-  levelUp,
+  pageLevel,
   paletteGroups,
   type PaletteRow,
   type PaletteWorld,
   rowsOf,
   stepRow,
 } from "../core/palette.ts"
-import { type SkillEntry, skillPageOf } from "../core/skill-entry.ts"
+import { skillPageOf } from "../core/skill-entry.ts"
+import { folderOf, placeIn } from "../core/studio-routes.ts"
 import { vossFacts } from "../core/voss-facts.ts"
-import { errorText } from "../core/words.ts"
-import { HomeMark, HomeName } from "../parts/home-face.tsx"
+import { FolderMark, FolderName } from "../parts/folder-face.tsx"
 import { VossMark } from "../parts/voss-face.tsx"
 import { isPaletteCovered } from "../parts/dom.ts"
-import { pickedHome, pickHome } from "../tab/picked-home.ts"
+import { useStudio } from "../tab/context.ts"
+import { startKey } from "../tab/use-babas.ts"
 import { readUsed } from "../tab/used-babas.ts"
-import type { VossApi } from "../voss/connection.ts"
-import * as requests from "../voss/requests.ts"
 import { usePlaceAt } from "../voss/use-place-at.ts"
-import type { VossHoldings } from "../voss/use-voss.ts"
-import { BabaMenuElsewhere } from "./baba-menu.tsx"
-import { HomeMenu } from "./home-menu.tsx"
+import { FolderMenu } from "./folder-menu.tsx"
 import { Menu, type MenuOf } from "./menu.tsx"
 import { PaletteLine, rowId } from "./palette-row.tsx"
 import { SkillMenu } from "./skill-menu.tsx"
 import { VossMenu } from "./voss-menu.tsx"
-
-/** The home this browser tab shows. What is done in it needs no new page, and is known best here. */
-export interface OwnHome {
-  readonly home: ApiHomeSummary
-  readonly babas: readonly ApiBabaSummary[]
-  readonly entries: readonly SkillEntry[]
-  readonly inViewId: string | null
-  readonly previousId: string | null
-  readonly openingIds: ReadonlySet<string>
-  readonly unreadIds: ReadonlySet<string>
-  /** On their way in or out. */
-  readonly busyIds: ReadonlySet<string>
-  /** Skills whose new baba is on its way. */
-  readonly openingSkills: ReadonlySet<string>
-  readonly onPick: (baba: ApiBabaSummary) => void
-  readonly onNew: (skill: string) => void
-  readonly onGive: (file: string) => Promise<void>
-  /** Shows a page of this home or of the voss, in this tab. */
-  readonly go: (place: string) => void
-  readonly babaMenu: (baba: ApiBabaSummary) => MenuOf
-}
-
-const NONE: ReadonlySet<string> = new Set()
 
 function useNow(everyMs: number): number {
   const [now, setNow] = useState(() => Date.now())
@@ -89,7 +63,7 @@ function verbOf(row: PaletteRow, inView: boolean, atVoss: boolean): string {
     case "file":
       return "New baba"
     case "voss":
-      return atVoss ? "Menu" : "Every home"
+      return atVoss ? "Menu" : "Every folder"
     default:
       return "Open"
   }
@@ -102,10 +76,8 @@ function detailOf(row: PaletteRow | undefined): string {
       return [babaName(row.baba), row.baba.updateFailed || changeOf(row.baba)].filter(Boolean).join(". ")
     case "firmware":
       return row.entry.description
-    case "home":
-      return row.home.displayPath ?? row.home.path
-    case "worktree":
-      return row.worktree.displayPath
+    case "folder":
+      return row.folder.displayPath
     case "file":
       return row.place.hasUi ? row.place.displayPath : `It has no screen, only text for agents. ${row.place.displayPath}`
     default:
@@ -114,35 +86,49 @@ function detailOf(row: PaletteRow | undefined): string {
 }
 
 export function Palette({
-  bootstrap,
-  api,
-  holdings,
-  own,
   alone,
-  lostConnection = false,
-  onProblem,
+  inViewId,
+  previousId,
+  babaMenu,
+  onPick,
   onClose,
 }: {
-  readonly bootstrap: StudioBootstrap
-  readonly api: VossApi
-  readonly holdings: VossHoldings
-  /** Null on the voss's own page. */
-  readonly own: OwnHome | null
   /** Nothing is in view, so the palette is the page and stays open. */
   readonly alone: boolean
-  readonly lostConnection?: boolean
-  readonly onProblem: (text: string) => void
+  readonly inViewId: string | null
+  /** The baba that was in view before that one, or last when none is. */
+  readonly previousId: string | null
+  readonly babaMenu: (baba: ApiBabaSummary) => MenuOf
+  readonly onPick: (baba: ApiBabaSummary) => void
   readonly onClose: () => void
 }) {
+  const {
+    api,
+    babas,
+    bootstrap,
+    closingIds,
+    entriesIn,
+    folders,
+    giveFile,
+    here,
+    look,
+    navigate,
+    newBaba,
+    openingIds,
+    pendingIds,
+    route,
+    startingKeys,
+    unreadIds,
+    worktrees,
+  } = useStudio()
   const voss = vossFacts(bootstrap)
   const now = useNow(30_000)
-  const ownSlug = own?.home.slug ?? null
-  const [level, setLevel] = useState<Level>(() => firstLevel(alone, ownSlug, pickedHome()))
+  const [lookedAt, setLookedAt] = useState<Level>(() => firstLevel(here))
+  // As the page, the palette stands where the address says.
+  const level = alone ? pageLevel(folderOf(route)) : lookedAt
   const [query, setQuery] = useState("")
   /** Null until the person moves, so the palette can propose a row. */
   const [picked, setPicked] = useState<string | null>(null)
-  /** The row that waits for the voss, or for another page. */
-  const [busyKey, setBusyKey] = useState<string | null>(null)
   const [usedAt] = useState(readUsed)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -151,34 +137,28 @@ export function Palette({
   /** Enter was pressed on a path the voss has not answered for yet. */
   const waitsForPlace = useRef(false)
 
-  const world = useMemo<PaletteWorld>(() => {
-    const { homes, worktrees, babas, firmware } = holdings
-    const others = own ? homes.filter((home) => home.slug !== own.home.slug) : homes
-    const ownIds = new Set(own?.babas.map((baba) => baba.babaId))
-
-    return {
-      homes: own ? [own.home, ...others] : homes,
-      worktrees,
-      babas: own ? [...own.babas, ...babas.filter((baba) => !ownIds.has(baba.babaId) && !isIn(baba, own.home.slug))] : babas,
-      firmware: own ? new Map([...firmware, [own.home.slug, own.entries]]) : firmware,
-      ownSlug: own?.home.slug ?? null,
-      inViewId: own?.inViewId ?? null,
-      previousId: own?.previousId ?? null,
-      usedAt,
-      openingIds: own?.openingIds ?? NONE,
-      vossName: voss.name,
-    }
-  }, [holdings, own, usedAt, voss.name])
+  const world = useMemo<PaletteWorld>(
+    () => ({ folders, worktrees, babas, firmware: entriesIn, here, inViewId, previousId, usedAt, openingIds, vossName: voss.name }),
+    [babas, entriesIn, folders, here, inViewId, openingIds, previousId, usedAt, voss.name, worktrees],
+  )
 
   const atVoss = level.kind === "voss" && !query.trim()
   const isPath = isPathQuery(query)
-  const fileSlug = homeForFile(world, level)
-  const { place, problem, waiting } = usePlaceAt(api, isPath ? query.trim() : null, fileSlug)
+  const into = folderForFile(world, level)
+  const { place, problem, waiting } = usePlaceAt(api, isPath ? query.trim() : null, into)
   const groups = paletteGroups(world, level, query, place)
   const rows = rowsOf(groups)
   const selected = picked && rows.some((row) => row.key === picked) ? picked : firstSelected(world, level, query, groups)
   const current = rows.find((row) => row.key === selected)
-  const inside = level.kind === "home" ? world.homes.find((home) => home.slug === level.slug) : undefined
+  const inside = level.kind === "folder" ? folderAt([...folders, ...worktrees], level.path) : undefined
+
+  // A folder that is not listed yet, or that no baba points at, has its firmware read when the person looks inside.
+  const lookedInside = level.kind === "folder" ? level.path : isPath && place?.kind === "folder" ? place.path : null
+  useEffect(() => {
+    if (lookedInside) {
+      void look(lookedInside)
+    }
+  }, [look, lookedInside])
 
   // Opened over a baba, the focus is still in its frame.
   useEffect(() => inputRef.current?.focus({ preventScroll: true }), [])
@@ -204,101 +184,56 @@ export function Palette({
 
   const goTo = (next: Level) => {
     if (alone) {
-      // A tab that was reloaded stands where it stood.
-      pickHome(next.kind === "home" && next.slug === ownSlug ? next.slug : null)
+      navigate(placeIn("/", next.kind === "folder" ? next.path : null))
+    } else {
+      setLookedAt(next)
     }
-    setLevel(next)
     type("")
     inputRef.current?.focus({ preventScroll: true })
   }
 
-  /** Runs what ends in another page. The row stays busy until that page is there. */
-  const leaveBy = async (key: string, run: () => Promise<string>) => {
-    if (busyKey) {
-      return
-    }
-    setBusyKey(key)
-    try {
-      location.assign(await run())
-    } catch (err) {
-      setBusyKey(null)
-      onProblem(errorText(err))
-    }
-  }
-
-  const openHome = (slug: string) => {
-    pickHome(slug)
-    if (own && slug === ownSlug) {
-      if (alone) {
-        goTo({ kind: "home", slug })
-      } else {
-        own.go("/")
-      }
-    } else {
-      location.assign(homePath(slug))
-    }
-  }
-
-  const addHome = (key: string, path: string) =>
-    leaveBy(key, async () => {
-      const { slug } = await requests.addHome(api, path)
-      pickHome(slug)
-
-      return homePath(slug)
-    })
-
-  const makeBaba = (key: string, entry: SkillEntry, slug: string) => {
-    if (own && slug === ownSlug) {
-      own.onNew(entry.skill)
-    } else {
-      void leaveBy(key, async () => pathOfUrl((await requests.openBaba(api, slug, entry.skill)).studioUrl))
-    }
-  }
-
-  const giveFile = async (key: string, file: string, slug: string) => {
-    if (own && slug === ownSlug) {
-      setBusyKey(key)
-      await own.onGive(file)
-      setBusyKey(null)
-    } else {
-      await leaveBy(key, async () => pathOfUrl((await requests.giveFile(api, slug, file)).studioUrl))
-    }
+  /** Shows a place in this tab. A palette that is the page already starts over there. */
+  const go = (to: string) => {
+    navigate(to)
+    type("")
   }
 
   /** Opens the menu of the selected row. */
   const openMenu = () => listRef.current?.querySelector<HTMLElement>('[aria-selected="true"] [data-actions]')?.click()
 
+  const isBusy = (row: PaletteRow): boolean => {
+    switch (row.kind) {
+      case "baba":
+        return pendingIds.has(row.baba.babaId) || closingIds.has(row.baba.babaId)
+      case "firmware":
+        return startingKeys.has(startKey(row.entry.skill, row.into))
+      case "file":
+        return startingKeys.has(startKey(row.place.path, row.into))
+      default:
+        return false
+    }
+  }
+
   const run = (row: PaletteRow) => {
-    if (busyKey) {
+    if (isBusy(row)) {
       return
     }
     switch (row.kind) {
       case "baba":
-        if (own && row.slug === ownSlug) {
-          own.onPick(row.baba)
-        } else {
-          setBusyKey(row.key)
-          location.assign(pathOfUrl(row.baba.studioUrl))
-        }
+        onPick(row.baba)
         break
       case "firmware":
         if (row.entry.opensBabas) {
-          makeBaba(row.key, row.entry, row.slug)
+          void newBaba(row.entry.skill, row.into)
         } else {
-          own?.go(skillPageOf(row.entry))
+          go(placeIn(skillPageOf(row.entry), row.into))
         }
         break
-      case "home":
-        openHome(row.home.slug)
-        break
-      case "worktree":
-        void addHome(row.key, row.worktree.path)
-        break
       case "folder":
-        void addHome(row.key, row.place.path)
+        go(placeIn("/", row.folder.path))
         break
       case "file":
-        void giveFile(row.key, row.place.path, row.slug)
+        void giveFile(row.place.path, row.into)
         break
       case "voss":
         if (atVoss) {
@@ -340,14 +275,14 @@ export function Palette({
       } else if (current) {
         run(current)
       }
-    } else if (e.key === "Tab" && plain && current?.kind === "home") {
+    } else if (e.key === "Tab" && plain && current?.kind === "folder") {
       e.preventDefault()
-      goTo({ kind: "home", slug: current.home.slug })
+      goTo({ kind: "folder", path: current.folder.path })
     } else if (e.key === "Backspace" && !query && level.kind !== "voss") {
       e.preventDefault()
       // A key held down to clear the text stops there.
       if (!e.repeat) {
-        goTo(levelUp(level))
+        goTo({ kind: "voss" })
       }
     } else if ((e.key === "ArrowRight" && plain && atEnd) || e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
       e.preventDefault()
@@ -359,81 +294,61 @@ export function Palette({
         onClose()
       } else if (query) {
         type("")
-      } else if (level.kind === "home") {
-        goTo(levelUp(level))
+      } else if (level.kind === "folder") {
+        goTo({ kind: "voss" })
       }
     }
   }
 
-  const openedLast = world.homes.reduce<ApiHomeSummary | undefined>((last, home) => (!last || home.lastSeenAt > last.lastSeenAt ? home : last), undefined)
-  // The pages of the voss are shown inside a home: this tab's own, or the one opened last.
-  const goVoss = own?.go ?? (openedLast ? (to: string) => location.assign(homePath(openedLast.slug, to)) : undefined)
-  const vossMenu: MenuOf = (close) => <VossMenu voss={voss} go={goVoss} close={close} />
-  const homeMenu =
-    (home: ApiHomeSummary): MenuOf =>
-    (close) => (
-      <HomeMenu
-        home={home}
-        voss={voss}
-        api={api}
-        inView={level.kind === "home" && level.slug === home.slug}
-        go={(to) => (to === "/" ? openHome(home.slug) : own && home.slug === ownSlug ? own.go(to) : location.assign(homePath(home.slug, to)))}
-        onProblem={onProblem}
-        close={close}
-      />
-    )
+  const vossMenu: MenuOf = (close) => <VossMenu voss={voss} go={go} close={close} />
+  const folderMenu =
+    (folder: ApiFolder): MenuOf =>
+    (close) => <FolderMenu folder={folder} inView={folder.path === inside?.path} go={go} close={close} />
   const menuOf = (row: PaletteRow): MenuOf | null => {
     switch (row.kind) {
       case "baba":
-        return own && row.slug === ownSlug ? own.babaMenu(row.baba) : () => <BabaMenuElsewhere baba={row.baba} />
+        return babaMenu(row.baba)
       case "firmware":
         return (close) => (
-          <SkillMenu
-            entry={row.entry}
-            go={(to) => (own && row.slug === ownSlug ? own.go(to) : location.assign(homePath(row.slug, to)))}
-            onNew={() => makeBaba(row.key, row.entry, row.slug)}
-            close={close}
-          />
+          <SkillMenu entry={row.entry} go={(to) => go(placeIn(to, row.into))} onNew={() => void newBaba(row.entry.skill, row.into)} close={close} />
         )
-      case "home":
-        return homeMenu(row.home)
+      case "folder":
+        return folderMenu(row.folder)
       case "voss":
         return vossMenu
       default:
         return null
     }
   }
-  const isBusy = (row: PaletteRow): boolean =>
-    busyKey === row.key ||
-    (row.kind === "baba" && Boolean(own?.busyIds.has(row.baba.babaId))) ||
-    (row.kind === "firmware" && row.slug === ownSlug && Boolean(own?.openingSkills.has(row.entry.skill)))
 
-  const unknown = bootstrap.initial.unknownHome
-  const status = lostConnection
-    ? "Reconnecting"
-    : isPath && waiting
-      ? ""
-      : isPath && place?.kind === "firmware" && !fileSlug
-        ? `${place.name}: ${place.description ?? ""} Go into a home first, then give this path to make a baba there.`
-        : isPath && problem && rows.length === 0
-          ? problem.slice(0, 1).toUpperCase() + problem.slice(1)
-          : rows.length > 0 && !(world.homes.length === 0 && !query)
-            ? alone && unknown && !query
-              ? `This voss has no home named ${unknown}`
-              : ""
-            : query.trim()
-              ? "Nothing matches"
-              : level.kind === "home"
-                ? "This home has no babas yet, and no firmware to make one from. Type the path of a firmware file, or ask your agent to write one."
-                : "No home is open yet. Type the path of a folder to open it as one."
-  const name = inside ? `Find in ${placeLabel(inside)}` : "Find a baba or a home, or type a path"
+  const statusLine = (): string => {
+    if (isPath) {
+      return waiting
+        ? ""
+        : place?.kind === "firmware" && !into
+          ? `${place.name}: ${place.description ?? ""} Go into a folder first, then give this path to make a baba there.`
+          : problem && rows.length === 0
+            ? problem.slice(0, 1).toUpperCase() + problem.slice(1)
+            : ""
+    }
+    if (query.trim()) {
+      return rows.length === 0 ? "Nothing matches" : ""
+    }
+    if (level.kind === "folder" && rows.every((row) => row.kind === "folder")) {
+      return "This folder has no babas yet, and no firmware to make one from. Type the path of a firmware file, or ask your agent to write one."
+    }
+
+    return level.kind === "voss" && folders.length === 0 ? "This voss has no babas yet. Type the path of a folder to start one there." : ""
+  }
+  const status = statusLine()
+  const name = inside ? `Find in ${folderLabel(inside)}` : "Find a baba or a folder, or type a path"
   const detail = detailOf(current)
 
   return (
     <section
       role={alone ? undefined : "dialog"}
       aria-modal={alone ? undefined : true}
-      aria-label={alone ? "Babas and homes" : "Switch to a baba"}
+      aria-label={alone ? "Babas and folders" : "Switch to a baba"}
       data-slot="palette"
       data-level={level.kind}
       onPointerDown={(e) => {
@@ -451,7 +366,7 @@ export function Palette({
             type="button"
             tabIndex={-1}
             data-slot="palette-voss"
-            aria-label={`${voss.name}: every home`}
+            aria-label={`${voss.name}: every folder`}
             title={voss.name}
             onClick={() => goTo({ kind: "voss" })}
             className="cursor-pointer text-muted-foreground hover:text-foreground"
@@ -460,11 +375,11 @@ export function Palette({
           </button>
         </Menu>
         {inside && (
-          <Menu menu={homeMenu(inside)} side="bottom" data-slot="palette-inside" className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-1.5">
+          <Menu menu={folderMenu(inside)} side="bottom" data-slot="palette-inside" className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-1.5">
             <span className="text-subtle-foreground select-none">/</span>
-            <HomeMark place={inside} />
+            <FolderMark folder={inside} />
             <span className="flex min-w-0 items-baseline gap-1.5 font-medium">
-              <HomeName place={inside} />
+              <FolderName folder={inside} />
             </span>
             <span className="text-subtle-foreground select-none">/</span>
           </Menu>
@@ -505,8 +420,8 @@ export function Palette({
                 state={{
                   selected: row.key === selected,
                   busy: isBusy(row),
-                  inView: row.kind === "baba" && row.baba.babaId === world.inViewId,
-                  unread: row.kind === "baba" && Boolean(own?.unreadIds.has(row.baba.babaId)),
+                  inView: row.kind === "baba" && row.baba.babaId === inViewId,
+                  unread: row.kind === "baba" && unreadIds.has(row.baba.babaId),
                   named: query.trim() !== "",
                   now,
                   atVoss,
@@ -515,7 +430,7 @@ export function Palette({
                 vossName={voss.name}
                 onSelect={() => setPicked(row.key)}
                 onRun={() => run(row)}
-                onEnter={row.kind === "home" ? () => goTo({ kind: "home", slug: row.home.slug }) : undefined}
+                onEnter={row.kind === "folder" ? () => goTo({ kind: "folder", path: row.folder.path }) : undefined}
               />
             ))}
           </div>
@@ -530,8 +445,8 @@ export function Palette({
           {detail}
         </span>
         <span aria-hidden className="flex shrink-0 items-center gap-3">
-          {current && <Key name="↵">{verbOf(current, current.kind === "baba" && current.baba.babaId === world.inViewId, atVoss)}</Key>}
-          {current?.kind === "home" && <Key name="Tab">Look inside</Key>}
+          {current && <Key name="↵">{verbOf(current, current.kind === "baba" && current.baba.babaId === inViewId, atVoss)}</Key>}
+          {current?.kind === "folder" && <Key name="Tab">Look inside</Key>}
           {current && menuOf(current) && !(current.kind === "voss" && atVoss) && <Key name="→">Menu</Key>}
           {!query && level.kind !== "voss" && <Key name="⌫">Up</Key>}
         </span>
@@ -539,5 +454,3 @@ export function Palette({
     </section>
   )
 }
-
-const isIn = (baba: ApiBabaSummary, slug: string): boolean => pathOfUrl(baba.studioUrl).split("/")[1] === encodeURIComponent(slug)

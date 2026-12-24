@@ -3,14 +3,10 @@ package voss
 
 import (
 	"context"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
@@ -103,59 +99,20 @@ func TestBirthSurvivesABadRule(t *testing.T) {
 	}
 }
 
-func TestUnbornAndCopiedBabasAreBornInPlace(t *testing.T) {
+func TestNamesAreUniqueInTheVoss(t *testing.T) {
 	b := newCounterBench(t)
-	b.built(withBirth(`({ seed }) => ({ avatar: '` + testSVG + `'.replace("ID", seed) })`))
-	write := func(home, id string, extra map[string]any) {
-		env := map[string]any{"schemaVersion": 1, "babaId": id, "skill": "counter", "homeDir": home, "gen": 4, "savedAt": "2026-12-01T00:00:00.000Z", "state": map[string]any{"n": 4}}
-		for k, v := range extra {
-			env[k] = v
-		}
-		raw, _ := json.Marshal(env)
-		writeFile(t, filepath.Join(stores.BabaDir(home, id), "state.json"), raw)
-	}
-	write(b.home, "counter-old", nil)
-	write(b.home, "counter-named", map[string]any{"name": "Film check", "chosen": true, "gen": 0})
-
-	waitFor(t, func() bool {
-		old, named := b.row(b.v, "counter-old"), b.row(b.v, "counter-named")
-		return b.saved("counter-old").Avatar != "" && b.saved("counter-named").Avatar != "" && old.Name != "" && named != nil
-	})
-	old, named := b.saved("counter-old"), b.saved("counter-named")
-	if old.Name != core.DefaultName("counter-old", []string{"Film check"}) || old.Avatar != svgCalled("counter-old") || old.Chosen || old.Gen != 4 || old.SavedAt != "2026-12-01T00:00:00.000Z" {
-		t.Fatalf("old: %+v", old)
-	}
-	if named.Name != "Film check" || named.Avatar != svgCalled("counter-named") || !named.Chosen || named.Gen != 0 {
-		t.Fatalf("named: %+v", named)
-	}
-	b.expect(b.v, "counter-old", "v1", 4, 4)
-
-	// A copy is a baba of its own.
-	second := t.TempDir()
-	if err := os.CopyFS(stores.BabaDir(second, "counter-named"), os.DirFS(stores.BabaDir(b.home, "counter-named"))); err != nil {
+	b.built(withBirth(`() => ({ name: "Kuro" })`))
+	other := t.TempDir()
+	makeSkill(t, other, "counter", withBirth(`() => ({ name: "Kuro" })`))
+	first := b.open(b.v, "")
+	second, err := b.v.openBaba(context.Background(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: other})
+	if err != nil {
 		t.Fatal(err)
 	}
-	write(second, "counter-old", map[string]any{"homeDir": b.home, "name": old.Name, "avatar": old.Avatar})
-	if _, err := b.v.addHome(context.Background(), contracts.ApiAddHomeRequest{Path: second}); err != nil {
-		t.Fatal(err)
+	if name := b.row(b.v, first).Name; name != "Kuro" || second.Name == name || second.Name == "" {
+		t.Fatalf("two folders gave the names %q and %q", name, second.Name)
 	}
-	waitFor(t, func() bool {
-		res, _ := b.v.listBabas(context.Background(), true, false)
-		copies := b.v.babasIn(res.Babas, second)
-		born := 0
-		for _, row := range copies {
-			env := b.saved(row.BabaID)
-			if env == nil || env.Avatar == "" {
-				continue
-			}
-			if row.BabaID == "counter-old" || env.Name == old.Name || env.Name == "Film check" || env.Avatar != core.DefaultAvatar(row.BabaID) {
-				t.Fatalf("the copy is %+v", env)
-			}
-			born++
-		}
-		return born == 2 && len(copies) == 2
-	})
-	if again := b.saved("counter-old"); again.Name != old.Name || again.Avatar != old.Avatar {
-		t.Fatalf("the copy changed the original: %+v", again)
+	if !strings.Contains(b.logs.String(), "is taken in this voss") {
+		t.Fatalf("logs %q", b.logs.String())
 	}
 }

@@ -63,7 +63,7 @@ func New(opts Options) *Voss {
 		checkouts:     git.Checkouts,
 		history:       git.History{},
 		vms:           opts.VMRunner,
-		homes:         stores.NewFileHomeStore(paths),
+		saves:         stores.NewFileBabaStore(paths),
 		settings:      stores.NewFileSettingsStore(paths),
 		auditSettings: stores.NewFileAuditSettingsStore(paths),
 		audit:         stores.NewFileAuditLog(paths),
@@ -91,9 +91,8 @@ func New(opts Options) *Voss {
 		screenGrace: cmp.Or(opts.ScreenGrace, 1500*time.Millisecond),
 	}
 
-	// Without a home of its own, the voss takes the folder it was started in.
+	// Without a folder of its own, the voss takes the one it was started in.
 	v.defaultHomeDir = disk.Abs(strings.TrimSpace(opts.DefaultHomeDir))
-	v.saves = stores.NewFileBabaStore(v.knownHomes)
 	v.open.restore(v.self)
 	v.hostCalls = hostcalls.NewRunner(v.appendAudit, v.gateCall)
 

@@ -1,4 +1,4 @@
-// One skill of a home as Studio shows it: its promptware, its blueprint, and its babas
+// One skill of a folder as Studio shows it: its promptware, its blueprint, and its babas
 
 import type { ApiBabaSummary, ApiSkillSummary, SkillSummary } from "../../sdk/contracts/index.ts"
 import { listBabas } from "./babas.ts"
@@ -20,7 +20,7 @@ export interface SkillEntry {
   readonly babas: readonly ApiBabaSummary[]
 }
 
-/** Every skill the home has, or has babas of: those that open babas first, then by name. */
+/** Every skill the folder has, or has babas of: those that open babas first, then by name. */
 export function skillEntriesOf(
   skills: readonly ApiSkillSummary[],
   promptware: readonly SkillSummary[],

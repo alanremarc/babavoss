@@ -63,7 +63,7 @@ export interface ActContext {
 export interface BirthInput {
   /** Follows from the baba's id. The same input must give the same answer. */
   readonly seed: string
-  /** The names of the other babas in the home. */
+  /** The names of the other babas of the voss. */
   readonly taken: readonly string[]
 }
 

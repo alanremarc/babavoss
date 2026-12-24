@@ -27,7 +27,7 @@ export interface SavedBaba extends Birth {
   readonly title?: string
   /** A person or an agent picked the name or the avatar after birth. */
   readonly chosen?: boolean
-  /** A note only: the folder's place decides the home, because a home can move. */
+  /** The folder the baba points at. */
   readonly homeDir: string
   readonly gen: number
   readonly savedAt: string

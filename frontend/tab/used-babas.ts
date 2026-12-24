@@ -1,4 +1,4 @@
-// When the person last had each baba in view, in whichever tab: kept by the browser for every home of the voss
+// When the person last had each baba in view, in whichever tab: kept by the browser
 
 const KEY = "studio.used"
 /** Older ones are forgotten beyond this many. */

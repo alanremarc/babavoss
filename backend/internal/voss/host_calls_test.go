@@ -146,7 +146,7 @@ func TestHeldCallApprove(t *testing.T) {
 	res := b.act("send", 0)
 	if res.OK || res.Status != 202 || res.Waiting == nil || res.Waiting.Label != "Post comment" ||
 		res.Waiting.Cause.Actor != contracts.AuditActorAgent || res.Waiting.Cause.Action != "send" ||
-		res.Waiting.StudioURL != fmt.Sprintf("http://localhost:%d/%s/audit", b.port, filepath.Base(b.home)) {
+		res.Waiting.StudioURL != b.v.studioURL(b.babaID, b.v.liveBaba(b.babaID).facts().name) {
 		t.Fatalf("expected a plain waiting answer, got %+v", res)
 	}
 	held := b.held()
@@ -216,8 +216,9 @@ func TestHeldCallDeclineAndOff(t *testing.T) {
 
 func TestHeldCallDroppedWhenBabaCloses(t *testing.T) {
 	b := newMailBench(t, "")
-	res := b.act("send", 0)
-	if _, err := b.v.closeBaba(context.Background(), b.babaID, ""); err != nil {
+	b.act("note", 0) // a baba in which nothing changed takes its log along
+	res := b.act("send", 1)
+	if _, err := b.v.closeBaba(context.Background(), b.babaID); err != nil {
 		t.Fatal(err)
 	}
 	pollUntil(t, 5*time.Second, 5*time.Millisecond, "the held call to go", func() bool { return len(b.held()) == 0 })

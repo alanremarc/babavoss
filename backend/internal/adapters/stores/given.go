@@ -1,4 +1,4 @@
-// FileGivenStore: the firmware files each home was given, in given.json.
+// FileGivenStore: the firmware files the voss was given outside any skill, in given.json.
 package stores
 
 import (
@@ -11,7 +11,7 @@ import (
 
 var _ contracts.GivenStore = (*FileGivenStore)(nil)
 
-// FileGivenStore keeps the paths in the data folder, never in a home, since they are true on this machine only.
+// FileGivenStore keeps the paths in the data folder.
 type FileGivenStore struct {
 	mu   sync.Mutex
 	path string
@@ -24,37 +24,28 @@ func NewFileGivenStore(paths DataPaths) *FileGivenStore {
 
 type givenFile struct {
 	SchemaVersion int `json:"schemaVersion"`
-	// Homes holds the paths by the folder of the home, the last one given first.
-	Homes map[string][]string `json:"homes"`
+	// Paths holds the last one given first.
+	Paths []string `json:"paths"`
 }
 
-func (s *FileGivenStore) load() (givenFile, error) {
-	held := givenFile{SchemaVersion: 1}
+// Paths returns the paths, the last one given first.
+func (s *FileGivenStore) Paths() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var held givenFile
 	_, err := readNamedJSON(s.path, &held)
-	if held.Homes == nil {
-		held.Homes = make(map[string][]string)
-	}
-	return held, err
+	return held.Paths, err
 }
 
-// Paths returns the paths given to a home, the last one first.
-func (s *FileGivenStore) Paths(homeDir string) ([]string, error) {
+// Give remembers a path, before every path given earlier.
+func (s *FileGivenStore) Give(file string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	held, err := s.load()
-	return held.Homes[files.Abs(homeDir)], err
-}
-
-// Give remembers a path for a home, before every path it was given earlier.
-func (s *FileGivenStore) Give(homeDir, file string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	held, err := s.load()
-	if err != nil {
+	var held givenFile
+	if _, err := readNamedJSON(s.path, &held); err != nil {
 		return err
 	}
-	home, file := files.Abs(homeDir), files.Abs(file)
-	others := slices.DeleteFunc(held.Homes[home], func(given string) bool { return given == file })
-	held.Homes[home] = append([]string{file}, others...)
-	return writeJSON(s.path, held)
+	file = files.Abs(file)
+	others := slices.DeleteFunc(held.Paths, func(given string) bool { return given == file })
+	return writeJSON(s.path, givenFile{SchemaVersion: 1, Paths: append([]string{file}, others...)})
 }

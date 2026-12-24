@@ -56,7 +56,7 @@ type Description struct {
 // what to call it until it has said so.
 type DescribeProgram func(ctx context.Context, name, code string) (Description, error)
 
-// SkillSourceKind says whether a skill lies in the home or in one of the folders for every home.
+// SkillSourceKind says whether a skill is the person's own, or else lies in the folder or was given.
 type SkillSourceKind string
 
 const (
@@ -96,7 +96,7 @@ type DiscoveredSkill struct {
 	Broken string
 }
 
-// SkillScope says whose skills are meant: a home's, the person's, or both.
+// SkillScope says whose skills are meant: a folder's, the person's, or both.
 type SkillScope string
 
 const (

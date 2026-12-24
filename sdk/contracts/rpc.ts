@@ -82,47 +82,25 @@ export interface ApiSkillSummary {
   readonly avatar: string
 }
 
-export interface HomeRecord {
-  readonly slug: string
-  readonly name: string
-  readonly path: string
-  readonly addedAt: string
-  readonly lastSeenAt: string
-}
-
-export interface ApiHomeSummary extends HomeRecord {
-  readonly displayPath?: string
-  readonly isGit?: boolean
-  readonly isWorktree?: boolean
-  readonly branch?: string
-  readonly repoRoot?: string
-  readonly exists: boolean
-  /** Names the home from the outside in: `voss/home`, where a git worktree is `repository@branch`. */
-  readonly address?: string
-  readonly skillCount: number
-  readonly openBabas: number
-  readonly savedBabas: number
-}
-
-export interface ApiHomesResponse {
-  readonly homes: readonly ApiHomeSummary[]
-  /** The checkouts of the homes' repositories that no home was opened in yet. */
-  readonly worktrees?: readonly ApiWorktree[]
-}
-
-/** A checkout of a repository that is no home yet. The main one is no worktree. */
-export interface ApiWorktree {
+/** A folder as Studio lists it. */
+export interface ApiFolder {
   readonly name: string
   readonly path: string
   readonly displayPath: string
+  /** Babas still point at the folder, and it is gone. */
+  readonly missing?: boolean
   readonly isWorktree?: boolean
   readonly branch?: string
-  readonly repoRoot: string
+  /** The main checkout, also for a worktree. Absent without git. */
+  readonly repoRoot?: string
 }
 
-export interface ApiAddHomeRequest {
-  readonly path: string
-  readonly name?: string
+/** `GET /__api/folders?homeDir=<dir>`. */
+export interface ApiFoldersResponse {
+  /** Those that babas point at, the one with the newest change first, and the one asked for. */
+  readonly folders: readonly ApiFolder[]
+  /** The other checkouts of their repositories, which no baba points at. */
+  readonly worktrees: readonly ApiFolder[]
 }
 
 export interface ApiSkillsResponse {
@@ -133,6 +111,7 @@ export interface ApiBabaSummary {
   readonly babaId: string
   readonly skill: string
   readonly title?: string
+  /** The folder the baba points at. */
   readonly homeDir: string
   readonly status: BabaStatus
   readonly open?: boolean
@@ -154,15 +133,13 @@ export interface ApiBabaSummary {
   readonly updateFailed?: string
   /** Another voss runs this baba now. */
   readonly runsElsewhere?: boolean
-  /** Names the baba from the outside in: `voss/home/baba`. Absent while its home is not known to the voss. */
-  readonly address?: string
+  /** Names the baba from the outside in: `voss/baba`. */
+  readonly address: string
 }
 
 /** `POST /__api/babas/<babaId>/rename`. An empty name brings back the one from birth. */
 export interface ApiRenameBabaRequest {
   readonly name: string
-  readonly home?: string
-  readonly homeDir?: string
 }
 
 export interface ApiRenameBabaResponse {
@@ -174,8 +151,6 @@ export interface ApiRenameBabaResponse {
 /** `POST /__api/babas/<babaId>/avatar`. Without an SVG the baba gets a newly drawn avatar. */
 export interface ApiAvatarBabaRequest {
   readonly svg?: string
-  readonly home?: string
-  readonly homeDir?: string
 }
 
 export interface ApiAvatarBabaResponse {
@@ -191,14 +166,10 @@ export interface ApiBabasResponse {
   readonly babas: readonly ApiBabaSummary[]
 }
 
-/**
- * `POST /__api/babas`. A request names its home with `home`, a slug, or with `homeDir`, a path. This holds for every
- * request below that has both.
- */
+/** `POST /__api/babas`. A new baba points at the folder `homeDir`. */
 export interface ApiOpenBabaRequest {
   readonly skill: string
   readonly babaId?: string
-  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -213,12 +184,11 @@ export interface ApiOpenBabaResponse {
   readonly resumed: boolean
 }
 
-/** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one in the home. */
+/** `POST /__api/give`: a firmware file for the baba named by `to`, or for a new one that points at `homeDir`. */
 export interface ApiGiveRequest {
   /** An absolute path. */
   readonly file: string
   readonly to?: string
-  readonly home?: string
   readonly homeDir?: string
 }
 
@@ -227,11 +197,6 @@ export interface ApiGiveResponse extends ApiOpenBabaResponse {
 }
 
 /** `POST /__api/babas/<babaId>/close`. */
-export interface ApiCloseBabaRequest {
-  readonly home?: string
-  readonly homeDir?: string
-}
-
 export interface ApiCloseBabaResponse {
   readonly ok: true
   readonly babaId: string
@@ -240,11 +205,6 @@ export interface ApiCloseBabaResponse {
 }
 
 /** `POST /__api/babas/<babaId>/reload`. */
-export interface ApiReloadBabaRequest {
-  readonly home?: string
-  readonly homeDir?: string
-}
-
 export interface ApiReloadBabaResponse {
   readonly ok: true
   readonly babaId: string
@@ -255,11 +215,7 @@ export interface ApiReloadBabaResponse {
   readonly updateFailed?: string
 }
 
-export interface ApiResetBabaRequest {
-  readonly home?: string
-  readonly homeDir?: string
-}
-
+/** `POST /__api/babas/<babaId>/reset`. */
 export interface ApiResetBabaResponse {
   readonly ok: true
   readonly babaId: string
@@ -292,8 +248,6 @@ export interface ApiSnapshotsResponse {
 /** `POST /__api/babas/<babaId>/undo`. Without a gen the newest snapshot is put back. */
 export interface ApiUndoRequest {
   readonly gen?: number
-  readonly home?: string
-  readonly homeDir?: string
 }
 
 export interface ApiUndoResponse {
@@ -314,8 +268,6 @@ export interface ApiViewRequest {
   readonly babaId: string
   readonly route: string
   readonly full?: boolean
-  readonly home?: string
-  readonly homeDir?: string
 }
 
 export interface ApiViewResponse {
@@ -333,8 +285,6 @@ export interface ApiActRequest {
   readonly payload?: unknown
   readonly gen: number
   readonly route?: string
-  readonly home?: string
-  readonly homeDir?: string
 }
 
 export interface ApiActOkResponse {
@@ -409,8 +359,6 @@ export type ApiBatchStep =
 
 export interface ApiBatchRequest {
   readonly startGen?: number
-  readonly home?: string
-  readonly homeDir?: string
   readonly steps: readonly ApiBatchStep[]
 }
 
@@ -434,8 +382,8 @@ export interface ApiBatchResponse {
 export interface ApiAuditResponse {
   readonly babaId?: string
   readonly skill?: string
-  readonly scope?: "person" | "home" | "all"
-  readonly homeSlug?: string
+  /** The folder the record is narrowed to. */
+  readonly homeDir?: string
   readonly events: readonly AuditEvent[]
   readonly journal: readonly JournalEntry[]
   readonly report: DiagnosticReport
@@ -509,7 +457,6 @@ export interface ApiRestartResponse {
 
 export type StudioEventKind =
   | "babas_changed"
-  | "homes_changed"
   | "skills_changed"
   | "settings_changed"
   | "audit_event"
@@ -522,7 +469,7 @@ export interface StudioEvent {
   readonly payload?: unknown
 }
 
-/** `GET /__api/place?path=<typed path>`: a folder that can be opened as a home, or a firmware file. Anything else is a 404. */
+/** `GET /__api/place?path=<typed path>`: a folder, or a firmware file a baba can be made from. Anything else is a 404. */
 export interface ApiPlaceResponse {
   readonly kind: "folder" | "firmware"
   readonly path: string
@@ -532,8 +479,6 @@ export interface ApiPlaceResponse {
   /** When to make a baba from the firmware. */
   readonly description?: string
   readonly hasUi?: boolean
-  /** Names the home when the folder is one already. */
-  readonly slug?: string
   readonly isWorktree?: boolean
   readonly branch?: string
   readonly repoRoot?: string

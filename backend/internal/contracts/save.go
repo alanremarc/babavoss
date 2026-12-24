@@ -12,7 +12,7 @@ type SavedBaba struct {
 	Title  string `json:"title,omitempty"`
 	// Chosen says that a person or an agent picked the name or the avatar after birth.
 	Chosen bool `json:"chosen,omitempty"`
-	// HomeDir is where the folder lies when it is read. The written path is a note only: a home can move.
+	// HomeDir is the folder the baba points at.
 	HomeDir string `json:"homeDir"`
 	Gen     int    `json:"gen"`
 	SavedAt string `json:"savedAt"`
@@ -40,7 +40,7 @@ type Birth struct {
 // BirthInput is what a blueprint's own birth rule decides from. The same input must give the same birth.
 type BirthInput struct {
 	Seed string `json:"seed"`
-	// Taken holds the names of the other babas in the home.
+	// Taken holds the names of the other babas of the voss.
 	Taken []string `json:"taken"`
 }
 
@@ -65,7 +65,7 @@ type BabaCode struct {
 	Version string `json:"version"`
 	// Files is a digest of the folder the copy was made from, and tells when files beside the firmware changed.
 	Files string `json:"files,omitempty"`
-	// Path is where the firmware came from. Inside the home it is written relative to the home, so it moves along.
+	// Path is where the firmware came from.
 	Path  string `json:"path"`
 	Form  string `json:"form"`
 	About About  `json:"about"`
@@ -101,7 +101,6 @@ type FailedUpdate struct {
 // StoredBaba is one baba folder, as a list needs it. Save is nil for a baba that never saved.
 type StoredBaba struct {
 	BabaID       string
-	HomeDir      string
 	Save         *SavedBaba
 	CanUndo      bool // it has a snapshot
 	UpdateFailed string
@@ -116,15 +115,6 @@ type VossInfo struct {
 	Token     string `json:"token"`
 	StartedAt string `json:"startedAt"`
 	DataDir   string `json:"dataDir"`
-}
-
-// HomeRecord is a registered home entry persisted by Baba Studio.
-type HomeRecord struct {
-	Slug       string `json:"slug"`
-	Name       string `json:"name"`
-	Path       string `json:"path"`
-	AddedAt    string `json:"addedAt"`
-	LastSeenAt string `json:"lastSeenAt"`
 }
 
 // OpenBabaRecord persists a baba that was open, so that it is open again after the voss restarts.

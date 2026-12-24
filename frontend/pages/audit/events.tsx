@@ -125,14 +125,14 @@ export function AuditEvents({
         <div key={day.label} className="flex flex-col">
           <h3 className="flex h-7 items-end px-2 pb-1 text-meta text-subtle-foreground">{day.label}</h3>
           {day.lines.map((line, i) => {
-            const known = names.get(line.babaId)
+            const baba = babas.find((b) => b.babaId === line.babaId)
 
             return (
               <EventRow
                 key={`${line.at}-${i}`}
                 line={line}
-                name={known ?? line.skill}
-                {...(known ? { onOpen: () => void openBaba(line.skill, line.babaId) } : {})}
+                name={baba ? babaName(baba) : line.skill}
+                {...(baba ? { onOpen: () => void openBaba(baba) } : {})}
               />
             )
           })}

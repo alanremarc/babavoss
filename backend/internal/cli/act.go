@@ -14,7 +14,7 @@ import (
 )
 
 func (s *session) view(ctx context.Context) (int, error) {
-	req := contracts.ApiViewRequest{BabaID: s.BabaID, Route: s.Route, Full: s.Flags.Full, HomeDir: s.homeDir}
+	req := contracts.ApiViewRequest{BabaID: s.BabaID, Route: s.Route, Full: s.Flags.Full}
 	code, err := ask(ctx, s, http.MethodPost, "/__api/view", req, "Failed to read "+s.BabaID, func(data contracts.ApiViewResponse) {
 		label := fmt.Sprintf("%s (%s)", data.Skill, data.BabaID)
 		fmt.Fprintln(s.Stdout, core.FormatViewRead(label, data.Result, data.Notices))
@@ -55,7 +55,6 @@ func (s *session) act(ctx context.Context) (int, error) {
 		Payload: s.Payload,
 		Gen:     *s.Flags.Gen,
 		Route:   s.Route,
-		HomeDir: s.homeDir,
 	})
 	if err != nil {
 		return 1, err
@@ -143,7 +142,6 @@ func journalInviteLine(res contracts.ApiActResponse) string {
 func (s *session) batch(ctx context.Context) (int, error) {
 	data, raw, err := fetchOutcome[contracts.ApiBatchResponse](ctx, s, "/__api/batch", contracts.ApiBatchRequest{
 		StartGen: s.Flags.Gen,
-		HomeDir:  s.homeDir,
 		Steps:    s.Steps,
 	})
 	if err != nil {

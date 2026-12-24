@@ -23,7 +23,7 @@ func (v *Voss) view(ctx context.Context, op *operation, vm contracts.VM, route s
 
 // viewForAgent answers an agent with a view, or with what changed in it since the agent's last read.
 func (v *Voss) viewForAgent(ctx context.Context, req contracts.ApiViewRequest) (contracts.ApiViewResponse, error) {
-	baba, err := v.findBaba(ctx, req.BabaID, req.HomeDir)
+	baba, err := v.findBaba(ctx, req.BabaID)
 	if err != nil {
 		return contracts.ApiViewResponse{}, err
 	}

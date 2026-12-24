@@ -68,7 +68,7 @@ func (v *Voss) gateCall(ctx context.Context, call contracts.HostCall) (time.Dura
 		ID:        v.nextID("call"),
 		HostCall:  call,
 		HeldAt:    nowISO(),
-		StudioURL: v.studioURL(ctx, v.babaHomeDir(ctx, call.BabaID), "/audit"),
+		StudioURL: v.studioURL(call.BabaID, v.liveBaba(call.BabaID).facts().name),
 	}
 	start := time.Now()
 	answer := v.held.add(held)
@@ -108,7 +108,7 @@ type heldEntry struct {
 	answer chan bool
 }
 
-// all lists every held call. Studio shows them all, whichever home they are in.
+// all lists every held call. Studio shows them all, whichever baba they come from.
 func (h *heldCalls) all() []contracts.HeldCall {
 	h.mu.Lock()
 	defer h.mu.Unlock()

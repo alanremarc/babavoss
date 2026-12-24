@@ -31,36 +31,34 @@ func (v *Voss) api() http.Handler {
 	}
 
 	route("GET /__api/babas", v.apiListBabas)
-	route("POST /__api/babas", v.apiOpenBaba)
-	route("DELETE /__api/babas/{babaId}", v.apiDeleteBaba)
-	route("POST /__api/babas/{babaId}/close", babaRoute(v, v.closeBaba))
-	route("POST /__api/babas/{babaId}/reload", babaRoute(v, v.reloadBaba))
-	route("POST /__api/babas/{babaId}/reset", babaRoute(v, v.resetBaba))
+	route("POST /__api/babas", bodyRoute(v.openBaba))
+	route("DELETE /__api/babas/{babaId}", babaRoute(v.deleteBaba))
+	route("POST /__api/babas/{babaId}/close", babaRoute(v.closeBaba))
+	route("POST /__api/babas/{babaId}/reload", babaRoute(v.reloadBaba))
+	route("POST /__api/babas/{babaId}/reset", babaRoute(v.resetBaba))
 	route("POST /__api/babas/{babaId}/undo", v.apiUndo)
-	route("GET /__api/babas/{babaId}/snapshots", v.apiSnapshots)
+	route("GET /__api/babas/{babaId}/snapshots", babaRoute(v.listSnapshots))
 	route("POST /__api/babas/{babaId}/rename", v.apiRenameBaba)
 	route("POST /__api/babas/{babaId}/avatar", v.apiChangeAvatar)
-	route("POST /__api/give", v.apiGive)
+	route("POST /__api/give", bodyRoute(v.give))
 	route("GET /__api/address", v.apiAddress)
-	route("POST /__api/view", v.apiView)
-	route("POST /__api/act", v.apiAct)
-	route("POST /__api/batch", v.apiBatch)
+	route("POST /__api/view", bodyRoute(v.viewForAgent))
+	route("POST /__api/act", bodyRoute(v.actForAgent))
+	route("POST /__api/batch", bodyRoute(v.batch))
 	route("GET /__api/calls", v.apiHeldCalls)
 	route("POST /__api/calls/{id}", v.apiAnswerCall)
 
-	route("GET /__api/homes", v.apiListHomes)
-	route("POST /__api/homes", v.apiAddHome)
-	route("DELETE /__api/homes/{slug}", v.apiRemoveHome)
+	route("GET /__api/folders", v.apiListFolders)
 	route("GET /__api/place", v.apiPlace)
 	route("GET /__api/skills", v.apiListSkills)
 	route("GET /__api/promptware", v.apiListPromptware)
 	route("GET /__api/promptware/{slug}", v.apiPromptware)
 
 	route("GET /__api/settings", v.apiSettings)
-	route("PATCH /__api/settings", v.apiChangeSettings)
-	route("POST /__api/settings/preview", v.apiPreviewSettings)
+	route("PATCH /__api/settings", bodyRoute(v.changeSettings))
+	route("POST /__api/settings/preview", bodyRoute(v.previewSettings))
 	route("GET /__api/audit", v.apiAudit)
-	route("PATCH /__api/audit/settings", v.apiChangeAuditSettings)
+	route("PATCH /__api/audit/settings", bodyRoute(v.changeAuditSettings))
 	route("GET /__api/diagnose", v.apiDiagnose)
 	route("GET /__api/journal", v.apiReadJournal)
 	route("POST /__api/journal", v.apiWriteJournal)
@@ -165,18 +163,11 @@ func answerStatus(body any) int {
 	return http.StatusOK
 }
 
-// decode reads the JSON body of a request, and the home it names. No body is an empty one.
-func decode[T any](v *Voss, r *http.Request) (body T, homeDir string, err error) {
+// decode reads the JSON body of a request. No body is an empty one.
+func decode[T any](r *http.Request) (body T, err error) {
 	raw, err := io.ReadAll(r.Body)
 	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
-		return body, "", err
+		return body, err
 	}
-	if err := json.Unmarshal(raw, &body); err != nil {
-		return body, "", err
-	}
-	var home contracts.ApiHomeRequest
-	if err := json.Unmarshal(raw, &home); err != nil {
-		return body, "", err
-	}
-	return body, v.homeFrom(r.Context(), home.Home, home.HomeDir), nil
+	return body, json.Unmarshal(raw, &body)
 }

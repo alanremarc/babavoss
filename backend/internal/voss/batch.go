@@ -9,14 +9,14 @@ import (
 )
 
 // batch runs steps one after another and ends at the first refusal, conflict, or error.
-func (v *Voss) batch(ctx context.Context, req contracts.ApiBatchRequest) contracts.ApiBatchResponse {
+func (v *Voss) batch(ctx context.Context, req contracts.ApiBatchRequest) (contracts.ApiBatchResponse, error) {
 	res := contracts.ApiBatchResponse{
 		OK:      true,
 		Notices: make([]contracts.BabaNotice, 0),
 		Results: make([]contracts.ApiBatchStepResult, 0, len(req.Steps)),
 	}
 	idOf := func(target string) string {
-		if baba, err := v.findBaba(ctx, target, req.HomeDir); err == nil {
+		if baba, err := v.findBaba(ctx, target); err == nil {
 			return baba.id
 		}
 		return target
@@ -32,7 +32,7 @@ func (v *Voss) batch(ctx context.Context, req contracts.ApiBatchRequest) contrac
 			break
 		}
 	}
-	return res
+	return res, nil
 }
 
 func (v *Voss) batchStep(ctx context.Context, step contracts.ApiBatchStep, babaID string, req contracts.ApiBatchRequest, expected map[string]int) (contracts.ApiBatchStepResult, []contracts.BabaNotice) {
@@ -44,7 +44,7 @@ func (v *Voss) batchStep(ctx context.Context, step contracts.ApiBatchStep, babaI
 	}
 
 	if step.Kind == "view" {
-		res, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: babaID, Route: step.Route, Full: step.Full, HomeDir: req.HomeDir})
+		res, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: babaID, Route: step.Route, Full: step.Full})
 		if err != nil {
 			shape := errorShape(err)
 			return fail(errorStatus(shape), shape)
@@ -62,7 +62,7 @@ func (v *Voss) batchStep(ctx context.Context, step contracts.ApiBatchStep, babaI
 		gen = v.genNow(ctx, babaID)
 	}
 	res, err := v.actForAgent(ctx, contracts.ApiActRequest{
-		BabaID: babaID, Action: step.Action, Payload: step.Payload, Gen: gen, Route: step.Route, HomeDir: req.HomeDir,
+		BabaID: babaID, Action: step.Action, Payload: step.Payload, Gen: gen, Route: step.Route,
 	})
 	if err != nil {
 		shape := errorShape(err)

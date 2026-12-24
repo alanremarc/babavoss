@@ -2,16 +2,19 @@
 
 import type { ApiSkillSummary } from "../../sdk/contracts/index.ts"
 
-/** The settings page of a skill has an origin of its own, one per home. */
-export function settingsPageUrl(skill: string, homeSlug: string, port: number): string {
-  const home = homeSlug
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 49)
-  const label = home ? `baba-settings-${home}` : "baba-settings"
+/** A short word that follows from a text alone, and can stand in the name of a host. */
+function hashOf(text: string): string {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
+  }
 
-  return `http://${encodeURIComponent(skill)}.${label}.localhost:${port}/?__page=settings&__home=${encodeURIComponent(homeSlug)}`
+  return (hash >>> 0).toString(36)
+}
+
+/** The settings page of a skill has an origin of its own, one per folder. */
+export function settingsPageUrl(skill: string, folder: string, port: number): string {
+  return `http://${encodeURIComponent(skill)}.baba-settings-${hashOf(folder)}.localhost:${port}/?__page=settings&__homeDir=${encodeURIComponent(folder)}`
 }
 
 /** The host calls that reach the file paths a skill declares. */

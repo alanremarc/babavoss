@@ -8,14 +8,14 @@ import { readPlace } from "./requests.ts"
 
 interface Answer {
   readonly path: string
-  readonly slug: string | null
+  readonly folder: string | null
   readonly place?: ApiPlaceResponse
   /** Why the path leads nowhere. */
   readonly problem?: string
 }
 
-/** `slug` is the home a baba would be made in. While the next path is read, nothing is known and `waiting` is true. */
-export function usePlaceAt(api: VossApi, path: string | null, slug: string | null) {
+/** `folder` is the one a new baba would point at. While the next path is read, nothing is known and `waiting` is true. */
+export function usePlaceAt(api: VossApi, path: string | null, folder: string | null) {
   const [answer, setAnswer] = useState<Answer | null>(null)
 
   useEffect(() => {
@@ -24,9 +24,9 @@ export function usePlaceAt(api: VossApi, path: string | null, slug: string | nul
     }
     let gone = false
     const timer = setTimeout(() => {
-      readPlace(api, path, slug).then(
-        (place) => !gone && setAnswer({ path, slug, place }),
-        (err: unknown) => !gone && setAnswer({ path, slug, problem: errorText(err) }),
+      readPlace(api, path, folder).then(
+        (place) => !gone && setAnswer({ path, folder, place }),
+        (err: unknown) => !gone && setAnswer({ path, folder, problem: errorText(err) }),
       )
     }, 60)
 
@@ -34,9 +34,9 @@ export function usePlaceAt(api: VossApi, path: string | null, slug: string | nul
       gone = true
       clearTimeout(timer)
     }
-  }, [api, path, slug])
+  }, [api, path, folder])
 
-  const known = path !== null && answer?.path === path && answer.slug === slug ? answer : null
+  const known = path !== null && answer?.path === path && answer.folder === folder ? answer : null
 
   return { place: known?.place ?? null, problem: known?.problem ?? null, waiting: path !== null && known === null }
 }

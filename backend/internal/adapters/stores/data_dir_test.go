@@ -50,10 +50,9 @@ func TestResolveDataDirOverrideAndEnv(t *testing.T) {
 	if fromExplicit.VossFile != filepath.Join(explicitRoot, "runtime", "voss.json") ||
 		fromExplicit.VossLogFile != filepath.Join(explicitRoot, "runtime", "voss.log") ||
 		fromExplicit.SettingsFile != filepath.Join(explicitRoot, "config", "settings.json") ||
-		fromExplicit.HomesFile != filepath.Join(explicitRoot, "config", "homes.json") ||
 		fromExplicit.AuditSettingsFile != filepath.Join(explicitRoot, "config", "audit.json") ||
 		fromExplicit.OpenBabasFile != filepath.Join(explicitRoot, "state", "open.json") ||
-		fromExplicit.AuditDir != filepath.Join(explicitRoot, "state", "audit") ||
+		fromExplicit.BabasDir != filepath.Join(explicitRoot, "babas") ||
 		fromExplicit.JournalFile != filepath.Join(explicitRoot, "state", "journal.json") ||
 		fromExplicit.GlobalSkillsDir != filepath.Join(explicitRoot, "skills") {
 		t.Fatalf("unexpected resolved paths: %+v", fromExplicit)

@@ -36,16 +36,13 @@ window.__baba = {
 	if _, err := v1.Start(ctx); err != nil {
 		t.Fatalf("v1.Start: %v", err)
 	}
-	if _, err := v1.addHome(ctx, contracts.ApiAddHomeRequest{Path: home}); err != nil {
-		t.Fatalf("AddHome: %v", err)
-	}
 
 	// Open two babas: one changed (so it is saved) and one untouched (gen 0, no save file yet).
 	t1, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
 	if err != nil {
 		t.Fatalf("OpenBaba t1: %v", err)
 	}
-	if _, err := v1.actForAgent(ctx, contracts.ApiActRequest{BabaID: t1.BabaID, Action: "inc", Gen: 0, HomeDir: home}); err != nil {
+	if _, err := v1.actForAgent(ctx, contracts.ApiActRequest{BabaID: t1.BabaID, Action: "inc", Gen: 0}); err != nil {
 		t.Fatalf("PerformAct t1: %v", err)
 	}
 	t2, err := v1.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: "tally", HomeDir: home})
@@ -82,28 +79,11 @@ window.__baba = {
 		t.Fatalf("expected restored open unsaved t2, got ok=%v %+v", ok2, r2)
 	}
 
-	kept, err := v2.listHomes(ctx, "")
-	if err != nil {
-		t.Fatalf("v2.ListHomes: %v", err)
-	}
-	foundProj := false
-	for _, p := range kept.Homes {
-		if p.Path == home {
-			foundProj = true
-			if p.OpenBabas != 2 {
-				t.Fatalf("expected OpenBabas=2 after restart, got %d", p.OpenBabas)
-			}
-		}
-	}
-	if !foundProj {
-		t.Fatalf("home %q not found in ListHomes", home)
-	}
-
 	// Explicitly closing both babas takes them off the list of open babas.
-	if _, err := v2.closeBaba(ctx, t1.BabaID, ""); err != nil {
+	if _, err := v2.closeBaba(ctx, t1.BabaID); err != nil {
 		t.Fatalf("CloseBaba t1: %v", err)
 	}
-	if _, err := v2.closeBaba(ctx, t2.BabaID, ""); err != nil {
+	if _, err := v2.closeBaba(ctx, t2.BabaID); err != nil {
 		t.Fatalf("CloseBaba t2: %v", err)
 	}
 	afterClose, err := v2.listBabas(ctx, true, false)

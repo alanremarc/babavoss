@@ -415,19 +415,9 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 			writeJSONResp(w, http.StatusOK, map[string]any{"ok": true, "bootId": "test", "version": testVersion})
 		case r.Method == http.MethodGet && r.URL.Path == "/__api/status":
 			writeJSONResp(w, http.StatusOK, sampleStatus(env.port, mode, installed))
-		case r.Method == http.MethodPost && r.URL.Path == "/__api/homes":
-			var req contracts.ApiAddHomeRequest
-			_ = json.NewDecoder(r.Body).Decode(&req)
-			writeJSONResp(w, http.StatusOK, contracts.ApiHomeSummary{
-				HomeRecord: contracts.HomeRecord{
-					Slug:       "my-home",
-					Name:       "my-home",
-					Path:       req.Path,
-					AddedAt:    "2026-01-01T00:00:00.000Z",
-					LastSeenAt: "2026-01-01T00:00:00.000Z",
-				},
-				Exists: true,
-			})
+		case r.Method == http.MethodGet && r.URL.Path == "/__api/place":
+			path := r.URL.Query().Get("path")
+			writeJSONResp(w, http.StatusOK, contracts.ApiPlaceResponse{Kind: contracts.PlaceFolder, Path: path, Name: filepath.Base(path)})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -440,10 +430,9 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	}
 	for _, want := range []string{
 		"studio:  http://localhost:",
-		"/my-home\nhome:",
-		"home:    my-home (" + env.homeDir + ")",
+		"/?folder=" + env.homeDir + "\nfolder:",
+		"folder:  my-home (" + env.homeDir + ")",
 		"voss:    temporary (it does not start at login)",
-		"homes:   http://localhost:",
 		"tip:     let the voss start at login from Settings",
 	} {
 		if !strings.Contains(out, want) {
@@ -463,9 +452,9 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	if parsed["serviceInstalled"] != false || parsed["serviceSupported"] != true || parsed["mode"] != "temporary" {
 		t.Fatalf("unexpected open temporary JSON: %#v", parsed)
 	}
-	homeObj, _ := parsed["home"].(map[string]any)
-	if homeObj["slug"] != "my-home" || homeObj["path"] != env.homeDir {
-		t.Fatalf("unexpected home object in JSON: %#v", homeObj)
+	folder, _ := parsed["folder"].(map[string]any)
+	if folder["name"] != "my-home" || folder["path"] != env.homeDir {
+		t.Fatalf("unexpected folder in JSON: %#v", folder)
 	}
 
 	// Installed voss (text + json)
@@ -478,8 +467,8 @@ func TestOpenStudioTemporaryAndInstalled(t *testing.T) {
 	if !strings.Contains(out, "voss:    installed (systemd)") {
 		t.Fatalf("expected installed voss line:\n%s", out)
 	}
-	if strings.Contains(out, "homes:") || strings.Contains(out, "tip:") {
-		t.Fatalf("installed voss output should omit home/tip:\n%s", out)
+	if strings.Contains(out, "tip:") {
+		t.Fatalf("installed voss output should omit the tip:\n%s", out)
 	}
 
 	code, out, _ = env.runCLI("open", "--json")
@@ -1346,7 +1335,7 @@ func TestJournalCommandAndInviteLine(t *testing.T) {
 	}
 	code, _, _ = env.runCLI("journal")
 	if code != 0 || strings.Contains(readQuery, "target=") {
-		t.Fatalf("bare journal must read the whole home: code=%d query=%q", code, readQuery)
+		t.Fatalf("bare journal must read the journal of the whole folder: code=%d query=%q", code, readQuery)
 	}
 
 	// The invite appears under the refusal that completed the streak, addressed to the same baba.
@@ -1362,12 +1351,13 @@ func TestDescribeBaba(t *testing.T) {
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	change := &contracts.BabaChange{By: contracts.AuditActorPerson, Action: "save", Summary: "saved\n2 boards", At: "2026-12-22T09:30:00.000Z"}
 	for want, baba := range map[string]contracts.ApiBabaSummary{
-		"":         {},
-		`"Boards"`: {Title: "Boards"},
-		`Q3 numbers  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:                      {Name: "Q3 numbers", Title: "Boards", Change: change},
-		"\"Boards\"|runs in another voss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
+		"at desk/x|in /elsewhere": {HomeDir: "/elsewhere"},
+		`at desk/x  "Boards"`:     {Title: "Boards"},
+		`Q3 numbers  at desk/x  "Boards"  last change: save by person, 2h ago (saved 2 boards)`:                      {Name: "Q3 numbers", Title: "Boards", Change: change},
+		"at desk/x  \"Boards\"|runs in another voss on this computer|Runs its old code. The new code did not start.": {Title: "Boards", RunsElsewhere: true, UpdateFailed: "The new code did not start."},
 	} {
-		if got := strings.Join(describeBaba(baba, now), "|"); got != want {
+		baba.Address, baba.HomeDir = "desk/x", cmp.Or(baba.HomeDir, "/here")
+		if got := strings.Join(describeBaba(baba, "/here", now), "|"); got != want {
 			t.Errorf("described as %q, want %q", got, want)
 		}
 	}

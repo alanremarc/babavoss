@@ -5,18 +5,19 @@ import (
 	"context"
 	"net/http"
 	"path/filepath"
+	"slices"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-// give hands a firmware file to the baba named by To, or to nothing, which makes a new baba in the home.
+// give hands a firmware file to the baba named by To, or to nothing, which makes a new baba.
 func (v *Voss) give(ctx context.Context, req contracts.ApiGiveRequest) (contracts.ApiGiveResponse, error) {
 	if !filepath.IsAbs(req.File) {
 		return contracts.ApiGiveResponse{}, refuse(http.StatusBadRequest, contracts.E_INVALID_REQUEST, "give the absolute path of a firmware file, not %q", req.File)
 	}
 	v.skills.Refresh()
 	if req.To != "" {
-		return v.giveTo(ctx, req.File, req.To, req.HomeDir)
+		return v.giveTo(ctx, req.File, req.To)
 	}
 	return v.giveToNothing(ctx, req.File, v.homeOrDefault(req.HomeDir))
 }
@@ -36,24 +37,43 @@ func (v *Voss) readGiven(ctx context.Context, homeDir, file string) (*contracts.
 	return skill, nil
 }
 
+// giveToNothing makes a new baba that runs the given file, also where the folder has a skill of the same name. The voss
+// remembers a file that is in no skill the folder knows.
 func (v *Voss) giveToNothing(ctx context.Context, file, homeDir string) (contracts.ApiGiveResponse, error) {
 	skill, err := v.readGiven(ctx, homeDir, file)
 	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
-	v.touchHomeIfDir(ctx, homeDir)
-	if err := v.given.Give(homeDir, skill.File); err != nil {
+	known, err := v.skills.All(ctx, homeDir)
+	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
-	v.tell(contracts.StudioEventSkillsChanged, map[string]any{"skill": skill.Name})
-	opened, err := v.openBaba(ctx, contracts.ApiOpenBabaRequest{Skill: skill.Name, HomeDir: homeDir})
+	if !slices.ContainsFunc(known, func(one contracts.DiscoveredSkill) bool { return one.File == skill.File }) {
+		if err := v.given.Give(skill.File); err != nil {
+			return contracts.ApiGiveResponse{}, err
+		}
+		v.tell(contracts.StudioEventSkillsChanged, map[string]any{"skill": skill.Name})
+	}
+
+	baba := v.meet(v.newBabaID(skill.Name), skill.Name, homeDir)
+	baba.learn(func(known *facts) { known.source = skill.Source })
+	if err := baba.acquire(ctx); err != nil {
+		return contracts.ApiGiveResponse{}, err
+	}
+	err = v.takeCode(baba, skill)
+	baba.release()
+	if err != nil {
+		return contracts.ApiGiveResponse{}, err
+	}
+	v.watch(baba.skill, skill)
+	opened, err := v.wakeOpen(ctx, baba, false)
 	return contracts.ApiGiveResponse{ApiOpenBabaResponse: opened, Version: skill.Version}, err
 }
 
 // giveTo tries a firmware on a baba's state. The baba takes it, or stays as it was. An awake baba is started again on it,
 // and a sleeping one stays asleep.
-func (v *Voss) giveTo(ctx context.Context, file, target, homeDir string) (contracts.ApiGiveResponse, error) {
-	baba, err := v.findBaba(ctx, target, homeDir)
+func (v *Voss) giveTo(ctx context.Context, file, target string) (contracts.ApiGiveResponse, error) {
+	baba, err := v.findBaba(ctx, target)
 	if err != nil {
 		return contracts.ApiGiveResponse{}, err
 	}
@@ -91,8 +111,8 @@ func (v *Voss) giveTo(ctx context.Context, file, target, homeDir string) (contra
 	if status != contracts.BabaAsleep {
 		v.noteReloaded(ctx, baba, status)
 	}
-	v.tellStatusChanged(baba.id)
-	return contracts.ApiGiveResponse{ApiOpenBabaResponse: v.openAnswer(ctx, baba, true), Version: skill.Version}, nil
+	v.tellBabaChanged(baba.id)
+	return contracts.ApiGiveResponse{ApiOpenBabaResponse: v.openAnswer(baba, true), Version: skill.Version}, nil
 }
 
 // goOnAs has a baba go on from its folder with the code it holds there, whose name may be a new one. An awake baba is

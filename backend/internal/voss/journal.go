@@ -21,8 +21,8 @@ type journalTarget struct {
 	gen     int
 }
 
-// journalHome maps a directory to the home that owns its journal: the main checkout of its repository,
-// so every worktree writes to and reads from one journal. A directory outside git is its own home.
+// journalHome maps a directory to the folder that owns its journal: the main checkout of its repository,
+// so every worktree writes to and reads from one journal. A directory outside git has its own.
 func (v *Voss) journalHome(dir string) string {
 	if dir == "" {
 		return ""
@@ -86,7 +86,7 @@ func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 		entry.Version = skill.Version
 	}
 	if target.babaID != "" {
-		if code, _ := v.saves.Code(target.homeDir, target.babaID); code != nil {
+		if code, _ := v.saves.Code(target.babaID); code != nil {
 			entry.Version = code.Version // the code the agent met, which may be older than its firmware's
 		}
 		if events, err := v.audit.Read(ctx, target.babaID); err == nil {
@@ -101,7 +101,7 @@ func (v *Voss) writeJournal(ctx context.Context, req contracts.ApiJournalWriteRe
 	return contracts.ApiJournalWriteResponse{OK: true, Entry: entry, File: v.journal.File(home)}, nil
 }
 
-// readJournal returns one home's journal, whichever of its worktrees asks, narrowed to a baba or skill when target is given.
+// readJournal returns one folder's journal, whichever of its worktrees asks, narrowed to a baba or skill when target is given.
 func (v *Voss) readJournal(ctx context.Context, target, homeDir string) (contracts.ApiJournalResponse, error) {
 	about := journalTarget{homeDir: v.homeOrDefault(homeDir)}
 	if target = strings.TrimSpace(target); target != "" {
@@ -118,14 +118,14 @@ func (v *Voss) readJournal(ctx context.Context, target, homeDir string) (contrac
 	return contracts.ApiJournalResponse{Target: target, File: v.journal.File(v.journalHome(about.homeDir)), Entries: entries}, nil
 }
 
-// journalEntries reads the journal of homeDir's home (the person's own when empty), filters it, and marks entries as
+// journalEntries reads the journal of homeDir (every journal when empty), filters it, and marks entries as
 // stale once the checkout they were written in has a newer build of their skill. Nobody resolves an entry: a rebuild ages it.
 func (v *Voss) journalEntries(ctx context.Context, homeDir, skill, babaID string) ([]contracts.JournalEntry, error) {
 	all, err := v.journal.Read(ctx, v.journalHome(homeDir))
 	if err != nil {
 		return nil, err
 	}
-	builds := map[[2]string]string{} // by home and skill, the version of its code now
+	builds := map[[2]string]string{} // by folder and skill, the version of its code now
 	entries := make([]contracts.JournalEntry, 0, len(all))
 	for _, entry := range all {
 		if (babaID != "" && entry.BabaID != babaID) || (skill != "" && entry.Skill != skill) {

@@ -32,13 +32,13 @@ func (v *Voss) giveBirth(ctx context.Context, baba *liveBaba) {
 // drawBirth draws a name and an avatar from a seed. A rule that fails or answers with something unusable never stops a birth:
 // the default takes its place, and problem says why. Caller holds birthMu.
 func (v *Voss) drawBirth(ctx context.Context, baba *liveBaba, seed string) (birth contracts.Birth, problem string) {
-	taken := v.namesBeside(ctx, baba)
+	taken := v.namesBeside(ctx, baba.id)
 	own, err := v.askBirthRule(ctx, baba, contracts.BirthInput{Seed: seed, Taken: taken})
 	problems := []error{err}
 	if own.Name != "" {
 		name, err := core.CleanName(own.Name)
 		if err == nil && core.NameTaken(name, taken) {
-			err = fmt.Errorf("the name %q is taken in this home", name)
+			err = fmt.Errorf("the name %q is taken in this voss", name)
 		}
 		if err == nil {
 			birth.Name = name
@@ -61,15 +61,15 @@ func (v *Voss) drawBirth(ctx context.Context, baba *liveBaba, seed string) (birt
 	return birth, problem
 }
 
-// namesBeside lists the names of the other babas in a baba's home.
-func (v *Voss) namesBeside(ctx context.Context, baba *liveBaba) []string {
+// namesBeside lists the names of the other babas of this voss.
+func (v *Voss) namesBeside(ctx context.Context, babaID string) []string {
 	taken := []string{}
 	res, err := v.listBabas(ctx, true, false)
 	if err != nil {
 		return taken
 	}
-	for _, other := range v.babasIn(res.Babas, baba.facts().homeDir) {
-		if other.BabaID != baba.id && other.Name != "" {
+	for _, other := range res.Babas {
+		if other.BabaID != babaID && other.Name != "" {
 			taken = append(taken, other.Name)
 		}
 	}
@@ -100,63 +100,4 @@ func (v *Voss) askBirthRule(ctx context.Context, baba *liveBaba, input contracts
 		v.withoutBirthRule.Store(baba.skill, program.Version)
 	}
 	return birth, err
-}
-
-// bearUnborn gives a name and an avatar to every baba on disk that has none: a copy, or one whose birth failed.
-// Nothing else about the baba changes, so it keeps its place in every list.
-func (v *Voss) bearUnborn() {
-	if !v.bearing.CompareAndSwap(false, true) {
-		return
-	}
-	defer v.bearing.Store(false)
-	ctx := context.Background()
-	stored, err := v.saves.List(ctx)
-	if err != nil {
-		return
-	}
-	for _, baba := range stored {
-		if v.isStopped() {
-			return
-		}
-		if !v.unborn(baba) {
-			continue
-		}
-		if err := v.bearSaved(ctx, baba.BabaID); err != nil {
-			v.stillborn.Store(baba.BabaID, true)
-			v.logf("%s has no name yet: %v", baba.BabaID, err)
-			continue
-		}
-		v.tellBabaChanged(baba.BabaID)
-	}
-}
-
-// unborn says whether bearUnborn has something to do for a baba. One that failed is left until the voss starts again.
-func (v *Voss) unborn(baba contracts.StoredBaba) bool {
-	if !baba.Save.Changed() || baba.Save.Avatar != "" || v.awake(baba.BabaID) {
-		return false
-	}
-	_, failed := v.stillborn.Load(baba.BabaID)
-	return !failed && v.claimElsewhere(baba.HomeDir, baba.BabaID) == nil
-}
-
-func (v *Voss) bearSaved(ctx context.Context, babaID string) error {
-	baba, err := v.knownBaba(ctx, babaID)
-	if err != nil || baba == nil {
-		return err
-	}
-	if err := baba.acquire(ctx); err != nil {
-		return err
-	}
-	defer baba.release()
-	saved, err := v.readFolder(ctx, baba)
-	if err != nil {
-		return err
-	}
-	v.giveBirth(ctx, baba)
-	if saved == nil || v.awake(babaID) || v.checkHere(baba) != nil {
-		return nil // whoever runs it saves it
-	}
-	known := baba.facts()
-	saved.Name, saved.Avatar = known.name, known.avatar
-	return v.save(ctx, baba, *saved)
 }

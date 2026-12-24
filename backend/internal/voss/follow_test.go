@@ -184,7 +184,7 @@ func TestNewCodeThatRefusesTheStateIsNotTaken(t *testing.T) {
 	if trials() != 3 {
 		t.Fatalf("refused code was tried again: %d trials", trials())
 	}
-	res, err := b.v.reloadBaba(context.Background(), id, "")
+	res, err := b.v.reloadBaba(context.Background(), id)
 	if err != nil || !strings.Contains(res.UpdateFailed, "could not show the baba") || trials() != 4 {
 		t.Fatalf("asked reload = (%+v, %v) after %d trials", res, err, trials())
 	}
@@ -298,27 +298,14 @@ func TestShownBabaReloadsOnlyForCodeThatWorks(t *testing.T) {
 	}
 }
 
-func TestCopiedBabaRunsWithoutItsSkill(t *testing.T) {
+func TestBabaRunsWithoutItsSkill(t *testing.T) {
 	b := newCounterBench(t)
-	v, _ := b.start(t.TempDir())
-	id := b.open(v, "")
-	b.act(v, id, "inc", 0)
-	b.close(v, id)
-	elsewhere := t.TempDir()
-	if err := os.CopyFS(filepath.Join(elsewhere, ".baba"), os.DirFS(filepath.Join(b.home, ".baba"))); err != nil {
+	id := b.open(b.v, "")
+	b.act(b.v, id, "inc", 0)
+	b.close(b.v, id)
+	if err := os.RemoveAll(b.home); err != nil {
 		t.Fatal(err)
 	}
-
-	v.meetHome(context.Background(), elsewhere)
-	all, err := v.listBabas(context.Background(), true, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	copies := v.babasIn(all.Babas, elsewhere)
-	if len(copies) != 1 || copies[0].BabaID == id {
-		t.Fatalf("the copied home lists %+v", copies)
-	}
-	b.act(v, copies[0].BabaID, "inc", 1)
-	b.expect(v, copies[0].BabaID, "v1", 2, 2)
-	b.expect(v, id, "v1", 1, 1)
+	b.act(b.v, id, "inc", 1)
+	b.expect(b.v, id, "v1", 2, 2)
 }

@@ -1,5 +1,6 @@
 // The menu of the voss: its name, its version, its address, and its pages
 
+import { AUDIT, SETTINGS } from "../core/studio-routes.ts"
 import type { VossFacts } from "../core/voss-facts.ts"
 import { VossMark } from "../parts/voss-face.tsx"
 import { MenuAction, MenuActions, MenuAddresses, MenuHead, MenuNote } from "./menu.tsx"
@@ -10,8 +11,7 @@ export function VossMenu({
   close,
 }: {
   readonly voss: VossFacts
-  /** Shows a page of the voss. Absent where no home is at hand to show it in. */
-  readonly go?: ((place: string) => void) | undefined
+  readonly go: (place: string) => void
   readonly close: () => void
 }) {
   return (
@@ -23,28 +23,26 @@ export function VossMenu({
         <span className="truncate">babavoss {voss.version}</span>
       </MenuNote>
       <MenuAddresses address={voss.address} />
-      {go && (
-        <MenuActions>
-          <MenuAction
-            action="voss-audit"
-            onRun={() => {
-              close()
-              go("/audit/voss")
-            }}
-          >
-            Audit
-          </MenuAction>
-          <MenuAction
-            action="voss-settings"
-            onRun={() => {
-              close()
-              go("/settings")
-            }}
-          >
-            Settings
-          </MenuAction>
-        </MenuActions>
-      )}
+      <MenuActions>
+        <MenuAction
+          action="voss-audit"
+          onRun={() => {
+            close()
+            go(AUDIT)
+          }}
+        >
+          Audit
+        </MenuAction>
+        <MenuAction
+          action="voss-settings"
+          onRun={() => {
+            close()
+            go(SETTINGS)
+          }}
+        >
+          Settings
+        </MenuAction>
+      </MenuActions>
     </div>
   )
 }

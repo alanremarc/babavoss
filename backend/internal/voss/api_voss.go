@@ -23,39 +23,13 @@ func (v *Voss) apiSettings(r *http.Request) (any, error) {
 	return v.settingsSnapshot(r.Context())
 }
 
-func (v *Voss) apiChangeSettings(r *http.Request) (any, error) {
-	body, _, err := decode[settingsChange](v, r)
-	if err != nil {
-		return nil, err
-	}
-	return v.changeSettings(r.Context(), body)
-}
-
-func (v *Voss) apiPreviewSettings(r *http.Request) (any, error) {
-	patch, _, err := decode[contracts.StudioSettingsPatch](v, r)
-	if err != nil {
-		return nil, err
-	}
-	return v.previewSettings(r.Context(), patch)
-}
-
 func (v *Voss) apiAudit(r *http.Request) (any, error) {
 	query := r.URL.Query()
 	return v.readAudit(r.Context(), auditQuery{
-		babaID:   query.Get("babaId"),
-		skill:    query.Get("skill"),
-		homeSlug: query.Get("home"),
-		homeDir:  v.homeFromQuery(r),
-		scope:    contracts.SkillScope(query.Get("scope")),
+		babaID:  query.Get("babaId"),
+		skill:   query.Get("skill"),
+		homeDir: v.homeFromQuery(r),
 	})
-}
-
-func (v *Voss) apiChangeAuditSettings(r *http.Request) (any, error) {
-	body, _, err := decode[contracts.ApiAuditSettingsPatchRequest](v, r)
-	if err != nil {
-		return nil, err
-	}
-	return v.changeAuditSettings(r.Context(), body)
 }
 
 func (v *Voss) apiDiagnose(r *http.Request) (any, error) {
@@ -73,11 +47,10 @@ func (v *Voss) apiReadJournal(r *http.Request) (any, error) {
 }
 
 func (v *Voss) apiWriteJournal(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiJournalWriteRequest](v, r)
+	body, err := decode[contracts.ApiJournalWriteRequest](r)
 	if err != nil {
 		return nil, err
 	}
-	body.HomeDir = homeDir
 	res, err := v.writeJournal(r.Context(), body)
 	if err != nil {
 		return nil, invalid(err)

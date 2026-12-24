@@ -4,6 +4,7 @@ package stores
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -13,6 +14,11 @@ func TestAuditStore(t *testing.T) {
 	ctx := context.Background()
 	paths := ResolveDataDir(t.TempDir())
 	audit := NewFileAuditLog(paths)
+	for _, id := range []string{"p-alpha", "p-other"} {
+		if err := os.MkdirAll(filepath.Join(paths.BabasDir, id), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	// AuditLog append & read (single baba + all babas + crash-tolerant partial line)
 	if err := audit.Append(ctx, contracts.AuditEvent{
@@ -45,7 +51,7 @@ func TestAuditStore(t *testing.T) {
 	}
 
 	// Append a trailing truncated line to verify crash tolerance
-	f, err := os.OpenFile(audit.auditPath("p-alpha"), os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := os.OpenFile(filepath.Join(paths.BabasDir, "p-alpha", "log.jsonl"), os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		t.Fatalf("open audit file failed: %v", err)
 	}
@@ -64,5 +70,13 @@ func TestAuditStore(t *testing.T) {
 	}
 	if allEvents[0].BabaID != "p-other" || allEvents[1].BabaID != "p-alpha" {
 		t.Fatalf("audit.Read(\"\") not sorted by ts ascending: %+v", allEvents)
+	}
+
+	// A baba that is gone gets no folder back for what happens to it last.
+	if err := audit.Append(ctx, contracts.AuditEvent{TS: "2026-12-17T20:02:00Z", BabaID: "p-gone", Kind: contracts.AuditKindBaba}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.BabasDir, "p-gone")); !os.IsNotExist(err) {
+		t.Fatalf("the log of a deleted baba came back: %v", err)
 	}
 }

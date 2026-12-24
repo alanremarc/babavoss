@@ -70,19 +70,17 @@ type HostCalls interface {
 	CloseWatches(ctx context.Context, babaID string) error
 }
 
-// BabaStore keeps each baba as one folder, <home>/.baba/babas/<babaId>/. The folder's place decides the home.
+// BabaStore keeps each baba as one folder of the data folder, babas/<babaId>/.
 type BabaStore interface {
-	// HoldsBabas says whether babas live in a folder.
-	HoldsBabas(homeDir string) bool
-	// Find returns the home a baba lives in, or "" when no home has it.
-	Find(ctx context.Context, babaID string) string
+	// Has says whether anything of a baba is kept.
+	Has(babaID string) bool
 	// Load returns nil when the baba has no state. A state that cannot be read is an error, never a missing one.
 	Load(ctx context.Context, babaID string) (*SavedBaba, error)
 	Save(ctx context.Context, saved SavedBaba) error
 	List(ctx context.Context) ([]StoredBaba, error)
 	Remove(ctx context.Context, babaID string) error
 	// RemoveUnchanged deletes a baba in which nothing changed, and reports whether it did.
-	RemoveUnchanged(ctx context.Context, homeDir, babaID string) (bool, error)
+	RemoveUnchanged(ctx context.Context, babaID string) (bool, error)
 
 	// Snapshots returns the snapshots of a baba, the newest first.
 	Snapshots(ctx context.Context, babaID string) ([]Snapshot, error)
@@ -90,27 +88,28 @@ type BabaStore interface {
 	SaveSnapshot(ctx context.Context, snapshot Snapshot) error
 
 	// Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
-	Code(homeDir, babaID string) (*BabaCode, string)
+	Code(babaID string) (*BabaCode, string)
 	// StageCode copies a firmware and the files beside it next to the baba's code, for AdoptCode to swap in.
-	StageCode(homeDir, babaID string, skill DiscoveredSkill) (string, error)
-	AdoptCode(homeDir, babaID string) error
-	FailedUpdate(homeDir, babaID string) *FailedUpdate
-	SetFailedUpdate(homeDir, babaID string, failed *FailedUpdate) error
+	StageCode(babaID string, skill DiscoveredSkill) (string, error)
+	AdoptCode(babaID string) error
+	FailedUpdate(babaID string) *FailedUpdate
+	SetFailedUpdate(babaID string, failed *FailedUpdate) error
 
-	Claim(homeDir, babaID string) *RuntimeClaim
-	SetClaim(homeDir, babaID string, claim *RuntimeClaim) error
+	Claim(babaID string) *RuntimeClaim
+	SetClaim(babaID string, claim *RuntimeClaim) error
 }
 
-// AuditLog appends and reads per-baba JSONL audit events.
+// AuditLog keeps the log of each baba beside its state, so it ends with the baba.
 type AuditLog interface {
+	// Append writes nothing for a baba of which nothing is kept.
 	Append(ctx context.Context, event AuditEvent) error
 	Read(ctx context.Context, babaID string) ([]AuditEvent, error)
 }
 
-// JournalStore persists agent journals in the data folder, one per home. An empty homeDir selects
-// the person's own journal.
+// JournalStore keeps what agents write about skills in the data folder, one journal per folder.
 type JournalStore interface {
 	Append(ctx context.Context, homeDir string, entry JournalEntry) error
+	// Read returns the journal of a folder, or every journal when homeDir is empty, the oldest entry first.
 	Read(ctx context.Context, homeDir string) ([]JournalEntry, error)
 	File(homeDir string) string
 }
@@ -142,8 +141,9 @@ type VossStore interface {
 	SetOpenBabas(babas []OpenBabaRecord) error
 }
 
-// SkillRegistry knows the firmware a home can use: what was given to it, and what lies in its skill folders and in the
-// folders for every home. Of two with one name, a given one comes first, and the one given last before the others.
+// SkillRegistry knows the firmware a baba of a folder can use: what lies in the folder's skills, what was given to the
+// voss, and what lies in the person's own skills. Of two with one name the first in this order wins, and of two given ones
+// the one given last.
 type SkillRegistry interface {
 	// Discover lists the firmware, also files that cannot be described, which say why in Broken.
 	Discover(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
@@ -152,17 +152,17 @@ type SkillRegistry interface {
 	Find(ctx context.Context, homeDir string, skillName string) (*DiscoveredSkill, error)
 	// All returns every firmware file, also the ones that Discover leaves out because another one has their name.
 	All(ctx context.Context, homeDir string) ([]DiscoveredSkill, error)
-	// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
+	// Avatars returns the images of a folder's blueprints by skill name, "" where the author drew none.
 	Avatars(ctx context.Context, homeDir string) (map[string]string, error)
 	// Refresh forgets what was read before, so that the next look sees code that was just built.
 	Refresh()
 }
 
-// GivenStore remembers the firmware files a home was given, as absolute paths.
+// GivenStore remembers the firmware files the voss was given outside any skill, as absolute paths.
 type GivenStore interface {
-	// Paths returns the paths given to a home, the last one first.
-	Paths(homeDir string) ([]string, error)
-	Give(homeDir, file string) error
+	// Paths returns the paths, the last one given first.
+	Paths() ([]string, error)
+	Give(file string) error
 }
 
 // SkillWatcher tells when the files of a skill change. key names the skill to whoever is told.
@@ -173,15 +173,6 @@ type SkillWatcher interface {
 
 // WatchSkills starts a SkillWatcher that reports built code and promptware apart.
 type WatchSkills func(onCode, onPromptware func(key string)) (SkillWatcher, error)
-
-// HomeStore persists the registry of known homes.
-type HomeStore interface {
-	List(ctx context.Context) ([]HomeRecord, error)
-	GetBySlug(ctx context.Context, slug string) (*HomeRecord, error)
-	GetByPath(ctx context.Context, homeDir string) (*HomeRecord, error)
-	Touch(ctx context.Context, homeDir string, name string) (HomeRecord, error)
-	Remove(ctx context.Context, slug string) (bool, error)
-}
 
 // ServiceSpec is the voss to run as a service: its program and arguments, its data folder, and its port.
 type ServiceSpec struct {

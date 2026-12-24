@@ -64,13 +64,6 @@ func measure(event *contracts.AuditEvent, result any, err error, named contracts
 	}
 }
 
-func auditScope(source contracts.SkillSourceKind) string {
-	if source == contracts.SkillSourceGlobal {
-		return string(contracts.ScopePerson)
-	}
-	return string(contracts.ScopeHome)
-}
-
 func roundMs(d time.Duration) float64 {
 	return math.Round(float64(d.Microseconds()) / 1000.0)
 }

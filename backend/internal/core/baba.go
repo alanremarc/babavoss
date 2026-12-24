@@ -85,15 +85,12 @@ func (r *BabaRegistry) pushNoticeLocked(babaID, skill string, kind contracts.Bab
 	}
 }
 
-// Register adds a sleeping baba at initialGen, or moves a known one to homeDir.
+// Register adds a sleeping baba at initialGen. A known one stays as it is.
 func (r *BabaRegistry) Register(babaID, skill, homeDir string, initialGen int) contracts.BabaInfo {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	if existing, ok := r.babas[babaID]; ok {
-		if homeDir != "" {
-			existing.homeDir = homeDir
-		}
 		return r.infoLocked(existing)
 	}
 

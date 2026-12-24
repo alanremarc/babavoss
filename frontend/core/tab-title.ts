@@ -1,27 +1,25 @@
-// The title of a browser tab: what is in view, then the home
+// The title of a browser tab: what is in view, then the folder it is about, or the voss
 
-import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
+import type { ApiBabaSummary, ApiFolder } from "../../sdk/contracts/index.ts"
 import { babaName } from "./babas.ts"
-import { type Place, placeLabel } from "./homes.ts"
+import { folderLabel } from "./folders.ts"
 import type { StudioRoute } from "./studio-routes.ts"
 
-export function tabTitle(route: StudioRoute, home: Place, vossName: string, babas: readonly ApiBabaSummary[]): string {
-  const homeName = placeLabel(home)
+export function tabTitle(route: StudioRoute, folder: ApiFolder | null, vossName: string, babas: readonly ApiBabaSummary[]): string {
+  const where = folder ? folderLabel(folder) : vossName
   switch (route.kind) {
     case "baba": {
       const baba = babas.find((b) => b.babaId === route.babaId)
 
-      return `${baba ? babaName(baba) : route.babaId} · ${homeName}`
+      return `${baba ? babaName(baba) : route.babaId} · ${where}`
     }
     case "skill-audit":
-      return `${route.skill} audit · ${homeName}`
+      return `${route.skill} audit · ${where}`
     case "skill":
-      return `${route.skill} · ${homeName}`
+      return `${route.skill} · ${where}`
     case "audit":
-      return `Audit · ${homeName}`
-    case "voss-audit":
-      return `Audit · ${vossName}`
+      return `Audit · ${where}`
     default:
-      return homeName
+      return where
   }
 }

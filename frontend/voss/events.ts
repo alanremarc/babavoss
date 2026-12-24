@@ -2,11 +2,8 @@
 
 import type { StudioEvent } from "../../sdk/contracts/index.ts"
 
-/** With a home's slug the stream carries only that home. */
-export function openEvents(token: string, slug?: string): EventSource {
-  const home = slug ? `&home=${encodeURIComponent(slug)}` : ""
-
-  return new EventSource(`/__api/events?token=${encodeURIComponent(token)}${home}`)
+export function openEvents(token: string): EventSource {
+  return new EventSource(`/__api/events?token=${encodeURIComponent(token)}`)
 }
 
 /** Null for a frame that cannot be read. */

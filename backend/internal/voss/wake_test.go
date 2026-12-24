@@ -155,7 +155,7 @@ func TestClosingEndsAStartThatIsStuck(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := v.closeBaba(ctx, "stuck-1", home); err != nil {
+	if _, err := v.closeBaba(ctx, "stuck-1"); err != nil {
 		t.Fatalf("close while the VM starts: %v", err)
 	}
 	if err := <-opened; err == nil {
@@ -200,7 +200,7 @@ window.__baba = {
 	}
 	facts := read().Result.View.Facts
 	given := []string{fmt.Sprintf("%.0f", facts["now"]), act("yes", 0).Summary, act("no", 1).Reason}
-	if _, err := v.reloadBaba(ctx, opened.BabaID, ""); err != nil {
+	if _, err := v.reloadBaba(ctx, opened.BabaID); err != nil {
 		t.Fatal(err)
 	}
 

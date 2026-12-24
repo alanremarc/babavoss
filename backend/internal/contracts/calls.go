@@ -99,7 +99,7 @@ type HeldCall struct {
 type CallGate func(ctx context.Context, call HostCall) (time.Duration, error)
 
 // ApiHeldCallsResponse is returned by GET /__api/calls and carried by the calls_changed event:
-// every call that waits, whichever home its baba lives in.
+// every call that waits, whichever folder its baba points at.
 type ApiHeldCallsResponse struct {
 	Calls []HeldCall `json:"calls"`
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -178,13 +179,8 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	ctx := context.Background()
 	auth := map[string]string{"Authorization": "Bearer " + info.Token}
 
-	added, err := v.addHome(ctx, contracts.ApiAddHomeRequest{Path: home, Name: "facets"})
-	if err != nil {
-		t.Fatalf("AddHome: %v", err)
-	}
-
 	// Verify hasSettings flag in /__api/skills
-	skillsResp := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/skills?scope=home&home="+url.QueryEscape(added.Slug), "", auth, nil))
+	skillsResp := decodeBodyJSON[contracts.ApiSkillsResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/skills?scope=home&homeDir="+url.QueryEscape(home), "", auth, nil))
 	var alphaHasSettings, betaHasSettings bool
 	for _, s := range skillsResp.Skills {
 		if s.Name == "alpha" {
@@ -199,19 +195,24 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 	}
 
 	// Verify /__api/audit?skill=alpha filters out beta events
+	for _, id := range []string{"alpha-1111", "beta-2222"} { // a baba with no folder has no log
+		if err := os.MkdirAll(filepath.Join(dataDir, "babas", id), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := v.appendAudit(ctx, contracts.AuditEvent{
 		TS: nowISO(), BabaID: "alpha-1111", Skill: "alpha", Actor: contracts.AuditActorAgent,
-		HomeDir: home, Scope: "home", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+		HomeDir: home, Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit alpha: %v", err)
 	}
 	if err := v.appendAudit(ctx, contracts.AuditEvent{
 		TS: nowISO(), BabaID: "beta-2222", Skill: "beta", Actor: contracts.AuditActorAgent,
-		HomeDir: home, Scope: "home", Kind: contracts.AuditKindView, Route: "/", Gen: 0,
+		HomeDir: home, Kind: contracts.AuditKindView, Route: "/", Gen: 0,
 	}); err != nil {
 		t.Fatalf("appendAudit beta: %v", err)
 	}
-	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?scope=home&home="+url.QueryEscape(added.Slug)+"&skill=alpha", "", auth, nil))
+	auditResp := decodeBodyJSON[contracts.ApiAuditResponse](t, doReq(t, http.MethodGet, baseURL(v)+"/__api/audit?homeDir="+url.QueryEscape(home)+"&skill=alpha", "", auth, nil))
 	if auditResp.Skill != "alpha" || len(auditResp.Events) != 1 || auditResp.Events[0].Skill != "alpha" {
 		t.Fatalf("expected 1 alpha event in filtered audit, got %+v", auditResp)
 	}
@@ -228,7 +229,7 @@ func TestSkillAuditFilterAndSettingsViewWS(t *testing.T) {
 
 	// Serve settings iframe — must NOT create a baba slot or save file
 	settingsHost := fmt.Sprintf("alpha.baba-settings.localhost:%d", info.Port)
-	settingsHTMLResp := doReq(t, http.MethodGet, baseURL(v)+"/?__page=settings&__home="+url.QueryEscape(added.Slug), settingsHost, nil, nil)
+	settingsHTMLResp := doReq(t, http.MethodGet, baseURL(v)+"/?__page=settings&__homeDir="+url.QueryEscape(home), settingsHost, nil, nil)
 	settingsToken := settingsHTMLResp.Header.Get("X-Baba-Token")
 	settingsHTML := readBodyString(t, settingsHTMLResp)
 	if settingsHTMLResp.StatusCode != http.StatusOK || settingsToken == "" {

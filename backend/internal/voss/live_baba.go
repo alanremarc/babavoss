@@ -24,7 +24,7 @@ type identity struct {
 // facts is what the voss knows of a baba besides its state.
 type facts struct {
 	identity
-	homeDir string
+	homeDir string // the folder it points at
 	title   string // what it is about now
 	change  *contracts.BabaChange
 	program *contracts.DiscoveredSkill // the baba's own code, as its VM runs it
@@ -201,7 +201,7 @@ func (v *Voss) liveBabas() []*liveBaba {
 	return slices.Collect(maps.Values(v.live))
 }
 
-// meet returns the baba of an id, asleep when the voss did not know it. One it knows stays in its home.
+// meet returns the baba of an id, asleep when the voss did not know it. One it knows goes on pointing at its folder.
 func (v *Voss) meet(babaID, skill, homeDir string) *liveBaba {
 	v.liveMu.Lock()
 	defer v.liveMu.Unlock()
@@ -235,7 +235,6 @@ func (v *Voss) forget(babaID string) {
 	v.babas.Remove(babaID)
 	v.cursors.ClearBaba(babaID)
 	v.friction.Forget(babaID)
-	v.stillborn.Delete(babaID)
 }
 
 func (v *Voss) awake(babaID string) bool {

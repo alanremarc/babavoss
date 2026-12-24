@@ -59,7 +59,7 @@ func (b *counterBench) undo(id string, gen, status int) (contracts.ApiUndoRespon
 
 func (b *counterBench) reset(id string) {
 	b.t.Helper()
-	if _, err := b.v.resetBaba(context.Background(), id, ""); err != nil {
+	if _, err := b.v.resetBaba(context.Background(), id); err != nil {
 		b.t.Fatal(err)
 	}
 }
@@ -134,7 +134,7 @@ func TestSnapshotBeforeTheFirstWriteOfANewVersion(t *testing.T) {
 	// A new version that only looked leaves the body as it was, also when the baba sleeps or gets a name.
 	b.built(counterJS("v2", takesState))
 	b.expect(b.v, id, "v2", 1, 1)
-	if _, err := b.v.renameBaba(context.Background(), id, "", "Other"); err != nil {
+	if _, err := b.v.renameBaba(context.Background(), id, "Other"); err != nil {
 		t.Fatal(err)
 	}
 	b.close(b.v, id)
@@ -189,7 +189,7 @@ func TestUndoTakesAKnownFirmwareAndItsName(t *testing.T) {
 		t.Fatalf("undo = %+v", res)
 	}
 	b.expect(b.v, id, "v1", 1, 3)
-	if code, _ := b.v.saves.Code(b.home, id); code.Path != filepath.Join(b.dist, "blueprint.js") {
+	if code, _ := b.v.saves.Code(id); code.Path != filepath.Join(b.dist, "blueprint.js") {
 		t.Fatalf("it follows %s", code.Path)
 	}
 	// And back again. The given file was never remembered for the home, so only the present code can try, and it accepts.
@@ -199,7 +199,7 @@ func TestUndoTakesAKnownFirmwareAndItsName(t *testing.T) {
 	b.expect(b.v, id, "v1", 2, 4)
 }
 
-// commitHome commits everything in the home, which becomes a repository first.
+// commitHome commits everything in the folder, which becomes a repository first.
 func (b *counterBench) commitHome(message string) {
 	b.t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -245,7 +245,7 @@ func TestUndoTakesAVersionFromGitAndDoesNotFollowBack(t *testing.T) {
 	b.close(b.v, id)
 	b.expect(b.v, id, "v1", 1, 3)
 	b.close(b.v, id)
-	other, _ := b.start(t.TempDir())
+	other, _ := b.start(b.v.dataDir)
 	b.expect(other, id, "v1", 1, 3)
 	b.close(other, id)
 	if row := b.row(b.v, id); !strings.Contains(row.UpdateFailed, "undo left the new code") {
@@ -254,7 +254,7 @@ func TestUndoTakesAVersionFromGitAndDoesNotFollowBack(t *testing.T) {
 
 	// It does when somebody asks, and an undo of that goes back again.
 	b.act(b.v, id, "inc", 3)
-	if res, err := b.v.reloadBaba(context.Background(), id, ""); err != nil || res.UpdateFailed != "" || res.Version != versionOf(v2) {
+	if res, err := b.v.reloadBaba(context.Background(), id); err != nil || res.UpdateFailed != "" || res.Version != versionOf(v2) {
 		t.Fatalf("reload = %+v, %v", res, err)
 	}
 	b.act(b.v, id, "inc", 4)

@@ -94,7 +94,7 @@ func (p *servedPages) forget(babaID string) {
 	p.entries = slices.DeleteFunc(p.entries, func(e *pageEntry) bool { return !e.settings && e.babaID == babaID })
 }
 
-// settingsHome is the home of the settings page an origin served last. The files of that page are asked for without it.
+// settingsHome is the folder of the settings page an origin served last. The files of that page are asked for without it.
 func (p *servedPages) settingsHome(skill, babaID string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -150,8 +150,8 @@ func (v *Voss) servePageFile(w http.ResponseWriter, r *http.Request, skill, baba
 	var err error
 	if query.Get("__page") == "settings" || isSettingsID(babaID) {
 		page.settings = true
-		if query.Has("__page") || query.Has("__home") || query.Has("__homeDir") {
-			page.homeDir = v.homeFrom(r.Context(), query.Get("__home"), query.Get("__homeDir"))
+		if query.Has("__page") || query.Has("__homeDir") {
+			page.homeDir = v.abs(query.Get("__homeDir"))
 		} else {
 			page.homeDir = v.pages.settingsHome(skill, babaID)
 		}
@@ -253,7 +253,7 @@ func (v *Voss) settingsProgram(ctx context.Context, homeDir, name string) (*cont
 	return skill, nil
 }
 
-// pageProgram returns the baba's own code and its home. A page about to load wakes the baba first.
+// pageProgram returns the baba's own code and the folder it points at. A page about to load wakes the baba first.
 func (v *Voss) pageProgram(ctx context.Context, babaID, skillName string, loading bool) (*contracts.DiscoveredSkill, string, error) {
 	baba, err := v.knownBaba(ctx, babaID)
 	if err != nil {

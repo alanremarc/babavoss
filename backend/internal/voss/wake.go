@@ -138,7 +138,7 @@ func (v *Voss) startVM(ctx context.Context, baba *liveBaba, program *contracts.D
 			TS: iso(startedAt), Actor: contracts.AuditActorSystem, Kind: contracts.AuditKindBaba,
 			From: effect.From, To: effect.To, Reason: string(effect.Reason), Seed: seed,
 		})
-		v.tellStatusChanged(baba.id)
+		v.tellBabaChanged(baba.id)
 	}
 	vm, err := v.vms.Launch(ctx, contracts.VMSpec{
 		ID:     id,

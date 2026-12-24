@@ -59,7 +59,7 @@ func resolvePattern(pattern, homeDir string) string {
 	return normalizePosixPath(cleanRoot + "/" + pattern)
 }
 
-// matchesPathPattern checks whether candidatePath matches a home glob pattern.
+// matchesPathPattern checks whether candidatePath matches a glob pattern of a folder.
 func matchesPathPattern(candidatePath, pattern, homeDir string) bool {
 	normalizedCandidate := strings.TrimRight(normalizePosixPath(candidatePath), "/")
 	if normalizedCandidate == "" {

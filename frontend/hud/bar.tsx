@@ -14,7 +14,7 @@ export interface BarSignals {
   readonly waiting: boolean
   /** The baba in view could not be updated. */
   readonly updateFailed: boolean
-  /** Another baba of this home changed out of view. */
+  /** Another baba that points at the same folder changed out of view. */
   readonly unread: boolean
 }
 

@@ -18,12 +18,7 @@ interface VossListeners {
   readonly onEvent: (event: StudioEvent) => void
 }
 
-/** With a home slug the event stream carries only that home. */
-export function useVossConnection(
-  bootstrap: StudioBootstrap,
-  listeners: VossListeners,
-  slug?: string,
-): VossConnection {
+export function useVossConnection(bootstrap: StudioBootstrap, listeners: VossListeners): VossConnection {
   const [lostConnection, setLostConnection] = useState(false)
   const recoveryInFlightRef = useRef(false)
   const listenersRef = useRef(listeners)
@@ -105,7 +100,7 @@ export function useVossConnection(
   )
 
   useEffect(() => {
-    const es = openEvents(bootstrap.token, slug)
+    const es = openEvents(bootstrap.token)
     let lostTimer: ReturnType<typeof setTimeout> | undefined
     let wasUp = false
 
@@ -144,7 +139,7 @@ export function useVossConnection(
       }
       es.close()
     }
-  }, [bootstrap.token, recoverFromVossRestart, slug])
+  }, [bootstrap.token, recoverFromVossRestart])
 
   return { api, lostConnection, recoverFromVossRestart }
 }

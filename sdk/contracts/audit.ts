@@ -14,7 +14,6 @@ export interface AuditEventBase {
   readonly skill: string
   readonly actor: AuditActor
   readonly homeDir?: string
-  readonly scope?: "person" | "home"
   readonly version?: string
 }
 

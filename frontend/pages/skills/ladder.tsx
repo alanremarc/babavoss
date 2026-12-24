@@ -1,4 +1,4 @@
-// The ladder of a skill's pages: five bars, from its home to its source, to click, drag over, or step with the arrow keys
+// The ladder of a skill's pages: five bars, from its folder to its source, to click, drag over, or step with the arrow keys
 
 import { useEffect, useRef, useState } from "react"
 import { cn } from "babavoss/ui"

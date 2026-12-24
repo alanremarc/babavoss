@@ -124,7 +124,7 @@ func (v *Voss) offered(babaID, route, action string) (offered, hasParams *bool) 
 // actForAgent runs an action for an agent, which names the gen it knows. When a host call waits for the person, it
 // answers 202 and the action goes on.
 func (v *Voss) actForAgent(ctx context.Context, req contracts.ApiActRequest) (contracts.ApiActResponse, error) {
-	baba, err := v.findBaba(ctx, req.BabaID, req.HomeDir)
+	baba, err := v.findBaba(ctx, req.BabaID)
 	if err != nil {
 		return contracts.ApiActResponse{}, err
 	}

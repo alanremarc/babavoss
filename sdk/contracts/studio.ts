@@ -2,22 +2,24 @@
 
 import type { HeldCall } from "./calls.ts"
 import type { SkillsView } from "./promptware.ts"
-import type { ApiBabaSummary, ApiHomeSummary, ApiSkillSummary, ApiStatusResponse } from "./rpc.ts"
+import type { ApiBabaSummary, ApiFolder, ApiSkillSummary, ApiStatusResponse } from "./rpc.ts"
 import type { SettingsSnapshot, StudioSettings } from "./settings.ts"
 
-/** What the voss put in the page: the home `homeSlug`, or every home when there is none. */
+/** What the page starts with. */
 export interface StudioInitialState {
-  readonly homeSlug?: string
-  /** The address named a home that is not registered. */
-  readonly unknownHome?: string
-  readonly homes: readonly ApiHomeSummary[]
-  readonly skills: readonly ApiSkillSummary[]
+  /** The folder the address is about: the one it names, or the one its baba points at. */
+  readonly homeDir?: string
+  readonly folders: readonly ApiFolder[]
+  readonly worktrees: readonly ApiFolder[]
+  /** Every baba of the voss, those asleep too. */
   readonly babas: readonly ApiBabaSummary[]
-  /** Every call that waits, whichever home its baba lives in. */
+  /** The skills and the promptware of `homeDir`. */
+  readonly skills: readonly ApiSkillSummary[]
+  readonly promptware?: SkillsView
+  /** Every call that waits. */
   readonly calls: readonly HeldCall[]
   readonly status?: ApiStatusResponse
   readonly settings?: SettingsSnapshot
-  readonly promptware?: SkillsView
 }
 
 export interface StudioBootstrap {
@@ -26,7 +28,7 @@ export interface StudioBootstrap {
   readonly bootId?: string
   /** What the person calls this voss: the machine's name. */
   readonly vossName: string
-  /** The voss as an address writes it: the first part of `voss/home/baba`. */
+  /** The voss as an address writes it: the first part of `voss/baba`. */
   readonly vossAddress?: string
   readonly version: string
   readonly settings: StudioSettings

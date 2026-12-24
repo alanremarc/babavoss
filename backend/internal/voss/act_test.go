@@ -38,11 +38,11 @@ func TestLastChangeOfAgentAndPerson(t *testing.T) {
 	expect("after a person's action", "person add now 3")
 	b.close(b.v, id)
 	expect("while it sleeps", "person add now 3")
-	if _, err := b.v.resetBaba(context.Background(), id, ""); err != nil {
+	if _, err := b.v.resetBaba(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
 	expect("after a reset", "none")
-	if _, err := b.v.undo(context.Background(), id, "", nil); err != nil {
+	if _, err := b.v.undo(context.Background(), id, nil); err != nil {
 		t.Fatal(err)
 	}
 	expect("after the undo", "person add now 3")

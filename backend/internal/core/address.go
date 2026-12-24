@@ -1,4 +1,4 @@
-// The address of a baba, "voss/home/baba": how a name is written in one, and how one is cut into its parts.
+// The address of a baba, "voss/baba": how a name is written in one, and how one is cut into its parts.
 package core
 
 import (
@@ -24,40 +24,24 @@ func AddressWord(name string) string {
 	return word.String()
 }
 
-// IsStudioPage says whether a word after a home in a link of Studio names one of its pages, so that no baba's name can.
-func IsStudioPage(word string) bool {
-	switch word {
-	case "babas", "skills", "audit", "settings":
-		return true
-	}
-	return false
-}
-
-// Address names a baba from the outside in. Voss and Home are empty where the address leaves them out.
+// Address names a baba from the outside in. Voss is empty where the address leaves it out.
 type Address struct {
-	Voss, Home, Baba string
+	Voss, Baba string
 }
 
-// SplitAddress cuts "baba", "home/baba" or "voss/home/baba" into its parts. It fails on an empty part or a fourth one.
+// SplitAddress cuts "baba" or "voss/baba" into its parts. It fails on an empty part or a third one.
 func SplitAddress(target string) (Address, bool) {
-	parts := strings.Split(strings.TrimSpace(target), "/")
-	for _, part := range parts {
-		if strings.TrimSpace(part) == "" {
-			return Address{}, false
-		}
+	voss, baba, hasVoss := strings.Cut(strings.TrimSpace(target), "/")
+	if !hasVoss {
+		voss, baba = "", voss
 	}
-	switch len(parts) {
-	case 1:
-		return Address{Baba: parts[0]}, true
-	case 2:
-		return Address{Home: parts[0], Baba: parts[1]}, true
-	case 3:
-		return Address{Voss: parts[0], Home: parts[1], Baba: parts[2]}, true
+	if (hasVoss && strings.TrimSpace(voss) == "") || strings.TrimSpace(baba) == "" || strings.Contains(baba, "/") {
+		return Address{}, false
 	}
-	return Address{}, false
+	return Address{Voss: voss, Baba: baba}, true
 }
 
 // JoinAddress writes the full address of a baba.
-func JoinAddress(voss, home, baba string) string {
-	return voss + "/" + home + "/" + baba
+func JoinAddress(voss, baba string) string {
+	return voss + "/" + baba
 }

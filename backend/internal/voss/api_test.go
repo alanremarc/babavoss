@@ -125,7 +125,7 @@ func TestUnknownRoutes(t *testing.T) {
 	for _, ask := range []struct{ method, path string }{
 		{"GET", "/__api/nothing"},
 		{"POST", "/__api/status"},
-		{"DELETE", "/__api/homes"},
+		{"DELETE", "/__api/folders"},
 		{"HEAD", "/__api/status"},
 		{"GET", "/__api//status"},
 		{"GET", "/__api/status/"},

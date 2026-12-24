@@ -27,9 +27,13 @@ func CleanName(raw string) (string, error) {
 	return name, nil
 }
 
-// NameTaken compares names as people do, without regard to case.
+// NameTaken compares names as people do, without regard to case, and as an address writes them, so that no two babas
+// share a link.
 func NameTaken(name string, taken []string) bool {
-	return slices.ContainsFunc(taken, func(other string) bool { return strings.EqualFold(other, name) })
+	word := AddressWord(name)
+	return slices.ContainsFunc(taken, func(other string) bool {
+		return strings.EqualFold(other, name) || (word != "" && word == AddressWord(other))
+	})
 }
 
 // CleanAvatar checks that an avatar is one square SVG image.
@@ -95,7 +99,7 @@ var (
 	unwanted = strings.Fields("dado didi fefa kaka kaki kako loka mama memo nazi papa pedo peda pena peni popo puta rapa sado sida tata teta titi toto baka bobo dodo homo viki lolo hamas loli negro nero suka suki sosi sosa siki sika beda yobi yobo zona fiki debi gadi zada zado zadi nuda nudo wili nasi")
 )
 
-// DefaultName is a short, soft name that no other baba of the home has.
+// DefaultName is a short, soft name that no other baba of the voss has.
 func DefaultName(seed string, taken []string) string {
 	draw := draws("name " + seed)
 	name := ""

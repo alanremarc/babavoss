@@ -1,4 +1,4 @@
-// What agents write in the journal of a home about a skill, and the trouble each entry was written after.
+// What agents write in the journal of a folder about a skill, and the trouble each entry was written after.
 package contracts
 
 const (
@@ -45,7 +45,6 @@ type JournalFile struct {
 type ApiJournalWriteRequest struct {
 	Target  string `json:"target"`
 	Text    string `json:"text"`
-	Home    string `json:"home,omitempty"`
 	HomeDir string `json:"homeDir,omitempty"`
 	Session string `json:"session,omitempty"`
 }

@@ -47,7 +47,7 @@ type RenderOptions struct {
 	Token    string
 	BootID   string
 	VossName string
-	// VossAddress is the voss as an address writes it, the first part of "voss/home/baba".
+	// VossAddress is the voss as an address writes it, the first part of "voss/baba".
 	VossAddress string
 	Version     string
 	Settings    contracts.StudioSettings

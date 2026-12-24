@@ -4,8 +4,8 @@ import { createContext, useContext, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { ActivityIcon, SettingsIcon } from "lucide-react"
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from "babavoss/ui"
-import { placeLabel } from "../core/homes.ts"
-import { type PageScope, skillPlace } from "../core/studio-routes.ts"
+import { folderAt, folderLabel } from "../core/folders.ts"
+import { AUDIT, folderOf, type PageScope, skillPlace } from "../core/studio-routes.ts"
 import { parseZoom } from "../core/zoom.ts"
 import { RING } from "../parts/ring.ts"
 import { useStudio } from "../tab/context.ts"
@@ -103,11 +103,12 @@ function IconButton({
 }
 
 export function StudioPage({ scope, children }: { readonly scope: PageScope; readonly children: ReactNode }) {
-  const { bootstrap, home, skillEntries, route, navigate } = useStudio()
+  const { bootstrap, folders, here, skillEntries, route, navigate } = useStudio()
   const [nav, setNav] = useState<HTMLElement | null>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined
   const skill = skillEntries.find((e) => e.skill === skillSlug)
+  const auditOf = folderOf(route)
   // Deeper levels of the Promptware add their own steps.
   const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2
 
@@ -123,12 +124,15 @@ export function StudioPage({ scope, children }: { readonly scope: PageScope; rea
               <Crumb
                 first
                 label={skill?.title ?? skillSlug}
-                onClick={atSkill ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))}
+                onClick={atSkill || !here ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))}
               />
               {scope.view === "audit" && <Crumb label="Audit" />}
             </>
           ) : (
-            <Crumb first label={`${scope.kind === "voss" ? bootstrap.vossName : placeLabel(home)} audit`} />
+            <>
+              <Crumb first label={`${bootstrap.vossName} audit`} onClick={auditOf ? () => navigate(AUDIT) : undefined} />
+              {auditOf && <Crumb label={folderLabel(folderAt(folders, auditOf))} />}
+            </>
           )}
           <div ref={setNav} className="contents" />
         </nav>

@@ -1,4 +1,4 @@
-// The promptware of a home and of the person: SKILL.md and references/*.md of every skill, read and handed to salience.
+// The promptware of a folder and of the person: SKILL.md and references/*.md of every skill, read and handed to salience.
 package skills
 
 import (
@@ -86,7 +86,7 @@ func resolveSkillDirRoot(skillDir string) (string, bool) {
 	return realRoot, true
 }
 
-// Promptware reads the promptware of a home, and of the person.
+// Promptware reads the promptware of a folder, and of the person.
 type Promptware struct {
 	globalSkillDirs []string
 }
@@ -238,7 +238,7 @@ func (p *Promptware) List(homeDir string, scope contracts.SkillScope) salience.S
 	if scope == contracts.ScopePerson {
 		title = "Your skills"
 	} else {
-		home = core.HomeName(files.Abs(homeDir))
+		home = core.FolderName(files.Abs(homeDir))
 	}
 
 	return salience.SkillsView{

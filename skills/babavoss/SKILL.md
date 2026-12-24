@@ -10,8 +10,8 @@ description: >-
 
 > A **baba** is one folder with a program and its state. The **voss** is the program that runs the babas of this machine. You and the person change the same state, so read before you act, and never work around it.
 
-- **Blueprint, baba:** the voss makes babas from a blueprint, and one home can hold many. `baba skills` lists the blueprints of a home and says when to make a baba from each.
-- **Home:** the folder a baba lives in. Each git worktree is its own home.
+- **Blueprint, baba:** the voss makes babas from a blueprint, and many can point at one folder. `baba skills` lists the blueprints of a folder and says when to make a baba from each.
+- **Folder:** where a baba's files and programs are looked for. The voss keeps the baba itself. Each git worktree is a folder of its own.
 - **Asleep, awake, shown:** a baba sleeps on disk, runs in the voss, or runs while a browser tab shows it. Any read or action wakes it with its state.
 
 ## When opening Baba Studio
@@ -25,7 +25,7 @@ description: >-
 
 ```text
 baba list [--all]                             babas marked [awake] or [shown]; --all adds [asleep]
-baba skills                                   blueprints in this home, and when to make a baba from each
+baba skills                                   blueprints in this folder, and when to make a baba from each
 baba open <skill> [--id <babaId>]             make a baba, or wake that one; prints its URL, opens no browser
 baba give <file> [--to <babaId>]              make a baba from a firmware file, or hand the file to that baba
 baba <babaId> [route] [--full]                read; later reads show only what changed
@@ -41,13 +41,13 @@ baba diagnose [babaId]                        what the audit log says went wrong
 ```
 
 - **Attend — A baba explains itself:** Its first read says what it is for and how to work with it, and each later read only what changed. Follow that text. Working on a baba needs no other skill.
-- ~~Address the skill~~ → **Address a `babaId`:** A bare skill name is refused. Look in `baba list --all` for a baba about the same subject before you make a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/home/name`) works wherever a `babaId` does, and so do `home/name` and, in its own home, `name`.
+- ~~Address the skill~~ → **Address a `babaId`:** A bare skill name is refused. Look in `baba list --all` for a baba about the same subject before you make a new one. The name says which baba it is (`Bolu`), the title in quotes what it is about. Its address after `at` (`voss/name`) works wherever a `babaId` does, and so does `name` alone, from any folder.
 - **Mute — Renaming it for its subject:** Its title already says that. Rename a baba only when the person asks.
 - **Attend — `409`, the person was here:** Your action did not run. Read the diff in the answer, then adapt or leave their change alone. Never repeat the action blindly. Notices such as `opened by person` tell you what else they did.
 - **Attend — `422`, refused:** Nothing changed. Read the reason and the offered actions, then change the call.
 - **Attend — `202`, waiting (exit code `4`):** The person must approve a host call. Tell them which one, share the URL, and do not repeat the action. Your next `baba` command says how it ended.
 - **Mute — Going around a no:** `E_DECLINED` and `E_OFF` are the person's decision. Never do the same thing in the shell. Stop and ask.
-- **Mute — Editing state files:** Never write into `.baba/babas/`.
+- **Mute — Editing state files:** Never write into the voss's data folder.
 - **Attend — Trouble leaves a note:** If a skill or a baba was wrong or unclear, made you guess, or the person corrected the result, write one line: `journal "expected X, got Y, did Z"`. No trouble, no note.
 
 ## When writing or fixing a skill

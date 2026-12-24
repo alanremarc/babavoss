@@ -89,7 +89,7 @@ defineBlueprint({
 
 - **Everything follows from `seed`.** Use `drawsFrom(seed)`, never `Math.random()` or the time. A spec can call `birth` directly and compare.
 - **It runs once, alone:** without state, without `host.*`, and for at most three seconds. A changed rule is for later babas. To see it on a baba you have, run `baba avatar <babaId>`, which also says why a rule was not used.
-- **What is accepted:** a name of up to 80 characters that no other baba of the home has, and an SVG of up to 16 KB with `xmlns` and a square `viewBox`. Anything else is replaced by the default.
+- **What is accepted:** a name of up to 80 characters that no other baba of the voss has, and an SVG of up to 16 KB with `xmlns` and a square `viewBox`. Anything else is replaced by the default.
 - **It is shown as an image:** it cannot run scripts or load fonts and files. Studio rounds the right side, so let the ground fill the square and keep the drawing near the middle.
 
 ## `ui/index.tsx`
@@ -134,7 +134,7 @@ await host.exec({ command: "glab", args: ["mr", "note", id, "--message", text], 
 
 Build `blueprint.ts` into one `dist/blueprint.js` without any import, and `ui/` into `dist/ui.js`, `dist/styles.css`, and a `dist/index.html` that loads only those two. The voss never compiles. `scripts/build-skills.ts` in the babavoss repository does it for that repository's skills, and any other tool will do. A program small enough can be written as that one JavaScript file by hand, which sets `window.__baba`.
 
-- **The voss finds `dist/blueprint.js` in a skill folder by itself.** For a file anywhere else, run `baba give <file>`: it makes a baba from it, and the voss remembers the file for this home.
+- **The voss finds `dist/blueprint.js` in a skill folder by itself.** For a file anywhere else, run `baba give <file>`: it makes a baba from it, and the voss remembers the file.
 - **A baba follows the file its firmware came from.** The voss watches it, and an awake baba takes a new build at once, if its `boot` accepts the baba's state.
 - **`baba give <file> --to <babaId>` hands a file to one baba,** whatever it ran before. A refusal at `boot` leaves the baba as it was.
 

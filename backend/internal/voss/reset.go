@@ -10,8 +10,8 @@ import (
 )
 
 // resetBaba gives a baba a clean state, after a snapshot of the one it had. Its name stays, and gen moves on.
-func (v *Voss) resetBaba(ctx context.Context, target, homeDir string) (contracts.ApiResetBabaResponse, error) {
-	baba, err := v.findBaba(ctx, target, homeDir)
+func (v *Voss) resetBaba(ctx context.Context, target string) (contracts.ApiResetBabaResponse, error) {
+	baba, err := v.findBaba(ctx, target)
 	if err != nil {
 		return contracts.ApiResetBabaResponse{}, err
 	}
@@ -54,8 +54,8 @@ func (v *Voss) resetBaba(ctx context.Context, target, homeDir string) (contracts
 // undo puts back the snapshot taken at gen, or the newest one when gen is nil, after a snapshot of the state it replaces.
 // The snapshot is opened by the version that wrote it. When that one cannot be found, the version the baba has now must
 // accept the snapshot, or nothing changes.
-func (v *Voss) undo(ctx context.Context, target, homeDir string, gen *int) (contracts.ApiUndoResponse, error) {
-	baba, err := v.findBaba(ctx, target, homeDir)
+func (v *Voss) undo(ctx context.Context, target string, gen *int) (contracts.ApiUndoResponse, error) {
+	baba, err := v.findBaba(ctx, target)
 	if err != nil {
 		return contracts.ApiUndoResponse{}, err
 	}
@@ -102,7 +102,7 @@ func (v *Voss) undo(ctx context.Context, target, homeDir string, gen *int) (cont
 	restored.Gen = max(v.gen(baba.id), snapshot.Gen) + 1
 	if err := v.replaceState(ctx, baba, restored); err != nil {
 		if version != nil { // the state stays, so the firmware it follows may take it again
-			_ = v.saves.SetFailedUpdate(baba.facts().homeDir, baba.id, nil)
+			_ = v.saves.SetFailedUpdate(baba.id, nil)
 		}
 		return contracts.ApiUndoResponse{}, err
 	}
@@ -156,7 +156,7 @@ func (v *Voss) goBackTo(ctx context.Context, baba *liveBaba, version *contracts.
 		return "", err
 	}
 	reason := "An undo left the new code. It is taken again when its file changes, or when the baba is reloaded."
-	return reason, v.saves.SetFailedUpdate(baba.facts().homeDir, baba.id, &contracts.FailedUpdate{Version: followed.Version, Reason: reason})
+	return reason, v.saves.SetFailedUpdate(baba.id, &contracts.FailedUpdate{Version: followed.Version, Reason: reason})
 }
 
 // replaceState gives a baba the gen, body, title, and last change of next, and saves it. The baba still has to be started

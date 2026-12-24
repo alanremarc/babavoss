@@ -1,46 +1,17 @@
 // The menu of one baba: who it is, what changed in it last, how an agent addresses it, and everything the person can do to it
 
-import { type ReactNode, useState } from "react"
+import { useState } from "react"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
 import { babaName, babaSubject, changedAt, changeOf, isAwake, isOpen, statusOf } from "../core/babas.ts"
 import { timeAgo } from "../core/figures.ts"
-import { pathOfUrl } from "../core/homes.ts"
 import { skillPageOf } from "../core/skill-entry.ts"
+import { placeIn } from "../core/studio-routes.ts"
 import { BabaAvatar } from "../parts/baba-face.tsx"
 import { useStudio } from "../tab/context.ts"
 import { BabaNameField } from "./baba-name-field.tsx"
 import { MenuAction, MenuActions, MenuActionTwice, MenuAddresses, MenuHead, MenuNote } from "./menu.tsx"
 import { RetryUpdate } from "./retry-update.tsx"
 
-/** What every menu of a baba says before its actions. `name` stands in for the name while the person edits it. */
-function About({ baba, name, old }: { readonly baba: ApiBabaSummary; readonly name?: ReactNode; readonly old?: ReactNode }) {
-  const awake = isAwake(baba) || Boolean(baba.runsElsewhere)
-  const subject = babaSubject(baba)
-  const change = changeOf(baba)
-
-  return (
-    <>
-      <MenuHead mark={<BabaAvatar baba={baba} muted={!awake} className="h-5" />}>
-        {name ?? (
-          <>
-            <span className="max-w-[45%] shrink-0 truncate font-semibold">{babaName(baba)}</span>
-            {subject && <span className="min-w-0 truncate text-muted-foreground">{subject}</span>}
-            <span className="ml-auto shrink-0 pl-1 text-meta text-subtle-foreground">{statusOf(baba)}</span>
-          </>
-        )}
-      </MenuHead>
-      <MenuNote>
-        <span className="line-clamp-2 min-w-0" title={change}>
-          {[change, timeAgo(changedAt(baba))].filter(Boolean).join(", ")}
-        </span>
-      </MenuNote>
-      {old}
-      <MenuAddresses address={baba.address ?? baba.babaId} />
-    </>
-  )
-}
-
-/** The menu of a baba of the home this tab shows. */
 export function BabaMenu({
   baba,
   inView,
@@ -53,9 +24,12 @@ export function BabaMenu({
   readonly onPick: (baba: ApiBabaSummary) => void
   readonly close: () => void
 }) {
-  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoBaba } = useStudio()
+  const { closeBaba, deleteBaba, entriesIn, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio()
   const [renaming, setRenaming] = useState(false)
-  const skill = skillEntries.find((entry) => entry.skill === baba.skill)
+  const skill = entriesIn.get(baba.homeDir)?.find((entry) => entry.skill === baba.skill)
+  const awake = isAwake(baba) || Boolean(baba.runsElsewhere)
+  const subject = babaSubject(baba)
+  const change = changeOf(baba)
 
   const then = (run: () => unknown) => () => {
     close()
@@ -64,20 +38,31 @@ export function BabaMenu({
 
   return (
     <div data-slot="baba-menu" data-baba-id={baba.babaId} className="flex flex-col">
-      <About
-        baba={baba}
-        name={renaming ? <BabaNameField baba={baba} onDone={() => setRenaming(false)} className="-ml-1 h-6 min-w-0 flex-1 px-1" /> : undefined}
-        old={
-          baba.updateFailed && (
-            <MenuNote className="gap-2">
-              <span className="min-w-0 truncate" title={baba.updateFailed}>
-                <span className="text-warning">Runs its old code.</span> {baba.updateFailed}
-              </span>
-              <RetryUpdate babaId={baba.babaId} />
-            </MenuNote>
-          )
-        }
-      />
+      <MenuHead mark={<BabaAvatar baba={baba} muted={!awake} className="h-5" />}>
+        {renaming ? (
+          <BabaNameField baba={baba} onDone={() => setRenaming(false)} className="-ml-1 h-6 min-w-0 flex-1 px-1" />
+        ) : (
+          <>
+            <span className="max-w-[45%] shrink-0 truncate font-semibold">{babaName(baba)}</span>
+            {subject && <span className="min-w-0 truncate text-muted-foreground">{subject}</span>}
+            <span className="ml-auto shrink-0 pl-1 text-meta text-subtle-foreground">{statusOf(baba)}</span>
+          </>
+        )}
+      </MenuHead>
+      <MenuNote>
+        <span className="line-clamp-2 min-w-0" title={change}>
+          {[change, timeAgo(changedAt(baba))].filter(Boolean).join(", ")}
+        </span>
+      </MenuNote>
+      {baba.updateFailed && (
+        <MenuNote className="gap-2">
+          <span className="min-w-0 truncate" title={baba.updateFailed}>
+            <span className="text-warning">Runs its old code.</span> {baba.updateFailed}
+          </span>
+          <RetryUpdate babaId={baba.babaId} />
+        </MenuNote>
+      )}
+      <MenuAddresses address={baba.address} />
       <MenuActions>
         {!inView && (
           <MenuAction action="open" onRun={then(() => onPick(baba))}>
@@ -112,30 +97,13 @@ export function BabaMenu({
           Pop out
         </MenuAction>
         {skill && (
-          <MenuAction action="show-skill" onRun={then(() => navigate(skillPageOf(skill)))}>
+          <MenuAction action="show-skill" onRun={then(() => navigate(placeIn(skillPageOf(skill), baba.homeDir)))}>
             Show skill
           </MenuAction>
         )}
         <MenuActionTwice action="delete" sure="Delete for good?" onRun={then(() => deleteBaba(baba.babaId))}>
           Delete
         </MenuActionTwice>
-      </MenuActions>
-    </div>
-  )
-}
-
-/** The menu of a baba of another home. The rest of what can be done to it is done in a tab of its own home. */
-export function BabaMenuElsewhere({ baba }: { readonly baba: ApiBabaSummary }) {
-  return (
-    <div data-slot="baba-menu" data-baba-id={baba.babaId} className="flex flex-col">
-      <About baba={baba} />
-      <MenuActions>
-        <MenuAction action="open" onRun={() => location.assign(pathOfUrl(baba.studioUrl))}>
-          Open
-        </MenuAction>
-        <MenuAction action="pop-out" onRun={() => window.open(baba.url, "_blank", "noopener")}>
-          Pop out
-        </MenuAction>
       </MenuActions>
     </div>
   )

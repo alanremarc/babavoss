@@ -1,15 +1,17 @@
 // One row of the palette: the face of what it stands for, what is true of it now, and the way into its menu
 
 import type { ReactNode } from "react"
-import { ChevronRightIcon, FileCodeIcon, FolderPlusIcon, Loader2Icon } from "lucide-react"
+import { ChevronRightIcon, FileCodeIcon, Loader2Icon } from "lucide-react"
 import { cn } from "babavoss/ui"
+import type { ApiFolder } from "../../sdk/contracts/index.ts"
 import { babaAbout, babaHint, babaName, changedAt, changeOf, isAwake, statusOf } from "../core/babas.ts"
 import { timeAgo } from "../core/figures.ts"
-import { homePath, pathOfUrl, placeParts, type Place } from "../core/homes.ts"
+import { folderParts } from "../core/folders.ts"
 import { isModified } from "../core/keys.ts"
 import type { PaletteRow } from "../core/palette.ts"
+import { pathOfUrl, placeIn } from "../core/studio-routes.ts"
 import { BabaAvatar } from "../parts/baba-face.tsx"
-import { BranchName, HomeMark } from "../parts/home-face.tsx"
+import { BranchName, FolderMark } from "../parts/folder-face.tsx"
 import { BlueprintAvatar } from "../parts/skill-face.tsx"
 import { VossMark } from "../parts/voss-face.tsx"
 import { Menu, MenuDots, type MenuOf } from "./menu.tsx"
@@ -30,13 +32,13 @@ export interface RowState {
   /** Something was typed, so a baba says its name too: the name can be what was found. */
   readonly named: boolean
   readonly now: number
-  /** Every home is listed already, so the row of the voss leads to its menu. */
+  /** Every folder is listed already, so the row of the voss leads to its menu. */
   readonly atVoss: boolean
 }
 
-/** A home as a row names it. Right under its repository, a worktree is named by its branch alone. */
-function PlaceName({ place, nested }: { readonly place: Place; readonly nested: boolean }) {
-  const { name, branch } = placeParts(place)
+/** A folder as a row names it. Right under its repository, a worktree is named by its branch alone. */
+function NameInRow({ folder, nested }: { readonly folder: ApiFolder; readonly nested: boolean }) {
+  const { name, branch } = folderParts(folder)
 
   return (
     <span className="flex min-w-0 items-baseline gap-2">
@@ -124,45 +126,20 @@ function faceOf(row: PaletteRow, state: RowState): Face {
         title: entry.description,
       }
     }
-    case "home": {
-      const { home, running } = row
-      const { name, branch } = placeParts(home)
+    case "folder": {
+      const { babas, folder, running } = row
+      const { name, branch } = folderParts(folder)
+      const held = folder.missing ? "Folder missing" : running > 0 ? `${running} running` : babas === 0 ? "No babas" : ""
 
       return {
-        mark: <HomeMark place={home} />,
-        name: <PlaceName place={home} nested={Boolean(row.depth)} />,
-        note: !home.exists ? (
-          <span className="shrink-0 text-meta text-warning">Folder missing</span>
-        ) : (
-          running > 0 && <span className={NOTE}>{running} running</span>
-        ),
-        label: [`Home ${name}`, branch ? `on ${branch}` : "", home.exists ? `${running} running` : "its folder is missing"].filter(Boolean).join(", "),
-        title: home.displayPath ?? home.path,
-        href: homePath(home.slug),
+        mark: <FolderMark folder={folder} />,
+        name: <NameInRow folder={folder} nested={Boolean(row.depth)} />,
+        note: held && <span className={folder.missing ? "shrink-0 text-meta text-warning" : NOTE}>{held}</span>,
+        label: [`Folder ${name}`, branch ? `on ${branch}` : "", held].filter(Boolean).join(", "),
+        title: folder.displayPath,
+        href: placeIn("/", folder.path),
       }
     }
-    case "worktree": {
-      const { name, branch } = placeParts(row.worktree)
-
-      return {
-        mark: <HomeMark place={row.worktree} className="bg-transparent text-muted-foreground ring-1 ring-border ring-inset" />,
-        name: <PlaceName place={row.worktree} nested={false} />,
-        note: <span className={NOTE}>not opened yet</span>,
-        label: `Open ${[name, branch].filter(Boolean).join(" on ")} as a home`,
-        title: row.worktree.displayPath,
-      }
-    }
-    case "folder":
-      return {
-        mark: <FolderPlusIcon aria-hidden className="mx-[3px] size-3.5 text-muted-foreground" />,
-        name: (
-          <>
-            <span className="shrink-0">Open as a home</span>
-            <span className="min-w-0 truncate text-muted-foreground">{row.place.displayPath}</span>
-          </>
-        ),
-        label: `Open ${row.place.displayPath} as a home`,
-      }
     case "file":
       return {
         mark: <FileCodeIcon aria-hidden className="mx-[3px] size-3.5 text-muted-foreground" />,
@@ -172,8 +149,8 @@ function faceOf(row: PaletteRow, state: RowState): Face {
             <span className="min-w-0 truncate text-meta text-muted-foreground">{row.place.description}</span>
           </>
         ),
-        note: <span className={NOTE}>New baba{row.from && ` in ${row.from}`}</span>,
-        label: `New ${row.place.name} baba${row.from ? ` in ${row.from}` : ""} from this file. ${row.place.description ?? ""}`,
+        note: <span className={NOTE}>New baba in {row.from}</span>,
+        label: `New ${row.place.name} baba in ${row.from} from this file. ${row.place.description ?? ""}`,
         title: row.place.description,
       }
     case "voss":
@@ -183,8 +160,8 @@ function faceOf(row: PaletteRow, state: RowState): Face {
             <VossMark />
           </span>
         ),
-        name: <span className="truncate">{state.atVoss ? "Settings and audit of this voss" : "Every home"}</span>,
-        label: state.atVoss ? "The menu of this voss" : "Every home of this voss",
+        name: <span className="truncate">{state.atVoss ? "Settings and audit of this voss" : "Every folder"}</span>,
+        label: state.atVoss ? "The menu of this voss" : "Every folder of this voss",
       }
   }
 }
@@ -202,12 +179,12 @@ export function PaletteLine({
 }: {
   readonly row: PaletteRow
   readonly state: RowState
-  /** The menu of the object the row stands for. A place that is no home yet has none. */
+  /** The menu of the object the row stands for. A file has none. */
   readonly menu: MenuOf | null
   readonly vossName: string
   readonly onSelect: () => void
   readonly onRun: () => void
-  /** Goes into the home. */
+  /** Looks inside the folder. */
   readonly onEnter?: (() => void) | undefined
 }) {
   const face = faceOf(row, state)

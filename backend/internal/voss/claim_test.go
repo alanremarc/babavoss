@@ -18,7 +18,7 @@ func TestSecondVossDoesNotRunAClaimedBaba(t *testing.T) {
 	b := newCounterBench(t)
 	id := b.open(b.v, "")
 	b.act(b.v, id, "inc", 0)
-	other, info := b.start(t.TempDir())
+	other, info := b.start(b.v.dataDir)
 
 	if row := b.row(other, id); row == nil || !row.RunsElsewhere || row.Gen != 1 || row.Status != contracts.BabaAsleep {
 		t.Fatalf("listed as %+v", row)
@@ -79,7 +79,7 @@ func TestClaimOfAVossThatIsGoneIsFree(t *testing.T) {
 		"its process id is another program": {PID: os.Getpid(), StartedAt: "2026-01-01T00:00:00.000Z", Port: 1},
 		"its port is another voss":          {PID: os.Getpid(), StartedAt: "2026-01-01T00:00:00.000Z", Port: b.info.Port},
 	} {
-		if err := b.v.saves.SetClaim(b.home, id, &claim); err != nil {
+		if err := b.v.saves.SetClaim(id, &claim); err != nil {
 			t.Fatal(err)
 		}
 		if row := b.row(b.v, id); row.RunsElsewhere {

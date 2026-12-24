@@ -27,7 +27,7 @@ const vossVersion = "0.95.0"
 // Voss runs babas. It serves Baba Studio, the pages of its babas (*.localhost), their screens, and /__api/*.
 type Voss struct {
 	dataDir        string
-	defaultHomeDir string
+	defaultHomeDir string // the folder of a request that names none
 	requestedPort  int
 	mode           contracts.VossRunMode
 	token          string // protects /__api/*
@@ -41,7 +41,6 @@ type Voss struct {
 	vms           contracts.VMRunner
 	hostCalls     contracts.HostCalls
 	saves         contracts.BabaStore
-	homes         contracts.HomeStore
 	settings      contracts.SettingsStore
 	auditSettings contracts.AuditSettingsStore
 	audit         contracts.AuditLog
@@ -67,9 +66,7 @@ type Voss struct {
 	live   map[string]*liveBaba
 
 	birthMu          sync.Mutex
-	bearing          atomic.Bool // one bearUnborn at a time
-	withoutBirthRule sync.Map    // by skill, the version of its last program known to have no birth rule
-	stillborn        sync.Map    // ids of babas that could not be given a birth
+	withoutBirthRule sync.Map // by skill, the version of its last program known to have no birth rule
 
 	settingsPagesMu sync.Mutex
 	settingsPages   map[*screen]bool
@@ -155,7 +152,6 @@ func (v *Voss) Start(ctx context.Context) (contracts.VossInfo, error) {
 			v.serveErr <- err
 		}
 	}()
-	go v.bearUnborn()
 	go v.rest()
 
 	info := contracts.VossInfo{
@@ -169,9 +165,6 @@ func (v *Voss) Start(ctx context.Context) (contracts.VossInfo, error) {
 	if err := v.self.SetRunning(info); err != nil {
 		_ = v.Stop(context.Background())
 		return contracts.VossInfo{}, fmt.Errorf("write voss info: %w", err)
-	}
-	if v.mode == contracts.VossRunModeTemporary && v.defaultHomeDir != "" {
-		v.touchHomeIfDir(ctx, v.defaultHomeDir)
 	}
 	return info, nil
 }

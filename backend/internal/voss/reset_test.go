@@ -53,60 +53,59 @@ window.__baba = {
 	}
 
 	// Bare skill name is refused with the babas it could mean
-	if _, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: "tally", Route: "/", HomeDir: home}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.BabaID) || !strings.Contains(err.Error(), open2.BabaID) {
+	if _, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: "tally", Route: "/"}); err == nil || !strings.Contains(err.Error(), "skill name") || !strings.Contains(err.Error(), open1.BabaID) || !strings.Contains(err.Error(), open2.BabaID) {
 		t.Fatalf("expected bare skill rejection listing both babas, got %v", err)
 	}
 
 	// Change the first baba; the second stays at n=0
-	v1, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", HomeDir: home})
+	v1, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/"})
 	if err != nil || v1.BabaID != open1.BabaID || v1.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("first view failed: (%+v, %v)", v1, err)
 	}
-	batchRes := v.batch(ctx, contracts.ApiBatchRequest{
-		HomeDir: home,
+	batchRes, err := v.batch(ctx, contracts.ApiBatchRequest{
 		Steps: []contracts.ApiBatchStep{
 			{Kind: "act", BabaID: open1.BabaID, Action: "inc"},
 			{Kind: "act", BabaID: open1.BabaID, Action: "inc"},
 		},
 	})
-	if !batchRes.OK || len(batchRes.Results) != 2 || *batchRes.Results[1].Gen != 2 {
+	if err != nil || !batchRes.OK || len(batchRes.Results) != 2 || *batchRes.Results[1].Gen != 2 {
 		t.Fatalf("first batch failed: %+v", batchRes)
 	}
 
 	// Take the first baba to n=3, gen=3 then reset -> keeps n=3, advances gen=4, resets n=0; the second stays untouched
-	if _, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: 2, HomeDir: home}); err != nil {
+	if _, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: 2}); err != nil {
 		t.Fatalf("PerformAct inc to 3: %v", err)
 	}
-	resetRes, err := v.resetBaba(ctx, open1.BabaID, home)
+	resetRes, err := v.resetBaba(ctx, open1.BabaID)
 	if err != nil || !resetRes.OK || resetRes.Gen != 4 || !resetRes.CanUndo {
 		t.Fatalf("ResetBaba failed: (%+v, %v)", resetRes, err)
 	}
 
 	// Stale gen=3 after reset must yield 409 Conflict
-	staleAfterReset, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: 3, HomeDir: home})
+	staleAfterReset, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: 3})
 	if err != nil || staleAfterReset.Status != 409 || staleAfterReset.CurrentGen != 4 {
 		t.Fatalf("expected 409 with currentGen=4 after reset, got (%+v, %v)", staleAfterReset, err)
 	}
 
-	vClean, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", Full: true, HomeDir: home})
+	vClean, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", Full: true})
 	if err != nil || vClean.Result.View.Facts["n"] != float64(0) {
 		t.Fatalf("expected n=0 after reset, got (%+v, %v)", vClean, err)
 	}
-	second, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open2.BabaID, Route: "/", Full: true, HomeDir: home})
+	second, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open2.BabaID, Route: "/", Full: true})
 	if err != nil || second.Result.View.Facts["n"] != float64(0) || second.Result.Gen != 0 {
 		t.Fatalf("expected the second baba untouched at gen=0,n=0, got (%+v, %v)", second, err)
 	}
 
 	value := func(gen int, n float64, when string) {
 		t.Helper()
-		v, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", Full: true, HomeDir: home})
+		v, err := v.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: open1.BabaID, Route: "/", Full: true})
 		if err != nil || v.Result.View.Facts["n"] != n || v.Result.Gen != gen {
 			t.Fatalf("%s: want n=%v at gen %d, got (%+v, %v)", when, n, gen, v.Result, err)
 		}
 	}
 	reset := func() contracts.ApiResetBabaResponse {
 		t.Helper()
-		res, err := v.resetBaba(ctx, open1.BabaID, home)
+		res, err := v.resetBaba(ctx, open1.BabaID)
 		if err != nil {
 			t.Fatalf("ResetBaba: %v", err)
 		}
@@ -114,7 +113,7 @@ window.__baba = {
 	}
 	undo := func() contracts.ApiUndoResponse {
 		t.Helper()
-		res, err := v.undo(ctx, open1.BabaID, home, nil)
+		res, err := v.undo(ctx, open1.BabaID, nil)
 		if err != nil {
 			t.Fatalf("Undo: %v", err)
 		}
@@ -130,13 +129,13 @@ window.__baba = {
 		t.Fatalf("undo = %+v, want no snapshot of a clean baba", res)
 	}
 	value(7, 3, "after undo")
-	if _, err := v.undo(ctx, open2.BabaID, home, nil); err == nil || !strings.Contains(err.Error(), "has no snapshot to put back") {
+	if _, err := v.undo(ctx, open2.BabaID, nil); err == nil || !strings.Contains(err.Error(), "has no snapshot to put back") {
 		t.Fatalf("expected an undo with nothing kept to be refused, got %v", err)
 	}
 
 	// Work done after a reset takes the place of what the undo brings back
 	afterReset := reset()
-	if _, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: afterReset.Gen, HomeDir: home}); err != nil {
+	if _, err := v.actForAgent(ctx, contracts.ApiActRequest{BabaID: open1.BabaID, Action: "inc", Gen: afterReset.Gen}); err != nil {
 		t.Fatalf("PerformAct after reset: %v", err)
 	}
 	back := undo()
@@ -185,11 +184,11 @@ window.__baba = {
 		t.Fatalf("OpenBaba: %v", err)
 	}
 	for gen := range 2 {
-		if _, err := first.actForAgent(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "inc", Gen: gen, HomeDir: home}); err != nil {
+		if _, err := first.actForAgent(ctx, contracts.ApiActRequest{BabaID: opened.BabaID, Action: "inc", Gen: gen}); err != nil {
 			t.Fatalf("PerformAct: %v", err)
 		}
 	}
-	if res, err := first.resetBaba(ctx, opened.BabaID, home); err != nil || res.Gen != 3 {
+	if res, err := first.resetBaba(ctx, opened.BabaID); err != nil || res.Gen != 3 {
 		t.Fatalf("ResetBaba = (%+v, %v), want gen 3", res, err)
 	}
 	if err := first.Stop(ctx); err != nil {
@@ -197,13 +196,13 @@ window.__baba = {
 	}
 
 	second, _ := startTestVoss(t, opts)
-	if again, err := second.resetBaba(ctx, opened.BabaID, home); err != nil || !again.CanUndo || again.Gen != 4 {
+	if again, err := second.resetBaba(ctx, opened.BabaID); err != nil || !again.CanUndo || again.Gen != 4 {
 		t.Fatalf("reset after restart = (%+v, %v), want gen 4 and an undo", again, err)
 	}
-	if _, err := second.undo(ctx, opened.BabaID, home, nil); err != nil {
+	if _, err := second.undo(ctx, opened.BabaID, nil); err != nil {
 		t.Fatalf("Undo after restart: %v", err)
 	}
-	view, err := second.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/", Full: true, HomeDir: home})
+	view, err := second.viewForAgent(ctx, contracts.ApiViewRequest{BabaID: opened.BabaID, Route: "/", Full: true})
 	if err != nil || view.Result.View.Facts["n"] != float64(2) {
 		t.Fatalf("expected n=2 back after the restart, got (%+v, %v)", view.Result, err)
 	}

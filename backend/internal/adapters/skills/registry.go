@@ -1,5 +1,5 @@
-// Package skills finds the skills on this machine. This file finds the firmware a home can use: what was given to it, and
-// what lies in its skill folders and in the folders for every home.
+// Package skills finds the skills on this machine. This file finds the firmware a baba of a folder can use: what
+// lies in the folder's skills, what was given to the voss, and what lies in the person's own skills.
 package skills
 
 import (
@@ -16,7 +16,7 @@ import (
 
 var _ contracts.SkillRegistry = (*Registry)(nil)
 
-// Registry finds the firmware of a home, and what each file says of itself.
+// Registry finds the firmware of a folder, and what each file says of itself.
 type Registry struct {
 	given           contracts.GivenStore
 	globalSkillDirs []string
@@ -26,8 +26,7 @@ type Registry struct {
 	digests   digests
 }
 
-// NewRegistry creates a registry. given holds what homes were given; globalSkillDirs are looked into after the folders of
-// a home; warn hears of files that cannot be used.
+// NewRegistry creates a registry. globalSkillDirs hold the person's own skills, and are looked into last; warn hears of files that cannot be used.
 func NewRegistry(describe contracts.DescribeProgram, given contracts.GivenStore, warn func(file, problem string), globalSkillDirs ...string) *Registry {
 	r := &Registry{given: given, warn: warn, described: descriptions{describe: describe}}
 	for _, dir := range globalSkillDirs {
@@ -43,7 +42,7 @@ func (r *Registry) Refresh() {
 	r.digests.forget()
 }
 
-// HomeSkillDirs lists the folders of a home that hold skills. Of two skills with one name, the one in the earlier folder wins.
+// HomeSkillDirs lists where a folder keeps its skills. Of two skills with one name, the one in the earlier folder wins.
 func HomeSkillDirs(homeDir string) []string {
 	return []string{
 		filepath.Join(homeDir, "skills"),
@@ -69,19 +68,19 @@ func firmwareIn(skillsDir string) []string {
 	return found
 }
 
-// paths lists every firmware file a home can use, the one that wins a name first.
+// paths lists every firmware file a baba of a folder can use, the one that wins a name first.
 func (r *Registry) paths(homeDir string) ([]string, error) {
 	var all []string
 	if strings.TrimSpace(homeDir) != "" {
-		given, err := r.given.Paths(homeDir)
-		if err != nil {
-			return nil, err
-		}
-		all = given
 		for _, dir := range HomeSkillDirs(homeDir) {
 			all = append(all, firmwareIn(dir)...)
 		}
 	}
+	given, err := r.given.Paths()
+	if err != nil {
+		return nil, err
+	}
+	all = append(all, given...)
 	for _, dir := range r.globalSkillDirs {
 		all = append(all, firmwareIn(dir)...)
 	}
@@ -99,7 +98,7 @@ func (r *Registry) paths(homeDir string) ([]string, error) {
 	return once, nil
 }
 
-// each visits every firmware of a home until visit is done, the one that wins a name first.
+// each visits every firmware of a folder until visit is done, the one that wins a name first.
 func (r *Registry) each(ctx context.Context, homeDir string, visit func(skill contracts.DiscoveredSkill) (done bool)) error {
 	paths, err := r.paths(homeDir)
 	if err != nil {
@@ -193,7 +192,7 @@ func nameByPlace(skill *contracts.DiscoveredSkill) string {
 	return name
 }
 
-// sourceOf says whose a firmware is: every home's when it lies in a folder for every home, or else this home's.
+// sourceOf says whether a firmware is the person's own.
 func (r *Registry) sourceOf(homeDir, file string) contracts.SkillSourceKind {
 	for _, dir := range HomeSkillDirs(files.Abs(homeDir)) {
 		if homeDir != "" && files.IsBelow(dir, file) {
@@ -222,7 +221,7 @@ func (r *Registry) readAvatar(folder string) string {
 	return svg
 }
 
-// Avatars returns the images of a home's blueprints by skill name, "" where the author drew none.
+// Avatars returns the images of a folder's blueprints by skill name, "" where the author drew none.
 func (r *Registry) Avatars(ctx context.Context, homeDir string) (map[string]string, error) {
 	drawn := make(map[string]string)
 	err := r.walk(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
@@ -232,7 +231,7 @@ func (r *Registry) Avatars(ctx context.Context, homeDir string) (map[string]stri
 	return drawn, err
 }
 
-// Discover lists the firmware a home can use, sorted by name. A broken file is listed with its reason.
+// Discover lists the firmware a baba of a folder can use, sorted by name. A broken file is listed with its reason.
 func (r *Registry) Discover(ctx context.Context, homeDir string) ([]contracts.DiscoveredSkill, error) {
 	found := []contracts.DiscoveredSkill{}
 	err := r.walk(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {
@@ -255,7 +254,7 @@ func (r *Registry) Find(ctx context.Context, homeDir string, skillName string) (
 	return match, err
 }
 
-// All returns every firmware file a home can use, the one that wins a name before the others of that name.
+// All returns every firmware file a baba of a folder can use, the one that wins a name before the others of that name.
 func (r *Registry) All(ctx context.Context, homeDir string) ([]contracts.DiscoveredSkill, error) {
 	var all []contracts.DiscoveredSkill
 	err := r.each(ctx, homeDir, func(skill contracts.DiscoveredSkill) bool {

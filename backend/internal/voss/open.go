@@ -13,10 +13,7 @@ import (
 
 // openBaba makes a new baba of a skill, or returns to the one named by BabaID, and wakes it.
 func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (contracts.ApiOpenBabaResponse, error) {
-	homeDir := v.defaultHomeDir
-	if strings.TrimSpace(req.HomeDir) != "" {
-		homeDir = v.abs(req.HomeDir)
-	}
+	homeDir := v.homeOrDefault(req.HomeDir)
 
 	babaID := strings.TrimSpace(req.BabaID)
 	var baba *liveBaba
@@ -50,14 +47,19 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 		}
 		if baba == nil {
 			if babaID == "" {
-				babaID = v.newBabaID(ctx, skill.Name)
+				babaID = v.newBabaID(skill.Name)
 			}
 			baba = v.meet(babaID, skill.Name, homeDir)
 		}
 		baba.learn(func(known *facts) { known.source = skill.Source })
 	}
 
-	if !v.awake(babaID) {
+	return v.wakeOpen(ctx, baba, resumed)
+}
+
+// wakeOpen wakes a baba and remembers it as open.
+func (v *Voss) wakeOpen(ctx context.Context, baba *liveBaba, resumed bool) (contracts.ApiOpenBabaResponse, error) {
+	if !v.awake(baba.id) {
 		if err := baba.acquire(ctx); err != nil {
 			return contracts.ApiOpenBabaResponse{}, err
 		}
@@ -67,41 +69,28 @@ func (v *Voss) openBaba(ctx context.Context, req contracts.ApiOpenBabaRequest) (
 			return contracts.ApiOpenBabaResponse{}, err
 		}
 	}
-
 	v.noteOpen(baba)
-	v.tellStatusChanged(babaID)
-	return v.openAnswer(ctx, baba, resumed), nil
+	v.tellBabaChanged(baba.id)
+	return v.openAnswer(baba, resumed), nil
 }
 
 // openAnswer says how a baba stands and where to reach it.
-func (v *Voss) openAnswer(ctx context.Context, baba *liveBaba, resumed bool) contracts.ApiOpenBabaResponse {
-	known := baba.facts()
+func (v *Voss) openAnswer(baba *liveBaba, resumed bool) contracts.ApiOpenBabaResponse {
+	name := baba.facts().name
 	return contracts.ApiOpenBabaResponse{
 		BabaID:    baba.id,
 		Skill:     baba.skill,
-		Name:      known.name,
+		Name:      name,
 		Status:    v.status(baba.id),
 		Gen:       v.gen(baba.id),
 		URL:       v.babaURL(baba.skill, baba.id),
-		StudioURL: v.studioURLOf(ctx, baba.id, known.homeDir),
+		StudioURL: v.studioURL(baba.id, name),
 		Resumed:   resumed,
 	}
 }
 
-// studioURLOf links to a baba by its name. The other babas of its home decide whether the name is its own.
-func (v *Voss) studioURLOf(ctx context.Context, babaID, homeDir string) string {
-	if all, err := v.listBabas(ctx, true, false); err == nil {
-		for _, row := range all.Babas {
-			if row.BabaID == babaID {
-				return row.StudioURL
-			}
-		}
-	}
-	return v.studioBabaURL(ctx, contracts.ApiBabaSummary{BabaID: babaID, HomeDir: homeDir})
-}
-
 // newBabaID makes an id no baba has: the skill's name and a few random letters.
-func (v *Voss) newBabaID(ctx context.Context, skill string) string {
+func (v *Voss) newBabaID(skill string) string {
 	base := strings.ToLower(strings.TrimSpace(skill))
 	base = strings.TrimRight(base[:min(len(base), 54)], "-")
 	if !core.IsValidSlug(base) {
@@ -110,7 +99,7 @@ func (v *Voss) newBabaID(ctx context.Context, skill string) string {
 	for range 16 {
 		id := base + "-" + randomHex(4)
 		_, open := v.open.get(id)
-		if !open && v.liveBaba(id) == nil && v.saves.Find(ctx, id) == "" {
+		if !open && v.liveBaba(id) == nil && !v.saves.Has(id) {
 			return id
 		}
 	}

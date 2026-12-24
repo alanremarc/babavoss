@@ -2,121 +2,78 @@
 package voss
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
 // babaRoute is a change of one baba that needs to know nothing but which one.
-func babaRoute[T any](v *Voss, change func(ctx context.Context, target, homeDir string) (T, error)) func(*http.Request) (any, error) {
+func babaRoute[T any](change func(ctx context.Context, target string) (T, error)) func(*http.Request) (any, error) {
 	return func(r *http.Request) (any, error) {
-		_, homeDir, err := decode[contracts.ApiHomeRequest](v, r)
+		return change(r.Context(), r.PathValue("babaId"))
+	}
+}
+
+// bodyRoute is a request whose JSON body says all there is to know.
+func bodyRoute[B, T any](answer func(ctx context.Context, body B) (T, error)) func(*http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		body, err := decode[B](r)
 		if err != nil {
 			return nil, err
 		}
-		return change(r.Context(), r.PathValue("babaId"), homeDir)
+		return answer(r.Context(), body)
 	}
 }
 
+// apiListBabas lists the babas of the folder asked from first.
 func (v *Voss) apiListBabas(r *http.Request) (any, error) {
 	query := r.URL.Query()
-	homeDir, err := v.onlyHome(r)
-	if err != nil {
-		return nil, err
-	}
-	v.meetHome(r.Context(), query.Get("homeDir"))
 	res, err := v.listBabas(r.Context(), query.Get("all") == "1", query.Get("peek") != "1")
-	res.Babas = v.babasIn(res.Babas, homeDir)
+	if here := v.homeFromQuery(r); here != "" {
+		distance := func(baba contracts.ApiBabaSummary) int {
+			if v.abs(baba.HomeDir) == here {
+				return 0
+			}
+			return 1
+		}
+		slices.SortStableFunc(res.Babas, func(a, b contracts.ApiBabaSummary) int { return cmp.Compare(distance(a), distance(b)) })
+	}
 	return res, err
 }
 
-func (v *Voss) apiOpenBaba(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiOpenBabaRequest](v, r)
-	if err != nil {
-		return nil, err
-	}
-	if homeDir != "" {
-		v.touchHomeIfDir(r.Context(), homeDir)
-		body.HomeDir = homeDir
-	}
-	return v.openBaba(r.Context(), body)
-}
-
-func (v *Voss) apiGive(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiGiveRequest](v, r)
-	if err != nil {
-		return nil, err
-	}
-	body.HomeDir = homeDir
-	return v.give(r.Context(), body)
-}
-
 func (v *Voss) apiUndo(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiUndoRequest](v, r)
+	body, err := decode[contracts.ApiUndoRequest](r)
 	if err != nil {
 		return nil, err
 	}
-	return v.undo(r.Context(), r.PathValue("babaId"), homeDir, body.Gen)
-}
-
-func (v *Voss) apiSnapshots(r *http.Request) (any, error) {
-	return v.listSnapshots(r.Context(), r.PathValue("babaId"), v.homeFromQuery(r))
-}
-
-func (v *Voss) apiDeleteBaba(r *http.Request) (any, error) {
-	return v.deleteBaba(r.Context(), r.PathValue("babaId"))
+	return v.undo(r.Context(), r.PathValue("babaId"), body.Gen)
 }
 
 func (v *Voss) apiRenameBaba(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiRenameBabaRequest](v, r)
+	body, err := decode[contracts.ApiRenameBabaRequest](r)
 	if err != nil {
 		return nil, err
 	}
-	return v.renameBaba(r.Context(), r.PathValue("babaId"), homeDir, body.Name)
+	return v.renameBaba(r.Context(), r.PathValue("babaId"), body.Name)
 }
 
 func (v *Voss) apiChangeAvatar(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiAvatarBabaRequest](v, r)
+	body, err := decode[contracts.ApiAvatarBabaRequest](r)
 	if err != nil {
 		return nil, err
 	}
-	return v.changeAvatar(r.Context(), r.PathValue("babaId"), homeDir, body.SVG)
+	return v.changeAvatar(r.Context(), r.PathValue("babaId"), body.SVG)
 }
 
 func (v *Voss) apiAddress(r *http.Request) (any, error) {
-	babaID, err := v.babaAt(r.Context(), r.URL.Query().Get("target"), r.URL.Query().Get("homeDir"))
+	babaID, err := v.babaAt(r.Context(), r.URL.Query().Get("target"))
 	if err != nil {
 		return nil, notFound("%v", err)
 	}
 	return contracts.ApiAddressResponse{BabaID: babaID}, nil
-}
-
-func (v *Voss) apiView(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiViewRequest](v, r)
-	if err != nil {
-		return nil, err
-	}
-	body.HomeDir = homeDir
-	return v.viewForAgent(r.Context(), body)
-}
-
-func (v *Voss) apiAct(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiActRequest](v, r)
-	if err != nil {
-		return nil, err
-	}
-	body.HomeDir = homeDir
-	return v.actForAgent(r.Context(), body)
-}
-
-func (v *Voss) apiBatch(r *http.Request) (any, error) {
-	body, homeDir, err := decode[contracts.ApiBatchRequest](v, r)
-	if err != nil {
-		return nil, err
-	}
-	body.HomeDir = homeDir
-	return v.batch(r.Context(), body), nil
 }
 
 func (v *Voss) apiHeldCalls(*http.Request) (any, error) {
@@ -124,7 +81,7 @@ func (v *Voss) apiHeldCalls(*http.Request) (any, error) {
 }
 
 func (v *Voss) apiAnswerCall(r *http.Request) (any, error) {
-	body, _, err := decode[contracts.ApiAnswerCallRequest](v, r)
+	body, err := decode[contracts.ApiAnswerCallRequest](r)
 	if err != nil {
 		return nil, err
 	}

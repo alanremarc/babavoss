@@ -1,20 +1,18 @@
 // The HUD of one browser tab: the bar at rest, the palette over the baba in view or alone, and the calls that wait
 
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import type { ApiBabaSummary } from "../../sdk/contracts/index.ts"
 import { isPaletteCovered } from "../parts/dom.ts"
 import { useStudio } from "../tab/context.ts"
-import { pickHome } from "../tab/picked-home.ts"
 import { usePaletteKey } from "../tab/use-palette-key.ts"
-import { useVoss, useVossStream } from "../voss/use-voss.ts"
 import { BabaMenu } from "./baba-menu.tsx"
 import { Bar } from "./bar.tsx"
 import { HeldCalls } from "./held-calls.tsx"
 import type { MenuOf } from "./menu.tsx"
-import { type OwnHome, Palette } from "./palette.tsx"
+import { Palette } from "./palette.tsx"
 
 /** Where the palette stands: in the centre at its full height. A shorter one keeps its field in the same place. */
-export function PaletteStage({ children }: { readonly children: ReactNode }) {
+function PaletteStage({ children }: { readonly children: ReactNode }) {
   return (
     <div data-slot="palette-stage" className="pointer-events-none absolute inset-0 z-40 flex justify-center px-3">
       <div className="absolute top-[max(0.75rem,calc(50%-15rem))] flex max-h-[min(30rem,calc(100%-1.5rem))] w-[36rem] max-w-[calc(100%-1.5rem)] flex-col">{children}</div>
@@ -23,7 +21,7 @@ export function PaletteStage({ children }: { readonly children: ReactNode }) {
 }
 
 /** The bottom left corner: the calls that wait, over the bar. */
-export function Corner({ children }: { readonly children: ReactNode }) {
+function Corner({ children }: { readonly children: ReactNode }) {
   return (
     <div
       data-slot="hud"
@@ -52,9 +50,7 @@ export function Hud({
   /** The baba that was in view before that one, or last when none is. */
   readonly previousBabaId: string | null
 }) {
-  const studio = useStudio()
-  const { api, babas, bootstrap, closingIds, giveFile, heldCalls, home, navigate, notify, openBaba, openingIds, openingSkills, pendingIds, route, settings, skillEntries, unreadIds } =
-    studio
+  const { babas, heldCalls, here, lookEverywhere, openBaba, route, settings, unreadIds } = useStudio()
   const [asked, setAsked] = useState(false)
   const open = asked || alone
 
@@ -79,18 +75,12 @@ export function Hud({
     wasOpen.current = open
   }, [activeBabaId, open])
 
-  useEffect(() => {
-    if (activeBabaId) {
-      pickHome(null)
-    }
-  }, [activeBabaId])
-
   const pick = useCallback(
     (baba: ApiBabaSummary) => {
       if (baba.babaId === activeBabaId) {
         close()
       } else {
-        void openBaba(baba.skill, baba.babaId)
+        void openBaba(baba)
       }
     },
     [activeBabaId, close, openBaba],
@@ -125,32 +115,13 @@ export function Hud({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [asked, close])
 
-  const voss = useVoss(bootstrap, api, open)
-  useVossStream(bootstrap.token, open, voss.hear)
+  // The palette finds the firmware of every folder.
+  useEffect(() => lookEverywhere(open), [lookEverywhere, open])
 
   const babaMenu = useCallback(
     (baba: ApiBabaSummary): MenuOf =>
       (shut) => <BabaMenu baba={baba} inView={baba.babaId === activeBabaId} onPick={pick} close={shut} />,
     [activeBabaId, pick],
-  )
-  const own = useMemo<OwnHome>(
-    () => ({
-      home,
-      babas,
-      entries: skillEntries,
-      inViewId: activeBabaId,
-      previousId: previousBabaId,
-      openingIds,
-      unreadIds,
-      busyIds: new Set([...pendingIds, ...closingIds]),
-      openingSkills,
-      onPick: pick,
-      onNew: (skill) => void openBaba(skill),
-      onGive: giveFile,
-      go: navigate,
-      babaMenu,
-    }),
-    [activeBabaId, babaMenu, babas, closingIds, giveFile, home, navigate, openBaba, openingIds, openingSkills, pendingIds, pick, previousBabaId, skillEntries, unreadIds],
   )
   const activeBaba = babas.find((baba) => baba.babaId === activeBabaId)
 
@@ -172,14 +143,14 @@ export function Hud({
       )}
 
       <Corner>
-        <HeldCalls calls={heldCalls} api={api} notify={notify} babas={babas} ownHome={home.slug} onPick={pick} />
+        <HeldCalls onPick={pick} />
         {!open && settings.bar && (
           <Bar
             baba={activeBaba}
             signals={{
               waiting: heldCalls.length > 0,
               updateFailed: Boolean(activeBaba?.updateFailed),
-              unread: babas.some((baba) => baba.babaId !== activeBabaId && unreadIds.has(baba.babaId)),
+              unread: babas.some((baba) => baba.homeDir === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId)),
             }}
             menu={activeBaba ? babaMenu(activeBaba) : null}
             onOpen={() => setAsked(true)}
@@ -189,7 +160,15 @@ export function Hud({
 
       {open && (
         <PaletteStage>
-          <Palette key={alone ? "page" : "over"} bootstrap={bootstrap} api={api} holdings={voss} own={own} alone={alone} onProblem={notify} onClose={close} />
+          <Palette
+            key={alone ? "page" : "over"}
+            alone={alone}
+            inViewId={activeBabaId}
+            previousId={previousBabaId}
+            babaMenu={babaMenu}
+            onPick={pick}
+            onClose={close}
+          />
         </PaletteStage>
       )}
     </>

@@ -211,14 +211,14 @@ func TestAuditEventBytes(t *testing.T) {
 	yes, exit := true, 0
 	base := AuditEvent{TS: "t", BabaID: "b", Skill: "s", Actor: AuditActorAgent}
 	full := AuditEvent{
-		TS: "t", BabaID: "b", Skill: "s", Actor: AuditActorAgent, HomeDir: "/h", Scope: "home", Version: "x",
+		TS: "t", BabaID: "b", Skill: "s", Actor: AuditActorAgent, HomeDir: "/h", Version: "x",
 		Route: "/r", Gen: 1, ViewBytes: 2, DiffBytes: 3, MaxFactBytes: 4, MaxFactDepth: 5, FactsHash: "f", UndocumentedActions: 6, FullRead: true,
 		Action: "a", GenBefore: 7, GenAfter: 8, Status: 200, Quiet: true, Offered: &yes, ActionHasParams: &yes, EmptySummary: true, EmptyDiff: true,
 		Call: CallExec, Label: "l", CallKind: CallKindRun, Target: "g", Outcome: CallOK, Code: E_OFF, ExitCode: &exit, HTTPStatus: 9, ResultBytes: 10, WaitMs: 11,
 		From: BabaAsleep, To: BabaAwake, Reason: "why", LatencyMs: 12,
 	}
 	const head = `{"ts":"t","babaId":"b","skill":"s","actor":"agent",`
-	const fullHead = head + `"homeDir":"/h","scope":"home","version":"x",`
+	const fullHead = head + `"homeDir":"/h","version":"x",`
 	for _, c := range []struct {
 		kind         AuditEventKind
 		empty, whole string

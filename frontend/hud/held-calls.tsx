@@ -1,32 +1,25 @@
-// Host calls waiting for the person, with Approve and Decline: over the HUD in every tab, whichever home the baba lives in
+// Host calls waiting for the person, with Approve and Decline: over the HUD in every tab, whichever folder the baba points at
 
 import { useState } from "react"
 import { Button } from "babavoss/ui"
 import type { ApiBabaSummary, HeldCall } from "../../sdk/contracts/index.ts"
 import { babaHint } from "../core/babas.ts"
-import { homeOfUrl, homePath, pathOfUrl } from "../core/homes.ts"
+import { folderAt, folderLabel } from "../core/folders.ts"
 import { CALL_KIND_LABEL, describeCause } from "../core/host-calls.ts"
 import { isModified } from "../core/keys.ts"
+import { pathOfUrl, placeIn } from "../core/studio-routes.ts"
 import { BabaAvatar } from "../parts/baba-face.tsx"
-import type { VossApi } from "../voss/connection.ts"
+import { useStudio } from "../tab/context.ts"
 import { answerCall } from "../voss/requests.ts"
 
-interface Around {
-  readonly api: VossApi
-  readonly notify: (text: string) => void
-  /** The babas this tab knows. */
-  readonly babas?: readonly ApiBabaSummary[]
-  /** The home this tab shows. A call from another home says which. */
-  readonly ownHome?: string
-  /** Shows a baba of this tab's home without leaving the page. */
-  readonly onPick?: (baba: ApiBabaSummary) => void
-}
+type OnPick = (baba: ApiBabaSummary) => void
 
-function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { readonly call: HeldCall }) {
+function HeldCallCard({ call, onPick }: { readonly call: HeldCall; readonly onPick: OnPick }) {
+  const { api, babas, folders, here, navigate, notify } = useStudio()
   const [answering, setAnswering] = useState(false)
-  const baba = babas?.find((b) => b.babaId === call.babaId)
-  const from = homeOfUrl(call.studioUrl)
-  const elsewhere = from && from !== ownHome ? from : null
+  const baba = babas.find((b) => b.babaId === call.babaId)
+  /** The folder is named when it is not the one this tab is about. */
+  const elsewhere = call.homeDir && call.homeDir !== here ? folderAt(folders, call.homeDir) : null
 
   const answer = async (approve: boolean) => {
     setAnswering(true)
@@ -51,7 +44,7 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
           aria-label="Show the baba that asks"
           title={baba ? babaHint(baba) : call.skill}
           onClick={(e) => {
-            if (baba && onPick && !isModified(e)) {
+            if (baba && !isModified(e)) {
               e.preventDefault()
               onPick(baba)
             }
@@ -73,8 +66,18 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
             {elsewhere && (
               <>
                 In{" "}
-                <a href={homePath(elsewhere)} className="text-foreground/80 underline-offset-2 hover:underline">
-                  {elsewhere}
+                <a
+                  href={placeIn("/", elsewhere.path)}
+                  title={elsewhere.displayPath}
+                  onClick={(e) => {
+                    if (!isModified(e)) {
+                      e.preventDefault()
+                      navigate(placeIn("/", elsewhere.path))
+                    }
+                  }}
+                  className="text-foreground/80 underline-offset-2 hover:underline"
+                >
+                  {folderLabel(elsewhere)}
                 </a>
                 {" · "}
               </>
@@ -95,15 +98,16 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }: Around & { 
   )
 }
 
-export function HeldCalls({ calls, ...around }: Around & { readonly calls: readonly HeldCall[] }) {
-  if (calls.length === 0) {
+export function HeldCalls({ onPick }: { /** Shows the baba in this tab. */ readonly onPick: OnPick }) {
+  const { heldCalls } = useStudio()
+  if (heldCalls.length === 0) {
     return null
   }
 
   return (
     <section aria-label="Calls waiting for you" className="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto">
-      {calls.map((call) => (
-        <HeldCallCard key={call.id} call={call} {...around} />
+      {heldCalls.map((call) => (
+        <HeldCallCard key={call.id} call={call} onPick={onPick} />
       ))}
     </section>
   )

@@ -42655,13 +42655,30 @@ var __iconData18 = {
 };
 __iconData18.node;
 var FileCode = createLucideIcon(__iconData18);
-// node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
+// node_modules/lucide-react/dist/esm/icons/folder-git-2.mjs
 var __iconData19 = {
-  name: "folder-plus",
+  name: "folder-git-2",
   size: 24,
   node: [
-    ["path", { d: "M12 10v6", key: "1bos4e" }],
-    ["path", { d: "M9 13h6", key: "1uhe8q" }],
+    ["path", { d: "M18 19a5 5 0 0 1-5-5v8", key: "sz5oeg" }],
+    [
+      "path",
+      {
+        d: "M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5",
+        key: "1w6njk"
+      }
+    ],
+    ["circle", { cx: "13", cy: "12", r: "2", key: "1j92g6" }],
+    ["circle", { cx: "20", cy: "19", r: "2", key: "1obnsp" }]
+  ]
+};
+__iconData19.node;
+var FolderGit2 = createLucideIcon(__iconData19);
+// node_modules/lucide-react/dist/esm/icons/folder.mjs
+var __iconData20 = {
+  name: "folder",
+  size: 24,
+  node: [
     [
       "path",
       {
@@ -42671,20 +42688,8 @@ var __iconData19 = {
     ]
   ]
 };
-__iconData19.node;
-var FolderPlus = createLucideIcon(__iconData19);
-// node_modules/lucide-react/dist/esm/icons/git-branch.mjs
-var __iconData20 = {
-  name: "git-branch",
-  size: 24,
-  node: [
-    ["path", { d: "M15 6a9 9 0 0 0-9 9V3", key: "1cii5b" }],
-    ["circle", { cx: "18", cy: "6", r: "3", key: "1h7g24" }],
-    ["circle", { cx: "6", cy: "18", r: "3", key: "fqmcym" }]
-  ]
-};
 __iconData20.node;
-var GitBranch = createLucideIcon(__iconData20);
+var Folder = createLucideIcon(__iconData20);
 // node_modules/lucide-react/dist/esm/icons/minus.mjs
 var __iconData21 = {
   name: "minus",
@@ -47370,103 +47375,61 @@ function derive(choice, mode) {
   const steps = choice === "absolutely" ? { ...STEPS[mode], ...ABSOLUTELY[mode] } : STEPS[mode];
   return Object.fromEntries(TOKENS.map((token) => [token, colourOf(steps[token], theme)]));
 }
-// frontend/core/homes.ts
-function homePath(slug, place = "/") {
-  return `/${encodeURIComponent(slug)}${place === "/" ? "" : place}`;
+// frontend/core/studio-routes.ts
+var AUDIT = "/-/audit";
+var SETTINGS = "/-/settings";
+function babaPlace(babaId) {
+  return `/${encodeURIComponent(babaId)}`;
 }
-function placeOf(slug, url) {
-  const base = homePath(slug);
-  const rest = url.startsWith(base) ? url.slice(base.length) : "";
-  return rest.startsWith("/") && rest.length > 1 ? rest : "/";
+function skillPlace(skill, view = "") {
+  return `/-/skills/${encodeURIComponent(skill)}${view}`;
+}
+function pathOfPlace(place) {
+  return place.split("?")[0] || "/";
+}
+function folderOf(place) {
+  return new URLSearchParams(place.split("?")[1] ?? "").get("folder") || null;
+}
+function placeIn(place, folder) {
+  const path = pathOfPlace(place);
+  return folder ? `${path}?folder=${encodeURIComponent(folder).replaceAll("%2F", "/")}` : path;
+}
+var partsOf = (place) => pathOfPlace(place).split("/").filter(Boolean);
+var isSkillPlace = (place) => place.startsWith("/-/skills/");
+function placeFrom(from, to) {
+  const path = pathOfPlace(to);
+  const stays = isSkillPlace(from) && (isSkillPlace(path) || path === "/");
+  return placeIn(path, folderOf(to) ?? (stays ? folderOf(from) : null));
 }
 function pathOfUrl(url) {
   return new URL(url, "http://localhost").pathname;
 }
-function homeOfUrl(url) {
-  try {
-    const first = pathOfUrl(url).split("/").find(Boolean);
-    return first ? decodeURIComponent(first) : null;
-  } catch {
-    return null;
-  }
-}
-function lastSegment(path) {
-  return path.split("/").filter(Boolean).pop() ?? path;
-}
-function placeParts(place) {
-  if (place.isWorktree && place.repoRoot) {
-    return { name: lastSegment(place.repoRoot), branch: place.branch || place.name };
-  }
-  return { name: place.displayPath === "~" ? "home" : place.name, ...place.branch ? { branch: place.branch } : {} };
-}
-function placeLabel(place) {
-  const { name, branch } = placeParts(place);
-  return place.isWorktree && branch ? `${name} / ${branch}` : name;
-}
-function isPathQuery(query) {
-  return /^(\/|~(\/|$))/.test(query.trim());
-}
-function homeMonogram(name) {
-  const cleaned = name.trim();
-  const tokens = cleaned.split(/[\s\-_/.()[\]]+/).map((t) => t.replace(/[^A-Za-z0-9]/g, "")).filter(Boolean);
-  if (tokens.length >= 2) {
-    return `${tokens[0][0]}${tokens[1][0]}`.toUpperCase();
-  }
-  const single = tokens[0] ?? cleaned;
-  const camelMatch = /^[a-z0-9]+([A-Z])/.exec(single);
-  if (camelMatch) {
-    return `${single[0]}${camelMatch[1]}`.toUpperCase();
-  }
-  return single.slice(0, 2).toUpperCase();
-}
-function hueOf(text) {
-  let hash = 2166136261;
-  for (let i = 0;i < text.length; i++) {
-    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-  }
-  return (hash >>> 0) % 360;
-}
-
-// frontend/core/studio-routes.ts
-function babaPlace(babaId) {
-  return `/babas/${encodeURIComponent(babaId)}`;
-}
 function linkOf(baba) {
-  const parts = pathOfUrl(baba.studioUrl).split("/").slice(2);
-  return parts.length > 0 ? `/${parts.join("/")}` : babaPlace(baba.babaId);
+  const path = pathOfUrl(baba.studioUrl);
+  return path === "/" ? babaPlace(baba.babaId) : path;
 }
-var PAGES = new Set(["babas", "skills", "audit", "settings"]);
 function placeOfLink(link, babas) {
-  const [word, ...more] = (link.split("?")[0] ?? "").split("/").filter(Boolean);
-  if (!word || PAGES.has(word) || more.length > 0) {
-    return link;
+  const [word, ...more] = partsOf(link);
+  if (!word || word === "-") {
+    return placeIn(link, folderOf(link));
   }
   const name = decodeURIComponent(word).toLowerCase();
-  const baba = babas.find((b) => decodeURIComponent(linkOf(b)) === `/${name}`) ?? babas.find((b) => b.babaId === name);
+  const baba = more.length > 0 ? undefined : babas.find((b) => decodeURIComponent(linkOf(b)) === `/${name}`) ?? babas.find((b) => b.babaId === name);
   return baba ? babaPlace(baba.babaId) : null;
 }
-function skillPlace(skill, view = "") {
-  return `/skills/${encodeURIComponent(skill)}${view}`;
-}
 function parseRoute(place) {
-  const [section, name, view, ...more] = (place.split("?")[0] ?? "").split("/").filter(Boolean);
-  if (section === "babas" && name) {
-    return { kind: "baba", babaId: decodeURIComponent(name) };
+  const [first, section, name, view, ...more] = partsOf(place);
+  if (first && first !== "-") {
+    return { kind: "baba", babaId: decodeURIComponent(first) };
   }
   if (section === "skills" && name) {
-    const skill = decodeURIComponent(name);
-    return { kind: view === "audit" && more.length === 0 ? "skill-audit" : "skill", skill };
+    return { kind: view === "audit" && more.length === 0 ? "skill-audit" : "skill", skill: decodeURIComponent(name) };
   }
-  if (section === "audit") {
-    return { kind: !name ? "audit" : name === "voss" && !view ? "voss-audit" : "home" };
-  }
-  return { kind: "home" };
+  return { kind: section === "audit" && !name ? "audit" : "palette" };
 }
 function pageOf(route) {
   switch (route.kind) {
     case "audit":
-      return { kind: "home", view: "audit" };
-    case "voss-audit":
       return { kind: "voss", view: "audit" };
     case "skill-audit":
       return { kind: "skill", skillSlug: route.skill, view: "audit" };
@@ -47477,15 +47440,15 @@ function pageOf(route) {
   }
 }
 function settingsScopeOf(place) {
-  const parts = (place.split("?")[0] ?? "").split("/").filter(Boolean);
-  if (parts.length === 1 && parts[0] === "settings") {
+  if (pathOfPlace(place) === SETTINGS) {
     return { skill: null };
   }
-  return parts.length === 3 && parts[0] === "skills" && parts[2] === "settings" ? { skill: decodeURIComponent(parts[1]) } : null;
+  const [, , name, view, ...more] = partsOf(place);
+  return isSkillPlace(place) && view === "settings" && more.length === 0 ? { skill: decodeURIComponent(name) } : null;
 }
 
 // frontend/hud/hud.tsx
-var import_react29 = __toESM(require_react(), 1);
+var import_react31 = __toESM(require_react(), 1);
 
 // frontend/parts/dom.ts
 function isOverlayOpen() {
@@ -47511,25 +47474,6 @@ function useStudio() {
   }
   return ctx;
 }
-
-// frontend/tab/session.ts
-function recall(key) {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function remember(key, value) {
-  try {
-    sessionStorage.setItem(key, value);
-  } catch {}
-}
-
-// frontend/tab/picked-home.ts
-var KEY = "studio.pickedHome";
-var pickedHome = () => recall(KEY) || null;
-var pickHome = (slug) => remember(KEY, slug ?? "");
 
 // frontend/tab/use-palette-key.ts
 var import_react20 = __toESM(require_react(), 1);
@@ -47617,8 +47561,8 @@ function usePaletteKey(inViewId, onKey) {
   }, []);
 }
 
-// frontend/voss/use-voss.ts
-var import_react21 = __toESM(require_react(), 1);
+// frontend/hud/baba-menu.tsx
+var import_react24 = __toESM(require_react(), 1);
 
 // frontend/core/babas.ts
 function plainTitle(baba) {
@@ -47681,181 +47625,6 @@ function babaHint(baba) {
 `);
 }
 
-// frontend/core/skill-entry.ts
-function skillEntriesOf(skills, promptware, babas) {
-  const listed = listBabas(babas);
-  const names = new Set([...skills.map((s) => s.name), ...promptware.map((p) => p.slug), ...listed.map((b) => b.skill)]);
-  return [...names].map((name) => {
-    const skill = skills.find((s) => s.name === name);
-    const pw = promptware.find((p) => p.slug === name);
-    return {
-      skill: name,
-      title: pw?.title || name,
-      description: skill?.broken && `Its firmware cannot be used: ${skill.broken}` || skill?.description || pw?.posture || pw?.thesis || "",
-      opensBabas: Boolean(skill?.hasUi && !skill.broken),
-      hasBlueprint: Boolean(skill || pw?.hasBlueprint),
-      hasSettings: Boolean(skill?.hasSettings),
-      avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,
-      ...pw ? { promptware: pw } : {},
-      babas: listed.filter((b) => b.skill === name)
-    };
-  }).sort((a, b) => Number(b.opensBabas) - Number(a.opensBabas) || a.skill.localeCompare(b.skill));
-}
-function skillPageOf(entry) {
-  return entry.promptware?.at ?? skillPlace(entry.skill, "/settings");
-}
-
-// frontend/voss/events.ts
-function openEvents(token, slug) {
-  const home = slug ? `&home=${encodeURIComponent(slug)}` : "";
-  return new EventSource(`/__api/events?token=${encodeURIComponent(token)}${home}`);
-}
-function eventOf(frame) {
-  try {
-    return JSON.parse(frame.data);
-  } catch {
-    return null;
-  }
-}
-
-// frontend/voss/requests.ts
-var BY_PERSON = { "x-baba-consent": "user-confirmed" };
-var inHome = (slug) => `home=${encodeURIComponent(slug)}`;
-var babaUrl = (babaId) => `/__api/babas/${encodeURIComponent(babaId)}`;
-var send = (method, body) => ({ method, body: JSON.stringify(body) });
-async function ask(api, path, init) {
-  const res = await api(path, init);
-  if (res.error) {
-    throw new Error(res.error.message);
-  }
-  return res;
-}
-async function readStatus(api) {
-  const res = await api("/__api/status");
-  return res && typeof res === "object" && !("error" in res) && res.service && res.health ? res : null;
-}
-var changeService = (api, action) => ask(api, `/__api/service/${action}`, { method: "POST", headers: BY_PERSON });
-var restart = (api) => ask(api, "/__api/restart", { method: "POST" });
-async function readHome(api, slug) {
-  const [homes, skills, promptware, babas, status, settings] = await Promise.all([
-    api(`/__api/homes?${inHome(slug)}`),
-    api(`/__api/skills?${inHome(slug)}&scope=home`),
-    api(`/__api/promptware?${inHome(slug)}&scope=home`),
-    api(`/__api/babas?all=1&peek=1&${inHome(slug)}`),
-    readStatus(api),
-    api("/__api/settings")
-  ]);
-  return {
-    ...homes?.homes?.[0] ? { home: homes.homes[0] } : {},
-    ...Array.isArray(skills?.skills) ? { skills: skills.skills } : {},
-    ...promptware && typeof promptware === "object" && !("error" in promptware) && Array.isArray(promptware.skills) ? { promptware } : {},
-    ...Array.isArray(babas?.babas) ? { babas: babas.babas } : {},
-    status,
-    ...settings && typeof settings === "object" && !("error" in settings) && settings.effective ? { settings } : {}
-  };
-}
-var listHomes = (api) => api("/__api/homes");
-var listAllBabas = (api) => api("/__api/babas?all=1&peek=1");
-var listFirmware = (api, slug) => api(`/__api/skills?${inHome(slug)}&scope=home`);
-var addHome = (api, path) => ask(api, "/__api/homes", send("POST", { path }));
-var removeHome = (api, slug) => api(`/__api/homes/${encodeURIComponent(slug)}`, { method: "DELETE" });
-var readPlace = (api, path, slug) => ask(api, `/__api/place?path=${encodeURIComponent(path)}${slug ? `&${inHome(slug)}` : ""}`, {});
-var openBaba = (api, slug, skill, babaId) => ask(api, "/__api/babas", send("POST", { skill, ...babaId ? { babaId } : {}, home: slug }));
-var giveFile = (api, slug, file) => ask(api, "/__api/give", send("POST", { file, home: slug }));
-var closeBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/close`, send("POST", { home: slug }));
-var deleteBaba = (api, babaId) => ask(api, babaUrl(babaId), { method: "DELETE" });
-var resetBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/reset`, send("POST", { home: slug }));
-var undoBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/undo`, send("POST", { home: slug }));
-var reloadBaba = (api, slug, babaId) => ask(api, `${babaUrl(babaId)}/reload`, send("POST", { home: slug }));
-var redrawBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/avatar`, send("POST", {}));
-var renameBaba = (api, babaId, body) => ask(api, `${babaUrl(babaId)}/rename`, send("POST", body));
-var listHeldCalls = (api) => api("/__api/calls");
-var answerCall = (api, callId, approve) => {
-  const body = { approve };
-  return api(`/__api/calls/${encodeURIComponent(callId)}`, send("POST", body));
-};
-var previewSettings = (api, patch) => api("/__api/settings/preview", send("POST", patch));
-var saveSettings = (api, patch, resetKeys) => api("/__api/settings", send("PATCH", { ...patch, ...resetKeys !== undefined ? { resetKeys } : {} }));
-function readAudit(api, slug, skill) {
-  const params = new URLSearchParams({
-    ...skill ? { skill } : {},
-    ...slug === null ? { scope: "all" } : { home: slug, scope: "home" }
-  });
-  return api(`/__api/audit?${params}`);
-}
-var saveAuditSettings = (api, patch) => api("/__api/audit/settings", send("PATCH", patch));
-async function readSkill(api, slug, skill) {
-  const res = await api(`/__api/promptware/${encodeURIComponent(skill)}?${inHome(slug)}&scope=home`);
-  return res && "slug" in res ? res : null;
-}
-
-// frontend/voss/use-voss.ts
-function useVoss(bootstrap, api, active) {
-  const [homes, setHomes] = import_react21.useState(bootstrap.initial.homes);
-  const [worktrees, setWorktrees] = import_react21.useState([]);
-  const [babas, setBabas] = import_react21.useState(bootstrap.initial.babas);
-  const [skills, setSkills] = import_react21.useState(new Map);
-  const readFor = import_react21.useRef("");
-  const timer = import_react21.useRef(undefined);
-  const refresh = import_react21.useCallback(async () => {
-    try {
-      const [listed, all] = await Promise.all([listHomes(api), listAllBabas(api)]);
-      if (Array.isArray(all?.babas)) {
-        setBabas(all.babas);
-      }
-      if (!Array.isArray(listed?.homes)) {
-        return;
-      }
-      setHomes(listed.homes);
-      setWorktrees(listed.worktrees ?? []);
-      const slugs = listed.homes.filter((home) => home.exists).map((home) => home.slug);
-      if (readFor.current !== slugs.join(" ")) {
-        readFor.current = slugs.join(" ");
-        setSkills(new Map(await Promise.all(slugs.map(async (slug) => [slug, (await listFirmware(api, slug)).skills ?? []]))));
-      }
-    } catch {
-      readFor.current = "";
-    }
-  }, [api]);
-  const hear = import_react21.useCallback((event) => {
-    if (event.type === "audit_event" || event.type === "calls_changed") {
-      return;
-    }
-    if (event.type === "skills_changed" || event.type === "homes_changed") {
-      readFor.current = "";
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => void refresh(), 80);
-  }, [refresh]);
-  import_react21.useEffect(() => {
-    if (active) {
-      readFor.current = "";
-      refresh();
-    }
-    return () => clearTimeout(timer.current);
-  }, [active, refresh]);
-  const firmware = import_react21.useMemo(() => new Map([...skills].map(([slug, list]) => [slug, skillEntriesOf(list, [], [])])), [skills]);
-  return { homes, worktrees, babas, firmware, refresh, hear };
-}
-function useVossStream(token, active, hear) {
-  import_react21.useEffect(() => {
-    if (!active) {
-      return;
-    }
-    const stream = openEvents(token);
-    stream.onmessage = (frame) => {
-      const event = eventOf(frame);
-      if (event) {
-        hear(event);
-      }
-    };
-    return () => stream.close();
-  }, [active, hear, token]);
-}
-
-// frontend/hud/baba-menu.tsx
-var import_react25 = __toESM(require_react(), 1);
-
 // frontend/core/figures.ts
 function formatKB(bytes) {
   const kb = bytes / 1024;
@@ -47917,6 +47686,30 @@ function timeAgo(iso, now = Date.now()) {
   return date.toLocaleDateString("en", { month: "short", day: "numeric", ...sameYear ? {} : { year: "numeric" } });
 }
 
+// frontend/core/skill-entry.ts
+function skillEntriesOf(skills, promptware, babas) {
+  const listed = listBabas(babas);
+  const names = new Set([...skills.map((s) => s.name), ...promptware.map((p) => p.slug), ...listed.map((b) => b.skill)]);
+  return [...names].map((name) => {
+    const skill = skills.find((s) => s.name === name);
+    const pw = promptware.find((p) => p.slug === name);
+    return {
+      skill: name,
+      title: pw?.title || name,
+      description: skill?.broken && `Its firmware cannot be used: ${skill.broken}` || skill?.description || pw?.posture || pw?.thesis || "",
+      opensBabas: Boolean(skill?.hasUi && !skill.broken),
+      hasBlueprint: Boolean(skill || pw?.hasBlueprint),
+      hasSettings: Boolean(skill?.hasSettings),
+      avatar: skill?.avatar ?? `/__avatar/blueprints/${name}.svg`,
+      ...pw ? { promptware: pw } : {},
+      babas: listed.filter((b) => b.skill === name)
+    };
+  }).sort((a, b) => Number(b.opensBabas) - Number(a.opensBabas) || a.skill.localeCompare(b.skill));
+}
+function skillPageOf(entry) {
+  return entry.promptware?.at ?? skillPlace(entry.skill, "/settings");
+}
+
 // frontend/parts/skill-face.tsx
 var jsx_dev_runtime16 = __toESM(require_jsx_dev_runtime(), 1);
 var FACE_IMAGE = "aspect-square h-full bg-foreground/10 object-cover";
@@ -47959,7 +47752,7 @@ function BabaAvatar({ baba, muted = false, className }) {
 }
 
 // frontend/hud/baba-name-field.tsx
-var import_react22 = __toESM(require_react(), 1);
+var import_react21 = __toESM(require_react(), 1);
 var jsx_dev_runtime18 = __toESM(require_jsx_dev_runtime(), 1);
 function BabaNameField({
   baba,
@@ -47967,9 +47760,9 @@ function BabaNameField({
   onDone
 }) {
   const { renameBaba } = useStudio();
-  const ref = import_react22.useRef(null);
-  const over = import_react22.useRef(false);
-  import_react22.useEffect(() => {
+  const ref = import_react21.useRef(null);
+  const over = import_react21.useRef(false);
+  import_react21.useEffect(() => {
     const frame = requestAnimationFrame(() => {
       ref.current?.focus();
       ref.current?.select();
@@ -48012,16 +47805,16 @@ function BabaNameField({
 }
 
 // frontend/hud/menu.tsx
-var import_react24 = __toESM(require_react(), 1);
+var import_react23 = __toESM(require_react(), 1);
 
 // frontend/parts/ring.ts
 var RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 // frontend/parts/use-briefly.ts
-var import_react23 = __toESM(require_react(), 1);
+var import_react22 = __toESM(require_react(), 1);
 function useBriefly(ms) {
-  const [on, setOn] = import_react23.useState(false);
-  import_react23.useEffect(() => {
+  const [on, setOn] = import_react22.useState(false);
+  import_react22.useEffect(() => {
     if (!on) {
       return;
     }
@@ -48039,9 +47832,9 @@ var MARK = "grid h-5 min-w-5 shrink-0 place-items-center";
 // frontend/hud/menu.tsx
 var jsx_dev_runtime19 = __toESM(require_jsx_dev_runtime(), 1);
 var MENU_WIDTH = 272;
-var MenuContext = import_react24.createContext(null);
+var MenuContext = import_react23.createContext(null);
 function Body({ render, close }) {
-  const ref = import_react24.useRef(null);
+  const ref = import_react23.useRef(null);
   const onKeyDown = (e) => {
     e.stopPropagation();
     if (!isStepKey(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) {
@@ -48069,11 +47862,11 @@ function Menu2({
   children,
   ...props
 }) {
-  const [own, setOwn] = import_react24.useState(false);
+  const [own, setOwn] = import_react23.useState(false);
   const open = asked ?? own;
-  const [placed, setPlaced] = import_react24.useState(side);
-  const face = import_react24.useRef(null);
-  const returnTo = import_react24.useRef(null);
+  const [placed, setPlaced] = import_react23.useState(side);
+  const face = import_react23.useRef(null);
+  const returnTo = import_react23.useRef(null);
   const change = (next) => {
     if (next && !open) {
       returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -48129,7 +47922,7 @@ function Menu2({
   }, undefined, false, undefined, this);
 }
 function MenuDots({ label, className }) {
-  const change = import_react24.useContext(MenuContext);
+  const change = import_react23.useContext(MenuContext);
   return /* @__PURE__ */ jsx_dev_runtime19.jsxDEV("button", {
     type: "button",
     tabIndex: -1,
@@ -48259,11 +48052,26 @@ function RetryUpdate({ babaId }) {
 
 // frontend/hud/baba-menu.tsx
 var jsx_dev_runtime21 = __toESM(require_jsx_dev_runtime(), 1);
-function About({ baba, name, old }) {
+function BabaMenu({
+  baba,
+  inView,
+  onPick,
+  close
+}) {
+  const { closeBaba, deleteBaba, entriesIn, navigate, redrawBaba, reloadBaba, resetBaba, undoBaba } = useStudio();
+  const [renaming, setRenaming] = import_react24.useState(false);
+  const skill = entriesIn.get(baba.homeDir)?.find((entry) => entry.skill === baba.skill);
   const awake = isAwake(baba) || Boolean(baba.runsElsewhere);
   const subject = babaSubject(baba);
   const change = changeOf(baba);
-  return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(jsx_dev_runtime21.Fragment, {
+  const then = (run) => () => {
+    close();
+    run();
+  };
+  return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("div", {
+    "data-slot": "baba-menu",
+    "data-baba-id": baba.babaId,
+    className: "flex flex-col",
     children: [
       /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuHead, {
         mark: /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(BabaAvatar, {
@@ -48271,7 +48079,11 @@ function About({ baba, name, old }) {
           muted: !awake,
           className: "h-5"
         }, undefined, false, undefined, this),
-        children: name ?? /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(jsx_dev_runtime21.Fragment, {
+        children: renaming ? /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(BabaNameField, {
+          baba,
+          onDone: () => setRenaming(false),
+          className: "-ml-1 h-6 min-w-0 flex-1 px-1"
+        }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(jsx_dev_runtime21.Fragment, {
           children: [
             /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
               className: "max-w-[45%] shrink-0 truncate font-semibold",
@@ -48295,58 +48107,28 @@ function About({ baba, name, old }) {
           children: [change, timeAgo(changedAt(baba))].filter(Boolean).join(", ")
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
-      old,
+      baba.updateFailed && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuNote, {
+        className: "gap-2",
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
+            className: "min-w-0 truncate",
+            title: baba.updateFailed,
+            children: [
+              /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
+                className: "text-warning",
+                children: "Runs its old code."
+              }, undefined, false, undefined, this),
+              " ",
+              baba.updateFailed
+            ]
+          }, undefined, true, undefined, this),
+          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(RetryUpdate, {
+            babaId: baba.babaId
+          }, undefined, false, undefined, this)
+        ]
+      }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAddresses, {
-        address: baba.address ?? baba.babaId
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-function BabaMenu({
-  baba,
-  inView,
-  onPick,
-  close
-}) {
-  const { closeBaba, deleteBaba, navigate, redrawBaba, reloadBaba, resetBaba, skillEntries, undoBaba } = useStudio();
-  const [renaming, setRenaming] = import_react25.useState(false);
-  const skill = skillEntries.find((entry) => entry.skill === baba.skill);
-  const then = (run) => () => {
-    close();
-    run();
-  };
-  return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("div", {
-    "data-slot": "baba-menu",
-    "data-baba-id": baba.babaId,
-    className: "flex flex-col",
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(About, {
-        baba,
-        name: renaming ? /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(BabaNameField, {
-          baba,
-          onDone: () => setRenaming(false),
-          className: "-ml-1 h-6 min-w-0 flex-1 px-1"
-        }, undefined, false, undefined, this) : undefined,
-        old: baba.updateFailed && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuNote, {
-          className: "gap-2",
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
-              className: "min-w-0 truncate",
-              title: baba.updateFailed,
-              children: [
-                /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("span", {
-                  className: "text-warning",
-                  children: "Runs its old code."
-                }, undefined, false, undefined, this),
-                " ",
-                baba.updateFailed
-              ]
-            }, undefined, true, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(RetryUpdate, {
-              babaId: baba.babaId
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this)
+        address: baba.address
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuActions, {
         children: [
@@ -48392,7 +48174,7 @@ function BabaMenu({
           }, undefined, false, undefined, this),
           skill && /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
             action: "show-skill",
-            onRun: then(() => navigate(skillPageOf(skill))),
+            onRun: then(() => navigate(placeIn(skillPageOf(skill), baba.homeDir))),
             children: "Show skill"
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuActionTwice, {
@@ -48400,32 +48182,6 @@ function BabaMenu({
             sure: "Delete for good?",
             onRun: then(() => deleteBaba(baba.babaId)),
             children: "Delete"
-          }, undefined, false, undefined, this)
-        ]
-      }, undefined, true, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-function BabaMenuElsewhere({ baba }) {
-  return /* @__PURE__ */ jsx_dev_runtime21.jsxDEV("div", {
-    "data-slot": "baba-menu",
-    "data-baba-id": baba.babaId,
-    className: "flex flex-col",
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(About, {
-        baba
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuActions, {
-        children: [
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
-            action: "open",
-            onRun: () => location.assign(pathOfUrl(baba.studioUrl)),
-            children: "Open"
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime21.jsxDEV(MenuAction, {
-            action: "pop-out",
-            onRun: () => window.open(baba.url, "_blank", "noopener"),
-            children: "Pop out"
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this)
@@ -48489,7 +48245,28 @@ function Bar({
 }
 
 // frontend/hud/held-calls.tsx
-var import_react26 = __toESM(require_react(), 1);
+var import_react25 = __toESM(require_react(), 1);
+
+// frontend/core/folders.ts
+function lastSegment(path) {
+  return path.split("/").filter(Boolean).pop() ?? path;
+}
+function folderParts(folder) {
+  if (folder.isWorktree && folder.repoRoot) {
+    return { name: lastSegment(folder.repoRoot), branch: folder.branch || folder.name };
+  }
+  return { name: folder.displayPath === "~" ? "~" : folder.name, ...folder.branch ? { branch: folder.branch } : {} };
+}
+function folderLabel(folder) {
+  const { name, branch } = folderParts(folder);
+  return folder.isWorktree && branch ? `${name} / ${branch}` : name;
+}
+function folderAt(folders, path) {
+  return folders.find((folder) => folder.path === path) ?? { name: lastSegment(path), path, displayPath: path };
+}
+function isPathQuery(query) {
+  return /^(\/|~(\/|$))/.test(query.trim());
+}
 
 // frontend/core/host-calls.ts
 var CALL_KINDS = ["read", "change", "send", "run"];
@@ -48560,13 +48337,72 @@ function describeCause(call) {
   }
 }
 
+// frontend/voss/requests.ts
+var BY_PERSON = { "x-baba-consent": "user-confirmed" };
+var about = (folder) => folder ? `homeDir=${encodeURIComponent(folder)}` : "";
+var babaUrl = (babaId) => `/__api/babas/${encodeURIComponent(babaId)}`;
+var send = (method, body) => ({ method, body: JSON.stringify(body) });
+async function ask(api, path, init) {
+  const res = await api(path, init);
+  if (res.error) {
+    throw new Error(res.error.message);
+  }
+  return res;
+}
+async function readStatus(api) {
+  const res = await api("/__api/status");
+  return res && typeof res === "object" && !("error" in res) && res.service && res.health ? res : null;
+}
+var changeService = (api, action) => ask(api, `/__api/service/${action}`, { method: "POST", headers: BY_PERSON });
+var restart = (api) => ask(api, "/__api/restart", { method: "POST" });
+async function readSettings(api) {
+  const res = await api("/__api/settings");
+  return res && !res.error && res.effective ? res : null;
+}
+var listFolders = (api, folder) => ask(api, `/__api/folders?${about(folder)}`, {});
+async function readFolderSkills(api, folder) {
+  const [firmware, promptware] = await Promise.all([
+    ask(api, `/__api/skills?${about(folder)}&scope=home`, {}),
+    ask(api, `/__api/promptware?${about(folder)}&scope=home`, {})
+  ]);
+  return { skills: firmware.skills, promptware: promptware.skills };
+}
+var readPlace = (api, path, folder) => ask(api, `/__api/place?path=${encodeURIComponent(path)}&${about(folder)}`, {});
+var listBabas2 = (api) => ask(api, "/__api/babas?all=1&peek=1", {});
+var openBaba = (api, skill, babaId) => ask(api, "/__api/babas", send("POST", { skill, babaId }));
+var newBaba = (api, skill, folder) => ask(api, "/__api/babas", send("POST", { skill, homeDir: folder }));
+var giveFile = (api, file, folder) => ask(api, "/__api/give", send("POST", { file, homeDir: folder }));
+var closeBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/close`, send("POST", {}));
+var deleteBaba = (api, babaId) => ask(api, babaUrl(babaId), { method: "DELETE" });
+var resetBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/reset`, send("POST", {}));
+var undoBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/undo`, send("POST", {}));
+var reloadBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/reload`, send("POST", {}));
+var redrawBaba = (api, babaId) => ask(api, `${babaUrl(babaId)}/avatar`, send("POST", {}));
+var renameBaba = (api, babaId, body) => ask(api, `${babaUrl(babaId)}/rename`, send("POST", body));
+var listHeldCalls = (api) => api("/__api/calls");
+var answerCall = (api, callId, approve) => {
+  const body = { approve };
+  return api(`/__api/calls/${encodeURIComponent(callId)}`, send("POST", body));
+};
+var previewSettings = (api, patch) => api("/__api/settings/preview", send("POST", patch));
+var saveSettings = (api, patch, resetKeys) => api("/__api/settings", send("PATCH", { ...patch, ...resetKeys !== undefined ? { resetKeys } : {} }));
+function readAudit(api, folder, skill) {
+  const params = new URLSearchParams({ ...skill ? { skill } : {}, ...folder ? { homeDir: folder } : {} });
+  return api(`/__api/audit?${params}`);
+}
+var saveAuditSettings = (api, patch) => api("/__api/audit/settings", send("PATCH", patch));
+async function readSkill(api, folder, skill) {
+  const res = await api(`/__api/promptware/${encodeURIComponent(skill)}?${about(folder)}&scope=home`);
+  return res && "slug" in res ? res : null;
+}
+
 // frontend/hud/held-calls.tsx
 var jsx_dev_runtime23 = __toESM(require_jsx_dev_runtime(), 1);
-function HeldCallCard({ call, api, notify, babas, ownHome, onPick }) {
-  const [answering, setAnswering] = import_react26.useState(false);
-  const baba = babas?.find((b) => b.babaId === call.babaId);
-  const from = homeOfUrl(call.studioUrl);
-  const elsewhere = from && from !== ownHome ? from : null;
+function HeldCallCard({ call, onPick }) {
+  const { api, babas, folders, here, navigate, notify } = useStudio();
+  const [answering, setAnswering] = import_react25.useState(false);
+  const baba = babas.find((b) => b.babaId === call.babaId);
+  const elsewhere = call.homeDir && call.homeDir !== here ? folderAt(folders, call.homeDir) : null;
   const answer = async (approve) => {
     setAnswering(true);
     const res = await answerCall(api, call.id, approve).catch(() => ({ error: { message: "Could not reach the voss" } }));
@@ -48589,7 +48425,7 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }) {
             "aria-label": "Show the baba that asks",
             title: baba ? babaHint(baba) : call.skill,
             onClick: (e) => {
-              if (baba && onPick && !isModified(e)) {
+              if (baba && !isModified(e)) {
                 e.preventDefault();
                 onPick(baba);
               }
@@ -48635,9 +48471,16 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }) {
                       "In",
                       " ",
                       /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("a", {
-                        href: homePath(elsewhere),
+                        href: placeIn("/", elsewhere.path),
+                        title: elsewhere.displayPath,
+                        onClick: (e) => {
+                          if (!isModified(e)) {
+                            e.preventDefault();
+                            navigate(placeIn("/", elsewhere.path));
+                          }
+                        },
                         className: "text-foreground/80 underline-offset-2 hover:underline",
-                        children: elsewhere
+                        children: folderLabel(elsewhere)
                       }, undefined, false, undefined, this),
                       " · "
                     ]
@@ -48672,22 +48515,23 @@ function HeldCallCard({ call, api, notify, babas, ownHome, onPick }) {
     ]
   }, undefined, true, undefined, this);
 }
-function HeldCalls({ calls, ...around }) {
-  if (calls.length === 0) {
+function HeldCalls({ onPick }) {
+  const { heldCalls } = useStudio();
+  if (heldCalls.length === 0) {
     return null;
   }
   return /* @__PURE__ */ jsx_dev_runtime23.jsxDEV("section", {
     "aria-label": "Calls waiting for you",
     className: "flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto",
-    children: calls.map((call) => /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(HeldCallCard, {
+    children: heldCalls.map((call) => /* @__PURE__ */ jsx_dev_runtime23.jsxDEV(HeldCallCard, {
       call,
-      ...around
+      onPick
     }, call.id, false, undefined, this))
   }, undefined, false, undefined, this);
 }
 
 // frontend/hud/palette.tsx
-var import_react28 = __toESM(require_react(), 1);
+var import_react30 = __toESM(require_react(), 1);
 
 // frontend/core/words.ts
 var plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -48722,91 +48566,83 @@ function errorText(err) {
 var SHOWN = 5;
 var AROUND = { kind: "around" };
 var VOSS = { kind: "voss" };
-function firstLevel(nothingInView, ownSlug, inside) {
-  if (!nothingInView && ownSlug) {
-    return AROUND;
-  }
-  return ownSlug && inside === ownSlug ? { kind: "home", slug: ownSlug } : VOSS;
+function firstLevel(here) {
+  return here ? AROUND : VOSS;
 }
-function levelUp(level) {
-  return level.kind === "voss" ? level : VOSS;
+function pageLevel(folder) {
+  return folder ? { kind: "folder", path: folder } : VOSS;
 }
-function homeForFile(world, level) {
-  return level.kind === "home" ? level.slug : world.ownSlug;
+function folderForFile(world, level) {
+  return level.kind === "folder" ? level.path : world.here;
 }
 var time = (at) => Date.parse(at) || 0;
 var isRunning = (world, baba) => isAwake(baba) || Boolean(baba.runsElsewhere) || world.openingIds.has(baba.babaId);
-function babasOf(world, slug) {
+function babasOf(world, path) {
   const used = (baba) => baba.babaId === world.inViewId ? Infinity : world.usedAt(baba.babaId);
-  const all = world.babas.filter((baba) => homeOfUrl(baba.studioUrl) === slug);
+  const all = world.babas.filter((baba) => baba.homeDir === path);
   return [...listBabas(all, world.openingIds)].sort((a, b) => {
     const [first, second] = [used(a), used(b)];
     return first === second ? time(changedAt(b)) - time(changedAt(a)) : second - first;
   });
 }
-var homeUsedAt = (world, home) => Math.max(time(home.lastSeenAt), ...world.babas.filter((baba) => homeOfUrl(baba.studioUrl) === home.slug).map((baba) => world.usedAt(baba.babaId)));
-function homesInOrder(world) {
-  const used = new Map(world.homes.map((home) => [home, homeUsedAt(world, home)]));
-  const newest = (homes) => Math.max(...homes.map((home) => used.get(home)));
-  const byRepo = Map.groupBy(world.homes, (home) => home.repoRoot || home.path);
-  return [...byRepo.values()].sort((a, b) => newest(b) - newest(a)).flatMap((homes) => {
-    const sorted = [...homes].sort((a, b) => Number(a.isWorktree ?? false) - Number(b.isWorktree ?? false) || used.get(b) - used.get(a));
-    return sorted.map((home, i) => ({ home, nested: i > 0 && !sorted[0].isWorktree }));
+var folderUsedAt = (world, { path }) => Math.max(0, ...world.babas.filter((baba) => baba.homeDir === path).map((baba) => Math.max(world.usedAt(baba.babaId), time(changedAt(baba)))));
+function foldersInOrder(world) {
+  const used = new Map(world.folders.map((folder) => [folder, folderUsedAt(world, folder)]));
+  const newest = (folders) => Math.max(...folders.map((folder) => used.get(folder)));
+  const byRepo = Map.groupBy(world.folders, (folder) => folder.repoRoot || folder.path);
+  return [...byRepo.values()].sort((a, b) => newest(b) - newest(a)).flatMap((folders) => {
+    const sorted = [...folders].sort((a, b) => Number(a.isWorktree ?? false) - Number(b.isWorktree ?? false) || used.get(b) - used.get(a));
+    return sorted.map((folder, i) => ({ folder, nested: i > 0 && !sorted[0].isWorktree }));
   });
 }
-var babaRow = (baba, slug) => ({ kind: "baba", key: `baba:${baba.babaId}`, baba, slug });
-var firmwareRow = (entry, slug) => ({ kind: "firmware", key: `new:${slug}:${entry.skill}`, entry, slug });
-var worktreeRow = (worktree) => ({ kind: "worktree", key: `worktree:${worktree.path}`, worktree });
+var babaRow = (baba) => ({ kind: "baba", key: `baba:${baba.babaId}`, baba });
+var firmwareRow = (entry, into) => ({ kind: "firmware", key: `new:${into}:${entry.skill}`, entry, into });
 var vossRow = { kind: "voss", key: "voss" };
-function homeRow(world, home) {
-  const running = babasOf(world, home.slug).filter((baba) => isRunning(world, baba)).length;
-  return { kind: "home", key: `home:${home.slug}`, home, running };
+function folderRow(world, folder) {
+  const babas = babasOf(world, folder.path);
+  return { kind: "folder", key: `folder:${folder.path}`, folder, babas: babas.length, running: babas.filter((baba) => isRunning(world, baba)).length };
 }
 var cut = (rows, at) => rows.length <= at + 1 ? { rows } : { rows: rows.slice(0, at), more: rows.length - at };
-function insideHome(world, slug, shown) {
-  const home = world.homes.find((h) => h.slug === slug);
-  const babas = babasOf(world, slug);
-  const repo = home?.repoRoot;
-  const checkouts = homesInOrder(world).filter(({ home: h }) => repo && h.repoRoot === repo && h.slug !== slug);
-  const unopened = world.worktrees.filter((at) => at.repoRoot === repo);
-  const waiting = cut(unopened.map(worktreeRow), shown);
+var repoOf = (world, path) => path ? folderAt([...world.folders, ...world.worktrees], path).repoRoot : undefined;
+function insideFolder(world, path, shown) {
+  const babas = babasOf(world, path);
+  const repo = repoOf(world, path);
+  const isCheckout = (folder) => Boolean(repo && folder.repoRoot === repo && folder.path !== path);
+  const waiting = cut(world.worktrees.filter(isCheckout).map((folder) => folderRow(world, folder)), shown);
   return [
-    { key: "running", label: "Running", rows: babas.filter((baba) => isRunning(world, baba)).map((baba) => babaRow(baba, slug)) },
-    { key: "asleep", label: "Asleep", ...cut(babas.filter((baba) => !isRunning(world, baba)).map((baba) => babaRow(baba, slug)), shown) },
+    { key: "running", label: "Running", rows: babas.filter((baba) => isRunning(world, baba)).map(babaRow) },
+    { key: "asleep", label: "Asleep", ...cut(babas.filter((baba) => !isRunning(world, baba)).map(babaRow), shown) },
     {
       key: "new",
       label: "New baba",
-      rows: (world.firmware.get(slug) ?? []).filter((entry) => entry.opensBabas).map((entry) => firmwareRow(entry, slug))
+      rows: (world.firmware.get(path) ?? []).filter((entry) => entry.opensBabas).map((entry) => firmwareRow(entry, path))
     },
     {
       key: "worktrees",
       label: "Worktrees",
       ...waiting,
-      rows: [...checkouts.map(({ home: h }) => homeRow(world, h)), ...waiting.rows]
+      rows: [...foldersInOrder(world).filter(({ folder }) => isCheckout(folder)).map(({ folder }) => folderRow(world, folder)), ...waiting.rows]
     }
   ];
 }
-function aroundTheBaba(world, slug) {
-  const repo = world.homes.find((h) => h.slug === slug)?.repoRoot;
-  const others = homesInOrder(world).filter(({ home }) => home.slug !== slug && !(repo && home.repoRoot === repo));
+function aroundTheBaba(world, here) {
+  const repo = repoOf(world, here);
+  const others = foldersInOrder(world).filter(({ folder }) => folder.path !== here && !(repo && folder.repoRoot === repo));
   return [
-    ...insideHome(world, slug, SHOWN),
-    { key: "homes", label: "Homes", rows: others.map(({ home, nested }) => ({ ...homeRow(world, home), depth: Number(nested) })) },
+    ...insideFolder(world, here, SHOWN),
+    { key: "folders", label: "Other folders", rows: others.map(({ folder, nested }) => ({ ...folderRow(world, folder), depth: Number(nested) })) },
     { key: "voss", rows: [vossRow] }
   ];
 }
-function everyHome(world) {
+function everyFolder(world) {
   return [
     {
-      key: "homes",
-      label: "Homes",
-      rows: homesInOrder(world).flatMap(({ home, nested }) => {
-        const running = babasOf(world, home.slug).filter((baba) => isRunning(world, baba));
-        return [
-          { ...homeRow(world, home), depth: Number(nested) },
-          ...running.map((baba) => ({ ...babaRow(baba, home.slug), depth: Number(nested) + 1 }))
-        ];
-      })
+      key: "folders",
+      label: "Folders",
+      rows: foldersInOrder(world).flatMap(({ folder, nested }) => [
+        { ...folderRow(world, folder), depth: Number(nested) },
+        ...babasOf(world, folder.path).filter((baba) => isRunning(world, baba)).map((baba) => ({ ...babaRow(baba), depth: Number(nested) + 1 }))
+      ])
     },
     { key: "voss", rows: [vossRow] }
   ];
@@ -48814,17 +48650,16 @@ function everyHome(world) {
 function matcherFor(query, vossName) {
   const typed = sequenceOf(query);
   const isAddress = query.includes("/");
-  const placeText = (place) => `${placeLabel(place)} ${place.name} ${place.branch ?? ""} ${place.displayPath ?? place.path}`;
   return (row) => {
     switch (row.kind) {
       case "baba":
         return typed([babaName(row.baba), babaAbout(row.baba), row.baba.skill, isAddress ? row.baba.address : ""].join(" "));
       case "firmware":
         return typed(row.entry.skill);
-      case "home":
-        return typed(placeText(row.home));
-      case "worktree":
-        return typed(placeText(row.worktree));
+      case "folder": {
+        const { folder } = row;
+        return typed(`${folderLabel(folder)} ${folder.name} ${folder.branch ?? ""} ${folder.displayPath}`);
+      }
       case "voss":
         return typed(vossName);
       default:
@@ -48833,48 +48668,44 @@ function matcherFor(query, vossName) {
   };
 }
 function foundEverywhere(world, matches) {
-  const own = world.homes.find((home) => home.slug === world.ownSlug);
-  const isSibling = (place) => Boolean(own?.repoRoot && place.repoRoot === own.repoRoot);
-  const homes = homesInOrder(world).map(({ home }) => home);
-  const held = (home) => {
-    const babas = babasOf(world, home.slug);
-    const entries = world.firmware.get(home.slug) ?? [];
+  const own = world.here ? folderAt(world.folders, world.here) : undefined;
+  const isSibling = (folder) => Boolean(own?.repoRoot && folder.repoRoot === own.repoRoot);
+  const others = foldersInOrder(world).map(({ folder }) => folder).filter((folder) => folder.path !== own?.path);
+  const held = ({ path }) => {
+    const babas = babasOf(world, path);
+    const entries = world.firmware.get(path) ?? [];
     return [
-      ...[...babas.filter((baba) => isRunning(world, baba)), ...babas.filter((baba) => !isRunning(world, baba))].map((baba) => babaRow(baba, home.slug)),
-      ...entries.filter((entry) => entry.opensBabas || home === own).map((entry) => firmwareRow(entry, home.slug))
+      ...[...babas.filter((baba) => isRunning(world, baba)), ...babas.filter((baba) => !isRunning(world, baba))].map(babaRow),
+      ...entries.filter((entry) => entry.opensBabas || path === own?.path).map((entry) => firmwareRow(entry, path))
     ];
   };
-  const elsewhere = (home) => [
-    homeRow(world, home),
-    ...held(home).map((row) => ({ ...row, from: placeLabel(home) }))
+  const elsewhere = (folder) => [
+    folderRow(world, folder),
+    ...held(folder).map((row) => ({ ...row, from: folderLabel(folder) }))
   ];
-  const unopened = (sibling) => world.worktrees.filter((at) => isSibling(at) === sibling).map(worktreeRow);
+  const waiting = (sibling) => world.worktrees.filter((folder) => isSibling(folder) === sibling).map((folder) => folderRow(world, folder));
   const groups = [
-    { key: "own", ...own ? { label: placeLabel(own) } : {}, rows: own ? [...held(own), homeRow(world, own)] : [] },
+    { key: "own", ...own ? { label: folderLabel(own) } : {}, rows: own ? [...held(own), folderRow(world, own)] : [] },
+    { key: "worktrees", label: "Worktrees", rows: own ? [...others.filter(isSibling).flatMap(elsewhere), ...waiting(true)] : [] },
     {
-      key: "worktrees",
-      label: "Worktrees",
-      rows: own ? [...homes.filter((home) => home !== own && isSibling(home)).flatMap(elsewhere), ...unopened(true)] : []
-    },
-    {
-      key: "homes",
-      label: own ? "Other homes" : "Homes",
-      rows: [...homes.filter((home) => home !== own && !isSibling(home)).flatMap(elsewhere), ...unopened(false)]
+      key: "folders",
+      label: own ? "Other folders" : "Folders",
+      rows: [...others.filter((folder) => !isSibling(folder)).flatMap(elsewhere), ...waiting(false)]
     },
     { key: "voss", rows: [vossRow] }
   ];
   return groups.map((group) => ({ ...group, rows: group.rows.filter(matches) }));
 }
 function atPath(world, level, query, place) {
-  const known = place?.kind === "folder" ? world.homes.find((home) => home.path === place.path) : undefined;
-  const slug = homeForFile(world, level);
   const typed = query.trim().toLowerCase();
-  const begins = world.homes.filter((home) => home !== known && [home.path, home.displayPath ?? ""].some((path) => path.toLowerCase().startsWith(typed)));
-  const target = world.homes.find((home) => home.slug === slug);
-  const row = known ? homeRow(world, known) : place?.kind === "folder" ? { kind: "folder", key: `place:${place.path}`, place } : place?.kind === "firmware" && slug ? { kind: "file", key: `place:${place.path}`, place, slug, ...target ? { from: placeLabel(target) } : {} } : null;
+  const into = folderForFile(world, level);
+  const folder = place?.kind === "folder" ? folderAt([...world.folders, ...world.worktrees, place], place.path) : null;
+  const begins = world.folders.filter(({ path, displayPath }) => path !== folder?.path && [path, displayPath].some((text) => text.toLowerCase().startsWith(typed)));
+  const file = place?.kind === "firmware" && into ? [{ kind: "file", key: `file:${place.path}`, place, into, from: folderLabel(folderAt([...world.folders, ...world.worktrees], into)) }] : [];
   return [
-    { key: "place", rows: row ? [row] : [] },
-    { key: "homes", label: "Homes", rows: begins.map((home) => homeRow(world, home)) }
+    { key: "place", rows: folder ? [folderRow(world, folder)] : file },
+    ...folder ? insideFolder(world, folder.path, SHOWN).filter((group) => group.key !== "worktrees") : [],
+    { key: "folders", label: "Folders", rows: begins.map((other) => folderRow(world, other)) }
   ];
 }
 function paletteGroups(world, level, query, place = null) {
@@ -48882,13 +48713,13 @@ function paletteGroups(world, level, query, place = null) {
   let groups;
   if (isPathQuery(typed)) {
     groups = atPath(world, level, typed, place);
-  } else if (level.kind === "home") {
+  } else if (level.kind === "folder") {
     const matches = matcherFor(typed, world.vossName);
-    groups = insideHome(world, level.slug, Infinity).map((group) => ({ ...group, rows: group.rows.filter(matches) }));
+    groups = insideFolder(world, level.path, Infinity).map((group) => ({ ...group, rows: group.rows.filter(matches) }));
   } else if (typed) {
     groups = foundEverywhere(world, matcherFor(typed, world.vossName));
   } else {
-    groups = level.kind === "around" && world.ownSlug ? aroundTheBaba(world, world.ownSlug) : everyHome(world);
+    groups = level.kind === "around" && world.here ? aroundTheBaba(world, world.here) : everyFolder(world);
   }
   return groups.filter((group) => group.rows.length > 0);
 }
@@ -48912,34 +48743,21 @@ function vossFacts(bootstrap) {
   return { name: bootstrap.vossName || "voss", address: bootstrap.vossAddress || "voss", version: bootstrap.version };
 }
 
-// frontend/parts/home-face.tsx
+// frontend/parts/folder-face.tsx
 var jsx_dev_runtime24 = __toESM(require_jsx_dev_runtime(), 1);
-function HomeMark({ place, className }) {
-  const { name, branch } = placeParts(place);
+function FolderMark({ folder }) {
+  const Icon = folder.isWorktree ? FolderGit2 : Folder;
   return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
     "aria-hidden": true,
-    "data-slot": "home-mark",
-    className: "relative grid size-5 shrink-0",
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
-        "aria-hidden": true,
-        className: cn("inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-foreground/[0.08] text-[8.5px] font-semibold tracking-tight text-foreground uppercase select-none", className),
-        children: homeMonogram(name)
-      }, undefined, false, undefined, this),
-      place.isWorktree && branch && /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
-        "data-slot": "branch-badge",
-        className: "absolute -right-[3px] -bottom-[3px] grid size-[10px] place-items-center rounded-full text-black/75 ring-[1.5px] ring-popover",
-        style: { background: `hsl(${hueOf(branch)} 58% 62%)` },
-        children: /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(GitBranch, {
-          strokeWidth: 3,
-          style: { width: 7, height: 7 }
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
+    "data-slot": "folder-mark",
+    className: "grid size-5 shrink-0 place-items-center text-muted-foreground",
+    children: /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(Icon, {
+      className: "size-3.5"
+    }, undefined, false, undefined, this)
+  }, undefined, false, undefined, this);
 }
-function HomeName({ place }) {
-  const { name, branch } = placeParts(place);
+function FolderName({ folder }) {
+  const { name, branch } = folderParts(folder);
   return /* @__PURE__ */ jsx_dev_runtime24.jsxDEV(jsx_dev_runtime24.Fragment, {
     children: [
       /* @__PURE__ */ jsx_dev_runtime24.jsxDEV("span", {
@@ -49009,6 +48827,413 @@ function VossMark() {
   }, undefined, true, undefined, this);
 }
 
+// frontend/tab/use-babas.ts
+var import_react28 = __toESM(require_react(), 1);
+
+// frontend/tab/use-ids.ts
+var import_react26 = __toESM(require_react(), 1);
+function useIds() {
+  const [ids, setIds] = import_react26.useState(() => new Set);
+  const add = import_react26.useCallback((id) => setIds((cur) => cur.has(id) ? cur : new Set(cur).add(id)), []);
+  const drop = import_react26.useCallback((id) => setIds((cur) => cur.has(id) ? new Set([...cur].filter((other) => other !== id)) : cur), []);
+  return [ids, add, drop];
+}
+
+// frontend/tab/use-screens.ts
+var import_react27 = __toESM(require_react(), 1);
+
+// frontend/tab/session.ts
+function recall(key) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function remember(key, value) {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {}
+}
+
+// frontend/tab/use-screens.ts
+var KEY = "studio.screens";
+function loadScreenIds() {
+  try {
+    const parsed = JSON.parse(recall(KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string" && id.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+function useScreens({ port }) {
+  const [screenIds, setScreenIds] = import_react27.useState(loadScreenIds);
+  const [readyIds, addReady, dropReady] = useIds();
+  const [loadingIds, addLoading, dropLoading] = useIds();
+  const screensRef = import_react27.useRef(screenIds);
+  screensRef.current = screenIds;
+  const readyRef = import_react27.useRef(readyIds);
+  readyRef.current = readyIds;
+  const waiters = import_react27.useRef(new Map);
+  const loadTimers = import_react27.useRef(new Map);
+  const keepScreen = import_react27.useCallback((babaId) => setScreenIds((cur) => cur.includes(babaId) ? cur : [...cur, babaId]), []);
+  const keepScreens = import_react27.useCallback((stays) => {
+    setScreenIds((cur) => {
+      const next = cur.filter(stays);
+      return next.length === cur.length ? cur : next;
+    });
+  }, []);
+  const settle = import_react27.useCallback((babaId) => {
+    clearTimeout(loadTimers.current.get(babaId));
+    loadTimers.current.delete(babaId);
+    const done = waiters.current.get(babaId) ?? [];
+    waiters.current.delete(babaId);
+    done.forEach((resolve) => resolve());
+  }, []);
+  const markReady = import_react27.useCallback((babaId) => {
+    addReady(babaId);
+    dropLoading(babaId);
+    settle(babaId);
+  }, [addReady, dropLoading, settle]);
+  const whenReady = import_react27.useCallback((babaId, timeoutMs = 2500) => {
+    if (readyRef.current.has(babaId)) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => markReady(babaId), timeoutMs);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      waiters.current.set(babaId, [...waiters.current.get(babaId) ?? [], done]);
+    });
+  }, [markReady]);
+  const frameLoaded = import_react27.useCallback((babaId) => {
+    if (readyRef.current.has(babaId)) {
+      return;
+    }
+    clearTimeout(loadTimers.current.get(babaId));
+    loadTimers.current.set(babaId, setTimeout(() => markReady(babaId), 180));
+  }, [markReady]);
+  const isReady = import_react27.useCallback((babaId) => readyRef.current.has(babaId), []);
+  const isAtHand = import_react27.useCallback((babaId) => screensRef.current.includes(babaId) && isReady(babaId), [isReady]);
+  const dropScreen = import_react27.useCallback((babaId) => {
+    settle(babaId);
+    setScreenIds((cur) => cur.filter((id) => id !== babaId));
+    dropReady(babaId);
+    dropLoading(babaId);
+  }, [dropLoading, dropReady, settle]);
+  import_react27.useEffect(() => {
+    const onMessage = (ev) => {
+      const allowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${port}`);
+      if (!allowed || !ev.data || typeof ev.data !== "object") {
+        return;
+      }
+      const msg = ev.data;
+      if (msg.type === "baba:ready" && typeof msg.babaId === "string" && msg.babaId.length > 0) {
+        markReady(msg.babaId);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    const timers = loadTimers.current;
+    return () => {
+      window.removeEventListener("message", onMessage);
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, [port, markReady]);
+  import_react27.useEffect(() => remember(KEY, JSON.stringify(screenIds)), [screenIds]);
+  return {
+    screenIds,
+    readyIds,
+    loadingIds,
+    addLoading,
+    dropLoading,
+    keepScreen,
+    keepScreens,
+    dropScreen,
+    isReady,
+    isAtHand,
+    whenReady,
+    frameLoaded
+  };
+}
+
+// frontend/tab/use-babas.ts
+var startKey = (what, folder) => `${folder}
+${what}`;
+function useBabas({
+  bootstrap,
+  activeId,
+  api,
+  notify,
+  navigate,
+  refresh
+}) {
+  const [babas, setBabas] = import_react28.useState(bootstrap.initial.babas);
+  const {
+    screenIds,
+    readyIds,
+    loadingIds,
+    addLoading,
+    dropLoading,
+    keepScreen,
+    keepScreens,
+    dropScreen,
+    isReady,
+    isAtHand,
+    whenReady,
+    frameLoaded
+  } = useScreens({ port: bootstrap.port });
+  const [pendingIds, addPending, dropPending] = useIds();
+  const [closingIds, addClosing, dropClosing] = useIds();
+  const [startingKeys, addStarting, dropStarting] = useIds();
+  const [openingIds, addOpening, dropOpening] = useIds();
+  const [unreadIds, addUnread, dropUnread] = useIds();
+  const babasRef = import_react28.useRef(babas);
+  babasRef.current = babas;
+  const activeRef = import_react28.useRef(activeId);
+  activeRef.current = activeId;
+  const closingRef = import_react28.useRef(closingIds);
+  closingRef.current = closingIds;
+  const reopened = import_react28.useRef(new Set);
+  const seenGens = import_react28.useRef(null);
+  seenGens.current ??= new Map(babas.map((baba) => [baba.babaId, baba.gen]));
+  const nameOf = import_react28.useCallback((babaId) => {
+    const baba = babasRef.current.find((b) => b.babaId === babaId);
+    return baba ? babaName(baba) : babaId;
+  }, []);
+  const receive = import_react28.useCallback((next) => {
+    const gens = seenGens.current;
+    for (const baba of next) {
+      const seen = gens.get(baba.babaId);
+      if (seen !== undefined && baba.gen > seen && baba.status !== "asleep" && baba.babaId !== activeRef.current) {
+        addUnread(baba.babaId);
+      }
+      gens.set(baba.babaId, baba.gen);
+    }
+    setBabas(next);
+  }, [addUnread]);
+  const show = import_react28.useCallback(async (babaId) => {
+    if (!isAtHand(babaId)) {
+      addPending(babaId);
+      keepScreen(babaId);
+      await whenReady(babaId);
+      dropPending(babaId);
+    }
+    navigate(babaPlace(babaId));
+  }, [addPending, dropPending, isAtHand, keepScreen, navigate, whenReady]);
+  const showOpened = import_react28.useCallback(async (res, homeDir) => {
+    const opened = {
+      status: "shown",
+      gen: res.gen,
+      url: res.url,
+      studioUrl: res.studioUrl,
+      updatedAt: new Date().toISOString(),
+      ...res.name ? { name: res.name } : {}
+    };
+    setBabas((cur) => cur.some((b) => b.babaId === res.babaId) ? cur.map((b) => b.babaId === res.babaId ? { ...b, ...opened } : b) : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", address: res.babaId, ...opened }]);
+    addOpening(res.babaId);
+    keepScreen(res.babaId);
+    addLoading(res.babaId);
+    refresh();
+    setTimeout(() => dropOpening(res.babaId), 4000);
+    await whenReady(res.babaId);
+    navigate(babaPlace(res.babaId));
+  }, [addLoading, addOpening, dropOpening, keepScreen, navigate, refresh, whenReady]);
+  const openBaba2 = import_react28.useCallback(async (baba) => {
+    const { babaId, homeDir, skill } = baba;
+    if (isOpen(baba)) {
+      await show(babaId);
+      return;
+    }
+    addPending(babaId);
+    try {
+      await showOpened(await openBaba(api, skill, babaId), homeDir);
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      dropPending(babaId);
+    }
+  }, [addPending, api, dropPending, notify, show, showOpened]);
+  const newBaba2 = import_react28.useCallback(async (skill, folder) => {
+    const key = startKey(skill, folder);
+    addStarting(key);
+    try {
+      await showOpened(await newBaba(api, skill, folder), folder);
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      dropStarting(key);
+    }
+  }, [addStarting, api, dropStarting, notify, showOpened]);
+  const giveFile2 = import_react28.useCallback(async (file, folder) => {
+    const key = startKey(file, folder);
+    addStarting(key);
+    try {
+      await showOpened(await giveFile(api, file, folder), folder);
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      dropStarting(key);
+    }
+  }, [addStarting, api, dropStarting, notify, showOpened]);
+  const leave = import_react28.useCallback(async (babaId, end) => {
+    if (closingRef.current.has(babaId)) {
+      return;
+    }
+    addClosing(babaId);
+    const leaving = babasRef.current.find((b) => b.babaId === babaId);
+    const siblings = leaving && activeRef.current === babaId ? babasRef.current.filter((b) => b.babaId !== babaId && b.skill === leaving.skill && b.homeDir === leaving.homeDir && isOpen(b) && !closingRef.current.has(b.babaId)) : [];
+    const sibling = siblings.find((b) => isReady(b.babaId)) ?? siblings[0];
+    try {
+      if (sibling) {
+        keepScreen(sibling.babaId);
+      }
+      const [{ stays }] = await Promise.all([end(), sibling ? whenReady(sibling.babaId) : undefined]);
+      if (activeRef.current === babaId) {
+        navigate(sibling ? babaPlace(sibling.babaId) : "/");
+      }
+      setBabas((cur) => stays ? cur.map((b) => b.babaId === babaId ? { ...b, status: "asleep", open: false, saved: true } : b) : cur.filter((b) => b.babaId !== babaId));
+      dropScreen(babaId);
+      dropOpening(babaId);
+      refresh();
+    } catch (err) {
+      notify(errorText(err));
+    } finally {
+      dropClosing(babaId);
+    }
+  }, [addClosing, dropClosing, dropOpening, dropScreen, isReady, keepScreen, navigate, notify, refresh, whenReady]);
+  const closeBaba2 = import_react28.useCallback((babaId) => leave(babaId, async () => {
+    const { saved } = await closeBaba(api, babaId);
+    return { stays: saved };
+  }), [api, leave]);
+  const deleteBaba2 = import_react28.useCallback((babaId) => {
+    const name = nameOf(babaId);
+    return leave(babaId, async () => {
+      await deleteBaba(api, babaId);
+      notify(`Deleted ${name}`);
+      return { stays: false };
+    });
+  }, [api, leave, nameOf, notify]);
+  const answerOf = import_react28.useCallback(async (request) => {
+    try {
+      return await request;
+    } catch (err) {
+      notify(errorText(err));
+      return null;
+    }
+  }, [notify]);
+  const resetBaba2 = import_react28.useCallback(async (babaId) => {
+    const res = await answerOf(resetBaba(api, babaId));
+    if (!res) {
+      return;
+    }
+    notify(`Reset ${nameOf(babaId)}${res.canUndo ? ". Undo is in its menu" : ""}`);
+    if (activeRef.current === babaId) {
+      addLoading(babaId);
+    }
+    await refresh();
+  }, [addLoading, answerOf, api, nameOf, notify, refresh]);
+  const undoBaba2 = import_react28.useCallback(async (babaId) => {
+    const res = await answerOf(undoBaba(api, babaId));
+    if (!res) {
+      return;
+    }
+    notify(`Put back an earlier state of ${nameOf(babaId)}${res.canUndo ? ". Undo again returns to the one before" : ""}`);
+    if (activeRef.current === babaId) {
+      addLoading(babaId);
+    }
+    await refresh();
+  }, [addLoading, answerOf, api, nameOf, notify, refresh]);
+  const reloadBaba2 = import_react28.useCallback(async (babaId) => {
+    addLoading(babaId);
+    await answerOf(reloadBaba(api, babaId));
+    dropLoading(babaId);
+    await refresh();
+  }, [addLoading, answerOf, api, dropLoading, refresh]);
+  const redrawBaba2 = import_react28.useCallback(async (babaId) => {
+    const res = await answerOf(redrawBaba(api, babaId));
+    if (res?.problem) {
+      notify(`${nameOf(babaId)}: ${res.problem}`);
+    }
+    await refresh();
+  }, [answerOf, api, nameOf, notify, refresh]);
+  const renameBaba2 = import_react28.useCallback(async (babaId, name) => {
+    const baba = babasRef.current.find((b) => b.babaId === babaId);
+    const next = name.trim();
+    if (!baba || next === (baba.name ?? "")) {
+      return;
+    }
+    const rename = (to) => setBabas((cur) => cur.map((b) => {
+      if (b.babaId !== babaId) {
+        return b;
+      }
+      const { name: _old, ...rest } = b;
+      return to ? { ...rest, name: to } : rest;
+    }));
+    rename(next);
+    const res = await answerOf(renameBaba(api, babaId, { name: next }));
+    rename(res ? res.name : baba.name);
+  }, [answerOf, api]);
+  const wasReloaded = import_react28.useCallback((babaId) => {
+    dropLoading(babaId);
+    notify(`Reloaded ${nameOf(babaId)}`);
+  }, [dropLoading, nameOf, notify]);
+  import_react28.useEffect(() => {
+    if (activeId) {
+      keepScreen(activeId);
+      dropUnread(activeId);
+    }
+  }, [activeId, dropUnread, keepScreen]);
+  import_react28.useEffect(() => {
+    const open = new Set(babas.filter(isOpen).map((b) => b.babaId));
+    for (const id of openingIds) {
+      if (open.has(id) && readyIds.has(id)) {
+        dropOpening(id);
+      }
+    }
+    keepScreens((id) => open.has(id) || openingIds.has(id) || pendingIds.has(id) || closingIds.has(id));
+  }, [babas, closingIds, dropOpening, keepScreens, openingIds, pendingIds, readyIds]);
+  import_react28.useEffect(() => {
+    if (!activeId || openingIds.has(activeId) || closingIds.has(activeId)) {
+      return;
+    }
+    const baba = babas.find((b) => b.babaId === activeId);
+    if (!baba) {
+      navigate("/");
+    } else if (baba.status === "asleep" && !reopened.current.has(activeId)) {
+      reopened.current.add(activeId);
+      openBaba2(baba);
+    }
+  }, [activeId, babas, closingIds, navigate, openBaba2, openingIds]);
+  return {
+    babas,
+    screenIds,
+    readyIds,
+    pendingIds,
+    closingIds,
+    openingIds,
+    startingKeys,
+    loadingIds,
+    unreadIds,
+    receive,
+    frameLoaded,
+    wasReloaded,
+    show,
+    openBaba: openBaba2,
+    newBaba: newBaba2,
+    giveFile: giveFile2,
+    closeBaba: closeBaba2,
+    deleteBaba: deleteBaba2,
+    resetBaba: resetBaba2,
+    undoBaba: undoBaba2,
+    reloadBaba: reloadBaba2,
+    redrawBaba: redrawBaba2,
+    renameBaba: renameBaba2
+  };
+}
+
 // frontend/tab/used-babas.ts
 var KEY2 = "studio.used";
 var KEPT = 200;
@@ -49032,75 +49257,67 @@ function noteUsed(babaId) {
 }
 
 // frontend/voss/use-place-at.ts
-var import_react27 = __toESM(require_react(), 1);
-function usePlaceAt(api, path, slug) {
-  const [answer, setAnswer] = import_react27.useState(null);
-  import_react27.useEffect(() => {
+var import_react29 = __toESM(require_react(), 1);
+function usePlaceAt(api, path, folder) {
+  const [answer, setAnswer] = import_react29.useState(null);
+  import_react29.useEffect(() => {
     if (path === null) {
       return;
     }
     let gone = false;
     const timer = setTimeout(() => {
-      readPlace(api, path, slug).then((place) => !gone && setAnswer({ path, slug, place }), (err) => !gone && setAnswer({ path, slug, problem: errorText(err) }));
+      readPlace(api, path, folder).then((place) => !gone && setAnswer({ path, folder, place }), (err) => !gone && setAnswer({ path, folder, problem: errorText(err) }));
     }, 60);
     return () => {
       gone = true;
       clearTimeout(timer);
     };
-  }, [api, path, slug]);
-  const known = path !== null && answer?.path === path && answer.slug === slug ? answer : null;
+  }, [api, path, folder]);
+  const known = path !== null && answer?.path === path && answer.folder === folder ? answer : null;
   return { place: known?.place ?? null, problem: known?.problem ?? null, waiting: path !== null && known === null };
 }
 
-// frontend/hud/home-menu.tsx
+// frontend/hud/folder-menu.tsx
 var jsx_dev_runtime26 = __toESM(require_jsx_dev_runtime(), 1);
-function HomeMenu({
-  home,
-  voss,
-  api,
+function FolderMenu({
+  folder,
   go,
   inView = false,
-  onProblem,
   close
 }) {
   const to = (place) => () => {
     close();
-    go(place);
-  };
-  const remove = async () => {
-    try {
-      await removeHome(api, home.slug);
-      location.assign("/");
-    } catch (err) {
-      onProblem(errorText(err));
-    }
+    go(placeIn(place, folder.path));
   };
   return /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("div", {
-    "data-slot": "home-menu",
-    "data-home": home.slug,
+    "data-slot": "folder-menu",
+    "data-folder": folder.path,
     className: "flex flex-col",
     children: [
       /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuHead, {
-        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(HomeMark, {
-          place: home
+        mark: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FolderMark, {
+          folder
         }, undefined, false, undefined, this),
         children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
           className: "flex min-w-0 items-baseline gap-2 font-semibold",
-          children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(HomeName, {
-            place: home
+          children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(FolderName, {
+            folder
           }, undefined, false, undefined, this)
         }, undefined, false, undefined, this)
       }, undefined, false, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuNote, {
-        children: /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
-          className: "truncate",
-          title: home.path,
-          children: home.exists ? home.displayPath ?? home.path : "This folder is missing"
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAddresses, {
-        address: home.address ?? `${voss.address}/${home.slug}`
-      }, undefined, false, undefined, this),
+        children: [
+          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+            className: "truncate",
+            title: folder.path,
+            children: folder.displayPath
+          }, undefined, false, undefined, this),
+          folder.missing && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV("span", {
+            className: "shrink-0 text-warning",
+            children: "Folder missing"
+          }, undefined, false, undefined, this)
+        ]
+      }, undefined, true, undefined, this),
       /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuActions, {
         children: [
           !inView && /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAction, {
@@ -49110,22 +49327,16 @@ function HomeMenu({
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAction, {
             action: "audit",
-            onRun: to("/audit"),
+            onRun: to(AUDIT),
             children: "Audit"
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuAction, {
             action: "copy-path",
             onRun: () => {
-              navigator.clipboard?.writeText(home.path);
+              navigator.clipboard?.writeText(folder.path);
               close();
             },
             children: "Copy path"
-          }, undefined, false, undefined, this),
-          /* @__PURE__ */ jsx_dev_runtime26.jsxDEV(MenuActionTwice, {
-            action: "remove-home",
-            sure: "Remove from the list?",
-            onRun: () => void remove(),
-            children: "Remove"
           }, undefined, false, undefined, this)
         ]
       }, undefined, true, undefined, this)
@@ -49137,8 +49348,8 @@ function HomeMenu({
 var jsx_dev_runtime27 = __toESM(require_jsx_dev_runtime(), 1);
 var NOTE = "shrink-0 text-meta text-muted-foreground tabular-nums";
 var FACE = "flex h-5 w-10 shrink-0 items-center";
-function PlaceName({ place, nested }) {
-  const { name, branch } = placeParts(place);
+function NameInRow({ folder, nested }) {
+  const { name, branch } = folderParts(folder);
   return /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
     className: "flex min-w-0 items-baseline gap-2",
     children: [
@@ -49250,71 +49461,27 @@ function faceOf(row, state) {
         title: entry.description
       };
     }
-    case "home": {
-      const { home, running } = row;
-      const { name, branch } = placeParts(home);
+    case "folder": {
+      const { babas, folder, running } = row;
+      const { name, branch } = folderParts(folder);
+      const held = folder.missing ? "Folder missing" : running > 0 ? `${running} running` : babas === 0 ? "No babas" : "";
       return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(HomeMark, {
-          place: home
+        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(FolderMark, {
+          folder
         }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(PlaceName, {
-          place: home,
+        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(NameInRow, {
+          folder,
           nested: Boolean(row.depth)
         }, undefined, false, undefined, this),
-        note: !home.exists ? /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
-          className: "shrink-0 text-meta text-warning",
-          children: "Folder missing"
-        }, undefined, false, undefined, this) : running > 0 && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
-          className: NOTE,
-          children: [
-            running,
-            " running"
-          ]
-        }, undefined, true, undefined, this),
-        label: [`Home ${name}`, branch ? `on ${branch}` : "", home.exists ? `${running} running` : "its folder is missing"].filter(Boolean).join(", "),
-        title: home.displayPath ?? home.path,
-        href: homePath(home.slug)
+        note: held && /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
+          className: folder.missing ? "shrink-0 text-meta text-warning" : NOTE,
+          children: held
+        }, undefined, false, undefined, this),
+        label: [`Folder ${name}`, branch ? `on ${branch}` : "", held].filter(Boolean).join(", "),
+        title: folder.displayPath,
+        href: placeIn("/", folder.path)
       };
     }
-    case "worktree": {
-      const { name, branch } = placeParts(row.worktree);
-      return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(HomeMark, {
-          place: row.worktree,
-          className: "bg-transparent text-muted-foreground ring-1 ring-border ring-inset"
-        }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(PlaceName, {
-          place: row.worktree,
-          nested: false
-        }, undefined, false, undefined, this),
-        note: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
-          className: NOTE,
-          children: "not opened yet"
-        }, undefined, false, undefined, this),
-        label: `Open ${[name, branch].filter(Boolean).join(" on ")} as a home`,
-        title: row.worktree.displayPath
-      };
-    }
-    case "folder":
-      return {
-        mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(FolderPlus, {
-          "aria-hidden": true,
-          className: "mx-[3px] size-3.5 text-muted-foreground"
-        }, undefined, false, undefined, this),
-        name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(jsx_dev_runtime27.Fragment, {
-          children: [
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
-              className: "shrink-0",
-              children: "Open as a home"
-            }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
-              className: "min-w-0 truncate text-muted-foreground",
-              children: row.place.displayPath
-            }, undefined, false, undefined, this)
-          ]
-        }, undefined, true, undefined, this),
-        label: `Open ${row.place.displayPath} as a home`
-      };
     case "file":
       return {
         mark: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV(FileCode, {
@@ -49336,11 +49503,11 @@ function faceOf(row, state) {
         note: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
           className: NOTE,
           children: [
-            "New baba",
-            row.from && ` in ${row.from}`
+            "New baba in ",
+            row.from
           ]
         }, undefined, true, undefined, this),
-        label: `New ${row.place.name} baba${row.from ? ` in ${row.from}` : ""} from this file. ${row.place.description ?? ""}`,
+        label: `New ${row.place.name} baba in ${row.from} from this file. ${row.place.description ?? ""}`,
         title: row.place.description
       };
     case "voss":
@@ -49351,9 +49518,9 @@ function faceOf(row, state) {
         }, undefined, false, undefined, this),
         name: /* @__PURE__ */ jsx_dev_runtime27.jsxDEV("span", {
           className: "truncate",
-          children: state.atVoss ? "Settings and audit of this voss" : "Every home"
+          children: state.atVoss ? "Settings and audit of this voss" : "Every folder"
         }, undefined, false, undefined, this),
-        label: state.atVoss ? "The menu of this voss" : "Every home of this voss"
+        label: state.atVoss ? "The menu of this voss" : "Every folder of this voss"
       };
   }
 }
@@ -49553,13 +49720,13 @@ function VossMenu({
       /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuAddresses, {
         address: voss.address
       }, undefined, false, undefined, this),
-      go && /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuActions, {
+      /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuActions, {
         children: [
           /* @__PURE__ */ jsx_dev_runtime29.jsxDEV(MenuAction, {
             action: "voss-audit",
             onRun: () => {
               close();
-              go("/audit/voss");
+              go(AUDIT);
             },
             children: "Audit"
           }, undefined, false, undefined, this),
@@ -49567,7 +49734,7 @@ function VossMenu({
             action: "voss-settings",
             onRun: () => {
               close();
-              go("/settings");
+              go(SETTINGS);
             },
             children: "Settings"
           }, undefined, false, undefined, this)
@@ -49579,10 +49746,9 @@ function VossMenu({
 
 // frontend/hud/palette.tsx
 var jsx_dev_runtime30 = __toESM(require_jsx_dev_runtime(), 1);
-var NONE = new Set;
 function useNow(everyMs) {
-  const [now, setNow] = import_react28.useState(() => Date.now());
-  import_react28.useEffect(() => {
+  const [now, setNow] = import_react30.useState(() => Date.now());
+  import_react30.useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), everyMs);
     return () => clearInterval(timer);
   }, [everyMs]);
@@ -49609,7 +49775,7 @@ function verbOf(row, inView, atVoss) {
     case "file":
       return "New baba";
     case "voss":
-      return atVoss ? "Menu" : "Every home";
+      return atVoss ? "Menu" : "Every folder";
     default:
       return "Open";
   }
@@ -49620,10 +49786,8 @@ function detailOf(row) {
       return [babaName(row.baba), row.baba.updateFailed || changeOf(row.baba)].filter(Boolean).join(". ");
     case "firmware":
       return row.entry.description;
-    case "home":
-      return row.home.displayPath ?? row.home.path;
-    case "worktree":
-      return row.worktree.displayPath;
+    case "folder":
+      return row.folder.displayPath;
     case "file":
       return row.place.hasUi ? row.place.displayPath : `It has no screen, only text for agents. ${row.place.displayPath}`;
     default:
@@ -49631,55 +49795,61 @@ function detailOf(row) {
   }
 }
 function Palette({
-  bootstrap,
-  api,
-  holdings,
-  own,
   alone,
-  lostConnection = false,
-  onProblem,
+  inViewId,
+  previousId,
+  babaMenu,
+  onPick,
   onClose
 }) {
+  const {
+    api,
+    babas,
+    bootstrap,
+    closingIds,
+    entriesIn,
+    folders,
+    giveFile,
+    here,
+    look,
+    navigate,
+    newBaba,
+    openingIds,
+    pendingIds,
+    route,
+    startingKeys,
+    unreadIds,
+    worktrees
+  } = useStudio();
   const voss = vossFacts(bootstrap);
   const now = useNow(30000);
-  const ownSlug = own?.home.slug ?? null;
-  const [level, setLevel] = import_react28.useState(() => firstLevel(alone, ownSlug, pickedHome()));
-  const [query, setQuery] = import_react28.useState("");
-  const [picked, setPicked] = import_react28.useState(null);
-  const [busyKey, setBusyKey] = import_react28.useState(null);
-  const [usedAt] = import_react28.useState(readUsed);
-  const inputRef = import_react28.useRef(null);
-  const listRef = import_react28.useRef(null);
-  const follows = import_react28.useRef(false);
-  const waitsForPlace = import_react28.useRef(false);
-  const world = import_react28.useMemo(() => {
-    const { homes, worktrees, babas, firmware } = holdings;
-    const others = own ? homes.filter((home) => home.slug !== own.home.slug) : homes;
-    const ownIds = new Set(own?.babas.map((baba) => baba.babaId));
-    return {
-      homes: own ? [own.home, ...others] : homes,
-      worktrees,
-      babas: own ? [...own.babas, ...babas.filter((baba) => !ownIds.has(baba.babaId) && !isIn(baba, own.home.slug))] : babas,
-      firmware: own ? new Map([...firmware, [own.home.slug, own.entries]]) : firmware,
-      ownSlug: own?.home.slug ?? null,
-      inViewId: own?.inViewId ?? null,
-      previousId: own?.previousId ?? null,
-      usedAt,
-      openingIds: own?.openingIds ?? NONE,
-      vossName: voss.name
-    };
-  }, [holdings, own, usedAt, voss.name]);
+  const [lookedAt, setLookedAt] = import_react30.useState(() => firstLevel(here));
+  const level = alone ? pageLevel(folderOf(route)) : lookedAt;
+  const [query, setQuery] = import_react30.useState("");
+  const [picked, setPicked] = import_react30.useState(null);
+  const [usedAt] = import_react30.useState(readUsed);
+  const inputRef = import_react30.useRef(null);
+  const listRef = import_react30.useRef(null);
+  const follows = import_react30.useRef(false);
+  const waitsForPlace = import_react30.useRef(false);
+  const world = import_react30.useMemo(() => ({ folders, worktrees, babas, firmware: entriesIn, here, inViewId, previousId, usedAt, openingIds, vossName: voss.name }), [babas, entriesIn, folders, here, inViewId, openingIds, previousId, usedAt, voss.name, worktrees]);
   const atVoss = level.kind === "voss" && !query.trim();
   const isPath = isPathQuery(query);
-  const fileSlug = homeForFile(world, level);
-  const { place, problem, waiting } = usePlaceAt(api, isPath ? query.trim() : null, fileSlug);
+  const into = folderForFile(world, level);
+  const { place, problem, waiting } = usePlaceAt(api, isPath ? query.trim() : null, into);
   const groups = paletteGroups(world, level, query, place);
   const rows = rowsOf(groups);
   const selected = picked && rows.some((row) => row.key === picked) ? picked : firstSelected(world, level, query, groups);
   const current = rows.find((row) => row.key === selected);
-  const inside = level.kind === "home" ? world.homes.find((home) => home.slug === level.slug) : undefined;
-  import_react28.useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
-  import_react28.useLayoutEffect(() => {
+  const inside = level.kind === "folder" ? folderAt([...folders, ...worktrees], level.path) : undefined;
+  const lookedInside = level.kind === "folder" ? level.path : isPath && place?.kind === "folder" ? place.path : null;
+  import_react30.useEffect(() => {
+    if (lookedInside) {
+      look(lookedInside);
+    }
+  }, [look, lookedInside]);
+  import_react30.useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
+  import_react30.useLayoutEffect(() => {
     if (!follows.current) {
       return;
     }
@@ -49698,89 +49868,50 @@ function Palette({
   };
   const goTo = (next) => {
     if (alone) {
-      pickHome(next.kind === "home" && next.slug === ownSlug ? next.slug : null);
+      navigate(placeIn("/", next.kind === "folder" ? next.path : null));
+    } else {
+      setLookedAt(next);
     }
-    setLevel(next);
     type("");
     inputRef.current?.focus({ preventScroll: true });
   };
-  const leaveBy = async (key, run) => {
-    if (busyKey) {
-      return;
-    }
-    setBusyKey(key);
-    try {
-      location.assign(await run());
-    } catch (err) {
-      setBusyKey(null);
-      onProblem(errorText(err));
-    }
-  };
-  const openHome = (slug) => {
-    pickHome(slug);
-    if (own && slug === ownSlug) {
-      if (alone) {
-        goTo({ kind: "home", slug });
-      } else {
-        own.go("/");
-      }
-    } else {
-      location.assign(homePath(slug));
-    }
-  };
-  const addHome2 = (key, path) => leaveBy(key, async () => {
-    const { slug } = await addHome(api, path);
-    pickHome(slug);
-    return homePath(slug);
-  });
-  const makeBaba = (key, entry, slug) => {
-    if (own && slug === ownSlug) {
-      own.onNew(entry.skill);
-    } else {
-      leaveBy(key, async () => pathOfUrl((await openBaba(api, slug, entry.skill)).studioUrl));
-    }
-  };
-  const giveFile2 = async (key, file, slug) => {
-    if (own && slug === ownSlug) {
-      setBusyKey(key);
-      await own.onGive(file);
-      setBusyKey(null);
-    } else {
-      await leaveBy(key, async () => pathOfUrl((await giveFile(api, slug, file)).studioUrl));
-    }
+  const go = (to) => {
+    navigate(to);
+    type("");
   };
   const openMenu = () => listRef.current?.querySelector('[aria-selected="true"] [data-actions]')?.click();
+  const isBusy = (row) => {
+    switch (row.kind) {
+      case "baba":
+        return pendingIds.has(row.baba.babaId) || closingIds.has(row.baba.babaId);
+      case "firmware":
+        return startingKeys.has(startKey(row.entry.skill, row.into));
+      case "file":
+        return startingKeys.has(startKey(row.place.path, row.into));
+      default:
+        return false;
+    }
+  };
   const run = (row) => {
-    if (busyKey) {
+    if (isBusy(row)) {
       return;
     }
     switch (row.kind) {
       case "baba":
-        if (own && row.slug === ownSlug) {
-          own.onPick(row.baba);
-        } else {
-          setBusyKey(row.key);
-          location.assign(pathOfUrl(row.baba.studioUrl));
-        }
+        onPick(row.baba);
         break;
       case "firmware":
         if (row.entry.opensBabas) {
-          makeBaba(row.key, row.entry, row.slug);
+          newBaba(row.entry.skill, row.into);
         } else {
-          own?.go(skillPageOf(row.entry));
+          go(placeIn(skillPageOf(row.entry), row.into));
         }
         break;
-      case "home":
-        openHome(row.home.slug);
-        break;
-      case "worktree":
-        addHome2(row.key, row.worktree.path);
-        break;
       case "folder":
-        addHome2(row.key, row.place.path);
+        go(placeIn("/", row.folder.path));
         break;
       case "file":
-        giveFile2(row.key, row.place.path, row.slug);
+        giveFile(row.place.path, row.into);
         break;
       case "voss":
         if (atVoss) {
@@ -49791,9 +49922,9 @@ function Palette({
         }
     }
   };
-  const runRef = import_react28.useRef(run);
+  const runRef = import_react30.useRef(run);
   runRef.current = run;
-  import_react28.useEffect(() => {
+  import_react30.useEffect(() => {
     if (!waiting && waitsForPlace.current) {
       waitsForPlace.current = false;
       if (current) {
@@ -49819,13 +49950,13 @@ function Palette({
       } else if (current) {
         run(current);
       }
-    } else if (e.key === "Tab" && plain && current?.kind === "home") {
+    } else if (e.key === "Tab" && plain && current?.kind === "folder") {
       e.preventDefault();
-      goTo({ kind: "home", slug: current.home.slug });
+      goTo({ kind: "folder", path: current.folder.path });
     } else if (e.key === "Backspace" && !query && level.kind !== "voss") {
       e.preventDefault();
       if (!e.repeat) {
-        goTo(levelUp(level));
+        goTo({ kind: "voss" });
       }
     } else if (e.key === "ArrowRight" && plain && atEnd || e.key === "ContextMenu" || e.key === "F10" && e.shiftKey) {
       e.preventDefault();
@@ -49837,57 +49968,60 @@ function Palette({
         onClose();
       } else if (query) {
         type("");
-      } else if (level.kind === "home") {
-        goTo(levelUp(level));
+      } else if (level.kind === "folder") {
+        goTo({ kind: "voss" });
       }
     }
   };
-  const openedLast = world.homes.reduce((last, home) => !last || home.lastSeenAt > last.lastSeenAt ? home : last, undefined);
-  const goVoss = own?.go ?? (openedLast ? (to) => location.assign(homePath(openedLast.slug, to)) : undefined);
   const vossMenu = (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(VossMenu, {
     voss,
-    go: goVoss,
+    go,
     close
   }, undefined, false, undefined, this);
-  const homeMenu = (home) => (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(HomeMenu, {
-    home,
-    voss,
-    api,
-    inView: level.kind === "home" && level.slug === home.slug,
-    go: (to) => to === "/" ? openHome(home.slug) : own && home.slug === ownSlug ? own.go(to) : location.assign(homePath(home.slug, to)),
-    onProblem,
+  const folderMenu = (folder) => (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(FolderMenu, {
+    folder,
+    inView: folder.path === inside?.path,
+    go,
     close
   }, undefined, false, undefined, this);
   const menuOf = (row) => {
     switch (row.kind) {
       case "baba":
-        return own && row.slug === ownSlug ? own.babaMenu(row.baba) : () => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(BabaMenuElsewhere, {
-          baba: row.baba
-        }, undefined, false, undefined, this);
+        return babaMenu(row.baba);
       case "firmware":
         return (close) => /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(SkillMenu, {
           entry: row.entry,
-          go: (to) => own && row.slug === ownSlug ? own.go(to) : location.assign(homePath(row.slug, to)),
-          onNew: () => makeBaba(row.key, row.entry, row.slug),
+          go: (to) => go(placeIn(to, row.into)),
+          onNew: () => void newBaba(row.entry.skill, row.into),
           close
         }, undefined, false, undefined, this);
-      case "home":
-        return homeMenu(row.home);
+      case "folder":
+        return folderMenu(row.folder);
       case "voss":
         return vossMenu;
       default:
         return null;
     }
   };
-  const isBusy = (row) => busyKey === row.key || row.kind === "baba" && Boolean(own?.busyIds.has(row.baba.babaId)) || row.kind === "firmware" && row.slug === ownSlug && Boolean(own?.openingSkills.has(row.entry.skill));
-  const unknown = bootstrap.initial.unknownHome;
-  const status = lostConnection ? "Reconnecting" : isPath && waiting ? "" : isPath && place?.kind === "firmware" && !fileSlug ? `${place.name}: ${place.description ?? ""} Go into a home first, then give this path to make a baba there.` : isPath && problem && rows.length === 0 ? problem.slice(0, 1).toUpperCase() + problem.slice(1) : rows.length > 0 && !(world.homes.length === 0 && !query) ? alone && unknown && !query ? `This voss has no home named ${unknown}` : "" : query.trim() ? "Nothing matches" : level.kind === "home" ? "This home has no babas yet, and no firmware to make one from. Type the path of a firmware file, or ask your agent to write one." : "No home is open yet. Type the path of a folder to open it as one.";
-  const name = inside ? `Find in ${placeLabel(inside)}` : "Find a baba or a home, or type a path";
+  const statusLine = () => {
+    if (isPath) {
+      return waiting ? "" : place?.kind === "firmware" && !into ? `${place.name}: ${place.description ?? ""} Go into a folder first, then give this path to make a baba there.` : problem && rows.length === 0 ? problem.slice(0, 1).toUpperCase() + problem.slice(1) : "";
+    }
+    if (query.trim()) {
+      return rows.length === 0 ? "Nothing matches" : "";
+    }
+    if (level.kind === "folder" && rows.every((row) => row.kind === "folder")) {
+      return "This folder has no babas yet, and no firmware to make one from. Type the path of a firmware file, or ask your agent to write one.";
+    }
+    return level.kind === "voss" && folders.length === 0 ? "This voss has no babas yet. Type the path of a folder to start one there." : "";
+  };
+  const status = statusLine();
+  const name = inside ? `Find in ${folderLabel(inside)}` : "Find a baba or a folder, or type a path";
   const detail = detailOf(current);
   return /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("section", {
     role: alone ? undefined : "dialog",
     "aria-modal": alone ? undefined : true,
-    "aria-label": alone ? "Babas and homes" : "Switch to a baba",
+    "aria-label": alone ? "Babas and folders" : "Switch to a baba",
     "data-slot": "palette",
     "data-level": level.kind,
     onPointerDown: (e) => {
@@ -49909,7 +50043,7 @@ function Palette({
               type: "button",
               tabIndex: -1,
               "data-slot": "palette-voss",
-              "aria-label": `${voss.name}: every home`,
+              "aria-label": `${voss.name}: every folder`,
               title: voss.name,
               onClick: () => goTo({ kind: "voss" }),
               className: "cursor-pointer text-muted-foreground hover:text-foreground",
@@ -49917,7 +50051,7 @@ function Palette({
             }, undefined, false, undefined, this)
           }, undefined, false, undefined, this),
           inside && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Menu2, {
-            menu: homeMenu(inside),
+            menu: folderMenu(inside),
             side: "bottom",
             "data-slot": "palette-inside",
             className: "flex max-w-[45%] min-w-0 shrink-0 items-center gap-1.5",
@@ -49926,13 +50060,13 @@ function Palette({
                 className: "text-subtle-foreground select-none",
                 children: "/"
               }, undefined, false, undefined, this),
-              /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(HomeMark, {
-                place: inside
+              /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(FolderMark, {
+                folder: inside
               }, undefined, false, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
                 className: "flex min-w-0 items-baseline gap-1.5 font-medium",
-                children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(HomeName, {
-                  place: inside
+                children: /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(FolderName, {
+                  folder: inside
                 }, undefined, false, undefined, this)
               }, undefined, false, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime30.jsxDEV("span", {
@@ -49993,8 +50127,8 @@ function Palette({
                 state: {
                   selected: row.key === selected,
                   busy: isBusy(row),
-                  inView: row.kind === "baba" && row.baba.babaId === world.inViewId,
-                  unread: row.kind === "baba" && Boolean(own?.unreadIds.has(row.baba.babaId)),
+                  inView: row.kind === "baba" && row.baba.babaId === inViewId,
+                  unread: row.kind === "baba" && unreadIds.has(row.baba.babaId),
                   named: query.trim() !== "",
                   now,
                   atVoss
@@ -50003,7 +50137,7 @@ function Palette({
                 vossName: voss.name,
                 onSelect: () => setPicked(row.key),
                 onRun: () => run(row),
-                onEnter: row.kind === "home" ? () => goTo({ kind: "home", slug: row.home.slug }) : undefined
+                onEnter: row.kind === "folder" ? () => goTo({ kind: "folder", path: row.folder.path }) : undefined
               }, row.key, false, undefined, this))
             ]
           }, group.key, true, undefined, this)),
@@ -50029,9 +50163,9 @@ function Palette({
             children: [
               current && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
                 name: "↵",
-                children: verbOf(current, current.kind === "baba" && current.baba.babaId === world.inViewId, atVoss)
+                children: verbOf(current, current.kind === "baba" && current.baba.babaId === inViewId, atVoss)
               }, undefined, false, undefined, this),
-              current?.kind === "home" && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
+              current?.kind === "folder" && /* @__PURE__ */ jsx_dev_runtime30.jsxDEV(Key, {
                 name: "Tab",
                 children: "Look inside"
               }, undefined, false, undefined, this),
@@ -50050,7 +50184,6 @@ function Palette({
     ]
   }, undefined, true, undefined, this);
 }
-var isIn = (baba, slug) => pathOfUrl(baba.studioUrl).split("/")[1] === encodeURIComponent(slug);
 
 // frontend/hud/hud.tsx
 var jsx_dev_runtime31 = __toESM(require_jsx_dev_runtime(), 1);
@@ -50081,36 +50214,30 @@ function Hud({
   alone,
   previousBabaId
 }) {
-  const studio = useStudio();
-  const { api, babas, bootstrap, closingIds, giveFile, heldCalls, home, navigate, notify, openBaba, openingIds, openingSkills, pendingIds, route, settings, skillEntries, unreadIds } = studio;
-  const [asked, setAsked] = import_react29.useState(false);
+  const { babas, heldCalls, here, lookEverywhere, openBaba, route, settings, unreadIds } = useStudio();
+  const [asked, setAsked] = import_react31.useState(false);
   const open = asked || alone;
-  const [seenRoute, setSeenRoute] = import_react29.useState(route);
+  const [seenRoute, setSeenRoute] = import_react31.useState(route);
   if (seenRoute !== route) {
     setSeenRoute(route);
     setAsked(false);
   }
-  const close = import_react29.useCallback(() => {
+  const close = import_react31.useCallback(() => {
     setAsked(false);
     focusScreen(activeBabaId);
   }, [activeBabaId]);
-  const wasOpen = import_react29.useRef(open);
-  import_react29.useEffect(() => {
+  const wasOpen = import_react31.useRef(open);
+  import_react31.useEffect(() => {
     if (wasOpen.current && !open) {
       focusScreen(activeBabaId);
     }
     wasOpen.current = open;
   }, [activeBabaId, open]);
-  import_react29.useEffect(() => {
-    if (activeBabaId) {
-      pickHome(null);
-    }
-  }, [activeBabaId]);
-  const pick = import_react29.useCallback((baba) => {
+  const pick = import_react31.useCallback((baba) => {
     if (baba.babaId === activeBabaId) {
       close();
     } else {
-      openBaba(baba.skill, baba.babaId);
+      openBaba(baba);
     }
   }, [activeBabaId, close, openBaba]);
   usePaletteKey(activeBabaId, () => {
@@ -50125,7 +50252,7 @@ function Hud({
       setAsked(true);
     }
   });
-  import_react29.useEffect(() => {
+  import_react31.useEffect(() => {
     if (!asked) {
       return;
     }
@@ -50138,30 +50265,13 @@ function Hud({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [asked, close]);
-  const voss = useVoss(bootstrap, api, open);
-  useVossStream(bootstrap.token, open, voss.hear);
-  const babaMenu = import_react29.useCallback((baba) => (shut) => /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(BabaMenu, {
+  import_react31.useEffect(() => lookEverywhere(open), [lookEverywhere, open]);
+  const babaMenu = import_react31.useCallback((baba) => (shut) => /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(BabaMenu, {
     baba,
     inView: baba.babaId === activeBabaId,
     onPick: pick,
     close: shut
   }, undefined, false, undefined, this), [activeBabaId, pick]);
-  const own = import_react29.useMemo(() => ({
-    home,
-    babas,
-    entries: skillEntries,
-    inViewId: activeBabaId,
-    previousId: previousBabaId,
-    openingIds,
-    unreadIds,
-    busyIds: new Set([...pendingIds, ...closingIds]),
-    openingSkills,
-    onPick: pick,
-    onNew: (skill) => void openBaba(skill),
-    onGive: giveFile,
-    go: navigate,
-    babaMenu
-  }), [activeBabaId, babaMenu, babas, closingIds, giveFile, home, navigate, openBaba, openingIds, openingSkills, pendingIds, pick, previousBabaId, skillEntries, unreadIds]);
   const activeBaba = babas.find((baba) => baba.babaId === activeBabaId);
   return /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(jsx_dev_runtime31.Fragment, {
     children: [
@@ -50178,11 +50288,6 @@ function Hud({
       /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Corner, {
         children: [
           /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(HeldCalls, {
-            calls: heldCalls,
-            api,
-            notify,
-            babas,
-            ownHome: home.slug,
             onPick: pick
           }, undefined, false, undefined, this),
           !open && settings.bar && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Bar, {
@@ -50190,7 +50295,7 @@ function Hud({
             signals: {
               waiting: heldCalls.length > 0,
               updateFailed: Boolean(activeBaba?.updateFailed),
-              unread: babas.some((baba) => baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
+              unread: babas.some((baba) => baba.homeDir === here && baba.babaId !== activeBabaId && unreadIds.has(baba.babaId))
             },
             menu: activeBaba ? babaMenu(activeBaba) : null,
             onOpen: () => setAsked(true)
@@ -50199,12 +50304,11 @@ function Hud({
       }, undefined, true, undefined, this),
       open && /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(PaletteStage, {
         children: /* @__PURE__ */ jsx_dev_runtime31.jsxDEV(Palette, {
-          bootstrap,
-          api,
-          holdings: voss,
-          own,
           alone,
-          onProblem: notify,
+          inViewId: activeBabaId,
+          previousId: previousBabaId,
+          babaMenu,
+          onPick: pick,
           onClose: close
         }, alone ? "page" : "over", false, undefined, this)
       }, undefined, false, undefined, this)
@@ -50213,7 +50317,7 @@ function Hud({
 }
 
 // frontend/pages/audit/audit-page.tsx
-var import_react35 = __toESM(require_react(), 1);
+var import_react37 = __toESM(require_react(), 1);
 
 // frontend/core/audit-record.ts
 var DEFAULT_THRESHOLDS = {
@@ -50376,11 +50480,11 @@ function withinWindow(items, window2, now = Date.now()) {
 }
 
 // frontend/pages/studio-page.tsx
-var import_react30 = __toESM(require_react(), 1);
+var import_react32 = __toESM(require_react(), 1);
 var import_react_dom3 = __toESM(require_react_dom(), 1);
 
 // frontend/core/zoom.ts
-var LEVEL_NAMES = ["Home", "Skill", "Framing", "Primitive", "Source"];
+var LEVEL_NAMES = ["Folder", "Skill", "Framing", "Primitive", "Source"];
 var UNSCOPED = "unscoped";
 var SEGMENT = { cue: "cues", leap: "leaps", taste: "taste" };
 var SECTION = { cues: "cue", leaps: "leap", taste: "taste" };
@@ -50392,12 +50496,11 @@ function docKey(file) {
 }
 var docOf = (files, key) => files.find((doc) => docKey(doc.file) === key);
 var paths = {
-  home: () => "/",
-  skill: (slug) => `/skills/${slug}`,
-  framing: (slug, id) => `/skills/${slug}/framings/${id}`,
-  rethink: (slug) => `/skills/${slug}/rethink`,
-  primitive: (slug, section, id) => `/skills/${slug}/${SEGMENT[section]}/${id}`,
-  source: (slug, file, line) => `/skills/${slug}/source/${docKey(file)}${line === undefined ? "" : `/${line}`}`
+  skill: (slug) => `/-/skills/${slug}`,
+  framing: (slug, id) => `/-/skills/${slug}/framings/${id}`,
+  rethink: (slug) => `/-/skills/${slug}/rethink`,
+  primitive: (slug, section, id) => `/-/skills/${slug}/${SEGMENT[section]}/${id}`,
+  source: (slug, file, line) => `/-/skills/${slug}/source/${docKey(file)}${line === undefined ? "" : `/${line}`}`
 };
 var decoded = (segment) => {
   try {
@@ -50407,10 +50510,10 @@ var decoded = (segment) => {
   }
 };
 function parseZoom(route) {
-  const parts = route.split("/").filter(Boolean).map(decoded);
-  if (parts.length === 0 || parts.length === 1 && parts[0] === "skills")
-    return { kind: "home", level: 1 };
-  if (parts[0] !== "skills" || parts.length > 5)
+  const [root, ...parts] = pathOfPlace(route).split("/").filter(Boolean).map(decoded);
+  if (root === undefined)
+    return { kind: "folder", level: 1 };
+  if (root !== "-" || parts[0] !== "skills" || parts.length < 2 || parts.length > 5)
     return;
   const slug = parts[1];
   const [, , area, id, tail] = parts;
@@ -50432,8 +50535,8 @@ function parseZoom(route) {
   return /^\d+$/.test(tail) && line >= 1 ? { kind: "source", level: 5, slug, doc: id, line } : undefined;
 }
 function pathOf(zoom) {
-  if (zoom.kind === "home")
-    return paths.home();
+  if (zoom.kind === "folder")
+    return "/";
   if (zoom.kind === "skill")
     return paths.skill(zoom.slug);
   if (zoom.kind === "framing")
@@ -50442,7 +50545,7 @@ function pathOf(zoom) {
     return paths.rethink(zoom.slug);
   if (zoom.kind === "primitive")
     return paths.primitive(zoom.slug, zoom.section, zoom.id);
-  return `/skills/${zoom.slug}/source/${zoom.doc}${zoom.line === undefined ? "" : `/${zoom.line}`}`;
+  return `/-/skills/${zoom.slug}/source/${zoom.doc}${zoom.line === undefined ? "" : `/${zoom.line}`}`;
 }
 var framingKey = (skill, framing) => skill.framings.some((f) => f.id === framing) ? framing : UNSCOPED;
 function scopeOf(skill, id) {
@@ -50551,8 +50654,8 @@ function flaggedOf(skill) {
   ];
 }
 function trailOf(zoom, skill) {
-  const root = { kind: "home", level: 1 };
-  if (zoom.kind === "home")
+  const root = { kind: "folder", level: 1 };
+  if (zoom.kind === "folder")
     return [root];
   const top = { kind: "skill", level: 2, slug: zoom.slug };
   if (zoom.kind === "skill")
@@ -50599,12 +50702,12 @@ function countIn(skill, id) {
 
 // frontend/pages/studio-page.tsx
 var jsx_dev_runtime32 = __toESM(require_jsx_dev_runtime(), 1);
-var PageBarContext = import_react30.createContext({
+var PageBarContext = import_react32.createContext({
   nav: null,
   tools: null
 });
 function PageBar({ nav, tools }) {
-  const slots = import_react30.useContext(PageBarContext);
+  const slots = import_react32.useContext(PageBarContext);
   return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(jsx_dev_runtime32.Fragment, {
     children: [
       nav && slots.nav ? import_react_dom3.createPortal(nav, slots.nav) : null,
@@ -50666,11 +50769,12 @@ function IconButton({
   }, undefined, true, undefined, this);
 }
 function StudioPage({ scope, children }) {
-  const { bootstrap, home, skillEntries, route, navigate } = useStudio();
-  const [nav, setNav] = import_react30.useState(null);
-  const [tools, setTools] = import_react30.useState(null);
+  const { bootstrap, folders, here, skillEntries, route, navigate } = useStudio();
+  const [nav, setNav] = import_react32.useState(null);
+  const [tools, setTools] = import_react32.useState(null);
   const skillSlug = scope.kind === "skill" ? scope.skillSlug : undefined;
   const skill = skillEntries.find((e) => e.skill === skillSlug);
+  const auditOf = folderOf(route);
   const atSkill = scope.view === "promptware" && (parseZoom(route)?.level ?? 2) <= 2;
   return /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(PageBarContext.Provider, {
     value: { nav, tools },
@@ -50688,16 +50792,24 @@ function StudioPage({ scope, children }) {
                   /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
                     first: true,
                     label: skill?.title ?? skillSlug,
-                    onClick: atSkill ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))
+                    onClick: atSkill || !here ? undefined : () => navigate(skill?.promptware?.at ?? skillPlace(skillSlug))
                   }, undefined, false, undefined, this),
                   scope.view === "audit" && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
                     label: "Audit"
                   }, undefined, false, undefined, this)
                 ]
-              }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
-                first: true,
-                label: `${scope.kind === "voss" ? bootstrap.vossName : placeLabel(home)} audit`
-              }, undefined, false, undefined, this),
+              }, undefined, true, undefined, this) : /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(jsx_dev_runtime32.Fragment, {
+                children: [
+                  /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
+                    first: true,
+                    label: `${bootstrap.vossName} audit`,
+                    onClick: auditOf ? () => navigate(AUDIT) : undefined
+                  }, undefined, false, undefined, this),
+                  auditOf && /* @__PURE__ */ jsx_dev_runtime32.jsxDEV(Crumb, {
+                    label: folderLabel(folderAt(folders, auditOf))
+                  }, undefined, false, undefined, this)
+                ]
+              }, undefined, true, undefined, this),
               /* @__PURE__ */ jsx_dev_runtime32.jsxDEV("div", {
                 ref: setNav,
                 className: "contents"
@@ -50738,7 +50850,7 @@ function StudioPage({ scope, children }) {
 }
 
 // frontend/pages/audit/events.tsx
-var import_react31 = __toESM(require_react(), 1);
+var import_react33 = __toESM(require_react(), 1);
 
 // frontend/parts/heading.tsx
 var jsx_dev_runtime33 = __toESM(require_jsx_dev_runtime(), 1);
@@ -50830,12 +50942,12 @@ function AuditEvents({
   recording
 }) {
   const { babas, openBaba } = useStudio();
-  const [filter, setFilter] = import_react31.useState("all");
-  const [query, setQuery] = import_react31.useState("");
-  const [shown, setShown] = import_react31.useState(PAGE);
-  const lines = import_react31.useMemo(() => linesOf(events, limits), [events, limits]);
-  const names = import_react31.useMemo(() => new Map(babas.map((baba) => [baba.babaId, babaName(baba)])), [babas]);
-  const days = import_react31.useMemo(() => linesByDay(filterLines(lines, filter, query, (id) => names.get(id) ?? "")), [filter, lines, names, query]);
+  const [filter, setFilter] = import_react33.useState("all");
+  const [query, setQuery] = import_react33.useState("");
+  const [shown, setShown] = import_react33.useState(PAGE);
+  const lines = import_react33.useMemo(() => linesOf(events, limits), [events, limits]);
+  const names = import_react33.useMemo(() => new Map(babas.map((baba) => [baba.babaId, babaName(baba)])), [babas]);
+  const days = import_react33.useMemo(() => linesByDay(filterLines(lines, filter, query, (id) => names.get(id) ?? "")), [filter, lines, names, query]);
   const total = days.reduce((sum, day) => sum + day.lines.length, 0);
   let left = shown;
   const page = days.flatMap((day) => {
@@ -50892,11 +51004,11 @@ function AuditEvents({
             children: day.label
           }, undefined, false, undefined, this),
           day.lines.map((line, i) => {
-            const known = names.get(line.babaId);
+            const baba = babas.find((b) => b.babaId === line.babaId);
             return /* @__PURE__ */ jsx_dev_runtime34.jsxDEV(EventRow, {
               line,
-              name: known ?? line.skill,
-              ...known ? { onOpen: () => void openBaba(line.skill, line.babaId) } : {}
+              name: baba ? babaName(baba) : line.skill,
+              ...baba ? { onOpen: () => void openBaba(baba) } : {}
             }, `${line.at}-${i}`, false, undefined, this);
           })
         ]
@@ -50915,7 +51027,7 @@ function AuditEvents({
 }
 
 // frontend/pages/audit/findings.tsx
-var import_react32 = __toESM(require_react(), 1);
+var import_react34 = __toESM(require_react(), 1);
 
 // frontend/core/audit-findings.ts
 var FINDING_LABEL = {
@@ -50977,7 +51089,7 @@ function MoreButton({
 var jsx_dev_runtime36 = __toESM(require_jsx_dev_runtime(), 1);
 var SHOWN2 = 5;
 function Findings({ findings, onOpenSkill }) {
-  const [whole, setWhole] = import_react32.useState(false);
+  const [whole, setWhole] = import_react34.useState(false);
   const sorted = worstFirst(findings);
   return /* @__PURE__ */ jsx_dev_runtime36.jsxDEV("section", {
     "aria-label": "Worth a look",
@@ -51026,7 +51138,7 @@ function Findings({ findings, onOpenSkill }) {
 }
 
 // frontend/pages/audit/host-calls-table.tsx
-var import_react33 = __toESM(require_react(), 1);
+var import_react35 = __toESM(require_react(), 1);
 // sdk/contracts/errors.ts
 var ERROR_CODES = {
   E_NOT_DECLARED: "E_NOT_DECLARED",
@@ -51093,7 +51205,7 @@ function HostCallsTable({
   controls,
   onChange
 }) {
-  const groups = import_react33.useMemo(() => groupHostCalls(events, controls), [events, controls]);
+  const groups = import_react35.useMemo(() => groupHostCalls(events, controls), [events, controls]);
   const control = (target, kind, cause, name) => {
     const call = { ..."label" in target ? { label: target.label } : {}, ...kind ? { kind } : {} };
     const value = resolveCallControl(controls, call, cause);
@@ -51218,12 +51330,12 @@ function HostCallsTable({
 }
 
 // frontend/pages/audit/journal.tsx
-var import_react34 = __toESM(require_react(), 1);
+var import_react36 = __toESM(require_react(), 1);
 var jsx_dev_runtime38 = __toESM(require_jsx_dev_runtime(), 1);
 var SHOWN3 = 4;
 function Journal({ entries, showSkill }) {
   const { babas } = useStudio();
-  const [whole, setWhole] = import_react34.useState(false);
+  const [whole, setWhole] = import_react36.useState(false);
   const newestFirst = [...entries].reverse();
   const shown = whole ? newestFirst : newestFirst.slice(0, SHOWN3);
   return /* @__PURE__ */ jsx_dev_runtime38.jsxDEV("section", {
@@ -51400,21 +51512,19 @@ function AuditSettings({
 
 // frontend/pages/audit/audit-page.tsx
 var jsx_dev_runtime40 = __toESM(require_jsx_dev_runtime(), 1);
-function AuditPage({
-  skill,
-  voss
-}) {
-  const { api, home, navigate, notify, settingsSnapshot, updateSettings } = useStudio();
-  const [window2, setWindow] = import_react35.useState("all");
-  const [data, setData] = import_react35.useState(null);
-  const [saving, setSaving] = import_react35.useState(false);
-  const load = import_react35.useCallback(async () => {
-    const res = await readAudit(api, voss ? null : home.slug, skill).catch(() => null);
+function AuditPage({ skill }) {
+  const { api, navigate, notify, route, settingsSnapshot, updateSettings } = useStudio();
+  const folder = folderOf(route);
+  const [window2, setWindow] = import_react37.useState("all");
+  const [data, setData] = import_react37.useState(null);
+  const [saving, setSaving] = import_react37.useState(false);
+  const load = import_react37.useCallback(async () => {
+    const res = await readAudit(api, folder, skill).catch(() => null);
     if (res?.report) {
       setData(res);
     }
-  }, [api, home.slug, voss, skill]);
-  import_react35.useEffect(() => {
+  }, [api, folder, skill]);
+  import_react37.useEffect(() => {
     load();
   }, [load]);
   const patchRecording = async (patch) => {
@@ -51430,8 +51540,8 @@ function AuditPage({
   };
   const cfg = data?.settings;
   const recording = cfg?.effective.enabled ?? true;
-  const events = import_react35.useMemo(() => withinWindow(data?.events ?? [], window2), [data, window2]);
-  const journal = import_react35.useMemo(() => withinWindow(data?.journal ?? [], window2), [data, window2]);
+  const events = import_react37.useMemo(() => withinWindow(data?.events ?? [], window2), [data, window2]);
+  const journal = import_react37.useMemo(() => withinWindow(data?.journal ?? [], window2), [data, window2]);
   const findings = data?.report.findings ?? [];
   return /* @__PURE__ */ jsx_dev_runtime40.jsxDEV("div", {
     "data-slot": "audit-page",
@@ -51496,7 +51606,7 @@ function AuditPage({
           }, undefined, false, undefined, this),
           findings.length > 0 && /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(Findings, {
             findings,
-            ...skill ? {} : { onOpenSkill: (name) => navigate(skillPlace(name, "/audit")) }
+            ...skill ? {} : { onOpenSkill: (name) => navigate(placeIn(skillPlace(name, "/audit"), folder)) }
           }, undefined, false, undefined, this),
           /* @__PURE__ */ jsx_dev_runtime40.jsxDEV(AuditEvents, {
             events,
@@ -51548,7 +51658,7 @@ function BabaScreens({ activeId }) {
 }
 
 // frontend/pages/settings/settings-page.tsx
-var import_react39 = __toESM(require_react(), 1);
+var import_react41 = __toESM(require_react(), 1);
 
 // frontend/core/setting-groups.ts
 var GROUP_KEYS = {
@@ -51601,7 +51711,7 @@ function shortenConfigPath(fullPath) {
 }
 
 // frontend/pages/settings/scale-stepper.tsx
-var import_react36 = __toESM(require_react(), 1);
+var import_react38 = __toESM(require_react(), 1);
 
 // frontend/core/appearance-choices.ts
 var WASH_OPTIONS = [
@@ -51643,12 +51753,12 @@ function ScaleStepper({
   onPreview,
   onCommit
 }) {
-  const [draft, setDraft] = import_react36.useState(null);
-  const [scrubbing, setScrubbing] = import_react36.useState(false);
-  const dragRef = import_react36.useRef(null);
+  const [draft, setDraft] = import_react38.useState(null);
+  const [scrubbing, setScrubbing] = import_react38.useState(false);
+  const dragRef = import_react38.useRef(null);
   const displayed = draft ?? value;
   const pct = Math.round(displayed * 100);
-  import_react36.useEffect(() => {
+  import_react38.useEffect(() => {
     if (!scrubbing) {
       return;
     }
@@ -51883,7 +51993,7 @@ function SettingsBar({
 }
 
 // frontend/pages/settings/color-pad.tsx
-var import_react37 = __toESM(require_react(), 1);
+var import_react39 = __toESM(require_react(), 1);
 var jsx_dev_runtime45 = __toESM(require_jsx_dev_runtime(), 1);
 function ColorPad({
   value,
@@ -51891,11 +52001,11 @@ function ColorPad({
   onPreview,
   onCommit
 }) {
-  const padRef = import_react37.useRef(null);
-  const dragging = import_react37.useRef(false);
-  const [draft, setDraft] = import_react37.useState(null);
+  const padRef = import_react39.useRef(null);
+  const dragging = import_react39.useRef(false);
+  const [draft, setDraft] = import_react39.useState(null);
   const displayed = draft ?? value;
-  const latest = import_react37.useRef(displayed);
+  const latest = import_react39.useRef(displayed);
   latest.current = displayed;
   const pickAt = (clientX, clientY) => {
     const rect = padRef.current.getBoundingClientRect();
@@ -52130,7 +52240,7 @@ function ThemePicker({
 }
 
 // frontend/pages/settings/voss-status.tsx
-var import_react38 = __toESM(require_react(), 1);
+var import_react40 = __toESM(require_react(), 1);
 var jsx_dev_runtime47 = __toESM(require_jsx_dev_runtime(), 1);
 function VossStatus() {
   const {
@@ -52141,12 +52251,12 @@ function VossStatus() {
     removeVossService,
     restartVoss
   } = useStudio();
-  const [open, setOpen] = import_react38.useState(false);
+  const [open, setOpen] = import_react40.useState(false);
   const [copiedCmd, setCopiedCmd] = useBriefly(1800);
-  const [busyAction, setBusyAction] = import_react38.useState(null);
-  const [confirmRemove, setConfirmRemove] = import_react38.useState(false);
-  const [actionError, setActionError] = import_react38.useState(null);
-  import_react38.useEffect(() => {
+  const [busyAction, setBusyAction] = import_react40.useState(null);
+  const [confirmRemove, setConfirmRemove] = import_react40.useState(false);
+  const [actionError, setActionError] = import_react40.useState(null);
+  import_react40.useEffect(() => {
     if (!open) {
       return;
     }
@@ -52566,8 +52676,8 @@ function Section({ title, children }) {
 }
 function SettingsPage() {
   const { settings, settingsSnapshot, resolvedDark, previewSettings, updateSettings } = useStudio();
-  const [onlySet, setOnlySet] = import_react39.useState(false);
-  const states = import_react39.useMemo(() => ({
+  const [onlySet, setOnlySet] = import_react41.useState(false);
+  const states = import_react41.useMemo(() => ({
     mode: inspectSettingGroup(settingsSnapshot, "mode"),
     theme: inspectSettingGroup(settingsSnapshot, "theme"),
     scale: inspectSettingGroup(settingsSnapshot, "scale"),
@@ -52718,10 +52828,15 @@ function SettingsPage() {
 }
 
 // frontend/core/skill-settings.ts
-function settingsPageUrl(skill, homeSlug, port) {
-  const home = homeSlug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 49);
-  const label = home ? `baba-settings-${home}` : "baba-settings";
-  return `http://${encodeURIComponent(skill)}.${label}.localhost:${port}/?__page=settings&__home=${encodeURIComponent(homeSlug)}`;
+function hashOf(text) {
+  let hash = 2166136261;
+  for (let i = 0;i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+function settingsPageUrl(skill, folder, port) {
+  return `http://${encodeURIComponent(skill)}.baba-settings-${hashOf(folder)}.localhost:${port}/?__page=settings&__homeDir=${encodeURIComponent(folder)}`;
 }
 function fileAccessOf(apiSkill) {
   const { read, write, watch } = apiSkill?.paths ?? {};
@@ -52746,7 +52861,7 @@ function AboutRow({ label, value, mono = false }) {
   }, undefined, true, undefined, this);
 }
 function SkillSettingsPanel({ skill }) {
-  const { bootstrap, home, resolvedDark, skillEntries, skills } = useStudio();
+  const { bootstrap, here, resolvedDark, skillEntries, skills } = useStudio();
   const entry = skillEntries.find((e) => e.skill === skill);
   const apiSkill = skills.find((s) => s.name === skill);
   if (apiSkill?.hasSettings) {
@@ -52755,10 +52870,10 @@ function SkillSettingsPanel({ skill }) {
       children: /* @__PURE__ */ jsx_dev_runtime49.jsxDEV("iframe", {
         title: `${skill} settings`,
         "data-skill-settings-frame": skill,
-        src: settingsPageUrl(skill, home.slug, bootstrap.port),
+        src: settingsPageUrl(skill, here ?? "", bootstrap.port),
         style: { colorScheme: resolvedDark ? "dark" : "light" },
         className: "block h-full w-full flex-1 border-0 bg-background"
-      }, `${skill}:${home.slug}`, false, undefined, this)
+      }, `${skill}:${here}`, false, undefined, this)
     }, undefined, false, undefined, this);
   }
   const pw = entry?.promptware;
@@ -52806,7 +52921,7 @@ function SkillSettingsPanel({ skill }) {
                 }, undefined, false, undefined, this),
                 /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
                   label: "Source",
-                  value: "Home"
+                  value: "Folder"
                 }, undefined, false, undefined, this),
                 pw?.path && /* @__PURE__ */ jsx_dev_runtime49.jsxDEV(AboutRow, {
                   label: "Path",
@@ -52880,15 +52995,15 @@ function SettingsDialog({ scope }) {
 }
 
 // frontend/pages/skills/skill-page.tsx
-var import_react46 = __toESM(require_react(), 1);
+var import_react48 = __toESM(require_react(), 1);
 
 // frontend/core/skill-steps.ts
-var ROOT_STEP = { level: 1, route: "/", label: "Home" };
+var ROOT_STEP = { level: 1, route: "/", label: "Folder" };
 var NOWHERE = new Set;
 var KIND_TITLE = { attend: "Attend cue", mute: "Mute cue", leap: "Leap", taste: "Taste axis" };
 function stepsOf(zoom, skill) {
   return trailOf(zoom, skill).map((z) => {
-    if (z.kind === "home") {
+    if (z.kind === "folder") {
       return ROOT_STEP;
     }
     if (z.kind === "skill") {
@@ -52963,31 +53078,33 @@ function primitivePlaceOf(zoom, skill) {
 }
 
 // frontend/voss/use-skill.ts
-var import_react40 = __toESM(require_react(), 1);
-function useSkill(api, homeSlug, name) {
-  const [read, setRead] = import_react40.useState({});
-  const readRef = import_react40.useRef(read);
+var import_react42 = __toESM(require_react(), 1);
+function useSkill(api, folder, name) {
+  const [read, setRead] = import_react42.useState({});
+  const readRef = import_react42.useRef(read);
   readRef.current = read;
+  const keyOf = (skill) => `${folder ?? ""}
+${skill}`;
   const refresh = async (skill) => {
     try {
-      const detail = await readSkill(api, homeSlug, skill);
+      const detail = await readSkill(api, folder, skill);
       if (detail) {
-        setRead((cur) => ({ ...cur, [skill]: detail }));
+        setRead((cur) => ({ ...cur, [keyOf(skill)]: detail }));
       }
     } catch {}
   };
-  import_react40.useEffect(() => {
-    if (name && !readRef.current[name]) {
+  import_react42.useEffect(() => {
+    if (name && !readRef.current[keyOf(name)]) {
       refresh(name);
     }
-  }, [name, homeSlug]);
-  return { skill: name ? read[name] : undefined, refresh };
+  }, [name, folder]);
+  return { skill: name ? read[keyOf(name)] : undefined, refresh };
 }
 
 // frontend/pages/skills/parts.tsx
-var import_react41 = __toESM(require_react(), 1);
+var import_react43 = __toESM(require_react(), 1);
 var jsx_dev_runtime51 = __toESM(require_jsx_dev_runtime(), 1);
-var CameFromContext = import_react41.createContext(new Set);
+var CameFromContext = import_react43.createContext(new Set);
 var Run = ({ text, className }) => /* @__PURE__ */ jsx_dev_runtime51.jsxDEV(Content.Markdown, {
   inline: true,
   text,
@@ -53049,7 +53166,7 @@ function ZoomRow({
   struck
 }) {
   const { navigate } = useStudio();
-  const last = import_react41.useContext(CameFromContext).has(to);
+  const last = import_react43.useContext(CameFromContext).has(to);
   return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("div", {
     className: cn(GROUND, last && "bg-foreground/[0.04]"),
     children: /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("button", {
@@ -53096,7 +53213,7 @@ function Anchor({ slug, source }) {
   }, undefined, true, undefined, this);
 }
 function Clamp({ text }) {
-  const [whole, setWhole] = import_react41.useState(false);
+  const [whole, setWhole] = import_react43.useState(false);
   return /* @__PURE__ */ jsx_dev_runtime51.jsxDEV("button", {
     type: "button",
     "aria-expanded": whole,
@@ -53651,7 +53768,7 @@ function RethinkLevel({ skill }) {
 }
 
 // frontend/pages/skills/skill.tsx
-var import_react42 = __toESM(require_react(), 1);
+var import_react44 = __toESM(require_react(), 1);
 var jsx_dev_runtime55 = __toESM(require_jsx_dev_runtime(), 1);
 function hurtNote(counts) {
   return [
@@ -53662,7 +53779,7 @@ function hurtNote(counts) {
 function Standing({ skill, framing, colliding }) {
   const { navigate } = useStudio();
   const to = paths.framing(skill.slug, framing.id);
-  const last = import_react42.useContext(CameFromContext).has(to);
+  const last = import_react44.useContext(CameFromContext).has(to);
   const count = countIn(skill, framing.id);
   return /* @__PURE__ */ jsx_dev_runtime55.jsxDEV(Rows, {
     children: /* @__PURE__ */ jsx_dev_runtime55.jsxDEV("button", {
@@ -53847,7 +53964,7 @@ function SkillLevel({ skill }) {
 }
 
 // frontend/pages/skills/ladder.tsx
-var import_react43 = __toESM(require_react(), 1);
+var import_react45 = __toESM(require_react(), 1);
 var jsx_dev_runtime56 = __toESM(require_jsx_dev_runtime(), 1);
 var HEIGHTS = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
 function rawLevelAt(clientX, rect) {
@@ -53860,22 +53977,22 @@ function rawLevelAt(clientX, rect) {
 }
 function Ladder({ targets, level }) {
   const { route, navigate } = useStudio();
-  const trackRef = import_react43.useRef(null);
-  const dragPointerRef = import_react43.useRef(null);
-  const [dragging, setDragging] = import_react43.useState(false);
-  const [scrubLevel, setScrubLevel] = import_react43.useState(null);
-  const [hoverLevel, setHoverLevel] = import_react43.useState(null);
+  const trackRef = import_react45.useRef(null);
+  const dragPointerRef = import_react45.useRef(null);
+  const [dragging, setDragging] = import_react45.useState(false);
+  const [scrubLevel, setScrubLevel] = import_react45.useState(null);
+  const [hoverLevel, setHoverLevel] = import_react45.useState(null);
   const activeLevel = scrubLevel ?? hoverLevel ?? level;
   const previewingNew = activeLevel !== level && Boolean(targets[activeLevel - 1]);
   const shownStep = targets[activeLevel - 1];
   const shownName = LEVEL_NAMES[activeLevel - 1];
   const showReadout = dragging || hoverLevel !== null;
-  import_react43.useEffect(() => {
+  import_react45.useEffect(() => {
     dragPointerRef.current = null;
     setDragging(false);
     setScrubLevel(null);
   }, [route]);
-  import_react43.useEffect(() => {
+  import_react45.useEffect(() => {
     if (!dragging) {
       return;
     }
@@ -54112,7 +54229,7 @@ function SkillTools({
 }
 
 // frontend/pages/skills/source.tsx
-var import_react44 = __toESM(require_react(), 1);
+var import_react46 = __toESM(require_react(), 1);
 
 // frontend/core/promptware-source.ts
 var SALIENT = new Set(["framing", "gate", "attend", "mute", "leap", "taste", "boundary"]);
@@ -54174,14 +54291,14 @@ function SourceLevel({
   dim
 }) {
   const { navigate } = useStudio();
-  const target = import_react44.useRef(null);
-  const lines = import_react44.useMemo(() => splitLines(doc.text), [doc.text]);
-  const anchors = import_react44.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
-  const block = import_react44.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
-  const unmapped = import_react44.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
-  const deadHeadings = import_react44.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
+  const target = import_react46.useRef(null);
+  const lines = import_react46.useMemo(() => splitLines(doc.text), [doc.text]);
+  const anchors = import_react46.useMemo(() => anchorsOf(skill, doc.file), [skill, doc.file]);
+  const block = import_react46.useMemo(() => blockFrom(lines, doc.kinds, line), [lines, doc.kinds, line]);
+  const unmapped = import_react46.useMemo(() => new Set(skill.budget.unmappedHeadings.filter((heading) => heading.file === doc.file).map((heading) => heading.line)), [skill.budget.unmappedHeadings, doc.file]);
+  const deadHeadings = import_react46.useMemo(() => new Set(skill.diagnostics.filter((d) => d.code === "dead-heading" && d.file === doc.file && d.line !== undefined).map((d) => d.line)), [skill.diagnostics, doc.file]);
   const recede = dim && (doc.kinds ?? []).some((kind) => SALIENT.has(kind));
-  import_react44.useEffect(() => {
+  import_react46.useEffect(() => {
     target.current?.scrollIntoView({ block: "center" });
   }, [doc.file, line]);
   return /* @__PURE__ */ jsx_dev_runtime58.jsxDEV(Content.Stage, {
@@ -54238,7 +54355,7 @@ function SourceLevel({
 }
 
 // frontend/pages/skills/use-zoom-keys.ts
-var import_react45 = __toESM(require_react(), 1);
+var import_react47 = __toESM(require_react(), 1);
 function isTyping(el) {
   return el instanceof HTMLElement && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 }
@@ -54250,7 +54367,7 @@ function useZoomKeys({
   stageEl
 }) {
   const { navigate } = useStudio();
-  import_react45.useEffect(() => {
+  import_react47.useEffect(() => {
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isTyping(document.activeElement) || isOverlayOpen()) {
         return;
@@ -54304,24 +54421,24 @@ function useZoomKeys({
 // frontend/pages/skills/skill-page.tsx
 var jsx_dev_runtime59 = __toESM(require_jsx_dev_runtime(), 1);
 function usePrevious(route) {
-  const [seen, setSeen] = import_react46.useState({ route });
+  const [seen, setSeen] = import_react48.useState({ route });
   if (seen.route !== route) {
     setSeen({ route, previous: seen.route });
   }
   return seen.route === route ? seen.previous : seen.route;
 }
 function SkillPage() {
-  const { api, home, navigate, refreshHome, route, skillEntries } = useStudio();
+  const { api, here, navigate, rescan, route, skillEntries } = useStudio();
   const [dim, setDim] = usePref("babavoss.skills.dimMechanics", true);
-  const [stageEl, setStageEl] = import_react46.useState(null);
+  const [stageEl, setStageEl] = import_react48.useState(null);
   const previous = usePrevious(route);
-  const zoom = import_react46.useMemo(() => parseZoom(route) ?? { kind: "home", level: 1 }, [route]);
-  const slug = zoom.kind === "home" ? undefined : zoom.slug;
-  const { skill, refresh } = useSkill(api, home.slug, slug);
-  const steps = import_react46.useMemo(() => stepsOf(zoom, skill), [zoom, skill]);
-  const targets = import_react46.useMemo(() => targetsOf(steps, skill), [steps, skill]);
-  const cameFrom = import_react46.useMemo(() => cameFromOf(previous, zoom, skill), [previous, zoom, skill]);
-  const place = import_react46.useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill]);
+  const zoom = import_react48.useMemo(() => parseZoom(route) ?? { kind: "folder", level: 1 }, [route]);
+  const slug = zoom.kind === "folder" ? undefined : zoom.slug;
+  const { skill, refresh } = useSkill(api, here, slug);
+  const steps = import_react48.useMemo(() => stepsOf(zoom, skill), [zoom, skill]);
+  const targets = import_react48.useMemo(() => targetsOf(steps, skill), [steps, skill]);
+  const cameFrom = import_react48.useMemo(() => cameFromOf(previous, zoom, skill), [previous, zoom, skill]);
+  const place = import_react48.useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill]);
   useZoomKeys({ steps, targets, level: zoom.level, primitive: place, stageEl });
   const subSteps = steps.slice(2);
   const headerNav = subSteps.length > 0 && /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(jsx_dev_runtime59.Fragment, {
@@ -54348,14 +54465,14 @@ function SkillPage() {
     level: zoom.level,
     onDim: setDim,
     onRescan: () => {
-      refreshHome();
+      rescan();
       if (slug) {
         refresh(slug);
       }
     }
   }, undefined, false, undefined, this);
   let body;
-  if (zoom.kind === "home") {
+  if (zoom.kind === "folder") {
     body = null;
   } else if (!skill) {
     body = /* @__PURE__ */ jsx_dev_runtime59.jsxDEV(Content.Prose, {
@@ -54441,38 +54558,50 @@ function Toasts({ toasts }) {
   }, undefined, false, undefined, this);
 }
 
-// frontend/tab/use-home-tab.ts
+// frontend/tab/use-tab.ts
 var import_react58 = __toESM(require_react(), 1);
 
 // frontend/core/tab-title.ts
-function tabTitle(route, home, vossName, babas) {
-  const homeName = placeLabel(home);
+function tabTitle(route, folder, vossName, babas) {
+  const where = folder ? folderLabel(folder) : vossName;
   switch (route.kind) {
     case "baba": {
       const baba = babas.find((b) => b.babaId === route.babaId);
-      return `${baba ? babaName(baba) : route.babaId} · ${homeName}`;
+      return `${baba ? babaName(baba) : route.babaId} · ${where}`;
     }
     case "skill-audit":
-      return `${route.skill} audit · ${homeName}`;
+      return `${route.skill} audit · ${where}`;
     case "skill":
-      return `${route.skill} · ${homeName}`;
+      return `${route.skill} · ${where}`;
     case "audit":
-      return `Audit · ${homeName}`;
-    case "voss-audit":
-      return `Audit · ${vossName}`;
+      return `Audit · ${where}`;
     default:
-      return homeName;
+      return where;
   }
 }
 
 // frontend/voss/connection.ts
-var import_react47 = __toESM(require_react(), 1);
-function useVossConnection(bootstrap, listeners, slug) {
-  const [lostConnection, setLostConnection] = import_react47.useState(false);
-  const recoveryInFlightRef = import_react47.useRef(false);
-  const listenersRef = import_react47.useRef(listeners);
+var import_react49 = __toESM(require_react(), 1);
+
+// frontend/voss/events.ts
+function openEvents(token) {
+  return new EventSource(`/__api/events?token=${encodeURIComponent(token)}`);
+}
+function eventOf(frame) {
+  try {
+    return JSON.parse(frame.data);
+  } catch {
+    return null;
+  }
+}
+
+// frontend/voss/connection.ts
+function useVossConnection(bootstrap, listeners) {
+  const [lostConnection, setLostConnection] = import_react49.useState(false);
+  const recoveryInFlightRef = import_react49.useRef(false);
+  const listenersRef = import_react49.useRef(listeners);
   listenersRef.current = listeners;
-  const recoverFromVossRestart = import_react47.useCallback(async (opts = {}) => {
+  const recoverFromVossRestart = import_react49.useCallback(async (opts = {}) => {
     if (recoveryInFlightRef.current) {
       return;
     }
@@ -54504,7 +54633,7 @@ function useVossConnection(bootstrap, listeners, slug) {
       recoveryInFlightRef.current = false;
     }
   }, [bootstrap.bootId]);
-  const api = import_react47.useCallback(async (path, init = {}) => {
+  const api = import_react49.useCallback(async (path, init = {}) => {
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${bootstrap.token}`);
     if (init.body && !headers.has("content-type")) {
@@ -54522,8 +54651,8 @@ function useVossConnection(bootstrap, listeners, slug) {
     }
     return data;
   }, [bootstrap.token, recoverFromVossRestart]);
-  import_react47.useEffect(() => {
-    const es = openEvents(bootstrap.token, slug);
+  import_react49.useEffect(() => {
+    const es = openEvents(bootstrap.token);
     let lostTimer;
     let wasUp = false;
     es.onopen = () => {
@@ -54559,18 +54688,62 @@ function useVossConnection(bootstrap, listeners, slug) {
       }
       es.close();
     };
-  }, [bootstrap.token, recoverFromVossRestart, slug]);
+  }, [bootstrap.token, recoverFromVossRestart]);
   return { api, lostConnection, recoverFromVossRestart };
 }
 
+// frontend/voss/use-folders.ts
+var import_react50 = __toESM(require_react(), 1);
+function useFolders(api, initial, here) {
+  const [{ folders, worktrees }, setListed] = import_react50.useState({ folders: initial.folders, worktrees: initial.worktrees });
+  const [skills, setSkills] = import_react50.useState(() => new Map(initial.homeDir ? [[initial.homeDir, { skills: initial.skills, promptware: initial.promptware?.skills ?? [] }]] : []));
+  const hereRef = import_react50.useRef(here);
+  hereRef.current = here;
+  const everyRef = import_react50.useRef(false);
+  const freshRef = import_react50.useRef(new Set(skills.keys()));
+  const look = import_react50.useCallback(async (path) => {
+    if (freshRef.current.has(path)) {
+      return;
+    }
+    const fresh = freshRef.current;
+    fresh.add(path);
+    try {
+      const read = await readFolderSkills(api, path);
+      setSkills((cur) => new Map(cur).set(path, read));
+    } catch {
+      fresh.delete(path);
+    }
+  }, [api]);
+  const refresh = import_react50.useCallback(async () => {
+    const listed = await listFolders(api, hereRef.current);
+    setListed(listed);
+    const wanted = listed.folders.filter((folder) => !folder.missing && (everyRef.current || folder.path === hereRef.current));
+    await Promise.all(wanted.map((folder) => look(folder.path)));
+  }, [api, look]);
+  const forget = import_react50.useCallback(() => {
+    freshRef.current = new Set;
+  }, []);
+  const lookEverywhere = import_react50.useCallback((every) => {
+    everyRef.current = every;
+    if (every) {
+      forget();
+      refresh().catch(() => {});
+    }
+  }, [forget, refresh]);
+  import_react50.useEffect(() => {
+    refresh().catch(() => {});
+  }, [here, refresh]);
+  return { folders, worktrees, skills, look, lookEverywhere, refresh, forget };
+}
+
 // frontend/voss/use-held-calls.ts
-var import_react48 = __toESM(require_react(), 1);
+var import_react51 = __toESM(require_react(), 1);
 function useHeldCalls(initial) {
-  const [calls, setCalls] = import_react48.useState(initial);
-  const read = import_react48.useCallback((api) => {
+  const [calls, setCalls] = import_react51.useState(initial);
+  const read = import_react51.useCallback((api) => {
     listHeldCalls(api).then((res) => res.calls && setCalls(res.calls), () => {});
   }, []);
-  const hear = import_react48.useCallback((event) => {
+  const hear = import_react51.useCallback((event) => {
     if (event.type !== "calls_changed" || !event.payload) {
       return false;
     }
@@ -54581,7 +54754,7 @@ function useHeldCalls(initial) {
 }
 
 // frontend/tab/appearance.ts
-var import_react49 = __toESM(require_react(), 1);
+var import_react52 = __toESM(require_react(), 1);
 function applyRootSettings(s, prefersDark) {
   const dark = s.mode === "dark" || s.mode !== "light" && prefersDark;
   const root = document.documentElement;
@@ -54600,8 +54773,8 @@ function applyRootSettings(s, prefersDark) {
   return dark;
 }
 function useAppearance(settings) {
-  const [prefersDark, setPrefersDark] = import_react49.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
-  import_react49.useEffect(() => {
+  const [prefersDark, setPrefersDark] = import_react52.useState(() => typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true);
+  import_react52.useEffect(() => {
     if (typeof matchMedia !== "function") {
       return;
     }
@@ -54610,421 +54783,46 @@ function useAppearance(settings) {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  return import_react49.useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark]);
-}
-
-// frontend/tab/use-babas.ts
-var import_react52 = __toESM(require_react(), 1);
-
-// frontend/tab/use-ids.ts
-var import_react50 = __toESM(require_react(), 1);
-function useIds() {
-  const [ids, setIds] = import_react50.useState(() => new Set);
-  const add = import_react50.useCallback((id) => setIds((cur) => cur.has(id) ? cur : new Set(cur).add(id)), []);
-  const drop = import_react50.useCallback((id) => setIds((cur) => cur.has(id) ? new Set([...cur].filter((other) => other !== id)) : cur), []);
-  return [ids, add, drop];
-}
-
-// frontend/tab/use-screens.ts
-var import_react51 = __toESM(require_react(), 1);
-var screensKey = (slug) => `studio.screens.${slug}`;
-function loadScreenIds(slug) {
-  try {
-    const parsed = JSON.parse(recall(screensKey(slug)) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string" && id.length > 0) : [];
-  } catch {
-    return [];
-  }
-}
-function useScreens({ slug, port }) {
-  const [screenIds, setScreenIds] = import_react51.useState(() => loadScreenIds(slug));
-  const [readyIds, addReady, dropReady] = useIds();
-  const [loadingIds, addLoading, dropLoading] = useIds();
-  const screensRef = import_react51.useRef(screenIds);
-  screensRef.current = screenIds;
-  const readyRef = import_react51.useRef(readyIds);
-  readyRef.current = readyIds;
-  const waiters = import_react51.useRef(new Map);
-  const loadTimers = import_react51.useRef(new Map);
-  const keepScreen = import_react51.useCallback((babaId) => setScreenIds((cur) => cur.includes(babaId) ? cur : [...cur, babaId]), []);
-  const keepScreens = import_react51.useCallback((stays) => {
-    setScreenIds((cur) => {
-      const next = cur.filter(stays);
-      return next.length === cur.length ? cur : next;
-    });
-  }, []);
-  const settle = import_react51.useCallback((babaId) => {
-    clearTimeout(loadTimers.current.get(babaId));
-    loadTimers.current.delete(babaId);
-    const done = waiters.current.get(babaId) ?? [];
-    waiters.current.delete(babaId);
-    done.forEach((resolve) => resolve());
-  }, []);
-  const markReady = import_react51.useCallback((babaId) => {
-    addReady(babaId);
-    dropLoading(babaId);
-    settle(babaId);
-  }, [addReady, dropLoading, settle]);
-  const whenReady = import_react51.useCallback((babaId, timeoutMs = 2500) => {
-    if (readyRef.current.has(babaId)) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => markReady(babaId), timeoutMs);
-      const done = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      waiters.current.set(babaId, [...waiters.current.get(babaId) ?? [], done]);
-    });
-  }, [markReady]);
-  const frameLoaded = import_react51.useCallback((babaId) => {
-    if (readyRef.current.has(babaId)) {
-      return;
-    }
-    clearTimeout(loadTimers.current.get(babaId));
-    loadTimers.current.set(babaId, setTimeout(() => markReady(babaId), 180));
-  }, [markReady]);
-  const isReady = import_react51.useCallback((babaId) => readyRef.current.has(babaId), []);
-  const isAtHand = import_react51.useCallback((babaId) => screensRef.current.includes(babaId) && isReady(babaId), [isReady]);
-  const dropScreen = import_react51.useCallback((babaId) => {
-    settle(babaId);
-    setScreenIds((cur) => cur.filter((id) => id !== babaId));
-    dropReady(babaId);
-    dropLoading(babaId);
-  }, [dropLoading, dropReady, settle]);
-  import_react51.useEffect(() => {
-    const onMessage = (ev) => {
-      const allowed = ev.origin === location.origin || ev.origin.endsWith(`.localhost:${port}`);
-      if (!allowed || !ev.data || typeof ev.data !== "object") {
-        return;
-      }
-      const msg = ev.data;
-      if (msg.type === "baba:ready" && typeof msg.babaId === "string" && msg.babaId.length > 0) {
-        markReady(msg.babaId);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    const timers = loadTimers.current;
-    return () => {
-      window.removeEventListener("message", onMessage);
-      timers.forEach((timer) => clearTimeout(timer));
-      timers.clear();
-    };
-  }, [port, markReady]);
-  import_react51.useEffect(() => remember(screensKey(slug), JSON.stringify(screenIds)), [slug, screenIds]);
-  return {
-    screenIds,
-    readyIds,
-    loadingIds,
-    addLoading,
-    dropLoading,
-    keepScreen,
-    keepScreens,
-    dropScreen,
-    isReady,
-    isAtHand,
-    whenReady,
-    frameLoaded
-  };
-}
-
-// frontend/tab/use-babas.ts
-function useBabas({
-  bootstrap,
-  slug,
-  homeDir,
-  activeId,
-  api,
-  notify,
-  navigate,
-  refresh
-}) {
-  const [babas, setBabas] = import_react52.useState(bootstrap.initial.babas);
-  const {
-    screenIds,
-    readyIds,
-    loadingIds,
-    addLoading,
-    dropLoading,
-    keepScreen,
-    keepScreens,
-    dropScreen,
-    isReady,
-    isAtHand,
-    whenReady,
-    frameLoaded
-  } = useScreens({ slug, port: bootstrap.port });
-  const [pendingIds, addPending, dropPending] = useIds();
-  const [closingIds, addClosing, dropClosing] = useIds();
-  const [openingSkills, addOpeningSkill, dropOpeningSkill] = useIds();
-  const [openingIds, addOpening, dropOpening] = useIds();
-  const [unreadIds, addUnread, dropUnread] = useIds();
-  const babasRef = import_react52.useRef(babas);
-  babasRef.current = babas;
-  const activeRef = import_react52.useRef(activeId);
-  activeRef.current = activeId;
-  const closingRef = import_react52.useRef(closingIds);
-  closingRef.current = closingIds;
-  const reopened = import_react52.useRef(new Set);
-  const seenGens = import_react52.useRef(null);
-  seenGens.current ??= new Map(babas.map((baba) => [baba.babaId, baba.gen]));
-  const nameOf = import_react52.useCallback((babaId) => {
-    const baba = babasRef.current.find((b) => b.babaId === babaId);
-    return baba ? babaName(baba) : babaId;
-  }, []);
-  const receive = import_react52.useCallback((next) => {
-    const gens = seenGens.current;
-    for (const baba of next) {
-      const seen = gens.get(baba.babaId);
-      if (seen !== undefined && baba.gen > seen && baba.status !== "asleep" && baba.babaId !== activeRef.current) {
-        addUnread(baba.babaId);
-      }
-      gens.set(baba.babaId, baba.gen);
-    }
-    setBabas(next);
-  }, [addUnread]);
-  const show = import_react52.useCallback(async (babaId) => {
-    if (!isAtHand(babaId)) {
-      addPending(babaId);
-      keepScreen(babaId);
-      await whenReady(babaId);
-      dropPending(babaId);
-    }
-    navigate(babaPlace(babaId));
-  }, [addPending, dropPending, isAtHand, keepScreen, navigate, whenReady]);
-  const showOpened = import_react52.useCallback(async (res) => {
-    const opened = {
-      status: "shown",
-      gen: res.gen,
-      url: res.url,
-      studioUrl: res.studioUrl,
-      updatedAt: new Date().toISOString(),
-      ...res.name ? { name: res.name } : {}
-    };
-    setBabas((cur) => cur.some((b) => b.babaId === res.babaId) ? cur.map((b) => b.babaId === res.babaId ? { ...b, ...opened } : b) : [...cur, { babaId: res.babaId, skill: res.skill, homeDir, route: "/", saved: res.resumed, avatar: "", blueprintAvatar: "", ...opened }]);
-    addOpening(res.babaId);
-    keepScreen(res.babaId);
-    addLoading(res.babaId);
-    refresh();
-    setTimeout(() => dropOpening(res.babaId), 4000);
-    await whenReady(res.babaId);
-    navigate(babaPlace(res.babaId));
-  }, [addLoading, addOpening, dropOpening, homeDir, keepScreen, navigate, refresh, whenReady]);
-  const openBaba2 = import_react52.useCallback(async (skill, babaId) => {
-    if (babaId && babasRef.current.some((b) => b.babaId === babaId && isOpen(b))) {
-      await show(babaId);
-      return;
-    }
-    const [begin, end] = babaId ? [addPending, dropPending] : [addOpeningSkill, dropOpeningSkill];
-    const key = babaId ?? skill;
-    begin(key);
-    try {
-      await showOpened(await openBaba(api, slug, skill, babaId));
-    } catch (err) {
-      notify(errorText(err));
-    } finally {
-      end(key);
-    }
-  }, [addOpeningSkill, addPending, api, dropOpeningSkill, dropPending, notify, show, showOpened, slug]);
-  const giveFile2 = import_react52.useCallback(async (file) => {
-    try {
-      await showOpened(await giveFile(api, slug, file));
-    } catch (err) {
-      notify(errorText(err));
-    }
-  }, [api, notify, showOpened, slug]);
-  const leave = import_react52.useCallback(async (babaId, end) => {
-    if (closingRef.current.has(babaId)) {
-      return;
-    }
-    addClosing(babaId);
-    const leaving = babasRef.current.find((b) => b.babaId === babaId);
-    const siblings = leaving && activeRef.current === babaId ? babasRef.current.filter((b) => b.babaId !== babaId && b.skill === leaving.skill && isOpen(b) && !closingRef.current.has(b.babaId)) : [];
-    const sibling = siblings.find((b) => isReady(b.babaId)) ?? siblings[0];
-    try {
-      if (sibling) {
-        keepScreen(sibling.babaId);
-      }
-      const [{ stays }] = await Promise.all([end(), sibling ? whenReady(sibling.babaId) : undefined]);
-      if (activeRef.current === babaId) {
-        navigate(sibling ? babaPlace(sibling.babaId) : "/");
-      }
-      setBabas((cur) => stays ? cur.map((b) => b.babaId === babaId ? { ...b, status: "asleep", open: false, saved: true } : b) : cur.filter((b) => b.babaId !== babaId));
-      dropScreen(babaId);
-      dropOpening(babaId);
-      refresh();
-    } catch (err) {
-      notify(errorText(err));
-    } finally {
-      dropClosing(babaId);
-    }
-  }, [addClosing, dropClosing, dropOpening, dropScreen, isReady, keepScreen, navigate, notify, refresh, whenReady]);
-  const closeBaba2 = import_react52.useCallback((babaId) => leave(babaId, async () => {
-    const { saved } = await closeBaba(api, slug, babaId);
-    return { stays: saved };
-  }), [api, leave, slug]);
-  const deleteBaba2 = import_react52.useCallback((babaId) => {
-    const name = nameOf(babaId);
-    return leave(babaId, async () => {
-      await deleteBaba(api, babaId);
-      notify(`Deleted ${name}`);
-      return { stays: false };
-    });
-  }, [api, leave, nameOf, notify]);
-  const answerOf = import_react52.useCallback(async (request) => {
-    try {
-      return await request;
-    } catch (err) {
-      notify(errorText(err));
-      return null;
-    }
-  }, [notify]);
-  const resetBaba2 = import_react52.useCallback(async (babaId) => {
-    const res = await answerOf(resetBaba(api, slug, babaId));
-    if (!res) {
-      return;
-    }
-    notify(`Reset ${nameOf(babaId)}${res.canUndo ? ". Undo is in its menu" : ""}`);
-    if (activeRef.current === babaId) {
-      addLoading(babaId);
-    }
-    await refresh();
-  }, [addLoading, answerOf, api, nameOf, notify, refresh, slug]);
-  const undoBaba2 = import_react52.useCallback(async (babaId) => {
-    const res = await answerOf(undoBaba(api, slug, babaId));
-    if (!res) {
-      return;
-    }
-    notify(`Put back an earlier state of ${nameOf(babaId)}${res.canUndo ? ". Undo again returns to the one before" : ""}`);
-    if (activeRef.current === babaId) {
-      addLoading(babaId);
-    }
-    await refresh();
-  }, [addLoading, answerOf, api, nameOf, notify, refresh, slug]);
-  const reloadBaba2 = import_react52.useCallback(async (babaId) => {
-    addLoading(babaId);
-    await answerOf(reloadBaba(api, slug, babaId));
-    dropLoading(babaId);
-    await refresh();
-  }, [addLoading, answerOf, api, dropLoading, refresh, slug]);
-  const redrawBaba2 = import_react52.useCallback(async (babaId) => {
-    const res = await answerOf(redrawBaba(api, babaId));
-    if (res?.problem) {
-      notify(`${nameOf(babaId)}: ${res.problem}`);
-    }
-    await refresh();
-  }, [answerOf, api, nameOf, notify, refresh]);
-  const renameBaba2 = import_react52.useCallback(async (babaId, name) => {
-    const baba = babasRef.current.find((b) => b.babaId === babaId);
-    const next = name.trim();
-    if (!baba || next === (baba.name ?? "")) {
-      return;
-    }
-    const rename = (to) => setBabas((cur) => cur.map((b) => {
-      if (b.babaId !== babaId) {
-        return b;
-      }
-      const { name: _old, ...rest } = b;
-      return to ? { ...rest, name: to } : rest;
-    }));
-    rename(next);
-    const res = await answerOf(renameBaba(api, babaId, { name: next, homeDir: baba.homeDir }));
-    rename(res ? res.name : baba.name);
-  }, [answerOf, api]);
-  const wasReloaded = import_react52.useCallback((babaId) => {
-    dropLoading(babaId);
-    notify(`Reloaded ${nameOf(babaId)}`);
-  }, [dropLoading, nameOf, notify]);
-  import_react52.useEffect(() => {
-    if (activeId) {
-      keepScreen(activeId);
-      dropUnread(activeId);
-    }
-  }, [activeId, dropUnread, keepScreen]);
-  import_react52.useEffect(() => {
-    const open = new Set(babas.filter(isOpen).map((b) => b.babaId));
-    for (const id of openingIds) {
-      if (open.has(id) && readyIds.has(id)) {
-        dropOpening(id);
-      }
-    }
-    keepScreens((id) => open.has(id) || openingIds.has(id) || pendingIds.has(id) || closingIds.has(id));
-  }, [babas, closingIds, dropOpening, keepScreens, openingIds, pendingIds, readyIds]);
-  import_react52.useEffect(() => {
-    if (!activeId || openingIds.has(activeId) || closingIds.has(activeId)) {
-      return;
-    }
-    const baba = babas.find((b) => b.babaId === activeId);
-    if (!baba) {
-      navigate("/");
-    } else if (baba.status === "asleep" && !reopened.current.has(activeId)) {
-      reopened.current.add(activeId);
-      openBaba2(baba.skill, activeId);
-    }
-  }, [activeId, babas, closingIds, navigate, openBaba2, openingIds]);
-  return {
-    babas,
-    screenIds,
-    readyIds,
-    pendingIds,
-    closingIds,
-    openingIds,
-    openingSkills,
-    loadingIds,
-    unreadIds,
-    receive,
-    frameLoaded,
-    wasReloaded,
-    show,
-    openBaba: openBaba2,
-    giveFile: giveFile2,
-    closeBaba: closeBaba2,
-    deleteBaba: deleteBaba2,
-    resetBaba: resetBaba2,
-    undoBaba: undoBaba2,
-    reloadBaba: reloadBaba2,
-    redrawBaba: redrawBaba2,
-    renameBaba: renameBaba2
-  };
+  return import_react52.useMemo(() => applyRootSettings(settings, prefersDark), [settings, prefersDark]);
 }
 
 // frontend/tab/use-place.ts
 var import_react53 = __toESM(require_react(), 1);
-function urlOf(slug, place, babas) {
+var linkNow = () => location.pathname + location.search;
+function urlOf(place, babas) {
   const route = parseRoute(place);
   const baba = route.kind === "baba" ? babas.find((b) => b.babaId === route.babaId) : undefined;
-  return homePath(slug, baba ? linkOf(baba) : place);
+  return baba ? linkOf(baba) : place;
 }
-function usePlace(slug, initialBabas) {
-  const babasRef = import_react53.useRef(initialBabas);
-  const read = import_react53.useCallback(() => placeOfLink(placeOf(slug, location.pathname), babasRef.current) ?? "/", [slug]);
-  const [address, setAddress] = import_react53.useState(read);
+function usePlace(initial) {
+  const babasRef = import_react53.useRef(initial.babas);
+  const read = import_react53.useCallback(() => placeOfLink(linkNow(), babasRef.current) ?? "/", []);
+  const [address, setAddress] = import_react53.useState(() => {
+    const place = read();
+    return folderOf(place) ? placeIn(place, initial.homeDir ?? null) : place;
+  });
   const addressRef = import_react53.useRef(address);
   addressRef.current = address;
-  const [lostLink] = import_react53.useState(() => {
-    const link = placeOf(slug, location.pathname);
-    return placeOfLink(link, initialBabas) === null ? decodeURIComponent(link.slice(1)) : null;
-  });
+  const [lostLink] = import_react53.useState(() => placeOfLink(linkNow(), initial.babas) === null ? decodeURIComponent(location.pathname.slice(1)) : null);
   const settingsScope = settingsScopeOf(address);
-  const [route, setRoute] = import_react53.useState(() => settingsScope ? "/" : address);
+  const [route, setRoute] = import_react53.useState(() => settingsScope ? placeIn("/", folderOf(address)) : address);
   if (!settingsScope && route !== address) {
     setRoute(address);
   }
-  const navigate = import_react53.useCallback((rawTo, { replace = false } = {}) => {
-    const to = rawTo || "/";
-    if (addressRef.current !== to) {
-      history[replace ? "replaceState" : "pushState"]({ place: to }, "", urlOf(slug, to, babasRef.current));
+  const navigate = import_react53.useCallback((to, { replace = false } = {}) => {
+    const place = replace ? to : placeFrom(addressRef.current, to);
+    if (addressRef.current !== place) {
+      history[replace ? "replaceState" : "pushState"]({ place }, "", urlOf(place, babasRef.current));
     }
-    setAddress(to);
-  }, [slug]);
+    setAddress(place);
+  }, []);
   const relink = import_react53.useCallback((babas) => {
     babasRef.current = babas;
-    const url = urlOf(slug, addressRef.current, babas);
-    if (location.pathname !== url) {
+    const url = urlOf(addressRef.current, babas);
+    if (linkNow() !== url) {
       history.replaceState({ place: addressRef.current }, "", url);
     }
-  }, [slug]);
+  }, []);
   import_react53.useEffect(() => {
     const onPop = (e) => {
       const kept = e.state?.place;
@@ -55033,18 +54831,18 @@ function usePlace(slug, initialBabas) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [read]);
-  return { route, settingsScope, lostLink, navigate, relink };
+  return { address, route, settingsScope, lostLink, navigate, relink };
 }
 
 // frontend/tab/use-seen-babas.ts
 var import_react54 = __toESM(require_react(), 1);
-var seenKey = (slug) => `studio.seen.${slug}`;
-function useSeenBabas(slug, activeId) {
-  const [seen, setSeen] = import_react54.useState(() => (recall(seenKey(slug)) ?? "").split(" ").filter(Boolean));
+var KEY3 = "studio.seen";
+function useSeenBabas(activeId) {
+  const [seen, setSeen] = import_react54.useState(() => (recall(KEY3) ?? "").split(" ").filter(Boolean));
   if (activeId && seen[0] !== activeId) {
     setSeen([activeId, ...seen.filter((id) => id !== activeId)].slice(0, 20));
   }
-  import_react54.useEffect(() => remember(seenKey(slug), seen.join(" ")), [seen, slug]);
+  import_react54.useEffect(() => remember(KEY3, seen.join(" ")), [seen]);
   import_react54.useEffect(() => {
     if (!activeId) {
       return;
@@ -55161,20 +54959,24 @@ function useToasts() {
   return { toasts, notify };
 }
 
-// frontend/tab/use-home-tab.ts
-function useHomeTab(bootstrap, initialHome) {
-  const { slug } = initialHome;
-  const [home, setHome] = import_react58.useState(initialHome);
-  const [skills, setSkills] = import_react58.useState(bootstrap.initial.skills);
-  const [promptware, setPromptware] = import_react58.useState(bootstrap.initial.promptware);
-  const { route, settingsScope, lostLink, navigate, relink } = usePlace(slug, bootstrap.initial.babas);
+// frontend/tab/use-tab.ts
+function useTab(bootstrap) {
+  const { address, route, settingsScope, lostLink, navigate, relink } = usePlace(bootstrap.initial);
   const parsedRoute = import_react58.useMemo(() => parseRoute(route), [route]);
   const activeBabaId = parsedRoute.kind === "baba" ? parsedRoute.babaId : null;
-  const previousBabaId = useSeenBabas(slug, activeBabaId);
+  const previousBabaId = useSeenBabas(activeBabaId);
   const { toasts, notify } = useToasts();
   const { calls: heldCalls, read: readCalls, hear: hearCalls } = useHeldCalls(bootstrap.initial.calls);
   const onEventRef = import_react58.useRef(() => {});
-  const { api, lostConnection, recoverFromVossRestart } = useVossConnection(bootstrap, { onOpen: () => readCalls(api), onEvent: (event) => onEventRef.current(event) }, slug);
+  const refreshRef = import_react58.useRef(async () => {});
+  const refresh = import_react58.useCallback(() => refreshRef.current(), []);
+  const { api, lostConnection, recoverFromVossRestart } = useVossConnection(bootstrap, {
+    onOpen: () => {
+      readCalls(api);
+      refresh();
+    },
+    onEvent: (event) => onEventRef.current(event)
+  });
   const { settings, settingsSnapshot, isEditing, receiveSettings, previewSettings, updateSettings } = useSettings({ bootstrap, api });
   const resolvedDark = useAppearance(settings);
   const { status, setStatus, ...vossActions } = useStatus({
@@ -55183,75 +54985,69 @@ function useHomeTab(bootstrap, initialHome) {
     notify,
     recover: recoverFromVossRestart
   });
-  const refreshRef = import_react58.useRef(async () => {});
-  const refresh = import_react58.useCallback(() => refreshRef.current(), []);
-  const { receive, wasReloaded, ...babaLife } = useBabas({
-    bootstrap,
-    slug,
-    homeDir: home.path,
-    activeId: activeBabaId,
-    api,
-    notify,
-    navigate,
-    refresh
-  });
-  const { babas, openBaba } = babaLife;
-  import_react58.useEffect(() => relink(babas), [babas, relink, route, settingsScope]);
+  const { receive, wasReloaded, ...babaLife } = useBabas({ bootstrap, activeId: activeBabaId, api, notify, navigate, refresh });
+  const { babas, newBaba, openBaba } = babaLife;
+  import_react58.useEffect(() => relink(babas), [babas, relink, address]);
+  const here = folderOf(address) ?? babas.find((baba) => baba.babaId === activeBabaId)?.homeDir ?? folderOf(route);
+  const { folders, worktrees, skills: skillsIn, look, lookEverywhere, refresh: refreshFolders, forget } = useFolders(api, bootstrap.initial, here);
   import_react58.useEffect(() => {
     if (lostLink) {
-      notify(`This home has no baba named ${lostLink}`);
+      notify(`This voss has no baba named ${lostLink}`);
     }
   }, [lostLink, notify]);
-  const refreshHome = import_react58.useCallback(async () => {
+  refreshRef.current = async () => {
     try {
-      const next = await readHome(api, slug);
-      if (!next.home) {
-        location.reload();
-        return;
+      const [listed, nextStatus, nextSettings] = await Promise.all([listBabas2(api), readStatus(api), readSettings(api), refreshFolders()]);
+      receive(listed.babas);
+      if (nextStatus) {
+        setStatus(nextStatus);
       }
-      setHome(next.home);
-      if (next.skills) {
-        setSkills(next.skills);
-      }
-      if (next.promptware) {
-        setPromptware(next.promptware);
-      }
-      if (next.babas) {
-        receive(next.babas);
-      }
-      if (next.status) {
-        setStatus(next.status);
-      }
-      if (next.settings) {
-        receiveSettings(next.settings);
+      if (nextSettings) {
+        receiveSettings(nextSettings);
       }
     } catch {}
-  }, [api, receive, receiveSettings, setStatus, slug]);
-  refreshRef.current = refreshHome;
+  };
+  const rescan = import_react58.useCallback(() => {
+    forget();
+    return refresh();
+  }, [forget, refresh]);
   onEventRef.current = (event) => {
     if (event.type === "settings_changed") {
       if (!isEditing()) {
-        refreshHome();
+        refresh();
       }
     } else if (hearCalls(event)) {} else if (event.type === "baba_reloaded" && event.payload) {
       wasReloaded(event.payload.babaId);
-      refreshHome();
+      refresh();
+    } else if (event.type === "skills_changed") {
+      rescan();
     } else if (event.type !== "audit_event") {
-      refreshHome();
+      refresh();
     }
   };
   import_react58.useEffect(() => {
-    document.title = tabTitle(parsedRoute, home, bootstrap.vossName, babas);
-  }, [parsedRoute, babas, bootstrap.vossName, home]);
-  const skillEntries = import_react58.useMemo(() => skillEntriesOf(skills, promptware?.skills ?? [], babas), [babas, skills, promptware]);
-  const continueSkill = import_react58.useCallback((entry) => void openBaba(entry.skill, entry.babas[0]?.babaId), [openBaba]);
+    document.title = tabTitle(parsedRoute, here ? folderAt(folders, here) : null, bootstrap.vossName, babas);
+  }, [parsedRoute, babas, bootstrap.vossName, folders, here]);
+  const entriesIn = import_react58.useMemo(() => new Map([...skillsIn].map(([path, { skills, promptware }]) => [path, skillEntriesOf(skills, promptware, babas.filter((baba) => baba.homeDir === path))])), [babas, skillsIn]);
+  const continueSkill = import_react58.useCallback((entry) => {
+    if (entry.babas[0]) {
+      openBaba(entry.babas[0]);
+    } else if (here) {
+      newBaba(entry.skill, here);
+    }
+  }, [here, newBaba, openBaba]);
   const studio = {
     bootstrap,
     route,
     navigate,
-    home,
-    skills,
-    skillEntries,
+    here,
+    folders,
+    worktrees,
+    skills: here && skillsIn.get(here)?.skills || [],
+    skillEntries: here && entriesIn.get(here) || [],
+    entriesIn,
+    look,
+    lookEverywhere,
     ...babaLife,
     status,
     heldCalls,
@@ -55264,19 +55060,16 @@ function useHomeTab(bootstrap, initialHome) {
     continueSkill,
     ...vossActions,
     notify,
-    refreshHome
+    rescan
   };
   return { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts };
 }
 
 // frontend/studio.tsx
 var jsx_dev_runtime61 = __toESM(require_jsx_dev_runtime(), 1);
-function Studio({
-  bootstrap,
-  initialHome
-}) {
-  const { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts } = useHomeTab(bootstrap, initialHome);
-  const alone = parsedRoute.kind === "home";
+function Studio({ bootstrap }) {
+  const { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts } = useTab(bootstrap);
+  const alone = parsedRoute.kind === "palette";
   const page = pageOf(parsedRoute);
   return /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(StudioContext.Provider, {
     value: studio,
@@ -55318,8 +55111,7 @@ function Studio({
                   children: /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(StudioPage, {
                     scope: page,
                     children: page.view === "audit" ? /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(AuditPage, {
-                      skill: page.kind === "skill" ? page.skillSlug : undefined,
-                      voss: page.kind === "voss"
+                      skill: page.kind === "skill" ? page.skillSlug : undefined
                     }, page.kind, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime61.jsxDEV(SkillPage, {}, undefined, false, undefined, this)
                   }, undefined, false, undefined, this)
                 }, undefined, false, undefined, this),
@@ -55346,61 +55138,8 @@ function Studio({
   }, undefined, false, undefined, this);
 }
 
-// frontend/voss-page.tsx
-var jsx_dev_runtime62 = __toESM(require_jsx_dev_runtime(), 1);
-function VossPage({ bootstrap }) {
-  const { calls, read: readCalls, hear: hearCalls } = useHeldCalls(bootstrap.initial.calls);
-  const { toasts, notify } = useToasts();
-  useAppearance(bootstrap.settings);
-  const { api, lostConnection } = useVossConnection(bootstrap, {
-    onOpen: () => {
-      voss.refresh();
-      readCalls(api);
-    },
-    onEvent: (event) => {
-      if (!hearCalls(event)) {
-        voss.hear(event);
-      }
-    }
-  });
-  const voss = useVoss(bootstrap, api, true);
-  usePaletteKey(null, () => {
-    if (!isPaletteCovered()) {
-      document.querySelector('[data-slot="palette-field"]')?.focus();
-    }
-  });
-  return /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("main", {
-    "data-slot": "voss-page",
-    className: "relative h-dvh min-h-64 overflow-hidden bg-well text-body text-foreground",
-    children: [
-      /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(PaletteStage, {
-        children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Palette, {
-          bootstrap,
-          api,
-          holdings: voss,
-          own: null,
-          alone: true,
-          lostConnection,
-          onProblem: notify,
-          onClose: () => {}
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Corner, {
-        children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(HeldCalls, {
-          calls,
-          api,
-          notify
-        }, undefined, false, undefined, this)
-      }, undefined, false, undefined, this),
-      /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Toasts, {
-        toasts
-      }, undefined, false, undefined, this)
-    ]
-  }, undefined, true, undefined, this);
-}
-
 // frontend/main.tsx
-var jsx_dev_runtime63 = __toESM(require_jsx_dev_runtime(), 1);
+var jsx_dev_runtime62 = __toESM(require_jsx_dev_runtime(), 1);
 
 class StudioErrorBoundary extends import_react59.Component {
   state = { error: null };
@@ -55410,22 +55149,22 @@ class StudioErrorBoundary extends import_react59.Component {
   componentDidCatch(_error, _info) {}
   render() {
     if (this.state.error) {
-      return /* @__PURE__ */ jsx_dev_runtime63.jsxDEV("div", {
+      return /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("div", {
         className: "flex h-dvh w-full items-center justify-center bg-background p-6 text-foreground",
-        children: /* @__PURE__ */ jsx_dev_runtime63.jsxDEV("div", {
+        children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("div", {
           className: "flex max-w-md flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm",
           children: [
-            /* @__PURE__ */ jsx_dev_runtime63.jsxDEV("h1", {
+            /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("h1", {
               className: "text-title font-semibold tracking-tight",
               children: "Baba Studio encountered an error"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime63.jsxDEV("p", {
+            /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("p", {
               className: "font-mono text-meta text-muted-foreground break-words",
               children: this.state.error.message || "Unexpected render error"
             }, undefined, false, undefined, this),
-            /* @__PURE__ */ jsx_dev_runtime63.jsxDEV("div", {
+            /* @__PURE__ */ jsx_dev_runtime62.jsxDEV("div", {
               className: "flex gap-2",
-              children: /* @__PURE__ */ jsx_dev_runtime63.jsxDEV(Button, {
+              children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Button, {
                 size: "sm",
                 onClick: () => location.reload(),
                 children: "Reload studio"
@@ -55446,13 +55185,9 @@ window.addEventListener("pageshow", (e) => {
   }
 });
 if (root4 && bootstrap) {
-  const home = bootstrap.initial.homeSlug ? bootstrap.initial.homes[0] : undefined;
-  import_client3.createRoot(root4).render(/* @__PURE__ */ jsx_dev_runtime63.jsxDEV(StudioErrorBoundary, {
-    children: /* @__PURE__ */ jsx_dev_runtime63.jsxDEV(TooltipProvider2, {
-      children: home ? /* @__PURE__ */ jsx_dev_runtime63.jsxDEV(Studio, {
-        bootstrap,
-        initialHome: home
-      }, undefined, false, undefined, this) : /* @__PURE__ */ jsx_dev_runtime63.jsxDEV(VossPage, {
+  import_client3.createRoot(root4).render(/* @__PURE__ */ jsx_dev_runtime62.jsxDEV(StudioErrorBoundary, {
+    children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(TooltipProvider2, {
+      children: /* @__PURE__ */ jsx_dev_runtime62.jsxDEV(Studio, {
         bootstrap
       }, undefined, false, undefined, this)
     }, undefined, false, undefined, this)

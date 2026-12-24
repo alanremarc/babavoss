@@ -18,48 +18,44 @@ import (
 
 var _ contracts.AuditLog = (*FileAuditLog)(nil)
 
-// FileAuditLog persists append-only per-baba audit events at audit/<babaId>.jsonl.
+const logFile = "log.jsonl"
+
+// FileAuditLog keeps the log of each baba in the baba's own folder.
 type FileAuditLog struct {
 	mu  sync.Mutex
 	dir string
 }
 
-// NewFileAuditLog creates a FileAuditLog rooted at paths.AuditDir.
+// NewFileAuditLog creates a log beside the babas at paths.
 func NewFileAuditLog(paths DataPaths) *FileAuditLog {
-	return &FileAuditLog{dir: paths.AuditDir}
+	return &FileAuditLog{dir: paths.BabasDir}
 }
 
-func (s *FileAuditLog) auditPath(babaID string) string {
-	return filepath.Join(s.dir, babaID+".jsonl")
+func (s *FileAuditLog) logPath(babaID string) string {
+	return filepath.Join(s.dir, babaID, logFile)
 }
 
-// Append writes a single JSONL audit event line for event.BabaID.
+// Append writes one line for event.BabaID. A baba that has no folder is gone or never kept, and what happens to it still
+// must not bring one back.
 func (s *FileAuditLog) Append(ctx context.Context, event contracts.AuditEvent) error {
 	if err := ctx.Err(); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return err
 	}
 	line, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
-	line = append(line, '\n')
-
-	f, err := os.OpenFile(s.auditPath(event.BabaID), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := os.OpenFile(s.logPath(event.BabaID), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	_, writeErr := f.Write(line)
-	closeErr := f.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	return closeErr
+	_, err = f.Write(append(line, '\n'))
+	return errors.Join(err, f.Close())
 }
 
 func (s *FileAuditLog) readFileLines(filePath string) ([]contracts.AuditEvent, error) {
@@ -100,7 +96,7 @@ func (s *FileAuditLog) Read(ctx context.Context, babaID string) ([]contracts.Aud
 	defer s.mu.Unlock()
 
 	if babaID != "" {
-		return s.readFileLines(s.auditPath(babaID))
+		return s.readFileLines(s.logPath(babaID))
 	}
 
 	entries, err := os.ReadDir(s.dir)
@@ -113,10 +109,10 @@ func (s *FileAuditLog) Read(ctx context.Context, babaID string) ([]contracts.Aud
 
 	all := make([]contracts.AuditEvent, 0)
 	for _, entry := range entries {
-		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+		if !entry.IsDir() {
 			continue
 		}
-		rows, err := s.readFileLines(filepath.Join(s.dir, entry.Name()))
+		rows, err := s.readFileLines(s.logPath(entry.Name()))
 		if err != nil {
 			return nil, err
 		}

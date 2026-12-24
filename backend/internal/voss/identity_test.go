@@ -23,7 +23,7 @@ func TestRename(t *testing.T) {
 	}
 
 	b.act(b.v, id, "inc", 0)
-	if _, err := b.v.resetBaba(context.Background(), id, ""); err != nil {
+	if _, err := b.v.resetBaba(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
 	if row := b.row(b.v, id); row.Name != "Q3 numbers" {
@@ -31,7 +31,7 @@ func TestRename(t *testing.T) {
 	}
 	b.close(b.v, id)
 
-	if _, err := b.v.renameBaba(context.Background(), id, "", ""); err != nil {
+	if _, err := b.v.renameBaba(context.Background(), id, ""); err != nil {
 		t.Fatal(err)
 	}
 	if row := b.row(b.v, id); row.Name == "" || row.Name == "Q3 numbers" || row.Gen != 2 {
@@ -71,10 +71,33 @@ func TestChangeAvatar(t *testing.T) {
 	}
 
 	// Its first name is enough for it to be as it was born, but not while it has another image.
-	if _, err := b.v.renameBaba(context.Background(), id, "", "Ann"); err != nil {
+	if _, err := b.v.renameBaba(context.Background(), id, "Ann"); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := b.v.renameBaba(context.Background(), id, "", ""); err != nil || res.Name != born.Name || !b.saved(id).Chosen {
+	if res, err := b.v.renameBaba(context.Background(), id, ""); err != nil || res.Name != born.Name || !b.saved(id).Chosen {
 		t.Fatalf("named %+v %v", res, err)
+	}
+}
+
+func TestRenameRefusesATakenName(t *testing.T) {
+	b := newCounterBench(t)
+	one, two := b.open(b.v, ""), b.open(b.v, "")
+	was := b.row(b.v, two).Name
+	rename := func(id, name string) (int, string) {
+		return b.api(b.info, "POST", "/__api/babas/"+id+"/rename", map[string]any{"name": name})
+	}
+	if status, body := rename(one, "Q3 numbers"); status != 200 {
+		t.Fatalf("rename = %d %s", status, body)
+	}
+	for _, name := range []string{"Q3 numbers", "q3  NUMBERS", "q3-numbers"} {
+		if status, body := rename(two, name); status != 400 || !strings.Contains(body, "taken by another baba of this voss") {
+			t.Fatalf("rename to %q = %d %s", name, status, body)
+		}
+	}
+	if row := b.row(b.v, two); row.Name != was {
+		t.Fatalf("a refused name stayed: %+v", row)
+	}
+	if status, body := rename(one, "Q3 Numbers"); status != 200 { // its own name is free for it
+		t.Fatalf("rename = %d %s", status, body)
 	}
 }

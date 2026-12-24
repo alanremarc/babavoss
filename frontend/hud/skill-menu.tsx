@@ -1,4 +1,4 @@
-// The menu of the firmware of a home: what it is for, a new baba from it, and its pages
+// The menu of the firmware of a folder: what it is for, a new baba from it, and its pages
 
 import { type SkillEntry, skillPageOf } from "../core/skill-entry.ts"
 import { skillPlace } from "../core/studio-routes.ts"
@@ -12,7 +12,7 @@ export function SkillMenu({
   close,
 }: {
   readonly entry: SkillEntry
-  /** Shows a page of its home. */
+  /** Shows a page of it, in its folder. */
   readonly go: (place: string) => void
   /** Makes a new baba from it. */
   readonly onNew: () => void

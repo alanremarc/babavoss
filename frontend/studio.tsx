@@ -1,8 +1,8 @@
-// One home in one browser tab: the screens of its babas, its pages, and the HUD over them
+// Baba Studio in one browser tab: the screens of its babas, its pages, and the HUD over them
 
 import { CircleAlertIcon } from "lucide-react"
 import { Alert, AlertTitle } from "babavoss/ui"
-import type { ApiHomeSummary, StudioBootstrap } from "../sdk/contracts/index.ts"
+import type { StudioBootstrap } from "../sdk/contracts/index.ts"
 import { pageOf } from "./core/studio-routes.ts"
 import { Hud } from "./hud/hud.tsx"
 import { AuditPage } from "./pages/audit/audit-page.tsx"
@@ -12,17 +12,11 @@ import { SkillPage } from "./pages/skills/skill-page.tsx"
 import { StudioPage } from "./pages/studio-page.tsx"
 import { Toasts } from "./parts/toasts.tsx"
 import { StudioContext } from "./tab/context.ts"
-import { useHomeTab } from "./tab/use-home-tab.ts"
+import { useTab } from "./tab/use-tab.ts"
 
-export function Studio({
-  bootstrap,
-  initialHome,
-}: {
-  readonly bootstrap: StudioBootstrap
-  readonly initialHome: ApiHomeSummary
-}) {
-  const { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts } = useHomeTab(bootstrap, initialHome)
-  const alone = parsedRoute.kind === "home"
+export function Studio({ bootstrap }: { readonly bootstrap: StudioBootstrap }) {
+  const { studio, parsedRoute, activeBabaId, settingsScope, previousBabaId, lostConnection, toasts } = useTab(bootstrap)
+  const alone = parsedRoute.kind === "palette"
   const page = pageOf(parsedRoute)
 
   return (
@@ -53,11 +47,7 @@ export function Studio({
               <section className="absolute inset-0 z-10 flex min-h-0 flex-col bg-background">
                 <StudioPage scope={page}>
                   {page.view === "audit" ? (
-                    <AuditPage
-                      key={page.kind}
-                      skill={page.kind === "skill" ? page.skillSlug : undefined}
-                      voss={page.kind === "voss"}
-                    />
+                    <AuditPage key={page.kind} skill={page.kind === "skill" ? page.skillSlug : undefined} />
                   ) : (
                     <SkillPage />
                   )}

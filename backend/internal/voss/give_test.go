@@ -51,7 +51,7 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 	if saved := b.saved(given.BabaID); saved.Version != given.Version || saved.Form != "test/1" || saved.Skill != "tally" {
 		t.Fatalf("saved %+v", saved)
 	}
-	if code, _ := b.v.saves.Code(b.home, given.BabaID); code.Path != file || code.About.Description != "Counts its actions" {
+	if code, _ := b.v.saves.Code(given.BabaID); code.Path != file || code.About.Description != "Counts its actions" {
 		t.Fatalf("code record %+v", code)
 	}
 
@@ -69,13 +69,11 @@ func TestGiveToNothingMakesABabaAndRemembersThePath(t *testing.T) {
 		t.Fatalf("open tally = %+v, %v", opened, err)
 	}
 	other, err := v.listSkills(context.Background(), t.TempDir(), contracts.ScopeAll)
-	if err != nil || len(other.Skills) != 0 {
-		t.Fatalf("another home knows %+v, %v", other, err)
+	if err != nil || len(other.Skills) != 1 || other.Skills[0].Name != "tally" {
+		t.Fatalf("another folder knows %+v, %v", other, err)
 	}
-	for _, folder := range []string{".baba", "skills"} {
-		if raw, _ := os.ReadFile(filepath.Join(b.home, folder, "given.json")); raw != nil {
-			t.Fatal("the paths were written into the home")
-		}
+	if entries, err := os.ReadDir(b.home); err != nil || len(entries) != 1 {
+		t.Fatalf("the voss wrote into the folder: %v, %v", entries, err)
 	}
 }
 
@@ -96,6 +94,15 @@ func TestABabaWithoutAScreenHasAPageThatSaysSo(t *testing.T) {
 	}
 }
 
+func TestAGivenFileOfASkillIsNotRemembered(t *testing.T) {
+	b := newCounterBench(t)
+	given, _ := b.give(filepath.Join(b.dist, "blueprint.js"), "", http.StatusOK)
+	b.expect(b.v, given.BabaID, "v1", 0, 0)
+	if paths, err := b.v.given.Paths(); err != nil || len(paths) != 0 {
+		t.Fatalf("remembered %v, %v", paths, err)
+	}
+}
+
 func TestGiveRefusesWhatIsNoFirmware(t *testing.T) {
 	b := newCounterBench(t)
 	broken := b.file("broken.js", `throw new Error("half a build")`)
@@ -104,20 +111,19 @@ func TestGiveRefusesWhatIsNoFirmware(t *testing.T) {
 	}
 	b.give(broken+".gone", "", http.StatusNotFound)
 	b.give("blueprint.js", "", http.StatusBadRequest)
-	if given, err := b.v.given.Paths(b.home); err != nil || len(given) != 0 {
+	if given, err := b.v.given.Paths(); err != nil || len(given) != 0 {
 		t.Fatalf("remembered %v, %v", given, err)
 	}
 }
 
-func TestGivenFileWinsOverADiscoveredOne(t *testing.T) {
+func TestABabaOfAGivenFileFollowsTheFile(t *testing.T) {
 	b := newCounterBench(t)
 	old := b.open(b.v, "")
 	b.act(b.v, old, "inc", 0)
 	given, _ := b.give(b.file("mine.js", counterJS("mine", takesState)), "", http.StatusOK)
 	b.expect(b.v, given.BabaID, "mine", 0, 0)
-	b.expect(b.v, b.open(b.v, ""), "mine", 0, 0)
+	b.expect(b.v, b.open(b.v, ""), "v1", 0, 0) // the folder's own skill of that name stands before a given file
 
-	// A baba that came from the skill folder goes on following it.
 	b.built(counterJS("v2", takesState))
 	b.expect(b.v, old, "v2", 1, 1)
 	b.expect(b.v, given.BabaID, "mine", 0, 0)

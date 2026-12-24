@@ -1,4 +1,4 @@
-// Unit specs for the home's list of babas: names, order, the last change in words, and how long ago
+// Unit specs for the list of babas: names, order, the last change in words, and how long ago
 
 import { describe, expect, test } from "bun:test"
 import {
@@ -31,6 +31,7 @@ function baba(babaId: string, more: Partial<ApiBabaSummary> = {}): ApiBabaSummar
     saved: true,
     avatar: "",
     blueprintAvatar: "",
+    address: `rocinante/${babaId}`,
     ...more,
   }
 }

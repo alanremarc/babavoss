@@ -1,4 +1,4 @@
-// Entrypoint: mounts the home the address names, or the voss's own page when it names none
+// Entrypoint: mounts Baba Studio with what the voss put into the page
 
 import "./styles.css"
 import { Component, type ErrorInfo, type ReactNode } from "react"
@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client"
 import { Button, TooltipProvider } from "babavoss/ui"
 import type { StudioBootstrap } from "../sdk/contracts/index.ts"
 import { Studio } from "./studio.tsx"
-import { VossPage } from "./voss-page.tsx"
 
 declare global {
   interface Window {
@@ -55,7 +54,7 @@ class StudioErrorBoundary extends Component<{ readonly children: ReactNode }, Bo
 const root = document.getElementById("root")
 const bootstrap = window.__STUDIO__
 
-// Going back to a home this tab left would revive frames whose sockets are gone, so load it fresh.
+// Going back to a Studio this tab left would revive frames whose sockets are gone, so load it fresh.
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) {
     location.reload()
@@ -63,15 +62,10 @@ window.addEventListener("pageshow", (e) => {
 })
 
 if (root && bootstrap) {
-  const home = bootstrap.initial.homeSlug ? bootstrap.initial.homes[0] : undefined
   createRoot(root).render(
     <StudioErrorBoundary>
       <TooltipProvider>
-        {home ? (
-          <Studio bootstrap={bootstrap} initialHome={home} />
-        ) : (
-          <VossPage bootstrap={bootstrap} />
-        )}
+        <Studio bootstrap={bootstrap} />
       </TooltipProvider>
     </StudioErrorBoundary>,
   )

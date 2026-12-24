@@ -1,18 +1,12 @@
 // HTTP bodies to list, open, close, reload, reset, name, and draw babas.
 package contracts
 
-// ApiHomeRequest names the home a request is about: its slug or its folder. The routes about one baba take it as
-// their body when they need nothing else.
-type ApiHomeRequest struct {
-	Home    string `json:"home,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
-}
-
 // ApiBabaSummary is a baba row returned by GET /__api/babas.
 type ApiBabaSummary struct {
-	BabaID    string     `json:"babaId"`
-	Skill     string     `json:"skill"`
-	Title     string     `json:"title,omitempty"`
+	BabaID string `json:"babaId"`
+	Skill  string `json:"skill"`
+	Title  string `json:"title,omitempty"`
+	// HomeDir is the folder the baba points at.
 	HomeDir   string     `json:"homeDir"`
 	Status    BabaStatus `json:"status"`
 	Open      bool       `json:"open,omitempty"`
@@ -36,8 +30,8 @@ type ApiBabaSummary struct {
 	UpdateFailed string `json:"updateFailed,omitempty"`
 	// RunsElsewhere is set while another voss runs this baba.
 	RunsElsewhere bool `json:"runsElsewhere,omitempty"`
-	// Address names the baba from the outside in: "voss/home/baba". Empty while its home is not known to the voss.
-	Address string `json:"address,omitempty"`
+	// Address names the baba from the outside in: "voss/baba".
+	Address string `json:"address"`
 }
 
 // ApiBabasResponse is returned by GET /__api/babas.
@@ -46,7 +40,7 @@ type ApiBabasResponse struct {
 	Babas   []ApiBabaSummary `json:"babas"`
 }
 
-// ApiAddressResponse is returned by GET /__api/address?target=<address>&homeDir=<dir>. BabaID is empty when a single
+// ApiAddressResponse is returned by GET /__api/address?target=<address>. BabaID is empty when a single
 // word names no baba, for it may be a skill.
 type ApiAddressResponse struct {
 	BabaID string `json:"babaId"`
@@ -54,9 +48,9 @@ type ApiAddressResponse struct {
 
 // ApiOpenBabaRequest is sent to POST /__api/babas.
 type ApiOpenBabaRequest struct {
-	Skill   string `json:"skill"`
-	BabaID  string `json:"babaId,omitempty"`
-	Home    string `json:"home,omitempty"`
+	Skill  string `json:"skill"`
+	BabaID string `json:"babaId,omitempty"`
+	// HomeDir is the folder a new baba points at.
 	HomeDir string `json:"homeDir,omitempty"`
 }
 
@@ -73,11 +67,10 @@ type ApiOpenBabaResponse struct {
 }
 
 // ApiGiveRequest is sent to POST /__api/give. File is the absolute path of a firmware. Without To, the voss makes a new
-// baba from it in the home; with To, that baba takes it as its firmware.
+// baba from it that points at HomeDir; with To, that baba takes it as its firmware.
 type ApiGiveRequest struct {
 	File    string `json:"file"`
 	To      string `json:"to,omitempty"`
-	Home    string `json:"home,omitempty"`
 	HomeDir string `json:"homeDir,omitempty"`
 }
 
@@ -118,9 +111,7 @@ type ApiResetBabaResponse struct {
 
 // ApiUndoRequest is the body of POST /__api/babas/<babaId>/undo. Without a gen the newest snapshot is put back.
 type ApiUndoRequest struct {
-	Gen     *int   `json:"gen,omitempty"`
-	Home    string `json:"home,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
+	Gen *int `json:"gen,omitempty"`
 }
 
 // ApiUndoResponse is returned by POST /__api/babas/<babaId>/undo.
@@ -156,9 +147,7 @@ type ApiSnapshotsResponse struct {
 
 // ApiRenameBabaRequest is the body of POST /__api/babas/<babaId>/rename. An empty name brings back the one from birth.
 type ApiRenameBabaRequest struct {
-	Name    string `json:"name"`
-	Home    string `json:"home,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
+	Name string `json:"name"`
 }
 
 // ApiRenameBabaResponse is returned by POST /__api/babas/<babaId>/rename.
@@ -170,9 +159,7 @@ type ApiRenameBabaResponse struct {
 
 // ApiAvatarBabaRequest is the body of POST /__api/babas/<babaId>/avatar. Without an SVG the baba gets a newly drawn avatar.
 type ApiAvatarBabaRequest struct {
-	SVG     string `json:"svg,omitempty"`
-	Home    string `json:"home,omitempty"`
-	HomeDir string `json:"homeDir,omitempty"`
+	SVG string `json:"svg,omitempty"`
 }
 
 // ApiAvatarBabaResponse is returned by POST /__api/babas/<babaId>/avatar.

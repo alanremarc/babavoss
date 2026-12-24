@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
@@ -41,15 +40,8 @@ func TestPlaceOfATypedPath(t *testing.T) {
 			t.Errorf("place %q = %+v", typed, got)
 		}
 	}
-	if home, err := b.v.homes.GetByPath(t.Context(), work); err != nil || home != nil {
-		t.Fatalf("asking made a home: %+v, %v", home, err)
-	}
 	if got := b.place("~", 200); got.Path != user || got.Kind != contracts.PlaceFolder {
 		t.Errorf("place ~ = %+v", got)
-	}
-	b.open(b.v, "")
-	if got := b.place(b.home, 200); got.Slug == "" {
-		t.Errorf("a home is not known as one: %+v", got)
 	}
 
 	file := b.file("tally.js", scopeJS("tally"))
@@ -59,7 +51,7 @@ func TestPlaceOfATypedPath(t *testing.T) {
 	if got := b.place(filepath.Join(b.dist, "blueprint.js"), 200); got.Name != "counter" {
 		t.Errorf("place of built firmware = %+v", got)
 	}
-	if given, err := b.v.given.Paths(b.home); err != nil || len(given) != 0 {
+	if given, err := b.v.given.Paths(); err != nil || len(given) != 0 {
 		t.Errorf("asking gave the file: %v, %v", given, err)
 	}
 
@@ -72,7 +64,7 @@ func TestPlaceOfATypedPath(t *testing.T) {
 	}
 }
 
-func TestHomesTellTheWorktreesNobodyOpened(t *testing.T) {
+func TestFoldersTellTheWorktreesNoBabaPointsAt(t *testing.T) {
 	b := newCounterBench(t)
 	repo := filepath.Join(t.TempDir(), "shop")
 	worktree := func(name, branch string) string {
@@ -89,14 +81,14 @@ func TestHomesTellTheWorktreesNobodyOpened(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list := func() (homes, worktrees []string) {
+	list := func() (folders, worktrees []string) {
 		t.Helper()
-		all, err := b.v.listHomes(t.Context(), "")
+		all, err := b.v.listFolders(t.Context(), "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, home := range all.Homes {
-			homes = append(homes, home.Branch)
+		for _, at := range all.Folders {
+			folders = append(folders, at.Path+" "+at.Branch)
 		}
 		for _, at := range all.Worktrees {
 			if at.RepoRoot != repo || at.IsWorktree != (at.Path != repo) {
@@ -104,16 +96,18 @@ func TestHomesTellTheWorktreesNobodyOpened(t *testing.T) {
 			}
 			worktrees = append(worktrees, at.Path+" "+at.Branch)
 		}
-		return homes, worktrees
+		return folders, worktrees
 	}
+	b.open(b.v, "")
 	if _, worktrees := list(); len(worktrees) != 0 {
-		t.Fatalf("no home is in the repository, and it lists %v", worktrees)
+		t.Fatalf("no baba points into the repository, and it lists %v", worktrees)
 	}
-	if _, err := b.v.addHome(t.Context(), contracts.ApiAddHomeRequest{Path: opened}); err != nil {
+	makeSkill(t, opened, "counter", counterJS("v1", takesState))
+	if _, err := b.v.openBaba(t.Context(), contracts.ApiOpenBabaRequest{Skill: "counter", HomeDir: opened}); err != nil {
 		t.Fatal(err)
 	}
-	homes, worktrees := list()
-	if want := []string{repo + " main", waiting + " fix/cart"}; !slices.Contains(homes, "feat/hud") || !slices.Equal(worktrees, want) {
-		t.Fatalf("homes on %s, not opened: %v, want %v", strings.Join(homes, " "), worktrees, want)
+	folders, worktrees := list()
+	if want := []string{repo + " main", waiting + " fix/cart"}; !slices.Contains(folders, opened+" feat/hud") || !slices.Equal(worktrees, want) {
+		t.Fatalf("folders %v, worktrees %v, want %v", folders, worktrees, want)
 	}
 }

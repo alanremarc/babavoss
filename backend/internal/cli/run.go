@@ -34,7 +34,7 @@ type Deps struct {
 // exitWaiting means the operation has not finished: a host call waits for the person's answer.
 const exitWaiting = 4
 
-// session is one command on its way: what was asked, from which home, and the voss that answers.
+// session is one command on its way: what was asked, from which folder, and the voss that answers.
 type session struct {
 	Deps
 	command
@@ -140,7 +140,7 @@ func orCurrent(path string) string {
 	return path
 }
 
-// findAddressed puts a babaId in place of every address the command names, such as "foru" or "cl/foru".
+// findAddressed puts a babaId in place of every address the command names, such as "foru" or "desk/foru".
 func (s *session) findAddressed(ctx context.Context) error {
 	id, err := s.babaAt(ctx, s.BabaID)
 	if err != nil {
@@ -167,7 +167,7 @@ func (s *session) babaAt(ctx context.Context, target string) (string, error) {
 	if strings.TrimSpace(target) == "" {
 		return target, nil
 	}
-	query := url.Values{"target": {target}, "homeDir": {s.homeDir}}
+	query := url.Values{"target": {target}}
 	res, _, err := fetch[contracts.ApiAddressResponse](ctx, s, http.MethodGet, "/__api/address?"+query.Encode(), nil, fmt.Sprintf("No baba at %q", target))
 	if err != nil {
 		return "", err

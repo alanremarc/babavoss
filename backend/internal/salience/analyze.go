@@ -336,7 +336,7 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 	}
 
 	summary := SkillSummary{
-		At:           "/skills/" + input.Slug,
+		At:           "/-/skills/" + input.Slug,
 		Slug:         input.Slug,
 		Title:        title,
 		Path:         input.Path,
@@ -364,7 +364,7 @@ func AnalyzePromptSkill(input AnalyzeSkillInput) AnalyzedSkill {
 	}
 
 	detail := SkillDetailView{
-		At:           "/skills/" + input.Slug,
+		At:           "/-/skills/" + input.Slug,
 		Slug:         input.Slug,
 		Title:        title,
 		Path:         input.Path,

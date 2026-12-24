@@ -1,4 +1,4 @@
-// `baba list` and `baba skills`: what the home has.
+// `baba list` and `baba skills`: what the voss has, and what this folder can make.
 package cli
 
 import (
@@ -28,7 +28,7 @@ func (s *session) skills(ctx context.Context) (int, error) {
 	})
 }
 
-// skillLine says which firmware a home can use and, in its own words, when to make a baba from it, or why it is broken.
+// skillLine says which firmware a folder can use and, in its own words, when to make a baba from it, or why it is broken.
 func skillLine(skill contracts.ApiSkillSummary) string {
 	line := "  " + skill.Name
 	if what := strings.TrimSpace(skill.Description); what != "" {
@@ -65,22 +65,21 @@ func (s *session) list(ctx context.Context) (int, error) {
 				p.Route,
 				p.StudioURL,
 			)
-			for _, line := range describeBaba(p, time.Now()) {
+			for _, line := range describeBaba(p, s.homeDir, time.Now()) {
 				fmt.Fprintf(s.Stdout, "      %s\n", line)
 			}
 		}
 	})
 }
 
-// describeBaba says what a list row cannot: what the baba is called, who changed it last, and what keeps it from running or updating.
-func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
+// describeBaba says what a list row cannot: what the baba is called, who changed it last, and what folder other than here it points at, and
+// what keeps it from running or updating.
+func describeBaba(p contracts.ApiBabaSummary, here string, now time.Time) []string {
 	parts := make([]string, 0, 3)
 	if p.Name != "" {
 		parts = append(parts, p.Name)
 	}
-	if p.Address != "" {
-		parts = append(parts, "at "+p.Address)
-	}
+	parts = append(parts, "at "+p.Address)
 	if p.Title != "" {
 		parts = append(parts, strconv.Quote(p.Title))
 	}
@@ -94,9 +93,9 @@ func describeBaba(p contracts.ApiBabaSummary, now time.Time) []string {
 		}
 		parts = append(parts, change)
 	}
-	lines := make([]string, 0, 3)
-	if len(parts) > 0 {
-		lines = append(lines, strings.Join(parts, "  "))
+	lines := []string{strings.Join(parts, "  ")}
+	if p.HomeDir != here {
+		lines = append(lines, "in "+p.HomeDir)
 	}
 	if p.RunsElsewhere {
 		lines = append(lines, "runs in another voss on this computer")

@@ -16,13 +16,12 @@ const defaultVossPort = 7777
 // DataPaths holds the paths of the data folder (~/.babavoss).
 type DataPaths struct {
 	Root              string
+	BabasDir          string
 	VossFile          string
 	VossLogFile       string
 	SettingsFile      string
-	HomesFile         string
 	GivenFile         string
 	OpenBabasFile     string
-	AuditDir          string
 	AuditSettingsFile string
 	JournalFile       string
 	JournalsDir       string
@@ -64,13 +63,12 @@ func ResolveDataDir(override string) DataPaths {
 
 	return DataPaths{
 		Root:              root,
+		BabasDir:          filepath.Join(root, "babas"),
 		VossFile:          filepath.Join(runtimeDir, "voss.json"),
 		VossLogFile:       filepath.Join(runtimeDir, "voss.log"),
 		SettingsFile:      filepath.Join(configDir, "settings.json"),
-		HomesFile:         filepath.Join(configDir, "homes.json"),
 		GivenFile:         filepath.Join(configDir, "given.json"),
 		OpenBabasFile:     filepath.Join(stateDir, "open.json"),
-		AuditDir:          filepath.Join(stateDir, "audit"),
 		AuditSettingsFile: filepath.Join(configDir, "audit.json"),
 		JournalFile:       filepath.Join(stateDir, "journal.json"),
 		JournalsDir:       filepath.Join(stateDir, "journals"),

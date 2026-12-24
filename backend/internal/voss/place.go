@@ -12,7 +12,7 @@ import (
 )
 
 // placeAt answers only for a folder that exists, and for a file that describes itself as firmware. It keeps nothing: the
-// folder becomes a home, and the file counts as given, when the person picks it.
+// file counts as given when the person picks it.
 func (v *Voss) placeAt(ctx context.Context, typed, homeDir string) (contracts.ApiPlaceResponse, error) {
 	typed = strings.TrimSpace(typed)
 	if !strings.HasPrefix(typed, "/") && typed != "~" && !strings.HasPrefix(typed, "~/") {
@@ -23,11 +23,8 @@ func (v *Voss) placeAt(ctx context.Context, typed, homeDir string) (contracts.Ap
 
 	if v.files.IsDir(path) {
 		git := v.inspectGit(path)
-		place.Kind, place.Name = contracts.PlaceFolder, core.HomeName(path)
+		place.Kind, place.Name = contracts.PlaceFolder, core.FolderName(path)
 		place.IsWorktree, place.Branch, place.RepoRoot = git.IsWorktree, git.Branch, git.RepoRoot
-		if home, err := v.homes.GetByPath(ctx, path); err == nil && home != nil {
-			place.Name, place.Slug = home.Name, home.Slug
-		}
 		return place, nil
 	}
 

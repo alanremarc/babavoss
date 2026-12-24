@@ -84,3 +84,12 @@ func TestCleanAvatar(t *testing.T) {
 		}
 	}
 }
+
+func TestNamesThatShareALinkAreOneName(t *testing.T) {
+	if !NameTaken("Foru 2", []string{"foru-2"}) || NameTaken("Foru 3", []string{"foru-2"}) {
+		t.Fatal("names are not compared as an address writes them")
+	}
+	if NameTaken("🙂", []string{"🦊"}) {
+		t.Fatal("two names without a letter were taken for one")
+	}
+}

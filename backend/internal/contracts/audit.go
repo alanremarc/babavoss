@@ -30,7 +30,6 @@ type AuditEvent struct {
 	Skill   string         `json:"skill"`
 	Actor   AuditActor     `json:"actor"`
 	HomeDir string         `json:"homeDir,omitempty"`
-	Scope   string         `json:"scope,omitempty"`
 	Version string         `json:"version,omitempty"`
 	Kind    AuditEventKind `json:"kind"`
 
@@ -86,7 +85,6 @@ type auditHead struct {
 	Skill   string         `json:"skill"`
 	Actor   AuditActor     `json:"actor"`
 	HomeDir string         `json:"homeDir,omitempty"`
-	Scope   string         `json:"scope,omitempty"`
 	Version string         `json:"version,omitempty"`
 	Kind    AuditEventKind `json:"kind"`
 }
@@ -95,7 +93,7 @@ type auditHead struct {
 func (e AuditEvent) MarshalJSON() ([]byte, error) {
 	head := auditHead{
 		TS: e.TS, BabaID: e.BabaID, Skill: e.Skill, Actor: e.Actor,
-		HomeDir: e.HomeDir, Scope: e.Scope, Version: e.Version, Kind: e.Kind,
+		HomeDir: e.HomeDir, Version: e.Version, Kind: e.Kind,
 	}
 	switch e.Kind {
 	case AuditKindView:

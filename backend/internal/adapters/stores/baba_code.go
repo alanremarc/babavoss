@@ -24,42 +24,25 @@ const (
 )
 
 // Code returns what the baba's code folder holds and where it is, or nil when it has none yet.
-func (s *FileBabaStore) Code(homeDir, babaID string) (*contracts.BabaCode, string) {
+func (s *FileBabaStore) Code(babaID string) (*contracts.BabaCode, string) {
 	s.mu.Lock() // a swap in progress looks like one that was cut short
 	defer s.mu.Unlock()
-	dir := filepath.Join(BabaDir(homeDir, babaID), codeDir)
+	dir := filepath.Join(s.babaDir(babaID), codeDir)
 	if !files.IsDir(dir) {
 		// A swap that was cut short leaves the previous code beside its place.
-		_ = os.Rename(filepath.Join(BabaDir(homeDir, babaID), oldCodeDir), dir)
+		_ = os.Rename(filepath.Join(s.babaDir(babaID), oldCodeDir), dir)
 	}
 	var code contracts.BabaCode
 	if found, err := readNamedJSON(filepath.Join(dir, codeFile), &code); err != nil || !found {
 		return nil, ""
 	}
-	if code.Path != "" && !filepath.IsAbs(code.Path) {
-		code.Path = filepath.Join(files.Abs(homeDir), filepath.FromSlash(code.Path))
-	}
 	return &code, dir
-}
-
-// pathFrom writes a path inside a home relative to it, so that a home that is moved or copied keeps its own files.
-func pathFrom(homeDir, path string) string {
-	home := files.Abs(homeDir)
-	if rel, err := filepath.Rel(home, path); err == nil && files.IsBelow(home, path) {
-		return filepath.ToSlash(rel)
-	}
-	return path
 }
 
 // StageCode copies a firmware and the files beside it next to the baba's code. It never links: build tools rewrite dist files in
 // place, which would change a linked copy too. Where the file system can share blocks, the copy costs no space.
-func (s *FileBabaStore) StageCode(homeDir, babaID string, skill contracts.DiscoveredSkill) (string, error) {
-	s.mu.Lock()
-	dir, err := ensureDir(homeDir, babaID)
-	if err == nil {
-		s.where[babaID] = files.Abs(homeDir)
-	}
-	s.mu.Unlock()
+func (s *FileBabaStore) StageCode(babaID string, skill contracts.DiscoveredSkill) (string, error) {
+	dir, err := s.ensureDir(babaID)
 	if err != nil {
 		return "", err
 	}
@@ -82,7 +65,7 @@ func (s *FileBabaStore) StageCode(homeDir, babaID string, skill contracts.Discov
 	meta, err := indentJSON(contracts.BabaCode{
 		Version: skill.Version,
 		Files:   skill.Files,
-		Path:    pathFrom(homeDir, skill.File),
+		Path:    skill.File,
 		Form:    skill.Form,
 		About:   skill.About,
 		Avatar:  skill.Avatar,
@@ -94,10 +77,10 @@ func (s *FileBabaStore) StageCode(homeDir, babaID string, skill contracts.Discov
 }
 
 // AdoptCode puts the staged code in the place of the baba's code.
-func (s *FileBabaStore) AdoptCode(homeDir, babaID string) error {
+func (s *FileBabaStore) AdoptCode(babaID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	dir := BabaDir(homeDir, babaID)
+	dir := s.babaDir(babaID)
 	current, old := filepath.Join(dir, codeDir), filepath.Join(dir, oldCodeDir)
 	if err := os.RemoveAll(old); err != nil {
 		return err

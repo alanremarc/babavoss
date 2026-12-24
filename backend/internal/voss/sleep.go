@@ -15,8 +15,8 @@ const asleepReason = "baba asleep"
 
 // closeBaba saves a baba and puts it to sleep. It can be opened again, unless nothing in it ever changed: then nothing
 // is left of it.
-func (v *Voss) closeBaba(ctx context.Context, target, homeDir string) (contracts.ApiCloseBabaResponse, error) {
-	baba, err := v.findBaba(ctx, target, homeDir)
+func (v *Voss) closeBaba(ctx context.Context, target string) (contracts.ApiCloseBabaResponse, error) {
+	baba, err := v.findBaba(ctx, target)
 	if err != nil {
 		return contracts.ApiCloseBabaResponse{}, err
 	}
@@ -30,8 +30,7 @@ func (v *Voss) closeBaba(ctx context.Context, target, homeDir string) (contracts
 
 // deleteBaba stops a baba and removes its folder.
 func (v *Voss) deleteBaba(ctx context.Context, babaID string) (deletedBaba, error) {
-	home := v.saves.Find(ctx, babaID)
-	removed := home != ""
+	removed := v.saves.Has(babaID)
 
 	if baba := v.liveBaba(babaID); baba != nil {
 		removed = true
@@ -43,8 +42,8 @@ func (v *Voss) deleteBaba(ctx context.Context, babaID string) (deletedBaba, erro
 		}
 		defer baba.release()
 		v.endRun(ctx, baba, "baba deleted")
-	} else if home != "" {
-		if err := runsElsewhere(babaID, v.claimElsewhere(home, babaID)); err != nil {
+	} else if removed {
+		if err := runsElsewhere(babaID, v.claimElsewhere(babaID)); err != nil {
 			return deletedBaba{}, err
 		}
 	}
@@ -53,7 +52,7 @@ func (v *Voss) deleteBaba(ctx context.Context, babaID string) (deletedBaba, erro
 	}
 	removed = v.open.remove(babaID) || removed
 	v.forget(babaID)
-	v.tellStatusChanged(babaID)
+	v.tellBabaChanged(babaID)
 	return deletedBaba{OK: true, BabaID: babaID, Removed: removed}, nil
 }
 
@@ -99,7 +98,7 @@ func (v *Voss) sleep(ctx context.Context, baba *liveBaba, reason contracts.BabaT
 	_, _ = v.readFolder(ctx, baba)
 	gen, kept = v.gen(baba.id), v.settle(ctx, baba.id)
 	v.open.remove(baba.id)
-	v.tellStatusChanged(baba.id)
+	v.tellBabaChanged(baba.id)
 	if !kept {
 		v.forget(baba.id)
 	}
@@ -130,23 +129,22 @@ func (v *Voss) settle(ctx context.Context, babaID string) bool {
 	if v.awake(babaID) {
 		return true
 	}
-	homeDir := v.saves.Find(ctx, babaID)
-	if homeDir == "" {
+	if !v.saves.Has(babaID) {
 		return false
 	}
-	claim := v.saves.Claim(homeDir, babaID)
-	if v.claimElsewhere(homeDir, babaID) != nil {
+	claim := v.saves.Claim(babaID)
+	if v.claimElsewhere(babaID) != nil {
 		return true
 	}
-	removed, err := v.saves.RemoveUnchanged(ctx, homeDir, babaID)
+	removed, err := v.saves.RemoveUnchanged(ctx, babaID)
 	if err != nil { // a state that cannot be read is not an empty one
 		v.logf("the baba %s is left as it is: %v", babaID, err)
 	}
 	if removed {
-		return v.saves.Find(ctx, babaID) != ""
+		return false
 	}
 	if claim != nil { // with none to clear, a claim there now is one another voss has just made
-		_ = v.saves.SetClaim(homeDir, babaID, nil)
+		_ = v.saves.SetClaim(babaID, nil)
 	}
 	return true
 }

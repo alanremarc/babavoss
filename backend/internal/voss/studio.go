@@ -51,47 +51,51 @@ func serveStudioFile(w http.ResponseWriter, name string) {
 	_, _ = w.Write(data)
 }
 
-// studioStart is what a page of Studio starts with: one home when HomeSlug is set, the voss's own page otherwise.
+// studioStart is what a page of Studio starts with. The skills are those of one folder.
 type studioStart struct {
-	HomeSlug    string                       `json:"homeSlug,omitempty"`
-	UnknownHome string                       `json:"unknownHome,omitempty"`
-	Homes       []contracts.ApiHomeSummary   `json:"homes"`
-	Skills      []contracts.ApiSkillSummary  `json:"skills"`
-	Babas       []contracts.ApiBabaSummary   `json:"babas"`
-	Calls       []contracts.HeldCall         `json:"calls"`
-	Status      *contracts.ApiStatusResponse `json:"status,omitempty"`
-	Settings    *contracts.SettingsSnapshot  `json:"settings,omitempty"`
-	Promptware  *salience.SkillsView         `json:"promptware,omitempty"`
+	HomeDir    string                       `json:"homeDir,omitempty"`
+	Folders    []contracts.ApiFolder        `json:"folders"`
+	Worktrees  []contracts.ApiFolder        `json:"worktrees"`
+	Babas      []contracts.ApiBabaSummary   `json:"babas"`
+	Skills     []contracts.ApiSkillSummary  `json:"skills"`
+	Promptware *salience.SkillsView         `json:"promptware,omitempty"`
+	Calls      []contracts.HeldCall         `json:"calls"`
+	Status     *contracts.ApiStatusResponse `json:"status,omitempty"`
+	Settings   *contracts.SettingsSnapshot  `json:"settings,omitempty"`
 }
 
-// serveStudio serves Studio's page. The first part of the path alone decides which home it shows.
+// serveStudio serves Studio's page. It starts with the folder its link names, or else the one its baba points at.
 func (v *Voss) serveStudio(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	slug, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
-	homes, _ := v.listHomes(ctx, "")
+	babas, _ := v.listBabas(ctx, true, false)
+	homeDir := v.abs(strings.TrimSpace(r.URL.Query().Get("folder")))
+	if homeDir == "" {
+		name, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		if babaID, err := v.babaAt(ctx, name); err == nil && babaID != "" {
+			i := slices.IndexFunc(babas.Babas, func(baba contracts.ApiBabaSummary) bool { return baba.BabaID == babaID })
+			if i >= 0 {
+				homeDir = v.abs(babas.Babas[i].HomeDir)
+			}
+		}
+	}
 
-	start := studioStart{Calls: v.held.all()}
-	if i := slices.IndexFunc(homes.Homes, func(home contracts.ApiHomeSummary) bool { return home.Slug == slug }); i >= 0 {
-		homeDir := v.abs(homes.Homes[i].Path)
-		start.HomeSlug = slug
-		start.Homes = homes.Homes[i : i+1]
-		babas, _ := v.listBabas(ctx, true, false)
-		start.Babas = v.babasIn(babas.Babas, homeDir)
+	folders, _ := v.listFolders(ctx, homeDir)
+	start := studioStart{
+		HomeDir:   homeDir,
+		Folders:   folders.Folders,
+		Worktrees: folders.Worktrees,
+		Babas:     babas.Babas,
+		Skills:    []contracts.ApiSkillSummary{},
+		Calls:     v.held.all(),
+	}
+	if homeDir != "" {
 		skills, _ := v.listSkills(ctx, homeDir, contracts.ScopeHome)
 		start.Skills = skills.Skills
-		if status, err := v.statusNow(ctx); err == nil {
-			start.Status = &status
-		}
 		promptware := v.promptware.List(homeDir, contracts.ScopeHome)
 		start.Promptware = &promptware
-	} else {
-		start.UnknownHome = slug
-		start.Homes = homes.Homes
-		start.Skills = []contracts.ApiSkillSummary{}
-		start.Babas = []contracts.ApiBabaSummary{}
-		if awake, err := v.listBabas(ctx, false, false); err == nil {
-			start.Babas = awake.Babas
-		}
+	}
+	if status, err := v.statusNow(ctx); err == nil {
+		start.Status = &status
 	}
 
 	settings := contracts.DefaultStudioSettings

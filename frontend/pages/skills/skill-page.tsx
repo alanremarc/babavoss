@@ -28,13 +28,13 @@ function usePrevious(route: string): string | undefined {
 }
 
 export function SkillPage() {
-  const { api, home, navigate, refreshHome, route, skillEntries } = useStudio()
+  const { api, here, navigate, rescan, route, skillEntries } = useStudio()
   const [dim, setDim] = usePref<boolean>("babavoss.skills.dimMechanics", true)
   const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null)
   const previous = usePrevious(route)
-  const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "home", level: 1 }, [route])
-  const slug = zoom.kind === "home" ? undefined : zoom.slug
-  const { skill, refresh } = useSkill(api, home.slug, slug)
+  const zoom = useMemo<Zoom>(() => parseZoom(route) ?? { kind: "folder", level: 1 }, [route])
+  const slug = zoom.kind === "folder" ? undefined : zoom.slug
+  const { skill, refresh } = useSkill(api, here, slug)
 
   const steps = useMemo(() => stepsOf(zoom, skill), [zoom, skill])
   const targets = useMemo(() => targetsOf(steps, skill), [steps, skill])
@@ -42,7 +42,7 @@ export function SkillPage() {
   const place = useMemo(() => primitivePlaceOf(zoom, skill), [zoom, skill])
   useZoomKeys({ steps, targets, level: zoom.level, primitive: place, stageEl })
 
-  // Zoom crumbs below the skill; the page bar already names the home and the skill.
+  // Zoom crumbs below the skill; the page bar already names the skill.
   const subSteps = steps.slice(2)
   const headerNav: ReactNode = subSteps.length > 0 && (
     <>
@@ -66,7 +66,7 @@ export function SkillPage() {
       level={zoom.level}
       onDim={setDim}
       onRescan={() => {
-        void refreshHome()
+        void rescan()
         if (slug) {
           void refresh(slug)
         }
@@ -76,7 +76,7 @@ export function SkillPage() {
 
   let body: ReactNode
 
-  if (zoom.kind === "home") {
+  if (zoom.kind === "folder") {
     body = null
   } else if (!skill) {
     body = (

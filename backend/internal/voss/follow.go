@@ -18,7 +18,7 @@ import (
 // trialTimeout bounds how long new code may take to start, boot on the state, and show it.
 const trialTimeout = 10 * time.Second
 
-// findSkill finds the firmware a home knows by a name, or nil, and watches its files from then on.
+// findSkill finds the firmware a folder knows by a name, or nil, and watches its files from then on.
 func (v *Voss) findSkill(ctx context.Context, homeDir, name string) (*contracts.DiscoveredSkill, error) {
 	skill, err := v.skills.Find(ctx, homeDir, name)
 	if err != nil || skill == nil {
@@ -48,7 +48,7 @@ func (v *Voss) firmwareFor(ctx context.Context, baba *liveBaba) (*contracts.Disc
 // firmwareAt is firmwareFor under a name that the baba may only be about to get.
 func (v *Voss) firmwareAt(ctx context.Context, baba *liveBaba, name string) (*contracts.DiscoveredSkill, error) {
 	home := baba.facts().homeDir
-	if code, _ := v.saves.Code(home, baba.id); code != nil && code.Path != "" {
+	if code, _ := v.saves.Code(baba.id); code != nil && code.Path != "" {
 		skill, err := v.skills.Read(ctx, home, code.Path)
 		if err != nil {
 			return nil, err
@@ -101,7 +101,7 @@ func (v *Voss) updateAwakeBabas(skill string) {
 // ownProgram describes the code in a baba's folder, or returns nil when it has none yet.
 func (v *Voss) ownProgram(baba *liveBaba) *contracts.DiscoveredSkill {
 	known := baba.facts()
-	code, dir := v.saves.Code(known.homeDir, baba.id)
+	code, dir := v.saves.Code(baba.id)
 	if code == nil {
 		return nil
 	}
@@ -128,7 +128,6 @@ func cannotUse(skill *contracts.DiscoveredSkill) error {
 // on the baba's state. When it fails, the baba keeps its old code and the reason is returned. A version that failed before
 // is tried again only when asked. Caller has the turn.
 func (v *Voss) followFirmware(ctx context.Context, baba *liveBaba, found func() (*contracts.Found, error), asked bool) (failed string, err error) {
-	home := baba.facts().homeDir
 	skill, err := v.firmwareFor(ctx, baba)
 	if skill != nil {
 		baba.learn(func(known *facts) { known.source = skill.Source })
@@ -139,7 +138,7 @@ func (v *Voss) followFirmware(ctx context.Context, baba *liveBaba, found func() 
 		}
 	}()
 
-	code, _ := v.saves.Code(home, baba.id)
+	code, _ := v.saves.Code(baba.id)
 	switch {
 	case skill == nil && code != nil:
 		return "", nil // its firmware is gone, and the baba does not need it
@@ -150,11 +149,11 @@ func (v *Voss) followFirmware(ctx context.Context, baba *liveBaba, found func() 
 	case code == nil && skill.Broken != "":
 		return "", cannotUse(skill)
 	case code != nil && code.Version == skill.Version && code.Files == skill.Files && code.Path == skill.File:
-		return "", v.saves.SetFailedUpdate(home, baba.id, nil)
+		return "", v.saves.SetFailedUpdate(baba.id, nil)
 	}
 
 	if code != nil && code.Version != skill.Version {
-		if refused := v.saves.FailedUpdate(home, baba.id); refused != nil && refused.Version == skill.Version && !asked {
+		if refused := v.saves.FailedUpdate(baba.id); refused != nil && refused.Version == skill.Version && !asked {
 			return refused.Reason, nil
 		}
 		held, err := found()
@@ -167,7 +166,7 @@ func (v *Voss) followFirmware(ctx context.Context, baba *liveBaba, found func() 
 			}
 			reason := fmt.Sprintf("The new code %s.", problem)
 			v.logf("%s (%s): %s", baba.id, baba.skill, reason)
-			return reason, v.saves.SetFailedUpdate(home, baba.id, &contracts.FailedUpdate{Version: skill.Version, Reason: reason})
+			return reason, v.saves.SetFailedUpdate(baba.id, &contracts.FailedUpdate{Version: skill.Version, Reason: reason})
 		}
 	}
 	return "", v.takeCode(baba, skill)
@@ -175,14 +174,13 @@ func (v *Voss) followFirmware(ctx context.Context, baba *liveBaba, found func() 
 
 // takeCode makes a firmware the baba's own code.
 func (v *Voss) takeCode(baba *liveBaba, skill *contracts.DiscoveredSkill) error {
-	home := baba.facts().homeDir
-	if _, err := v.saves.StageCode(home, baba.id, *skill); err != nil {
+	if _, err := v.saves.StageCode(baba.id, *skill); err != nil {
 		return err
 	}
-	if err := v.saves.AdoptCode(home, baba.id); err != nil {
+	if err := v.saves.AdoptCode(baba.id); err != nil {
 		return err
 	}
-	return v.saves.SetFailedUpdate(home, baba.id, nil)
+	return v.saves.SetFailedUpdate(baba.id, nil)
 }
 
 // codeOf reads the program of a firmware.
@@ -285,9 +283,9 @@ func (v *Voss) tryCode(ctx context.Context, baba *liveBaba, program *contracts.D
 
 // reloadBaba starts a baba again on its firmware's newest version, keeping its state and gen. One that failed before gets
 // another try.
-func (v *Voss) reloadBaba(ctx context.Context, target, homeDir string) (contracts.ApiReloadBabaResponse, error) {
+func (v *Voss) reloadBaba(ctx context.Context, target string) (contracts.ApiReloadBabaResponse, error) {
 	v.skills.Refresh()
-	baba, err := v.findBaba(ctx, target, homeDir)
+	baba, err := v.findBaba(ctx, target)
 	if err != nil {
 		return contracts.ApiReloadBabaResponse{}, err
 	}

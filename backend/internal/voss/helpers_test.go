@@ -18,7 +18,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/alanremarc/babavoss/backend/internal/adapters/stores"
 	"github.com/alanremarc/babavoss/backend/internal/adapters/vm"
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
@@ -39,7 +38,7 @@ func writeFile(t *testing.T, path string, data []byte) {
 	}
 }
 
-// makeSkill puts a built skill into a home. The program says its own name, which is the folder's here.
+// makeSkill puts a built skill into a folder. The program says its own name, which is the folder's here.
 func makeSkill(t *testing.T, homeDir, name, programJS string) string {
 	t.Helper()
 	skillDir := filepath.Join(homeDir, "skills", name)
@@ -245,7 +244,7 @@ func (b *counterBench) act(v *Voss, id, action string, gen int) {
 
 func (b *counterBench) close(v *Voss, id string) contracts.ApiCloseBabaResponse {
 	b.t.Helper()
-	res, err := v.closeBaba(context.Background(), id, "")
+	res, err := v.closeBaba(context.Background(), id)
 	if err != nil {
 		b.t.Fatalf("close: %v", err)
 	}
@@ -290,7 +289,7 @@ func (b *counterBench) row(v *Voss, id string) *contracts.ApiBabaSummary {
 	return nil
 }
 
-func (b *counterBench) folder(id string) string { return stores.BabaDir(b.home, id) }
+func (b *counterBench) folder(id string) string { return filepath.Join(b.v.dataDir, "babas", id) }
 
 func (b *counterBench) hasFolder(id string) bool {
 	_, err := os.Stat(b.folder(id))
@@ -298,7 +297,7 @@ func (b *counterBench) hasFolder(id string) bool {
 }
 
 func (b *counterBench) claim(id string) *contracts.RuntimeClaim {
-	return b.v.saves.Claim(b.home, id)
+	return b.v.saves.Claim(id)
 }
 
 func (b *counterBench) get(info contracts.VossInfo, id, path string) (*http.Response, string) {

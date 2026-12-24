@@ -6,15 +6,13 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"path"
 	"sort"
-	"strings"
 
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 	"github.com/alanremarc/babavoss/backend/internal/core"
 )
 
-// listSkills lists the skills a home can use.
+// listSkills lists the skills a baba of a folder can use.
 func (v *Voss) listSkills(ctx context.Context, homeDir string, scope contracts.SkillScope) (contracts.ApiSkillsResponse, error) {
 	discovered, err := v.skills.Discover(ctx, homeDir)
 	if err != nil {
@@ -63,14 +61,12 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		return lives[*claim]
 	}
 
-	unborn := false
 	avatars := make(map[string]string)
 	byID := make(map[string]contracts.ApiBabaSummary)
 	inFolder := make(map[string]contracts.ApiBabaSummary, len(stored))
 	for _, baba := range stored {
 		row := contracts.ApiBabaSummary{
 			BabaID:        baba.BabaID,
-			HomeDir:       baba.HomeDir,
 			Status:        contracts.BabaAsleep,
 			Route:         "/",
 			Saved:         baba.Save.Changed(),
@@ -79,10 +75,9 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 			RunsElsewhere: runsElsewhere(baba.Claim),
 		}
 		if saved := baba.Save; saved != nil {
-			row.Skill, row.Name, row.Title, row.Change = saved.Skill, saved.Name, saved.Title, saved.Change
+			row.Skill, row.HomeDir, row.Name, row.Title, row.Change = saved.Skill, saved.HomeDir, saved.Name, saved.Title, saved.Change
 			row.Gen, row.UpdatedAt = saved.Gen, saved.SavedAt
 			avatars[baba.BabaID] = saved.Avatar
-			unborn = unborn || v.unborn(baba)
 		}
 		inFolder[baba.BabaID] = row
 		if row.Saved && includeAsleep {
@@ -93,9 +88,9 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 	for _, open := range v.open.all() {
 		row, hasFolder := inFolder[open.BabaID]
 		if !hasFolder {
-			row = contracts.ApiBabaSummary{BabaID: open.BabaID, HomeDir: open.HomeDir, Status: contracts.BabaAsleep, Route: "/"}
+			row = contracts.ApiBabaSummary{BabaID: open.BabaID, Status: contracts.BabaAsleep, Route: "/"}
 		}
-		row.Skill, row.Open = open.Skill, true
+		row.Skill, row.HomeDir, row.Open = open.Skill, cmp.Or(row.HomeDir, open.HomeDir), true
 		row.Title, row.Name = cmp.Or(row.Title, open.Title), cmp.Or(row.Name, open.Name)
 		row.UpdatedAt = cmp.Or(row.UpdatedAt, open.OpenedAt)
 		avatars[open.BabaID] = cmp.Or(avatars[open.BabaID], open.Avatar)
@@ -119,17 +114,12 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 	}
 
 	blueprints := v.blueprintAvatars(ctx)
+	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
 	for id, row := range byID {
 		row.Avatar = babaAvatarURL(id, avatars[id])
 		row.BlueprintAvatar = blueprintAvatarURL(row.HomeDir, row.Skill, v.drawnFor(row.HomeDir, id, row.Skill, blueprints)) + "&baba=" + url.QueryEscape(id)
-		row.URL = v.babaURL(row.Skill, id)
-		byID[id] = row
-	}
-	v.addressBabas(ctx, byID, inFolder)
-
-	babas := make([]contracts.ApiBabaSummary, 0, len(byID))
-	for _, row := range byID {
-		row.StudioURL = v.studioBabaURL(ctx, row)
+		row.URL, row.StudioURL = v.babaURL(row.Skill, id), v.studioURL(id, row.Name)
+		row.Address = core.JoinAddress(v.address(), addressPart(id, row.Name))
 		babas = append(babas, row)
 	}
 	sort.Slice(babas, func(i, j int) bool {
@@ -139,10 +129,6 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 		return babas[i].BabaID < babas[j].BabaID
 	})
 
-	if unborn {
-		go v.bearUnborn()
-	}
-
 	notices := v.babas.PeekNotices
 	if drainNotices {
 		notices = v.babas.DrainNotices
@@ -150,60 +136,7 @@ func (v *Voss) listBabas(ctx context.Context, includeAsleep, drainNotices bool) 
 	return contracts.ApiBabasResponse{Notices: notices(), Babas: babas}, nil
 }
 
-// babasIn keeps the babas of one home, or all of them when homeDir is empty.
-func (v *Voss) babasIn(babas []contracts.ApiBabaSummary, homeDir string) []contracts.ApiBabaSummary {
-	if homeDir == "" {
-		return babas
-	}
-	own := make([]contracts.ApiBabaSummary, 0, len(babas))
-	for _, baba := range babas {
-		if v.abs(baba.HomeDir) == homeDir {
-			own = append(own, baba)
-		}
-	}
-	return own
-}
-
-// babaHomeDir finds the home a baba belongs to, or "" when no record of the baba is left.
-func (v *Voss) babaHomeDir(ctx context.Context, babaID string) string {
-	dir := ""
-	if baba := v.liveBaba(babaID); baba != nil {
-		dir = baba.facts().homeDir
-	}
-	if dir == "" {
-		open, _ := v.open.get(babaID)
-		dir = open.HomeDir
-	}
-	if dir == "" {
-		dir = v.saves.Find(ctx, babaID)
-	}
-	return v.abs(dir)
-}
-
 // babaURL is where a baba's own page lives. Each baba has an origin of its own.
 func (v *Voss) babaURL(skill, babaID string) string {
 	return fmt.Sprintf("http://%s.%s.localhost:%d/", skill, babaID, v.port())
-}
-
-// studioURL links to a place inside a home. A folder that is not registered has no address, so it links to the voss's own page.
-func (v *Voss) studioURL(ctx context.Context, homeDir, place string) string {
-	base := fmt.Sprintf("http://localhost:%d/", v.port())
-	if strings.TrimSpace(homeDir) == "" {
-		return base
-	}
-	home, err := v.homes.GetByPath(ctx, v.abs(homeDir))
-	if err != nil || home == nil {
-		return base
-	}
-	return base + url.PathEscape(home.Slug) + place
-}
-
-// studioBabaURL links to a baba by its name, as its address writes it. A baba whose address needs its id, or whose name is
-// a page of Studio, is linked by its id.
-func (v *Voss) studioBabaURL(ctx context.Context, baba contracts.ApiBabaSummary) string {
-	word := path.Base(baba.Address)
-	if baba.Address == "" || word == baba.BabaID || core.IsStudioPage(word) {
-		return v.studioURL(ctx, baba.HomeDir, "/babas/"+url.PathEscape(baba.BabaID))
-	}
-	return v.studioURL(ctx, baba.HomeDir, "/"+url.PathEscape(word))
 }

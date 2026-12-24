@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { recall, remember } from "./session.ts"
 import { useIds } from "./use-ids.ts"
 
-const screensKey = (slug: string): string => `studio.screens.${slug}`
+const KEY = "studio.screens"
 
-function loadScreenIds(slug: string): readonly string[] {
+function loadScreenIds(): readonly string[] {
   try {
-    const parsed = JSON.parse(recall(screensKey(slug)) ?? "[]") as unknown
+    const parsed = JSON.parse(recall(KEY) ?? "[]") as unknown
 
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string" && id.length > 0) : []
   } catch {
@@ -16,9 +16,9 @@ function loadScreenIds(slug: string): readonly string[] {
   }
 }
 
-export function useScreens({ slug, port }: { readonly slug: string; readonly port: number }) {
+export function useScreens({ port }: { readonly port: number }) {
   /** In the order they were opened here. */
-  const [screenIds, setScreenIds] = useState<readonly string[]>(() => loadScreenIds(slug))
+  const [screenIds, setScreenIds] = useState(loadScreenIds)
   const [readyIds, addReady, dropReady] = useIds()
   const [loadingIds, addLoading, dropLoading] = useIds()
 
@@ -125,7 +125,7 @@ export function useScreens({ slug, port }: { readonly slug: string; readonly por
     }
   }, [port, markReady])
 
-  useEffect(() => remember(screensKey(slug), JSON.stringify(screenIds)), [slug, screenIds])
+  useEffect(() => remember(KEY, JSON.stringify(screenIds)), [screenIds])
 
   return {
     screenIds,

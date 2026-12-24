@@ -1,4 +1,4 @@
-// The host calls that wait for the person, in every home, as the voss last reported them
+// The host calls that wait for the person, as the voss last reported them
 
 import { useCallback, useState } from "react"
 import type { ApiHeldCallsResponse, HeldCall, StudioEvent } from "../../sdk/contracts/index.ts"

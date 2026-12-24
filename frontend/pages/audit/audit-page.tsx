@@ -1,11 +1,11 @@
-// The Audit page: the record of what happened in a home, or with one skill, and what the person allows its calls to do
+// The Audit page: the record of what happened in the voss, for one folder, or with one skill, and what the person allows its calls to do
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCwIcon } from "lucide-react"
 import { Button, Segmented } from "babavoss/ui"
 import type { ApiAuditResponse, ApiAuditSettingsPatchRequest } from "../../../sdk/contracts/index.ts"
 import { type AuditWindow, DEFAULT_THRESHOLDS, withinWindow } from "../../core/audit-record.ts"
-import { skillPlace } from "../../core/studio-routes.ts"
+import { folderOf, placeIn, skillPlace } from "../../core/studio-routes.ts"
 import { useStudio } from "../../tab/context.ts"
 import { readAudit, saveAuditSettings } from "../../voss/requests.ts"
 import { PageBar } from "../studio-page.tsx"
@@ -15,25 +15,20 @@ import { HostCallsTable } from "./host-calls-table.tsx"
 import { Journal } from "./journal.tsx"
 import { AuditSettings } from "./recording.tsx"
 
-export function AuditPage({
-  skill,
-  voss,
-}: {
-  readonly skill: string | undefined
-  /** Every home at once. */
-  readonly voss: boolean
-}) {
-  const { api, home, navigate, notify, settingsSnapshot, updateSettings } = useStudio()
+export function AuditPage({ skill }: { readonly skill: string | undefined }) {
+  const { api, navigate, notify, route, settingsSnapshot, updateSettings } = useStudio()
+  /** The address can narrow the record to one folder. */
+  const folder = folderOf(route)
   const [window, setWindow] = useState<AuditWindow>("all")
   const [data, setData] = useState<ApiAuditResponse | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    const res = await readAudit(api, voss ? null : home.slug, skill).catch(() => null)
+    const res = await readAudit(api, folder, skill).catch(() => null)
     if (res?.report) {
       setData(res)
     }
-  }, [api, home.slug, voss, skill])
+  }, [api, folder, skill])
 
   useEffect(() => {
     void load()
@@ -104,7 +99,7 @@ export function AuditPage({
           {findings.length > 0 && (
             <Findings
               findings={findings}
-              {...(skill ? {} : { onOpenSkill: (name: string) => navigate(skillPlace(name, "/audit")) })}
+              {...(skill ? {} : { onOpenSkill: (name: string) => navigate(placeIn(skillPlace(name, "/audit"), folder)) })}
             />
           )}
           <AuditEvents events={events} limits={cfg?.effective.thresholds ?? DEFAULT_THRESHOLDS} recording={recording} />

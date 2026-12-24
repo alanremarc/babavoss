@@ -93,7 +93,7 @@ func TestRenamingASleepingBabaKeepsWhoWroteItsBody(t *testing.T) {
 	wrote := b.saved(id).Version
 	b.close(b.v, id)
 	b.build(bootsJS("2", ""))
-	if _, err := b.v.renameBaba(context.Background(), id, "", "Other"); err != nil {
+	if _, err := b.v.renameBaba(context.Background(), id, "Other"); err != nil {
 		t.Fatal(err)
 	}
 	b.expectSaved(id, "boots/1", wrote, map[string]any{"n": 101})
@@ -172,12 +172,12 @@ func TestResetBootsWithNothingAndUndoWithWhatItCleared(t *testing.T) {
 	b.act(b.v, id, "inc", 0)
 	wrote := b.saved(id).Version
 
-	if _, err := b.v.resetBaba(context.Background(), id, ""); err != nil {
+	if _, err := b.v.resetBaba(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
 	b.expectBoots(id, "after a reset", `[null]`)
 	b.expectSaved(id, "", "", nil)
-	if _, err := b.v.undo(context.Background(), id, "", nil); err != nil {
+	if _, err := b.v.undo(context.Background(), id, nil); err != nil {
 		t.Fatal(err)
 	}
 	b.expectBoots(id, "after its undo", fmt.Sprintf(`["boots/1 %s 101"]`, wrote))
@@ -185,7 +185,7 @@ func TestResetBootsWithNothingAndUndoWithWhatItCleared(t *testing.T) {
 
 	// A baba reset in its sleep boots with nothing when it wakes.
 	b.close(b.v, id)
-	if _, err := b.v.resetBaba(context.Background(), id, ""); err != nil {
+	if _, err := b.v.resetBaba(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
 	b.expectBoots(id, "after a reset in its sleep", `[null]`)

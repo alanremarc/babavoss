@@ -46,8 +46,8 @@ func (v *Voss) snapshotAt(ctx context.Context, babaID string, gen *int) (contrac
 }
 
 // listSnapshots lists the snapshots of a baba, the newest first.
-func (v *Voss) listSnapshots(ctx context.Context, target, homeDir string) (contracts.ApiSnapshotsResponse, error) {
-	baba, err := v.findBaba(ctx, target, homeDir)
+func (v *Voss) listSnapshots(ctx context.Context, target string) (contracts.ApiSnapshotsResponse, error) {
+	baba, err := v.findBaba(ctx, target)
 	if err != nil {
 		return contracts.ApiSnapshotsResponse{}, err
 	}
@@ -73,13 +73,13 @@ func describeSnapshot(one contracts.Snapshot, found bool) contracts.ApiSnapshot 
 	return contracts.ApiSnapshot{Gen: one.Gen, TakenAt: one.TakenAt, Reason: one.Reason, Version: one.Version, Found: found}
 }
 
-// lookFor looks for a version in the file the baba's code came from, and then in all firmware the home knows. The name does not matter, since a baba can have been given other firmware since. It
+// lookFor looks for a version in the file the baba's code came from, and then in all firmware its folder knows. The name does not matter, since a baba can have been given other firmware since. It
 // returns nil when none of them holds the version now, and the files.
 func (v *Voss) lookFor(ctx context.Context, baba *liveBaba, version string) (*contracts.DiscoveredSkill, []string, error) {
 	home := baba.facts().homeDir
 	var known []contracts.DiscoveredSkill
 	var files []string
-	if code, _ := v.saves.Code(home, baba.id); code != nil && code.Path != "" {
+	if code, _ := v.saves.Code(baba.id); code != nil && code.Path != "" {
 		files = append(files, code.Path)
 		skill, err := v.skills.Read(ctx, home, code.Path)
 		if err != nil {
@@ -109,7 +109,7 @@ func (v *Voss) canFind(ctx context.Context, baba *liveBaba, snapshot contracts.S
 	if snapshot.Version == "" {
 		return false, nil
 	}
-	if code, _ := v.saves.Code(baba.facts().homeDir, baba.id); code != nil && code.Version == snapshot.Version {
+	if code, _ := v.saves.Code(baba.id); code != nil && code.Version == snapshot.Version {
 		return true, nil
 	}
 	known, files, err := v.lookFor(ctx, baba, snapshot.Version)
@@ -124,7 +124,7 @@ func (v *Voss) canFind(ctx context.Context, baba *liveBaba, snapshot contracts.S
 // deletes what git gave, and is never nil.
 func (v *Voss) takeVersion(ctx context.Context, baba *liveBaba, snapshot contracts.Snapshot) (version *contracts.DiscoveredSkill, remove func(), err error) {
 	remove = func() {}
-	code, _ := v.saves.Code(baba.facts().homeDir, baba.id)
+	code, _ := v.saves.Code(baba.id)
 	if snapshot.Version == "" || code != nil && code.Version == snapshot.Version {
 		return nil, remove, nil
 	}

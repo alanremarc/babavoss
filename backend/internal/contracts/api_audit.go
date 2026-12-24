@@ -5,8 +5,7 @@ package contracts
 type ApiAuditResponse struct {
 	BabaID   string                 `json:"babaId,omitempty"`
 	Skill    string                 `json:"skill,omitempty"`
-	Scope    string                 `json:"scope,omitempty"`
-	HomeSlug string                 `json:"homeSlug,omitempty"`
+	HomeDir  string                 `json:"homeDir,omitempty"`
 	Events   []AuditEvent           `json:"events"`
 	Journal  []JournalEntry         `json:"journal"`
 	Report   DiagnosticReport       `json:"report"`

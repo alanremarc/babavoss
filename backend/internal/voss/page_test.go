@@ -71,7 +71,7 @@ window.__baba = {
 	}
 
 	// 1. Multi-route Baba Studio SPA served on localhost.
-	for _, route := range []string{"/", "/skills", "/audit", "/settings", "/babas/p-test"} {
+	for _, route := range []string{"/", "/?folder=/tmp", "/-/skills/review", "/-/audit", "/-/settings", "/nobody"} {
 		resp := doReq(t, http.MethodGet, fmt.Sprintf("%s%s", baseURL(v), route), fmt.Sprintf("localhost:%d", info.Port), nil, nil)
 		if resp.StatusCode != 200 {
 			t.Fatalf("route %s: expected 200, got %d", route, resp.StatusCode)
@@ -304,7 +304,7 @@ description: Sandbox probe promptware.
 
 	// 7. Edit dist/blueprint.js -> ReloadBaba restarts the VM with fresh code preserving count=1 & gen=1.
 	writeFile(t, filepath.Join(skillDir, "dist", "blueprint.js"), []byte(makeSource("v2")))
-	reloaded, err := v.reloadBaba(ctx, opened.BabaID, "")
+	reloaded, err := v.reloadBaba(ctx, opened.BabaID)
 	if err != nil {
 		t.Fatalf("ReloadBaba: %v", err)
 	}

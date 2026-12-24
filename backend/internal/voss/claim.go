@@ -20,8 +20,8 @@ func (v *Voss) ownClaim() contracts.RuntimeClaim {
 }
 
 // claimElsewhere returns the claim of another living voss on a baba, or nil when this one may run it.
-func (v *Voss) claimElsewhere(homeDir, babaID string) *contracts.RuntimeClaim {
-	claim := v.saves.Claim(homeDir, babaID)
+func (v *Voss) claimElsewhere(babaID string) *contracts.RuntimeClaim {
+	claim := v.saves.Claim(babaID)
 	if claim == nil || *claim == v.ownClaim() || !v.vossLives(*claim) {
 		return nil
 	}
@@ -33,7 +33,7 @@ func (v *Voss) checkHere(baba *liveBaba) error {
 	if v.awake(baba.id) {
 		return nil
 	}
-	return runsElsewhere(baba.id, v.claimElsewhere(baba.facts().homeDir, baba.id))
+	return runsElsewhere(baba.id, v.claimElsewhere(baba.id))
 }
 
 // claim makes this voss the one that runs the baba. Caller has the turn.
@@ -42,7 +42,7 @@ func (v *Voss) claim(baba *liveBaba) error {
 		return err
 	}
 	own := v.ownClaim()
-	return v.saves.SetClaim(baba.facts().homeDir, baba.id, &own)
+	return v.saves.SetClaim(baba.id, &own)
 }
 
 func runsElsewhere(babaID string, claim *contracts.RuntimeClaim) error {

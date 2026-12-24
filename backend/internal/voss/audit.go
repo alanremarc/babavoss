@@ -23,11 +23,11 @@ func (v *Voss) recordStatus(ctx context.Context, baba *liveBaba, from, to contra
 func (v *Voss) noteStatus(ctx context.Context, baba *liveBaba, effect *contracts.BabaTransitionEffect, actor contracts.AuditActor) {
 	if effect != nil {
 		v.recordStatus(ctx, baba, effect.From, effect.To, effect.Reason, actor)
-		v.tellStatusChanged(baba.id)
+		v.tellBabaChanged(baba.id)
 	}
 }
 
-// appendAudit completes an event with the home, the code, and the scope of its baba, and appends it unless auditing is off.
+// appendAudit completes an event with the folder and the code of its baba, and appends it unless auditing is off.
 func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) error {
 	if v.isStopped() {
 		return nil
@@ -42,17 +42,9 @@ func (v *Voss) appendAudit(ctx context.Context, event contracts.AuditEvent) erro
 	}
 
 	event.Version = cmp.Or(event.Version, known.version())
-	source := known.source
-	if event.Scope == "" && source == "" && event.HomeDir != "" {
+	if event.Version == "" && event.HomeDir != "" {
 		if skill, err := v.skills.Find(ctx, event.HomeDir, event.Skill); err == nil && skill != nil {
-			source = skill.Source
-			event.Version = cmp.Or(event.Version, skill.Version)
-		}
-	}
-	if event.Scope == "" && source != "" {
-		event.Scope = string(contracts.ScopeHome)
-		if source == contracts.SkillSourceGlobal {
-			event.Scope = string(contracts.ScopePerson)
+			event.Version = skill.Version
 		}
 	}
 	if err := v.audit.Append(ctx, event); err != nil {
@@ -101,13 +93,11 @@ func (v *Voss) changeAuditSettings(ctx context.Context, req contracts.ApiAuditSe
 	return changed, nil
 }
 
-// auditQuery narrows the audit to a baba, a skill, or a home. Without a scope, a home means the home's.
+// auditQuery narrows the audit to a baba, a skill, or a folder.
 type auditQuery struct {
-	babaID   string
-	skill    string
-	homeDir  string
-	homeSlug string
-	scope    contracts.SkillScope
+	babaID  string
+	skill   string
+	homeDir string
 }
 
 // readAudit reads the audit events that are asked for, the journal beside them, and what they say about trouble.
@@ -116,43 +106,25 @@ func (v *Voss) readAudit(ctx context.Context, query auditQuery) (contracts.ApiAu
 	if err != nil {
 		return contracts.ApiAuditResponse{}, err
 	}
-	scope := query.scope
-	switch scope {
-	case contracts.ScopeAll, contracts.ScopeHome, contracts.ScopePerson:
-	default:
-		scope = contracts.ScopeAll
-		if query.homeDir != "" {
-			scope = contracts.ScopeHome
-		}
-	}
-	homeDir := ""
-	if scope == contracts.ScopeHome {
-		homeDir = v.abs(query.homeDir)
-	}
-
 	events := make([]contracts.AuditEvent, 0, len(all))
 	for _, event := range all {
-		if (query.skill != "" && event.Skill != query.skill) ||
-			(scope == contracts.ScopePerson && event.Scope != string(contracts.ScopePerson)) ||
-			(homeDir != "" && v.abs(event.HomeDir) != homeDir) {
-			continue
+		if (query.skill == "" || event.Skill == query.skill) && (query.homeDir == "" || v.abs(event.HomeDir) == query.homeDir) {
+			events = append(events, event)
 		}
-		events = append(events, event)
 	}
 	settings, err := v.auditSettingsSnapshot(ctx)
 	if err != nil {
 		return contracts.ApiAuditResponse{}, err
 	}
 	// The journal rides along with its skill's audit: telemetry says what went wrong, the journal says why.
-	journal, err := v.journalEntries(ctx, homeDir, query.skill, query.babaID)
+	journal, err := v.journalEntries(ctx, query.homeDir, query.skill, query.babaID)
 	if err != nil {
 		return contracts.ApiAuditResponse{}, err
 	}
 	return contracts.ApiAuditResponse{
 		BabaID:   query.babaID,
 		Skill:    query.skill,
-		Scope:    string(scope),
-		HomeSlug: query.homeSlug,
+		HomeDir:  query.homeDir,
 		Events:   events,
 		Journal:  journal,
 		Report:   core.AnalyzeAuditEvents(events, core.DiagnoseOptions{Thresholds: thresholdsToPatch(settings.Effective.Thresholds)}),

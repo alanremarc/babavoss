@@ -496,7 +496,7 @@ func parseArgs(argv []string) (command, error) {
 		}, nil
 	}
 
-	// `baba journal` reads the home journal; `baba <babaId|skill> journal [text...]` reads or appends.
+	// `baba journal` reads the journal of this folder; `baba <babaId|skill> journal [text...]` reads or appends.
 	if head == "journal" && len(positional) == 1 {
 		return command{Kind: commandJournal, Flags: set}, nil
 	}

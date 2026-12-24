@@ -45,12 +45,12 @@ type bench struct {
 	warnings  []string
 }
 
-// givenPaths holds the paths given to any home, the last one first.
+// givenPaths holds the given paths, the last one first.
 type givenPaths struct{ paths []string }
 
-func (g *givenPaths) Paths(string) ([]string, error) { return slices.Clone(g.paths), nil }
+func (g *givenPaths) Paths() ([]string, error) { return slices.Clone(g.paths), nil }
 
-func (g *givenPaths) Give(_, file string) error {
+func (g *givenPaths) Give(file string) error {
 	g.paths = append([]string{file}, g.paths...)
 	return nil
 }
@@ -166,10 +166,11 @@ func TestDescriptionThatNobodyWaitedForIsAskedAgain(t *testing.T) {
 	}
 }
 
-func TestGivenFirmwareWinsOverDiscovered(t *testing.T) {
-	b := newBench(t)
+func TestGivenFirmwareStandsBetweenTheFolderAndThePerson(t *testing.T) {
+	person := t.TempDir()
+	b := newBench(t, person)
 	shelf := t.TempDir()
-	writeFirmware(t, filepath.Join(b.home, "skills", "demo"), "demo discovered")
+	writeFirmware(t, filepath.Join(person, "demo"), "demo discovered")
 	early, late := filepath.Join(shelf, "early.js"), filepath.Join(shelf, "late.js")
 	putFile(t, early, "demo early")
 	putFile(t, late, "demo late")
@@ -177,10 +178,10 @@ func TestGivenFirmwareWinsOverDiscovered(t *testing.T) {
 
 	for _, step := range []struct{ give, want string }{{"", "demo discovered"}, {early, "demo early"}, {late, "demo late"}} {
 		if step.give != "" {
-			_ = b.given.Give(b.home, step.give)
+			_ = b.given.Give(step.give)
 		}
 		if skill := b.find("demo"); skill.Code != step.want {
-			t.Fatalf("after giving %q the home has %q", step.give, skill.Code)
+			t.Fatalf("after giving %q the folder has %q", step.give, skill.Code)
 		}
 	}
 	if skill := b.find("demo"); skill.Folder != "" || skill.Files != "" || skill.Source != contracts.SkillSourceHome {
@@ -193,7 +194,11 @@ func TestGivenFirmwareWinsOverDiscovered(t *testing.T) {
 		t.Fatal(err)
 	}
 	if skill := b.find("demo"); skill.Code != "demo early" {
-		t.Fatalf("with the last given file gone the home has %q", skill.Code)
+		t.Fatalf("with the last given file gone the folder has %q", skill.Code)
+	}
+	writeFirmware(t, filepath.Join(b.home, "skills", "demo"), "demo own")
+	if skill := b.find("demo"); skill.Code != "demo own" {
+		t.Fatalf("beside a skill of its own the folder has %q", skill.Code)
 	}
 }
 

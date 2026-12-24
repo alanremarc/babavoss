@@ -17,13 +17,13 @@ import (
 
 const snapshotsDir = "snapshots"
 
-func snapshotFile(homeDir, babaID string, gen int) string {
-	return filepath.Join(BabaDir(homeDir, babaID), snapshotsDir, strconv.Itoa(gen)+".json")
+func (s *FileBabaStore) snapshotFile(babaID string, gen int) string {
+	return filepath.Join(s.babaDir(babaID), snapshotsDir, strconv.Itoa(gen)+".json")
 }
 
 // snapshotGens lists the gens a baba has snapshots of, the newest first. Gen only grows, so it orders them.
-func snapshotGens(homeDir, babaID string) []int {
-	entries, _ := os.ReadDir(filepath.Join(BabaDir(homeDir, babaID), snapshotsDir))
+func (s *FileBabaStore) snapshotGens(babaID string) []int {
+	entries, _ := os.ReadDir(filepath.Join(s.babaDir(babaID), snapshotsDir))
 	var gens []int
 	for _, entry := range entries {
 		name, isJSON := strings.CutSuffix(entry.Name(), ".json")
@@ -43,13 +43,9 @@ func (s *FileBabaStore) Snapshots(ctx context.Context, babaID string) ([]contrac
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	home := s.find(babaID)
-	if home == "" {
-		return nil, nil
-	}
 	var kept []contracts.Snapshot
-	for _, gen := range snapshotGens(home, babaID) {
-		path := snapshotFile(home, babaID, gen)
+	for _, gen := range s.snapshotGens(babaID) {
+		path := s.snapshotFile(babaID, gen)
 		var one contracts.Snapshot
 		if found, err := readNamedJSON(path, &one); err != nil {
 			return nil, err
@@ -59,7 +55,6 @@ func (s *FileBabaStore) Snapshots(ctx context.Context, babaID string) ([]contrac
 		if one.SchemaVersion != 1 {
 			return nil, fmt.Errorf("read %s: unknown schema version %d", path, one.SchemaVersion)
 		}
-		one.BabaID, one.HomeDir, one.Gen = babaID, home, gen
 		kept = append(kept, one)
 	}
 	return kept, nil
@@ -72,18 +67,18 @@ func (s *FileBabaStore) SaveSnapshot(ctx context.Context, snapshot contracts.Sna
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	home, id := snapshot.HomeDir, snapshot.BabaID
-	if _, err := ensureDir(home, id); err != nil {
+	id := snapshot.BabaID
+	if _, err := s.ensureDir(id); err != nil {
 		return err
 	}
 	snapshot.SchemaVersion = 1
-	if err := writeJSON(snapshotFile(home, id, snapshot.Gen), snapshot); err != nil {
+	if err := writeJSON(s.snapshotFile(id, snapshot.Gen), snapshot); err != nil {
 		return err
 	}
-	gens := snapshotGens(home, id)
+	gens := s.snapshotGens(id)
 	var dropped []error
 	for _, gen := range gens[min(len(gens), contracts.KeptSnapshots):] {
-		dropped = append(dropped, files.Remove(snapshotFile(home, id, gen)))
+		dropped = append(dropped, files.Remove(s.snapshotFile(id, gen)))
 	}
 	return errors.Join(dropped...)
 }
