@@ -311,6 +311,9 @@ func (a *app) localService(ctx context.Context, action string) (ports.ServiceSta
 }
 
 func (a *app) update(ctx context.Context) error {
+	if a.isRemote() {
+		return errors.New("babavoss update only updates the local binary; --host is not supported")
+	}
 	if a.deps.Updater == nil {
 		return errors.New("this build does not update itself")
 	}

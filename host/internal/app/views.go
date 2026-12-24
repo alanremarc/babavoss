@@ -36,11 +36,6 @@ func (r *viewRing) entry(gen int, route string) (viewEntry, bool) {
 	return r.entries[i], true
 }
 
-func (r *viewRing) get(gen int, route string) (domain.SessionView, bool) {
-	entry, ok := r.entry(gen, route)
-	return entry.view, ok
-}
-
 func (r *viewRing) put(gen int, route string, view domain.SessionView) {
 	varied := false
 	if i := r.index(gen, route); i >= 0 {
@@ -66,6 +61,17 @@ func (e *Engine) render(ctx context.Context, s *slot, route, actor string) (doma
 	return view, nil
 }
 
+// rememberNew remembers the view of a gen that was made just now, as a step of an act does. Whoever made it can then wait for
+// what comes after it without a read. A view that fails is left to the next reader.
+func (e *Engine) rememberNew(ctx context.Context, s *slot, session *domain.Session) map[string]domain.SessionView {
+	view, err := e.render(ctx, s, session.Route, domain.ActorSystem)
+	if err != nil {
+		return nil
+	}
+	s.views.put(session.Gen, session.Route, view)
+	return map[string]domain.SessionView{session.Route: view}
+}
+
 // changes tells a view as what changed since a gen, or whole when that gen is unknown or showed more than one view.
 func changes(s *slot, session *domain.Session, since int, route string, view domain.SessionView) (*domain.ViewDiff, string) {
 	if entry, known := s.views.entry(since, route); known {
@@ -73,10 +79,6 @@ func changes(s *slot, session *domain.Session, since int, route string, view dom
 			return nil, domain.FormatFullViewText(*session, view)
 		}
 		diff := domain.ComputeViewDiff(since, entry.view, session.Gen, view)
-		return &diff, domain.FormatDiffViewText(*session, view, diff)
-	}
-	if since == session.Gen {
-		diff := domain.ComputeViewDiff(since, view, session.Gen, view)
 		return &diff, domain.FormatDiffViewText(*session, view, diff)
 	}
 	return nil, domain.FormatFullViewText(*session, view)
@@ -122,44 +124,27 @@ func (e *Engine) View(ctx context.Context, query ports.ViewQuery) (ports.ViewRes
 	return result, nil
 }
 
-// sendViews sends each stream the view of its route, as it changed since a gen. rendered has views that are known already.
-// A view that reads the same at the same gen is not sent again.
-func (e *Engine) sendViews(ctx context.Context, s *slot, session *domain.Session, since int, rendered map[string]domain.SessionView) {
+// sendViews tells each stream the view of its route. rendered has views that are known already.
+func (e *Engine) sendViews(ctx context.Context, s *slot, session *domain.Session, rendered map[string]domain.SessionView) {
 	byRoute := map[string][]*stream{}
 	for _, st := range s.allStreams() {
 		route := routeOr(st.route, session.Route)
 		byRoute[route] = append(byRoute[route], st)
 	}
 	for route, streams := range byRoute {
-		event, changed := e.viewEvent(ctx, s, session, since, route, rendered)
-		if !changed {
-			continue
+		view, known := rendered[route]
+		if !known {
+			var err error
+			if view, err = e.render(ctx, s, route, domain.ActorSystem); err != nil {
+				for _, st := range streams {
+					st.tellError(errorEventOf(err))
+				}
+				continue
+			}
 		}
+		s.views.put(session.Gen, route, view)
 		for _, st := range streams {
-			st.box.put(event)
+			st.tell(session, view)
 		}
 	}
-}
-
-func (e *Engine) viewEvent(ctx context.Context, s *slot, session *domain.Session, since int, route string, rendered map[string]domain.SessionView) (event ports.SessionStreamEvent, changed bool) {
-	view, known := rendered[route]
-	if !known {
-		var err error
-		if view, err = e.render(ctx, s, route, domain.ActorSystem); err != nil {
-			return errorEventOf(err), true
-		}
-	}
-	if since == session.Gen {
-		if before, seen := s.views.get(since, route); seen && reflect.DeepEqual(before, view) {
-			return event, false
-		}
-	}
-	var diff *domain.ViewDiff
-	text := domain.FormatFullViewText(*session, view)
-	if before, seen := s.views.get(since, route); seen {
-		computed := domain.ComputeViewDiff(since, before, session.Gen, view)
-		diff, text = &computed, domain.FormatDiffViewText(*session, view, computed)
-	}
-	s.views.put(session.Gen, route, view)
-	return viewChange(session.Gen, view, text, diff), true
 }

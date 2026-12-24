@@ -79,19 +79,42 @@ func (e *Engine) QueryEvents(ctx context.Context, filter domain.EventFilter) ([]
 	return e.cfg.Store.QueryEvents(ctx, filter)
 }
 
-// QueryJournals returns journal entries, the newest first.
+// QueryJournals returns journal entries, the newest first. An entry is stale when the build that its own workdir has now is
+// not the one it is about.
 func (e *Engine) QueryJournals(ctx context.Context, filter domain.JournalFilter) ([]domain.JournalEntry, error) {
 	filter.SessionID = e.sessionID(ctx, filter.SessionID)
 	filter.Limit = queryLimit(filter.Limit)
-	bundles, err := e.cfg.Skills.Discover(ctx, filter.Workdir)
+	entries, err := e.cfg.Store.QueryJournals(ctx, filter, nil)
 	if err != nil {
 		return nil, err
 	}
-	hashes := make(map[string]string, len(bundles))
-	for _, bundle := range bundles {
-		hashes[bundle.Name] = bundle.Hash
+	type skill struct{ workdir, name string }
+	hashes := map[skill]string{}
+	for i := range entries {
+		entry := &entries[i]
+		key := skill{entry.Workdir, entry.Skill}
+		current, known := hashes[key]
+		if !known {
+			if current, err = e.currentHash(ctx, key.workdir, key.name); err != nil {
+				return nil, err
+			}
+			hashes[key] = current
+		}
+		entry.Stale = entry.Hash != "" && current != "" && current != entry.Hash
 	}
-	return e.cfg.Store.QueryJournals(ctx, filter, hashes)
+	return entries, nil
+}
+
+// currentHash returns the hash of the build a workdir has of a skill, or nothing when it has none.
+func (e *Engine) currentHash(ctx context.Context, workdir, skill string) (string, error) {
+	bundle, err := e.cfg.Skills.Find(ctx, workdir, skill)
+	if errors.Is(err, domain.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return bundle.Hash, nil
 }
 
 // sessionID turns a name into an id. What it does not know may be the id of a session that is gone but still logged.
@@ -128,7 +151,13 @@ func (e *Engine) AddJournal(ctx context.Context, target, workdir, text string) (
 	switch {
 	case err == nil:
 		entry.Skill, entry.Workdir, entry.SessionID = session.Skill, session.Workdir, session.SessionID
-		entry.Gen, entry.Hash = session.Gen, session.Hash
+		// The saved hash is of the build that last wrote, and the note is about the one that runs.
+		entry.Gen, entry.Hash = session.Gen, e.info(ctx, *session).Session.Hash
+		if entry.Hash == "" {
+			if entry.Hash, err = e.currentHash(ctx, session.Workdir, session.Skill); err != nil {
+				return entry, err
+			}
+		}
 		if entry.AfterEventID, err = e.cfg.Store.LatestEventID(ctx, session.SessionID); err != nil {
 			return entry, err
 		}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"slices"
 	"sync"
 	"time"
 
@@ -118,7 +119,7 @@ func (e *Engine) Close(ctx context.Context) error {
 			errs = append(errs, err)
 			continue
 		}
-			e.unload(context.WithoutCancel(ctx), s, "babavoss stopped")
+		e.unload(context.WithoutCancel(ctx), s, "babavoss stopped")
 		s.unlock()
 	}
 
@@ -178,26 +179,43 @@ func (e *Engine) sweep() {
 	}
 }
 
-// onSkillChange moves the running sessions of a skill, and the ones someone looks at, to its new build.
+// onSkillChange moves the running sessions of a skill, the ones someone looks at, and the ones that failed to its new build.
 func (e *Engine) onSkillChange(skill string) {
 	e.broadcast(ports.SSEGlobalEvent{Type: ports.SkillsChanged, Skill: skill})
 	e.background(func() {
-		for _, s := range e.allSlots() {
-			if s.skill != skill {
-				continue
-			}
-			entered, session, err := e.enter(e.ctx, s.id)
+		for _, id := range e.concernedBy(skill) {
+			s, session, err := e.enter(e.ctx, id)
 			if err != nil {
 				continue
 			}
-			e.moveToNewBuild(context.WithoutCancel(e.ctx), entered, session)
-			entered.unlock()
+			e.moveToNewBuild(context.WithoutCancel(e.ctx), s, session)
+			s.unlock()
 		}
 	})
 }
 
+// concernedBy returns the ids of the sessions of a skill that are in memory, and of the failed ones that are only saved.
+func (e *Engine) concernedBy(skill string) []string {
+	var ids []string
+	for _, s := range e.allSlots() {
+		if s.skill == skill {
+			ids = append(ids, s.id)
+		}
+	}
+	saved, err := e.cfg.Store.ListSessions(e.ctx, ports.ListSessionsFilter{Skill: skill})
+	if err != nil && e.ctx.Err() == nil {
+		log.Printf("the failed sessions of %s were not looked up, so they wait for their next use: %v", skill, err)
+	}
+	for _, session := range saved {
+		if session.Status == domain.StatusError && !slices.Contains(ids, session.SessionID) {
+			ids = append(ids, session.SessionID)
+		}
+	}
+	return ids
+}
+
 func (e *Engine) moveToNewBuild(ctx context.Context, s *slot, session *domain.Session) {
-	if s.vm == nil && !s.hasStreams() {
+	if s.vm == nil && !s.hasStreams() && session.Status != domain.StatusError {
 		return // it wakes with the new build when someone needs it
 	}
 	if s.vm != nil && !hasEnded(s.vm) {

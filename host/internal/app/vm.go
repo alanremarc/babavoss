@@ -61,7 +61,7 @@ func (e *Engine) wake(ctx context.Context, s *slot, session *domain.Session) err
 		s.sendReload(session.Gen)
 		s.reloadScreens = false
 	}
-	e.sendViews(ctx, s, session, session.Gen, nil)
+	e.sendViews(ctx, s, session, nil)
 	return nil
 }
 
@@ -74,8 +74,9 @@ func hasEnded(vm ports.VM) bool {
 	}
 }
 
-// boot starts a VM from the saved state and saves what boot made of it, at the same gen. A failure is saved with the
-// session, whose state stays as it was. retitle takes the title from the program even when the session has one.
+// boot starts a VM from the saved state. What boot made of it is saved, at the same gen, only for a new or reset session.
+// Any other session keeps its saved state, schema, and hash until its first write. A failure is saved with the session, whose
+// state stays as it was. retitle takes the title from the program even when the session has one.
 func (e *Engine) boot(ctx context.Context, s *slot, session *domain.Session, retitle bool) error {
 	seed := newID(16)
 	began := time.Now()
@@ -209,7 +210,9 @@ func (e *Engine) fail(ctx context.Context, s *slot, session *domain.Session, see
 		Kind: domain.EventVM, Gen: session.Gen, FromStatus: from, ToStatus: domain.StatusError,
 		Reason: message, PRNGSeed: seed, LatencyMS: took.Milliseconds(),
 	})
-	s.send(errorEvent(code, message))
+	for _, st := range s.allStreams() {
+		st.tellError(errorEvent(code, message))
+	}
 	if before != message {
 		e.sessionsChanged(session)
 	}

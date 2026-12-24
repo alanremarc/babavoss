@@ -80,14 +80,13 @@ func (e *Engine) replace(ctx context.Context, s *slot, session *domain.Session, 
 	if err != nil {
 		return ports.SessionInfo{}, err
 	}
-	before := session.Gen
 	e.unload(ctx, s, string(reason))
 
 	next.Status, next.Error = domain.StatusIdle, ""
 	if err := e.boot(ctx, s, &next, true); err != nil {
 		return ports.SessionInfo{}, err
 	}
-	e.sendViews(ctx, s, &next, before, nil)
+	e.sendViews(ctx, s, &next, e.rememberNew(ctx, s, &next))
 	e.sessionsChanged(&next)
 	return e.info(ctx, next), nil
 }

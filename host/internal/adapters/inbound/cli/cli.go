@@ -108,12 +108,12 @@ func commands() map[string]command {
 		"undo":      {usage: "undo <ref> [gen]", run: (*app).undo, min: 1, max: 2},
 		"export":    {usage: "export <ref>", run: (*app).export, min: 1, max: 1},
 		"import":    {usage: "import [file|-]", run: (*app).importSession, max: 1},
-		"journal":   {usage: "journal [--skill <k>]", run: (*app).journal, flags: []string{"skill", "session", "limit"}},
-		"audit":     {usage: "audit [--session <s>] [--skill <k>] [--unnamed]", run: (*app).audit, flags: []string{"session", "skill", "unnamed", "kind", "limit"}},
+		"journal":   {usage: "journal [--skill <k>] [--session <s>] [--limit <n>]", run: (*app).journal, flags: []string{"skill", "session", "limit"}},
+		"audit":     {usage: "audit [--session <s>] [--skill <k>] [--kind <kind>] [--unnamed] [--limit <n>]", run: (*app).audit, flags: []string{"session", "skill", "unnamed", "kind", "limit"}},
 		"types":     {usage: "types", run: (*app).types},
 		"service":   {usage: "service [status|install|remove|restart]", run: (*app).service, max: 1},
 		"update":    {usage: "update [--check]", run: (*app).update, flags: []string{"check"}},
-		"serve":     {usage: "serve [--port <p>] [--host <h>]", run: (*app).serve, flags: []string{"port"}},
+		"serve":     {usage: "serve [--port <p>] [--host <h>]", run: (*app).serve, flags: []string{"port", "host"}},
 		"status":    {usage: "status", run: (*app).status},
 		"version":   {usage: "version", run: (*app).version},
 	}
@@ -142,8 +142,8 @@ Sessions
 Skill authors
   babavoss types                            print babavoss.d.ts
   babavoss <ref|skill> journal "<text>"     note a friction
-  babavoss journal [--skill <k>]
-  babavoss audit [--session <s>] [--skill <k>] [--unnamed]
+  babavoss journal [--skill <k>] [--session <s>] [--limit <n>]
+  babavoss audit [--session <s>] [--skill <k>] [--kind <kind>] [--unnamed] [--limit <n>]
 
 Daemon
   babavoss status | version | help

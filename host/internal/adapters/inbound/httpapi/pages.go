@@ -32,7 +32,7 @@ type screenConfig struct {
 	Appearance  domain.AppearanceMode `json:"appearance"`
 }
 
-const screenSandboxCSP = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads; frame-ancestors 'self'"
+const screenSandboxCSP = "sandbox allow-scripts; frame-ancestors 'self'"
 
 // screen serves the files of a skill's screen. Every response under /__screen/ runs in an opaque-origin CSP sandbox.
 func (s *Server) screen(w http.ResponseWriter, r *http.Request) {
@@ -52,6 +52,14 @@ func (s *Server) screen(w http.ResponseWriter, r *http.Request) {
 	if isPage && !s.isScreen(r) && !s.mayOpen(r) {
 		s.askForToken(w)
 		return
+	}
+	if !isPage {
+		// Whoever has the id was shown the page. A name can be guessed, so it gets the answer of one that does not exist.
+		info, err := s.engine.GetSession(r.Context(), r.PathValue("ref"))
+		if err != nil || info.Session.SessionID != r.PathValue("ref") {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	bundle, err := s.engine.SessionSkill(r.Context(), r.PathValue("ref"))
 	if err != nil {

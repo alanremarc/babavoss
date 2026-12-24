@@ -139,12 +139,11 @@ func (e *Engine) step(ctx context.Context, s *slot, session *domain.Session, ste
 		event.Status, event.Summary = 0, ""
 		return discard(err)
 	}
-	before := session.Gen
 	*session = next
 	s.calls.follow(session)
 
 	s.views.put(session.Gen, viewRoute, view)
-	e.sendViews(ctx, s, session, before, map[string]domain.SessionView{viewRoute: view})
+	e.sendViews(ctx, s, session, map[string]domain.SessionView{viewRoute: view})
 	e.sessionsChanged(session)
 	return result, view, nil
 }

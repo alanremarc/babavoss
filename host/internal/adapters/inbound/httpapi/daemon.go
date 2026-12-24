@@ -113,12 +113,8 @@ func (s *Server) skills(w http.ResponseWriter, r *http.Request) error {
 	}
 	skills := make([]ports.SkillSummary, len(bundles))
 	for i, bundle := range bundles {
-		source := bundle.Source
-		if source == "" {
-			source = bundle.About.Source
-		}
 		skills[i] = ports.SkillSummary{
-			Name: bundle.Name, Description: bundle.About.Description, Source: source, Version: bundle.About.Version,
+			Name: bundle.Name, Description: bundle.About.Description, Source: bundle.Source, Version: bundle.About.Version,
 			Schemas: orEmpty(bundle.Schemas), Hash: bundle.Hash, DistDir: bundle.DistDir, HasScreen: bundle.HasScreen,
 			Paths: bundle.About.Paths, Calls: bundle.About.Calls, Broken: bundle.Broken,
 		}

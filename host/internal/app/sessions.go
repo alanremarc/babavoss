@@ -82,6 +82,7 @@ func (e *Engine) CreateSession(ctx context.Context, request ports.NewSession) (p
 		e.sessionsChanged(session)
 		return ports.SessionInfo{}, err
 	}
+	e.rememberNew(ctx, s, session)
 	return e.info(ctx, *session), nil
 }
 

@@ -1,5 +1,4 @@
-// Package apptest has stand-ins for the outbound ports, for the tests of the engine and of what is built on it. This file
-// keeps sessions in memory.
+// Package apptest has stand-ins for the outbound ports, for tests. This file keeps sessions in memory.
 package apptest
 
 import (
