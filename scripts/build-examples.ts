@@ -1,7 +1,6 @@
 // Builds the skills in examples/ into a dist root: program.ts into one program.js, ui/ into screen/, and the avatar beside them
 
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { dirname, extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { compile, optimize } from "@tailwindcss/node"
@@ -103,7 +102,7 @@ export async function buildExamples(outDir: string): Promise<string[]> {
 
 if (import.meta.main) {
   const { values } = parseArgs({ options: { out: { type: "string" } } })
-  const outDir = resolve(values.out || process.env.BABAVOSS_DIST || join(homedir(), ".babavoss", "dist"))
+  const outDir = resolve(values.out || process.env.BABAVOSS_DIST || join(import.meta.dir, "..", "dist", "skills"))
 
   for (const target of await buildExamples(outDir)) {
     console.log(`built ${target}`)

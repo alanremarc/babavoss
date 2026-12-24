@@ -106,5 +106,13 @@
     },
   }
   Object.defineProperty(window, "__babavossScreen", { value: Object.freeze(screen) })
+  window.addEventListener("keydown", (event) => {
+    const key = (event.key || "").toLowerCase()
+    const isK = key === "k" || (event.code === "KeyK" && !/^[a-z]$/.test(key))
+    if (isK && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey && window.parent && window.parent !== window) {
+      event.preventDefault()
+      window.parent.postMessage({ type: "babavoss:palette" }, "*")
+    }
+  })
   connect()
 })()

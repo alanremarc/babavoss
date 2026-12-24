@@ -1,5 +1,0 @@
-/* The kit's design language: Tailwind and the theming tokens in defaults.css. The theme is three numbers on the page's
-   root, its mode the class dark; the studio's settings set both. */
-@import "tailwindcss" source(".");
-@import "./defaults.css";
-@import "./markdown.css";
