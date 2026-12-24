@@ -1,0 +1,110 @@
+// Sets window.__babavossScreen, the only way of a screen to its session
+(() => {
+  const config = window.__BABAVOSS_SCREEN__
+  delete window.__BABAVOSS_SCREEN__
+  const base = new URL("/__api/sessions/" + encodeURIComponent(config.sessionId), location.href).href
+  const listeners = new Set()
+  let gen = config.gen
+  let route = config.route || "" // empty while the screen follows the session's own route
+  let last = null
+  let stream = null
+
+  const root = document.documentElement
+  const showAppearance = (mode) => {
+    root.dataset.appearance = mode
+    root.style.colorScheme = mode === "system" ? "light dark" : mode
+  }
+  showAppearance(config.appearance)
+
+  const heard = (change) => {
+    if (change.gen < gen) return
+    gen = change.gen
+    last = change
+  }
+
+  const request = async (path, init) => {
+    const answer = await fetch(base + path, {
+      ...init,
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + config.screenToken },
+    })
+    const body = await answer.json()
+    if (!answer.ok && answer.status !== 422) throw new Error(body.message || "the request failed with " + answer.status)
+    return body
+  }
+
+  // The page asks for itself from an origin that no cookie reaches, so it shows its own token.
+  const reload = () => {
+    const page = new URL(location.href)
+    page.searchParams.set("screenToken", config.screenToken)
+    location.replace(page)
+  }
+
+  const connect = () => {
+    if (stream) stream.close()
+    const query = new URLSearchParams({ viewer: "1", screenToken: config.screenToken })
+    if (route) query.set("route", route)
+    const current = new EventSource(base + "/events?" + query)
+    stream = current
+    current.addEventListener("view_change", (event) => {
+      const data = JSON.parse(event.data)
+      const change = { gen: data.gen, view: data.view }
+      heard(change)
+      if (last !== change) return
+      for (const listener of [...listeners]) {
+        try {
+          listener(change)
+        } catch (error) {
+          console.error(error)
+        }
+      }
+    })
+    current.addEventListener("reload", reload)
+    current.addEventListener("appearance", (event) => showAppearance(JSON.parse(event.data).appearance))
+    current.addEventListener("session_error", (event) => console.error("babavoss: " + JSON.parse(event.data).message))
+    current.addEventListener("error", () => {
+      // The browser tries again by itself unless it was turned away, as after a restart of the daemon. A fresh page then
+      // has a fresh token.
+      if (current.readyState === EventSource.CLOSED && stream === current) setTimeout(reload, 1000)
+    })
+  }
+
+  const follow = (next) => {
+    if (!next || next === route) return
+    route = next
+    connect()
+  }
+
+  const screen = {
+    get gen() {
+      return gen
+    },
+    async view(wanted) {
+      follow(wanted)
+      const at = wanted || route
+      const body = await request("/view" + (at ? "?route=" + encodeURIComponent(at) : ""))
+      heard({ gen: body.gen, view: body.view })
+      return { gen: body.gen, view: body.view }
+    },
+    async act(action, payload, context) {
+      const at = (context && context.route) || route
+      const body = await request("/act", { method: "POST", body: JSON.stringify({ action, payload, route: at || undefined }) })
+      gen = Math.max(gen, body.gen)
+      if (route && body.result.ok) follow(body.result.route)
+      return { gen: body.gen, result: body.result, view: body.view }
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      const known = last
+      if (known) {
+        queueMicrotask(() => {
+          if (listeners.has(listener) && last === known) listener(known)
+        })
+      }
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+  Object.defineProperty(window, "__babavossScreen", { value: Object.freeze(screen) })
+  connect()
+})()
