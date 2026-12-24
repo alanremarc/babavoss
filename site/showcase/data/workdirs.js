@@ -14,14 +14,18 @@ export const WORKDIRS = [
       flagged: 1,
       p95Ms: 14,
       cells: ["ok", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
-      journal: {
-        quote: "Contrast check failed on dark muted labels before switching to APCA floor.",
-        meta: "tokens · after audit_contrast 422 · before rebuild",
-      },
-      diagnostics: [
-        { name: "Large view", metric: "1.8 KB", fix: "Split palette tokens by mode under /dark and /light." },
-        { name: "Repeated 409", metric: "2×", fix: "Keep swatch hover in the screen; save only the pick." },
+      events: [
+        { title: "audit_contrast", badge: "422 refused", detail: "muted label on dark is below the APCA floor · gen 11" },
+        { title: "/", detail: "view 1.8 KB · diff 210 B · gen 12" },
       ],
+      hostCalls: [
+        { title: "Read the token file", detail: "host.fs.read · tokens.json" },
+        { title: "Write the CSS export", detail: "host.fs.write · dist/tokens.css" },
+      ],
+      journal: {
+        text: "Contrast check failed on dark muted labels before switching to APCA floor.",
+        about: "tokens · gen 12 · stale",
+      },
     },
     skills: [
       {
@@ -30,7 +34,7 @@ export const WORKDIRS = [
         viewKind: "design",
         ui: true,
         summary: "OKLCH token ramp & APCA contrast auditor across light and dark modes.",
-        framings: ["Auditing contrast", "Tuning elevation", "Exporting CSS"],
+        uses: ["Auditing contrast", "Tuning elevation", "Exporting CSS"],
       },
       {
         id: "canvas",
@@ -38,7 +42,7 @@ export const WORKDIRS = [
         viewKind: "design",
         ui: true,
         summary: "Spatial component anatomy board with spacing & alignment invariants.",
-        framings: ["Checking grid rhythm", "Comparing states"],
+        uses: ["Checking grid rhythm", "Comparing states"],
       },
       {
         id: "brand-voice",
@@ -46,7 +50,7 @@ export const WORKDIRS = [
         viewKind: null,
         ui: false,
         summary: "Instructions only: tone of labels, errors, and empty states.",
-        framings: ["Writing empty states", "Trimming UI labels"],
+        uses: ["Writing empty states", "Trimming UI labels"],
       },
     ],
   },
@@ -63,15 +67,19 @@ export const WORKDIRS = [
       flagged: 4,
       p95Ms: 18,
       cells: ["ok", "w", "w", "ok", "e", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
-      journal: {
-        quote: "sign refused 422 without listing which reviewer perspective still had an open finding.",
-        meta: "review · after sign 422 · before rebuild",
-      },
-      diagnostics: [
-        { name: "Offered action refused", metric: "2×", fix: "Omit sign() until every perspective resolves open findings." },
-        { name: "Large view", metric: "2.4 KB", fix: "Keep / summary flat; scope diffs to /finding/:id." },
-        { name: "Repeated 409", metric: "3×", fix: "Keep focus in the screen; save only an answer." },
+      events: [
+        { title: "sign", badge: "422 refused", detail: "2 findings are still open · gen 16" },
+        { title: "answer", badge: "409 conflict", detail: "the person answered first · gen 17" },
+        { title: "/finding/f3", detail: "view 2.4 KB · diff 180 B · gen 18" },
       ],
+      hostCalls: [
+        { title: "Read the change", detail: "host.exec · git diff main" },
+        { title: "host.fs.read", badge: "unnamed", detail: "middleware.go" },
+      ],
+      journal: {
+        text: "sign refused 422 without listing which reviewer perspective still had an open finding.",
+        about: "review · gen 18 · stale",
+      },
     },
     skills: [
       {
@@ -80,7 +88,7 @@ export const WORKDIRS = [
         viewKind: "code",
         ui: true,
         summary: "A change read by several reviewers, one perspective each, with a score computed from their findings.",
-        framings: ["Security pass", "Cleanliness pass", "Answering findings"],
+        uses: ["Security pass", "Cleanliness pass", "Answering findings"],
       },
       {
         id: "explorer",
@@ -88,7 +96,7 @@ export const WORKDIRS = [
         viewKind: "code",
         ui: true,
         summary: "Answers about the code, kept with the lines that decided them and checked for whether they still hold.",
-        framings: ["Mapping a module", "Checking old answers"],
+        uses: ["Mapping a module", "Checking old answers"],
       },
       {
         id: "release",
@@ -96,7 +104,7 @@ export const WORKDIRS = [
         viewKind: null,
         ui: false,
         summary: "Instructions only: changelog, tags, and the checks before a release.",
-        framings: ["Pre-flight checks", "Cutting a tag"],
+        uses: ["Pre-flight checks", "Cutting a tag"],
       },
     ],
   },
@@ -112,14 +120,18 @@ export const WORKDIRS = [
       ops: 19,
       flagged: 0,
       p95Ms: 11,
-      cells: ["ok", "ok", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
-      journal: {
-        quote: "Categorization locked cleanly once recurring transfers were excluded from spend totals.",
-        meta: "budget · after reconcile · verified",
-      },
-      diagnostics: [
-        { name: "Large diff", metric: "14%", fix: "Tell each category in a part of its own." },
+      cells: ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
+      events: [
+        { title: "reconcile", detail: "42 transfers matched · gen 8 → 9" },
+        { title: "/", detail: "view 1.2 KB · diff 160 B · gen 9" },
       ],
+      hostCalls: [
+        { title: "Read the bank export", detail: "host.fs.read · 2026-11.csv" },
+      ],
+      journal: {
+        text: "Categorization locked cleanly once recurring transfers were excluded from spend totals.",
+        about: "budget · gen 9",
+      },
     },
     skills: [
       {
@@ -128,7 +140,7 @@ export const WORKDIRS = [
         viewKind: "finance",
         ui: true,
         summary: "Monthly budget by category, recurring bill triage, and savings runway tracker.",
-        framings: ["Monthly close", "Triaging flagged charges"],
+        uses: ["Monthly close", "Triaging flagged charges"],
       },
       {
         id: "tax-prep",
@@ -136,7 +148,7 @@ export const WORKDIRS = [
         viewKind: "finance",
         ui: true,
         summary: "Deductible expense ledger with receipt attachment verification.",
-        framings: ["Quarterly estimate", "Missing receipts"],
+        uses: ["Quarterly estimate", "Missing receipts"],
       },
       {
         id: "money-rules",
@@ -144,7 +156,7 @@ export const WORKDIRS = [
         viewKind: null,
         ui: false,
         summary: "Personal allocation rules and alert thresholds for idle cash.",
-        framings: ["Payday split", "Annual review"],
+        uses: ["Payday split", "Annual review"],
       },
     ],
   },
@@ -160,15 +172,18 @@ export const WORKDIRS = [
       ops: 22,
       flagged: 2,
       p95Ms: 16,
-      cells: ["w", "ok", "w", "e", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
-      journal: {
-        quote: "schedule() accepted a post with a broken UTM tag until link validation became a precondition.",
-        meta: "campaigns · after schedule 422 · fixed",
-      },
-      diagnostics: [
-        { name: "Offered action refused", metric: "1×", fix: "Gate schedule() until hook, media, and UTM pass." },
-        { name: "422 without a slot id", metric: "1×", fix: "Return exact missing slot id on validation refusal." },
+      cells: ["ok", "ok", "w", "e", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
+      events: [
+        { title: "schedule", badge: "422 refused", detail: "slot 3 has a broken UTM tag · gen 12" },
+        { title: "draft_post", badge: "409 conflict", detail: "the person moved the slot · gen 13" },
       ],
+      hostCalls: [
+        { title: "Check a campaign link", detail: "host.net · HEAD acme.example/launch" },
+      ],
+      journal: {
+        text: "schedule() accepted a post with a broken UTM tag until link validation became a precondition.",
+        about: "campaigns · gen 14 · stale",
+      },
     },
     skills: [
       {
@@ -177,7 +192,7 @@ export const WORKDIRS = [
         viewKind: "social",
         ui: true,
         summary: "Cross-channel launch calendar with draft-to-scheduled gates and UTM checks.",
-        framings: ["Drafting hooks", "Pre-publish QA", "Post-mortem"],
+        uses: ["Drafting hooks", "Pre-publish QA", "Post-mortem"],
       },
       {
         id: "hooks",
@@ -185,7 +200,7 @@ export const WORKDIRS = [
         viewKind: "social",
         ui: true,
         summary: "A/B opening-line workbench scoring clarity, specificity, and scroll-stop.",
-        framings: ["Cutting fluff", "Testing angles"],
+        uses: ["Cutting fluff", "Testing angles"],
       },
       {
         id: "editorial",
@@ -193,7 +208,7 @@ export const WORKDIRS = [
         viewKind: null,
         ui: false,
         summary: "Channel tone rules for X, LinkedIn, and YouTube community posts.",
-        framings: ["Avoiding hype", "Thread pacing"],
+        uses: ["Avoiding hype", "Thread pacing"],
       },
     ],
   },
@@ -210,13 +225,18 @@ export const WORKDIRS = [
       flagged: 1,
       p95Ms: 21,
       cells: ["ok", "ok", "w", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
-      journal: {
-        quote: "render_master refused when scene 03 still had placeholder B-roll — clear refusal saved a 12-min export.",
-        meta: "cutlist · after render_master 422 · helpful",
-      },
-      diagnostics: [
-        { name: "Repeated 409", metric: "2×", fix: "Keep the playhead in the screen; save only on release." },
+      events: [
+        { title: "render_master", badge: "422 refused", detail: "scene 03 still has placeholder B-roll · gen 20" },
+        { title: "mark_scene", detail: "scene 03 is ready · gen 20 → 21" },
       ],
+      hostCalls: [
+        { title: "Measure loudness", detail: "host.exec · ffmpeg master.wav" },
+        { title: "Watch the footage", detail: "host.fs.watch · footage/" },
+      ],
+      journal: {
+        text: "render_master refused when scene 03 still had placeholder B-roll — clear refusal saved a 12-min export.",
+        about: "cutlist · gen 21",
+      },
     },
     skills: [
       {
@@ -225,7 +245,7 @@ export const WORKDIRS = [
         viewKind: "video",
         ui: true,
         summary: "Scene timeline cutlist with B-roll coverage, loudness checks, and render gate.",
-        framings: ["Rough cut", "B-roll & pacing", "Export gate"],
+        uses: ["Rough cut", "B-roll & pacing", "Export gate"],
       },
       {
         id: "captions",
@@ -233,7 +253,7 @@ export const WORKDIRS = [
         viewKind: "video",
         ui: true,
         summary: "Frame-accurate subtitle timing and highlight cue sheet.",
-        framings: ["Tightening line breaks", "Syncing chapters"],
+        uses: ["Tightening line breaks", "Syncing chapters"],
       },
       {
         id: "shot-rules",
@@ -241,7 +261,7 @@ export const WORKDIRS = [
         viewKind: null,
         ui: false,
         summary: "Camera framing, color pipeline, and audio loudness (-14 LUFS) standards.",
-        framings: ["A-roll lighting", "Audio master"],
+        uses: ["A-roll lighting", "Audio master"],
       },
     ],
   },

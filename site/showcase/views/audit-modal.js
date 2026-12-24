@@ -1,5 +1,11 @@
 // Audit, Settings, and SKILL.md panels of the showcase
 
+const rowOf = ({ title, badge, detail }, esc) => `
+        <div class="sc-ev-row">
+          <div class="sc-ev-head"><span>${esc(title)}</span>${badge ? `<span class="sc-badge mono warn">${esc(badge)}</span>` : ""}</div>
+          <div class="sc-ev-detail mono">${esc(detail)}</div>
+        </div>`
+
 export function renderHudModal(el, { workdir, workdirs, view, skill, onClose, onSelectWorkdir, onSelectView, esc }) {
   const { audit } = workdir
 
@@ -13,47 +19,44 @@ export function renderHudModal(el, { workdir, workdirs, view, skill, onClose, on
   let bodyHtml = ""
   if (view === "audit") {
     const cellsHtml = audit.cells.map((c) => `<span class="sc-cell ${c}"></span>`).join("")
-    const diagHtml = audit.diagnostics
-      .map(
-        (d) => `
-        <div class="sc-diag-row">
-          <div class="sc-diag-head"><span>${esc(d.name)}</span><span class="mono sc-warn">${esc(d.metric)}</span></div>
-          <div class="sc-diag-fix">${esc(d.fix)}</div>
-        </div>`,
-      )
-      .join("")
+    const eventsHtml = audit.events.map((event) => rowOf(event, esc)).join("")
+    const callsHtml = audit.hostCalls.map((call) => rowOf(call, esc)).join("")
 
     bodyHtml = `
       <div class="sc-modal-audit">
         <div class="sc-audit-head">
           <div>
-            <span class="sc-audit-verdict"><span class="sc-ok-dot"></span>${audit.flagged === 0 ? "Nothing got in the way" : `${audit.flagged} ${audit.flagged === 1 ? "call" : "calls"} got in the way, none since the last build`}</span>
+            <span class="sc-audit-verdict"><span class="sc-ok-dot"></span>${audit.flagged === 0 ? "No event was refused" : `${audit.flagged} ${audit.flagged === 1 ? "event" : "events"} refused or in conflict, none since the last build`}</span>
           </div>
-          <span class="mono sc-muted">${audit.ops} calls · p95 ${audit.p95Ms} ms</span>
+          <span class="mono sc-muted">${audit.ops} events · p95 ${audit.p95Ms} ms</span>
         </div>
         <div class="sc-strip">${cellsHtml}</div>
         <div class="sc-audit-cols">
           <div class="sc-audit-pane">
-            <div class="sc-col-cap mono"><span>Agent journal</span></div>
-            <p class="sc-quote">“${esc(audit.journal.quote)}”</p>
-            <p class="sc-quote-meta mono">${esc(audit.journal.meta)}</p>
+            <div class="sc-col-cap mono"><span>Events</span></div>
+            ${eventsHtml}
           </div>
           <div class="sc-audit-pane">
-            <div class="sc-col-cap mono"><span>What the audit shows</span></div>
-            ${diagHtml}
+            <div class="sc-col-cap mono"><span>Host calls</span></div>
+            ${callsHtml}
+          </div>
+          <div class="sc-audit-pane">
+            <div class="sc-col-cap mono"><span>Friction journal</span></div>
+            <p class="sc-quote">“${esc(audit.journal.text)}”</p>
+            <p class="sc-quote-meta mono">${esc(audit.journal.about)}</p>
           </div>
         </div>
       </div>`
   } else if (view === "skill" && skill) {
-    const framingsHtml = skill.framings
-      .map((f, idx) => `<div class="sc-pw-row"><span class="sc-pw-idx mono">0${idx + 1}</span><span>${esc(f)}</span><span class="sc-badge mono ok">mapped</span></div>`)
+    const usesHtml = skill.uses
+      .map((use, idx) => `<div class="sc-pw-row"><span class="sc-pw-idx mono">0${idx + 1}</span><span>${esc(use)}</span></div>`)
       .join("")
     bodyHtml = `
       <div class="sc-modal-settings">
         <div class="sc-set-section">
           <div class="sc-col-cap mono"><span>SKILL.md · ${esc(skill.title)}</span><span>${skill.ui ? "Instructions + program" : "Instructions only"}</span></div>
           <p class="sc-about-p">${esc(skill.summary)}</p>
-          <div class="sc-pw-list">${framingsHtml}</div>
+          <div class="sc-pw-list">${usesHtml}</div>
         </div>
       </div>`
   } else {

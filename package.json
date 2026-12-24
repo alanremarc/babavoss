@@ -20,7 +20,7 @@
     "build:examples": "bun scripts/build-examples.ts --out ./dist/skills",
     "build:go": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o ./dist/babavoss ./host/cmd/babavoss",
     "build": "bun run build:hud && bun run build:examples && bun run build:go",
-    "check": "tsc --noEmit && tsc --noEmit -p examples/canvas/tsconfig.json",
+    "check": "test -z \"$(gofmt -l host)\" && tsc --noEmit && tsc --noEmit -p examples/canvas/tsconfig.json",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./host/... && go test -race -count=1 ./host/... && go vet ./host/...",
     "test": "bun test"
   },

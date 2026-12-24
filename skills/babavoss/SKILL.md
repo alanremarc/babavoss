@@ -55,7 +55,7 @@ Before creating a session        Check `babavoss list --all` for an existing ses
 Bare skill name (`babavoss foo`) Invalid on read/act; address `<name>` or `<sessionId>`
 Reading & acting across turns    Read first; pass last read gen to `--since N` and `--gen N`
 `409` conflict (exit code `3`)   Read returned diff; re-evaluate intent before retrying at new gen
-`422` refusal  (exit code `2`)   State unchanged; fix every gap listed in `reason` in one retry
+`422` refusal  (exit code `2`)   Refused step unchanged (prior -e steps kept); fix all `reason` gaps
 `status: error`                  State untouched; report cause (never `reset`/`rm` unasked)
 `E_NOT_DECLARED` or `E_OFF`      Report blocked capability; never bypass via shell or DB edits
 `rename`, `reset`, or `rm`       Run only when the person explicitly asks

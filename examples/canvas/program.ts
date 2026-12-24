@@ -230,6 +230,17 @@ function offered(state: CanvasState): ActionName[] {
   ]
 }
 
+const cardIdOf = (route: string): string => (route.startsWith("/card/") ? route.slice("/card/".length) : "")
+
+/** What can be done at a route: all of it on the map, only card changes at a card, and nothing where no card is. */
+function offeredAt(state: CanvasState, route: string): ActionName[] {
+  if (route === "/") {
+    return offered(state)
+  }
+
+  return state.cards.some((card) => card.id === cardIdOf(route)) ? onCards(state) : []
+}
+
 const specsOf = (names: readonly ActionName[]): ActionSpec[] => names.map((name) => ACTIONS[name])
 
 // The view
@@ -244,19 +255,19 @@ function viewOf(state: CanvasState, route: string): SessionView {
     groups: groups.map((group) => group.map((card) => card.id)),
   }
   const title = state.about || "A canvas without a question"
+  const actions = specsOf(offeredAt(state, route))
 
   if (route === "/") {
-    return { route, title, facts: { ...facts }, actions: specsOf(offered(state)) }
+    return { route, title, facts: { ...facts }, actions }
   }
 
-  const id = route.startsWith("/card/") ? route.slice("/card/".length) : ""
-  const card = cards.find((one) => one.id === id)
+  const card = cards.find((one) => one.id === cardIdOf(route))
 
   if (!card) {
-    return { route, title, facts: { ...facts, missing: route }, actions: [], links: ["/"] }
+    return { route, title, facts: { ...facts, missing: route }, actions, links: ["/"] }
   }
 
-  return { route, title: card.title, facts: { ...facts, card: card.id }, actions: specsOf(onCards(state)), links: ["/"] }
+  return { route, title: card.title, facts: { ...facts, card: card.id }, actions, links: ["/"] }
 }
 
 // Mutations: each reads its params, names every gap in one refusal, or makes the next state
@@ -600,11 +611,16 @@ export function createCanvasProgram(): BabavossProgram {
     },
     view: (route) => viewOf(state, route),
     text: tellCanvas,
-    act(action, payload) {
-      const name = offered(state).find((one) => one === action)
+    act(action, payload, context) {
+      const route = context?.route ?? "/"
+      const names = offeredAt(state, route)
+      const name = names.find((one) => one === action)
 
       if (!name) {
-        return { ok: false, status: 422, reason: `"${action}" cannot be done now. What can: ${offered(state).join(", ")}` }
+        const where = route === "/" ? "now" : `at ${route}`
+        const can = names.join(", ") || "nothing, the map of the cards is at /"
+
+        return { ok: false, status: 422, reason: `"${action}" cannot be done ${where}. What can: ${can}` }
       }
       const outcome = perform(state, name, payload)
 

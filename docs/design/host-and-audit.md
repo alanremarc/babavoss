@@ -26,7 +26,8 @@ host.net                      Sends one HTTP request (url, method, headers, body
 Clock & Math.random()         Timestamps injected per turn; PRNG seeded once per VM boot & logged
 ```
 
-- **Trust boundary:** Local programs run with the local user's authority, confined by `about.paths` and recorded in `babavoss.db`. Network hosts serving untrusted sessions disable `host.*` calls.
+- **Trust boundary:** Local programs run with the local user's authority, confined by `about.paths` and recorded in `babavoss.db`. `$BABAVOSS_UNTRUSTED=1` or a non-loopback `--host` disables `host.*` calls with `E_OFF` and requires Bearer auth.
+- **Daemon environment:** `$BABAVOSS_REQUIRE_AUTH=1` requires Bearer auth on loopback too; `$BABAVOSS_TOKEN` sets the token (random per start when unset). `$BABAVOSS_MODE=service` marks login-service execution; `$BABAVOSS_NO_BROWSER=1` suppresses browser launch.
 
 ---
 
@@ -48,16 +49,18 @@ host.fs outside about.paths       No          failed with E_NOT_DECLARED
 ## 3. SQLite Audit & Friction Journal (`babavoss.db`)
 
 ```text
-`events` TABLE (indexed by session_id, skill, workdir, kind, actor, unnamed, ts)
+`events` TABLE
+  indexed by (session_id, id), (skill, id), (workdir, id), (kind, id), (unnamed, id)
   • view   route, actor, gen, view_bytes, diff_bytes, latency_ms
   • act    action, actor, status (200 | 409 | 422), gen_before, gen_after, summary, latency_ms
   • call   call_name, label, unnamed, target, cause_actor, cause_op, outcome, latency_ms
   • vm     from_status, to_status (`idle` | `active` | `error`), reason, prng_seed
 
-`journals` TABLE (indexed by skill, workdir, session_id, program_hash)
+`journals` TABLE
+  indexed by (skill, id), (workdir, id), (session_id, id)
   babavoss <sessionId|skill> journal "<text>"
     └──► inserts { ts, skill, workdir (nullable), session_id, gen, hash, after_event_id, text }
-    └──► computed `stale = (hash != current_program_hash)` when queried
+    └──► computed `stale = (hash != current_skill_hash)` when queried
 ```
 
 - **Indexed querying:** The `/-/audit` HUD view and CLI filter across sessions, skills, workdirs, unnamed calls, and time windows via indexed SQLite queries.

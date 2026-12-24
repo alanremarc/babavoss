@@ -13,7 +13,8 @@ async function canvas(found: BabavossFound | null = null) {
 
   const view = async (route = "/"): Promise<SessionView> => program.view(route)
   const parts = async (route = "/"): Promise<readonly TextPart[]> => program.text!(await view(route))
-  const act = async (action: string, payload?: unknown): Promise<ActResult> => program.act(action, payload)
+  const act = async (action: string, payload?: unknown, route?: string): Promise<ActResult> =>
+    program.act(action, payload, route === undefined ? undefined : { route })
 
   return {
     program,
@@ -262,6 +263,26 @@ describe("canvas: actions", () => {
     await a.act("link", { from: "c1", to: "c2" })
     expect(await a.names()).toContain("unlink")
     expect(await a.names("/card/c1")).toEqual(["write", "move", "remove", "link", "unlink"])
+  })
+
+  it("takes at a route only what that route offers", async () => {
+    const a = await drafted()
+    const before = await a.saved()
+
+    for (const [action, payload] of [["about", { text: "x" }], ["add", { title: "x" }], ["clear", {}]] as const) {
+      expect(await a.act(action, payload, "/card/c1")).toEqual(
+        refused(`"${action}" cannot be done at /card/c1. What can: write, move, remove, link, unlink`),
+      )
+    }
+    for (const [action, payload] of [["write", { id: "c1", text: "x" }], ["add", { title: "x" }]] as const) {
+      expect(await a.act(action, payload, "/card/c999")).toEqual(
+        refused(`"${action}" cannot be done at /card/c999. What can: nothing, the map of the cards is at /`),
+      )
+    }
+    expect(await a.saved()).toEqual(before)
+
+    expect(await a.act("write", { id: "c1", text: "x" }, "/card/c1")).toMatchObject({ ok: true })
+    expect(await a.act("about", { text: "x" }, "/")).toMatchObject({ ok: true })
   })
 
   it("stops offering add when the canvas is full", async () => {

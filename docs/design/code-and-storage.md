@@ -19,7 +19,8 @@ SKILL SOURCE (<skill>/)                          BABAVOSS DATA (~/.babavoss/ or 
 └── dist/          optional pre-built fallback   │   ├── snapshots        newest 10 per session
 DIST RESOLUTION ORDER FOR `<skill>`              │   ├── events           views, acts, calls, vm
   1. $BABAVOSS_DIST/<skill>/ (~/.babavoss/dist/) │   ├── journals         repo-scoped friction notes
-  2. <skill>/dist/           (workdir / global)  │   └── sessions_fts     FTS5 over title/state/ops
+  2. <skill>/dist/           (workdir / global)  │   └── sessions_fts     FTS5 over name/title/
+                                                 │                        skill/workdir/state
                                                  └── run/babavoss.{json,log,lock}
 ```
 
