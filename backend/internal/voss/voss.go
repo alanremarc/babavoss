@@ -22,7 +22,7 @@ import (
 )
 
 // vossVersion is the version the voss tells of itself.
-const vossVersion = "0.95.0"
+const vossVersion = "0.96.0"
 
 // Voss runs babas. It serves Baba Studio, the pages of its babas (*.localhost), their screens, and /__api/*.
 type Voss struct {

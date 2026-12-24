@@ -13,7 +13,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/voss"
 )
 
-var version = "0.95.0"
+var version = "0.96.0"
 
 func main() {
 	os.Exit(cli.Run(context.Background(), os.Args[1:], cli.Deps{

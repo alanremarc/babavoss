@@ -26,7 +26,7 @@ import (
 	"github.com/alanremarc/babavoss/backend/internal/contracts"
 )
 
-const testVersion = "0.95.0"
+const testVersion = "0.96.0"
 
 // testDeps wires the real adapters into deps, as the baba program does.
 func testDeps(deps Deps) Deps {
@@ -402,7 +402,7 @@ func sampleStatus(port int, mode contracts.VossRunMode, installed bool) contract
 		PID:      4242,
 		Port:     port,
 		Address:  "rocinante",
-		Version:  "0.95.0",
+		Version:  "0.96.0",
 		DataDir:  "/tmp/data",
 		UptimeMs: 1234,
 		VM:       "qjs",
@@ -1277,7 +1277,7 @@ func TestVersionAndHelpOutput(t *testing.T) {
 		Stdout: &stdout,
 		Stderr: &stderr,
 	}))
-	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.95.0" {
+	if code != 0 || strings.TrimSpace(stdout.String()) != "baba 0.96.0" {
 		t.Fatalf("unexpected --version output: code=%d out=%q", code, stdout.String())
 	}
 

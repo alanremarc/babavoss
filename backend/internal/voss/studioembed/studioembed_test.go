@@ -92,7 +92,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 		Port:     7777,
 		Token:    "tok-</script><img onerror=alert(1)>",
 		BootID:   "boot-123",
-		Version:  "0.95.0",
+		Version:  "0.96.0",
 		Settings: contracts.DefaultStudioSettings,
 	})
 
@@ -152,7 +152,7 @@ func TestRenderStudioHTMLDefaultsAndScriptSafety(t *testing.T) {
 	if parsed["bootId"] != "boot-123" {
 		t.Fatalf("unexpected bootId: %v", parsed["bootId"])
 	}
-	if parsed["version"] != "0.95.0" {
+	if parsed["version"] != "0.96.0" {
 		t.Fatalf("unexpected version: %v", parsed["version"])
 	}
 

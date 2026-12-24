@@ -2,7 +2,7 @@
 
 Release notes for `babavoss`, newest first. Pre-v1 releases are tagged `vX.Y.Z` on GitHub (`github:alanremarc/babavoss#vX.Y.Z`), and each skill's `baba/package.json` pins its SDK version. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones—then run `bun test` in each skill's `baba/` package and `baba restart` if a session is running.
 
-## Unreleased
+## 0.96.0
 
 **Breaking: babavoss is one skill outside, and a voss that keeps babas inside.** A tool is a skill with firmware in it. A baba is one session with a tool, and the voss keeps it. `docs/DESIGN.md` is rewritten from that, and the code uses its words: `firmware` (was blueprint, program), `tool` (was skill, where it meant what a baba is made from), `folder` (was home).
 
