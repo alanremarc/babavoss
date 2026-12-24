@@ -34,7 +34,7 @@ babavoss.db -> `sessions` TABLE (~/.babavoss/state/babavoss.db)        PORTABLE 
 [idle] ─────────────────────────────► [active]   (viewers: 0..N connected browser screens)
   ▲                                      │
   └──────────────────────────────────────┘
-     close / daemon stop / 15m idle (viewers == 0)
+     close / daemon stop / 15m idle (no streams)
 
   * Missing bundle, unsupported `schema`, or boot() throw ──► [error] (`sessions.state` untouched)
 
@@ -80,15 +80,15 @@ window.__babavossProgram = {
   about: {
     name: string                              // skill slug matching $BABAVOSS_DIST/<skill>/
     description: string                       // 1-line summary
-    source?: string                           // logical skill URI, e.g. "github:owner/repo/skills/canvas"
-    version?: string                          // optional human semver (daemon tracks SHA-1 `hash`)
-    paths?: { read?: string[]; write?: string[]; watch?: string[] }
-    calls?: { call: HostCallName; label: string; sensitive?: boolean }[]
+    source?: string                           // logical URI, e.g. "github:owner/repo/skills/canvas"
+    version?: string                          // optional semver (daemon tracks SHA-1 `hash`)
+    paths?: { read?: string[], write?: string[], watch?: string[] }
+    calls?: { call: HostCallName, label: string, sensitive?: boolean }[]
   }
-  boot(found: { schema: string; hash: string; state: unknown } | null): void | Promise<void>
+  boot(found: { schema: string, hash: string, state: unknown } | null): void | Promise<void>
   view(route: string): SessionView | Promise<SessionView>
-  text?(view: SessionView): TextPart[] | Promise<TextPart[]>
-  act(action: string, payload?: unknown, context?: { route?: string }): ActResult | Promise<ActResult>
+  text?(view: SessionView): readonly TextPart[] | Promise<readonly TextPart[]>
+  act(action: string, payload?: unknown, ctx?: { route?: string }): ActResult | Promise<ActResult>
   dump(): unknown | Promise<unknown>
 }
 

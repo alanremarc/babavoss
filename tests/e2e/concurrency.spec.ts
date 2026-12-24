@@ -126,9 +126,16 @@ describe("a daemon that stops", () => {
     expect(await stream.next()).toBeNull()
     expect(await host.info()).toBeNull()
 
-    // The new daemon has not seen gen 1, so there is no difference to tell, and the answer is the whole view.
+    // The new daemon has not seen gen 2 either, so asking --since 2 must return the whole view (never "(no changes)"),
+    // and the persistent daemon token stays stable across restarts.
+    const sameGenAfterRestart = await host.json<ViewResponse>("kizi", "--since", "2")
+    const restarted = (await host.info())!
+    expect(restarted.pid).not.toBe(before.pid)
+    expect(restarted.token).toBe(before.token)
+    expect(sameGenAfterRestart).toMatchObject({ gen: 2, full: true })
+    expect(sameGenAfterRestart.diff).toBeUndefined()
+
     const after = await host.json<ViewResponse>("kizi", "--since", "1")
-    expect((await host.info())!.pid).not.toBe(before.pid)
     expect(after).toMatchObject({ gen: 2, full: true })
     expect(after.diff).toBeUndefined()
     expect(after.view).toEqual(view)

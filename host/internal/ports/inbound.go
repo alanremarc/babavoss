@@ -70,8 +70,8 @@ type ActConflict struct {
 	Text        string
 }
 
-// ViewSubscription follows one route of a session. Viewer is true for a browser screen, which counts in Viewers and keeps
-// the VM from going idle.
+// ViewSubscription follows one route of a session. Viewer is true for a browser screen, which counts in Viewers; any
+// open subscription keeps the VM from going idle.
 type ViewSubscription struct {
 	Ref    string
 	Route  string

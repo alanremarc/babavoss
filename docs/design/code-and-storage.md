@@ -10,7 +10,7 @@ On-disk layouts, `babavoss.db` SQLite tables, and hexagonal package map.
 
 ```text
 SKILL SOURCE (<skill>/)                          BABAVOSS DATA (~/.babavoss/ or $BABAVOSS_DATA)
-├── SKILL.md       standalone promptware         ├── config/settings.json mode & bar visibility
+├── SKILL.md       standalone promptware         ├── config/{settings.json, token}
 ├── babavoss.d.ts  optional (`babavoss types`)   ├── dist/<skill>/        (default $BABAVOSS_DIST)
 ├── package.json   optional (React/Tailwind…)    │   ├── program.js       compiled __babavossProgram
 ├── program.ts     TypeScript / JS source        │   └── screen/          optional index.html + UI

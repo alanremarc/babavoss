@@ -154,9 +154,9 @@ func (m *machine) serve(ctx context.Context, port int, bindHost string) (err err
 		return errors.Join(err, stopEngine())
 	}
 	actualPort := listener.Addr().(*net.TCPAddr).Port
-	token := m.env("BABAVOSS_TOKEN")
-	if token == "" {
-		token = newToken()
+	token, err := m.loadOrCreateToken()
+	if err != nil {
+		return errors.Join(err, listener.Close(), stopEngine())
 	}
 	machineName, _ := os.Hostname() // the HUD does without
 	startedAt := time.Now()
@@ -205,6 +205,33 @@ func (m *machine) clearRunInfo() error {
 		return err
 	}
 	return m.config.ClearRunInfo(ctx)
+}
+
+// loadOrCreateToken returns $BABAVOSS_TOKEN when set, or a persistent random token stored in config/token (0600) so
+// authenticated browsers and remote clients survive daemon restarts.
+func (m *machine) loadOrCreateToken() (string, error) {
+	if token := strings.TrimSpace(m.env("BABAVOSS_TOKEN")); token != "" {
+		return token, nil
+	}
+	tokenPath := filepath.Join(m.dataDir, "config", "token")
+	if raw, err := os.ReadFile(tokenPath); err == nil {
+		if saved := strings.TrimSpace(string(raw)); saved != "" {
+			return saved, nil
+		}
+	}
+	token := newToken()
+	if err := os.MkdirAll(filepath.Dir(tokenPath), 0o700); err != nil {
+		return "", err
+	}
+	tmp := tokenPath + ".tmp"
+	if err := os.WriteFile(tmp, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, tokenPath); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return token, nil
 }
 
 func newToken() string {

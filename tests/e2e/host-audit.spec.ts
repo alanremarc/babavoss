@@ -233,7 +233,19 @@ describe("the journal", () => {
     expect(entries.map((entry) => entry.hash)).toEqual([aboutSession!.hash, aboutSession!.hash])
     expect(await host.ok("journal")).toContain("[written about an older build]")
 
+    // A note written after waking on the new build (even before any act write) carries the new build's hash and is not stale.
+    await host.ok("kizi")
+    await host.ok("kizi", "journal", "a fresh note on the rebuilt program")
+    const [freshNote, ...olderNotes] = await read()
+    expect(freshNote).toMatchObject({ text: "a fresh note on the rebuilt program", stale: false })
+    expect(freshNote!.hash).not.toBe(aboutSession!.hash)
+    expect(olderNotes.every((entry) => entry.stale)).toBe(true)
+
     await host.install("probe", PROBE)
-    await until("the notes to be about this build again", async () => (await read()).every((entry) => !entry.stale))
+    await until("the older notes to match PROBE again", async () => {
+      const now = await read()
+
+      return now[0]?.stale === true && now.slice(1).every((entry) => !entry.stale)
+    })
   })
 })

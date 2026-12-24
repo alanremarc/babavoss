@@ -48,10 +48,13 @@ func (e *Engine) runnable(ctx context.Context, workdir, skill string) (*domain.S
 // wake makes sure the session's VM runs. Streams that were open before a new VM get what it shows.
 func (e *Engine) wake(ctx context.Context, s *slot, session *domain.Session) error {
 	if s.vm != nil && !hasEnded(s.vm) {
-		session.Status, session.Error = domain.StatusActive, ""
-		return nil
-	}
-	if s.vm != nil {
+		if bundle, err := e.cfg.Skills.Find(ctx, session.Workdir, session.Skill); err == nil && bundle.Hash == s.bundle.Hash {
+			session.Status, session.Error = domain.StatusActive, ""
+			return nil
+		}
+		s.reloadScreens = true
+		e.unload(ctx, s, "the skill has a new build")
+	} else if s.vm != nil {
 		e.unload(ctx, s, "the program ended")
 	}
 	if err := e.boot(ctx, s, session, false); err != nil {
