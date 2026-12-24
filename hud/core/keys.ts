@@ -1,4 +1,4 @@
-// Keys and clicks: which key opens the palette, how it is written, and which clicks belong to the browser
+// Keys, clicks, and screen messages: which key opens the palette, which clicks belong to the browser, and what a screen posts to the HUD
 
 export interface KeyPress {
   readonly key: string
@@ -29,6 +29,16 @@ export function isModifiedClick(click: Omit<KeyPress, "key" | "code">): boolean 
 /** What a screen posts to the HUD when the palette key is pressed inside its frame. */
 export const PALETTE_MESSAGE = "babavoss:palette"
 
+/** What a screen posts to the HUD when the daemon no longer takes its token, so that the HUD loads the screen anew. */
+export const RELOAD_SCREEN_MESSAGE = "babavoss:reload-screen"
+
+const isMessageOf = (type: string, data: unknown): boolean =>
+  typeof data === "object" && data !== null && "type" in data && data.type === type
+
 export function isPaletteMessage(data: unknown): boolean {
-  return typeof data === "object" && data !== null && "type" in data && data.type === PALETTE_MESSAGE
+  return isMessageOf(PALETTE_MESSAGE, data)
+}
+
+export function isReloadScreenMessage(data: unknown): boolean {
+  return isMessageOf(RELOAD_SCREEN_MESSAGE, data)
 }

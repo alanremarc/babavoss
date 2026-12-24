@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test"
 import { clockTime, formatBytes, timeAgo } from "../../hud/core/format.ts"
-import { isPaletteKey, isPaletteMessage } from "../../hud/core/keys.ts"
+import { isPaletteKey, isPaletteMessage, isReloadScreenMessage, RELOAD_SCREEN_MESSAGE } from "../../hud/core/keys.ts"
 import { previousSessionId, pushRecent } from "../../hud/core/recents.ts"
 import { createRefresher } from "../../hud/core/refresher.ts"
 
@@ -30,6 +30,13 @@ describe("the palette key", () => {
     expect(isPaletteMessage({ type: "babavoss:palette" })).toBe(true)
     for (const data of [null, undefined, "babavoss:palette", {}, { type: "palette" }]) expect(isPaletteMessage(data)).toBe(false)
   })
+})
+
+it("knows a screen's request for a new frame by one exact message", () => {
+  expect(RELOAD_SCREEN_MESSAGE).toBe("babavoss:reload-screen")
+  expect(isReloadScreenMessage({ type: "babavoss:reload-screen" })).toBe(true)
+  for (const data of [null, undefined, "babavoss:reload-screen", {}, { type: "babavoss:palette" }]) expect(isReloadScreenMessage(data)).toBe(false)
+  expect(isPaletteMessage({ type: "babavoss:reload-screen" })).toBe(false)
 })
 
 it("runs one load at a time and once more for everything asked meanwhile", async () => {

@@ -20,7 +20,6 @@ import type {
   SkillsResponse,
   StatusResponse,
   UndoSessionRequest,
-  ViewResponse,
   WorkdirsResponse,
 } from "../contracts/index.ts"
 
@@ -148,11 +147,9 @@ export class HudApiClient {
     return this.#session(ref, "reset")
   }
 
-  /** Ends the session's VM and reads the view, which boots a new one. Fails with the reason when that VM cannot boot. */
-  async reloadSession(ref: string): Promise<ViewResponse> {
-    await this.#session(ref, "close")
-
-    return this.#request("GET", `sessions/${encodeURIComponent(ref)}/view`)
+  /** Ends the session's VM and boots a new one. Fails with the reason when that VM cannot boot. */
+  reloadSession(ref: string): Promise<SessionSummary> {
+    return this.#session(ref, "reload")
   }
 
   exportSession(ref: string): Promise<ExportedSession> {

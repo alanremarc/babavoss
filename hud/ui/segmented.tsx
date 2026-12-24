@@ -8,8 +8,6 @@ export interface SegmentedOption<T extends string> {
   readonly value: T
   readonly label: string
   readonly icon?: ReactNode
-  readonly title?: string
-  readonly disabled?: boolean
 }
 
 export interface SegmentedProps<T extends string> {
@@ -47,10 +45,8 @@ export function Segmented<T extends string>({
           key={option.value}
           data-slot="segmented-item"
           value={option.value}
-          title={option.title}
-          disabled={option.disabled}
           className={cn(
-            "group/seg inline-flex cursor-pointer items-center justify-center rounded-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-2xs [&_svg]:shrink-0",
+            "group/seg inline-flex cursor-pointer items-center justify-center rounded-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-2xs [&_svg]:shrink-0",
             size === "xs"
               ? "h-5.5 gap-1 px-2 text-2xs [&_svg]:size-2.5"
               : "h-6 gap-1.5 px-2.5 text-xs [&_svg]:size-3",

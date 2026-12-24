@@ -77,20 +77,21 @@ export interface ActRefusal {
 
 export type ActResult = ActSuccess | ActRefusal
 
-/** What changed on one route between two gens. An absent field did not change. */
+/** What changed in a view from `fromGen` to `toGen`. Only `titleChanged` can be absent: a list or a map without changes is empty. */
 export interface ViewDiff {
   readonly fromGen: number
   readonly toGen: number
   readonly route: string
-  /** The new title. */
+  /** The new title. Absent when the title is the same. */
   readonly titleChanged?: string
-  readonly addedFacts?: Readonly<Record<string, unknown>>
+  readonly addedFacts: Readonly<Record<string, unknown>>
   /** New values by fact key. */
-  readonly changedFacts?: Readonly<Record<string, unknown>>
-  readonly removedFacts?: readonly string[]
-  /** Added or changed parts, each one whole. */
-  readonly changedParts?: readonly TextPart[]
+  readonly changedFacts: Readonly<Record<string, unknown>>
+  readonly removedFacts: readonly string[]
+  /** Added or changed parts, each one whole. A part also changes when the actions listed under it read differently. */
+  readonly changedParts: readonly TextPart[]
   /** Keys of removed parts. */
-  readonly removedParts?: readonly string[]
-  readonly actions?: readonly ActionSpec[]
+  readonly removedParts: readonly string[]
+  /** Every action offered at `toGen`, changed or not. */
+  readonly actions: readonly ActionSpec[]
 }

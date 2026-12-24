@@ -5,7 +5,6 @@ import type { ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import { readBootstrap } from "./adapters/bootstrap.ts"
 import { Button } from "./ui/button.tsx"
-import { TooltipProvider } from "./ui/tooltip.tsx"
 import { App } from "./views/app.tsx"
 
 interface BoundaryState {
@@ -38,9 +37,7 @@ const root = document.getElementById("root")
 if (root) {
   createRoot(root).render(
     <ErrorBoundary>
-      <TooltipProvider>
-        <App bootstrap={readBootstrap()} />
-      </TooltipProvider>
+      <App bootstrap={readBootstrap()} />
     </ErrorBoundary>,
   )
 }

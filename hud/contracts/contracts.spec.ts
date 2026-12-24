@@ -37,7 +37,7 @@ type Expect<T extends true> = T
 export type ContractChecks = [
   Expect<Equal<HostCallName, "host.fs.read" | "host.fs.write" | "host.fs.watch" | "host.exec" | "host.net">>,
   Expect<Equal<SessionStatus, "idle" | "active" | "error">>,
-  Expect<Equal<SnapshotReason, "reset" | "undo" | "migration" | "manual">>,
+  Expect<Equal<SnapshotReason, "reset" | "undo" | "migration">>,
   Expect<Equal<EventKind, "view" | "act" | "call" | "vm">>,
   Expect<Equal<AppearanceMode, "system" | "light" | "dark">>,
   Expect<Equal<Extract<ActResult, { ok: true }>, ActSuccess>>,
@@ -47,6 +47,8 @@ export type ContractChecks = [
   Expect<Equal<ConflictResponse["code"], Extract<ErrorCode, "E_CONFLICT">>>,
   Expect<Equal<ViewResponse["view"], SessionView>>,
   Expect<Equal<ViewResponse["diff"], ViewDiff | undefined>>,
+  // Only the title may be missing from a diff.
+  Expect<Equal<{ [K in keyof ViewDiff]-?: undefined extends ViewDiff[K] ? K : never }[keyof ViewDiff], "titleChanged">>,
   Expect<
     Equal<SSEGlobalEvent["type"], "sessions_changed" | "skills_changed" | "settings_changed" | "audit_appended">
   >,
@@ -56,7 +58,7 @@ describe("constants", () => {
   it("lists the canonical wire values", () => {
     expect(HOST_CALL_NAMES).toEqual(["host.fs.read", "host.fs.write", "host.fs.watch", "host.exec", "host.net"])
     expect(SESSION_STATUSES).toEqual(["idle", "active", "error"])
-    expect(SNAPSHOT_REASONS).toEqual(["reset", "undo", "migration", "manual"])
+    expect(SNAPSHOT_REASONS).toEqual(["reset", "undo", "migration"])
     expect(EVENT_KINDS).toEqual(["view", "act", "call", "vm"])
     expect(APPEARANCE_MODES).toEqual(["system", "light", "dark"])
   })

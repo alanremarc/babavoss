@@ -5,6 +5,7 @@ import { parseBootstrap } from "../../hud/adapters/bootstrap.ts"
 import { ApiError, HudApiClient } from "../../hud/adapters/http.ts"
 import { subscribeGlobalEvents } from "../../hud/adapters/sse.ts"
 import type { SSEGlobalEvent } from "../../hud/contracts/index.ts"
+import { sessionOf } from "./fixtures.ts"
 
 describe("bootstrap", () => {
   it("keeps what the daemon sent", () => {
@@ -56,14 +57,12 @@ describe("the API client", () => {
     expect(new Headers(requests[0]?.init.headers).has("authorization")).toBe(false)
   })
 
-  it("reloads by closing the VM and reading the view", async () => {
-    const { client, requests } = clientOf(() => Response.json({}))
-    await client.reloadSession("id-1")
+  it("reloads in one request that answers with the session", async () => {
+    const session = sessionOf("kizi")
+    const { client, requests } = clientOf(() => Response.json(session))
 
-    expect(requests.map(({ url, init }) => `${init.method} ${url}`)).toEqual([
-      "POST /__api/sessions/id-1/close",
-      "GET /__api/sessions/id-1/view",
-    ])
+    expect(await client.reloadSession("id-kizi")).toEqual(session)
+    expect(requests.map(({ url, init }) => `${init.method} ${url}`)).toEqual(["POST /__api/sessions/id-kizi/reload"])
   })
 
   it("fails with the daemon's code and message", async () => {
@@ -130,5 +129,33 @@ describe("the event stream", () => {
 
     stop()
     expect(FakeEventSource.opened[1]?.readyState).toBe(FakeEventSource.CLOSED)
+  })
+
+  it("tells a return after a loss from the first open, whoever reconnects", async () => {
+    globalThis.EventSource = FakeEventSource as unknown as typeof EventSource
+    const heard: string[] = []
+    const stop = subscribeGlobalEvents(undefined, () => {}, {
+      onOpen: () => heard.push("open"),
+      onReconnect: () => heard.push("reconnect"),
+      onLost: () => heard.push("lost"),
+    })
+    const first = FakeEventSource.opened[0]
+    if (!first) throw new Error("no stream was opened")
+
+    first.dispatchEvent(new Event("open"))
+    expect(heard).toEqual(["open"])
+
+    // The browser retries, fails once more, and gets through on the same stream.
+    for (const type of ["error", "error", "open"]) first.dispatchEvent(new Event(type))
+    expect(heard.splice(0)).toEqual(["open", "lost", "lost", "open", "reconnect"])
+
+    // The daemon refuses the stream, so the adapter opens another.
+    first.close()
+    first.dispatchEvent(new Event("error"))
+    const deadline = Date.now() + 5_000
+    while (FakeEventSource.opened.length < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10))
+    FakeEventSource.opened[1]?.dispatchEvent(new Event("open"))
+    expect(heard).toEqual(["lost", "open", "reconnect"])
+    stop()
   })
 })

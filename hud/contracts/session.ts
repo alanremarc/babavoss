@@ -8,7 +8,7 @@ export function isSessionStatus(value: unknown): value is SessionStatus {
   return (SESSION_STATUSES as readonly unknown[]).includes(value)
 }
 
-export const SNAPSHOT_REASONS = ["reset", "undo", "migration", "manual"] as const
+export const SNAPSHOT_REASONS = ["reset", "undo", "migration"] as const
 
 export type SnapshotReason = (typeof SNAPSHOT_REASONS)[number]
 
