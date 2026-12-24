@@ -398,3 +398,53 @@ func TestNet(t *testing.T) {
 		t.Error("a request to a closed server succeeded")
 	}
 }
+
+func TestPayloadsAreCapped(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(strings.TrimPrefix(r.URL.Path, "/")))
+	}))
+	defer server.Close()
+	e, dir := New(Options{HTTPClient: server.Client()}), t.TempDir()
+	if e.maxPayload != 16<<20 {
+		t.Fatalf("the limit is %d", e.maxPayload)
+	}
+	e.maxPayload = 8
+	hctx := session(dir, everything)
+	put(t, filepath.Join(dir, "fits"), "12345678")
+	put(t, filepath.Join(dir, "over"), "123456789")
+	sh := func(script string) domain.ExecParams {
+		return domain.ExecParams{Command: "sh", Args: []string{"-c", script}}
+	}
+
+	if got := must[domain.FsReadResult](t)(call(e, domain.CallFsRead, domain.FsReadParams{Path: "fits"}, hctx)); *got.Content != "12345678" {
+		t.Fatalf("read = %q", *got.Content)
+	}
+	if got := must[domain.ExecResult](t)(call(e, domain.CallExec, sh("printf 12345678; printf 87654321 >&2"), hctx)); got.Stdout != "12345678" || got.Stderr != "87654321" {
+		t.Fatalf("exec = %+v", got)
+	}
+	if got := must[domain.NetResult](t)(call(e, domain.CallNet, domain.NetParams{URL: server.URL + "/12345678"}, hctx)); got.Body != "12345678" {
+		t.Fatalf("net = %+v", got)
+	}
+
+	began := time.Now()
+	for what, test := range map[string]struct {
+		name   domain.HostCallName
+		params any
+	}{
+		"file":        {domain.CallFsRead, domain.FsReadParams{Path: "over"}},
+		"base64 file": {domain.CallFsRead, domain.FsReadParams{Path: "over", Encoding: "base64"}},
+		"stdout":      {domain.CallExec, sh("printf 123456789")},
+		"stderr":      {domain.CallExec, sh("printf 123456789 >&2; exit 1")},
+		"endless":     {domain.CallExec, sh("printf 123456789; sleep 30")},
+		"body":        {domain.CallNet, domain.NetParams{URL: server.URL + "/123456789"}},
+	} {
+		_, err := call(e, test.name, test.params, hctx)
+		wantCode(t, what, err, domain.E_INVALID)
+		if err != nil && !strings.Contains(err.Error(), "larger than the 8 bytes") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	if took := time.Since(began); took > 5*time.Second {
+		t.Fatalf("a command that prints too much ran on for %s", took)
+	}
+}

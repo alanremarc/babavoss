@@ -2,7 +2,6 @@
 package hostio
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os/exec"
@@ -21,7 +20,7 @@ const (
 	pipeGrace = 500 * time.Millisecond
 )
 
-func runCommand(ctx context.Context, params domain.ExecParams, workdir string) (domain.ExecResult, error) {
+func (e *Executor) runCommand(ctx context.Context, params domain.ExecParams, workdir string) (domain.ExecResult, error) {
 	none := domain.ExecResult{}
 	if strings.TrimSpace(params.Command) == "" {
 		return none, domain.NewError(domain.E_INVALID, "host.exec needs a command")
@@ -42,14 +41,22 @@ func runCommand(ctx context.Context, params domain.ExecParams, workdir string) (
 
 	cmd := exec.CommandContext(limited, params.Command, params.Args...)
 	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	// A command that prints too much is stopped, as when its time is up.
+	stdout := &cappedBuffer{limit: e.maxPayload, onFull: cancel}
+	stderr := &cappedBuffer{limit: e.maxPayload, onFull: cancel}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// The command gets a process group, so that whatever it started stops with it when its time is up.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = pipeGrace
 
 	err = cmd.Run()
+	if stdout.full {
+		return none, tooLarge("the stdout of "+params.Command, e.maxPayload)
+	}
+	if stderr.full {
+		return none, tooLarge("the stderr of "+params.Command, e.maxPayload)
+	}
 	if err != nil && limited.Err() != nil {
 		if ctx.Err() != nil {
 			return none, ctx.Err()
@@ -60,7 +67,7 @@ func runCommand(ctx context.Context, params domain.ExecParams, workdir string) (
 	if err != nil && !errors.As(err, &exit) && !errors.Is(err, exec.ErrWaitDelay) {
 		return none, fileError(params.Command, asNotFound(err))
 	}
-	return domain.ExecResult{ExitCode: cmd.ProcessState.ExitCode(), Stdout: stdout.String(), Stderr: stderr.String()}, nil
+	return domain.ExecResult{ExitCode: cmd.ProcessState.ExitCode(), Stdout: stdout.kept.String(), Stderr: stderr.kept.String()}, nil
 }
 
 // asNotFound makes a command that is not in PATH the same failure as a path that does not exist.

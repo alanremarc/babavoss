@@ -121,15 +121,18 @@ func (s *Store) CommitMutation(ctx context.Context, commit ports.MutationCommit)
 	})
 }
 
+// UpdateSessionMeta leaves updated_at as it is, so that what is synced while a session is read never reorders the list.
 func (s *Store) UpdateSessionMeta(ctx context.Context, sessionID string, patch ports.SessionMetaPatch, now time.Time) error {
+	_ = now
 	return s.updateOne(ctx, sessionID, `UPDATE sessions SET title = coalesce(?, title), source = coalesce(?, source),
-		workdir = coalesce(?, workdir), route = coalesce(?, route), updated_at = ? WHERE session_id = ?`,
-		patch.Title, patch.Source, patch.Workdir, patch.Route, formatTime(now), sessionID)
+		workdir = coalesce(?, workdir), route = coalesce(?, route) WHERE session_id = ?`,
+		patch.Title, patch.Source, patch.Workdir, patch.Route, sessionID)
 }
 
+// SetSessionError leaves updated_at as it is, so that a failed wake never reorders the list.
 func (s *Store) SetSessionError(ctx context.Context, sessionID, message string, now time.Time) error {
-	return s.updateOne(ctx, sessionID, `UPDATE sessions SET error = ?, updated_at = ? WHERE session_id = ?`,
-		message, formatTime(now), sessionID)
+	_ = now
+	return s.updateOne(ctx, sessionID, `UPDATE sessions SET error = ? WHERE session_id = ?`, message, sessionID)
 }
 
 // updateOne runs an update of one session, and fails when there is no such session.
@@ -200,6 +203,7 @@ func (s *Store) ForkSession(ctx context.Context, ref string, snapshotGen *int, n
 				return err
 			}
 			copied.Schema, copied.Hash, copied.Gen, copied.State = snapshot.Schema, snapshot.Hash, snapshot.Gen, snapshot.State
+			copied.Title = "" // it tells of the live state; the program gives one when the fork wakes
 		}
 		copied.SessionID, copied.Name, copied.Error = newID, name, ""
 		copied.CreatedAt, copied.UpdatedAt = now, now

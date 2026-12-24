@@ -584,6 +584,58 @@ func TestAProgramThatDoesNotComeBackIsStopped(t *testing.T) {
 	wantCode(t, err, domain.E_TIMEOUT, "loading")
 }
 
+func TestTimeInHostCallsIsNotTheProgramsOwn(t *testing.T) {
+	const limit = 500 * time.Millisecond
+	release := make(chan struct{})
+	calls := func(ctx context.Context, name domain.HostCallName, _ json.RawMessage, _ ports.CallCause) (any, error) {
+		var wait <-chan struct{}
+		switch name {
+		case domain.CallExec: // slow
+			slow, cancel := context.WithTimeout(ctx, 2*limit)
+			defer cancel()
+			wait = slow.Done()
+		case domain.CallNet: // stuck
+			wait = release
+		default:
+			return domain.FsReadResult{}, nil
+		}
+		select {
+		case <-wait:
+		case <-ctx.Done():
+		}
+		return domain.ExecResult{}, nil
+	}
+	code := program("const host = window.__babavossHost;", `
+		async act(action) {
+			if (action === "slow") await Promise.all([host.exec({ command: "x" }), host.fs.read({ path: "a" })]);
+			if (action === "leave") host.net({ url: "http://x" });
+			if (action === "hang") await new Promise(() => {});
+			while (action === "busy") {
+				await host.fs.read({ path: "a" });
+				for (let i = 0; i < 1e4; i += 1);
+			}
+			return { ok: true };
+		},`)
+
+	v := launch(t, NewRunner(WithTurnTimeout(limit)), code, calls)
+	for range 2 {
+		began := time.Now()
+		v.act("slow", nil)
+		if took := time.Since(began); took < 2*limit {
+			t.Fatalf("the slow call took only %s", took)
+		}
+	}
+	_, err := v.Act(within(t, 20*time.Second), turnAt(1), "busy", nil, "")
+	wantCode(t, err, domain.E_TIMEOUT, "did not answer within")
+
+	// A call that an earlier request left behind buys a later one no time.
+	defer close(release)
+	v = launch(t, NewRunner(WithTurnTimeout(limit)), code, calls)
+	v.act("leave", nil)
+	_, err = v.Act(within(t, 20*time.Second), turnAt(1), "hang", nil, "")
+	wantCode(t, err, domain.E_TIMEOUT, "did not answer within")
+}
+
 func TestAProgramCannotHoardMemory(t *testing.T) {
 	v := launch(t, NewRunner(WithMemoryLimit(16<<20)), program("const kept = [];", `
 		act() { for (let i = 0; i < 1e6; i += 1) kept.push(String(i) + "x".repeat(1024)); return { ok: true } },`), nil)

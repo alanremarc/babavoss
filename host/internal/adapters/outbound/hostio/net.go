@@ -53,7 +53,7 @@ func (e *Executor) send(req *http.Request) (domain.NetResult, error) {
 		return domain.NetResult{}, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	body, err := readUpTo(resp.Body, e.maxPayload, "the answer of "+req.URL.Host)
 	if err != nil {
 		return domain.NetResult{}, err
 	}

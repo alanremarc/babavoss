@@ -198,7 +198,7 @@ func TestMetaAndError(t *testing.T) {
 	title, workdir := "New title", ""
 	must(t, store.UpdateSessionMeta(ctx, "s1", ports.SessionMetaPatch{Title: &title, Workdir: &workdir}, after(1)))
 	want := sample("s1", "ada")
-	want.Title, want.Workdir, want.UpdatedAt = title, "", after(1)
+	want.Title, want.Workdir = title, ""
 	if got := get(t, store, "ada"); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}
@@ -214,6 +214,26 @@ func TestMetaAndError(t *testing.T) {
 
 	wantError(t, store.UpdateSessionMeta(ctx, "none", ports.SessionMetaPatch{}, t0), domain.ErrNotFound)
 	wantError(t, store.SetSessionError(ctx, "none", "x", t0), domain.ErrNotFound)
+}
+
+func TestMetaAndErrorKeepTheOrder(t *testing.T) {
+	store := open(t)
+	older, newer := sample("s1", "older"), sample("s2", "newer")
+	newer.UpdatedAt = after(1)
+	create(t, store, older, newer)
+	title := "New title"
+	for _, change := range []error{
+		store.SetSessionError(ctx, "s1", "needs canvas/3", after(2)),
+		store.UpdateSessionMeta(ctx, "s1", ports.SessionMetaPatch{Title: &title}, after(3)),
+		store.SetSessionError(ctx, "s1", "", after(4)),
+	} {
+		must(t, change)
+	}
+	if got := get(t, store, "s1"); got.Title != title || !got.UpdatedAt.Equal(t0) {
+		t.Errorf("got %+v", got)
+	}
+	sessions, err := store.ListSessions(ctx, ports.ListSessionsFilter{})
+	wantNames(t, sessions, err, "newer", "older")
 }
 
 func TestRename(t *testing.T) {
@@ -349,7 +369,7 @@ func TestSnapshotRotation(t *testing.T) {
 	// The newest snapshot of one gen counts.
 	session := get(t, store, "s1")
 	commit := commitOf(session, session.Gen)
-	commit.Snapshot = &domain.Snapshot{Gen: 15, Reason: domain.SnapshotManual, State: json.RawMessage(`"second"`)}
+	commit.Snapshot = &domain.Snapshot{Gen: 15, Reason: domain.SnapshotMigration, State: json.RawMessage(`"second"`)}
 	must(t, store.CommitMutation(ctx, commit))
 	if got, err := store.GetSnapshot(ctx, "s1", 15); err != nil || string(got.State) != `"second"` {
 		t.Errorf("got %+v, %v", got, err)
@@ -392,7 +412,7 @@ func TestFork(t *testing.T) {
 	gen := 3
 	old, err := store.ForkSession(ctx, "s1", &gen, "s3", "old", after(8))
 	must(t, err)
-	if old.Gen != 3 || string(old.State) != string(sample("", "").State) || old.Schema != "canvas/2" {
+	if old.Gen != 3 || string(old.State) != string(sample("", "").State) || old.Schema != "canvas/2" || old.Title != "" {
 		t.Errorf("got %+v", old)
 	}
 

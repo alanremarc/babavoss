@@ -1,5 +1,4 @@
-// Package skilldist finds the built skills on this machine: what lies in $BABAVOSS_DIST, in the skills of a workdir, and in
-// the person's own skills.
+// Package skilldist finds the built skills on this machine. This file finds, reads, and describes their bundles.
 package skilldist
 
 import (
@@ -89,7 +88,8 @@ func New(distDir, userHome string, describe DescribeFunc) *Registry {
 	}
 }
 
-// shelves lists where to look, and the first that has a skill wins its name.
+// shelves lists where to look: $BABAVOSS_DIST, the skills of the workdir, and the person's own skills. The first that
+// has a skill wins its name.
 func (r *Registry) shelves(workdir string) []shelf {
 	var shelves []shelf
 	if r.distDir != "" {

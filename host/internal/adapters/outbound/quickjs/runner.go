@@ -1,5 +1,4 @@
-// Package quickjs runs each session's program in a QuickJS-NG VM of its own (embedded through wazero). This file holds the
-// limits, starts a VM, and reads what a program declares.
+// Package quickjs runs each session's program in its own QuickJS-NG VM. This file starts a VM within its limits.
 package quickjs
 
 import (
@@ -95,6 +94,7 @@ func (r *Runner) launch(ctx context.Context, spec ports.VMSpec, sealed bool) (*v
 		loaded:     make(chan error, 1),
 		actorDone:  make(chan struct{}),
 		wake:       make(chan struct{}, 1),
+		callTurns:  make(map[string]*turn),
 		timers:     make(map[int64]*time.Timer),
 	}
 	go started.runActor()

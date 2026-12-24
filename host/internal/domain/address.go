@@ -17,13 +17,6 @@ func (a Address) IsRemote() bool {
 	return a.BaseURL != ""
 }
 
-func (a Address) String() string {
-	if a.IsRemote() {
-		return a.BaseURL + "/" + a.Ref
-	}
-	return a.Ref
-}
-
 // ParseAddress reads "<name>", "<sessionId>", or "http(s)://<host>/<name>".
 func ParseAddress(target string) (Address, error) {
 	target = strings.TrimSpace(target)

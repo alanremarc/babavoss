@@ -18,28 +18,6 @@ func IsValidSlug(value string) bool {
 	return len(value) <= MaxSlugLength && slugRe.MatchString(value)
 }
 
-// Slugify turns any text into a slug: lowercase, with one hyphen for whatever is not an ASCII letter or digit. It
-// returns "" when the text holds none.
-func Slugify(text string) string {
-	var slug strings.Builder
-	gap := false
-	for _, r := range strings.ToLower(text) {
-		if (r < 'a' || r > 'z') && (r < '0' || r > '9') {
-			gap = true
-			continue
-		}
-		if gap && slug.Len() > 0 {
-			slug.WriteByte('-')
-		}
-		gap = false
-		slug.WriteRune(r)
-	}
-	if slug.Len() > MaxSlugLength {
-		return strings.TrimRight(slug.String()[:MaxSlugLength], "-")
-	}
-	return slug.String()
-}
-
 // ReservedSessionNames are CLI subcommands and HUD routes that no session may take as its name.
 var ReservedSessionNames = []string{
 	"audit", "close", "export", "fork", "help", "import", "journal", "list",

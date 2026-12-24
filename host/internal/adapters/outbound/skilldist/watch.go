@@ -1,11 +1,11 @@
-// Tells of dists that change, come, or go. An event of the file system only says when to look; what changed is found by
-// comparing the files with the last look.
+// Tells of dists that change, come, or go.
 package skilldist
 
 import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +23,8 @@ const (
 	longestWait = 2 * time.Second
 )
 
+// watcher takes an event of the file system only as a sign to look. What changed is found by comparing the files with the
+// last look.
 type watcher struct {
 	registry *Registry
 	onChange func(skill string)
@@ -67,6 +69,11 @@ func (r *Registry) follow(workdir string) {
 		r.mu.Unlock()
 		return
 	}
+	r.pruneWorkdirs()
+	if !isDir(workdir) {
+		r.mu.Unlock()
+		return
+	}
 	r.workdirs = append(r.workdirs, workdir)
 	watchers := make([]*watcher, 0, len(r.watchers))
 	for w := range r.watchers {
@@ -78,8 +85,14 @@ func (r *Registry) follow(workdir string) {
 	}
 }
 
+// pruneWorkdirs forgets the workdirs that are gone. The caller holds mu.
+func (r *Registry) pruneWorkdirs() {
+	r.workdirs = slices.DeleteFunc(r.workdirs, func(dir string) bool { return !isDir(dir) })
+}
+
 func (r *Registry) followed() []shelf {
 	r.mu.Lock()
+	r.pruneWorkdirs()
 	workdirs := slices.Clone(r.workdirs)
 	r.mu.Unlock()
 	shelves := r.shelves("")
@@ -153,10 +166,18 @@ func (w *watcher) begin(shelves []shelf) {
 }
 
 func (w *watcher) look() []string {
-	shelves := w.registry.followed()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.lookAt(shelves)
+	shelves := w.registry.followed() // under mu, so that begin adds no shelf in between
+	changed := w.lookAt(shelves)
+	for shelf, prints := range w.seen {
+		if !slices.Contains(shelves, shelf) { // its workdir is gone, and its skills with it
+			changed = slices.AppendSeq(changed, maps.Keys(prints))
+			delete(w.seen, shelf)
+		}
+	}
+	slices.Sort(changed)
+	return slices.Compact(changed)
 }
 
 // lookAt compares shelves with the last look at them, and returns the skills that are not the same. The first look at a
@@ -186,8 +207,7 @@ func (w *watcher) lookAt(shelves []shelf) (changed []string) {
 		}
 		w.seen[shelf] = prints
 	}
-	slices.Sort(changed)
-	return slices.Compact(changed)
+	return changed
 }
 
 // hear asks for the events of a directory. It asks again each time: a directory that was replaced under the same name is
