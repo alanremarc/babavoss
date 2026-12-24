@@ -1,6 +1,6 @@
 {
   "name": "babavoss",
-  "version": "0.96.0",
+  "version": "0.97.0",
   "private": true,
   "description": "Baba Voss daemon, browser HUD, and code-free promptware skill for durable agent+human sessions.",
   "license": "Apache-2.0",

@@ -19,7 +19,7 @@ jobs:
       # The Bun the specs are written against, so a release of Bun does not change what passes between a commit and its check.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.3
+          bun-version: 1.4.5
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

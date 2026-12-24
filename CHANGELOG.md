@@ -2,6 +2,24 @@
 
 Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the Baba Voss Skill with `npx skills add alanremarc/babavoss -g`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
+## 0.97.0
+
+**Breaking: Baba Voss is now one static `babavoss` binary and SQLite daemon, paired with the code-free Baba Voss Skill and zero-SDK skill bundles.** Vocabulary is unified around **skill**, **program**, **screen**, **session**, and **HUD**—retiring `baba`, `voss`, `tool`, `firmware`, `folder`, and `Studio`.
+
+**Upgrading from `0.96.0`.**
+
+- **Replace the `baba` service and binary with `babavoss`:** If the `0.96.0` login service is running on port `7777`, remove it first (`baba service remove`), then run `curl -fsSL https://babavoss.org/install.sh | sh` and refresh the Baba Voss Skill with `npx skills add alanremarc/babavoss -g`. Future binary upgrades run in place via `babavoss update`.
+- **Sessions live in SQLite (`~/.babavoss/state/babavoss.db`):** WAL mode, JSON1 state, `snapshots` (newest 10 per session), `events` audit log, repo-scoped `journals`, and `sessions_fts` full-text search replace `~/.babavoss/babas/<id>/`. Existing `0.96.0` per-folder baba files are not read.
+- **Zero-SDK skill bundles in `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`, with `<skill>/dist/` fallback):** Skills no longer depend on a `babavoss` npm package or UI kit. Run `babavoss types` to emit standalone `babavoss.d.ts`, compile `program.js` (registering `window.__babavossProgram` with `schemas`, `about`, `boot`, `dump`, `view`, `text?`, `act`) plus optional `screen/index.html` (reading `window.__babavossScreen`) with any JS toolchain. `examples/canvas/` ships as a standalone reference skill.
+
+**Sessions, protocol, HUD, and site.**
+
+- **Multi-schema migration & JSON portability:** Programs declare supported `schemas` (such as `["canvas/1", "canvas/2"]`) and adopt or migrate saved state in `boot()`, saving a crash-safe `migration` snapshot on the first write. `babavoss export <ref>` and `babavoss import [file|-]` move sessions across machines as JSON.
+- **Stateless 1..N concurrency & view parity:** One `view(route)` feeds both live browser screens over SSE and agent `text(view)` over CLI or HTTP (`--since <gen>` diffs, `babavoss wait <ref> --since <gen>`, `--gen <N>` optimistic CAS returning `409` with intervening changes, and `422` refusals listing all validation gaps).
+- **Browser HUD & sandboxed screens:** Embedded HUD at `/<session>`, `/-/audit`, and `/-/settings` adds a `⌘K` / `Ctrl+K` FTS5 launcher, live dist reload, and strict opaque-origin `<iframe sandbox="allow-scripts">` isolation on every `/__screen/` response.
+- **Audited host boundary & remote auth:** `window.__babavossHost` (`fs` with turn-routed `fs.watch`, `exec`, `net`) enforces declared `about.paths` and 16 MiB payload caps, scrubs sensitive call fields in `events`, and shuts off under `$BABAVOSS_UNTRUSTED=1` or non-loopback `--host` with persistent Bearer token auth.
+- **New `babavoss.org` site & installer:** Minimal single-page human-facing site with copy-paste agent onboarding prompt and checksum-verified `install.sh`.
+
 ## 0.96.0
 
 **Breaking: babavoss is one skill outside, and a voss that keeps babas inside.** A tool is a skill with firmware in it. A baba is one session with a tool, and the voss keeps it. `docs/DESIGN.md` is rewritten from that, and the code uses its words: `firmware` (was blueprint, program), `tool` (was skill, where it meant what a baba is made from), `folder` (was home).
