@@ -12,7 +12,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/quickjs"
 	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/host/internal/ports"
 )
@@ -59,11 +58,14 @@ func (s shelf) skills() []string {
 	return names
 }
 
+// DescribeFunc evaluates a compiled program.js without host capabilities and returns its declared schemas and about metadata.
+type DescribeFunc func(ctx context.Context, skillName, code string) (domain.ProgramDescription, error)
+
 // Registry finds bundles, and remembers what each version of a program says of itself.
 type Registry struct {
 	distDir  string
 	userHome string
-	describe func(ctx context.Context, skillName, code string) (domain.ProgramDescription, error)
+	describe DescribeFunc
 
 	mu       sync.Mutex
 	known    map[string]described // by skill and hash
@@ -77,11 +79,11 @@ type described struct {
 }
 
 // New creates a Registry. distDir is $BABAVOSS_DIST. Without a userHome, the person's own skills are left out.
-func New(distDir, userHome string) *Registry {
+func New(distDir, userHome string, describe DescribeFunc) *Registry {
 	return &Registry{
 		distDir:  absolute(distDir),
 		userHome: absolute(userHome),
-		describe: quickjs.DescribeCode,
+		describe: describe,
 		known:    make(map[string]described),
 		watchers: make(map[*watcher]struct{}),
 	}

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/quickjs"
 	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
@@ -61,7 +62,7 @@ func TestTheFirstPlaceWinsAName(t *testing.T) {
 	for i, dist := range order {
 		build(t, dist, "canvas", fmt.Sprint("place ", i))
 	}
-	r := New(at.dist, at.home)
+	r := New(at.dist, at.home, quickjs.DescribeCode)
 	for i, dist := range order {
 		bundle := find(t, r, at.work, "canvas")
 		if bundle.DistDir != dist || bundle.About.Description != fmt.Sprint("place ", i) || bundle.Broken != "" {
@@ -86,7 +87,7 @@ func TestTheFirstPlaceWinsAName(t *testing.T) {
 			t.Errorf("find %q = %+v, %v", skill, bundle, err)
 		}
 	}
-	if all, err := New(filepath.Join(at.dist, "none"), "").Discover(context.Background(), ""); all == nil || len(all) != 0 || err != nil {
+	if all, err := New(filepath.Join(at.dist, "none"), "", quickjs.DescribeCode).Discover(context.Background(), ""); all == nil || len(all) != 0 || err != nil {
 		t.Errorf("discover nothing = %v, %v", all, err)
 	}
 }
@@ -102,7 +103,7 @@ func TestWhatABundleHolds(t *testing.T) {
 	put(t, filepath.Join(fallback, "avatar.svg"), "<svg>source</svg>")
 	put(t, filepath.Join(fallback, "dist/screen/app.js"), "no page")
 
-	r := New(at.dist, at.home)
+	r := New(at.dist, at.home, quickjs.DescribeCode)
 	code, _ := os.ReadFile(filepath.Join(full, "program.js"))
 	got := find(t, r, at.work, "full")
 	if got.Name != "full" || got.Source != "github:o/r" || !slices.Equal(got.Schemas, []string{"x/1"}) || got.Hash != domain.HashProgram(code) ||
@@ -133,7 +134,7 @@ func TestABrokenBundleIsListedWithItsReason(t *testing.T) {
 	// A broken bundle still wins its name.
 	build(t, filepath.Join(at.work, "skills/throws/dist"), "throws", "Works")
 
-	r := New(at.dist, "")
+	r := New(at.dist, "", quickjs.DescribeCode)
 	asked := 0
 	describe := r.describe
 	r.describe = func(ctx context.Context, name, code string) (domain.ProgramDescription, error) {
@@ -193,7 +194,7 @@ func TestWatch(t *testing.T) {
 	build(t, filepath.Join(own, "dist"), "own", "1")
 	build(t, filepath.Join(notes, "dist"), "notes", "1")
 
-	r := New(at.dist, at.home)
+	r := New(at.dist, at.home, quickjs.DescribeCode)
 	changes := make(chan string, 100)
 	closer, err := r.Watch(func(skill string) { changes <- skill })
 	if err != nil {
@@ -256,7 +257,7 @@ func TestANewWorkdirHidesNoChange(t *testing.T) {
 	at := newPlaces(t)
 	canvas := filepath.Join(at.dist, "canvas")
 	build(t, canvas, "canvas", "1")
-	r := New(at.dist, "")
+	r := New(at.dist, "", quickjs.DescribeCode)
 	changes := make(chan string, 10)
 	closer, err := r.Watch(func(skill string) { changes <- skill })
 	if err != nil {
