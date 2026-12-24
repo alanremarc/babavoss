@@ -40,6 +40,9 @@ func TestNormalizeSessionName(t *testing.T) {
 	if _, err := NormalizeSessionName("my session"); err == nil {
 		t.Fatal("a name with a space must fail")
 	}
+	if _, err := NormalizeSessionName("reset"); err == nil {
+		t.Fatal("a reserved command name must fail")
+	}
 }
 
 func TestGenerateSessionName(t *testing.T) {

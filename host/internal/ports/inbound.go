@@ -103,8 +103,8 @@ type Engine interface {
 
 	View(ctx context.Context, query ViewQuery) (ViewResult, error)
 	Act(ctx context.Context, command ActCommand) (ActOutcome, error)
-	// SubscribeView sends the current view, then each change of it. The channel closes when ctx ends or the session goes.
-	SubscribeView(ctx context.Context, subscription ViewSubscription) (<-chan SSEViewChangeEvent, error)
+	// SubscribeView sends the current view, then each change, reload, or error of it. The channel closes when ctx ends or the session goes.
+	SubscribeView(ctx context.Context, subscription ViewSubscription) (<-chan SessionStreamEvent, error)
 	// SubscribeGlobal sends what changes across sessions. The channel closes when ctx ends.
 	SubscribeGlobal(ctx context.Context) (<-chan SSEGlobalEvent, error)
 

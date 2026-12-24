@@ -40,11 +40,27 @@ func Slugify(text string) string {
 	return slug.String()
 }
 
-// NormalizeSessionName trims and lowercases a name someone typed, and checks that a slug is left.
+// ReservedSessionNames are CLI subcommands and HUD routes that no session may take as its name.
+var ReservedSessionNames = []string{
+	"audit", "close", "export", "fork", "help", "import", "journal", "list",
+	"new", "open", "reload", "rename", "reset", "rm", "serve", "service",
+	"settings", "skills", "snapshots", "status", "types", "undo", "update",
+	"version", "wait",
+}
+
+// IsReservedSessionName reports whether lower-cased value collides with a CLI command or HUD route.
+func IsReservedSessionName(value string) bool {
+	return slices.Contains(ReservedSessionNames, strings.ToLower(strings.TrimSpace(value)))
+}
+
+// NormalizeSessionName trims and lowercases a name someone typed, and checks that a non-reserved slug is left.
 func NormalizeSessionName(raw string) (string, error) {
 	name := strings.ToLower(strings.TrimSpace(raw))
 	if !IsValidSlug(name) {
 		return "", NewError(E_INVALID, "%q is no session name: use lowercase letters and digits, with single hyphens between words, %d characters at most", raw, MaxSlugLength)
+	}
+	if IsReservedSessionName(name) {
+		return "", NewError(E_INVALID, "%q is a reserved Babavoss command name", raw)
 	}
 	return name, nil
 }
@@ -59,7 +75,10 @@ var (
 // GenerateSessionName makes a short pronounceable name that is not taken. The same seed and taken names give the same
 // name. taken is compared without regard to case.
 func GenerateSessionName(seed string, taken map[string]bool) string {
-	used := make(map[string]bool, len(taken))
+	used := make(map[string]bool, len(taken)+len(ReservedSessionNames))
+	for _, reserved := range ReservedSessionNames {
+		used[reserved] = true
+	}
 	for name, is := range taken {
 		if is {
 			used[strings.ToLower(name)] = true

@@ -86,6 +86,7 @@ type Store interface {
 type RunInfo struct {
 	PID       int       `json:"pid"`
 	Port      int       `json:"port"`
+	Token     string    `json:"token,omitempty"`
 	Version   string    `json:"version"`
 	StartedAt time.Time `json:"startedAt"`
 }

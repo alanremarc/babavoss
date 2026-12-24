@@ -227,6 +227,46 @@ type SSEViewChangeEvent struct {
 	Diff *domain.ViewDiff   `json:"diff,omitempty"`
 }
 
+// SSEReloadEvent tells connected screens to reload after a skill's dist bundle updates.
+type SSEReloadEvent struct {
+	Gen int `json:"gen"`
+}
+
+// SSESessionErrorEvent tells subscribers why a session failed to boot or run.
+type SSESessionErrorEvent struct {
+	Code    domain.ErrorCode `json:"code"`
+	Message string           `json:"message"`
+}
+
+// SessionStreamEventKind names the SSE event sent on /__api/sessions/<ref>/events.
+type SessionStreamEventKind string
+
+const (
+	SessionEventViewChange SessionStreamEventKind = "view_change"
+	SessionEventReload     SessionStreamEventKind = "reload"
+	SessionEventAppearance SessionStreamEventKind = "appearance"
+	SessionEventError      SessionStreamEventKind = "session_error"
+)
+
+// SessionStreamEvent carries one typed event over a session's SSE stream.
+type SessionStreamEvent struct {
+	Kind       SessionStreamEventKind
+	ViewChange *SSEViewChangeEvent
+	Reload     *SSEReloadEvent
+	Appearance *domain.Settings
+	Error      *SSESessionErrorEvent
+}
+
+// HudBootstrap is the initial configuration injected into the HUD HTML shell.
+type HudBootstrap struct {
+	Port           int             `json:"port"`
+	Token          string          `json:"token,omitempty"`
+	Version        string          `json:"version"`
+	MachineName    string          `json:"machineName"`
+	Settings       domain.Settings `json:"settings"`
+	InitialWorkdir string          `json:"initialWorkdir,omitempty"`
+}
+
 // GlobalEventType says what changed across sessions.
 type GlobalEventType string
 
