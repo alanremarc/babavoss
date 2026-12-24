@@ -111,6 +111,6 @@ func (c *vmCalls) refresh(vm ports.VM) {
 			return
 		}
 		session.Status = domain.StatusActive
-		e.sendViews(ctx, s, session, session.Gen, nil)
+		e.sendViews(ctx, s, session, nil)
 	})
 }

@@ -41,6 +41,11 @@ type stream struct {
 	route  string
 	viewer bool
 	box    *mailbox[ports.SessionStreamEvent]
+
+	// What the stream was told last belongs to whoever holds the turn. lastView is nil before the first view and after an
+	// error. Other readers share the ring of the slot, so it cannot say what this one has seen.
+	lastGen  int
+	lastView *domain.SessionView
 }
 
 func (s *slot) lock(ctx context.Context) error {
@@ -74,11 +79,12 @@ func (s *slot) used(now time.Time) {
 	s.lastUsed = now
 }
 
-// idleFor reports whether a VM runs that no screen shows and nobody has used for the timeout.
+// idleFor reports whether a VM runs that no stream follows and nobody has used for the timeout. A stream that is no viewer
+// counts too: it may wait for a file that only the VM watches.
 func (s *slot) idleFor(now time.Time, timeout time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.active && s.viewersLocked() == 0 && now.Sub(s.lastUsed) >= timeout
+	return s.active && len(s.streams) == 0 && now.Sub(s.lastUsed) >= timeout
 }
 
 func (s *slot) setActive(active bool, schema, hash string) {

@@ -395,3 +395,134 @@ func TestJournal(t *testing.T) {
 	_, err = b.AddJournal(t.Context(), "kizi", "", " ")
 	wantCode(t, err, domain.E_INVALID, "text")
 }
+
+func watchNotes() ports.ActStep {
+	return ports.ActStep{Action: "call", Payload: map[string]any{"call": domain.CallFsWatch, "params": map[string]any{"path": "notes"}}}
+}
+
+func TestViewSinceAnUnknownGenIsWhole(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	b.act(add("a"))
+	if got := b.view("/other", ptr(1)); !got.Full || got.Diff != nil || strings.Contains(got.Text, "no changes") {
+		t.Fatalf("nobody read this route at gen 1\n%s", got.Text)
+	}
+	if got := b.view("/other", ptr(1)); got.Full || !strings.Contains(got.Text, "(no changes)") {
+		t.Fatalf("now it was read\n%s", got.Text)
+	}
+
+	// Another daemon on the same sessions remembers no view.
+	b.stop()
+	b.Engine = app.New(app.Config{Store: b.store, Config: b.config, Skills: b.skills, VM: b.vms, HostIO: b.host})
+	if got := b.view("", ptr(1)); !got.Full || got.Diff != nil || !strings.Contains(got.Text, "Items: a") {
+		t.Fatalf("got\n%s", got.Text)
+	}
+}
+
+func TestANewGenIsKnownWithoutARead(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	silent := func(gen int) {
+		t.Helper()
+		if got := b.view("", &gen); got.Full || !strings.Contains(got.Text, "(no changes)") {
+			t.Fatalf("gen %d: got\n%s", gen, got.Text)
+		}
+	}
+	silent(0)
+	b.act(add("a"))
+	silent(1)
+	must(b.ResetSession(t.Context(), "kizi", ""))(t)
+	silent(2)
+	must(b.UndoSession(t.Context(), "kizi", nil, ""))(t)
+	silent(3)
+}
+
+// Whoever reads the view between a watched change and its event must not take the event away from an open stream.
+func TestStreamsKeepWhatTheyWereToldApart(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	b.act(watchNotes())
+	stream := must(b.SubscribeView(t.Context(), ports.ViewSubscription{Ref: "kizi"}))(t)
+	next(t, stream, ports.SessionEventViewChange)
+	for i := range 200 {
+		b.host.Calls()[0].EmitWatch(domain.FsWatchEvent{WatchID: "w1", Path: "notes/a.md", EventType: "change"})
+		b.view("", nil)
+		got := next(t, stream, ports.SessionEventViewChange).ViewChange
+		if got.Gen != 1 || got.Diff == nil || got.Diff.ChangedFacts["events"] != i+1 {
+			t.Fatalf("change %d: got %+v", i+1, got)
+		}
+	}
+
+	// A stream that joins later has its own past.
+	late := must(b.SubscribeView(t.Context(), ports.ViewSubscription{Ref: "kizi"}))(t)
+	if got := next(t, late, ports.SessionEventViewChange).ViewChange; got.Diff != nil {
+		t.Fatalf("got %+v", got)
+	}
+	b.act(add("a"))
+	for _, each := range []<-chan ports.SessionStreamEvent{stream, late} {
+		if got := next(t, each, ports.SessionEventViewChange).ViewChange; got.Gen != 2 || got.Diff == nil || got.Diff.FromGen != 1 {
+			t.Fatalf("got %+v", got)
+		}
+	}
+}
+
+func TestSubscribeToARouteThatCannotBeShown(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	stream := must(b.SubscribeView(t.Context(), ports.ViewSubscription{Ref: "kizi", Route: "/broken", Viewer: true}))(t)
+	if got := next(t, stream, ports.SessionEventError).Error; got.Code != domain.E_PROGRAM || !strings.Contains(got.Message, "no such route") {
+		t.Fatalf("got %+v", got)
+	}
+	if got := b.get().Session; got.Status != domain.StatusActive || got.Viewers != 1 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestJournalNamesTheRunningBuild(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	b.skills.Put(apptest.Bundle("v2", "board/1", "board/2"))
+	b.view("", nil)
+	if saved := must(b.store.GetSession(t.Context(), "kizi"))(t); saved.Hash != "v1" {
+		t.Fatalf("the migration was saved before a write: %s", saved.Hash)
+	}
+	if got := must(b.AddJournal(t.Context(), "kizi", "", "slow"))(t); got.Hash != "v2" {
+		t.Fatalf("got %+v", got)
+	}
+
+	// An imported session has run nowhere here, so the note is about the build it would run.
+	imported := must(b.ImportSession(t.Context(), domain.ExportedSession{Skill: apptest.Skill, Name: "fresh"}))(t)
+	if imported.Session.Hash != "" {
+		t.Fatalf("got %+v", imported.Session)
+	}
+	if got := must(b.AddJournal(t.Context(), "fresh", "", "slow"))(t); got.Hash != "v2" {
+		t.Fatalf("got %+v", got)
+	}
+	b.skills.Remove(apptest.Skill)
+	if got := must(b.AddJournal(t.Context(), "fresh", "", "gone"))(t); got.Hash != "" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestJournalIsStaleByTheBuildOfItsWorkdir(t *testing.T) {
+	b := newBench(t)
+	b.skills.PutIn("/work", apptest.Bundle("w1", "board/1"))
+	must(b.AddJournal(t.Context(), "board", "", "everywhere"))(t)
+	must(b.AddJournal(t.Context(), "board", "/work", "at work"))(t)
+	stale := func() map[string]bool {
+		t.Helper()
+		found := map[string]bool{}
+		for _, entry := range must(b.QueryJournals(t.Context(), domain.JournalFilter{}))(t) {
+			found[entry.Text] = entry.Stale
+		}
+		return found
+	}
+	if got := stale(); len(got) != 2 || got["everywhere"] || got["at work"] {
+		t.Fatalf("got %v", got)
+	}
+	b.skills.PutIn("/work", apptest.Bundle("w2", "board/1"))
+	if got := stale(); got["everywhere"] || !got["at work"] {
+		t.Fatalf("got %v", got)
+	}
+}

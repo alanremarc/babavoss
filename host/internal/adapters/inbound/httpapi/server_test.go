@@ -29,14 +29,15 @@ type bench struct {
 	*testing.T
 	url    string
 	skills *apptest.Skills
+	host   *apptest.HostIO
 	engine *app.Engine
 }
 
 func newBench(t *testing.T, change ...func(*httpapi.Config)) *bench {
 	t.Helper()
-	b := &bench{T: t, skills: apptest.NewSkills()}
+	b := &bench{T: t, skills: apptest.NewSkills(), host: &apptest.HostIO{}}
 	b.engine = app.New(app.Config{
-		Store: apptest.NewStore(), Skills: b.skills, VM: &apptest.Runner{}, HostIO: &apptest.HostIO{}, Config: &apptest.Config{},
+		Store: apptest.NewStore(), Skills: b.skills, VM: &apptest.Runner{}, HostIO: b.host, Config: &apptest.Config{},
 	})
 	cfg := httpapi.Config{Port: 4242, Token: token, Version: "1.2.3", MachineName: "rocket", Ephemeral: true}
 	for _, set := range change {
@@ -350,6 +351,42 @@ func TestSessionEvents(t *testing.T) {
 	b.want(404, b.send("GET", "/__api/sessions/nobody/events", ""))
 }
 
+// A wait must not miss what changed before it began, also when the gen stayed.
+func TestSessionEventsSince(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	b.want(200, b.send("POST", "/__api/sessions/kizi/act", `{"action":"call","payload":{"call":"host.fs.watch","params":{"path":"notes"}}}`))
+	b.send("GET", "/__api/sessions/kizi/view", "")
+	b.host.Calls()[0].EmitWatch(domain.FsWatchEvent{WatchID: "w1", Path: "notes/a.md", EventType: "change"})
+
+	var change ports.SSEViewChangeEvent
+	b.stream("/__api/sessions/kizi/events?since=1").next("view_change", &change)
+	if change.Gen != 1 || change.Diff != nil || !strings.Contains(change.Text, "Files changed: 1") {
+		t.Fatalf("got %+v", change)
+	}
+
+	// Nobody read this route at gen 1, so what changed since is not known. The first stream makes it known.
+	change = ports.SSEViewChangeEvent{}
+	b.stream("/__api/sessions/kizi/events?since=1&route=/log").next("view_change", &change)
+	if change.Gen != 1 || change.Diff != nil || change.View.Route != "/log" {
+		t.Fatalf("got %+v", change)
+	}
+	silent := b.stream("/__api/sessions/kizi/events?since=1&route=/log")
+	b.want(200, b.send("POST", "/__api/sessions/kizi/act", `{"action":"add","payload":{"text":"a"}}`))
+	change = ports.SSEViewChangeEvent{}
+	silent.next("view_change", &change)
+	if change.Gen != 2 || change.Diff == nil || change.Diff.FromGen != 1 {
+		t.Fatalf("got %+v", change)
+	}
+
+	var failure ports.SSESessionErrorEvent
+	b.stream("/__api/sessions/kizi/events?viewer=1&route=/broken").next("session_error", &failure)
+	b.stream("/__api/sessions/kizi/events?since=2&route=/broken").next("session_error", &failure)
+	if failure.Code != domain.E_PROGRAM {
+		t.Fatalf("got %+v", failure)
+	}
+}
+
 func TestGlobalEvents(t *testing.T) {
 	b := newBench(t)
 	stream := b.stream("/__api/events")
@@ -445,13 +482,13 @@ func TestScreenPage(t *testing.T) {
 	if bridge < 0 || bridge > own || !strings.HasPrefix(page.body, "<!doctype html>\n<html>\n<head><script>") {
 		t.Fatalf("the bridge must come first:\n%s", page.body)
 	}
-	if !strings.HasPrefix(page.header.Get("Content-Security-Policy"), "sandbox allow-scripts") || page.header.Get("Access-Control-Allow-Origin") != "" {
+	if page.header.Get("Content-Security-Policy") != "sandbox allow-scripts; frame-ancestors 'self'" || page.header.Get("Access-Control-Allow-Origin") != "" {
 		t.Fatalf("got %v", page.header)
 	}
 	file := b.want(200, b.send("GET", "/__screen/"+id+"/app.js", "", "Origin: null"))
 	if file.body != "start()" || file.header.Get("Access-Control-Allow-Origin") != "*" ||
 		!strings.HasPrefix(file.header.Get("Content-Type"), "text/javascript") ||
-		!strings.HasPrefix(file.header.Get("Content-Security-Policy"), "sandbox allow-scripts") {
+		file.header.Get("Content-Security-Policy") != "sandbox allow-scripts; frame-ancestors 'self'" {
 		t.Fatalf("got %+v", file)
 	}
 	b.want(200, b.send("GET", "/__screen/"+id+"/deep/more.css", ""))
@@ -462,9 +499,36 @@ func TestScreenPage(t *testing.T) {
 		t.Fatalf("got %v", got.header)
 	}
 
+	// A frame cannot open its page again after a restart, so it asks the page around it.
+	if !strings.Contains(page.body, `postMessage({ type: "babavoss:reload-screen" }, "*")`) {
+		t.Fatal("the bridge does not ask to be loaded again")
+	}
+
 	closed := newBench(t, func(cfg *httpapi.Config) { cfg.RequireAuth = true })
 	closed.want(401, closed.send("GET", "/__screen/"+id+"/", ""))
 	closed.want(401, closed.send("GET", "/__screen/"+id+"/?screenToken="+screenToken, "")) // of another server
+}
+
+// The files of a screen need no token, so they must not tell which names are taken.
+func TestScreenFilesTellNoNames(t *testing.T) {
+	b := newBench(t, func(cfg *httpapi.Config) { cfg.RequireAuth = true })
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "app.js"), []byte("start()"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bundle := apptest.Bundle("v1", "board/1")
+	bundle.HasScreen, bundle.ScreenDir = true, dir
+	b.skills.Put(bundle)
+	var session ports.SessionSummary
+	b.want(201, b.send("POST", "/__api/sessions", `{"skill":"board","name":"kizi"}`, "Authorization: Bearer "+token)).into(t, &session)
+
+	b.want(200, b.send("GET", "/__screen/"+session.SessionID+"/app.js", "", "Origin: null"))
+	unknown := b.want(404, b.send("GET", "/__screen/nobody/app.js", "", "Origin: null"))
+	for _, ref := range []string{"kizi", "KIZI", "board"} {
+		if got := b.want(404, b.send("GET", "/__screen/"+ref+"/app.js", "", "Origin: null")); got.body != unknown.body {
+			t.Errorf("%s: %q tells more than %q", ref, got.body, unknown.body)
+		}
+	}
 }
 
 func TestScreenToken(t *testing.T) {

@@ -188,13 +188,24 @@ func TestBatch(t *testing.T) {
 	b := newBench(t)
 	b.want(0, line("new", "board", "--name", "kizi"))
 	b.want(0, line("-e", `kizi add text="a pear"`, "-e", `kizi /log add --data '{"text": "b"}'`, "--gen", "0"), "[gen 2]")
-	b.want(2, line("-e", "kizi add text=c", "-e", "kizi add", "-e", "kizi add text=d"), "[gen 3] refused")
+	got := b.want(2, line("-e", "kizi add text=c", "-e", "kizi add", "-e", "kizi add text=d"), "[gen 3] refused: text is missing\n", "before the refused one are saved")
+	if !strings.HasPrefix(got.out, "[gen 3]\n") || !strings.Contains(got.out, "a pear, b, c") {
+		t.Fatalf("the step that was saved is not shown: %+v", got)
+	}
+	got = b.want(2, line("-e", "kizi add", "-e", "kizi add text=d", "--gen", "3"))
+	if got.out != "" || got.errOut != "[gen 3] refused: text is missing\n" {
+		t.Fatalf("nothing was saved, but got %+v", got)
+	}
+	got = b.want(2, line("-e", "kizi add text=x", "-e", "kizi add", "--gen", "3", "--json"), "before the refused one are saved")
+	if !json.Valid([]byte(got.out)) {
+		t.Fatalf("got %s", got.out)
+	}
 	b.want(3, line("-e", "kizi add text=c", "--gen", "0"))
 	b.want(1, line("-e", "kizi add text=c", "-e", "bobi add text=d"), "one session")
 	b.want(1, line("-e", "kizi"), "names no action")
 	b.want(1, line("-e", "kizi add text='c"), "quote")
 	b.want(1, line("-e", "kizi add text=c --gen 1"), "beside -e")
-	b.want(0, line("kizi"), "[gen 3]", "a pear, b, c")
+	b.want(0, line("kizi"), "[gen 4]", "a pear, b, c, x")
 }
 
 func TestWait(t *testing.T) {
@@ -309,6 +320,8 @@ func TestUsage(t *testing.T) {
 	for says, args := range map[string][]string{
 		"usage: babavoss new <skill>":   line("new"),
 		"usage: babavoss rename":        line("rename", "kizi"),
+		"[--session <s>] [--limit <n>]": line("journal", "x"),
+		"[--kind <kind>] [--unnamed]":   line("audit", "x"),
 		"list does not take --gen":      line("list", "--gen", "1"),
 		"a view does not take --gen":    line("kizi", "--gen", "1"),
 		"an act does not take --since":  line("kizi", "add", "--since", "1"),
@@ -364,6 +377,7 @@ func TestServiceAndUpdate(t *testing.T) {
 
 	b.deps.Updater = updater{"2.0.0"}
 	b.want(0, line("update", "--check"), "2.0.0 is out")
+	b.want(1, line("update", "--host", b.url), "--host is not supported")
 	b.want(0, line("list"))
 	b.want(0, line("update"), "babavoss is now 2.0.0")
 	select {

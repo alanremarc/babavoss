@@ -22,13 +22,14 @@ const Skill = "board"
 type Skills struct {
 	mu       sync.Mutex
 	bundles  map[string]domain.SkillBundle
+	local    map[string]domain.SkillBundle // by workdir and name
 	onChange func(skill string)
 }
 
 var _ ports.SkillRegistry = (*Skills)(nil)
 
 func NewSkills() *Skills {
-	s := &Skills{bundles: map[string]domain.SkillBundle{}}
+	s := &Skills{bundles: map[string]domain.SkillBundle{}, local: map[string]domain.SkillBundle{}}
 	s.set(Bundle("v1", "board/1"))
 	return s
 }
@@ -36,7 +37,7 @@ func NewSkills() *Skills {
 // Bundle is a build of the board. Its hash is the version.
 func Bundle(version string, schemas ...string) domain.SkillBundle {
 	return domain.SkillBundle{
-		Name: Skill, Schemas: schemas, Hash: version, Code: version, DistDir: "/dist/board",
+		Name: Skill, Source: "github:owner/repo/skills/board", Schemas: schemas, Hash: version, Code: version, DistDir: "/dist/board",
 		About: domain.ProgramAbout{
 			Name: Skill, Description: "Keeps a list", Source: "github:owner/repo/skills/board",
 			Paths: &domain.DeclaredPaths{Read: []string{"notes"}},
@@ -57,6 +58,14 @@ func (s *Skills) Put(bundle domain.SkillBundle) {
 	s.changed(bundle.Name)
 }
 
+// PutIn adds or replaces a bundle that only one workdir has, where it comes before any other, and tells the watcher.
+func (s *Skills) PutIn(workdir string, bundle domain.SkillBundle) {
+	s.mu.Lock()
+	s.local[workdir+"/"+bundle.Name] = bundle
+	s.mu.Unlock()
+	s.changed(bundle.Name)
+}
+
 // Remove takes a bundle away and tells the watcher.
 func (s *Skills) Remove(name string) {
 	s.mu.Lock()
@@ -74,20 +83,26 @@ func (s *Skills) changed(name string) {
 	}
 }
 
-func (s *Skills) Discover(context.Context, string) ([]domain.SkillBundle, error) {
+func (s *Skills) Discover(_ context.Context, workdir string) ([]domain.SkillBundle, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var all []domain.SkillBundle
-	for _, bundle := range s.bundles {
+	for name, bundle := range s.bundles {
+		if local, ok := s.local[workdir+"/"+name]; ok {
+			bundle = local
+		}
 		all = append(all, bundle)
 	}
 	return all, nil
 }
 
-func (s *Skills) Find(_ context.Context, _, skill string) (*domain.SkillBundle, error) {
+func (s *Skills) Find(_ context.Context, workdir, skill string) (*domain.SkillBundle, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	bundle, ok := s.bundles[skill]
+	bundle, ok := s.local[workdir+"/"+skill]
+	if !ok {
+		bundle, ok = s.bundles[skill]
+	}
 	if !ok {
 		return nil, domain.NewError(domain.E_NOT_FOUND, "no skill %q", skill)
 	}

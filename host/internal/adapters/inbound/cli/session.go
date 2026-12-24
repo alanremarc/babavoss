@@ -167,10 +167,17 @@ func (a *app) act(ctx context.Context, ref string, steps []ports.ActStep) error 
 			a.printView(answer.Gen, text)
 			return nil
 		}
+		// Each step is a gen of its own, so the ones before the refused one are saved. Without --gen, only the view can tell.
+		saved := len(steps) > 1 && (ifGen == nil || answer.Gen > *ifGen)
 		if a.in.has("json") {
 			_ = a.printRaw(raw)
+		} else if saved && answer.Text != "" {
+			a.printView(answer.Gen, answer.Text)
 		}
 		fmt.Fprintf(a.deps.Stderr, "[gen %d] refused: %s\n", answer.Gen, answer.Result.Reason)
+		if saved {
+			fmt.Fprintln(a.deps.Stderr, "any steps of the batch before the refused one are saved")
+		}
 		return silent{exitRefused}
 	case http.StatusConflict:
 		var answer ports.ConflictResponse

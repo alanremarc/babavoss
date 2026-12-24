@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/ports"
 )
 
 // sessionEvents streams a session. With since, it starts silent when nothing changed since that gen, and otherwise with
-// what did.
+// what did, or with the whole view when the engine no longer knows that gen.
 func (s *Server) sessionEvents(w http.ResponseWriter, r *http.Request) error {
 	query := r.URL.Query()
 	since, err := genParam(query, "since")
@@ -20,27 +21,33 @@ func (s *Server) sessionEvents(w http.ResponseWriter, r *http.Request) error {
 	}
 	viewer := query.Get("viewer") == "1" || query.Get("viewer") == "true"
 	sub := ports.ViewSubscription{Ref: r.PathValue("ref"), Route: query.Get("route"), Viewer: viewer}
+	var missed *ports.ViewResult
+	if since != nil {
+		// This comes before the subscription, whose own first view would make a gen look known that nobody has read.
+		told, err := s.engine.View(r.Context(), ports.ViewQuery{
+			Ref: sub.Ref, Route: sub.Route, Since: since, Actor: s.actor(r, query.Get("actor")),
+		})
+		if err == nil { // the subscription says what is wrong otherwise
+			missed = &told
+		}
+	}
 	events, err := s.engine.SubscribeView(r.Context(), sub)
 	if err != nil {
 		return err
 	}
 
 	out := openStream(w)
-	first := true
 	return follow(r, out, events, func(event ports.SessionStreamEvent) error {
 		change := event.ViewChange
-		if first && since != nil && change != nil {
-			first = false
-			if change.Gen <= *since {
+		// A view that came in between is another one than was missed, and goes out whole.
+		if told := missed; told != nil && change != nil && change.Gen == told.Gen && reflect.DeepEqual(change.View, told.View) {
+			if told.Gen <= *since && !told.Full { // at the same gen, only a view that reads the same is told as a difference
+				missed = nil
 				return nil
 			}
-			if told, err := s.engine.View(r.Context(), ports.ViewQuery{
-				Ref: sub.Ref, Route: sub.Route, Since: since, Actor: s.actor(r, query.Get("actor")),
-			}); err == nil {
-				change = &ports.SSEViewChangeEvent{Gen: told.Gen, View: told.View, Text: told.Text, Diff: told.Diff}
-			}
+			change = &ports.SSEViewChangeEvent{Gen: told.Gen, View: told.View, Text: told.Text, Diff: told.Diff}
 		}
-		first = false
+		missed = nil
 		switch event.Kind {
 		case ports.SessionEventViewChange:
 			return out.send(string(event.Kind), change)

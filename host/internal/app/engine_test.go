@@ -405,3 +405,80 @@ func TestDeleteAndRename(t *testing.T) {
 	_, err := b.GetSession(t.Context(), renamed.Session.SessionID)
 	wantCode(t, err, domain.E_NOT_FOUND, "")
 }
+
+func TestNewBuildClearsTheErrorOfASession(t *testing.T) {
+	for _, restarted := range []bool{false, true} {
+		b := newBench(t)
+		b.board()
+		b.act(add("a"))
+		must(0, b.CloseSession(t.Context(), "kizi"))(t)
+		b.vms.FailBoot(domain.NewError(domain.E_PROGRAM, "boot: no"))
+		_, err := b.View(t.Context(), ports.ViewQuery{Ref: "kizi"})
+		wantCode(t, err, domain.E_PROGRAM, "boot: no")
+		b.vms.FailBoot(nil)
+		if restarted { // the new daemon has nothing of the session in memory
+			b.stop()
+			b.Engine = app.New(app.Config{Store: b.store, Config: b.config, Skills: b.skills, VM: b.vms, HostIO: b.host})
+		}
+		id := b.get().Session.SessionID
+		global := must(b.SubscribeGlobal(t.Context()))(t)
+
+		b.skills.Put(apptest.Bundle("v2", "board/1"))
+		eventually(t, "the session runs", func() bool {
+			got := b.get().Session
+			return got.Status == domain.StatusActive && got.Error == "" && got.Hash == "v2"
+		})
+		if saved := must(b.store.GetSession(t.Context(), "kizi"))(t); saved.Error != "" || saved.Gen != 1 {
+			t.Fatalf("restarted %v: saved %+v", restarted, saved)
+		}
+		timeout := time.After(5 * time.Second)
+		for told := false; !told; {
+			select {
+			case event := <-global:
+				told = event.Type == ports.SessionsChanged && event.SessionID == id
+			case <-timeout:
+				t.Fatalf("restarted %v: the HUD was not told", restarted)
+			}
+		}
+	}
+}
+
+func TestNewBuildLeavesIdleSessionsAlone(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	failed := must(b.CreateSession(t.Context(), ports.NewSession{Skill: apptest.Skill, Name: "bobi"}))(t).Session.SessionID
+	must(0, b.CloseSession(t.Context(), "bobi"))(t)
+	must(0, b.store.SetSessionError(t.Context(), failed, "boot: no", time.Now()))(t)
+	b.skills.Put(apptest.Bundle("v2", "board/1"))
+	eventually(t, "the failed session runs", func() bool {
+		return must(b.GetSession(t.Context(), "bobi"))(t).Session.Status == domain.StatusActive
+	})
+	b.stop() // which waits for the move to the new build
+	if got := len(b.vms.VMs()); got != 3 {
+		t.Fatalf("%d VMs were launched, and the idle session needs none", got)
+	}
+}
+
+// A wait is no viewer, but what it waits for may be a file that only the VM watches.
+func TestWaitingStreamKeepsTheVM(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newBench(t)
+		b.board()
+		ctx, leave := context.WithCancel(t.Context())
+		stream := must(b.SubscribeView(ctx, ports.ViewSubscription{Ref: "kizi"}))(t)
+		<-stream
+		time.Sleep(time.Hour)
+		if got := b.get().Session; got.Status != domain.StatusActive || got.Viewers != 0 {
+			t.Fatalf("got %+v", got)
+		}
+		leave()
+		for range stream {
+		}
+		time.Sleep(20 * time.Minute)
+		if got := b.get().Session.Status; got != domain.StatusIdle {
+			t.Fatalf("still %s", got)
+		}
+		b.stop() // inside the bubble, which waits for every goroutine
+	})
+}

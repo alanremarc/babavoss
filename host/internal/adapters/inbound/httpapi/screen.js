@@ -32,13 +32,19 @@
     return body
   }
 
-  // On an in-daemon skill rebuild, keep the active screenToken; after a daemon restart, drop the stale token so the
-  // browser's cookie (or local loopback access) mints a fresh screenToken from the new daemon.
+  // On an in-daemon skill rebuild, keep the active screenToken. After a daemon restart, a page of its own drops the stale
+  // token, so that the browser's cookie (or local loopback access) mints a fresh one from the new daemon.
   const reload = (keepToken = true) => {
     const page = new URL(location.href)
     if (keepToken) page.searchParams.set("screenToken", config.screenToken)
     else page.searchParams.delete("screenToken")
     location.replace(page)
+  }
+
+  // The opaque origin of a frame sends no SameSite cookie, so only the page around it can load the screen again.
+  const recover = () => {
+    if (window.parent && window.parent !== window) window.parent.postMessage({ type: "babavoss:reload-screen" }, "*")
+    else reload(false)
   }
 
   const connect = () => {
@@ -64,7 +70,7 @@
     current.addEventListener("appearance", (event) => showAppearance(JSON.parse(event.data).appearance))
     current.addEventListener("session_error", (event) => console.error("babavoss: " + JSON.parse(event.data).message))
     current.addEventListener("error", () => {
-      if (current.readyState === EventSource.CLOSED && stream === current) setTimeout(() => reload(false), 1000)
+      if (current.readyState === EventSource.CLOSED && stream === current) setTimeout(recover, 1000)
     })
   }
 
