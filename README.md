@@ -1,8 +1,10 @@
 # Babavoss
 
-Shared **sessions** for you and your coding agents.
+**Father of skill** — build precise, efficient agent skills that keep steering and judgment in your hands.
 
-A **skill** gives a task its own **program** (its state and rules) and an optional **screen** (a page in your browser). `babavoss` runs sessions of that program and saves every accepted change: you work on the screen, and one or more agents read and change the same session as text.
+A Babavoss **skill** pairs a small **program** (its state and rules) with an optional browser **screen**:
+- **Shared interface:** `babavoss` runs **sessions** of the program and saves every accepted change. You see, steer, and decide on screen; one or more agents read and act on the same session as text.
+- **Full auditability:** Every read, action, refusal, host call, and friction note is recorded—so you and your agents can diagnose where a skill stumbled and sharpen it over time.
 
 ## Start
 
@@ -13,7 +15,7 @@ Install Babavoss (`curl -fsSL https://babavoss.org/install.sh | sh` and
 `npx skills add alanremarc/babavoss -g`), then read the babavoss skill.
 ```
 
-Then ask it to build a skill for what you are working on, or to start a session.
+Then ask it to build a skill for a workflow you want to steer, or to start a session.
 
 ---
 
