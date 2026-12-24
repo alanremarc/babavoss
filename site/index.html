@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Babavoss — Father of skills</title>
-<meta name="description" content="Father of skills. Build precise, efficient coding-agent skills with a shared interface and full auditability.">
+<meta name="description" content="Father of skills. Interactive, auditable skills you and your coding agents steer together.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root {
     --bg: #fcfcfc;
     --fg: #18181b;
     --muted: #52525b;
-    --code-bg: #f4f4f5;
+    --surface: #f4f4f5;
     --border: #e4e4e7;
   }
   @media (prefers-color-scheme: dark) {
@@ -20,7 +20,7 @@
       --bg: #111113;
       --fg: #e4e4e7;
       --muted: #a1a1aa;
-      --code-bg: #18181b;
+      --surface: #161619;
       --border: #27272a;
     }
   }
@@ -29,13 +29,13 @@
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   main {
-    max-width: 700px;
+    max-width: 780px;
     margin: 0 auto;
-    padding: 56px 24px 48px;
+    padding: 52px 24px 48px;
   }
   header {
     display: flex;
@@ -43,7 +43,7 @@
     gap: 10px;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 24px;
+    margin-bottom: 20px;
   }
   h1 {
     font-size: 17px;
@@ -55,32 +55,69 @@
     font-size: 14px;
     color: var(--muted);
   }
+  .lead {
+    margin: 0 0 20px;
+    font-size: 15.5px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+  @media (max-width: 680px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 460px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .box {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+    background: var(--surface);
+  }
+  .box h3 {
+    margin: 0 0 4px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .box p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
   h2 {
     font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--muted);
-    margin: 28px 0 8px;
+    margin: 0 0 8px;
   }
-  p { margin: 0 0 14px; }
-  strong { font-weight: 600; }
+  p { margin: 0 0 12px; }
   pre, .copy-btn {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   }
   .code-box {
     position: relative;
-    margin: 10px 0 12px;
+    margin: 8px 0 10px;
   }
   pre {
     margin: 0;
     padding: 13px 68px 13px 14px;
-    background: var(--code-bg);
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 4px;
     font-size: 13px;
     line-height: 1.55;
     white-space: pre-wrap;
+  }
+  .cmd { white-space: nowrap; }
+  @media (max-width: 560px) {
+    .cmd { white-space: pre-wrap; }
   }
   .copy-btn {
     position: absolute;
@@ -100,7 +137,7 @@
     color: var(--muted);
   }
   footer {
-    margin-top: 36px;
+    margin-top: 32px;
     padding-top: 14px;
     border-top: 1px solid var(--border);
     display: flex;
@@ -125,14 +162,39 @@
     <span class="tagline">Father of skills</span>
   </header>
 
-  <p>Chat makes repeatable agent work hard to steer. Rules get buried in long prompts, state lives only in the thread, and you end up repeating the same corrections.</p>
+  <p class="lead">Turn messy chat loops into interactive <strong>skills</strong> you and your coding agents steer together.</p>
 
-  <p><strong>Babavoss</strong> gives coding-agent skills a <strong>shared interface</strong> and <strong>full auditability</strong>. You see, steer, and decide on a live page in your browser while your agents work on the same state. Every step and refusal is recorded, so you and your agent can see where a skill stumbled and sharpen it over time.</p>
+  <section class="grid" aria-label="Capabilities">
+    <div class="box">
+      <h3>Visual steering</h3>
+      <p>See, click, and decide in your browser while your agent works on the exact same state.</p>
+    </div>
+    <div class="box">
+      <h3>Instant rules</h3>
+      <p>Real code checks edits and updates the UI in milliseconds—no LLM turn per click.</p>
+    </div>
+    <div class="box">
+      <h3>Audit &amp; evolve</h3>
+      <p>Logs every step and refusal so your agent can spot friction and sharpen the skill.</p>
+    </div>
+    <div class="box">
+      <h3>Multi-agent safe</h3>
+      <p>Point one agent or a parallel swarm at a session without silently clobbering state.</p>
+    </div>
+    <div class="box">
+      <h3>Lean on context</h3>
+      <p>Agents pull compact text diffs of what changed instead of re-reading bloated threads.</p>
+    </div>
+    <div class="box">
+      <h3>Any agent, any UI</h3>
+      <p>Works in Claude Code, Codex, Cursor, or Antigravity; vibe-code screens in any web stack.</p>
+    </div>
+  </section>
 
   <h2>Start</h2>
   <p class="note">Paste into your coding agent (macOS or Linux):</p>
   <div class="code-box">
-    <pre id="prompt">Install Babavoss (`curl -fsSL https://babavoss.org/install.sh | sh` and `npx skills add alanremarc/babavoss -g`), then read the babavoss skill.</pre>
+    <pre id="prompt">Install Babavoss (<span class="cmd">`curl -fsSL https://babavoss.org/install.sh | sh`</span> and <span class="cmd">`npx skills add alanremarc/babavoss -g`</span>), then read the babavoss skill.</pre>
     <button class="copy-btn" type="button" data-copy="prompt">Copy</button>
   </div>
   <p class="note">Then describe a workflow you want to steer and ask your agent to build a skill for it.</p>
