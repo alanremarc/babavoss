@@ -20,7 +20,7 @@ type ListSessionsFilter struct {
 // MutationCommit is one accepted write to a session, saved whole or not at all.
 type MutationCommit struct {
 	// Session is the session after the write. Its title, source, schema, hash, gen, route, state, and updatedAt are saved,
-	// and its saved error is cleared. Its name, workdir, and createdAt are not touched.
+	// its saved error is cleared, and it is opened unless it says closed. Its name, workdir, and createdAt are not touched.
 	Session domain.Session
 	// ExpectedGen is the gen the write builds on. It equals Session.Gen when boot initializes a new or reset session.
 	ExpectedGen int
@@ -36,6 +36,7 @@ type SessionMetaPatch struct {
 	Source  *string
 	Workdir *string
 	Route   *string
+	Closed  *bool
 }
 
 // Store keeps sessions, snapshots, events, and journals (SQLite). A ref is a session's id, or its name in any case. A ref
@@ -58,8 +59,16 @@ type Store interface {
 	// touched.
 	SetSessionError(ctx context.Context, sessionID, message string, now time.Time) error
 	RenameSession(ctx context.Context, ref, name string, now time.Time) (*domain.Session, error)
-	// DeleteSession deletes a session and its snapshots.
-	DeleteSession(ctx context.Context, ref string) error
+	// DeleteSession hides a session from everything but RestoreSession, and frees its name.
+	DeleteSession(ctx context.Context, ref string, now time.Time) error
+	// DeletedSession returns the deleted session with an id, or the last deleted one that had a name.
+	DeletedSession(ctx context.Context, ref string) (*domain.Session, error)
+	// RestoreSession brings a deleted session back under a name.
+	RestoreSession(ctx context.Context, sessionID, name string) (*domain.Session, error)
+	// EraseSession removes a session and its snapshots for good, deleted before or not.
+	EraseSession(ctx context.Context, sessionID string) error
+	// EraseDeletedSessions erases the sessions that were deleted before a time.
+	EraseDeletedSessions(ctx context.Context, before time.Time) error
 	// ForkSession copies the current state, or the snapshot at snapshotGen, into a new session that keeps that gen. The
 	// fork of a snapshot has no title until its program gives one.
 	ForkSession(ctx context.Context, ref string, snapshotGen *int, newID, newName string, now time.Time) (*domain.Session, error)

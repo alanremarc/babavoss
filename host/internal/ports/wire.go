@@ -68,10 +68,10 @@ type SkillSummary struct {
 	Hash        string                `json:"hash"`
 	DistDir     string                `json:"distDir"`
 	HasScreen   bool                  `json:"hasScreen"`
-	AvatarURL   string                `json:"avatarUrl,omitempty"`
 	Paths       *domain.DeclaredPaths `json:"paths,omitempty"`
 	Calls       []domain.HostCallDecl `json:"calls,omitempty"`
 	Broken      string                `json:"broken,omitempty"`
+	Local       bool                  `json:"local"` // the workdir asked about has the folder of this skill
 }
 
 // SkillsResponse lists skills.
@@ -97,12 +97,12 @@ type SessionSummary struct {
 	Status    domain.SessionStatus `json:"status"`
 	Error     string               `json:"error,omitempty"`
 	Viewers   int                  `json:"viewers"`
+	Closed    bool                 `json:"closed,omitempty"`
 	Gen       int                  `json:"gen"`
 	Route     string               `json:"route"`
 	Workdir   string               `json:"workdir,omitempty"`
 	URL       string               `json:"url"`
 	ScreenURL string               `json:"screenUrl"`
-	AvatarURL string               `json:"avatarUrl,omitempty"`
 	CanUndo   bool                 `json:"canUndo"`
 	CreatedAt time.Time            `json:"createdAt"`
 	UpdatedAt time.Time            `json:"updatedAt"`

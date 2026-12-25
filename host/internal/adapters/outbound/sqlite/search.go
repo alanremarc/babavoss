@@ -21,7 +21,7 @@ func (s *Store) SearchSessions(ctx context.Context, query string, limit int) ([]
 	}
 	return queryAll(ctx, s.read, scanSession, `SELECT `+sessionColumns+`
 		FROM sessions_fts JOIN sessions s ON s.session_id = sessions_fts.session_id
-		WHERE sessions_fts MATCH ? ORDER BY bm25(sessions_fts), s.updated_at DESC LIMIT ?`, match, limit)
+		WHERE sessions_fts MATCH ? AND s.deleted_at = '' ORDER BY bm25(sessions_fts), s.updated_at DESC LIMIT ?`, match, limit)
 }
 
 // ftsQuery asks for sessions that have every typed word, or a word that starts with it. Each word is a quoted FTS5 string,

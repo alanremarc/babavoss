@@ -11,12 +11,11 @@ On-disk layout, standalone `SKILL.md`, `window.__babavossProgram`, `window.__bab
 ```text
 GIT-TRACKED SOURCE (<skill>/)                   BUILT BUNDLE ($BABAVOSS_DIST/<skill>/)
 ├── SKILL.md         trigger + start commands   ├── program.js         single classic IIFE script
-├── babavoss.d.ts    from `babavoss types`      ├── screen/index.html  optional UI + ./ assets
-├── program.ts       schemas, about, boot..dump └── avatar.svg         optional square mark
+├── babavoss.d.ts    from `babavoss types`      └── screen/index.html  optional UI + ./ assets
+├── program.ts       schemas, about, boot..dump
 ├── program.spec.ts  pure TS state-machine spec
 ├── ui/              optional screen source     SLUG INVARIANT
-├── avatar.svg       optional square mark         `<skill>` === dist folder === `about.name`
-└── package.json     optional UI/build deps
+└── package.json     optional UI/build deps       `<skill>` === dist folder === `about.name`
 ```
 
 ```markdown

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "bun:test"
 import { clockTime, formatBytes, timeAgo } from "../../hud/core/format.ts"
-import { isPaletteKey, isPaletteMessage, isReloadScreenMessage, RELOAD_SCREEN_MESSAGE } from "../../hud/core/keys.ts"
+import { isHomeKey, isHomeMessage, isReloadScreenMessage, RELOAD_SCREEN_MESSAGE } from "../../hud/core/keys.ts"
 import { previousSessionId, pushRecent } from "../../hud/core/recents.ts"
 import { createRefresher } from "../../hud/core/refresher.ts"
 
@@ -14,29 +14,29 @@ it("keeps each recent session once, the newest first, up to a limit", () => {
   expect(previousSessionId(["a", "gone", "b"], "a", new Set(["a", "b"]))).toBe("b")
 })
 
-describe("the palette key", () => {
+describe("the home key", () => {
   const press = { key: "k", code: "KeyK", metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }
 
   it("is Ctrl+K or ⌘K on any layout, with no other modifier", () => {
-    expect(isPaletteKey(press)).toBe(true)
-    expect(isPaletteKey({ ...press, ctrlKey: false, metaKey: true })).toBe(true)
-    expect(isPaletteKey({ ...press, key: "л" })).toBe(true)
-    expect(isPaletteKey({ ...press, key: "t" })).toBe(false)
-    expect(isPaletteKey({ ...press, ctrlKey: false })).toBe(false)
-    expect(isPaletteKey({ ...press, shiftKey: true })).toBe(false)
+    expect(isHomeKey(press)).toBe(true)
+    expect(isHomeKey({ ...press, ctrlKey: false, metaKey: true })).toBe(true)
+    expect(isHomeKey({ ...press, key: "л" })).toBe(true)
+    expect(isHomeKey({ ...press, key: "t" })).toBe(false)
+    expect(isHomeKey({ ...press, ctrlKey: false })).toBe(false)
+    expect(isHomeKey({ ...press, shiftKey: true })).toBe(false)
   })
 
   it("comes from a screen as one exact message", () => {
-    expect(isPaletteMessage({ type: "babavoss:palette" })).toBe(true)
-    for (const data of [null, undefined, "babavoss:palette", {}, { type: "palette" }]) expect(isPaletteMessage(data)).toBe(false)
+    expect(isHomeMessage({ type: "babavoss:home" })).toBe(true)
+    for (const data of [null, undefined, "babavoss:home", {}, { type: "home" }]) expect(isHomeMessage(data)).toBe(false)
   })
 })
 
 it("knows a screen's request for a new frame by one exact message", () => {
   expect(RELOAD_SCREEN_MESSAGE).toBe("babavoss:reload-screen")
   expect(isReloadScreenMessage({ type: "babavoss:reload-screen" })).toBe(true)
-  for (const data of [null, undefined, "babavoss:reload-screen", {}, { type: "babavoss:palette" }]) expect(isReloadScreenMessage(data)).toBe(false)
-  expect(isPaletteMessage({ type: "babavoss:reload-screen" })).toBe(false)
+  for (const data of [null, undefined, "babavoss:reload-screen", {}, { type: "babavoss:home" }]) expect(isReloadScreenMessage(data)).toBe(false)
+  expect(isHomeMessage({ type: "babavoss:reload-screen" })).toBe(false)
 })
 
 it("runs one load at a time and once more for everything asked meanwhile", async () => {

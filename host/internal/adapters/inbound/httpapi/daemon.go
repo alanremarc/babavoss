@@ -106,8 +106,7 @@ func (s *Server) patchSettings(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) skills(w http.ResponseWriter, r *http.Request) error {
-	workdir := r.URL.Query().Get("workdir")
-	bundles, err := s.engine.ListSkills(r.Context(), workdir)
+	bundles, err := s.engine.ListSkills(r.Context(), r.URL.Query().Get("workdir"))
 	if err != nil {
 		return err
 	}
@@ -116,48 +115,14 @@ func (s *Server) skills(w http.ResponseWriter, r *http.Request) error {
 		skills[i] = ports.SkillSummary{
 			Name: bundle.Name, Description: bundle.About.Description, Source: bundle.Source, Version: bundle.About.Version,
 			Schemas: orEmpty(bundle.Schemas), Hash: bundle.Hash, DistDir: bundle.DistDir, HasScreen: bundle.HasScreen,
-			Paths: bundle.About.Paths, Calls: bundle.About.Calls, Broken: bundle.Broken,
-		}
-		if hasAvatar(bundle) {
-			skills[i].AvatarURL = avatarURL(r, bundle.Name, workdir)
+			Paths: bundle.About.Paths, Calls: bundle.About.Calls, Broken: bundle.Broken, Local: bundle.Local,
 		}
 	}
 	return writeJSON(w, http.StatusOK, ports.SkillsResponse{Skills: skills})
 }
 
-func hasAvatar(bundle domain.SkillBundle) bool {
-	return bundle.AvatarSVG != "" || bundle.AvatarPath != ""
-}
-
-func (s *Server) avatar(w http.ResponseWriter, r *http.Request) error {
-	bundles, err := s.engine.ListSkills(r.Context(), r.URL.Query().Get("workdir"))
-	if err != nil {
-		return err
-	}
-	for _, bundle := range bundles {
-		if bundle.Name != r.PathValue("skill") || !hasAvatar(bundle) {
-			continue
-		}
-		svg := []byte(bundle.AvatarSVG)
-		if len(svg) == 0 {
-			if svg, err = os.ReadFile(bundle.AvatarPath); err != nil {
-				break
-			}
-		}
-		header := w.Header()
-		header.Set("Content-Type", "image/svg+xml")
-		header.Set("Cache-Control", "no-cache")
-		header.Set("X-Content-Type-Options", "nosniff")
-		// Opened as a page of its own, an avatar must not run what it carries.
-		header.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
-		_, _ = w.Write(svg)
-		return nil
-	}
-	return domain.NewError(domain.E_NOT_FOUND, "the skill %q has no avatar", r.PathValue("skill"))
-}
-
 func (s *Server) workdirs(w http.ResponseWriter, r *http.Request) error {
-	workdirs, worktrees, err := s.engine.Workdirs(r.Context())
+	workdirs, worktrees, err := s.engine.Workdirs(r.Context(), r.URL.Query()["include"])
 	if err != nil {
 		return err
 	}

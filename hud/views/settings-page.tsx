@@ -1,4 +1,4 @@
-// The settings page: the daemon at work, its login service, the appearance, and the floating bar
+// The settings page: the daemon at work, its login service, the appearance, and the strip
 
 import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
@@ -102,7 +102,7 @@ export function SettingsPage() {
   }, [refreshStatus])
 
   return (
-    <PageShell page="settings">
+    <PageShell>
       <h1 className="text-lg font-semibold">Settings</h1>
       {status && <LoginService status={status} />}
       <Section title="Appearance">
@@ -118,11 +118,11 @@ export function SettingsPage() {
             onChange={(appearance) => void attempt(() => patchSettings({ appearance }))}
           />
         </Row>
-        <Row name="Floating bar" about="When hidden, the bar shows while you point at the bottom left corner.">
+        <Row name="Strip above the program" about="When hidden, it shows while you point at the top edge.">
           <Switch
-            aria-label="Floating bar"
-            checked={settings.showBar}
-            onCheckedChange={(showBar) => void attempt(() => patchSettings({ showBar }))}
+            aria-label="Strip above the program"
+            checked={settings.showStrip}
+            onCheckedChange={(showStrip) => void attempt(() => patchSettings({ showStrip }))}
           />
         </Row>
       </Section>

@@ -1,4 +1,4 @@
-// Builds the skills in examples/ into a dist root: program.ts into one program.js, ui/ into screen/, and the avatar beside them
+// Builds the skills in examples/ into a dist root: program.ts into one program.js and ui/ into screen/
 
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, extname, join, resolve } from "node:path"
@@ -73,9 +73,6 @@ export async function buildSkill(skillDir: string, name: string, outDir: string)
     }
     if (await exists(screen)) {
       await rename(screen, join(target, "screen"))
-    }
-    if (await exists(join(skillDir, "avatar.svg"))) {
-      await copyFile(join(skillDir, "avatar.svg"), join(target, "avatar.svg"))
     }
     await rename(join(staged, "program.js"), join(target, "program.js"))
   } finally {

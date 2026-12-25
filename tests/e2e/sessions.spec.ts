@@ -177,6 +177,29 @@ describe("a canvas over the CLI", () => {
     expect((await host.run("rename", "ideas", "kizi")).err).toContain("taken")
   })
 
+  it("comes back after it was deleted, under another name when its own is taken", async () => {
+    const host = await makeHost({ distDir: BUILT_SKILLS })
+    await makeCanvas(host, "kizi")
+    const { sessionId } = await sessionOf(host, "kizi")
+    const before = await viewOf(host, "kizi")
+
+    await host.ok("rm", "kizi")
+    expect((await host.json<SessionsResponse>("list")).sessions).toEqual([])
+    await host.ok("restore", "kizi")
+    const back = await viewOf(host, "kizi")
+    expect([back.gen, back.view.facts]).toEqual([before.gen, before.view.facts])
+    expect((await sessionOf(host, "kizi")).sessionId).toBe(sessionId)
+
+    await host.ok("rm", "kizi")
+    await host.ok("new", "canvas", "--name", "kizi")
+    await host.ok("restore", sessionId)
+    const { sessions } = await host.json<SessionsResponse>("list")
+    const restored = sessions.find((session) => session.sessionId === sessionId)
+    expect(sessions).toHaveLength(2)
+    expect(restored?.gen).toBe(before.gen)
+    expect(restored?.name).not.toBe("kizi")
+  })
+
   it("moves to another host as JSON", async () => {
     const [here, there] = [await makeHost({ distDir: BUILT_SKILLS }), await makeHost({ distDir: BUILT_SKILLS })]
     await makeCanvas(here, "kizi")

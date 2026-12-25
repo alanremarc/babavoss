@@ -104,6 +104,7 @@ func commands() map[string]command {
 		"reload":    {usage: "reload <ref>", run: (*app).change, min: 1, max: 1},
 		"close":     {usage: "close <ref>", run: (*app).change, min: 1, max: 1},
 		"rm":        {usage: "rm <ref>", run: (*app).remove, min: 1, max: 1},
+		"restore":   {usage: "restore <ref>", run: (*app).change, min: 1, max: 1},
 		"snapshots": {usage: "snapshots <ref>", run: (*app).snapshots, min: 1, max: 1},
 		"undo":      {usage: "undo <ref> [gen]", run: (*app).undo, min: 1, max: 2},
 		"export":    {usage: "export <ref>", run: (*app).export, min: 1, max: 1},
@@ -135,6 +136,7 @@ Read and act (a ref is a session's name, id, or http(s)://<host>/<name>)
 
 Sessions
   babavoss rename <ref> <name>              babavoss reset|reload|close|rm <ref>
+  babavoss restore <ref>                    bring a deleted session back, within 7 days
   babavoss snapshots <ref>                  babavoss undo <ref> [gen]
   babavoss fork <ref> [gen] [--name <n>]
   babavoss export <ref>                     babavoss import [file|-]

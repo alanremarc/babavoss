@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"path/filepath"
+	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/host/internal/ports"
@@ -76,7 +78,7 @@ func (e *Engine) CreateSession(ctx context.Context, request ports.NewSession) (p
 	defer s.unlock()
 	ctx = context.WithoutCancel(ctx)
 	if err := e.wake(ctx, s, session); err != nil {
-		if gone := e.cfg.Store.DeleteSession(ctx, session.SessionID); gone == nil {
+		if gone := e.cfg.Store.EraseSession(ctx, session.SessionID); gone == nil {
 			e.drop(s)
 		}
 		e.sessionsChanged(session)
@@ -106,19 +108,50 @@ func (e *Engine) RenameSession(ctx context.Context, ref, name string) (ports.Ses
 	return e.info(ctx, *renamed), nil
 }
 
-// CloseSession ends the VM of a session, which stays and wakes when it is next used. Open screens then start over as well.
-func (e *Engine) CloseSession(ctx context.Context, ref string) error {
+// UnloadSession ends the VM of a session, which wakes when it is next used. Open screens then start over as well.
+func (e *Engine) UnloadSession(ctx context.Context, ref string) error {
 	s, _, err := e.enter(ctx, ref)
 	if err != nil {
 		return err
 	}
 	defer s.unlock()
 	s.reloadScreens = s.hasStreams()
-	e.unload(context.WithoutCancel(ctx), s, "closed")
+	e.unload(context.WithoutCancel(ctx), s, "unloaded")
 	return nil
 }
 
-// DeleteSession ends a session for good.
+// CloseSession puts a session away and ends its VM. Whoever still uses it can go on.
+func (e *Engine) CloseSession(ctx context.Context, ref string) (ports.SessionInfo, error) {
+	return e.setClosed(ctx, ref, true)
+}
+
+// OpenSession brings a closed session back to the lists.
+func (e *Engine) OpenSession(ctx context.Context, ref string) (ports.SessionInfo, error) {
+	return e.setClosed(ctx, ref, false)
+}
+
+func (e *Engine) setClosed(ctx context.Context, ref string, closed bool) (ports.SessionInfo, error) {
+	s, session, err := e.enter(ctx, ref)
+	if err != nil {
+		return ports.SessionInfo{}, err
+	}
+	defer s.unlock()
+	ctx = context.WithoutCancel(ctx)
+	if session.Closed != closed {
+		if err := e.cfg.Store.UpdateSessionMeta(ctx, session.SessionID, ports.SessionMetaPatch{Closed: &closed}, e.cfg.Now()); err != nil {
+			return ports.SessionInfo{}, err
+		}
+		session.Closed = closed
+		e.sessionsChanged(session)
+	}
+	if closed {
+		s.reloadScreens = s.hasStreams()
+		e.unload(ctx, s, "closed")
+	}
+	return e.info(ctx, *session), nil
+}
+
+// DeleteSession ends a session. Until it is erased, RestoreSession brings it back whole.
 func (e *Engine) DeleteSession(ctx context.Context, ref string) error {
 	s, session, err := e.enter(ctx, ref)
 	if err != nil {
@@ -126,13 +159,43 @@ func (e *Engine) DeleteSession(ctx context.Context, ref string) error {
 	}
 	defer s.unlock()
 	ctx = context.WithoutCancel(ctx)
-	if err := e.cfg.Store.DeleteSession(ctx, session.SessionID); err != nil {
+	if err := e.cfg.Store.DeleteSession(ctx, session.SessionID, e.cfg.Now()); err != nil {
 		return err
 	}
 	e.unload(ctx, s, "deleted")
 	e.drop(s)
 	e.sessionsChanged(session)
 	return nil
+}
+
+// RestoreSession brings a deleted session back, under another name when a session has taken its own meanwhile.
+func (e *Engine) RestoreSession(ctx context.Context, ref string) (ports.SessionInfo, error) {
+	deleted, err := e.cfg.Store.DeletedSession(ctx, ref)
+	if err != nil {
+		return ports.SessionInfo{}, err
+	}
+	var restored *domain.Session
+	restore := func(_, name string) error {
+		restored, err = e.cfg.Store.RestoreSession(ctx, deleted.SessionID, name)
+		return err
+	}
+	err = e.withName(ctx, deleted.Name, restore)
+	if errors.Is(err, domain.ErrConflict) {
+		err = e.withName(ctx, "", restore)
+	}
+	if err != nil {
+		return ports.SessionInfo{}, err
+	}
+	e.sessionsChanged(restored)
+	return e.info(ctx, *restored), nil
+}
+
+// eraseDeleted erases what nobody restored in time.
+func (e *Engine) eraseDeleted() {
+	before := e.cfg.Now().Add(-domain.DeletedSessionRetention)
+	if err := e.cfg.Store.EraseDeletedSessions(e.ctx, before); err != nil && e.ctx.Err() == nil {
+		log.Printf("the sessions deleted before %s were not erased: %v", before.Format(time.DateOnly), err)
+	}
 }
 
 // withName saves a new session under a name, or under one made up when it is empty.
@@ -190,26 +253,14 @@ func (e *Engine) localWorkdir(workdir string) string {
 }
 
 func (e *Engine) infos(ctx context.Context, sessions []domain.Session) []ports.SessionInfo {
-	type skill struct{ workdir, name string }
-	avatars := map[skill]bool{}
 	infos := make([]ports.SessionInfo, len(sessions))
 	for i, session := range sessions {
-		key := skill{session.Workdir, session.Skill}
-		has, known := avatars[key]
-		if !known {
-			has = e.hasAvatar(ctx, &session)
-			avatars[key] = has
-		}
-		infos[i] = e.infoWith(ctx, session, has)
+		infos[i] = e.info(ctx, session)
 	}
 	return infos
 }
 
 func (e *Engine) info(ctx context.Context, session domain.Session) ports.SessionInfo {
-	return e.infoWith(ctx, session, e.hasAvatar(ctx, &session))
-}
-
-func (e *Engine) infoWith(ctx context.Context, session domain.Session, hasAvatar bool) ports.SessionInfo {
 	e.mu.Lock()
 	s := e.slots[session.SessionID]
 	e.mu.Unlock()
@@ -229,12 +280,7 @@ func (e *Engine) infoWith(ctx context.Context, session domain.Session, hasAvatar
 		}
 		session.Viewers = viewers
 	}
-	return ports.SessionInfo{Session: session, CanUndo: e.canUndo(ctx, session.SessionID), HasAvatar: hasAvatar}
-}
-
-func (e *Engine) hasAvatar(ctx context.Context, session *domain.Session) bool {
-	bundle, err := e.cfg.Skills.Find(ctx, session.Workdir, session.Skill)
-	return err == nil && (bundle.AvatarPath != "" || bundle.AvatarSVG != "")
+	return ports.SessionInfo{Session: session, CanUndo: e.canUndo(ctx, session.SessionID)}
 }
 
 // canUndo remembers its answer, because only the engine makes snapshots and none of them ever leaves a session empty.

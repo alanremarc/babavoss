@@ -64,7 +64,7 @@ describe("constants", () => {
   })
 
   it("starts with the system appearance and a visible bar", () => {
-    expect(DEFAULT_SETTINGS).toEqual({ appearance: "system", showBar: true })
+    expect(DEFAULT_SETTINGS).toEqual({ appearance: "system", showStrip: true })
   })
 })
 

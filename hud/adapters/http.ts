@@ -66,7 +66,7 @@ export class HudApiClient {
     this.#fetch = fetcher
   }
 
-  async #request<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  async #request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const response = await this.#fetch(`/__api/${path}`, {
       method,
       headers: {
@@ -114,8 +114,9 @@ export class HudApiClient {
     return this.#request("GET", `skills${queryOf({ workdir })}`)
   }
 
-  workdirs(): Promise<WorkdirsResponse> {
-    return this.#request("GET", "workdirs")
+  /** The workdirs of sessions, and `include` when it is a directory. */
+  workdirs(include?: string): Promise<WorkdirsResponse> {
+    return this.#request("GET", `workdirs${queryOf({ include })}`)
   }
 
   sessions(): Promise<SessionsResponse> {
@@ -150,6 +151,25 @@ export class HudApiClient {
   /** Ends the session's VM and boots a new one. Fails with the reason when that VM cannot boot. */
   reloadSession(ref: string): Promise<SessionSummary> {
     return this.#session(ref, "reload")
+  }
+
+  /** Puts the session away, with all it has. */
+  closeSession(ref: string): Promise<SessionSummary> {
+    return this.#session(ref, "close")
+  }
+
+  openSession(ref: string): Promise<SessionSummary> {
+    return this.#session(ref, "open")
+  }
+
+  /** Hides the session. `restoreSession` brings it back, as long as the daemon keeps it. */
+  async deleteSession(ref: string): Promise<void> {
+    await this.#request("DELETE", `sessions/${encodeURIComponent(ref)}`)
+  }
+
+  /** Its name is another one when a new session has taken the old. */
+  restoreSession(sessionId: string): Promise<SessionSummary> {
+    return this.#session(sessionId, "restore")
   }
 
   exportSession(ref: string): Promise<ExportedSession> {

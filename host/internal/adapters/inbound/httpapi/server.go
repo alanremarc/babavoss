@@ -81,7 +81,6 @@ func (s *Server) Handler() http.Handler {
 	api("PATCH /__api/settings", s.patchSettings)
 
 	api("GET /__api/skills", s.skills)
-	api("GET /__api/skills/{skill}/avatar", s.avatar)
 	api("GET /__api/workdirs", s.workdirs)
 
 	api("GET /__api/sessions", s.listSessions)
@@ -96,7 +95,9 @@ func (s *Server) Handler() http.Handler {
 	api("POST /__api/sessions/{ref}/reset", s.resetSession)
 	api("POST /__api/sessions/{ref}/reload", s.reloadSession)
 	api("POST /__api/sessions/{ref}/close", s.closeSession)
+	api("POST /__api/sessions/{ref}/open", s.openSession)
 	api("POST /__api/sessions/{ref}/undo", s.undoSession)
+	api("POST /__api/sessions/{ref}/restore", s.restoreSession)
 
 	// The three routes a screen may use, from an origin of its own and with a token of its own.
 	screen := func(method, operation string, handler func(http.ResponseWriter, *http.Request) error) {

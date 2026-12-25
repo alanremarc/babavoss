@@ -63,6 +63,7 @@ func (e *Engine) snapshot(ctx context.Context, session *domain.Session, gen *int
 // replace puts another state in place of the current one, which it keeps as a snapshot, and boots it.
 func (e *Engine) replace(ctx context.Context, s *slot, session *domain.Session, next domain.Session, reason domain.SnapshotReason, actor, summary string) (ports.SessionInfo, error) {
 	next.Gen = session.Gen + 1
+	next.Closed = false
 	next.UpdatedAt = e.cfg.Now()
 	// A state that nothing can run stays out: the current one may still work.
 	if _, _, err := e.program(ctx, &next); err != nil {

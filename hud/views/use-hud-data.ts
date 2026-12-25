@@ -32,14 +32,17 @@ export interface HudData {
   readonly problem: ConnectionProblem | null
   readonly refreshSessions: () => Promise<void>
   readonly refreshStatus: () => Promise<void>
-  readonly lookUpSkills: (workdir: string | undefined) => void
+  /** Asks for the skills of workdirs, by their keys in `skillsIn`. */
+  readonly lookUpSkills: (keys: readonly string[]) => void
+  /** Keeps a directory among the workdirs without a session in it. Resolves to whether the daemon knows it. */
+  readonly keepWorkdir: (path: string) => Promise<boolean>
   readonly patchSettings: (patch: SettingsPatch) => Promise<void>
 }
 
 /** The key in `skillsIn` of a workdir, or of none. */
 export const skillsKey = (workdir: string | undefined): string => workdir ?? ""
 
-export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudData {
+export function useHudData(client: HudApiClient, bootstrap: HudBootstrap, firstWorkdir: string | undefined): HudData {
   const [sessions, setSessions] = useState<readonly SessionSummary[] | null>(null)
   const [workdirs, setWorkdirs] = useState<WorkdirsResponse>({ workdirs: [], worktrees: [] })
   const [skillsIn, setSkillsIn] = useState<ReadonlyMap<string, readonly SkillSummary[]>>(new Map())
@@ -49,6 +52,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
   const [reconnects, setReconnects] = useState(0)
   const [problem, setProblem] = useState<ConnectionProblem | null>(null)
   const wantedSkills = useRef(new Set<string>())
+  const keptWorkdir = useRef(firstWorkdir)
 
   const refreshers = useMemo(
     () => ({
@@ -61,7 +65,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
           else if (error.status === 401) setProblem("unauthorized")
         }
       }),
-      workdirs: createRefresher(async () => setWorkdirs(await client.workdirs())),
+      workdirs: createRefresher(async () => setWorkdirs(await client.workdirs(keptWorkdir.current))),
       skills: createRefresher(async () => {
         const answers = await Promise.all(
           [...wantedSkills.current].map(async (key) => [key, (await client.skills(key || undefined)).skills] as const),
@@ -107,13 +111,27 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
   }, [bootstrap.token, refreshers])
 
   const lookUpSkills = useCallback(
-    (workdir: string | undefined) => {
-      const key = skillsKey(workdir)
-      if (wantedSkills.current.has(key)) return
-      wantedSkills.current.add(key)
+    (keys: readonly string[]) => {
+      const news = keys.filter((key) => !wantedSkills.current.has(key))
+      if (news.length === 0) return
+      for (const key of news) wantedSkills.current.add(key)
       void refreshers.skills.refresh()
     },
     [refreshers],
+  )
+
+  const keepWorkdir = useCallback(
+    async (path: string) => {
+      const answer = await client.workdirs(path)
+      const isKnown = [...answer.workdirs, ...answer.worktrees].some((info) => info.path === path)
+      if (isKnown) {
+        keptWorkdir.current = path
+        setWorkdirs(answer)
+      }
+
+      return isKnown
+    },
+    [client],
   )
 
   const patchSettings = useCallback(
@@ -129,7 +147,8 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
     [client, refreshers],
   )
 
-  return {
+  return useMemo(
+    () => ({
     sessions,
     workdirs,
     skillsIn,
@@ -141,6 +160,9 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap): HudDa
     refreshSessions: refreshers.sessions.refresh,
     refreshStatus: refreshers.status.refresh,
     lookUpSkills,
+    keepWorkdir,
     patchSettings,
-  }
+  }),
+    [sessions, workdirs, skillsIn, status, settings, auditVersion, reconnects, problem, refreshers, lookUpSkills, keepWorkdir, patchSettings],
+  )
 }

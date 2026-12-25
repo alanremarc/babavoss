@@ -9,9 +9,8 @@ import (
 
 // SessionInfo is a session with what a list shows beside it.
 type SessionInfo struct {
-	Session   domain.Session
-	CanUndo   bool // it has a snapshot
-	HasAvatar bool // its skill has an avatar
+	Session domain.Session
+	CanUndo bool // it has a snapshot
 }
 
 // NewSession is a session to make. An empty name is made up, and an empty title is left to the program.
@@ -94,9 +93,16 @@ type Engine interface {
 	// UndoSession snapshots the state and restores the snapshot at gen, or the newest one, at the next gen.
 	UndoSession(ctx context.Context, ref string, gen *int, actor string) (SessionInfo, error)
 	ListSnapshots(ctx context.Context, ref string) ([]domain.Snapshot, error)
-	// CloseSession ends the VM. The session stays.
-	CloseSession(ctx context.Context, ref string) error
+	// UnloadSession ends the VM. The next use of the session starts another.
+	UnloadSession(ctx context.Context, ref string) error
+	// CloseSession ends the VM and puts the session away, until OpenSession or a new gen brings it back.
+	CloseSession(ctx context.Context, ref string) (SessionInfo, error)
+	// OpenSession brings a closed session back. It does not wake it.
+	OpenSession(ctx context.Context, ref string) (SessionInfo, error)
+	// DeleteSession hides a session until it is restored, or erased after domain.DeletedSessionRetention.
 	DeleteSession(ctx context.Context, ref string) error
+	// RestoreSession brings back a deleted session by its id or the name it had. It makes up another name when that one is taken.
+	RestoreSession(ctx context.Context, ref string) (SessionInfo, error)
 	ExportSession(ctx context.Context, ref string) (domain.ExportedSession, error)
 	// ImportSession makes up another name when the one it came with is taken.
 	ImportSession(ctx context.Context, exported domain.ExportedSession) (SessionInfo, error)
@@ -109,10 +115,10 @@ type Engine interface {
 	SubscribeGlobal(ctx context.Context) (<-chan SSEGlobalEvent, error)
 
 	ListSkills(ctx context.Context, workdir string) ([]domain.SkillBundle, error)
-	// SessionSkill returns the bundle a session runs, for its screen and avatar.
+	// SessionSkill returns the bundle a session runs, for its screen.
 	SessionSkill(ctx context.Context, ref string) (*domain.SkillBundle, error)
-	// Workdirs returns the workdirs of all sessions, and the other worktrees of their repositories.
-	Workdirs(ctx context.Context) (workdirs, worktrees []domain.WorkdirInfo, err error)
+	// Workdirs returns the workdirs of all sessions and the included ones, and the other checkouts of their repositories.
+	Workdirs(ctx context.Context, include []string) (workdirs, worktrees []domain.WorkdirInfo, err error)
 
 	QueryEvents(ctx context.Context, filter domain.EventFilter) ([]domain.AuditEvent, error)
 	QueryJournals(ctx context.Context, filter domain.JournalFilter) ([]domain.JournalEntry, error)

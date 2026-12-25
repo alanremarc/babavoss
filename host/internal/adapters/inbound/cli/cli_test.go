@@ -257,7 +257,7 @@ func TestSessionCommands(t *testing.T) {
 	b.want(1, line("undo", "kizi", "x"), "whole number")
 	b.want(0, line("fork", "kizi", "1", "--name", "copy"), "copy")
 	b.want(0, line("rename", "copy", "other"), "other")
-	b.want(0, line("close", "kizi"), "idle")
+	b.want(0, line("close", "kizi"), "idle, closed")
 	b.want(0, line("reload", "kizi"), "active")
 
 	exported := b.want(0, line("export", "kizi"), `"skill": "board"`).out
@@ -267,8 +267,11 @@ func TestSessionCommands(t *testing.T) {
 	b.want(0, line("import", "-"), "board")
 	b.want(1, line("import", "nothing.json"), "no such file")
 
-	b.want(0, line("rm", "kizi"), "deleted kizi")
+	b.want(0, line("rm", "kizi"), "deleted kizi", "babavoss restore kizi")
 	b.want(1, line("kizi"), "E_NOT_FOUND")
+	b.want(0, line("restore", "kizi"), "kizi")
+	b.want(0, line("kizi"))
+	b.want(1, line("restore", "kizi"), "E_NOT_FOUND")
 }
 
 func TestJournalAndAudit(t *testing.T) {

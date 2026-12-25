@@ -167,7 +167,7 @@ func TestWakeAdoptsWithoutSaving(t *testing.T) {
 	b := newBench(t)
 	b.board()
 	b.act(add("a"))
-	if err := b.CloseSession(t.Context(), "kizi"); err != nil {
+	if err := b.UnloadSession(t.Context(), "kizi"); err != nil {
 		t.Fatal(err)
 	}
 	if got := b.get().Session.Status; got != domain.StatusIdle {
@@ -189,7 +189,7 @@ func TestMigrationKeepsTheStateBeforeTheFirstWrite(t *testing.T) {
 	for _, mode := range []string{"in_place", "clean_close", "hard_crash"} {
 		b := newBench(t)
 		b.board()
-		must(0, b.CloseSession(t.Context(), "kizi"))(t)
+		must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 		b.store.SetState("kizi", "board/1", "v1", `{"list":"a,b"}`)
 		b.skills.Put(apptest.Bundle("v2", "board/1", "board/2"))
 
@@ -204,7 +204,7 @@ func TestMigrationKeepsTheStateBeforeTheFirstWrite(t *testing.T) {
 		}
 		switch mode {
 		case "clean_close":
-			must(0, b.CloseSession(t.Context(), "kizi"))(t)
+			must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 		case "hard_crash":
 			// Abandon the running engine without Close (simulating kill -9) and open a fresh engine on the same store.
 			crashed := b.Engine
@@ -227,7 +227,7 @@ func TestMigrationKeepsTheStateBeforeTheFirstWrite(t *testing.T) {
 func TestUnsupportedSchemaIsRejectedBeforeBoot(t *testing.T) {
 	b := newBench(t)
 	b.board()
-	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 	b.store.SetState("kizi", "board/3", "v9", `{"new":1}`)
 	launched := len(b.vms.VMs())
 
@@ -257,7 +257,7 @@ func TestBootFailureLeavesTheState(t *testing.T) {
 	b := newBench(t)
 	b.board()
 	b.act(add("a"))
-	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 	b.vms.FailBoot(domain.NewError(domain.E_PROGRAM, "boot: no"))
 	_, err := b.View(t.Context(), ports.ViewQuery{Ref: "kizi"})
 	wantCode(t, err, domain.E_PROGRAM, "boot: no")
@@ -406,12 +406,64 @@ func TestDeleteAndRename(t *testing.T) {
 	wantCode(t, err, domain.E_NOT_FOUND, "")
 }
 
+func TestAClosedSessionComesBackWhenItIsOpenedOrChanged(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	b.act(add("a"))
+	isClosed := func(want bool, when string) {
+		t.Helper()
+		if got := b.get().Session; got.Closed != want || got.Gen < 1 {
+			t.Fatalf("%s: %+v", when, got)
+		}
+	}
+	if got := must(b.CloseSession(t.Context(), "kizi"))(t).Session; !got.Closed || got.Status != domain.StatusIdle {
+		t.Fatalf("got %+v", got)
+	}
+	b.view("", nil)
+	isClosed(true, "somebody read it")
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
+	isClosed(true, "its VM ended")
+	must(b.OpenSession(t.Context(), "kizi"))(t)
+	isClosed(false, "opened")
+
+	must(b.CloseSession(t.Context(), "kizi"))(t)
+	b.act(add("b"))
+	isClosed(false, "changed")
+	must(b.CloseSession(t.Context(), "kizi"))(t)
+	must(b.ResetSession(t.Context(), "kizi", ""))(t)
+	isClosed(false, "reset")
+	must(b.CloseSession(t.Context(), "kizi"))(t)
+	if fork := must(b.ForkSession(t.Context(), "kizi", nil, ""))(t).Session; fork.Closed {
+		t.Fatalf("a fork is closed: %+v", fork)
+	}
+}
+
+func TestRestoreBringsASessionBackWithItsStateAndHistory(t *testing.T) {
+	b := newBench(t)
+	b.board()
+	b.act(ports.ActStep{Action: "add", Payload: map[string]any{"text": "a"}})
+	must(b.ResetSession(t.Context(), "kizi", ""))(t)
+	before := b.get()
+	must(0, b.DeleteSession(t.Context(), "kizi"))(t)
+	must(b.CreateSession(t.Context(), ports.NewSession{Skill: before.Session.Skill, Name: "kizi"}))(t)
+
+	restored := must(b.RestoreSession(t.Context(), "kizi"))(t)
+	if restored.Session.SessionID != before.Session.SessionID || restored.Session.Gen != before.Session.Gen || !restored.CanUndo {
+		t.Fatalf("got %+v, want %+v", restored, before)
+	}
+	if restored.Session.Name == "kizi" || !domain.IsValidSlug(restored.Session.Name) {
+		t.Fatalf("the name was taken, and it came back as %q", restored.Session.Name)
+	}
+	_, err := b.RestoreSession(t.Context(), "kizi")
+	wantCode(t, err, domain.E_NOT_FOUND, "")
+}
+
 func TestNewBuildClearsTheErrorOfASession(t *testing.T) {
 	for _, restarted := range []bool{false, true} {
 		b := newBench(t)
 		b.board()
 		b.act(add("a"))
-		must(0, b.CloseSession(t.Context(), "kizi"))(t)
+		must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 		b.vms.FailBoot(domain.NewError(domain.E_PROGRAM, "boot: no"))
 		_, err := b.View(t.Context(), ports.ViewQuery{Ref: "kizi"})
 		wantCode(t, err, domain.E_PROGRAM, "boot: no")
@@ -446,9 +498,9 @@ func TestNewBuildClearsTheErrorOfASession(t *testing.T) {
 func TestNewBuildLeavesIdleSessionsAlone(t *testing.T) {
 	b := newBench(t)
 	b.board()
-	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 	failed := must(b.CreateSession(t.Context(), ports.NewSession{Skill: apptest.Skill, Name: "bobi"}))(t).Session.SessionID
-	must(0, b.CloseSession(t.Context(), "bobi"))(t)
+	must(0, b.UnloadSession(t.Context(), "bobi"))(t)
 	must(0, b.store.SetSessionError(t.Context(), failed, "boot: no", time.Now()))(t)
 	b.skills.Put(apptest.Bundle("v2", "board/1"))
 	eventually(t, "the failed session runs", func() bool {

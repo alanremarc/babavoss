@@ -85,7 +85,10 @@ HOST (1 per machine)
   Baba Voss Skill   Promptware skill teaching agents how to operate `babavoss` and author programs
   babavoss.db       SQLite database (`~/.babavoss/state/babavoss.db`, WAL + JSON1 + FTS5)
   $BABAVOSS_DIST    Installed dist root (`~/.babavoss/dist/<skill>/`), with `<skill>/dist/` fallback
-  HUD               Browser overlay framing Screen: bar, `⌘K` FTS5 launcher, `/-/audit`, `/-/settings`
+  HUD               Browser frame around Screen: strip, home (`⌘K`), `/-/audit`, `/-/settings`
+  Place             A workdir as the HUD shows it: `repo`, plus `branch` when the repo has 2+ checkouts
+  Strip             One HUD line above Screen saying what is open: Place / Program / Session
+  Home              HUD overlay (`⌘K`) that finds, opens, starts, and deletes sessions; at `/` nothing is under it
 
 SKILL (N per host)
   Skill             Directory with SKILL.md and source code defining a session's behavior
@@ -105,6 +108,7 @@ SESSION (M per skill)
   Viewers           Count (>= 0) of live browser screens subscribed to a session
   Snapshot / Fork   Saved `{ schema, hash, state }` at `<gen>` (`snapshot`); cloned session (`fork`)
   Export / Import   JSON serialization of a session across machines or HTTP endpoints
+  Delete / Restore  Delete hides a session and frees its name; restore brings it back within 7 days
 
 TURN (K per session, ordered by gen)
   Gen               Monotonic integer count of committed mutations across act, reset, and undo

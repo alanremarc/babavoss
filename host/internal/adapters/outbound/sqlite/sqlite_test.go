@@ -376,16 +376,110 @@ func TestSnapshotRotation(t *testing.T) {
 	}
 }
 
+func TestADeletedSessionIsHiddenAndComesBackWhole(t *testing.T) {
+	store := open(t)
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	create(t, store, sample("s1", "ada"))
+	commitWithSnapshot(t, store, "s1")
+	before := get(t, store, "s1")
+	must(t, store.DeleteSession(ctx, "ada", at))
+
+	if all, err := store.ListSessions(ctx, ports.ListSessionsFilter{}); err != nil || len(all) != 0 {
+		t.Errorf("a list still has %+v, %v", all, err)
+	}
+	if found, err := store.SearchSessions(ctx, "canvas", 0); err != nil || len(found) != 0 {
+		t.Errorf("a search still finds %+v, %v", found, err)
+	}
+	wantError(t, store.CommitMutation(ctx, commitOf(before, before.Gen)), domain.ErrNotFound)
+
+	create(t, store, sample("s2", "ada")) // the name is free
+	deleted, err := store.DeletedSession(ctx, "ADA")
+	if err != nil || deleted.SessionID != "s1" || deleted.Name != "ada" {
+		t.Fatalf("got %+v, %v", deleted, err)
+	}
+	_, err = store.RestoreSession(ctx, "s1", "ada")
+	wantError(t, err, domain.ErrConflict)
+	must(t, store.EraseDeletedSessions(ctx, at)) // not before then
+	restored, err := store.RestoreSession(ctx, "s1", "ada-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before.Name = "ada-2"
+	if !reflect.DeepEqual(*restored, before) {
+		t.Errorf("got %+v, want %+v", *restored, before)
+	}
+	if kept, err := store.ListSnapshots(ctx, "s1"); err != nil || len(kept) != 1 {
+		t.Errorf("got %d snapshots, %v", len(kept), err)
+	}
+	_, err = store.DeletedSession(ctx, "s1")
+	wantError(t, err, domain.ErrNotFound)
+	_, err = store.RestoreSession(ctx, "s2", "other")
+	must(t, err) // it was never deleted, so nothing changes
+	if got := get(t, store, "s2"); got.Name != "ada" {
+		t.Errorf("a session in use was renamed to %s", got.Name)
+	}
+}
+
+func TestAClosedSessionStaysClosedUntilItIsOpenedOrCommittedOpen(t *testing.T) {
+	store := open(t)
+	create(t, store, sample("s1", "ada"))
+	yes, no, title := true, false, "T"
+	before := get(t, store, "s1")
+	if before.Closed {
+		t.Fatal("a new session is closed")
+	}
+	must(t, store.UpdateSessionMeta(ctx, "s1", ports.SessionMetaPatch{Closed: &yes}, t0))
+	must(t, store.UpdateSessionMeta(ctx, "s1", ports.SessionMetaPatch{Title: &title}, t0))
+	closed := get(t, store, "s1")
+	if !closed.Closed || !closed.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("got %+v", closed)
+	}
+	must(t, store.CommitMutation(ctx, commitOf(closed, closed.Gen)))
+	if !get(t, store, "s1").Closed {
+		t.Fatal("a commit that leaves it closed opened it")
+	}
+	must(t, store.UpdateSessionMeta(ctx, "s1", ports.SessionMetaPatch{Closed: &no}, t0))
+	if get(t, store, "s1").Closed {
+		t.Fatal("still closed")
+	}
+	must(t, store.UpdateSessionMeta(ctx, "s1", ports.SessionMetaPatch{Closed: &yes}, t0))
+	closed.Closed = false
+	must(t, store.CommitMutation(ctx, commitOf(closed, closed.Gen)))
+	if get(t, store, "s1").Closed {
+		t.Fatal("still closed after a commit that opens it")
+	}
+}
+
+func TestADatabaseFromBeforeDeletedAtGetsTheColumn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "babavoss.db")
+	store, err := Open(path)
+	must(t, err)
+	create(t, store, sample("s1", "ada"))
+	for _, column := range laterColumns {
+		_, err := store.write.Exec("ALTER TABLE sessions DROP COLUMN " + column)
+		must(t, err)
+	}
+	must(t, store.Close())
+	store, err = Open(path)
+	must(t, err)
+	defer store.Close()
+	must(t, store.DeleteSession(ctx, "ada", time.Now()))
+	_, err = store.DeletedSession(ctx, "ada")
+	must(t, err)
+}
+
 func TestDelete(t *testing.T) {
 	store := open(t)
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	create(t, store, sample("s1", "ada"))
 	commitWithSnapshot(t, store, "s1")
 	_, err := store.AppendEvent(ctx, domain.AuditEvent{Kind: domain.EventView, SessionID: "s1"})
 	must(t, err)
-	must(t, store.DeleteSession(ctx, "ADA"))
+	must(t, store.DeleteSession(ctx, "ADA", at))
 	_, err = store.GetSession(ctx, "s1")
 	wantError(t, err, domain.ErrNotFound)
-	wantError(t, store.DeleteSession(ctx, "ada"), domain.ErrNotFound)
+	wantError(t, store.DeleteSession(ctx, "ada", at), domain.ErrNotFound)
+	must(t, store.EraseDeletedSessions(ctx, at.Add(time.Second)))
 	for table, want := range map[string]int{"snapshots": 0, "sessions_fts": 0, "events": 1} {
 		var got int
 		must(t, store.read.QueryRow("SELECT count(*) FROM "+table).Scan(&got))
@@ -501,7 +595,7 @@ func TestSearchFollowsChanges(t *testing.T) {
 	if limited, err := store.SearchSessions(ctx, "payment", 1); err != nil || len(limited) != 1 {
 		t.Errorf("got %d, %v", len(limited), err)
 	}
-	must(t, store.DeleteSession(ctx, "eve"))
+	must(t, store.DeleteSession(ctx, "eve", time.Now()))
 	search("payment", "fork-of-eve")
 }
 

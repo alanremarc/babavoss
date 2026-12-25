@@ -18,7 +18,6 @@ import (
 const (
 	programFile = "program.js"
 	screenDir   = "screen"
-	avatarFile  = "avatar.svg"
 )
 
 var _ ports.SkillRegistry = (*Registry)(nil)
@@ -30,20 +29,6 @@ type shelf struct {
 }
 
 func (s shelf) distOf(skill string) string { return filepath.Join(s.dir, skill, s.sub) }
-
-// avatarOf is the avatar of a skill, or "". One in the dist comes before one in the source beside it.
-func (s shelf) avatarOf(skill string) string {
-	places := []string{s.distOf(skill)}
-	if s.sub != "" {
-		places = append(places, filepath.Join(s.dir, skill))
-	}
-	for _, dir := range places {
-		if file := filepath.Join(dir, avatarFile); isFile(file) {
-			return file
-		}
-	}
-	return ""
-}
 
 // skills lists the directories on the shelf that are named like a skill, built or not.
 func (s shelf) skills() []string {
@@ -88,6 +73,17 @@ func New(distDir, userHome string, describe DescribeFunc) *Registry {
 	}
 }
 
+// workdirSkillDirs are where a workdir keeps its skills.
+var workdirSkillDirs = []string{"skills", "examples", ".agents/skills", ".claude/skills"}
+
+// isLocal reports whether a workdir has the folder of a skill. Its dist may still be the installed one.
+func isLocal(workdir, skill string) bool {
+	return workdir != "" && slices.ContainsFunc(workdirSkillDirs, func(dir string) bool {
+		info, err := os.Stat(filepath.Join(workdir, dir, skill))
+		return err == nil && info.IsDir()
+	})
+}
+
 // shelves lists where to look: $BABAVOSS_DIST, the skills of the workdir, and the person's own skills. The first that
 // has a skill wins its name.
 func (r *Registry) shelves(workdir string) []shelf {
@@ -103,7 +99,7 @@ func (r *Registry) shelves(workdir string) []shelf {
 			shelves = append(shelves, shelf{dir: filepath.Join(base, dir), sub: "dist"})
 		}
 	}
-	add(workdir, "skills", "examples", ".agents/skills", ".claude/skills")
+	add(workdir, workdirSkillDirs...)
 	add(r.userHome, ".agents/skills", ".claude/skills")
 	return shelves
 }
@@ -127,6 +123,7 @@ func (r *Registry) Discover(ctx context.Context, workdir string) ([]domain.Skill
 				return nil, err
 			}
 			seen[skill] = true
+			bundle.Local = isLocal(workdir, skill)
 			bundles = append(bundles, *bundle)
 		}
 	}
@@ -142,6 +139,9 @@ func (r *Registry) Find(ctx context.Context, workdir, skill string) (*domain.Ski
 		for _, shelf := range r.shelves(workdir) {
 			bundle, err := r.load(ctx, shelf, skill)
 			if !errors.Is(err, domain.ErrNotFound) {
+				if bundle != nil {
+					bundle.Local = isLocal(workdir, skill)
+				}
 				return bundle, err
 			}
 		}
@@ -163,11 +163,6 @@ func (r *Registry) load(ctx context.Context, shelf shelf, skill string) (*domain
 	bundle := &domain.SkillBundle{Name: skill, Schemas: []string{}, DistDir: dist, ProgramPath: file}
 	if screen := filepath.Join(dist, screenDir); isFile(filepath.Join(screen, "index.html")) {
 		bundle.HasScreen, bundle.ScreenDir = true, screen
-	}
-	if avatar := shelf.avatarOf(skill); avatar != "" {
-		if svg, err := os.ReadFile(avatar); err == nil {
-			bundle.AvatarPath, bundle.AvatarSVG = avatar, string(svg)
-		}
 	}
 
 	code, err := os.ReadFile(file)

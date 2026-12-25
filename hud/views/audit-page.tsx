@@ -194,7 +194,7 @@ export function AuditPage({ route }: { readonly route: AuditRoute }) {
     ...[...data.skillsIn.values()].flat().map((skill) => skill.name),
   ])
 
-  useEffect(() => lookUpSkills(undefined), [lookUpSkills])
+  useEffect(() => lookUpSkills([""]), [lookUpSkills])
 
   const filterBy = (change: { readonly sessionId?: string | undefined; readonly skill?: string | undefined }) => {
     const { sessionId, skill } = { ...route, ...change }
@@ -202,7 +202,7 @@ export function AuditPage({ route }: { readonly route: AuditRoute }) {
   }
 
   return (
-    <PageShell page="audit">
+    <PageShell>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-lg font-semibold">Audit</h1>
         <Segmented

@@ -15,8 +15,8 @@ SKILL SOURCE (<skill>/)                          BABA VOSS DATA (~/.babavoss/ or
 ├── package.json   optional (React/Tailwind…)    │   ├── program.js       compiled __babavossProgram
 ├── program.ts     TypeScript / JS source        │   └── screen/          optional index.html + UI
 ├── ui/            optional UI source            ├── state/babavoss.db    SQLite database (WAL mode)
-├── avatar.svg     optional static mark          │   ├── sessions         metadata + JSON1 state
-└── dist/          optional pre-built fallback   │   ├── snapshots        newest 10 per session
+└── dist/          optional pre-built fallback   │   ├── sessions         metadata + JSON1 state
+                                                 │   ├── snapshots        newest 10 per session
 DIST RESOLUTION ORDER FOR `<skill>`              │   ├── events           views, acts, calls, vm
   1. $BABAVOSS_DIST/<skill>/ (~/.babavoss/dist/) │   ├── journals         repo-scoped friction notes
   2. <skill>/dist/           (workdir / global)  │   └── sessions_fts     FTS5 over name/title/

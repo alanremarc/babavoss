@@ -1,4 +1,4 @@
-// Recent sessions: a stack of session ids, the newest first, that lets the palette toggle between two sessions
+// Recent sessions: a stack of session ids, the newest first, that lets home toggle between two sessions
 
 const MAX_RECENT = 50
 

@@ -20,11 +20,11 @@ function textOf(value: unknown): string | undefined {
 }
 
 function settingsOf(value: unknown): Settings {
-  const { appearance, showBar } = recordOf(value)
+  const { appearance, showStrip } = recordOf(value)
 
   return {
     appearance: isAppearanceMode(appearance) ? appearance : DEFAULT_SETTINGS.appearance,
-    showBar: typeof showBar === "boolean" ? showBar : DEFAULT_SETTINGS.showBar,
+    showStrip: typeof showStrip === "boolean" ? showStrip : DEFAULT_SETTINGS.showStrip,
   }
 }
 

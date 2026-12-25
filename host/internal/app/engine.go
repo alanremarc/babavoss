@@ -18,6 +18,8 @@ const (
 	defaultIdleTimeout  = 15 * time.Minute
 	defaultViewRingSize = 32
 
+	eraseEvery = time.Hour // looks for deleted sessions whose time is up
+
 	launchTimeout = 30 * time.Second
 	stopTimeout   = 5 * time.Second
 )
@@ -152,8 +154,11 @@ func errStopping() error {
 	return domain.NewError(domain.E_TIMEOUT, "babavoss is stopping")
 }
 
-// sweepUntilClosed ends the VMs nobody has used for the idle timeout.
+// sweepUntilClosed ends the VMs nobody has used for the idle timeout, and erases the sessions deleted long ago.
 func (e *Engine) sweepUntilClosed() {
+	e.eraseDeleted()
+	erasing := time.NewTicker(eraseEvery)
+	defer erasing.Stop()
 	ticker := time.NewTicker(min(max(e.cfg.IdleTimeout/4, 10*time.Millisecond), time.Minute))
 	defer ticker.Stop()
 	for {
@@ -162,6 +167,8 @@ func (e *Engine) sweepUntilClosed() {
 			return
 		case <-ticker.C:
 			e.sweep()
+		case <-erasing.C:
+			e.eraseDeleted()
 		}
 	}
 }

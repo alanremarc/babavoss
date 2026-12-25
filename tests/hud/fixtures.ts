@@ -25,7 +25,7 @@ export function sessionOf(name: string, fields: Partial<SessionSummary> = {}): S
 }
 
 export function skillOf(name: string, fields: Partial<SkillSummary> = {}): SkillSummary {
-  return { name, description: `The ${name} skill`, schemas: [`${name}/1`], hash: "abc", distDir: `/dist/${name}`, hasScreen: true, ...fields }
+  return { name, description: `The ${name} skill`, schemas: [`${name}/1`], hash: "abc", distDir: `/dist/${name}`, hasScreen: true, local: true, ...fields }
 }
 
 export function workdirOf(path: string, fields: Partial<WorkdirInfo> = {}): WorkdirInfo {

@@ -91,11 +91,10 @@ type SkillBundle struct {
 	DistDir     string       `json:"distDir"`
 	ProgramPath string       `json:"programPath"`
 	ScreenDir   string       `json:"screenDir,omitempty"`
-	AvatarPath  string       `json:"avatarPath,omitempty"`
 	Code        string       `json:"-"`
 	HasScreen   bool         `json:"hasScreen"`
-	AvatarSVG   string       `json:"avatarSvg,omitempty"`
 	Broken      string       `json:"broken,omitempty"`
+	Local       bool         `json:"local"` // the workdir has the folder of this skill, wherever its dist was found
 }
 
 // BootFound is the saved state a program boots from. A new or reset session has none.

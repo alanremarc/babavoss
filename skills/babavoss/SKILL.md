@@ -37,7 +37,8 @@ READ, ACT & WAIT (remote target: `https://<host>/<name>` or `--host <url>`)
 HISTORY, PORTABILITY & OPS
   babavoss snapshots <name> | undo <name> [gen]  inspect or restore automatic rollback snapshots
   babavoss fork <name> [gen] | rename <n> <new>  clone live/snapshot state, or rename session
-  babavoss reset | reload | close | rm <name>    clear state, reboot VM, unload VM, or delete row
+  babavoss reset | reload | close | rm <name>    clear state, reboot VM, put away, or delete
+  babavoss restore <name>                        bring a deleted session back (within 7 days)
   babavoss export <name> | import [file|-]       serialize or restore session as portable JSON
   babavoss <name|skill> journal "<text>"         log agent friction note against current hash
   babavoss audit [--session <s>] [--unnamed]     query SQLite view, act, host-call, and vm events

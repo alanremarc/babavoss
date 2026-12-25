@@ -236,9 +236,6 @@ func (w *watcher) printOf(shelf shelf, skill string, present map[string]bool) st
 		}
 	}
 	add(program)
-	if avatar := shelf.avatarOf(skill); avatar != "" {
-		add(avatar)
-	}
 	screen, err := filepath.EvalSymlinks(filepath.Join(dist, screenDir))
 	if err != nil {
 		return print.String()

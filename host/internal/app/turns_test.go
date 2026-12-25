@@ -211,7 +211,7 @@ func TestResetAndUndo(t *testing.T) {
 func TestResetRepairsASessionThatDoesNotBoot(t *testing.T) {
 	b := newBench(t)
 	b.board()
-	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 	b.store.SetState("kizi", "board/9", "v9", `{"new":1}`)
 	if _, err := b.View(t.Context(), ports.ViewQuery{Ref: "kizi"}); err == nil {
 		t.Fatal("it boots")
@@ -341,7 +341,7 @@ func TestSubscribeView(t *testing.T) {
 func TestSubscribeToABrokenSession(t *testing.T) {
 	b := newBench(t)
 	b.board()
-	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 	b.skills.Remove(apptest.Skill)
 	stream := must(b.SubscribeView(t.Context(), ports.ViewSubscription{Ref: "kizi", Viewer: true}))(t)
 	if got := next(t, stream, ports.SessionEventError).Error; got.Code != domain.E_PROGRAM {
@@ -356,7 +356,7 @@ func TestSubscribeGlobal(t *testing.T) {
 	events := must(b.SubscribeGlobal(t.Context()))(t)
 	id := b.board().Session.SessionID
 	b.skills.Put(apptest.Bundle("v2", "board/1"))
-	must(b.PatchSettings(t.Context(), domain.SettingsPatch{ShowBar: ptr(false)}))(t)
+	must(b.PatchSettings(t.Context(), domain.SettingsPatch{ShowStrip: ptr(false)}))(t)
 	want := map[ports.SSEGlobalEvent]bool{
 		{Type: ports.SessionsChanged, SessionID: id, Skill: apptest.Skill}: true,
 		{Type: ports.AuditAppended, SessionID: id, Skill: apptest.Skill}:   true,
@@ -481,7 +481,7 @@ func TestSubscribeToARouteThatCannotBeShown(t *testing.T) {
 func TestJournalNamesTheRunningBuild(t *testing.T) {
 	b := newBench(t)
 	b.board()
-	must(0, b.CloseSession(t.Context(), "kizi"))(t)
+	must(0, b.UnloadSession(t.Context(), "kizi"))(t)
 	b.skills.Put(apptest.Bundle("v2", "board/1", "board/2"))
 	b.view("", nil)
 	if saved := must(b.store.GetSession(t.Context(), "kizi"))(t); saved.Hash != "v1" {

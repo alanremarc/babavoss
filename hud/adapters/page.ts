@@ -1,4 +1,4 @@
-// Page adapter: the system color scheme, the root's appearance classes, the keyboard's platform, and file downloads
+// Page adapter: the system color scheme, the root's appearance classes, the keyboard's platform, touch, and file downloads
 
 import type { ColorScheme } from "../core/appearance.ts"
 
@@ -19,6 +19,11 @@ export function applyColorScheme(scheme: ColorScheme): void {
   const root = document.documentElement
   root.classList.toggle("dark", scheme === "dark")
   root.classList.toggle("light", scheme === "light")
+}
+
+/** Whether focus in a field would bring up a keyboard over half the page. */
+export function isTouchFirst(): boolean {
+  return matchMedia("(pointer: coarse)").matches
 }
 
 export function isApplePlatform(): boolean {

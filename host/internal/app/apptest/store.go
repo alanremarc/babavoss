@@ -18,11 +18,17 @@ type Store struct {
 	mu        sync.Mutex
 	sessions  map[string]domain.Session
 	snapshots map[string][]domain.Snapshot // the newest first
+	deleted   []deletedSession             // the oldest first
 	events    []domain.AuditEvent
 	journals  []domain.JournalEntry
 	commits   []ports.MutationCommit
 	// FailCommit, when set, is asked before each commit.
 	FailCommit func(ports.MutationCommit) error
+}
+
+type deletedSession struct {
+	session domain.Session
+	at      time.Time
 }
 
 var _ ports.Store = (*Store)(nil)
@@ -167,6 +173,9 @@ func (s *Store) UpdateSessionMeta(_ context.Context, id string, patch ports.Sess
 				*to = *from
 			}
 		}
+		if patch.Closed != nil {
+			session.Closed = *patch.Closed
+		}
 	})
 }
 
@@ -189,7 +198,7 @@ func (s *Store) RenameSession(_ context.Context, ref, name string, now time.Time
 	return read(session), nil
 }
 
-func (s *Store) DeleteSession(_ context.Context, ref string) error {
+func (s *Store) DeleteSession(_ context.Context, ref string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	session, err := s.lookup(ref)
@@ -197,7 +206,56 @@ func (s *Store) DeleteSession(_ context.Context, ref string) error {
 		return err
 	}
 	delete(s.sessions, session.SessionID)
-	delete(s.snapshots, session.SessionID)
+	s.deleted = append(s.deleted, deletedSession{session, now})
+	return nil
+}
+
+func (s *Store) DeletedSession(_ context.Context, ref string) (*domain.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, gone := range slices.Backward(s.deleted) {
+		if gone.session.SessionID == ref || strings.EqualFold(gone.session.Name, ref) {
+			return read(gone.session), nil
+		}
+	}
+	return nil, domain.NewError(domain.E_NOT_FOUND, "no deleted session %q", ref)
+}
+
+func (s *Store) RestoreSession(_ context.Context, id, name string) (*domain.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.lookup(name); err == nil {
+		return nil, domain.NewError(domain.E_CONFLICT, "name taken")
+	}
+	at := slices.IndexFunc(s.deleted, func(gone deletedSession) bool { return gone.session.SessionID == id })
+	if at < 0 {
+		return nil, domain.ErrNotFound
+	}
+	session := s.deleted[at].session
+	session.Name = name
+	s.deleted = slices.Delete(s.deleted, at, at+1)
+	s.sessions[id] = session
+	return read(session), nil
+}
+
+func (s *Store) EraseSession(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.sessions, id)
+	delete(s.snapshots, id)
+	return nil
+}
+
+func (s *Store) EraseDeletedSessions(_ context.Context, before time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.deleted = slices.DeleteFunc(s.deleted, func(gone deletedSession) bool {
+		if gone.at.Before(before) {
+			delete(s.snapshots, gone.session.SessionID)
+			return true
+		}
+		return false
+	})
 	return nil
 }
 
@@ -214,6 +272,7 @@ func (s *Store) ForkSession(ctx context.Context, ref string, gen *int, id, name 
 		session.Gen, session.Schema, session.Hash, session.State = snapshot.Gen, snapshot.Schema, snapshot.Hash, snapshot.State
 	}
 	session.SessionID, session.Name, session.CreatedAt, session.UpdatedAt = id, name, now, now
+	session.Closed = false
 	return session, s.CreateSession(ctx, *session)
 }
 

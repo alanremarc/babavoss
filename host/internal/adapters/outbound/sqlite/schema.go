@@ -8,6 +8,9 @@ const searchableState = `CASE WHEN json_valid(new.state) THEN (
     FROM json_tree(new.state)
   ) ELSE new.state END`
 
+// laterColumns are the columns of sessions that came after the first release. A table made before them gets them added.
+var laterColumns = []string{"deleted_at", "deleted_name", "closed_at"}
+
 // schema makes what is missing and leaves what exists.
 const schema = `
 CREATE TABLE IF NOT EXISTS sessions (
@@ -24,7 +27,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   error      TEXT NOT NULL DEFAULT '',
   state      TEXT NOT NULL DEFAULT 'null',
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  deleted_at   TEXT NOT NULL DEFAULT '',
+  deleted_name TEXT NOT NULL DEFAULT '',
+  closed_at    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS sessions_by_updated ON sessions (updated_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_by_skill   ON sessions (skill);

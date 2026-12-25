@@ -34,8 +34,9 @@ func (e *Engine) SessionSkill(ctx context.Context, ref string) (*domain.SkillBun
 	return bundle, err
 }
 
-// Workdirs returns where sessions work, the last used first, and the other worktrees of those repositories.
-func (e *Engine) Workdirs(ctx context.Context) (workdirs, worktrees []domain.WorkdirInfo, err error) {
+// Workdirs returns where sessions work, the last used first, then the included directories, and the other checkouts of those
+// repositories.
+func (e *Engine) Workdirs(ctx context.Context, include []string) (workdirs, worktrees []domain.WorkdirInfo, err error) {
 	sessions, err := e.cfg.Store.ListSessions(ctx, ports.ListSessionsFilter{})
 	if err != nil {
 		return nil, nil, err
@@ -43,12 +44,17 @@ func (e *Engine) Workdirs(ctx context.Context) (workdirs, worktrees []domain.Wor
 	workdirs, worktrees = []domain.WorkdirInfo{}, []domain.WorkdirInfo{}
 	seen := map[string]bool{}
 	repos := map[string]bool{}
-	for _, session := range sessions {
-		if session.Workdir == "" || seen[session.Workdir] {
-			continue
+	add := func(workdir string) {
+		if workdir != "" && !seen[workdir] {
+			seen[workdir] = true
+			workdirs = append(workdirs, e.inspect(workdir))
 		}
-		seen[session.Workdir] = true
-		workdirs = append(workdirs, e.inspect(session.Workdir))
+	}
+	for _, session := range sessions {
+		add(session.Workdir)
+	}
+	for _, workdir := range include {
+		add(e.localWorkdir(workdir))
 	}
 	for _, workdir := range workdirs {
 		if workdir.RepoRoot == "" || repos[workdir.RepoRoot] {

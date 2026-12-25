@@ -52,11 +52,11 @@ func TestSettings(t *testing.T) {
 	}
 
 	dark, off, bad := domain.AppearanceDark, false, domain.AppearanceMode("sepia")
-	if got, err := store.PatchSettings(ctx, domain.SettingsPatch{Appearance: &dark}); err != nil || got != (domain.Settings{Appearance: dark, ShowBar: true}) {
+	if got, err := store.PatchSettings(ctx, domain.SettingsPatch{Appearance: &dark}); err != nil || got != (domain.Settings{Appearance: dark, ShowStrip: true}) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	want := domain.Settings{Appearance: dark}
-	if got, err := store.PatchSettings(ctx, domain.SettingsPatch{ShowBar: &off}); err != nil || got != want {
+	if got, err := store.PatchSettings(ctx, domain.SettingsPatch{ShowStrip: &off}); err != nil || got != want {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	if got, err := store.PatchSettings(ctx, domain.SettingsPatch{Appearance: &bad}); !errors.Is(err, &domain.Error{Code: domain.E_INVALID}) || got != want {
@@ -71,7 +71,7 @@ func TestSettings(t *testing.T) {
 func TestSettingsWrittenByHand(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config", "settings.json")
-	write(t, path, `{"showBar": false}`)
+	write(t, path, `{"showStrip": false}`)
 	if got, err := New(dir).LoadSettings(ctx); err != nil || got != (domain.Settings{Appearance: domain.AppearanceSystem}) {
 		t.Errorf("got %+v, %v", got, err)
 	}
@@ -81,7 +81,7 @@ func TestSettingsWrittenByHand(t *testing.T) {
 		if _, err := New(dir).LoadSettings(ctx); err == nil {
 			t.Errorf("%s was read", broken)
 		}
-		if _, err := New(dir).PatchSettings(ctx, domain.SettingsPatch{ShowBar: &off}); err == nil {
+		if _, err := New(dir).PatchSettings(ctx, domain.SettingsPatch{ShowStrip: &off}); err == nil {
 			t.Errorf("%s was patched", broken)
 		}
 		if kept, err := os.ReadFile(path); err != nil || string(kept) != broken {
@@ -141,7 +141,7 @@ func TestConcurrentPatches(t *testing.T) {
 	dark, off := domain.AppearanceDark, false
 	var group sync.WaitGroup
 	for range 10 {
-		for _, patch := range []domain.SettingsPatch{{Appearance: &dark}, {ShowBar: &off}} {
+		for _, patch := range []domain.SettingsPatch{{Appearance: &dark}, {ShowStrip: &off}} {
 			group.Go(func() {
 				if _, err := store.PatchSettings(ctx, patch); err != nil {
 					t.Error(err)

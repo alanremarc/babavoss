@@ -21,7 +21,7 @@ func IsValidSlug(value string) bool {
 // ReservedSessionNames are CLI subcommands and HUD routes that no session may take as its name.
 var ReservedSessionNames = []string{
 	"audit", "close", "export", "fork", "help", "import", "journal", "list",
-	"new", "open", "reload", "rename", "reset", "rm", "serve", "service",
+	"new", "open", "reload", "rename", "reset", "restore", "rm", "serve", "service",
 	"settings", "skills", "snapshots", "status", "types", "undo", "update",
 	"version", "wait",
 }

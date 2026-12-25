@@ -31,6 +31,7 @@ type Session struct {
 	Status    SessionStatus   `json:"status"`
 	Error     string          `json:"error,omitempty"` // set when Status is "error"
 	Viewers   int             `json:"viewers"`
+	Closed    bool            `json:"closed,omitempty"` // put away: off the HUD's lists until it is opened or gets a new gen
 	State     json.RawMessage `json:"state"`
 	CreatedAt time.Time       `json:"createdAt"`
 	UpdatedAt time.Time       `json:"updatedAt"`
@@ -50,6 +51,9 @@ const (
 
 // MaxSnapshotsPerSession is how many snapshots a session keeps. The oldest go first.
 const MaxSnapshotsPerSession = 10
+
+// DeletedSessionRetention is how long a deleted session can be restored. The daemon erases it then.
+const DeletedSessionRetention = 7 * 24 * time.Hour
 
 // Snapshot is the state of a session as it was at Gen.
 type Snapshot struct {

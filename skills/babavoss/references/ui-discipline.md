@@ -25,7 +25,7 @@ Form `submit` blocked                 Handle button `onClick` and input `Enter` 
 No `window.__babavossHost`            Perform machine I/O only via declared `program` actions
 Opaque `null` origin & offline-ready  Bundle JS/CSS/fonts/icons; link `./ui.js` with `defer`
 Browser `color-scheme`                Set `color-scheme: light dark`; use `light-dark()` / media
-Bottom-left HUD overlay bar           Keep bottom-left corner clear of primary screen controls
+HUD strip above the screen            Fill your own frame; leave no margin for the HUD
 ```
 
 ---

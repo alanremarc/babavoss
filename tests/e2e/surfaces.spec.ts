@@ -99,7 +99,7 @@ describe("the pages of a session", () => {
     expect(policy).toContain("allow-scripts")
     expect(policy).not.toContain("allow-same-origin")
     expect(page).toContain("__babavossScreen")
-    expect(page).toContain("babavoss:palette")
+    expect(page).toContain("babavoss:home")
     expect(page.indexOf("__babavossScreen")).toBeLessThan(page.indexOf("./ui.js"))
     expect(page).not.toContain((await host.info())!.token)
     expect((await host.fetch(`/__screen/${session.sessionId}/ui.js`, { headers: { Origin: "null" } })).headers.get("Access-Control-Allow-Origin")).toBe("*")

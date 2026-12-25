@@ -359,7 +359,7 @@ func (a *app) remove(ctx context.Context) error {
 	if a.in.has("json") {
 		return a.printRaw(raw)
 	}
-	a.print("deleted %s\n", ref)
+	a.print("deleted %s (babavoss restore %s brings it back)\n", ref, ref)
 	return nil
 }
 

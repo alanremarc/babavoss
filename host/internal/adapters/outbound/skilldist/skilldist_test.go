@@ -82,6 +82,10 @@ func TestTheFirstPlaceWinsAName(t *testing.T) {
 		}
 	}
 	build(t, filepath.Join(at.dist, "canvas"), "canvas", "x")
+	// The build is the installed one, and the skill is still the workdir's own.
+	if own, elsewhere := find(t, r, at.work, "canvas"), find(t, r, t.TempDir(), "canvas"); !own.Local || elsewhere.Local {
+		t.Errorf("local: %v in its workdir, %v elsewhere", own.Local, elsewhere.Local)
+	}
 	for _, skill := range []string{"none", "", "../dist/canvas", "Canvas", "."} {
 		if bundle, err := r.Find(context.Background(), at.work, skill); !errors.Is(err, domain.ErrNotFound) || bundle != nil {
 			t.Errorf("find %q = %+v, %v", skill, bundle, err)
@@ -97,27 +101,19 @@ func TestWhatABundleHolds(t *testing.T) {
 	full, fallback := filepath.Join(at.dist, "full"), filepath.Join(at.work, "skills/fallback")
 	build(t, full, "full", "All of it")
 	put(t, filepath.Join(full, "screen/index.html"), "<html>")
-	put(t, filepath.Join(full, "avatar.svg"), "<svg>full</svg>")
-	put(t, filepath.Join(at.dist, "avatar.svg"), "<svg>of nobody</svg>")
 	build(t, filepath.Join(fallback, "dist"), "fallback", "In its source")
-	put(t, filepath.Join(fallback, "avatar.svg"), "<svg>source</svg>")
 	put(t, filepath.Join(fallback, "dist/screen/app.js"), "no page")
 
 	r := New(at.dist, at.home, quickjs.DescribeCode)
 	code, _ := os.ReadFile(filepath.Join(full, "program.js"))
 	got := find(t, r, at.work, "full")
 	if got.Name != "full" || got.Source != "github:o/r" || !slices.Equal(got.Schemas, []string{"x/1"}) || got.Hash != domain.HashProgram(code) ||
-		got.Code != string(code) || got.ProgramPath != filepath.Join(full, "program.js") || !got.HasScreen || got.ScreenDir != filepath.Join(full, "screen") ||
-		got.AvatarPath != filepath.Join(full, "avatar.svg") || got.AvatarSVG != "<svg>full</svg>" {
+		got.Code != string(code) || got.ProgramPath != filepath.Join(full, "program.js") || !got.HasScreen || got.ScreenDir != filepath.Join(full, "screen") {
 		t.Errorf("full = %+v", got)
 	}
 	got = find(t, r, at.work, "fallback")
-	if got.HasScreen || got.ScreenDir != "" || got.AvatarSVG != "<svg>source</svg>" || got.AvatarPath != filepath.Join(fallback, "avatar.svg") {
+	if got.HasScreen || got.ScreenDir != "" {
 		t.Errorf("fallback = %+v", got)
-	}
-	put(t, filepath.Join(fallback, "dist/avatar.svg"), "<svg>built</svg>")
-	if got = find(t, r, at.work, "fallback"); got.AvatarSVG != "<svg>built</svg>" {
-		t.Errorf("a built avatar = %+v", got)
 	}
 }
 
@@ -231,7 +227,6 @@ func TestWatch(t *testing.T) {
 	after("canvas", "a rebuild", func() { build(t, canvas, "canvas", "two") })
 	after("canvas", "a screen", func() { put(t, filepath.Join(canvas, "screen/assets/app.js"), "1") })
 	after("canvas", "a file deep in the screen", func() { put(t, filepath.Join(canvas, "screen/assets/app.js"), "two") })
-	after("canvas", "an avatar", func() { put(t, filepath.Join(canvas, "avatar.svg"), "<svg/>") })
 	after("own", "the person's own skill", func() { build(t, filepath.Join(own, "dist"), "own", "two") })
 	after("canvas", "a removed dist", remove(canvas))
 
@@ -239,7 +234,6 @@ func TestWatch(t *testing.T) {
 	find(t, r, at.work, "notes")
 	put(t, filepath.Join(notes, "SKILL.md"), "not part of the dist")
 	after("notes", "a workdir skill", func() { build(t, filepath.Join(notes, "dist"), "notes", "two") })
-	after("notes", "an avatar in the source", func() { put(t, filepath.Join(notes, "avatar.svg"), "<svg/>") })
 	after("notes", "a dist taken away", remove(filepath.Join(notes, "dist")))
 	after("notes", "a dist made anew", func() { build(t, filepath.Join(notes, "dist"), "notes", "3") })
 	after("fresh", "a new skill in the workdir", func() { build(t, filepath.Join(at.work, "skills/fresh/dist"), "fresh", "1") })

@@ -80,6 +80,11 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) error {
 	return writeOK(w)
 }
 
+func (s *Server) restoreSession(w http.ResponseWriter, r *http.Request) error {
+	info, err := s.engine.RestoreSession(r.Context(), r.PathValue("ref"))
+	return answerSession(w, r, http.StatusOK, info, err)
+}
+
 func (s *Server) exportSession(w http.ResponseWriter, r *http.Request) error {
 	exported, err := s.engine.ExportSession(r.Context(), r.PathValue("ref"))
 	if err != nil {
@@ -131,7 +136,7 @@ func (s *Server) undoSession(w http.ResponseWriter, r *http.Request) error {
 // reloadSession ends the VM and starts another from what is saved. The engine tells open screens to reload.
 func (s *Server) reloadSession(w http.ResponseWriter, r *http.Request) error {
 	ref := r.PathValue("ref")
-	if err := s.engine.CloseSession(r.Context(), ref); err != nil {
+	if err := s.engine.UnloadSession(r.Context(), ref); err != nil {
 		return err
 	}
 	result, err := s.engine.View(r.Context(), ports.ViewQuery{Ref: ref, Actor: domain.ActorSystem})
@@ -139,11 +144,12 @@ func (s *Server) reloadSession(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) error {
-	ref := r.PathValue("ref")
-	if err := s.engine.CloseSession(r.Context(), ref); err != nil {
-		return err
-	}
-	info, err := s.engine.GetSession(r.Context(), ref)
+	info, err := s.engine.CloseSession(r.Context(), r.PathValue("ref"))
+	return answerSession(w, r, http.StatusOK, info, err)
+}
+
+func (s *Server) openSession(w http.ResponseWriter, r *http.Request) error {
+	info, err := s.engine.OpenSession(r.Context(), r.PathValue("ref"))
 	return answerSession(w, r, http.StatusOK, info, err)
 }
 
@@ -238,26 +244,14 @@ func writeOK(w http.ResponseWriter) error {
 
 func summarize(r *http.Request, info ports.SessionInfo) ports.SessionSummary {
 	session, base := info.Session, baseURL(r)
-	summary := ports.SessionSummary{
+	return ports.SessionSummary{
 		SessionID: session.SessionID, Name: session.Name, Title: session.Title,
 		Skill: session.Skill, Source: session.Source, Schema: session.Schema, Hash: session.Hash,
-		Status: session.Status, Error: session.Error, Viewers: session.Viewers,
+		Status: session.Status, Error: session.Error, Viewers: session.Viewers, Closed: session.Closed,
 		Gen: session.Gen, Route: session.Route, Workdir: session.Workdir,
 		URL: base + "/" + session.Name, ScreenURL: base + "/__screen/" + session.SessionID + "/",
 		CanUndo: info.CanUndo, CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt,
 	}
-	if info.HasAvatar {
-		summary.AvatarURL = avatarURL(r, session.Skill, session.Workdir)
-	}
-	return summary
-}
-
-func avatarURL(r *http.Request, skill, workdir string) string {
-	address := baseURL(r) + "/__api/skills/" + url.PathEscape(skill) + "/avatar"
-	if workdir != "" {
-		address += "?workdir=" + url.QueryEscape(workdir)
-	}
-	return address
 }
 
 // baseURL is the server's address as the caller knows it.

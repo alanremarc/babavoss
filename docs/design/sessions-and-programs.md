@@ -68,6 +68,9 @@ AUTOMATIC SNAPSHOTS (`snapshots` table, newest 10 kept per session)
   • Before first write when `schema` or program `hash` changes
 ```
 
+- **Closing:** `close` unloads the VM and stamps `closed_at`. The session keeps its name, state, and snapshots, and agents use it as before; the HUD only takes it off its lists. Opening it in the HUD (`POST /__api/sessions/<ref>/open`) or a new `gen` clears the stamp, so that no change stays out of sight.
+- **Deleting:** `DELETE` unloads the VM and stamps `deleted_at`, which hides the session from every list, search, and ref. Its id, state, and snapshots stay, and its name is free for others at once.
+- **Restoring:** `restore` takes a session id or the name it had (the last deleted wins) and clears the stamp. When its old name is taken meanwhile, it gets a made-up one. The daemon erases a session with its snapshots 7 days after its deletion.
 - **Forking:** `babavoss fork <name> [gen]` clones current state or snapshot `gen` into a new `sessions` row inside `babavoss.db` in one transaction.
 
 ---

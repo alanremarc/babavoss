@@ -1,4 +1,4 @@
-// Keys, clicks, and screen messages: which key opens the palette, which clicks belong to the browser, and what a screen posts to the HUD
+// Keys, clicks, and screen messages: which key opens home, which clicks belong to the browser, and what a screen posts to the HUD
 
 export interface KeyPress {
   readonly key: string
@@ -10,14 +10,14 @@ export interface KeyPress {
 }
 
 /** `Ctrl+K` or `⌘K`. On a layout without Latin letters the key is known by where it stands. */
-export function isPaletteKey(press: KeyPress): boolean {
+export function isHomeKey(press: KeyPress): boolean {
   const key = press.key.toLowerCase()
   const isK = key === "k" || (press.code === "KeyK" && !/^[a-z]$/.test(key))
 
   return isK && press.ctrlKey !== press.metaKey && !press.altKey && !press.shiftKey
 }
 
-export function paletteShortcut(isApple: boolean): string {
+export function homeShortcut(isApple: boolean): string {
   return isApple ? "⌘K" : "Ctrl+K"
 }
 
@@ -26,8 +26,8 @@ export function isModifiedClick(click: Omit<KeyPress, "key" | "code">): boolean 
   return click.metaKey || click.ctrlKey || click.shiftKey || click.altKey
 }
 
-/** What a screen posts to the HUD when the palette key is pressed inside its frame. */
-export const PALETTE_MESSAGE = "babavoss:palette"
+/** What a screen posts to the HUD when the home key is pressed inside its frame. */
+export const HOME_MESSAGE = "babavoss:home"
 
 /** What a screen posts to the HUD when the daemon no longer takes its token, so that the HUD loads the screen anew. */
 export const RELOAD_SCREEN_MESSAGE = "babavoss:reload-screen"
@@ -35,8 +35,8 @@ export const RELOAD_SCREEN_MESSAGE = "babavoss:reload-screen"
 const isMessageOf = (type: string, data: unknown): boolean =>
   typeof data === "object" && data !== null && "type" in data && data.type === type
 
-export function isPaletteMessage(data: unknown): boolean {
-  return isMessageOf(PALETTE_MESSAGE, data)
+export function isHomeMessage(data: unknown): boolean {
+  return isMessageOf(HOME_MESSAGE, data)
 }
 
 export function isReloadScreenMessage(data: unknown): boolean {

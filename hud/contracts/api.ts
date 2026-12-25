@@ -76,11 +76,12 @@ export interface SkillSummary {
   readonly hash: string
   readonly distDir: string
   readonly hasScreen: boolean
-  readonly avatarUrl?: string
   readonly paths?: DeclaredPaths
   readonly calls?: readonly HostCallDecl[]
   /** Why the program cannot load. */
   readonly broken?: string
+  /** The workdir asked about has the folder of this skill, wherever its build is. */
+  readonly local: boolean
 }
 
 export interface SkillsResponse {
@@ -106,12 +107,13 @@ export interface SessionSummary {
   /** Set when `status` is `error`. */
   readonly error?: string
   readonly viewers: number
+  /** Put away: off the lists until it is opened or gets a new gen. */
+  readonly closed?: boolean
   readonly gen: number
   readonly route: string
   readonly workdir?: string
   readonly url: string
   readonly screenUrl: string
-  readonly avatarUrl?: string
   readonly canUndo: boolean
   readonly createdAt: string
   readonly updatedAt: string

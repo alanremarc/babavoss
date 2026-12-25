@@ -115,6 +115,7 @@ func (e *Engine) step(ctx context.Context, s *slot, session *domain.Session, ste
 
 	next := *session
 	next.Gen++
+	next.Closed = false
 	next.Schema, next.Hash, next.UpdatedAt = s.schema, s.bundle.Hash, e.cfg.Now()
 	next.Route = routeOr(result.Route, session.Route)
 	viewRoute := routeOr(result.Route, route)

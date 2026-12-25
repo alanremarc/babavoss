@@ -57,13 +57,31 @@ func Open(dbPath string) (*Store, error) {
 
 	store := &Store{write: write, read: read}
 	err = store.inTx(context.Background(), func(tx *sql.Tx) error {
-		_, err := tx.Exec(schema)
-		return err
+		if _, err := tx.Exec(schema); err != nil {
+			return err
+		}
+		return addLaterColumns(tx)
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("open %s: %w", dbPath, err), store.Close())
 	}
 	return store, nil
+}
+
+func addLaterColumns(tx *sql.Tx) error {
+	for _, column := range laterColumns {
+		var has bool
+		err := tx.QueryRow(`SELECT count(*) > 0 FROM pragma_table_info('sessions') WHERE name = ?`, column).Scan(&has)
+		if err != nil {
+			return err
+		}
+		if !has {
+			if _, err := tx.Exec(`ALTER TABLE sessions ADD COLUMN ` + column + ` TEXT NOT NULL DEFAULT ''`); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // openPool opens lazily: the first use of each connection adds FTS5 to it and runs the pragmas.

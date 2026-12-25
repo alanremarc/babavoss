@@ -62,6 +62,9 @@ func (a *app) printSessions(sessions []ports.SessionSummary, withWorkdir bool) {
 	}
 	for _, session := range sessions {
 		status := string(session.Status)
+		if session.Closed {
+			status += ", closed"
+		}
 		if session.Status == domain.StatusError {
 			status += ": " + session.Error
 		}

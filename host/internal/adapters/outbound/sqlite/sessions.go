@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
@@ -14,12 +15,12 @@ import (
 )
 
 const sessionColumns = `s.session_id, s.name, s.title, s.skill, s.source, s.schema, s.hash, s.gen, s.route, s.workdir,
-	s.error, s.state, s.created_at, s.updated_at`
+	s.error, s.state, s.created_at, s.updated_at, s.closed_at <> ''`
 
 func scanSession(row scanner) (domain.Session, error) {
 	var s domain.Session
 	err := row.Scan(&s.SessionID, &s.Name, &s.Title, &s.Skill, &s.Source, &s.Schema, &s.Hash, &s.Gen, &s.Route, &s.Workdir,
-		&s.Error, (*[]byte)(&s.State), timeColumn{&s.CreatedAt}, timeColumn{&s.UpdatedAt})
+		&s.Error, (*[]byte)(&s.State), timeColumn{&s.CreatedAt}, timeColumn{&s.UpdatedAt}, &s.Closed)
 	s.Status = domain.StatusIdle
 	if s.Error != "" {
 		s.Status = domain.StatusError
@@ -27,10 +28,10 @@ func scanSession(row scanner) (domain.Session, error) {
 	return s, err
 }
 
-// findSession resolves a ref. A session's own id goes before another session's name.
+// findSession resolves the ref of a session that is not deleted. A session's own id goes before another session's name.
 func findSession(ctx context.Context, q querier, ref string) (*domain.Session, error) {
 	session, err := scanSession(q.QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions s
-		WHERE s.session_id = ?1 OR s.name = ?1 COLLATE NOCASE
+		WHERE (s.session_id = ?1 OR s.name = ?1 COLLATE NOCASE) AND s.deleted_at = ''
 		ORDER BY s.session_id = ?1 DESC LIMIT 1`, ref))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sessionNotFound(ref)
@@ -79,6 +80,7 @@ func (s *Store) GetSession(ctx context.Context, ref string) (*domain.Session, er
 
 func (s *Store) ListSessions(ctx context.Context, filter ports.ListSessionsFilter) ([]domain.Session, error) {
 	var c conditions
+	c.add("s.deleted_at = ''")
 	c.equal("s.skill", filter.Skill)
 	c.equal("s.workdir", filter.Workdir)
 	return queryAll(ctx, s.read, scanSession, `SELECT `+sessionColumns+` FROM sessions s`+c.where()+`
@@ -89,7 +91,7 @@ func (s *Store) CommitMutation(ctx context.Context, commit ports.MutationCommit)
 	session := commit.Session
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		var gen int
-		err := tx.QueryRowContext(ctx, `SELECT gen FROM sessions WHERE session_id = ?`, session.SessionID).Scan(&gen)
+		err := tx.QueryRowContext(ctx, `SELECT gen FROM sessions WHERE session_id = ? AND deleted_at = ''`, session.SessionID).Scan(&gen)
 		if errors.Is(err, sql.ErrNoRows) {
 			return sessionNotFound(session.SessionID)
 		}
@@ -101,9 +103,9 @@ func (s *Store) CommitMutation(ctx context.Context, commit ports.MutationCommit)
 		}
 
 		_, err = tx.ExecContext(ctx, `UPDATE sessions SET title = ?, source = ?, schema = ?, hash = ?, gen = ?, route = ?,
-			state = ?, updated_at = ?, error = '' WHERE session_id = ?`,
+			state = ?, updated_at = ?, closed_at = iif(?, closed_at, ''), error = '' WHERE session_id = ?`,
 			session.Title, session.Source, session.Schema, session.Hash, session.Gen, routeOrDefault(session.Route),
-			stateText(session.State), formatTime(session.UpdatedAt), session.SessionID)
+			stateText(session.State), formatTime(session.UpdatedAt), session.Closed, session.SessionID)
 		if err != nil {
 			return fmt.Errorf("commit session %q: %w", session.SessionID, err)
 		}
@@ -123,10 +125,10 @@ func (s *Store) CommitMutation(ctx context.Context, commit ports.MutationCommit)
 
 // UpdateSessionMeta leaves updated_at as it is, so that what is synced while a session is read never reorders the list.
 func (s *Store) UpdateSessionMeta(ctx context.Context, sessionID string, patch ports.SessionMetaPatch, now time.Time) error {
-	_ = now
 	return s.updateOne(ctx, sessionID, `UPDATE sessions SET title = coalesce(?, title), source = coalesce(?, source),
-		workdir = coalesce(?, workdir), route = coalesce(?, route) WHERE session_id = ?`,
-		patch.Title, patch.Source, patch.Workdir, patch.Route, sessionID)
+		workdir = coalesce(?, workdir), route = coalesce(?, route),
+		closed_at = CASE ? WHEN 1 THEN ? WHEN 0 THEN '' ELSE closed_at END WHERE session_id = ?`,
+		patch.Title, patch.Source, patch.Workdir, patch.Route, patch.Closed, formatTime(now), sessionID)
 }
 
 // SetSessionError leaves updated_at as it is, so that a failed wake never reorders the list.
@@ -135,7 +137,7 @@ func (s *Store) SetSessionError(ctx context.Context, sessionID, message string, 
 	return s.updateOne(ctx, sessionID, `UPDATE sessions SET error = ? WHERE session_id = ?`, message, sessionID)
 }
 
-// updateOne runs an update of one session, and fails when there is no such session.
+// updateOne changes the row of one session, and fails when there is no such session.
 func (s *Store) updateOne(ctx context.Context, sessionID, query string, args ...any) error {
 	result, err := s.write.ExecContext(ctx, query, args...)
 	if err != nil {
@@ -173,17 +175,60 @@ func (s *Store) RenameSession(ctx context.Context, ref, name string, now time.Ti
 	return renamed, nil
 }
 
-func (s *Store) DeleteSession(ctx context.Context, ref string) error {
+// DeleteSession puts the name aside, because names are unique across the whole table. No session can be called what takes
+// its place, which has a space.
+func (s *Store) DeleteSession(ctx context.Context, ref string, now time.Time) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		session, err := findSession(ctx, tx, ref)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE session_id = ?`, session.SessionID); err != nil {
+		_, err = tx.ExecContext(ctx, `UPDATE sessions SET deleted_at = ?, deleted_name = name, name = 'deleted ' || session_id
+			WHERE session_id = ?`, formatTime(now), session.SessionID)
+		if err != nil {
 			return fmt.Errorf("delete session %q: %w", ref, err)
 		}
 		return nil
 	})
+}
+
+func (s *Store) DeletedSession(ctx context.Context, ref string) (*domain.Session, error) {
+	session, err := scanSession(s.read.QueryRowContext(ctx, `SELECT `+strings.Replace(sessionColumns, "s.name", "s.deleted_name", 1)+`
+		FROM sessions s WHERE (s.session_id = ?1 OR s.deleted_name = ?1 COLLATE NOCASE) AND s.deleted_at <> ''
+		ORDER BY s.session_id = ?1 DESC, s.deleted_at DESC LIMIT 1`, ref))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domain.NewError(domain.E_NOT_FOUND, "there is no deleted session %q", ref)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read deleted session %q: %w", ref, err)
+	}
+	return &session, nil
+}
+
+func (s *Store) RestoreSession(ctx context.Context, sessionID, name string) (*domain.Session, error) {
+	var restored *domain.Session
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE sessions SET name = ?, deleted_at = '', deleted_name = ''
+			WHERE session_id = ? AND deleted_at <> ''`, name, sessionID)
+		if err != nil {
+			return conflictOr(err, sessionID, name)
+		}
+		restored, err = findSession(ctx, tx, sessionID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return restored, nil
+}
+
+func (s *Store) EraseSession(ctx context.Context, sessionID string) error {
+	return s.updateOne(ctx, sessionID, `DELETE FROM sessions WHERE session_id = ?`, sessionID)
+}
+
+func (s *Store) EraseDeletedSessions(ctx context.Context, before time.Time) error {
+	_, err := s.write.ExecContext(ctx, `DELETE FROM sessions WHERE deleted_at <> '' AND deleted_at < ?`, formatTime(before))
+	return err
 }
 
 func (s *Store) ForkSession(ctx context.Context, ref string, snapshotGen *int, newID, newName string, now time.Time) (*domain.Session, error) {

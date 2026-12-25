@@ -1,4 +1,4 @@
-// Settings wire contracts: appearance mode and bar visibility
+// Settings wire contracts: appearance mode and strip visibility
 
 export const APPEARANCE_MODES = ["system", "light", "dark"] as const
 
@@ -10,12 +10,12 @@ export function isAppearanceMode(value: unknown): value is AppearanceMode {
 
 export interface Settings {
   readonly appearance: AppearanceMode
-  readonly showBar: boolean
+  readonly showStrip: boolean
 }
 
 export interface SettingsPatch {
   readonly appearance?: AppearanceMode
-  readonly showBar?: boolean
+  readonly showStrip?: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { appearance: "system", showBar: true }
+export const DEFAULT_SETTINGS: Settings = { appearance: "system", showStrip: true }

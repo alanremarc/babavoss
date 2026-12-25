@@ -3,7 +3,6 @@ package httpapi_test
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -176,7 +175,7 @@ func TestDaemonRoutes(t *testing.T) {
 	var settings domain.Settings
 	b.want(200, b.send("PATCH", "/__api/settings", `{"appearance":"dark"}`)).into(t, &settings)
 	b.want(200, b.send("GET", "/__api/settings", "")).into(t, &settings)
-	if settings.Appearance != domain.AppearanceDark || !settings.ShowBar {
+	if settings.Appearance != domain.AppearanceDark || !settings.ShowStrip {
 		t.Fatalf("got %+v", settings)
 	}
 	b.want(400, b.send("PATCH", "/__api/settings", `{"appearance":"pink"}`))
@@ -213,7 +212,7 @@ func TestEmptyListsAreNotNull(t *testing.T) {
 func TestSessionRoutes(t *testing.T) {
 	b := newBench(t)
 	kizi := b.board()
-	if kizi.URL != b.url+"/kizi" || kizi.ScreenURL != b.url+"/__screen/"+kizi.SessionID+"/" || kizi.AvatarURL != "" {
+	if kizi.URL != b.url+"/kizi" || kizi.ScreenURL != b.url+"/__screen/"+kizi.SessionID+"/" {
 		t.Fatalf("got %+v", kizi)
 	}
 	b.want(409, b.send("POST", "/__api/sessions", `{"skill":"board","name":"kizi"}`))
@@ -234,7 +233,12 @@ func TestSessionRoutes(t *testing.T) {
 	b.want(201, b.send("POST", "/__api/sessions/kizi/fork", `{"name":"copy"}`))
 	b.want(200, b.send("POST", "/__api/sessions/copy/rename", `{"name":"other"}`))
 	b.want(200, b.send("POST", "/__api/sessions/kizi/close", "")).into(t, &session)
-	if session.Status != domain.StatusIdle {
+	if session.Status != domain.StatusIdle || !session.Closed {
+		t.Fatalf("got %+v", session)
+	}
+	session = ports.SessionSummary{}
+	b.want(200, b.send("POST", "/__api/sessions/kizi/open", "")).into(t, &session)
+	if session.Closed {
 		t.Fatalf("got %+v", session)
 	}
 	b.want(200, b.send("POST", "/__api/sessions/kizi/reload", "")).into(t, &session)
@@ -591,7 +595,7 @@ func TestShell(t *testing.T) {
 		if err := json.Unmarshal([]byte(found[1]), &bootstrap); err != nil {
 			t.Fatal(err)
 		}
-		if bootstrap.Port != 4242 || bootstrap.Token != token || bootstrap.MachineName != "rocket" || !bootstrap.Settings.ShowBar {
+		if bootstrap.Port != 4242 || bootstrap.Token != token || bootstrap.MachineName != "rocket" || !bootstrap.Settings.ShowStrip {
 			t.Fatalf("got %+v", bootstrap)
 		}
 		if want := map[bool]string{true: "/work/</script>"}[path == "/kizi"]; bootstrap.InitialWorkdir != want {
@@ -603,19 +607,12 @@ func TestShell(t *testing.T) {
 	}
 }
 
-func TestAvatar(t *testing.T) {
+func TestSkills(t *testing.T) {
 	b := newBench(t)
-	b.want(404, b.send("GET", "/__api/skills/board/avatar", ""))
-	bundle := apptest.Bundle("v1", "board/1")
-	bundle.AvatarSVG = "<svg/>"
-	b.skills.Put(bundle)
+	b.skills.Put(apptest.Bundle("v1", "board/1"))
 	var skills ports.SkillsResponse
 	b.send("GET", "/__api/skills", "").into(t, &skills)
-	if len(skills.Skills) != 1 || skills.Skills[0].AvatarURL != b.url+"/__api/skills/board/avatar" || skills.Skills[0].Description != "Keeps a list" {
+	if len(skills.Skills) != 1 || skills.Skills[0].Name != "board" || skills.Skills[0].Description != "Keeps a list" {
 		t.Fatalf("got %+v", skills)
-	}
-	got := b.want(200, b.send("GET", "/__api/skills/board/avatar", ""))
-	if !bytes.Equal([]byte(got.body), []byte("<svg/>")) || got.header.Get("Content-Type") != "image/svg+xml" {
-		t.Fatalf("got %+v", got)
 	}
 }

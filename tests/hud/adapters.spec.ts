@@ -14,7 +14,7 @@ describe("bootstrap", () => {
       token: "t",
       version: "1.0.0",
       machineName: "box",
-      settings: { appearance: "dark", showBar: false },
+      settings: { appearance: "dark", showStrip: false },
       initialWorkdir: "/work/app",
     }
 
@@ -22,10 +22,10 @@ describe("bootstrap", () => {
   })
 
   it("fills every gap", () => {
-    const defaults = { version: "dev", machineName: "This machine", settings: { appearance: "system", showBar: true } } as const
+    const defaults = { version: "dev", machineName: "This machine", settings: { appearance: "system", showStrip: true } } as const
 
     expect(parseBootstrap(undefined, 4242)).toEqual({ port: 4242, ...defaults })
-    expect(parseBootstrap({ port: "x", token: "", settings: { appearance: "pink", showBar: 1 } })).toEqual({ port: 7777, ...defaults })
+    expect(parseBootstrap({ port: "x", token: "", settings: { appearance: "pink", showStrip: 1 } })).toEqual({ port: 7777, ...defaults })
   })
 })
 

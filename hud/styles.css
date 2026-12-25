@@ -119,6 +119,14 @@
   }
 }
 
+/* A repository's mark: one hue, held back so that a row of them stays quiet */
+[data-slot="place-mark"] {
+  --place: oklch(0.62 0.13 var(--hue));
+}
+.dark [data-slot="place-mark"] {
+  --place: oklch(0.72 0.12 var(--hue));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -144,4 +152,14 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* A session's avatar: two flat tones of one hue */
+[data-slot="session-avatar"] {
+  --disc: oklch(0.88 0.08 var(--hue));
+  --shape: oklch(0.5 0.15 var(--hue));
+}
+[data-slot="session-avatar"][data-deep] {
+  --disc: oklch(0.58 0.15 var(--hue));
+  --shape: oklch(0.96 0.04 var(--hue));
 }
