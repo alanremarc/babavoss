@@ -2,6 +2,24 @@
 
 Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the Baba Voss Skill with `npx skills add alanremarc/babavoss -g`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
+## 0.98.0
+
+**The HUD shows where you are.** It is built around places (a repository, its worktrees, or any folder), the programs you can run there, and their sessions.
+
+- **Strip:** one line above every screen says the place, the program, and the session. Each part is a menu to its neighbors, and the last one has every action on the session. It takes its own space, so a screen no longer has to keep room for a bar at the bottom left. It can be hidden, and then shows while you point at the top edge.
+- **Home is the launcher (`Ctrl+K` / `⌘K`):** places at the side, the sessions and programs of one place beside them, and one field that searches all of it. It lies over the open session, and `Escape` or `Ctrl+K` closes it. `Enter` right away returns to the previous session, `←` `→` change the place, `Ctrl+Enter` starts another session, `Delete` closes one, `Shift+Delete` deletes it. At `/` it is all there is.
+- **Avatars:** a session shows as an avatar and its title. The avatar follows from the session's id.
+- **Unseen work:** a session that an agent changed while you looked elsewhere gets a dot and counts in the strip.
+- **Close or delete:** `×` puts a session away with all it has. It leaves every list until you open it, or until an agent changes it. `babavoss close` now does the same. The trash deletes.
+- **Delete can be undone:** a deleted session is kept for 7 days. Use Undo in the HUD, `babavoss restore <name>`, or `POST /__api/sessions/<ref>/restore`. Its name is free at once.
+- **Programs of the repository first:** `GET /__api/skills` marks the skills whose folder the workdir has with `local`.
+
+**Upgrading from `0.97.0`.**
+
+- **The setting `showBar` is now `showStrip`:** the old key is ignored, so a hidden bar shows as a strip until you hide it again.
+- **`avatar.svg` is no longer read:** a program has a name and no icon. `avatarUrl` and `GET /__api/skills/<skill>/avatar` are gone. Delete the file.
+- **Screens that left room for the bar can use it.** Remove padding made for it, such as `pb-16`.
+
 ## 0.97.0
 
 **Breaking: Baba Voss is now one static `babavoss` binary and SQLite daemon, paired with the code-free Baba Voss Skill and zero-SDK skill bundles.** Vocabulary is unified around **skill**, **program**, **screen**, **session**, and **HUD**—retiring `baba`, `voss`, `tool`, `firmware`, `folder`, and `Studio`.
