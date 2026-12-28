@@ -17,14 +17,10 @@ type Applications interface {
 
 type Personal interface {
 	Library() (any, error)
+	Pin(previous string, entry domain.Entry) error
 	Save(kind, key string, value any) error
 	Read(kind, key string) (json.RawMessage, error)
 	Remove(kind, key string) error
-}
-
-type Conversations interface {
-	Threads(context.Context) ([]domain.Thread, error)
-	Send(ctx context.Context, id, message string) (string, error)
 }
 
 type Player interface {

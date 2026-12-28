@@ -11,7 +11,7 @@ description: Use when building a Voss baba, defining a URL vocabulary or adding 
 
 - **Attend — A useful return link:** Write a real query that one person could give another. Give each field a default, a type and a meaning when its resource has disappeared.
 - **Attend — The source:** Keep the draft in its owning system. Put the comparison or selection in the URL. Keep transient typing in the document.
-- ~~Build a backend first~~ → **Open one page:** A browser-ready index.html and Voss SDK are sufficient. Add host capabilities only where the source requires them.
+- ~~Build a backend first~~ → **Start with the React inspector:** Use the baba-ui skill and `bun run new:baba examples/<package>/babas/<name>`. The host only needs the built application and any explicitly granted capabilities.
 - **Building the application or its observer** → [browser contract](references/browser.md)
 - **Boundary:** The host decides access. Registering a new application gives it no access to the project, tools or secrets.
 

@@ -3,18 +3,24 @@ package domain
 
 import "encoding/json"
 
+type NamedView struct {
+	Title string `json:"title"`
+	Query string `json:"query"`
+}
+
 type Baba struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Detail   string `json:"detail"`
-	Observer bool   `json:"observer"`
+	Views    []NamedView `json:"views,omitempty"`
+	ID       string      `json:"id"`
+	Title    string      `json:"title"`
+	Detail   string      `json:"detail"`
+	Project  string      `json:"project,omitempty"`
+	Folder   string      `json:"folder"`
+	Observer bool        `json:"observer"`
 }
 
 type Entry struct {
-	URL        string `json:"url"`
-	Title      string `json:"title"`
-	Collection string `json:"collection,omitempty"`
-	Thread     string `json:"thread,omitempty"`
+	URL   string `json:"url"`
+	Title string `json:"title"`
 }
 
 type Signal struct {
@@ -30,16 +36,8 @@ type Observation struct {
 
 type Request struct {
 	Entry
-	Op      string          `json:"op"`
-	Name    string          `json:"name"`
-	Value   json.RawMessage `json:"value"`
-	Message string          `json:"message"`
-}
-
-type Thread struct {
-	ID      string `json:"threadId"`
-	Title   string `json:"title"`
-	Status  string `json:"status"`
-	Link    string `json:"link"`
-	Waiting bool   `json:"waitingForInput"`
+	Previous string          `json:"previous,omitempty"`
+	Op       string          `json:"op"`
+	Name     string          `json:"name"`
+	Value    json.RawMessage `json:"value"`
 }

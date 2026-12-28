@@ -105,7 +105,7 @@ func run() error {
 	}
 	defer db.Close()
 	base := "http://" + ln.Addr().String()
-	core := &player.Player{Applications: apps, Data: db, T3: local.T3{Root: root}, Base: base}
+	core := &player.Player{Applications: apps, Data: db}
 	access := &player.Access{Dialog: local.Desktop{}, Store: db}
 	srv := http.Server{Handler: web.Handler(core, hud.Files, ln.Addr().String(), token, access), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
 	fmt.Printf("Voss %s/  ·  request access in the browser\n", base)

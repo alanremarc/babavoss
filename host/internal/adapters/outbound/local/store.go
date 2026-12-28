@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/ncruces/go-sqlite3/driver"
 )
 
@@ -51,9 +52,58 @@ func (s *Store) Read(kind, key string) (json.RawMessage, error) {
 	return json.RawMessage(v), e
 }
 
+// Pin reuses existing bookmark records. A move cannot replace a different pin.
+func (s *Store) Pin(previous string, entry domain.Entry) error {
+	tx, err := s.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if previous != "" {
+		var raw string
+		err = tx.QueryRow("SELECT value FROM personal WHERE kind='bookmark' AND name=?", previous).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("starting pin no longer exists")
+		}
+		if err != nil {
+			return err
+		}
+		if previous != entry.URL {
+			var original domain.Entry
+			if err = json.Unmarshal([]byte(raw), &original); err != nil {
+				return err
+			}
+			entry.Title = original.Title
+			if _, err = tx.Exec(clearPin, previous); err != nil {
+				return err
+			}
+		} else if _, err = tx.Exec("DELETE FROM personal WHERE kind='bookmark' AND name=?", previous); err != nil {
+			return err
+		}
+	}
+	data, err := json.Marshal(entry)
+	if err != nil {
+		return err
+	}
+	result, err := tx.Exec("INSERT INTO personal VALUES ('bookmark',?,?,?) ON CONFLICT(kind,name) DO NOTHING", entry.URL, string(data), time.Now().UnixMilli())
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return errors.New("this view is already pinned")
+	}
+	return tx.Commit()
+}
+
+const clearPin = "DELETE FROM personal WHERE kind IN ('bookmark','observation','seen','stale') AND name=?"
+
 func (s *Store) Remove(kind, key string) error {
 	if kind == "bookmark" {
-		_, e := s.Exec("DELETE FROM personal WHERE kind IN ('bookmark','observation','seen','stale') AND name=?", key)
+		_, e := s.Exec(clearPin, key)
 		return e
 	}
 	_, e := s.Exec("DELETE FROM personal WHERE kind=? AND name=?", kind, key)
@@ -61,7 +111,7 @@ func (s *Store) Remove(kind, key string) error {
 }
 
 func (s *Store) Library() (any, error) {
-	rows, e := s.Query("SELECT kind,name,value,stamp FROM personal WHERE kind NOT LIKE 'storage/%' ORDER BY stamp DESC")
+	rows, e := s.Query("SELECT kind,name,value,stamp FROM personal WHERE kind IN ('bookmark','visit','observation','seen','stale') ORDER BY stamp DESC")
 	if e != nil {
 		return nil, e
 	}

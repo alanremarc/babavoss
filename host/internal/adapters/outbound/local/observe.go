@@ -24,7 +24,11 @@ func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (do
 		return domain.Observation{}, e
 	}
 	var source any
-	if name := map[string]string{github: "issues", deploy: "runs", prompt: "files"}[id]; name != "" {
+	name := map[string]string{github: "issues", deploy: "runs", prompt: "files"}[id]
+	if id == github && frame["tab"] == "commits" {
+		name = "commits"
+	}
+	if name != "" {
 		source, e = a.Resource(ctx, id, name, nil)
 		if e != nil {
 			return domain.Observation{}, e

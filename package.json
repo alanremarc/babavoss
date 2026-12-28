@@ -30,10 +30,12 @@
     "check": "unfmt=$(gofmt -l host) && [ -z \"$unfmt\" ] || { echo \"$unfmt\" >&2; exit 1; }; tsc --noEmit && tsc --noEmit -p examples/canvas/tsconfig.json && tsc --noEmit -p skills/skill-writer/tsconfig.json",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./host/... && go test -race -count=1 ./host/... && go vet ./host/...",
     "test": "bun test",
-    "build:player": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o ./dist/voss ./host/cmd/voss",
+    "build:player": "bun run build:babas && bun scripts/build-player.ts && CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o ./dist/voss ./host/cmd/voss",
     "build:legacy": "bun run build:hud && bun run build:skills && bun run build:go",
     "voss": "./dist/voss",
-    "test:player": "bun scripts/test-player.ts"
+    "test:player": "bun scripts/test-player.ts",
+    "build:babas": "bun scripts/build-babas.ts",
+    "new:baba": "bun scripts/new-baba.ts"
   },
   "devDependencies": {
     "@tailwindcss/node": "^4.3.3",
@@ -42,6 +44,10 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "playwright-core": "^1.66.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "radix-ui": "^1.8.1",
+    "lucide-react": "^1.66.0"
   }
 }

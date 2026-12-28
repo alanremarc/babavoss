@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -38,10 +39,10 @@ const (
 )
 
 var catalogue = map[string][2]string{
-	prompt: {"Promptware", "Trace the instructions and skills behind this checkout."},
-	github: {"Repository pulse", "Issues, contributors and commit activity."},
-	deploy: {"Deployment", "Follow changes from checks to release and Pages."},
-	ideas:  {"Asombro", "A private notebook for ideas, questions and directions."},
+	prompt: {"Promptware", "Project files"},
+	github: {"Repository pulse", "GitHub"},
+	deploy: {"Deployment", "GitHub Actions"},
+	ideas:  {"Asombro", "Private notebook"},
 }
 
 func Discover(root, data string) (*Apps, error) {
@@ -90,11 +91,44 @@ func Discover(root, data string) (*Apps, error) {
 					}
 					title, detail = meta[0], meta[1]
 				}
-				a.installed[id] = installation{domain.Baba{ID: id, Title: title, Detail: detail, Observer: regular(dir, "baba.js")}, dir}
+				baba := domain.Baba{
+					ID: id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
+					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
+				}
+				if loc.scope == "project" {
+					baba.Project = filepath.Base(filepath.Clean(root))
+				}
+				a.installed[id] = installation{baba, dir}
 			}
 		}
 	}
 	return a, nil
+}
+
+// A named view can only supply query fields on its own application path.
+func namedViews(dir string) []domain.NamedView {
+	if !regular(dir, "views.json") {
+		return nil
+	}
+	data, err := readRoot(dir, "views.json")
+	var views []domain.NamedView
+	if err != nil || json.Unmarshal(data, &views) != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	for i, v := range views {
+		fields, err := url.ParseQuery(v.Query)
+		if err != nil || strings.ContainsAny(v.Query, "?#") || strings.TrimSpace(v.Title) == "" || len(v.Title) > 200 || (v.Query != "" && len(fields) == 0) {
+			return nil
+		}
+		query := fields.Encode()
+		if len(query) > 7000 || seen[query] {
+			return nil
+		}
+		seen[query] = true
+		views[i].Query = query
+	}
+	return views
 }
 
 func regular(dir, path string) bool {
@@ -175,7 +209,7 @@ func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMess
 }
 
 func (a *Apps) files(ctx context.Context) (any, error) {
-	names, e := command(ctx, a.Root, "git", "", "ls-files", "-z", "--", "AGENTS.md", "skills", "examples", ".agents/skills")
+	names, e := command(ctx, a.Root, "git", "ls-files", "-z", "--", "AGENTS.md", "skills", "examples", ".agents/skills")
 	if e != nil {
 		return nil, e
 	}

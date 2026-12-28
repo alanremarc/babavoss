@@ -10,3 +10,7 @@ node_modules/
 !/host/internal/adapters/inbound/httpapi/dist/.gitkeep
 /examples/*/dist/
 /skills/*/dist/
+
+/hud/dist/*
+!/hud/dist/.gitkeep
+**/babas/*/assets/build/

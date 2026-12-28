@@ -1,4 +1,4 @@
-// End-to-end authentication, bookmark and storage checks for the Voss composition.
+// End-to-end authentication, pin and storage checks for the Voss composition.
 package main
 
 import (
@@ -48,8 +48,8 @@ func TestPrivateBrowser(t *testing.T) {
 	call(`{"op":"library"}`, false, "", 401)
 	call(`{"op":"library"}`, true, "null", 403)
 	call(`{"op":"library"}`, true, "https://other.invalid", 403)
-	call(`{"op":"bookmark","url":"//other.invalid/path"}`, true, "", 400)
-	call(`{"op":"bookmark","url":"/b/project/work/list?q=a&q=b","title":"Compare","collection":"Work"}`, true, "", 200)
+	call(`{"op":"pin","url":"//other.invalid/path"}`, true, "", 400)
+	call(`{"op":"pin","url":"/b/project/work/list?q=a&q=b","title":"Compare"}`, true, "", 200)
 	call(`{"op":"storage.set","url":"/b/project/work/list","name":"pref","value":"compact"}`, true, "", 200)
 	if call(`{"op":"storage.get","url":"/b/personal/work/list","name":"pref"}`, true, "", 200) != "null" {
 		t.Fatal("preference crossed scopes")
@@ -58,8 +58,18 @@ func TestPrivateBrowser(t *testing.T) {
 	if !json.Valid([]byte(body)) || !strings.Contains(body, "Compare") || strings.Contains(body, "compact") {
 		t.Fatal(body)
 	}
-	call(`{"op":"forget","url":"/b/project/work/list?q=a&q=b"}`, true, "", 200)
+	call(`{"op":"pin","url":"/b/project/work/list?q=d","title":"Other"}`, true, "", 200)
+	call(`{"op":"pin","previous":"/b/project/work/list?q=a&q=b","url":"/b/project/work/list?q=d","title":"Compare"}`, true, "", 400)
+	call(`{"op":"pin","previous":"/b/project/work/list?q=a&q=b","url":"/b/project/work/elsewhere","title":"Compare"}`, true, "", 400)
+	call(`{"op":"pin","previous":"/b/project/work/list?q=a&q=b","url":"/b/project/work/list?q=c","title":"Unused"}`, true, "", 200)
+	call(`{"op":"pin","previous":"/b/project/work/list?q=a&q=b","url":"/b/project/work/list?q=e","title":"Compare"}`, true, "", 400)
+	body = call(`{"op":"library"}`, true, "", 200)
+	if !strings.Contains(body, "Compare") || !strings.Contains(body, "Other") || strings.Contains(body, "Unused") {
+		t.Fatal(body)
+	}
+	call(`{"op":"unpin","url":"/b/project/work/list?q=c"}`, true, "", 200)
+	call(`{"op":"unpin","url":"/b/project/work/list?q=d"}`, true, "", 200)
 	if call(`{"op":"library"}`, true, "", 200) != "[]" {
-		t.Fatal("bookmark remains")
+		t.Fatal("pin remains")
 	}
 }

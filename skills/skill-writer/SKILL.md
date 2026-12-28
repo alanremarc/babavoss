@@ -15,7 +15,7 @@ A skill works from its files alone. A Voss skill can also contain one or more ba
 
 - ~~Write SKILL.md from the request~~ → **Settle its cases first:** Write three requests that should start it and two near ones that should not, and let the person correct them. They decide the description, and often show that it is two skills, or none.
 - **Attend — The return journey:** For a baba, include a real example URL with the stable identifiers that survive sharing. Describe defaults, the source of truth and the result of missing data.
-- **Boundary:** Use baba-writer for the application contract and baba-ui for conventional interaction. A skill needs neither a session nor a running agent to explain a link.
+- **Boundary:** Use baba-writer for the application contract and baba-ui for the React starter. Link to the HTML shell, main.tsx, views and other sources. Exclude generated bundles. A skill needs neither a session nor a running agent to explain a link.
 
 ## When maintaining a legacy installation
 

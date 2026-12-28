@@ -1,0 +1,6 @@
+[
+  { "title": "All files", "query": "" },
+  { "title": "Instructions", "query": "type=AGENTS.md" },
+  { "title": "Skills", "query": "type=SKILL.md" },
+  { "title": "References", "query": "type=ref" }
+]

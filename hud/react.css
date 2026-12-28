@@ -1,0 +1,48 @@
+/* Each document includes only the Tailwind utilities found in its own browser graph. */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "./theme.css";
+
+@font-face {
+  font-family: "Inter Variable";
+  src: url("/voss/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@layer base {
+  button:enabled,
+  summary,
+  select {
+    cursor: pointer;
+  }
+  input,
+  textarea,
+  select,
+  button {
+    min-width: 0;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-1 outline-selection;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  [data-slot="dialog-content"]:not(#switcher) {
+    max-height: 92dvh;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+@utility pane {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* Match the background immediately when the OS switches palettes. */
+[data-changing-theme] * {
+  transition: none !important;
+}

@@ -1,11 +1,10 @@
-// Package player coordinates navigation, private metadata, observations and explicit handoffs.
+// Package player coordinates navigation, private metadata and observations.
 package player
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -18,8 +17,6 @@ import (
 type Player struct {
 	ports.Applications
 	Data ports.Personal
-	T3   ports.Conversations
-	Base string
 	mu   sync.Mutex
 }
 
@@ -51,23 +48,36 @@ func parse(raw string) (string, map[string]any, error) {
 }
 
 func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
-	switch r.Op {
-	case "library":
+	if r.Op == "library" {
 		return p.Data.Library()
-	case "threads":
-		return p.T3.Threads(ctx)
 	}
 	id, frame, e := parse(r.URL)
 	if e != nil {
 		return nil, e
 	}
-	if len(r.Title) > 300 || len(r.Collection) > 120 {
-		return nil, errors.New("title or collection too long")
+	if len([]rune(r.Title)) > 300 {
+		return nil, errors.New("title too long")
 	}
 	switch r.Op {
-	case "visit", "bookmark":
+	case "visit":
 		return true, p.Data.Save(r.Op, r.URL, r.Entry)
-	case "forget":
+	case "pin":
+		if r.Previous != "" {
+			previous, _, err := parse(r.Previous)
+			if err != nil || previous != id {
+				return nil, errors.New("invalid starting pin")
+			}
+		}
+		r.Title = strings.TrimSpace(r.Title)
+		if r.Title == "" {
+			return nil, errors.New("enter a view name")
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return true, p.Data.Pin(r.Previous, r.Entry)
+	case "unpin":
+		p.mu.Lock()
+		defer p.mu.Unlock()
 		return true, p.Data.Remove("bookmark", r.URL)
 	case "storage.get", "storage.set":
 		if !key.MatchString(r.Name) {
@@ -85,6 +95,13 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 	case "observe":
 		p.mu.Lock()
 		defer p.mu.Unlock()
+		pin, err := p.Data.Read("bookmark", r.URL)
+		if err != nil {
+			return nil, err
+		}
+		if len(pin) == 0 || string(pin) == "null" {
+			return nil, errors.New("view is no longer pinned")
+		}
 		result, err := p.Observe(ctx, id, frame)
 		if err == nil {
 			for _, signal := range result.Attention {
@@ -121,36 +138,6 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			return false, nil
 		}
 		return true, p.Data.Save("seen", r.URL, obs)
-	case "link":
-		threads, err := p.T3.Threads(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, thread := range threads {
-			if thread.ID == r.Thread {
-				return true, p.Data.Save("link", r.URL+"#"+r.Thread, r.Entry)
-			}
-		}
-		return nil, errors.New("thread outside this project")
-	case "send":
-		if strings.TrimSpace(r.Message) == "" || len(r.Message) > 16000 {
-			return nil, errors.New("enter a question of up to 16000 bytes")
-		}
-		if r.Thread != "" && !key.MatchString(r.Thread) {
-			return nil, errors.New("invalid thread")
-		}
-		if strings.HasPrefix(r.Thread, "-") {
-			return nil, errors.New("invalid thread")
-		}
-		id, err := p.T3.Send(ctx, r.Thread, r.Message+"\n\nView: "+p.Base+r.URL)
-		if err != nil {
-			return nil, err
-		}
-		r.Thread = id
-		if e := p.Data.Save("link", r.URL+"#"+id, r.Entry); e != nil {
-			return nil, fmt.Errorf("sent but link failed: %w", e)
-		}
-		return r.Entry, nil
 	}
 	return nil, errors.New("unknown operation")
 }

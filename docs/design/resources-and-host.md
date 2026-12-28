@@ -17,7 +17,7 @@ A framing can span a whole content library or focus on a single paragraph. The l
 
 A local file can play the same role as a library draft. Even a blank canvas can produce an ordinary drawing file with its own address. A baba can keep an unsaved recovery copy in private storage. A link to the drawing conveys only what its source can supply.
 
-Voss can retain personal browser data independently of the work. Clearing a bookmark, closing a tab or removing a baba leaves the referenced resources intact. Clearing private storage can remove preferences and local recovery copies.
+Voss can retain personal browser data independently of the work. Clearing a pin, closing a tab or removing a baba leaves the referenced resources intact. Clearing private storage can remove preferences and local recovery copies.
 
 ## Concurrent work
 
@@ -50,7 +50,7 @@ A baba can supply `baba.js` alongside `index.html`. Voss invokes its functions o
 
 | Use | Input | Result |
 | --- | --- | --- |
-| Observe a bookmarked framing | Frame and authorized reads | Current description and [attention signals](hud-and-threads.md#attention-while-closed) |
+| Observe a pinned framing | Frame and authorized reads | Current description and [attention signals](hud.md#attention-while-closed) |
 | Save through a domain operation | Article reference, expected revision and proposed patch | Source receipt, conflict, refusal or unknown outcome |
 | Expose a specialized query to an agent | Resource references and query parameters | Domain data available to that caller |
 

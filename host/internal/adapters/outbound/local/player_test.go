@@ -1,8 +1,7 @@
-// Tests the file, QuickJS, T3 and notebook boundaries on disposable resources.
+// Tests the file, QuickJS, personal store and notebook boundaries on disposable resources.
 package local
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"os"
@@ -35,6 +34,17 @@ func TestDiscoveryAndObservation(t *testing.T) {
 	a, e := Discover(base, data)
 	if e != nil || len(a.List()) != 2 {
 		t.Fatal(e)
+	}
+	for _, baba := range a.List() {
+		if baba.Folder != app {
+			t.Fatalf("expected relative application folder, got %q", baba.Folder)
+		}
+		if strings.HasPrefix(baba.ID, "project/") && baba.Project != filepath.Base(base) {
+			t.Fatal("missing project name")
+		}
+		if strings.HasPrefix(baba.ID, "personal/") && baba.Project != "" {
+			t.Fatal("personal app was attributed to project")
+		}
 	}
 	for _, scope := range []string{"personal", "project"} {
 		id := scope + "/news/report"
@@ -90,27 +100,55 @@ func TestNotebookHistory(t *testing.T) {
 	}
 }
 
-func TestThreadBoundary(t *testing.T) {
+func TestLibraryOnlyExposesViewRecords(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "personal.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	const url = "/b/project/news/report"
+	for _, kind := range []string{"bookmark", "visit", "observation", "seen", "stale", "link", "storage/project/news/report", "unknown"} {
+		if err := store.Save(kind, url, kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	records, err := store.Library()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"bookmark": true, "visit": true, "observation": true, "seen": true, "stale": true}
+	for _, row := range records.([]map[string]any) {
+		kind := row["kind"].(string)
+		if !want[kind] {
+			t.Fatalf("unexpected record %q", kind)
+		}
+		delete(want, kind)
+	}
+	if len(want) != 0 {
+		t.Fatal("missing records", want)
+	}
+	if raw, err := store.Read("link", url); err != nil || string(raw) != `"link"` {
+		t.Fatal("existing data was modified", err)
+	}
+}
+
+func TestNamedViews(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("PATH", dir)
-	script := `#!/bin/sh
-case "$2" in
-list) echo '[{"threadId":"allowed","title":"Review","status":"running"}]' ;;
-start|send) read -r message; test "$message" = "hello" || exit 1; echo '{"threadId":"created"}' ;;
-*) exit 1 ;;
-esac`
-	if e := os.WriteFile(filepath.Join(dir, "t3"), []byte(script), 0700); e != nil {
-		t.Fatal(e)
+	write := func(data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "views.json"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	bridge := T3{dir}
-	ctx := context.Background()
-	if _, e := bridge.Send(ctx, "unknown", "hello\n"); e == nil {
-		t.Fatal("foreign thread")
+	write(`[{"title":"Default","query":""},{"title":"Compare","query":"selected=47&selected=12&group=New%20York"}]`)
+	views := namedViews(dir)
+	if len(views) != 2 || views[0].Query != "" || views[1].Query != "group=New+York&selected=47&selected=12" {
+		t.Fatal(views)
 	}
-	for id, want := range map[string]string{"": "created", "allowed": "allowed"} {
-		got, e := bridge.Send(ctx, id, "hello\n")
-		if e != nil || got != want {
-			t.Fatal(got, e)
+	for _, bad := range []string{`[{"title":"One"},{"title":"Two"}]`, `[{"title":"Bad","query":"?outside#test"}]`, `[{"title":" " }]`, `not JSON`} {
+		write(bad)
+		if namedViews(dir) != nil {
+			t.Fatal("accepted invalid views", bad)
 		}
 	}
 }

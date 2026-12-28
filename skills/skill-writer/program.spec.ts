@@ -238,6 +238,7 @@ describe("the skills of this repository", () => {
     const paths = all
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(join(REPO, folder).length + 1))
+      .filter((path) => !/^babas\/[^/]+\/assets\/build\//.test(path))
       .filter((path) => path === "SKILL.md" || PARTS.some((part) => path.startsWith(`${part}/`)))
     const texts = new Map(await Promise.all(paths.map(async (path) => [path, await readFile(join(REPO, folder, path), "utf8")] as const)))
 
@@ -348,6 +349,7 @@ describe("a skill's view", () => {
     const a = await opened()
 
     expect((await a.facts()).files.map((file) => file.path)).toEqual(["SKILL.md", "references/steps.md"])
+    a.files["skills/release/babas/runs/assets/build/app.js"] = "generated"
     a.files["skills/release/scripts/deep/go.sh"] = "true"
     expect((await a.facts()).files.map((file) => file.path)).toEqual(["SKILL.md", "references/steps.md", "scripts/deep/go.sh"])
   })
@@ -463,6 +465,7 @@ describe("a proposal", () => {
     [{ ...EDIT, file: "references/no.md" }, ["there is no references/no.md"]],
     [{ ...EDIT, file: "../../etc/passwd" }, ["must be SKILL.md, or a path in"]],
     [{ ...EDIT, file: "references/../../x.md" }, ["must be SKILL.md, or a path in"]],
+    [{ ...EDIT, file: "babas/runs/assets/build/app.js" }, ["generated bundle"]],
     [{ ...EDIT, file: "program.ts" }, ["must be SKILL.md, or a path in"]],
     [{ ...EDIT, delete: true }, ["takes no old="]],
     [{ ...EDIT, note: "n9" }, ["there is no note n9"]],

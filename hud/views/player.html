@@ -1,57 +1,11 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Voss</title>
-    <link rel="stylesheet" href="/voss/ui.css" />
-    <script defer src="/voss/player.js"></script>
-  </head>
-  <body>
-    <main id="login" hidden class="box stack">
-      <span class="brand"><i></i> Voss</span>
-      <h1>Connect this browser</h1>
-      <p class="muted">Approve access on your desktop to open your views, connected resources and T3 conversations.</p>
-      <div id="pending" hidden role="status">
-        <p>Check that the number in the desktop dialog matches this one.</p>
-        <strong id="number"></strong>
-        <small>Waiting for approval…</small>
-      </div>
-      <button id="access" class="primary">Request access</button>
-      <button id="stop" hidden>Cancel request</button>
-      <span id="accessError" hidden class="error" role="alert"></span>
-      <details id="fallback">
-        <summary>Use an access token</summary>
-        <form class="stack">
-          <small>For a host without a desktop, run <code>voss token</code> in the checkout.</small>
-          <input id="token" aria-label="Access token" type="password" autocomplete="off" required />
-          <button>Connect with token</button>
-        </form>
-      </details>
-    </main>
-    <div id="shell" hidden>
-      <header class="bar" id="top">
-        <a href="/" class="brand" title="Home"><i></i>Voss</a>
-        <button id="switch" class="ghost">Browse</button><strong class="grow" id="label"></strong>
-        <button id="signals" hidden>Needs attention</button><button class="ghost" id="copy">Copy link</button
-        ><button id="save">Save view</button> <button class="primary" id="ask">Ask T3</button
-        ><button class="ghost" id="lock">Lock</button>
-      </header>
-      <div id="workspace">
-        <main id="surface"></main>
-        <aside id="side" hidden></aside>
-      </div>
-    </div>
-    <dialog id="bookmark">
-      <form class="stack">
-        <h2>Save this perspective</h2>
-        <input id="name" aria-label="Bookmark title" required maxlength="200" placeholder="Title" />
-        <input id="group" aria-label="Collection" maxlength="100" placeholder="Collection" />
-        <div class="bar">
-          <button class="primary">Save</button><button type="button" class="ghost" id="cancel">Cancel</button>
-        </div>
-      </form>
-    </dialog>
-    <div id="notice" role="status" hidden></div>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baba Voss</title>
+  <link rel="stylesheet" href="/voss/player.css">
+  <script nonce="__STYLE_NONCE__" defer src="/voss/player.js"></script>
+</head>
+<body><div id="root"></div></body>
 </html>

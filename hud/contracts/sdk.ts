@@ -1,0 +1,24 @@
+// Browser contract shared by the SDK, the player bridge and authored React babas.
+export type Frame = Readonly<Record<string, string | readonly string[] | undefined>>
+export type Patch = Record<string, string | readonly string[] | null>
+export interface Description {
+  title: string
+  attention?: readonly { key: string; reason: string; url: string }[]
+}
+export interface BrowserSDK {
+  ready: Promise<void>
+  frame: {
+    current(): Frame
+    subscribe(listener: () => void): () => void
+    update(patch: Patch, options?: { replace?: boolean }): Promise<void>
+  }
+  hud: { describe(value: Description, frame?: Frame): Promise<boolean>; dirty(value: boolean): Promise<void> }
+  open(url: string): Promise<void>
+  host: { read<T>(name: string, input?: unknown): Promise<T>; write<T>(name: string, input: unknown): Promise<T> }
+  storage: { get<T>(name: string): Promise<T | null>; set(name: string, value: unknown): Promise<void> }
+}
+declare global {
+  interface Window {
+    voss: BrowserSDK
+  }
+}

@@ -1,10 +1,9 @@
 // Small marks shared by the views: a place's square and name, a session's avatar and title, a program's launcher, the dot of unseen work, and a link inside the HUD
 
-import { useMemo } from "react"
+import { Mark } from "../ui/mark.tsx"
 import type { ComponentProps, CSSProperties } from "react"
 import { PlusIcon } from "lucide-react"
 import type { SessionSummary } from "../contracts/index.ts"
-import { AVATAR_OUTLINE, AVATAR_RADIUS, avatarShape } from "../core/avatar.ts"
 import { isModifiedClick } from "../core/keys.ts"
 import type { Place } from "../core/places.ts"
 import { formatRoute } from "../core/routes.ts"
@@ -41,22 +40,7 @@ export function PlaceName({ place, className, branchClassName }: { readonly plac
 
 /** The picture that follows from a session's id. */
 export function SessionAvatar({ sessionId, className }: { readonly sessionId: string; readonly className?: string }) {
-  const { hue, isDeep, path, cut } = useMemo(() => avatarShape(sessionId), [sessionId])
-
-  return (
-    <svg
-      aria-hidden
-      data-slot="session-avatar"
-      data-deep={isDeep || undefined}
-      viewBox={`${-AVATAR_RADIUS} ${-AVATAR_RADIUS} ${AVATAR_RADIUS * 2} ${AVATAR_RADIUS * 2}`}
-      style={{ "--hue": hue } as CSSProperties}
-      className={cn("size-4 shrink-0", className)}
-    >
-      <circle r={AVATAR_RADIUS} fill="var(--disc)" />
-      <path d={path} fill="var(--shape)" stroke="var(--shape)" strokeWidth={AVATAR_OUTLINE} strokeLinejoin="round" />
-      {cut && <path d={cut} fill="var(--disc)" />}
-    </svg>
-  )
+  return <Mark id={sessionId} className={className} />
 }
 
 /** A session: its avatar and its title. */

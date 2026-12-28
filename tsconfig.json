@@ -1,6 +1,10 @@
 {
   "compilerOptions": {
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "target": "ESNext",
     "jsx": "react-jsx",
     "module": "Preserve",
@@ -16,8 +20,27 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": [
+      "bun"
+    ],
+    "paths": {
+      "@voss/baba": [
+        "./hud/baba.ts"
+      ]
+    }
   },
-  "include": ["hud", "tests", "scripts"],
-  "exclude": ["**/node_modules/**", "**/dist/**"]
+  "include": [
+    "hud",
+    "tests",
+    "scripts",
+    "examples/*/babas/**/*.ts",
+    "examples/*/babas/**/*.tsx",
+    "skills/*/babas/**/*.tsx",
+    "skills/*/babas/**/*.ts",
+    "skills/baba-ui/assets/starter/**/*.tsx"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**"
+  ]
 }

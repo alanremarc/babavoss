@@ -44,6 +44,12 @@ func TestRefreshAndReadingAreIndependent(t *testing.T) {
 	call := func(op string, v json.RawMessage) (any, error) {
 		return p.Run(t.Context(), domain.Request{Entry: domain.Entry{URL: address}, Op: op, Value: v})
 	}
+	if _, e := call("observe", nil); e == nil {
+		t.Fatal("unbound observation")
+	}
+	if err := db.Save("bookmark", address, domain.Entry{URL: address, Title: "Issues"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, e := call("observe", nil); e != nil {
 		t.Fatal(e)
 	}
@@ -87,5 +93,19 @@ func TestFrameValues(t *testing.T) {
 	ids := f["selected"].([]string)
 	if ids[0] != "47" || ids[1] != "12" {
 		t.Fatal(ids)
+	}
+}
+
+func TestUnsupportedOperationsLeaveLibraryUnchanged(t *testing.T) {
+	db := memory{values: map[string]json.RawMessage{}}
+	p := Player{Data: db}
+	for _, op := range []string{"threads", "link", "send"} {
+		_, err := p.Run(t.Context(), domain.Request{Op: op, Entry: domain.Entry{URL: "/b/project/repository/promptware"}})
+		if err == nil || err.Error() != "unknown operation" {
+			t.Fatalf("%s: %v", op, err)
+		}
+	}
+	if len(db.values) != 0 {
+		t.Fatal("unexpected write")
 	}
 }

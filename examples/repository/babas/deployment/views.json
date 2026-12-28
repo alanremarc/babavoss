@@ -1,0 +1,6 @@
+[
+  { "title": "Latest release", "query": "" },
+  { "title": "Failed releases", "query": "result=failure" },
+  { "title": "Checks", "query": "stage=ci" },
+  { "title": "Pages", "query": "stage=site" }
+]

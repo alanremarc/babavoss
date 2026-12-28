@@ -13,6 +13,7 @@ const FOLDER = /^(?:\.(?:claude|agents|codex)\/)?skills\/([a-z0-9]+(?:-[a-z0-9]+
 
 /** The parts of a skill that an agent reads or runs. A program, a screen and a build beside them are code. */
 const PARTS = ["references", "scripts", "assets", "babas"] as const
+const GENERATED = /^babas\/[^/]+\/assets\/build(?:\/|$)/
 const FILE = new RegExp(`^(?:SKILL\\.md|(?:${PARTS.join("|")})/.+)$`)
 
 const LIST = "List the skill's files"
@@ -153,6 +154,7 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
 
     for (const name of (await list(dir)) ?? []) {
       const path = `${dir}/${name}`
+      if (GENERATED.test(path)) continue
       // A listing gives names alone. A name without a dot is a folder, or else a file.
       const inner = name.startsWith(".") ? [] : name.includes(".") ? [path] : await walk(path).catch(() => [path])
 
@@ -376,7 +378,9 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
         const note = given.note === undefined ? undefined : pick("note", state.notes, "note")
         const isKnown = facts.files.some((one) => one.path === file)
 
-        if (file && !isKnown && (!FILE.test(file) || file.split("/").some((part) => part === "" || part.startsWith(".")))) {
+        if (GENERATED.test(file)) {
+          gaps.push("file= points to a generated bundle. Edit the baba source instead.")
+        } else if (file && !isKnown && (!FILE.test(file) || file.split("/").some((part) => part === "" || part.startsWith(".")))) {
           gaps.push(`file= must be SKILL.md, or a path in ${PARTS.map((part) => `${part}/`).join(", ")}`)
         } else if (isDelete) {
           if (old !== null || next !== null) {

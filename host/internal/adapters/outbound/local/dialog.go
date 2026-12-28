@@ -24,7 +24,7 @@ const appleScript = `on run args
 end run`
 
 func (Desktop) Decide(ctx context.Context, number string) (domain.Decision, error) {
-	text := question + "\n\nMatch " + number + " in the browser. Approve only a request you started.\n\nAccess includes your views, connected resources and T3 conversations."
+	text := question + "\n\nMatch " + number + " in the browser. Approve only a request you started.\n\nAccess includes your views and connected resources."
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "linux":

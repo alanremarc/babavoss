@@ -38,9 +38,9 @@ Stable resource identifiers survive reordering. If article 12 leaves the result,
 | Change a filter repeatedly while typing | The baba can replace the current history entry until the next distinct navigation. |
 | Use Back or Forward | Voss restores the addressed framing. The baba renders it against available observations. |
 | Save an article | The library records a change. The same URL can now yield a different view. |
-| Copy the link into a thread | The link retains the framing at the moment of copying. Later navigation leaves the message unchanged. |
+| Copy the link | The link retains the framing at the moment of copying. Later navigation leaves the copied URL unchanged. |
 
-Navigation alone performs no domain write, sends no prompt and grants no capability. Back can restore a comparison. Undoing an edit belongs to the source that accepted it.
+Navigation alone performs no domain write and grants no capability. Back can restore a comparison. Undoing an edit belongs to the source that accepted it.
 
 ## What survives a link
 

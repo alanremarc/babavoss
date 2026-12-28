@@ -2,7 +2,7 @@
 
 **A baba is a programmed, interactive view of the world for a human.** Its author defines what a person can see and do. A URL selects one perspective. A skill gives an agent the vocabulary to offer that perspective at the right moment.
 
-**Voss is a personal browser for these views.** It serves babas and the browser SDK, keeps useful perspectives within reach and connects them to conversations with agents.
+**Voss is a personal browser for these views.** It serves babas and the browser SDK, keeps useful perspectives within reach and highlights changes that deserve attention.
 
 > **Design status** — This document and the linked contracts describe the target system. The released software uses an earlier architecture. URLs, SDK calls and package layouts below are proposed interfaces.
 
@@ -14,7 +14,7 @@ An editor asks an agent which articles in the *Atlas* library are losing readers
 https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling
 ```
 
-The editor opens a chart of declining readership across the whole library. She narrows it to education, selects two articles and asks the agent, *What changed for these two?* The HUD can include the URL her gestures produced.
+The editor opens a chart of declining readership across the whole library. She narrows it to education, selects two articles and asks the agent, *What changed for these two?* She copies the URL from the HUD and shares it with her question.
 
 ```text
 https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47
@@ -35,14 +35,14 @@ Next month the editor opens the first link again. The question is the same. The 
                            └──── Resources ───────┘
 ```
 
-A person owns their Voss environment and their agents. The work can be shared. One piece of work can involve many resources, babas and threads. Two unrelated concerns can involve the same article. Voss requires no common work record to connect them.
+A person owns their Voss environment and their agents. The work can be shared. One piece of work can involve many resources and babas. Two unrelated concerns can involve the same article. Voss requires no common work record to connect them.
 
 | What persists | Where it lives |
 | --- | --- |
 | The articles, edits, decisions and their history | Resources in the systems that own the work |
 | A choice of scope, filters, comparison and focus | The URL |
 | The instrument and the vocabulary for addressing it | The baba and any accompanying skill |
-| Bookmarks, attention signals, preferences and links to conversations | The person's Voss instance |
+| Pins, visits, attention signals and preferences | The person's Voss instance |
 | Conversation, instructions and agent continuity | The agent harness |
 
 Opening a URL requires no prior visit or saved session. Closing the last tab can discard the entire running application. The same URL, compatible code and access to the same sources are sufficient to ask the question again.
@@ -56,7 +56,7 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 | **Baba** | A web application with an `index.html` entrypoint. It defines what a person can perceive and do in a domain. |
 | **Resource** | An addressable part of the world, such as a library, article, draft or saved query. Its source defines its identity and history. |
 | **Framing** | The choices encoded in a baba URL that determine how to encounter resources. The SDK calls these values the **frame**. |
-| **View** | What the baba presents for a framing, given current observations and access. |
+| **View** | What a baba presents for a framing. A **named view** is a framing the baba makes available directly in the picker. |
 | **Reframing** | Changing the perspective, within one baba or by opening another. |
 | **Meta-framing** | Examining and organizing the perspectives themselves, such as deciding which questions to keep in the HUD. |
 | **Skill** | A directory rooted at `SKILL.md` that gives an agent domain knowledge, including the meaning of baba URLs. It can contain zero or more babas. |
@@ -65,14 +65,14 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 | **Host** | The part of Voss that mediates access to the surrounding system and can run optional functions from `baba.js`. |
 | **HUD** | The personal interface for navigating, saving and comparing framings across work. |
 | **Browser grant** | Permission for one browser profile to use a Voss instance, approved on the host desktop. |
-| **Bookmark** | A URL saved in the HUD, optionally with a personal title and associations. |
+| **Pin** | A framing URL kept in the HUD under a personal name. |
 | **Attention signal** | An observed condition, a reason it matters and a URL at which to examine it. |
-| **Thread** | An addressable conversation with an agent, owned by a harness such as T3 Code. |
 
 ## 4. Contracts
 
 - [Framing and URLs](design/framing.md) — identity, navigation, live questions and fixed evidence
 - [Babas and the SDK](design/babas-and-sdk.md) — packaging, browser lifecycle and the interface served by Voss
 - [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
-- [HUD and threads](design/hud-and-threads.md) — personal attention, cross-device access and two-way exchange with agents
+- [Object map](design/objects.md) — object identity, relationships, attributes and actions
+- [HUD](design/hud.md) — the picker, navigation, personal attention and cross-device access
 - [Monorepo profile](design/monorepo.md) — browser grants, bundled examples and migration boundary

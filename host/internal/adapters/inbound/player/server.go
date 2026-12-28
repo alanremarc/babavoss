@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -89,11 +90,31 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 			w.Write(b)
 		}
 	}
-	mux.HandleFunc("GET /{$}", serve("views/player.html"))
-	mux.HandleFunc("GET /b/{scope}/{pkg}/{baba}", serve("views/player.html"))
-	mux.HandleFunc("GET /voss/sdk.js", serve("adapters/sdk.js"))
+	// The HUD's Radix dialogs install a scoped scroll-lock style at runtime.
+	shell := func(w http.ResponseWriter, r *http.Request) {
+		html, err := fs.ReadFile(files, "views/player.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		nonce := rand.Text()
+		h := w.Header()
+		h.Set("Content-Security-Policy", h.Get("Content-Security-Policy")+"; style-src 'self' 'nonce-"+nonce+"'")
+		h.Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, strings.Replace(string(html), "__STYLE_NONCE__", nonce, 1))
+	}
+	mux.HandleFunc("GET /{$}", shell)
+	mux.HandleFunc("GET /b/{scope}/{pkg}/{baba}", shell)
+	mux.HandleFunc("GET /voss/sdk.js", serve("dist/sdk.js"))
+	mux.HandleFunc("GET /voss/player.css", serve("dist/player.css"))
+	mux.HandleFunc("GET /voss/ui.js", serve("dist/ui.js"))
 	mux.HandleFunc("GET /voss/ui.css", serve("ui/voss.css"))
-	mux.HandleFunc("GET /voss/player.js", serve("views/player.js"))
+	mux.HandleFunc("GET /voss/player.js", serve("dist/player.js"))
+	mux.HandleFunc("GET /voss/inter.woff2", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		serve("dist/inter.woff2")(w, r)
+	})
+	mux.HandleFunc("GET /voss/licenses.txt", serve("dist/licenses.txt"))
 	// The opaque iframe omits cookies for module imports. Each installation
 	// has a random browser asset root. Only its public assets are CORS-readable.
 	type entry struct {

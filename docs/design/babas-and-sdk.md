@@ -26,55 +26,28 @@ editorial/
 | Browser | The selected `index.html`, its assets and the SDK served by Voss |
 | Host | An optional [`baba.js`](resources-and-host.md#optional-host-functions) for operations outside the browser |
 
-Personal babas are available across projects. A project can supply its own scope, such as `atlas-team`. The launcher can prefer that scope inside the project. A resolved URL includes the scope, so a later lookup from another directory still addresses the same application. A missing registration leaves the link unresolved. A similarly named installation in another scope cannot take its place.
+Personal babas are available across projects. A project can supply its own scope, such as `atlas-team`. The picker can prefer that scope inside the project. A resolved URL includes the scope, so a later lookup from another directory still addresses the same application. A missing registration leaves the link unresolved. A similarly named installation in another scope cannot take its place.
 
 A single page, a generated document and a compiled web application share the same entrypoint. Voss serves browser-ready files. It has no application build step or required client package. The host keeps private files, including its function entrypoint, out of the files served to the browser.
 
-## One page
+## Conventional React application
 
-This small baba compares the readership of two articles using figures embedded in the page. A person can change the measure and share the resulting URL. The example uses only the SDK and browser APIs.
+The HUD and conventional babas share React 19, TypeScript, Tailwind CSS 4, Lucide React, and the repository's shadcn-style primitives built on Radix UI. Each document has its own React root. A shared theme supplies Inter, type sizes, appearance, spacing and interaction states. The SDK remains the runtime boundary for every stack.
 
-```html
-<!doctype html>
-<html lang="en">
-  <meta charset="utf-8">
-  <title>Atlas readership</title>
-  <label>Measure
-    <select id="measure">
-      <option value="readers">Readers</option>
-      <option value="returns">Returning readers</option>
-    </select>
-  </label>
-  <p id="comparison"></p>
-  <script src="/voss/sdk.js"></script>
-  <script type="module">
-    const voss = window.voss
-    await voss.ready
-    const measure = document.querySelector("#measure")
-    const comparison = document.querySelector("#comparison")
-    const figures = { readers: [820, 640], returns: [92, 130] }
-
-    function render() {
-      const key = voss.frame.current().measure ?? "readers"
-      if (typeof key !== "string" || !Object.hasOwn(figures, key)) {
-        measure.selectedIndex = -1
-        comparison.textContent = "Unknown measure. Choose one above."
-        return
-      }
-      measure.value = key
-      const [a, b] = figures[key]
-      comparison.textContent = `Article 12 · ${a}     Article 47 · ${b}`
-      voss.hud.describe({ title: measure.selectedOptions[0].textContent })
-    }
-
-    measure.onchange = () => voss.frame.update({ measure: measure.value })
-    voss.frame.subscribe(render)
-    render()
-  </script>
-</html>
+```text
+babas/explorer/
+├── index.html
+├── main.tsx
+├── views.json           optional
+├── baba.js              optional headless observer
+└── assets/build/        generated browser assets
+    ├── app.js
+    └── app.css
 ```
 
-The same page can read figures from an authorized source. The framing language stays the same when the data moves.
+Bun compiles each browser entrypoint and the Tailwind utilities used by its source graph before the player starts. The application HTML loads the stylesheet, the host's SDK and the application bundle. The Voss host serves those files without compiling code. The source and private observer stay outside the asset directory.
+
+The build-time import `@voss/baba` supplies typed SDK access, React hooks and shared UI components. A view subscribes to the current frame. The captured frame accompanies asynchronous descriptions so late results cannot describe a different navigation. A document can also use the SDK directly from a single HTML page.
 
 ## Browser contract
 
@@ -83,13 +56,25 @@ Voss owns the visible URL, history and HUD. The baba runs inside an isolated ifr
 | Interface | Responsibility |
 | --- | --- |
 | `voss.frame` | Read the frame, change it and observe navigation in either direction |
-| `voss.hud` | Describe the view with a title, optional context, resource references and attention signals |
+| `voss.hud` | Report a view title, optional attention signals and pending edits |
 | `voss.open` | Request navigation to another addressed view, including one in a different baba |
 | `voss.host` | Request authorized resource operations or invoke a named host function |
-| `voss.agent` | Bring a proposed question and the current framing to the HUD for a new or existing thread |
 | `voss.storage` | Store private preferences and application data scoped to the person and registered baba |
 
-Only framing and presentation are intrinsic to opening a view. A baba can run without agent integration, host functions or private storage. The HUD can always copy the URL, even when the baba supplies no description.
+Only framing and presentation are intrinsic to opening a view. A baba can run without host functions or private storage. The HUD can always copy the URL, even when the baba supplies no description.
+
+## Named views
+
+An optional sibling `views.json` contains an ordered list of view titles and query strings. The registry combines each query with the owning baba's path. An empty query names its default view. The registry exposes these entries before the application runs. Opening a named view has the same effect as following the corresponding URL directly.
+
+```json
+[
+  { "title": "Latest release", "query": "" },
+  { "title": "Failed releases", "query": "result=failure" }
+]
+```
+
+A query contains only URL-encoded fields, without a leading question mark, fragment, or destination path. A malformed list leaves the application accessible by its default URL. The title of a personal pin takes priority over the supplied name. Views without either name use the title reported by the running baba.
 
 ## Navigation contract
 
@@ -104,11 +89,14 @@ const frame = voss.frame.current()
 const report = await readReport(frame)
 voss.hud.describe({
   title: report.title,
-  context: report.summary,
-  resources: report.articles
+  attention: report.attention
 }, frame)
 ```
 
 Here `readReport` belongs to the explorer. The SDK carries its description without having to understand the report.
 
 Leaving the document retires its SDK connection. A new document obtains its own connection and reads its initial frame from the URL.
+
+## Standalone HTML
+
+Alongside the SDK, Voss serves a stylesheet at `/voss/ui.css` and an optional browser script at `/voss/ui.js`. The latter exposes `vossUI` with the HUD's icons, navigation groups, counted lists, selected rows, keyboard selection and detail controls. The baba supplies the domain objects, labels, selection and callbacks. The components perform no host calls, navigation or persistence on their own.
