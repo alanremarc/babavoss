@@ -1,82 +1,76 @@
 # Baba Voss
 
-**Baba Voss is a personal runtime for interactive boards. A baba is a shared instrument of work for a person and their agents.** Either can start the work, carry it forward alone or join the other on the same board.
+**A baba is a programmed, interactive view of the world for a human.** Its author defines what a person can see and do. A URL selects one perspective. A skill gives an agent the vocabulary to offer that perspective at the right moment.
 
-> **Design status** — This is the target architecture. The package layout, function signatures and CLI examples describe the intended contracts. The current release implements an earlier design.
+**Voss is a personal browser for these views.** It serves babas and the browser SDK, keeps useful perspectives within reach and connects them to conversations with agents.
 
-## 1. Working on one board
+> **Design status** — This document and the linked contracts describe the target system. The released software uses an earlier architecture. URLs, SDK calls and package layouts below are proposed interfaces.
 
-The **screen** helps a person work on one board. The **HUD** helps them see across all their boards and decide where to turn next. A **thread** is where they can bring an agent into the work.
+## 1. A question worth keeping
 
-Consider *A morning in Madrid*, a Spanish listening lesson.
+An editor asks an agent which articles in the *Atlas* library are losing readers. The agent knows the library's tools and the URL language of its explorer baba. Part of the answer is a link.
 
-1. A teacher opens the listening baba from the HUD, creates a session and spends the morning arranging excerpts and writing exercises. Each accepted edit is saved. No agent is running.
-2. The teacher asks an agent to find a different opening for the market scene. The agent reads the board, adds alternatives and shares a link to the comparison. The teacher continues editing the station scene.
-3. The teacher keeps the new recording, saves an alternative for a later exercise on tone and asks the agent to finish the transcript. The board remains editable.
-4. Later the library replaces a recording. The HUD shows which lesson needs attention and why. Opening the entry goes straight to the affected excerpt.
+```text
+https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling
+```
 
-Initiative shifts without changing the address, transferring ownership or entering a different mode. An agent can also prepare the initial board and bring it into a conversation. A person can finish the entire lesson without ever sending it to a thread.
+The editor opens a chart of declining readership across the whole library. She narrows it to education, selects two articles and asks the agent, *What changed for these two?* The HUD can include the URL her gestures produced.
+
+```text
+https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47
+```
+
+The agent can read the source data with its own tools. The editor can open article 12 in a second baba, spend the afternoon rewriting it and save the draft directly to the library. Neither participant needs to wait for the other to take a turn.
+
+Next month the editor opens the first link again. The question is the same. The articles can be different.
 
 ## 2. System boundary
 
 ```text
-      Person ◄──────── threads and links ────────► Agent ◄── Skill
-         │                                          │
-        HUD                                     CLI / HTTP
-    ┌────┴──────┐                                   │
- All boards   Open screen                           │
-    │           └───────── views and actions ────────┘
- summaries                       │
-    └────────────── Voss on a personal host
-                    ├─ invokes baba.js
-                    ├─ serves screen/index.html
-                    ├─ persists sessions and indexes their summaries
-                    └─ mediates access to external resources
+       Person ◄──── conversation and URLs ────► Agent ◄── Skill
+          │                                       │
+     Voss HUD ◄── SDK ──► Baba                Agent tools
+                           │                      │
+                       Voss host                  │
+                           └──── Resources ───────┘
 ```
 
-**Serverless** describes the execution model of a baba. One Voss host runs many babas. Each supplies functions that Voss invokes on demand. A baba has no server process, listening port or database lifecycle of its own.
+A person owns their Voss environment and their agents. The work can be shared. One piece of work can involve many resources, babas and threads. Two unrelated concerns can involve the same article. Voss requires no common work record to connect them.
 
-| Boundary | What it owns |
+| What persists | Where it lives |
 | --- | --- |
-| Agent harness, such as T3 Code | Threads, turns, delegation and delivery of messages |
-| Skill | The practice for a domain, including which boards fit the work |
-| Baba | The framing of a domain, valid changes, detailed views and reasons for attention |
-| Voss | Session addresses, execution, persistence, synchronization, the HUD and access to the host |
-| External system | The resources it manages and the conditions under which they can change |
+| The articles, edits, decisions and their history | Resources in the systems that own the work |
+| A choice of scope, filters, comparison and focus | The URL |
+| The instrument and the vocabulary for addressing it | The baba and any accompanying skill |
+| Bookmarks, attention signals, preferences and links to conversations | The person's Voss instance |
+| Conversation, instructions and agent continuity | The agent harness |
 
-The person owns their agents and Voss environment. Sharing a skill, sharing access to one session and working on the same external resource are three independent relationships. For example, an issue tracker can link to two boards and track who is responsible for the lesson. Neither baba needs to know what an issue is.
+Opening a URL requires no prior visit or saved session. Closing the last tab can discard the entire running application. The same URL, compatible code and access to the same sources are sufficient to ask the question again.
 
 ## 3. Vocabulary
 
 | Term | Meaning |
 | --- | --- |
-| **Baba Voss** | The system of Voss and the babas it runs. |
-| **Voss** (`voss`) | The personal runtime, including its daemon, CLI and HUD. A **Voss instance** is one host serving one collection of sessions. |
-| **Thread** | An addressable conversation with an agent in a harness such as T3 Code. A thread and a session have independent lifetimes. |
-| **Thread link** | An association between a session and a thread. Either can have zero or more such links. |
-| **Skill** | A directory rooted at `SKILL.md`. It can include references and zero or more babas. |
-| **Baba** | A reusable board definition. Its headless function lives in `baba.js` and its browser entrypoint is `screen/index.html`. |
-| **Session** | An addressable, resumable instance of a baba for a particular concern. **Board** is the participant's name for that instance, even while closed. |
-| **Address** | A session ID or name on a particular Voss host. A link can also select a route. |
-| **Route** | A perspective within a session, such as the comparison or the sources behind it. |
-| **View** | What a session makes available at one route. It contains facts, offered actions and links. |
-| **Screen** | The browser application for working directly on one board. |
-| **HUD** | The personal view across boards on a Voss host. It also launches babas and frames the open screen. |
-| **Summary** | A compact projection of a session for the HUD, including any reasons for attention and routes into the board. |
-| **Attention** | An outstanding condition the baba can explain, such as a changed source that needs review. |
-| **Summary revision** | The version of the summary content. It can advance when a resource changes while the session generation stays the same. |
-| **Text** | An agent's projection of a view, including the available actions and their inputs. |
-| **Action** | A named request to change a session, validated by the baba. |
-| **Submission** | An optional, recorded answer to a particular request. A submission can refer to an earlier version of a board that remains editable. |
-| **State** | The JSON the baba needs to resume this session. A **schema** identifies its shape. |
-| **Generation** (`gen`) | The session's monotonically increasing version of committed state. |
-| **Resource** | An independently addressable part of the world, such as a transcript, draft or Git revision. |
-| **Host call** | An operation on the surrounding system mediated by Voss on behalf of a baba. |
+| **Baba Voss** | Voss and the babas it serves. |
+| **Voss** | The personal environment that resolves URLs, hosts babas and supplies shared browser capabilities. A **Voss instance** serves one personal collection. |
+| **Baba** | A web application with an `index.html` entrypoint. It defines what a person can perceive and do in a domain. |
+| **Resource** | An addressable part of the world, such as a library, article, draft or saved query. Its source defines its identity and history. |
+| **Framing** | The choices encoded in a baba URL that determine how to encounter resources. The SDK calls these values the **frame**. |
+| **View** | What the baba presents for a framing, given current observations and access. |
+| **Reframing** | Changing the perspective, within one baba or by opening another. |
+| **Meta-framing** | Examining and organizing the perspectives themselves, such as deciding which questions to keep in the HUD. |
+| **Skill** | A directory rooted at `SKILL.md` that gives an agent domain knowledge, including the meaning of baba URLs. It can contain zero or more babas. |
+| **Registry** | The mapping from a scope, package and baba name to an installed application. A **scope** identifies a personal or project collection. A **package** groups applications under a common name. |
+| **SDK** | The browser interface Voss serves to each baba. |
+| **Host** | The part of Voss that mediates access to the surrounding system and can run optional functions from `baba.js`. |
+| **HUD** | The personal interface for navigating, saving and comparing framings across work. |
+| **Bookmark** | A URL saved in the HUD, optionally with a personal title and associations. |
+| **Attention signal** | An observed condition, a reason it matters and a URL at which to examine it. |
+| **Thread** | An addressable conversation with an agent, owned by a harness such as T3 Code. |
 
 ## 4. Contracts
 
-- [Sessions and babas](design/sessions-and-babas.md) — entrypoints, function contract and board lifetime
-- [HUD and threads](design/hud-and-threads.md) — attention across boards, mobile access and optional T3 Code integration
-- [Surfaces and protocol](design/surfaces-and-protocol.md) — direct work, concurrent participation and optional submissions
-- [External resources and host calls](design/host-and-audit.md) — authority, concurrent edits and audit
-- [Code and storage](design/code-and-storage.md) — skill packaging, discovery, execution and durable records
+- [Framing and URLs](design/framing.md) — identity, navigation, live questions and fixed evidence
+- [Babas and the SDK](design/babas-and-sdk.md) — packaging, browser lifecycle and the interface served by Voss
+- [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
+- [HUD and threads](design/hud-and-threads.md) — personal attention, cross-device access and two-way exchange with agents

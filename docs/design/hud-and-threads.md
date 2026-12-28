@@ -2,75 +2,76 @@
 
 # HUD and threads
 
-**Where does my work need me?** The HUD organizes work by board across one Voss instance. T3 Code organizes conversations by thread. A board can need a decision while all its agents are idle. A busy thread can require nothing from the person.
+The HUD gives a person two scales of control. Inside a baba they can explore and change the work. Across babas they can decide which question deserves attention next. The launcher lists instruments. Bookmarks preserve questions. Threads preserve conversations.
 
-## One row per board
+## One concern, several views
 
-The HUD lists the sessions the person can access across personal and project babas. A row identifies the board, the baba and the project when relevant. It can show several independent facts at once.
+An editor keeps three links together under *Atlas education review*.
 
-| Board | What the HUD shows | Where it opens |
-| --- | --- | --- |
-| A morning in Madrid | Review the replacement recording in slot two · transcript agent running | Compare the two recordings |
-| First week of Spanish | Blocked on missing audio · already seen | Missing sources |
-| Summer course | Ready to preview · changed since last visit | Course preview |
-| Sketchbook | No outstanding request | Canvas |
+| Bookmark | What it opens |
+| --- | --- |
+| Losing readers | The explorer filtered to education articles with declining readership |
+| Compare the leads | A comparison of the opening paragraphs of articles 12 and 47 |
+| Rewrite the lead | Article 12 in the draft editor |
 
-The default destination is the board's main route. A reason for attention can point directly to a different route. The HUD can narrow the list to boards needing attention, unseen changes or linked activity. A board appears once even when several threads contribute to it. The launcher lists available babas separately from existing boards.
+Each link works independently. The grouping belongs to the person. The same article can appear in another collection for a different reason. Grouping links neither creates a shared work object nor requires the babas to know about one another.
 
-While a board is open, the HUD keeps the switcher and linked conversations within reach. Opening a conversation beside the screen preserves the current route and any local edit. The person can ask for help with the selection in front of them and keep working while the thread runs.
+While a view is open, the HUD provides navigation, bookmarking, link sharing and access to related conversations. A baba can contribute a title, an explanation of what is visible and references to relevant resources. **Open with** is available when a target baba understands those references and can express them in its own [framing](framing.md#reframing-across-babas).
 
-## What a baba contributes
+## Attention while closed
 
-A baba can expose a read-only `summary(state)` alongside its detailed views. The result describes the work in domain terms. Here the library has replaced the recording the teacher selected.
+A saved question can acquire a new answer while its tab is closed. The HUD distinguishes three sources of information.
+
+| Source | What the HUD can know |
+| --- | --- |
+| Open baba | What the application last described for the displayed framing |
+| Optional host observation | What an authorized read found for the bookmarked framing, even with no open document |
+| Agent harness | Whether an associated thread is running, waiting or finished |
+
+For example, the explorer observes a bookmarked question after a weekly report arrives. Its answer includes a signal pointing to a narrower comparison.
 
 ```json
 {
-  "detail": "Three clips selected for an A2 listening lesson",
+  "title": "Atlas education review",
   "attention": [
     {
-      "key": "market-recording",
-      "reason": "The selected recording changed. Compare revisions 1 and 2.",
-      "route": "/clips/market/compare"
+      "key": "education-decline",
+      "reason": "Two education articles lost readers for a third week.",
+      "url": "/b/personal/editorial/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47"
     }
   ]
 }
 ```
 
-A key identifies a condition within the board. The detail can describe progress, a blocker or readiness for review. Only entries in `attention` ask the person to intervene. An empty list means the baba reports no outstanding conditions. A baba without a summary still appears with its session title and address. Its attention status is unknown. The HUD has no knowledge of clip IDs, valid lesson structure or what resolves a conflict.
+The bookmark keeps its original URL. The signal offers a new one. The key identifies the condition within this bookmark, so a later observation can update or clear it.
 
-## What Voss and the harness contribute
+An explicit refresh or a known source change can trigger a read-only [host function](resources-and-host.md#optional-host-functions). Voss records the observed framing, result and time. A late answer for a previous bookmark URL cannot replace the current answer. A failed refresh leaves the previous result marked stale. Without a fresh observation the HUD has no evidence that a condition has cleared. A simple page with no observer remains a useful bookmark.
 
-| Signal | Source | When it changes |
-| --- | --- | --- |
-| Needs attention | The baba's current reasons | An action or observation introduces, changes or resolves a condition |
-| Changed since last visit | Voss compares the current board with what the person last saw | A new generation or a material summary change arrives, or the person views that version |
-| Linked activity | The harness reports activity for linked threads | A thread starts, waits, finishes or becomes unreachable |
-| Availability | Voss knows whether the board and its summary can be loaded | A source, bundle or connection becomes unavailable or recovers |
+| Indicator | Meaning |
+| --- | --- |
+| Unseen | The observed content differs from what the person last viewed. A new check with identical results adds no unseen change. |
+| Needs attention | The baba reports an outstanding condition. Viewing it leaves it open. A successful observation with an empty attention list clears the reported conditions. |
+| Agent active | The harness reports activity in a related thread. An unavailable harness leaves activity unknown. |
 
-The HUD records the generation and summary revision displayed when the person views a board. This clears the unseen indicator for that version while leaving outstanding conditions open. List reads and agent activity leave the record alone. An older device cannot move it backwards. A running thread can coexist with a blocked board. A disconnected harness means activity is unknown.
+## From a view to a conversation
 
-Voss serves the list from an index. Browsing it requires no screen, agent turn or invocation of every installed baba. Voss refreshes an entry after a commit or a known change to its inputs. Entries carry their last observation time and generation. A failed refresh preserves the last summary with a stale indication. A source change that Voss has yet to observe can remain invisible until refresh.
+A thread can supply a link directly. The reverse path works even when the person started alone. The person selects two articles and opens **Ask agent** beside the comparison. The HUD captures the URL and the baba's description together. The person can inspect the context, add a question and choose a destination.
 
-An external edit can change the summary at the same session generation. Voss advances the summary revision only when the projected content changes. A new observation timestamp alone has no effect. The HUD treats either version advancing as a change. Opening a route obtains a current view, so a resolved condition can disappear between the list and the board.
+| Part of the message | Meaning |
+| --- | --- |
+| “What changed for these two?” | The person's question |
+| Current URL | The exact framing at capture time |
+| Optional description | What the baba reported when the question arose |
+| Optional resource references and revisions | Evidence the agent can look up with its own access |
 
-## Mobile access
+The message carries a point-in-time description alongside a potentially live link. Its context excludes the page's private storage and unsaved input unless the person explicitly includes them. Sending a message leaves the view open. Later navigation cannot change the captured question.
 
-A separate mobile client is a proposed second HUD for the same host. It authenticates to the selected Voss instance, lists accessible boards and opens the screen at the selected route. The host owns the sessions and the person's last-seen versions across devices. The phone needs no local copy of a project, executable baba or library credentials.
+An optional T3 Code adapter can start a thread, reply to an existing one and show accessible conversations beside the baba. An association records the framing URL and the harness's environment and thread identifiers. Either side can have several associations. The harness owns delivery, agent execution and conversation history. A link conveys no authority to read a resource or a thread.
 
-A teacher can inspect the changed recording on a phone, ask for alternatives and resume editing on a desktop. The same session ID and generation checks apply on both devices. A disconnected client marks cached information as stale. Offline mutation and merging independent session stores are outside this contract.
+A baba can propose a question through `voss.agent`. The HUD owns the send interaction. Loading a URL or changing a filter never starts a thread. Without an adapter, a copied URL still works in a conversation.
 
-## T3 Code integration
+## Across devices
 
-An optional adapter connects a board to conversations. A thread link pairs a Voss host and stable session ID with a harness environment and thread ID. A thread can discuss several boards and several threads can contribute to one board.
+A mobile HUD can connect to the same personal Voss instance. Bookmarks, their last observations, seen status and thread associations follow the person. A phone can show the reason for attention, open the relevant framing or send a question. A desktop can later open the same URL against current resources.
 
-| From | Interaction | Effect |
-| --- | --- | --- |
-| Thread | Open a board link | The HUD loads the addressed session and route |
-| HUD | Link an existing thread | The adapter records the association after checking access to both sides |
-| HUD | Inspect linked threads | The adapter shows accessible conversations and their reported activity beside the board |
-| HUD | Reply to a thread | The harness receives the message in the chosen conversation |
-| HUD | Start a thread | The harness receives a prompt and board address and returns the new thread ID for linking |
-
-A message can also carry a route or a reference to a [submission](surfaces-and-protocol.md#optional-submission). A targeted request identifies its intended thread even when several are linked. The harness owns delivery, execution and conversation history. A link grants no access to either system.
-
-Without the adapter, the board remains fully editable. A person or agent can still share its address in a thread. Board changes alone never start an agent.
+Each device has its own open documents, navigation history and unfinished gestures. A disconnected device can display cached observations with their age. Reconnecting refreshes the available evidence. There is no second copy of the work for the HUD to merge.
