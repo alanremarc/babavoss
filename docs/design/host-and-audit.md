@@ -1,67 +1,63 @@
-[← System Design (C1/C2)](../DESIGN.md)
+[System design](../DESIGN.md)
 
-# Host & Audit (C3 / C4)
+# External resources and host calls
 
-Observed machine I/O (`fs`, `exec`, `net`), view-invalidating file watches, and SQLite audit/journal queries.
+A session can span an entire content library. Several sessions can depend on one dialogue. The library remains authoritative for its contents, including changes made outside Voss.
 
----
+## Three different records
 
-## 1. Synchronous Observed Host Pipeline
+| Record | Authority | Example |
+| --- | --- | --- |
+| Resource | External system | The current transcript and recording of dialogue D14 |
+| Observation | A read of the resource at a point in time | D14 revision 1 contains “¿Me da…?” at 36 seconds |
+| Decision | The session in which it was made | The person selected that excerpt for slot two |
 
-```text
-Baba (QuickJS VM) ──► window.__vossHost.{fs,exec,net}({ label, ...params })
-                        │
-                        ├─ 1. Remote untrusted mode? ──► reject with E_OFF
-                        ├─ 2. Check about.paths globs relative to session workdir (fs only)
-                        ├─ 3. Match label against about.calls (or flag unnamed: 1)
-                        ├─ 4. Execute synchronously as local user
-                        └─ 5. Scrub sensitive fields & INSERT into voss.db `events`
+The board can remember the reference, revision and evidence behind a decision without copying the entire library. A later observation may change whether the decision still applies. A session can also hold a proposal that has no external counterpart yet.
 
-CAPABILITY                    BEHAVIOR & SCOPE
-────────────────────────────  ──────────────────────────────────────────────────────────────────
-host.fs.read | write          Confined to about.paths globs under workdir; else E_NOT_DECLARED
-host.fs.watch                 Re-evaluates view() on file change and pushes via SSE (gen stays)
-host.exec                     Runs subprocess (command, args, cwd, timeoutMs) to completion
-host.net                      Sends one HTTP request (url, method, headers, body)
-Clock & Math.random()         Timestamps injected per turn; PRNG seeded once per VM boot & logged
-```
+## Two sessions, one resource
 
-- **Trust boundary:** Local babas run with the local user's authority, confined by `about.paths` and recorded in `voss.db`. `$VOSS_UNTRUSTED=1` or a non-loopback `--host` disables `host.*` calls with `E_OFF` and requires Bearer auth.
-- **Daemon environment:** `$VOSS_REQUIRE_AUTH=1` requires Bearer auth on loopback too; `$VOSS_TOKEN` sets the token (random per start when unset). `$VOSS_MODE=service` marks login-service execution; `$VOSS_NO_BROWSER=1` suppresses browser launch.
+| Event | Listening session | Vocabulary session | Library |
+| --- | --- | --- | --- |
+| Both read D14 | Selects the excerpt from revision 1 | Proposes an edit to revision 1 | Revision 1 |
+| The edit is accepted by the library | Still records the original selection | Records the result of the edit | Revision 2 |
+| The listening board observes the change | Compares the selected excerpt against revision 2 | Retains the result | Revision 2 |
+| The excerpt has changed | Shows the change and offers replacement or confirmation | Unaffected | Revision 2 |
 
----
+The listening baba defines which differences matter. A correction elsewhere in the transcript can leave the selected clip usable. A change to the opening phrase can invalidate the comparison. A search over the whole library can also go stale when a new source starts matching.
 
-## 2. Named-Call Declarations & Scrubbing (`about.calls`)
+A file watch, resource notification or explicit refresh can trigger a new observation. A notification alone proves nothing about the new contents. Voss can refresh the [summary](hud-and-threads.md#what-a-baba-contributes) of an affected board even with the screen closed.
 
-```text
-DECLARATION: { call: HostCallName, label: string, sensitive?: boolean }
+For example, D14 changes while the listening board is at generation 14. The HUD now points to the comparison. Opening it on a phone marks that version seen. The reason for attention remains until the teacher confirms revision 2 or replaces the selection. That action checks the observed revision and advances the board to generation 15. If D14 changed again, the comparison refreshes and the previous confirmation cannot apply to the newer recording.
 
-CALL SITE                         EXECUTES?   RECORDED IN voss.db `events` AS
-────────────────────────────────  ──────────  ──────────────────────────────────────────────────
-Matches declared label            Yes         label + target
-Matches label (sensitive: true)   Yes         label (args, paths, URL queries stripped)
-Missing or undeclared label       Yes         unnamed: 1 + target
-host.fs outside about.paths       No          failed with E_NOT_DECLARED
-```
+## Where writes take effect
 
----
+A session action can record intent for an agent to carry out. It can also invoke a host call when the domain supports a direct operation. In either case, two independent version checks can be involved.
 
-## 3. SQLite Audit & Friction Journal (`voss.db`)
+| Check | What it protects |
+| --- | --- |
+| Expected session generation | The selection or proposal that the participant saw |
+| Expected resource revision, when supported by the source | The external object to which the proposal applies |
 
-```text
-`events` TABLE
-  indexed by (session_id, id), (baba, id), (workdir, id), (kind, id), (unnamed, id)
-  • view   route, actor, gen, view_bytes, diff_bytes, latency_ms
-  • act    action, actor, status (200 | 409 | 422), gen_before, gen_after, summary, latency_ms
-  • call   call_name, label, unnamed, target, cause_actor, cause_op, outcome, latency_ms
-  • vm     from_status, to_status (`idle` | `active` | `error`), reason, prng_seed
+Voss serializes writes to one session. It has no global lock on a resource. A conditional write at the source can reject an outdated proposal even after the session check succeeds. A source without conditional writes provides weaker guarantees. Reading just before writing leaves a race.
 
-`journals` TABLE
-  indexed by (baba, id), (workdir, id), (session_id, id)
-  voss <sessionId|baba> journal "<text>"
-    └──► inserts { ts, baba, workdir (nullable), session_id, gen, hash, after_event_id, text }
-    └──► computed `stale = (hash != current_baba_hash)` when queried
-```
+The SQLite transaction and an external effect have separate outcomes. A tool can create a lesson even if its response is lost or Voss fails before recording the result. An unknown outcome remains distinct from a confirmed failure. A source receipt, an idempotency key supported by the source, or a fresh observation can establish what happened. Replaying a session snapshot does not replay a host call.
 
-- **Indexed querying:** The `/-/audit` HUD view and CLI filter across sessions, babas, workdirs, unnamed calls, and time windows via indexed SQLite queries.
-- **Refs:** [code-and-storage.md](./code-and-storage.md) · [sessions-and-babas.md](./sessions-and-babas.md)
+## Host boundary
+
+The function's access to the machine runs through Voss. Host capabilities are independent of whether the caller used the screen or the CLI.
+
+| Capability | Scope |
+| --- | --- |
+| File read, write and watch | Declared paths relative to the session's working directory. Undeclared paths return `E_NOT_DECLARED`. |
+| Process execution | A command with arguments, working directory and timeout, under the host account |
+| Network request | A request to an external service under the host's network policy |
+
+A local function with process execution can exercise the authority of the host account. Filesystem declarations constrain the file interface alone. A disabled capability returns `E_OFF`. Untrusted execution disables machine access. Remote access to the Voss API requires authentication and confers no additional host capabilities.
+
+An optional outbound MCP client would let a baba observe resources and call tools exposed by another server. The server and its underlying system still determine authorization, revisions, notifications and write guarantees. This boundary is independent of exposing Voss sessions to agents over MCP.
+
+## Audit
+
+Voss associates reads, actions, refusals, host calls and execution failures with a session and generation. An action event records the operation, authenticated caller when known, before and after generations and outcome. A host call records its cause, declared label, outcome and timing. Missing labels appear as unnamed calls. Sensitive labels suppress arguments, paths and URL queries in the audit.
+
+The audit distinguishes a submitted choice, an attempted external write and a confirmed result. A submission alone is never evidence that a lesson was published.

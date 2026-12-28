@@ -1,113 +1,93 @@
-[← System Design (C1/C2)](../DESIGN.md)
+[System design](../DESIGN.md)
 
-# Sessions & Babas (C3 / C4)
+# Sessions and babas
 
-Logical baba binding, `.baba/` resolution, SQLite persistence, `schemas` migrations, JSON portability, and `window.__vossBaba`.
+A baba gives a board its behavior. Voss supplies the state for each invocation and saves accepted changes. One baba can serve many independent sessions. One session can span many resources.
 
----
+## The two entrypoints
 
-## 1. Logical Binding, SQLite Row & Wire Portability
+| Entrypoint | Runs in | Responsibility |
+| --- | --- | --- |
+| `baba.js` | Voss, on demand | Initializes state, projects views and a summary, validates actions and computes changes |
+| `screen/index.html` | A browser, on opening the board | Renders a view and turns direct manipulation into actions |
 
-```text
-voss.db -> `sessions` TABLE (~/.voss/state/voss.db)                   PORTABLE WIRE JSON (export / import)
-┌───────────────────────────────────────────────────────────────────┐  ┌──────────────────────────────────┐
-│ METADATA COLUMNS (daemon-owned)                                   │  │ {                                │
-│   session_id, name (unique), title                                │  │   "baba":   "canvas",            │
-│   baba ("canvas"), source ("github:owner/repo/.baba/canvas")      │  │   "source": "github:...",        │
-│   schema ("canvas/2"), hash (bundle SHA-1), gen, updated_at       │─►│   "schema": "canvas/2",          │
-│   workdir (optional local directory for `.baba/` & host I/O)      │◄─│   "title":  "Auth flow",         │
-├───────────────────────────────────────────────────────────────────┤  │   "gen":    14,                  │
-│ STATE COLUMN (`state` JSON — baba-owned, indexed via FTS5)        │  │   "state":  { ... }              │
-│   Mutated exclusively by baba.boot() and baba.act()               │  │ }                                │
-└───────────────────────────────────────────────────────────────────┘  └──────────────────────────────────┘
-```
+The function runs with zero connected screens. The screen can be a single page or a built web application with its own assets. Neither entrypoint imports the other. The [screen bridge](surfaces-and-protocol.md#screen) is their only connection.
 
-- **Logical baba resolution:** A session stores `baba` and `schema`, never a hardcoded `program.js` path. At wake, `voss` resolves `<workdir>/.baba/<baba>/program.js` first (when `workdir` is set), then `~/.baba/<baba>/program.js`. Project babas shadow user babas of the same name; two repos can each define `.baba/deploys/` without colliding. Moving or deleting a workdir leaves saved sessions intact.
-- **Built dist only:** `voss` reads only `program.js` and optional `screen/` inside `.baba/<baba>/`. Source files may live alongside them (for example in `src/`) or elsewhere; `voss` never compiles and enforces no source layout.
-- **ACID commits:** Every accepted mutation updates `sessions`, appends to `events`, and rotates `snapshots` in a single SQLite transaction.
+## Function contract
 
----
-
-## 2. VM Lifecycle & Viewer Count
+The following signatures describe the data exchanged at the function boundary. The baba defines the shapes of its input, state, facts and action payloads. Values crossing the boundary are JSON.
 
 ```text
-          wake (read / act / open)
-[idle] ─────────────────────────────► [active]   (viewers: 0..N connected browser screens)
-  ▲                                      │
-  └──────────────────────────────────────┘
-     close / daemon stop / 15m idle (no streams)
-
-  * Missing bundle, unsupported `schema`, or boot() throw ──► [error] (`sessions.state` untouched)
-
-VM PHASES (1 QuickJS VM per active session; daemon holds exclusive WAL write ownership on DB)
-  1. Resolve  Locate `program.js` in `<workdir>/.baba/<baba>/` else `~/.baba/<baba>/`; check `schemas`
-  2. Boot     Spawn sealed QuickJS VM with logged PRNG seed; call `boot(found)`
-  3. Serve    Serialize `view` / `text` / `act` (+ `fs.watch` view refreshes); commit writes before ack
-  4. Unload   Close `fs.watch` handles and terminate VM -> `idle`
+init(input)                     → state
+migrate(schema, state)          → state                                for older schemas
+view(state, route)              → { route, title, facts, actions, links }
+summary(state)                  → { detail, attention }               optional
+act(state, action, payload)     → accepted { state, route? }
+                                | refused  { reason }
+text(view)                      → keyed text parts                     optional
 ```
 
-- **Bundle reload:** File updates to `<root>/.baba/<baba>/program.js` or `screen/` terminate active VMs running that bundle, boot a fresh VM against `sessions.state`, and signal connected screens (`viewers`) to reload.
+- **Load.** Voss reads the baba's identity, description, supported schemas and host declarations. Loading the code performs no I/O and draws no randomness.
+- **Initialize.** A new session receives the input prepared for this board. Initialization can be as small as binding the board to a draft ID. Opening the link again resumes the existing state.
+- **Project.** A view contains the facts relevant to the route, the actions currently available and links to further detail. A projection leaves session state and external resources unchanged. Read-only host observations can affect the facts it shows.
+- **Summarize.** The optional [HUD summary](hud-and-threads.md#what-a-baba-contributes) projects the whole board using the same read-only observations as a view. It runs without a screen or thread. A change to an observation can affect both projections independently of an action.
+- **Act.** Voss supplies the current state to the function. The baba validates the named action and its inputs against that state. Acceptance returns the complete next state. Refusal reports all known validation gaps together. There is no client operation that overwrites arbitrary state.
+- **Format.** Optional text parts arrange facts and action references for an agent. Voss can render the view directly when the baba provides no formatter.
 
----
+Voss can discard every JavaScript object between calls. A fresh invocation with the same code, state, route and external observations produces the same view. A warm JavaScript context is an execution optimization.
 
-## 3. `schemas` Compatibility Handshake & Lifecycle Operations
+## Session state
 
-```text
-BABA DECLARES: schemas: ["canvas/1", "canvas/2"]   (writes last: "canvas/2")
+In the listening session, the library owns the audio. The board owns the sequence and the teaching intent. This example shows the selection at generation 13.
 
-SAVED SESSION `schema`          DAEMON + BOOT RESULT
-──────────────────────────────  ────────────────────────────────────────────────────────────────
-null (brand-new or reset)       boot(null) initializes default state under "canvas/2"
-"canvas/2" (current)            Matches `schemas` -> boot(found) validates and adopts state
-"canvas/1" (older supported)    Matches `schemas` -> boot(found) migrates state to "canvas/2"
-"canvas/3" (unlisted)           Rejected before VM boot -> status: `error` ("needs canvas/3")
-boot(found) throws              Rejected -> status: `error`; `sessions.state` stays untouched
-
-AUTOMATIC SNAPSHOTS (`snapshots` table, newest 10 kept per session)
-  • Before `voss reset` clears state to null              ──► gen + 1
-  • Before `voss undo [gen]` restores a snapshot          ──► gen + 1
-  • Before first write when `schema` or bundle `hash` changes
-```
-
-- **Closing:** `close` unloads the VM and stamps `closed_at`. The session keeps its name, state, and snapshots, and agents use it as before; the HUD takes it off active lists. Opening it in the HUD (`POST /__api/sessions/<ref>/open`) or any new `gen` clears the stamp so changes never stay hidden.
-- **Deleting:** `DELETE` unloads the VM and stamps `deleted_at`, hiding the session from lists, search, and refs while freeing its name immediately.
-- **Restoring:** `restore` accepts a session id or prior name (most recently deleted wins) and clears the stamp, assigning a generated name if the old name is taken. Deleted sessions and snapshots are purged after 7 days.
-- **Forking:** `voss fork <name> [gen]` clones current state or snapshot `gen` into a new `sessions` row in one transaction.
-
----
-
-## 4. Self-Prompting Baba Contract (`window.__vossBaba`)
-
-```ts
-window.__vossBaba = {
-  schemas: readonly [string, ...string[]]     // supported schemas, newest last: ["canvas/1", "canvas/2"]
-  about: {
-    name: string                              // baba slug matching `.baba/<baba>/`
-    description: string                       // 1-line discovery summary shown by `voss` and HUD
-    source?: string                           // optional logical URI (e.g. "github:owner/repo/.baba/canvas")
-    version?: string                          // optional semver (daemon tracks SHA-1 `hash`)
-    paths?: { read?: string[], write?: string[], watch?: string[] }
-    calls?: { call: HostCallName, label: string, sensitive?: boolean }[]
-  }
-  boot(found: { schema: string, hash: string, state: unknown } | null): void | Promise<void>
-  view(route: string): SessionView | Promise<SessionView>
-  text?(view: SessionView): readonly TextPart[] | Promise<readonly TextPart[]>
-  act(action: string, payload?: unknown, ctx?: { route?: string }): ActResult | Promise<ActResult>
-  dump(): unknown | Promise<unknown>
+```json
+{
+  "goal": "Three different ways to make a request",
+  "level": "A2",
+  "clips": [
+    { "source": "P12", "revision": 4, "startSeconds": 198 },
+    { "source": "D14", "revision": 1, "startSeconds": 36 },
+    { "source": "D07", "revision": 2, "startSeconds": 52 }
+  ],
+  "submission": null
 }
-
-// ONE VIEW, TWO PROJECTIONS (self-prompting; zero external SKILL.md dependency)
-//   view(route) ──► { route, title, facts, actions, links? }  (pure; mutates nothing)
-//     ├──► Screen UI consumes view.facts + view.actions via window.__vossScreen
-//     └──► Agent CLI / HTTP text consumes text(view) -> TextPart[] { key, text, actions? }
-//          • Static `how` parts hold stance and operational rules (skipped by `--since` diffs)
-//          • Read-only sub-routes (e.g. `/guide/...`) linked via `view.links` hold deeper reference craft
-//
-// ACT OUTCOMES
-//   { ok: true, summary?, route? }        ──► 200: gen + 1, committed to voss.db before ack
-//   { ok: false, status: 422, reason }    ──► 422: refused; state and gen unchanged
 ```
 
-- **Type declarations:** `voss types` emits `voss.d.ts` for `window.__vossBaba`, `window.__vossHost`, and `window.__vossScreen`.
-- **Action truth:** `voss` splices `part.actions` directly from `view.actions`, drops unoffered names, and appends unplaced offered actions at the bottom.
-- **Refs:** [code-and-storage.md](./code-and-storage.md) · [surfaces-and-protocol.md](./surfaces-and-protocol.md)
+The order of the array is the proposed order of the lesson. The baba derives which expressions repeat and which alternatives fit. The browser owns transient details such as playback position and an open menu. A linked thread retains its conversation. Everything needed to resume editing is available through the board and its resources.
+
+A baba can also own the complete work, such as a sketch created on a blank canvas. Both cases use the same state contract.
+
+## One change
+
+```text
+request(session, route, action, payload, expected gen)
+    │
+    ├─ stale generation ────────────────────► 409 · current view or changes
+    ├─ unavailable action or invalid input ─► 422 · reasons
+    ├─ execution or storage failure ─────────► error
+    └─ accepted
+         └─ commit state, gen + 1 and event together
+              ├─ acknowledge the caller
+              └─ notify subscribers and waiters
+```
+
+Voss serializes mutations per session. A stale request stops before the action runs. A refusal or failed commit preserves the last durable state and generation. A failed delivery after commit leaves the accepted change visible on the next read. The transaction covers [Voss records](code-and-storage.md#durable-records) only.
+
+For example, the person swaps clip two at generation 12 while an agent proposes a different order at generation 12. If the swap commits first, the agent receives generation 13 and the changed selection. No reorder has been applied to the new sequence.
+
+## Lifetime
+
+| Event | Effect |
+| --- | --- |
+| Create | Voss resolves a baba, initializes the board and returns its address after persistence succeeds. |
+| Read, open or act | Voss resolves the binding, loads compatible state and invokes the function as needed. |
+| Last screen disconnects | The board remains in the HUD. Its summary can change and agents can continue to read and act. |
+| Thread ends or becomes unavailable | The board remains editable at its existing address. |
+| Idle, shutdown or code reload | Voss can discard the execution context and any in-memory view cache. |
+| Missing code, unsupported schema or failed migration | The session reports the load error and retains its saved state for recovery. |
+| Close and reopen | Closing a board hides it from active lists. It remains discoverable among closed boards. Opening its address brings it back. |
+| Fork | A new address starts from a copy of the selected state. External references still identify the same resources. Thread links and last-seen versions stay with the original. |
+| Reset or undo | The replacement state commits at a higher generation. External effects remain in place. |
+| Delete | The board leaves discovery and releases its name. Restoring a retained board preserves its ID even if the name has been reused. |
+
+A [submission](surfaces-and-protocol.md#optional-submission) is optional. It leaves the board open for further work. Copying or restoring an answer creates no new submission event.
