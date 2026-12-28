@@ -12,7 +12,7 @@ const PLACES = ["skills", ".claude/skills", ".agents/skills", ".codex/skills"] a
 const FOLDER = /^(?:\.(?:claude|agents|codex)\/)?skills\/([a-z0-9]+(?:-[a-z0-9]+)*)$/
 
 /** The parts of a skill that an agent reads or runs. A program, a screen and a build beside them are code. */
-const PARTS = ["references", "scripts", "assets"] as const
+const PARTS = ["references", "scripts", "assets", "babas"] as const
 const FILE = new RegExp(`^(?:SKILL\\.md|(?:${PARTS.join("|")})/.+)$`)
 
 const LIST = "List the skill's files"
@@ -68,7 +68,7 @@ const ACTIONS = {
   propose: {
     description: "Offer the person one exact change",
     params: {
-      file: text("SKILL.md, or a path in references/, scripts/ or assets/"),
+      file: text("SKILL.md, or a path in references/, scripts/, assets/ or babas/"),
       why: text("what the change is for, in one line"),
       old: maybe("the text to replace, which the file must hold once; leave it out for a new file"),
       new: maybe("the text to put there; empty takes old out"),

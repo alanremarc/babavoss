@@ -1,6 +1,13 @@
 # Baba Voss
 
-**Baba Voss** (`babavoss`) is a single static Go binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite; the **Baba Voss Skill** (`skills/babavoss/`) is code-free promptware teaching agents to work in sessions, and **`skill-writer`** (`skills/skill-writer/`) is the skill that writes skills.
+**Voss** is the personal browser in `host/cmd/voss`. A baba is a human-facing web application. A URL captures its framing. The SDK comes from Voss. The separate `host/cmd/babavoss` build preserves compatibility with earlier session installations.
+
+## Player and authoring
+
+- See [ROADMAP.md](ROADMAP.md) for scope. Keep application code under `babas/<name>/` and every durable edit in the system that owns the resource. SDK operations and the player use the player ports. No dependency on the legacy engine.
+- Use `skills/voss` for operating the player, `skills/baba-writer` for framing and browser contracts, `skills/baba-ui` for conventional UI and `skills/skill-writer` for promptware. The player supplies `/voss/sdk.js` and optional `/voss/ui.css`.
+- Never put personal notes or credentials in a URL, a saved description, Git or a test fixture. Keep notebook checks disposable. Only the authenticated HUD can send to T3. Use the fake transport in browser tests.
+- `bun run build:player` embeds the HUD and SDK. `bun run test:player` checks the resulting binary in a local Chrome installation. The regular build also builds the legacy compatibility target for its tests.
 
 ## Design Docs
 
@@ -19,16 +26,16 @@ Build inside-out. Never import from an outer ring or across peer adapters.
 | **2 Application** (session engine, view-ring, CAS) | `host/internal/app/`, `hud/core/` | 0, 1 |
 | **3 Adapters** (HTTP/SSE, CLI, SQLite, QuickJS, OS) | `host/internal/adapters/{inbound,outbound}/*/`, `hud/{adapters,ui,views}/` | 0, 1 (inbound `httpapi` may call `app` via inbound port) |
 | **4 Composition** (wiring only) | `host/cmd/babavoss/` | 0, 1, 2, 3 |
-| **5 Skills, examples & tests** | `skills/`, `.agents/skills/`, `examples/canvas/`, `scripts/`, `tests/` | skills use only `window.__babavoss*` (`babavoss types`) + standard npm libs |
+| **5 Skills, examples & tests** | `skills/`, `.agents/skills/`, `examples/canvas/`, `scripts/`, `tests/` | babas use the browser SDK, legacy skills use the old bridge |
 
 - `adapters/inbound/cli/` never imports `app/` or `adapters/inbound/httpapi/`.
 - In `hud/`, dependency direction is strictly `contracts` → `core` → `adapters` & `ui` → `views`.
 - Never track compiled bundles (`httpapi/dist/*`, `<skill>/dist/*`) or runtime state in git.
 
-## Easy to Break
+## Legacy session compatibility
 
 - **Zero-SDK authoring:** `skills/babavoss/` packs zero runtime code, `skill-writer` works from its files alone when its program is not built, and authored skills depend on no `babavoss` npm package (`babavoss types` emits `babavoss.d.ts`). Track skill source + `SKILL.md` in git, never built bundles (unless publishing `<skill>/dist/`): build tools install into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`), and `babavoss` never compiles.
-- **Structured root, freeform rest:** A skill's `SKILL.md` keeps Salience GFM (`skills/skill-writer/references/grammar.md`), and a structured line leads to every other file. Skills only this repository uses live in `.agents/skills/` with `metadata.internal: true`.
+- **Structured root, freeform rest (all skills):** A skill's `SKILL.md` keeps Salience GFM (`skills/skill-writer/references/grammar.md`), and a structured line leads to every other file. Skills only this repository uses live in `.agents/skills/` with `metadata.internal: true`.
 - **Headless, pure-load program:** `program.js` never imports `ui/`, declares supported state shapes in `schemas`, and registers `window.__babavossProgram` at top level with no I/O or randomness before `boot`.
 - **Dumb screen:** `ui/` reaches the program only through `window.__babavossScreen` and makes no host calls.
 - **View parity & refusals:** Project both `text(view)` and `screen` from the same `SessionView`, offer only actions that can currently succeed, and list all validation gaps in `422` refusal reasons.

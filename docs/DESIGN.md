@@ -74,3 +74,4 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 - [Babas and the SDK](design/babas-and-sdk.md) — packaging, browser lifecycle and the interface served by Voss
 - [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
 - [HUD and threads](design/hud-and-threads.md) — personal attention, cross-device access and two-way exchange with agents
+- [Monorepo profile](design/monorepo.md) — local identity, bundled examples and migration boundary

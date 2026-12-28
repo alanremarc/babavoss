@@ -1,0 +1,91 @@
+// The same URL can acquire a different answer without becoming a write or an agent turn.
+package player
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
+	"github.com/alanremarc/babavoss/host/internal/ports"
+)
+
+type sample struct {
+	ports.Applications
+	value domain.Observation
+	err   error
+}
+
+func (s *sample) Observe(_ context.Context, _ string, _ map[string]any) (domain.Observation, error) {
+	return s.value, s.err
+}
+
+type memory struct {
+	ports.Personal
+	values map[string]json.RawMessage
+}
+
+func (m memory) Save(k, id string, v any) error {
+	raw, e := json.Marshal(v)
+	m.values[k+id] = raw
+	return e
+}
+
+func (m memory) Read(k, id string) (json.RawMessage, error) { return m.values[k+id], nil }
+
+func (m memory) Remove(k, id string) error { delete(m.values, k+id); return nil }
+
+func TestRefreshAndReadingAreIndependent(t *testing.T) {
+	app := &sample{value: domain.Observation{Title: "First", Attention: []domain.Signal{}}}
+	db := memory{values: map[string]json.RawMessage{}}
+	p := Player{Applications: app, Data: db}
+	const address = "/b/project/repository/github?state=open"
+	call := func(op string, v json.RawMessage) (any, error) {
+		return p.Run(t.Context(), domain.Request{Entry: domain.Entry{URL: address}, Op: op, Value: v})
+	}
+	if _, e := call("observe", nil); e != nil {
+		t.Fatal(e)
+	}
+	previous := db.values["observation"+address]
+	app.err = errors.New("source offline")
+	if _, e := call("observe", nil); e == nil {
+		t.Fatal("failed observation was accepted")
+	}
+	if string(previous) != string(db.values["observation"+address]) || db.values["stale"+address] == nil {
+		t.Fatal("lost prior result")
+	}
+	app.err = nil
+	app.value = domain.Observation{Title: "Second", Attention: []domain.Signal{{Key: "1", Reason: "Review", URL: address}}}
+	if _, e := call("observe", nil); e != nil {
+		t.Fatal(e)
+	}
+	if db.values["stale"+address] != nil {
+		t.Fatal("stale after success")
+	}
+	if v, e := call("seen", previous); e != nil || v != false {
+		t.Fatal(v, e)
+	}
+	current := db.values["observation"+address]
+	if v, e := call("seen", current); e != nil || v != true {
+		t.Fatal(v, e)
+	}
+	if string(current) != string(db.values["observation"+address]) {
+		t.Fatal("reading cleared the signal")
+	}
+	app.value.Attention[0].URL = "https://other.invalid"
+	if _, e := call("observe", nil); e == nil {
+		t.Fatal("external attention target accepted")
+	}
+}
+
+func TestFrameValues(t *testing.T) {
+	id, f, e := parse("/b/personal/atlas/view?selected=47&selected=12&topic=a+b&empty=")
+	if e != nil || id != "personal/atlas/view" || f["topic"] != "a b" || f["empty"] != "" {
+		t.Fatal(f, e)
+	}
+	ids := f["selected"].([]string)
+	if ids[0] != "47" || ids[1] != "12" {
+		t.Fatal(ids)
+	}
+}

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Promptware</title>
+    <link rel="stylesheet" href="/voss/ui.css" />
+    <script src="/voss/sdk.js"></script>
+    <style>
+      @media (max-width: 740px) {
+        #search {
+          flex-basis: 100%;
+        }
+        #path {
+          flex-basis: 100%;
+        }
+      }
+      #source {
+        max-height: 58vh;
+        overflow: auto;
+        counter-reset: line;
+        font:
+          13px/1.65 ui-monospace,
+          monospace;
+      }
+      #source button {
+        display: flex;
+        width: 100%;
+        text-align: left;
+        background: none;
+        border: 0;
+        padding: 2px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        justify-content: start;
+        align-items: start;
+        font: inherit;
+        font-weight: 400;
+      }
+      #source button:hover,
+      #source button.active {
+        background: var(--wash);
+      }
+      #source button:before {
+        counter-increment: line;
+        content: counter(line);
+        width: 3ch;
+        flex: none;
+        color: var(--dim);
+        text-align: right;
+        padding-right: 10px;
+      }
+      #source .heading {
+        font-weight: bold;
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap stack">
+      <p class="eyebrow">Working tree / instruction index</p>
+      <h1>Promptware</h1>
+      <div class="bar actions">
+        <input
+          class="grow"
+          type="search"
+          id="search"
+          placeholder="Find a phrase across tracked Markdown…"
+          aria-label="Search"
+        />
+        <select id="type" aria-label="Kind">
+          <option value="">All files</option>
+          <option>SKILL.md</option>
+          <option>AGENTS.md</option>
+          <option value="ref">References</option>
+        </select>
+        <button id="reload">Refresh</button>
+      </div>
+      <p id="status" role="status">Reading the checkout…</p>
+      <div class="split">
+        <aside class="rows" id="files"></aside>
+        <section class="box stack">
+          <div class="bar">
+            <h2 class="grow" id="path"></h2>
+            <button id="review">Ask about this line</button>
+          </div>
+          <div class="muted" id="summary"></div>
+          <div id="source"></div>
+        </section>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      let data = {}
+      const kind = (p) => (["SKILL.md", "AGENTS.md"].includes(p.split("/").pop()) ? p.split("/").pop() : "ref")
+      function render() {
+        const f = voss.frame.current(),
+          q = String(f.q || "").toLowerCase()
+        $("search").value = q
+        $("type").value = f.type || ""
+        const files = Object.keys(data).filter(
+          (p) => (!f.type || kind(p) === f.type) && (p + "\n" + data[p]).toLowerCase().includes(q)
+        )
+        const path = f.file || (files.includes("AGENTS.md") ? "AGENTS.md" : files[0])
+        $("files").replaceChildren()
+        $("source").replaceChildren()
+        $("status").textContent =
+          files.length + " / " + Object.keys(data).length + " files · select a line to share its address"
+        for (const p of files) {
+          const button = document.createElement("button")
+          button.className = "row" + (path === p ? " active" : "")
+          button.title = p
+          const filename = document.createElement("strong")
+          filename.textContent = p.split("/").pop()
+          const directory = document.createElement("small")
+          directory.textContent = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "Project root"
+          button.append(filename, directory)
+          button.setAttribute("aria-label", p)
+          button.onclick = () => voss.frame.update({ file: p, line: null })
+          $("files").append(button)
+        }
+        $("path").textContent = path || "No match"
+        $("summary").textContent = ""
+        $("review").disabled = true
+        if (!files.includes(path)) {
+          if (path) $("summary").textContent = "The file is missing or filtered out."
+          return
+        }
+        const lines = data[path].split("\n")
+        const pick = Number(f.line)
+        const excerpt = lines[pick - 1]
+        $("summary").textContent =
+          lines.length +
+          " lines · " +
+          lines.filter((l) => l.startsWith("## ")).length +
+          " sections · " +
+          lines.filter((l) => l.includes("**Boundary")).length +
+          " boundaries"
+        if (f.line && excerpt === undefined) $("summary").textContent += " · line unavailable"
+        lines.forEach((text, i) => {
+          const row = document.createElement("button")
+          row.textContent = text || " "
+          row.className = (i + 1 === pick ? "active " : "") + (text.startsWith("#") ? "heading" : "")
+          if (q && text.toLowerCase().includes(q)) row.classList.add("active")
+          row.onclick = () => voss.frame.update({ file: path, line: String(i + 1) })
+          $("source").append(row)
+        })
+        const focus = $("source").children[pick - 1] || $("source").querySelector(".active")
+        if (focus) focus.scrollIntoView({ block: "nearest" })
+        $("review").disabled = false
+        $("review").onclick = () =>
+          voss.agent.ask("How does this instruction interact with the rest of the promptware?")
+        voss.hud.describe({ title: path + (pick ? " · " + pick : ""), context: excerpt || "", resources: [path] })
+      }
+      async function load() {
+        try {
+          data = await voss.host.read("files")
+          render()
+        } catch (e) {
+          $("status").textContent = e.message
+        }
+      }
+      $("search").oninput = (e) =>
+        voss.frame.update({ q: e.target.value || null, file: null, line: null }, { replace: true })
+      $("type").onchange = (e) => voss.frame.update({ type: e.target.value || null, file: null, line: null })
+      $("reload").onclick = load
+      voss.ready.then(() => {
+        voss.frame.subscribe(render)
+        load()
+      })
+    </script>
+  </body>
+</html>

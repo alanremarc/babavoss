@@ -1,0 +1,71 @@
+// Headless observation runs against an explicit, read-only snapshot in a disposable VM.
+package local
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"time"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
+	"github.com/fastschema/qjs"
+)
+
+func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (domain.Observation, error) {
+	app, ok := a.installed[id]
+	if !ok || !app.Observer {
+		return domain.Observation{}, errors.New("no observer for this application")
+	}
+	code, e := readRoot(app.dir, "baba.js")
+	if e != nil {
+		return domain.Observation{}, e
+	}
+	var source any
+	if name := map[string]string{github: "issues", deploy: "runs", prompt: "files"}[id]; name != "" {
+		source, e = a.Resource(ctx, id, name, nil)
+		if e != nil {
+			return domain.Observation{}, e
+		}
+	}
+	return evaluate(ctx, string(code), frame, source)
+}
+
+func evaluate(parent context.Context, code string, frame map[string]any, source any) (out domain.Observation, err error) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	dir, e := os.MkdirTemp("", "voss-observe-")
+	if e != nil {
+		return out, e
+	}
+	defer os.RemoveAll(dir)
+	defer func() {
+		if recover() != nil {
+			err = errors.New("observation interrupted")
+		}
+	}()
+	rt, e := qjs.New(qjs.Option{CWD: dir, Context: ctx, CloseOnContextDone: true, MemoryLimit: 48 << 20, MaxStackSize: 1 << 20, Stdout: io.Discard, Stderr: io.Discard})
+	if e != nil {
+		return out, e
+	}
+	defer rt.Close()
+	args, e := json.Marshal([]any{frame, source})
+	if e != nil {
+		return out, e
+	}
+	quoted, _ := json.Marshal(string(args))
+	script := `for (const k of ["std","os","loadFile","loadScript","scriptArgs","print","bjson"]) delete globalThis[k]
+ ` + code + "\nJSON.stringify(observe(...JSON.parse(" + string(quoted) + ")))"
+	value, e := rt.Eval("baba.js", qjs.Code(script))
+	if e != nil {
+		return out, fmt.Errorf("observe: %w", e)
+	}
+	defer value.Free()
+	text := value.String()
+	if len(text) > 65536 || json.Unmarshal([]byte(text), &out) != nil || out.Attention == nil {
+		return out, errors.New("observe must return a description with an attention array")
+	}
+	return out, nil
+}

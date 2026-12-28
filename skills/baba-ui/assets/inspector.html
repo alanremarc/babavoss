@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inspector</title>
+    <link rel="stylesheet" href="/voss/ui.css" />
+    <script src="/voss/sdk.js"></script>
+  </head>
+  <body>
+    <main class="wrap stack">
+      <p class="eyebrow">Collection</p>
+      <h1>Inspector</h1>
+      <div class="split">
+        <nav class="rows" aria-label="Items"></nav>
+        <article class="box" aria-live="polite"></article>
+      </div>
+    </main>
+    <script>
+      const items = new Map([
+        ["a", "First article"],
+        ["b", "Second article"],
+      ])
+      const nav = document.querySelector("nav")
+      for (const [id, label] of items) {
+        const row = document.createElement("button")
+        row.className = "row"
+        row.dataset.id = id
+        row.textContent = label
+        row.onclick = () => voss.frame.update({ selected: id })
+        nav.append(row)
+      }
+      function render() {
+        const id = voss.frame.current().selected ?? "a"
+        for (const row of nav.children) row.setAttribute("aria-pressed", String(row.dataset.id === id))
+        document.querySelector("article").textContent = items.get(id) ?? "Selection unavailable"
+      }
+      voss.ready.then(() => {
+        voss.frame.subscribe(render)
+        render()
+      })
+    </script>
+  </body>
+</html>

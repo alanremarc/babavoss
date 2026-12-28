@@ -1,0 +1,353 @@
+/* Shared visual conventions for the HUD and optional, framework-free baba surfaces. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f8f8f5, #191b1a);
+  --card: light-dark(#fff, #222523);
+  --ink: light-dark(#222a27, #eef2ed);
+  --dim: light-dark(#626e69, #a8b3ab);
+  --line: light-dark(#dcdfdb, #383f3b);
+  --wash: light-dark(#e8f1eb, #243d34);
+  --accent: light-dark(#106247, #93dfba);
+  --bad: light-dark(#a6311d, #ff9885);
+  --shadow: 0 12px 50px #12281f15;
+  font:
+    15px/1.53 system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  accent-color: var(--accent);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font:
+    500 clamp(30px, 4vw, 47px) / 1.08 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.13rem;
+  letter-spacing: -0.02em;
+}
+h3 {
+  font-size: 1rem;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+small,
+.muted,
+time {
+  color: var(--dim);
+  font-size: 0.87rem;
+}
+.eyebrow {
+  font:
+    600 0.75rem/1.4 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--accent);
+}
+button,
+input,
+textarea,
+select,
+.button {
+  font: inherit;
+  padding: 0.57rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  background: var(--card);
+  max-width: 100%;
+  min-width: 0;
+}
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+button:hover,
+.button:hover,
+.row:hover {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--card);
+}
+.primary:hover {
+  background: color-mix(in srgb, var(--accent), var(--ink) 18%);
+}
+.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.active,
+[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--wash);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 110px;
+}
+pre {
+  margin: 0;
+  font:
+    13px/1.7 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.wrap {
+  width: min(1200px, 100%);
+  margin: auto;
+  padding: clamp(18px, 4vw, 54px);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.box,
+.tile {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.tile:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 14px;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.85fr) minmax(0, 2fr);
+  gap: 20px;
+  align-items: start;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+  max-height: 65vh;
+  min-width: 0;
+}
+.row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  overflow-wrap: anywhere;
+}
+.row small,
+.row strong {
+  display: block;
+}
+.tag {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: var(--wash);
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+.error {
+  color: var(--bad);
+  white-space: pre-wrap;
+}
+.number {
+  font-size: 1.85rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.actions {
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.list {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+dialog {
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  width: min(470px, 94vw);
+  box-shadow: var(--shadow);
+}
+dialog::backdrop {
+  background: #121d1870;
+}
+#top {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 18px;
+  background: var(--card);
+}
+.brand {
+  font:
+    600 24px Georgia,
+    serif;
+  letter-spacing: -1px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.brand i {
+  display: inline-block;
+  width: 25px;
+  height: 24px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 30% 0, 55% 60%, 78% 0, 100% 0, 58% 100%, 43% 100%);
+}
+#shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+#workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+#surface {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+#side {
+  overflow: auto;
+  width: min(410px, 40vw);
+  padding: 20px;
+  border-left: 1px solid var(--line);
+  background: var(--card);
+}
+#label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 80px;
+}
+#notice {
+  position: fixed;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  background: var(--ink);
+  color: var(--card);
+  padding: 10px 18px;
+  border-radius: 10px;
+  max-width: 95vw;
+}
+#login {
+  width: min(420px, 96vw);
+  margin: 14vh auto;
+}
+@media (max-width: 740px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .split > .rows,
+  .split > aside .rows {
+    max-height: 30vh;
+  }
+  .box {
+    padding: 14px;
+  }
+  #top {
+    gap: 4px;
+    padding: 6px;
+  }
+  #top button {
+    padding: 0.5rem;
+  }
+  #side {
+    width: 100%;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

@@ -1,9 +1,9 @@
 ---
 name: babavoss
 description: >-
-  Use to work in a Baba Voss session: find, start, read, act in or wait on one, install or update
+  Use to work in a legacy Baba Voss session: find, start, read, act in or wait on one, install or update
   `babavoss`, or answer a `409` or `422` from it. Also when the person shares a `127.0.0.1:7777`
-  link. Not for writing or changing a skill (`skill-writer`), nor for work that plain chat covers.
+  link. For the new /b/ player use voss. Not for writing or changing a skill (`skill-writer`), nor for work that plain chat covers.
 ---
 
 # babavoss

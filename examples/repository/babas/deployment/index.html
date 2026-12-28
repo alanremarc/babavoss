@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deployment</title>
+    <link rel="stylesheet" href="/voss/ui.css" />
+    <script src="/voss/sdk.js"></script>
+    <style>
+      .tile {
+        text-align: left;
+        align-items: start;
+        justify-content: start;
+      }
+      pre {
+        max-height: 58vh;
+        overflow: auto;
+      }
+      summary {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap stack">
+      <p class="eyebrow">Baba Voss / Delivery · read only</p>
+      <div class="bar">
+        <h1 class="grow">Path to production</h1>
+        <button id="github">Repository pulse ↗</button><button id="reload">Refresh</button>
+      </div>
+      <p class="muted" id="status">Reading runs…</p>
+      <div id="stages" class="grid"></div>
+      <div class="bar actions">
+        <h2 class="grow">Workflow runs</h2>
+        <select id="result" aria-label="Run result">
+          <option value="">All outcomes</option>
+          <option>failure</option>
+          <option>success</option>
+          <option>in_progress</option>
+          <option>cancelled</option>
+        </select>
+      </div>
+      <div class="split">
+        <div id="runs" class="rows"></div>
+        <section class="stack box">
+          <h2 id="title"></h2>
+          <p id="meta" class="muted"></p>
+          <div id="jobs"></div>
+          <a id="link" hidden target="_blank" rel="noopener noreferrer">Open run on GitHub ↗</a>
+        </section>
+      </div>
+      <details class="box">
+        <summary id="workflow">Local workflow definition</summary>
+        <pre id="definition"></pre>
+      </details>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const stages = [
+        ["ci", "Checks", "Pull requests and release checks · build, race tests, types and browser contracts."],
+        [
+          "release",
+          "Release",
+          "Push to main · inspect version → run checks → publish tagged Linux and macOS binaries.",
+        ],
+        ["site", "Pages", "Site push, successful release or manual run · gate the revision → publish site/."],
+      ]
+      function add(parent, tag, text, cls = "") {
+        const el = document.createElement(tag)
+        el.className = cls
+        el.textContent = text
+        parent.append(el)
+        return el
+      }
+      let runs = [],
+        workflows = {},
+        renderId = 0
+      const result = (r) => r.conclusion || r.status
+      const forStage = (k) => runs.filter((r) => r.path === ".github/workflows/" + k + ".yml")
+      async function render() {
+        const seq = ++renderId
+        const f = voss.frame.current(),
+          stage = f.stage || "release"
+        $("stages").replaceChildren()
+        for (const [k, title, desc] of stages) {
+          const button = add($("stages"), "button", "", "tile" + (stage === k ? " active" : ""))
+          add(button, "h2", title)
+          add(button, "p", desc, "muted")
+          const latest = forStage(k)[0]
+          add(
+            button,
+            "small",
+            latest ? "Latest · " + result(latest) : "No recent run",
+            latest?.conclusion === "failure" ? "error" : "tag"
+          )
+          button.onclick = () => voss.frame.update({ stage: k, run: null })
+        }
+        $("workflow").textContent = "Checkout · .github/workflows/" + stage + ".yml"
+        $("definition").textContent = workflows[stage] || "Definition unavailable"
+        $("result").value = f.result || ""
+        const items = forStage(stage).filter((r) => !f.result || result(r) === f.result)
+        const run = f.run ? items.find((r) => String(r.id) === f.run) : items[0]
+        $("runs").replaceChildren()
+        for (const r of items) {
+          const b = add(
+            $("runs"),
+            "button",
+            "#" + r.run_number + " · " + result(r),
+            "row" + (r === run ? " active" : "")
+          )
+          add(b, "small", r.head_sha.slice(0, 7) + " · " + new Date(r.created_at).toLocaleString())
+          b.onclick = () => voss.frame.update({ run: String(r.id) })
+        }
+        $("title").textContent = run?.display_title || "No matching run in this sample"
+        $("link").hidden = !run
+        $("meta").textContent = ""
+        $("jobs").replaceChildren()
+        if (!run) return
+        $("meta").textContent =
+          run.head_branch + " · " + run.event + " · " + result(run) + " · " + run.head_sha.slice(0, 10)
+        $("link").href = "https://github.com/alanremarc/babavoss/actions/runs/" + run.id
+        voss.hud.describe({
+          title: run.name + " #" + run.run_number,
+          context: $("meta").textContent,
+          resources: [run.html_url],
+        })
+        $("jobs").textContent = "Reading jobs…"
+        try {
+          const { jobs } = await voss.host.read("jobs", run.id)
+          if (seq !== renderId) return
+          $("jobs").textContent = jobs.length ? "" : "No jobs yet"
+          for (const job of jobs) {
+            const details = add($("jobs"), "details", "", "list")
+            add(details, "summary", job.name + " · " + result(job), result(job) === "failure" ? "error" : "")
+            for (const step of job.steps || []) add(details, "p", step.name + " · " + result(step), "muted")
+            details.open = result(job) === "failure"
+          }
+        } catch (e) {
+          if (seq === renderId) $("jobs").textContent = e.message
+        }
+      }
+      async function load() {
+        $("reload").disabled = true
+        try {
+          workflows = await voss.host.read("workflows")
+          const response = await voss.host.read("runs")
+          runs = response.workflow_runs
+          $("status").textContent =
+            "Latest " + runs.length + " runs across all workflows · " + new Date().toLocaleString()
+        } catch (e) {
+          $("status").textContent = "Refresh failed · " + e.message
+        } finally {
+          $("reload").disabled = false
+          render()
+        }
+      }
+      $("result").onchange = (e) => voss.frame.update({ result: e.target.value || null, run: null })
+      $("reload").onclick = load
+      $("github").onclick = () => voss.open("/b/project/repository/github")
+      voss.ready.then(() => {
+        voss.frame.subscribe(render)
+        load()
+      })
+    </script>
+  </body>
+</html>

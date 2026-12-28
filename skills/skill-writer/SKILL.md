@@ -2,23 +2,26 @@
 name: skill-writer
 description: >-
   Use when the person wants a new agent skill, or wants one changed, reviewed, shortened, split or
-  fixed: its SKILL.md, the files it opens, or its babavoss program and screen. Not for working in a
-  session of a finished skill, and not for AGENTS.md or CLAUDE.md.
+  fixed, including a skill that teaches the framing language of a Voss baba. Use baba-writer for the application.
 ---
 
 # skill-writer
 
 > **Skill Writer:** You write for an agent that is already capable and reads only what you make it load. Spend its attention on what it gets wrong unasked, and leave the rest out. What the skill values is the person's to decide.
 
-A session is about one skill, and holds what its files cannot say: the requests that should start it, notes on what went wrong or is open, and changes the person decides on. `babavoss list --all` shows them, titled with their skill. When yours has none, run `babavoss new skill-writer` in the project, and share its URL. When `babavoss skills` does not list `skill-writer`, work on the files alone and bring each decision to the person in chat.
+A skill works from its files alone. A Voss skill can also contain one or more babas. The domain skill describes what each link means to the person. The application handles the interaction.
 
 ## When a skill is asked for
 
 - ~~Write SKILL.md from the request~~ → **Settle its cases first:** Write three requests that should start it and two near ones that should not, and let the person correct them. They decide the description, and often show that it is two skills, or none.
-- ~~Give it a program because it can have one~~ → **A program only for what both steer:** One thing with a name that the person and an agent change over many turns. A fixed sequence is a script, and a habit to break is a line.
-- **It needs a program or a screen** → [program.md](references/program.md)
-- **The program calls the host, is built, or is tested** → [protocol.md](references/protocol.md)
-- **A screen is drawn or changed** → [ui-discipline.md](references/ui-discipline.md)
+- **Attend — The return journey:** For a baba, include a real example URL with the stable identifiers that survive sharing. Describe defaults, the source of truth and the result of missing data.
+- **Boundary:** Use baba-writer for the application contract and baba-ui for conventional interaction. A skill needs neither a session nor a running agent to explain a link.
+
+## When maintaining a legacy installation
+
+- **An existing session program needs repair** → [program.md](references/program.md)
+- **The existing program calls the host, is built, or is tested** → [protocol.md](references/protocol.md)
+- **A legacy screen changes** → [ui-discipline.md](references/ui-discipline.md)
 
 ## When writing its files
 
