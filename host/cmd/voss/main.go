@@ -106,8 +106,9 @@ func run() error {
 	defer db.Close()
 	base := "http://" + ln.Addr().String()
 	core := &player.Player{Applications: apps, Data: db, T3: local.T3{Root: root}, Base: base}
-	srv := http.Server{Handler: web.Handler(core, hud.Files, ln.Addr().String(), token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
-	fmt.Printf("Voss %s/  ·  sign in with voss token\n", base)
+	access := &player.Access{Dialog: local.Desktop{}, Store: db}
+	srv := http.Server{Handler: web.Handler(core, hud.Files, ln.Addr().String(), token, access), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
+	fmt.Printf("Voss %s/  ·  request access in the browser\n", base)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() { <-ctx.Done(); srv.Close() }()

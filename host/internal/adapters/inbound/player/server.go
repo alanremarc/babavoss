@@ -2,10 +2,11 @@
 package player
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -18,23 +19,64 @@ import (
 
 func equal(a, b string) bool { return b != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-func Handler(p ports.Player, files fs.FS, authority, token string) http.Handler {
+func Handler(p ports.Player, files fs.FS, authority, token string, access ports.BrowserAccess) http.Handler {
 	mux := http.NewServeMux()
-	nonce := make([]byte, 32)
-	rand.Read(nonce)
-	login := hex.EncodeToString(nonce)
 	cookie := "voss_" + strings.ReplaceAll(authority, ":", "_")
+	credential := func(r *http.Request) string {
+		if c, err := r.Cookie(cookie); err == nil {
+			return c.Value
+		}
+		return ""
+	}
+	grant := func(w http.ResponseWriter, g domain.BrowserGrant) {
+		http.SetCookie(w, &http.Cookie{Name: cookie, Value: g.Credential, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Expires: g.Expires})
+		w.WriteHeader(http.StatusNoContent)
+	}
+	mux.HandleFunc("POST /access", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") != "http://"+authority {
+			http.Error(w, "Open Voss on this device to ask for access.", http.StatusForbidden)
+			return
+		}
+		if access.Valid(credential(r)) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		g, err := access.Request(r.Context(), r.Header.Get("X-Voss-Request"))
+		switch {
+		case err == nil:
+			grant(w, g)
+		case errors.Is(err, domain.ErrDenied):
+			http.Error(w, "Access denied. You can try again.", http.StatusForbidden)
+		case errors.Is(err, domain.ErrNumber):
+			http.Error(w, "Request invalid. Try again.", http.StatusBadRequest)
+		case errors.Is(err, domain.ErrPending):
+			http.Error(w, "Another request is open on the desktop. Finish it first.", http.StatusConflict)
+		case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+			http.Error(w, "Request expired. Try again.", http.StatusRequestTimeout)
+		default:
+			http.Error(w, "Desktop approval is unavailable. Try again or use an access token.", http.StatusServiceUnavailable)
+		}
+	})
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		if !equal(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
 			http.Error(w, "Invalid access token", 401)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: cookie, Value: login, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-		w.WriteHeader(204)
+		if access.Valid(credential(r)) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		grant(w, access.Temporary())
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
+		if value := credential(r); value != "" {
+			if err := access.Revoke(value); err != nil {
+				http.Error(w, "Could not revoke access. Try again.", http.StatusInternalServerError)
+				return
+			}
+		}
 		http.SetCookie(w, &http.Cookie{Name: cookie, Path: "/", HttpOnly: true, MaxAge: -1, SameSite: http.SameSiteStrictMode})
-		w.WriteHeader(204)
+		w.WriteHeader(http.StatusNoContent)
 	})
 	serve := func(name string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -94,9 +136,8 @@ func Handler(p ports.Player, files fs.FS, authority, token string) http.Handler 
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 		} else {
-			c, e := r.Cookie(cookie)
-			if e != nil || !equal(c.Value, login) {
-				http.Error(w, "Sign in to Voss", 401)
+			if !access.Valid(credential(r)) {
+				http.Error(w, "Request access to Voss", 401)
 				return
 			}
 		}
@@ -130,10 +171,9 @@ func Handler(p ports.Player, files fs.FS, authority, token string) http.Handler 
 			}
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			c, e := r.Cookie(cookie)
 			bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			if !equal(bearer, token) && (e != nil || !equal(c.Value, login)) {
-				http.Error(w, "Sign in to Voss", 401)
+			if !equal(bearer, token) && !access.Valid(credential(r)) {
+				http.Error(w, "Request access to Voss", 401)
 				return
 			}
 			if r.Header.Get("X-Voss") != "1" {

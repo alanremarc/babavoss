@@ -18,6 +18,22 @@ esac
 `,
   { mode: 0o700 }
 )
+// Keep OS prompts off the developer's desktop. Only these test processes see this PATH.
+const dialog = process.platform === "darwin" ? "osascript" : "zenity"
+await writeFile(
+  join(data, dialog),
+  `#!/bin/sh
+printf '%s' "$*" > "$BABAVOSS_DATA/prompt"
+case "$(cat "$BABAVOSS_DATA/choice")" in
+  remember) echo "Always allow"; if [ "$0" = "$BABAVOSS_DATA/zenity" ]; then exit 1; fi ;;
+  deny) if [ "$0" = "$BABAVOSS_DATA/zenity" ]; then echo "GTK warning" >&2; exit 1; else echo "Deny"; fi ;;
+  *) exit 2 ;;
+esac
+`,
+  { mode: 0o700 }
+)
+const choice = join(data, "choice")
+await writeFile(choice, "deny")
 const fixture = join(data, "skills", "fixture", "babas", "module")
 await mkdir(join(fixture, "assets"), { recursive: true })
 await writeFile(
@@ -42,13 +58,23 @@ try {
     const errors: string[] = []
     page.on("pageerror", (e) => errors.push(e.message))
     page.on("response", (response) => {
+      if (response.url().endsWith("/access") && response.status() === 403) return
       if (response.status() >= 400 && !(response.url().endsWith("/api/apps") && response.status() === 401))
         errors.push(String(response.status()) + " " + response.url())
     })
     const baba = page.frameLocator("iframe")
     await page.goto(origin)
-    await page.locator("#token").fill((await readFile(join(data, "voss.token"), "utf8")).trim())
-    await page.getByText("Sign in").click()
+    const access = page.getByRole("button", { name: "Request access" })
+    await access.waitFor()
+    assert(!(await Bun.file(join(data, "prompt")).exists()))
+    const denied = page.waitForRequest((r) => r.url().endsWith("/access"))
+    await access.click()
+    const number = (await denied).headers()["x-voss-request"]
+    assert(number && /^\d{6}$/.test(number))
+    await page.getByText(/Access denied/).waitFor()
+    assert((await readFile(join(data, "prompt"), "utf8")).includes(number))
+    await writeFile(choice, "remember")
+    await access.click()
     await page.getByText("module", { exact: true }).click()
     await baba.getByText("Loaded module").waitFor()
     await page.goto(origin)
@@ -126,7 +152,11 @@ try {
       assert(!bytes.includes(text) && !bytes.includes(secret))
     }
     await page.locator("#lock").click()
-    await page.locator("#token").waitFor()
+    await access.waitFor()
+    await page.locator("#fallback summary").click()
+    await page.locator("#token").fill((await readFile(join(data, "voss.token"), "utf8")).trim())
+    await page.getByText("Connect with token").click()
+    await page.getByText("Promptware", { exact: true }).waitFor()
     assert.deepEqual(errors, [])
     console.log("Player browser checks passed")
   } catch (e) {

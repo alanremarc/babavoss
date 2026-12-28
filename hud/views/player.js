@@ -371,14 +371,52 @@ async function start() {
   doc.src = app.src
   surface.replaceChildren(doc)
 }
-$("#login").onsubmit = async (e) => {
-  e.preventDefault()
+let approval
+function accessError(message) {
+  $("#accessError").textContent = message
+  $("#accessError").hidden = !message
+}
+$("#access").onclick = async () => {
+  if (approval) return
+  const controller = new AbortController()
+  approval = controller
+  const digits = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000
+  const number = String(digits).padStart(6, "0")
+  $("#number").textContent = number
+  $("#access").hidden = $("#fallback").hidden = true
+  $("#pending").hidden = $("#stop").hidden = false
+  $("#token").value = ""
+  accessError("")
   try {
-    await request("/login", {}, $("#token").value.trim())
-    $("#token").value = ""
+    const response = await fetch("/access", {
+      method: "POST",
+      headers: { "X-Voss": "1", "X-Voss-Request": number },
+      signal: controller.signal,
+    })
+    if (!response.ok) throw Error(await response.text())
     await start()
   } catch (e) {
-    $("#login .error").textContent = e.message
+    if (!controller.signal.aborted) accessError(e.message)
+  } finally {
+    approval = undefined
+    $("#access").hidden = $("#fallback").hidden = false
+    $("#pending").hidden = $("#stop").hidden = true
+    $("#number").textContent = ""
+  }
+}
+$("#stop").onclick = () => approval?.abort()
+window.addEventListener("pagehide", () => approval?.abort())
+$("#fallback form").onsubmit = async (e) => {
+  e.preventDefault()
+  const token = $("#token").value.trim()
+  $("#token").value = ""
+  accessError("")
+  if (!token || approval) return
+  try {
+    await request("/login", {}, token)
+    await start()
+  } catch (e) {
+    accessError(e.message)
   }
 }
 $("#lock").onclick = async () => {

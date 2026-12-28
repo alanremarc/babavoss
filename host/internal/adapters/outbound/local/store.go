@@ -23,6 +23,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
+	if _, e = db.Exec("CREATE TABLE IF NOT EXISTS browser_grants(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)"); e != nil {
+		db.Close()
+		return nil, e
+	}
 	return &Store{db}, nil
 }
 
@@ -72,4 +76,24 @@ func (s *Store) Library() (any, error) {
 		data = append(data, map[string]any{"kind": kind, "key": name, "value": json.RawMessage(v), "stamp": stamp})
 	}
 	return data, rows.Err()
+}
+
+// Grant digests are never returned by Library.
+func (s *Store) Remember(digest string, expires int64) error {
+	if _, err := s.Exec("DELETE FROM browser_grants WHERE expires<=?", time.Now().Unix()); err != nil {
+		return err
+	}
+	_, err := s.Exec("INSERT INTO browser_grants (digest,expires) VALUES (?,?)", digest, expires)
+	return err
+}
+
+func (s *Store) Remembered(digest string, now int64) bool {
+	var exists bool
+	err := s.QueryRow("SELECT EXISTS(SELECT 1 FROM browser_grants WHERE digest=? AND expires>?)", digest, now).Scan(&exists)
+	return err == nil && exists
+}
+
+func (s *Store) Forget(digest string) error {
+	_, err := s.Exec("DELETE FROM browser_grants WHERE digest=?", digest)
+	return err
 }

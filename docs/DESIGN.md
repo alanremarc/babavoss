@@ -64,6 +64,7 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 | **SDK** | The browser interface Voss serves to each baba. |
 | **Host** | The part of Voss that mediates access to the surrounding system and can run optional functions from `baba.js`. |
 | **HUD** | The personal interface for navigating, saving and comparing framings across work. |
+| **Browser grant** | Permission for one browser profile to use a Voss instance, approved on the host desktop. |
 | **Bookmark** | A URL saved in the HUD, optionally with a personal title and associations. |
 | **Attention signal** | An observed condition, a reason it matters and a URL at which to examine it. |
 | **Thread** | An addressable conversation with an agent, owned by a harness such as T3 Code. |
@@ -74,4 +75,4 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 - [Babas and the SDK](design/babas-and-sdk.md) — packaging, browser lifecycle and the interface served by Voss
 - [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
 - [HUD and threads](design/hud-and-threads.md) — personal attention, cross-device access and two-way exchange with agents
-- [Monorepo profile](design/monorepo.md) — local identity, bundled examples and migration boundary
+- [Monorepo profile](design/monorepo.md) — browser grants, bundled examples and migration boundary

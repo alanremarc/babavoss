@@ -27,7 +27,7 @@ func TestPrivateBrowser(t *testing.T) {
 	}
 	defer db.Close()
 	p := &player.Player{Applications: apps, Data: db}
-	h := web.Handler(p, hud.Files, "example.com", "private")
+	h := web.Handler(p, hud.Files, "example.com", "private", &player.Access{Store: db})
 	call := func(raw string, auth bool, origin string, want int) string {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodPost, "http://example.com/api/run", strings.NewReader(raw))

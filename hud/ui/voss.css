@@ -318,8 +318,36 @@ iframe {
   max-width: 95vw;
 }
 #login {
-  width: min(420px, 96vw);
-  margin: 14vh auto;
+  width: min(450px, 94vw);
+  margin: clamp(24px, 12vh, 156px) auto;
+  padding: clamp(22px, 5vw, 36px);
+  box-shadow: var(--shadow);
+}
+#login h1 {
+  font-size: 34px;
+}
+#login summary {
+  font-size: 0.875rem;
+  color: var(--dim);
+  cursor: pointer;
+}
+#login form {
+  margin-top: 16px;
+}
+#pending {
+  text-align: center;
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 18px;
+}
+#number {
+  display: block;
+  font:
+    600 32px ui-monospace,
+    monospace;
+  color: var(--accent);
+  margin: 12px auto;
+  letter-spacing: 0.14em;
 }
 @media (max-width: 740px) {
   .split {

@@ -14,7 +14,11 @@ bun run build:player
 ./dist/voss serve
 ```
 
-Open [the local HUD](http://127.0.0.1:7788/). In a second terminal at the same root, run `./dist/voss token` privately and paste the token into the login form. Keep it out of chat and links. `./dist/voss list` shows the installed babas. The process binds only to loopback. Stop it with Ctrl+C.
+Open [the local HUD](http://127.0.0.1:7788/). Choose **Request access** and match the six digits on the page with the number in the desktop dialog. **Allow once** connects this browser session until you lock Voss or restart the host. **Always allow** remembers this browser for up to a year. **Lock** revokes its access. Deny any request you didn't start.
+
+Linux uses Zenity on the host desktop. macOS uses the system dialog via AppleScript. Without a graphical desktop, expand **Use an access token** and run `./dist/voss token` privately in the same checkout. Keep the token out of chat and links.
+
+`./dist/voss list` shows the installed babas. The process binds only to loopback. Stop it with Ctrl+C.
 
 The default data directory is `.local/voss/`, ignored by Git. `BABAVOSS_DATA` selects a different directory and `BABAVOSS_PORT` selects the port. Use the same settings for each command. A port of zero selects an available port at startup. The printed origin then takes precedence over example links.
 
@@ -28,7 +32,7 @@ The default data directory is `.local/voss/`, ignored by Git. `BABAVOSS_DATA` se
 
 ## Private data and recovery
 
-The Voss access token gates the HUD. The notebook has a separate passphrase. Browser Web Crypto derives a key with PBKDF2-SHA256 and encrypts the complete notebook using AES-GCM with a fresh nonce per save. Each explicit save creates an encrypted revision under `.local/voss/asombro/`. A simultaneous stale save is refused. The notebook's **Local revision history** can preview an earlier revision and restore it as a new save. Restoring applies to the whole notebook.
+The browser grant opens the HUD. The notebook has a separate passphrase. Browser Web Crypto derives a key with PBKDF2-SHA256 and encrypts the complete notebook using AES-GCM with a fresh nonce per save. Each explicit save creates an encrypted revision under `.local/voss/asombro/`. A simultaneous stale save is refused. The notebook's **Local revision history** can preview an earlier revision and restore it as a new save. Restoring applies to the whole notebook.
 
 There is no off-device backup, password reset or automatic synchronization. Local revisions can recover accidental edits. They cannot recover a lost checkout, disk or key. Deleting ignored files, including with a Git clean that removes ignored files, can destroy this data. Run only trusted checkout code. The running page has access to the unlocked text.
 

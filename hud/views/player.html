@@ -8,13 +8,27 @@
     <script defer src="/voss/player.js"></script>
   </head>
   <body>
-    <form id="login" hidden class="box stack">
+    <main id="login" hidden class="box stack">
       <span class="brand"><i></i> Voss</span>
-      <h2>Unlock your workspace</h2>
-      <p class="muted">Run <code>voss token</code> in this checkout and enter the token here.</p>
-      <input id="token" aria-label="Access token" type="password" autocomplete="current-password" required />
-      <button class="primary">Sign in</button><span class="error" role="alert"></span>
-    </form>
+      <h1>Connect this browser</h1>
+      <p class="muted">Approve access on your desktop to open your views, connected resources and T3 conversations.</p>
+      <div id="pending" hidden role="status">
+        <p>Check that the number in the desktop dialog matches this one.</p>
+        <strong id="number"></strong>
+        <small>Waiting for approval…</small>
+      </div>
+      <button id="access" class="primary">Request access</button>
+      <button id="stop" hidden>Cancel request</button>
+      <span id="accessError" hidden class="error" role="alert"></span>
+      <details id="fallback">
+        <summary>Use an access token</summary>
+        <form class="stack">
+          <small>For a host without a desktop, run <code>voss token</code> in the checkout.</small>
+          <input id="token" aria-label="Access token" type="password" autocomplete="off" required />
+          <button>Connect with token</button>
+        </form>
+      </details>
+    </main>
     <div id="shell" hidden>
       <header class="bar" id="top">
         <a href="/" class="brand" title="Home"><i></i>Voss</a>
