@@ -1,6 +1,19 @@
 # Changelog
 
-Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the Baba Voss Skill with `npx skills add alanremarc/babavoss -g`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
+Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
+
+## Unreleased
+
+**A skill that writes skills: `skill-writer`.** It is the way to make a new skill and to keep one good. The `babavoss` skill is now only about working in sessions.
+
+- **Structured and freeform files:** `SKILL.md` is written in Salience GFM, lines with a fixed form that say what to notice, what to ignore, which habit to replace and which of two goods wins. Everything else, such as steps, tables, scripts and long prose, is freeform, and a structured line says when to open it. The form is in `skills/skill-writer/references/grammar.md`.
+- **A session is one skill:** its files by when an agent reads them, the requests that should start it and those that should not, notes on what went wrong or is open, and changes to decide on. **Accept** writes a change to its file at once.
+- **Checks:** a file nothing leads to, a link that leads nowhere, too much at once, a trade-off without cases. They count and point, and give no score.
+
+**Upgrading from `0.98.0`.**
+
+- **Install both skills:** `npx skills add alanremarc/babavoss -g --skill babavoss skill-writer`. What `babavoss` said about writing programs and screens is now in `skill-writer`.
+- **The session needs its program built:** the release does not carry it yet. In a checkout, `bun scripts/build-skills.ts --out ~/.babavoss/dist` builds and installs it. Without it the skill works on the files alone.
 
 ## 0.98.0
 

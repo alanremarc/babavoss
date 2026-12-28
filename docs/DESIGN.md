@@ -1,35 +1,37 @@
 # Baba Voss — System Design (C4)
 
-**Baba Voss** (`babavoss`) is a static binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite for humans and coding agents; the **Baba Voss Skill** is promptware teaching agents how to operate `babavoss` and author skill programs and screens.
+**Baba Voss** is a local-first, remote-aware runtime made of two parts: **`voss`** (a static Go binary, local daemon, and browser HUD) and **`babas`** (100% self-prompting programs with optional browser screens). **Skills** (`SKILL.md` + references) are a completely parallel, pure-promptware layer; `voss` never reads or requires a skill to run a baba.
 
 ---
 
 ## 1. C1 — System Context
 
 ```text
-  ┌──────────────────┐                              ┌──────────────────────────┐
-  │  Person          │  browser UI (zero LLM turns) │  1..N Coding Agents      │
-  │  (Browser)       │◄────────────────────────────►│  (CLI / HTTP + Skill)    │
-  └────────┬─────────┘     shared session state     └────────────┬─────────────┘
-           │ http(s)://<host>/<session>                          │ `babavoss` CLI + SKILL.md
-           ▼                                                     ▼
-  ┌────────────────────────────────────────────────────────────────────────────┐
-  │                                 Baba Voss                                  │
-  └──────────────┬────────────────────────┬────────────────────────┬───────────┘
-                 │ loads built dist       │ stores SQLite state    │ audited host.{fs,exec,net}
+  ┌──────────────────┐                              ┌───────────────────────────────────┐
+  │  Person          │  browser UI (zero LLM turns) │  1..N Coding Agents               │
+  │  (Browser)       │◄────────────────────────────►│  (`voss` CLI / HTTP; local/remote)│
+  └────────┬─────────┘    shared session state      └────────────────┬──────────────────┘
+           │ http(s)://<host>/<session>                              │ `voss` CLI + self-prompting views
+           ▼                                                         ▼
+  ┌─────────────────────────────────────────────────────────────────────────────────────┐
+  │                                  Voss (`voss`)                                      │
+  └──────────────┬────────────────────────┬────────────────────────┬────────────────────┘
+                 │ loads built babas      │ stores SQLite state    │ audited host.{fs,exec,net}
                  ▼                        ▼                        ▼
-      ┌───────────────────────┐ ┌────────────────────┐   ┌──────────────────┐
-      │ $BABAVOSS_DIST/<skill>│ │ ~/.babavoss/state/ │   │  Local Workdir   │
-      │ (+ <skill>/dist/)     │ │ babavoss.db        │   │  & Machine I/O   │
-      └───────────────────────┘ └────────────────────┘   └──────────────────┘
+   ┌───────────────────────────┐ ┌────────────────────┐   ┌────────────────────┐
+   │ <workdir>/.baba/<baba>/   │ │ ~/.voss/state/     │   │  Local Workdir     │
+   │ ~/.baba/<baba>/           │ │ voss.db            │   │  & Machine I/O     │
+   └───────────────────────────┘ └────────────────────┘   └────────────────────┘
 ```
 
 ```text
-Product + skill   `babavoss` is the binary and daemon; Baba Voss Skill is promptware for agents
-Source vs dist    Skills track source and SKILL.md in git; builds output to $BABAVOSS_DIST
-Managed state     Baba Voss stores sessions, snapshots, and events in SQLite, portable via JSON
-1..N operators    Browser mutates live; agents read stateless --since diffs and write via --gen CAS
-Host boundary     Local programs call audited host.{fs,exec,net} (disabled for untrusted hosts)
+Two primitives    `baba` is a self-prompting program; `voss` hosts baba sessions (`voss` CLI + daemon + HUD)
+Parallel skills   Skills are pure promptware (`SKILL.md`); discovery (HUD, `voss` skill, AGENTS.md, hooks) stays outside `voss`
+Built dist only   `voss` loads built `program.js` (+ optional `screen/`) from `.baba/<baba>/` and enforces no source layout
+Self-prompting    Every baba projects state, craft, actions, and read-only guide routes via `text(view)`
+Managed state     `voss` stores baba sessions, snapshots, and audit logs in SQLite (`~/.voss/state/voss.db`), portable via JSON
+1..N operators    Browser mutates live; local and remote agents read stateless `--since` diffs and write via `--gen` CAS
+Host boundary     Local babas call audited `host.{fs,exec,net}` (disabled with `E_OFF` on untrusted/remote hosts)
 ```
 
 ---
@@ -37,40 +39,40 @@ Host boundary     Local programs call audited host.{fs,exec,net} (disabled for u
 ## 2. C2 — Containers
 
 ```text
-Skill Repo (<skill>/)              Person (Browser)                    1..N Agents (Local / Remote)
-  SKILL.md + TS/UI src               │                                   │
-  │  (Bun / Node / Vite…)            ├─► Baba Voss HUD (/<name>, /-/...) ▼
-  ▼                                  └─► Session Screen (UI + SSE)    ┌──────────────────────────┐
-$BABAVOSS_DIST/<skill>/                    │                          │ `babavoss` CLI / curl    │
-  program.js + screen/                     │ HTTP + SSE               └────────────┬─────────────┘
-  │                                        └────────────┐        ┌─────────────────┘
-  │ watched & loaded by daemon                          ▼        ▼  HTTP (--since N, --gen N, Bearer)
-  │                                        ┌──────────────────────────────────────┐
-  └───────────────────────────────────────►│   Baba Voss Daemon (127.0.0.1:7777)  │
-                                           │    login service or ephemeral        │
-                                           └─────────┬──────────────────┬─────────┘
-                                                     │                  │
-                                                     ▼                  ▼
-                                        ┌─────────────────────┐  ┌──────────────────────────┐
-                                        │  QuickJS Session VM │  │ babavoss.db (SQLite WAL) │
-                                        │  1 VM per active id │  │ sessions, snapshots, logs│
-                                        └──────────┬──────────┘  └──────────────────────────┘
-                                                   │ window.__babavossHost (audited)
-                                                   ▼
-                                             OS Files / Subprocesses / HTTP
+Baba Bundles (.baba/)                Person (Browser)                    1..N Agents (Local / Remote)
+  <workdir>/.baba/<baba>/              │                                   │
+  ~/.baba/<baba>/                      ├─► Voss HUD (/<session>, /-/...)   ▼
+    program.js + screen/               └─► Session Screen (UI + SSE)     ┌───────────────────────────┐
+  │                                          │                           │ `voss` CLI / plain HTTP   │
+  │ watched & loaded by daemon               │ HTTP + SSE                └────────────┬──────────────┘
+  │ (project shadows user)                   └────────────┐        ┌──────────────────┘
+  │                                                       ▼        ▼  HTTP(S) (--since N, --gen N, Bearer)
+  │                                        ┌────────────────────────────────────────┐
+  └───────────────────────────────────────►│     Voss Daemon (127.0.0.1:7777)       │
+                                           │   login service, ephemeral, or remote  │
+                                           └──────────┬──────────────────┬──────────┘
+                                                      │                  │
+                                                      ▼                  ▼
+                                         ┌─────────────────────┐  ┌───────────────────────────┐
+                                         │  QuickJS Session VM │  │ voss.db (SQLite WAL)      │
+                                         │  1 VM per active id │  │ sessions, snapshots, logs │
+                                         └──────────┬──────────┘  └───────────────────────────┘
+                                                    │ window.__vossHost (audited)
+                                                    ▼
+                                              OS Files / Subprocesses / HTTP
 ```
 
 ```text
-SLICE                  OWNS
-─────────────────────  ─────────────────────────────────────────────────────────────────────────
-Sessions & Programs    Skill + schemas binding, SQLite state and snapshots, JSON export, program
-Surfaces & Protocol    Daemon lifecycle, stateless --since diffs, --gen 409 CAS, HUD and screens
-Host & Audit           host.{fs,exec,net}, turn-routed fs.watch, named calls, SQLite audit/FTS5
-Code & Storage         $BABAVOSS_DIST and ~/.babavoss/ layout, SQLite tables, Layers 0–4 map
+SLICE                 OWNS
+────────────────────  ──────────────────────────────────────────────────────────────────────────
+Sessions & Babas      `.baba/` resolution, schema binding, SQLite state, snapshots, baba contract
+Surfaces & Protocol   Daemon lifecycle, local/remote addressables, `--since` diffs, `--gen` CAS, HUD
+Host & Audit          `host.{fs,exec,net}`, turn-routed `fs.watch`, named calls, SQLite audit/FTS5
+Code & Storage        `<workdir>/.baba/`, `~/.baba/`, `~/.voss/` layout, SQLite tables, Rings 0–4
 ```
 
 Deep dives:
-- [Sessions & Programs](./design/sessions-and-programs.md)
+- [Sessions & Babas](./design/sessions-and-babas.md)
 - [Surfaces & Protocol](./design/surfaces-and-protocol.md)
 - [Host & Audit](./design/host-and-audit.md)
 - [Code & Storage](./design/code-and-storage.md)
@@ -80,39 +82,40 @@ Deep dives:
 ## 3. Vocabulary
 
 ```text
-HOST (1 per machine)
-  Baba Voss         Static binary (`babavoss`) and daemon (`:7777`): DB, VMs, HUD, CLI, updater
-  Baba Voss Skill   Promptware skill teaching agents how to operate `babavoss` and author programs
-  babavoss.db       SQLite database (`~/.babavoss/state/babavoss.db`, WAL + JSON1 + FTS5)
-  $BABAVOSS_DIST    Installed dist root (`~/.babavoss/dist/<skill>/`), with `<skill>/dist/` fallback
+HOST (1 per machine or remote endpoint)
+  Baba Voss         The system: `voss` (host, CLI, daemon, HUD) + `babas` (self-prompting programs)
+  Voss (`voss`)     Static binary and daemon (`:7777`): `voss.db`, VMs, HUD, CLI, updater
+  Voss Skill        Pure promptware skill (`skills/voss/`) teaching agents `voss` CLI and session manners
+  `voss.db`         SQLite database (`~/.voss/state/voss.db`, WAL + JSON1 + FTS5)
+  `.baba/`          Flat baba directories: `<workdir>/.baba/<baba>/` (project) and `~/.baba/<baba>/` (user)
   HUD               Browser frame around Screen: strip, home (`⌘K`), `/-/audit`, `/-/settings`
   Place             A workdir as the HUD shows it: `repo`, plus `branch` when the repo has 2+ checkouts
-  Strip             One HUD line above Screen saying what is open: Place / Program / Session
-  Home              HUD overlay (`⌘K`) that finds, opens, starts, and deletes sessions; at `/` nothing is under it
+  Strip             One HUD line above Screen saying what is open: Place / Baba / Session
+  Home              HUD overlay (`⌘K`) that finds, opens, starts, closes, and deletes sessions; at `/` nothing is under it
 
-SKILL (N per host)
-  Skill             Directory with SKILL.md and source code defining a session's behavior
-  Source            Logical skill URI (e.g. `github:owner/repo/skills/canvas`)
-  Program           Compiled `program.js` registering `window.__babavossProgram`, keyed by `hash`
-  Screen            Optional static browser UI (`screen/index.html`) connected via `__babavossScreen`
-  Schema            Versioned state shape id (`"canvas/2"`); a program lists supported `schemas`
+BABA (N per project / user)
+  Baba              Self-contained, self-prompting program bundle (`program.js` + optional `screen/`) in `.baba/<baba>/`, keyed by `hash`
+  Screen            Optional static browser UI (`screen/index.html`) connected via `window.__vossScreen`
+  Schema            Versioned state shape id (`"canvas/2"`); a baba lists supported `schemas`
+  Source            Optional logical URI (e.g. `github:owner/repo/.baba/canvas`) for provenance/install
+  Skill             Parallel pure-promptware unit (`SKILL.md` + references); independent of `voss` and babas
 
-SESSION (M per skill)
-  Session           Durable, rule-governed instance of a skill's program persisted in `babavoss.db`
-  Address           Local `<name>` / `<sessionId>`, or remote `http(s)://<host>/<name>`
-  Workdir           Optional local directory `host.fs` and `host.exec` resolve relative paths against
-  State             Program-owned domain JSON in `sessions.state`, mutated only by the program
-  Status            VM lifecycle state: `idle` (no VM) | `active` (VM loaded) | `error` (boot/dist fail)
+SESSION (M per baba)
+  Baba Session      Durable, hydrated instance of a baba with state persisted in `voss.db` (short: Session)
+  Address           Local `<name>` / `<sessionId>`, or remote `http(s)://<host>/<name>` (`--host <url>`)
+  Workdir           Optional local directory used for `.baba/` resolution and `host.fs` / `host.exec` paths
+  State             Baba-owned domain JSON in `sessions.state`, mutated only by `boot()` and `act()`
+  Status            VM lifecycle state: `idle` (no VM) | `active` (VM loaded) | `error` (boot/bundle fail)
   VM                Isolated QuickJS instance running one `active` session's `program.js`
   Boot              VM startup hook initializing, adopting, migrating, or refusing saved `state`
   Viewers           Count (>= 0) of live browser screens subscribed to a session
   Snapshot / Fork   Saved `{ schema, hash, state }` at `<gen>` (`snapshot`); cloned session (`fork`)
-  Export / Import   JSON serialization of a session across machines or HTTP endpoints
-  Delete / Restore  Delete hides a session and frees its name; restore brings it back within 7 days
+  Export / Import   JSON serialization of a session across machines or remote `voss` hosts
+  Close / Delete    Close unloads the VM and hides from HUD lists; delete hides everywhere and frees name (7-day restore)
 
 TURN (K per session, ordered by gen)
-  Gen               Monotonic integer count of committed mutations across act, reset, and undo
-  View / Text       Pure route projection (`view`), formatted as keyed prose and actions (`text`)
+  Gen               Monotonic integer count of committed mutations across `act`, `reset`, and `undo`
+  View / Text       Pure route projection (`view`), formatted as self-prompting keyed prose and actions (`text`)
   Action            Named mutation request validated by `act()` (`200` committed, `422` refused)
   Host call         Audited VM I/O call via `host.{fs,exec,net}`
 ```

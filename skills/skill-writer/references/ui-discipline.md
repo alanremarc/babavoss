@@ -1,5 +1,3 @@
-[← Baba Voss Skill](../SKILL.md)
-
 # Screen UI Discipline
 
 Rules for `<skill>/ui/` across any stack (React, Svelte, Tailwind, SVG, Canvas, WebGL, plain DOM).
@@ -45,4 +43,4 @@ Visual hierarchy                      Use surface hairlines & summary lines over
 ```
 
 - **Verification:** Toggle every tab, hover, filter, and selection; a `1px` neighbor shift is a layout bug.
-- **Refs:** [protocol.md](./protocol.md) · [authoring.md](./authoring.md)
+- **Refs:** [protocol.md](./protocol.md) · [program.md](./program.md)

@@ -1,12 +1,12 @@
 # Baba Voss
 
-**Baba Voss** (`babavoss`) is a single static Go binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite; the **Baba Voss Skill** (`skills/babavoss/`) is code-free promptware teaching agents how to use `babavoss` and author skill programs and screens.
+**Baba Voss** (`babavoss`) is a single static Go binary and local daemon that hosts durable **sessions** of a skill's **program** in SQLite; the **Baba Voss Skill** (`skills/babavoss/`) is code-free promptware teaching agents to work in sessions, and **`skill-writer`** (`skills/skill-writer/`) is the skill that writes skills.
 
 ## Design Docs
 
 - Read [docs/DESIGN.md](./docs/DESIGN.md) and the relevant [docs/design/](./docs/design/) slice before changing architecture, protocol, storage schema, or user/agent-facing wording.
 - Design leads code: if a rule changes, update `docs/` first. Use only the terms in [docs/DESIGN.md](./docs/DESIGN.md) §3.
-- Keep `docs/` strictly descriptive (system topology, state machines, and contracts only). Place behavioral rules for humans or agents here or in `skills/babavoss/`, never in design docs.
+- Keep `docs/` strictly descriptive (system topology, state machines, and contracts only). Place behavioral rules for humans or agents here or in `skills/`, never in design docs.
 
 ## Hexagonal Rings
 
@@ -19,7 +19,7 @@ Build inside-out. Never import from an outer ring or across peer adapters.
 | **2 Application** (session engine, view-ring, CAS) | `host/internal/app/`, `hud/core/` | 0, 1 |
 | **3 Adapters** (HTTP/SSE, CLI, SQLite, QuickJS, OS) | `host/internal/adapters/{inbound,outbound}/*/`, `hud/{adapters,ui,views}/` | 0, 1 (inbound `httpapi` may call `app` via inbound port) |
 | **4 Composition** (wiring only) | `host/cmd/babavoss/` | 0, 1, 2, 3 |
-| **5 Skills, examples & tests** | `skills/babavoss/`, `examples/canvas/`, `scripts/`, `tests/` | skills use only `window.__babavoss*` (`babavoss types`) + standard npm libs |
+| **5 Skills, examples & tests** | `skills/`, `.agents/skills/`, `examples/canvas/`, `scripts/`, `tests/` | skills use only `window.__babavoss*` (`babavoss types`) + standard npm libs |
 
 - `adapters/inbound/cli/` never imports `app/` or `adapters/inbound/httpapi/`.
 - In `hud/`, dependency direction is strictly `contracts` → `core` → `adapters` & `ui` → `views`.
@@ -27,7 +27,8 @@ Build inside-out. Never import from an outer ring or across peer adapters.
 
 ## Easy to Break
 
-- **Pure promptware skill, zero-SDK authoring:** `skills/babavoss/` packs zero runtime code, and authored skills depend on no `babavoss` npm package (`babavoss types` emits `babavoss.d.ts`). Track skill source + `SKILL.md` in git, never built bundles (unless publishing `<skill>/dist/`): build tools install into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`), and `babavoss` never compiles.
+- **Zero-SDK authoring:** `skills/babavoss/` packs zero runtime code, `skill-writer` works from its files alone when its program is not built, and authored skills depend on no `babavoss` npm package (`babavoss types` emits `babavoss.d.ts`). Track skill source + `SKILL.md` in git, never built bundles (unless publishing `<skill>/dist/`): build tools install into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`), and `babavoss` never compiles.
+- **Structured root, freeform rest:** A skill's `SKILL.md` keeps Salience GFM (`skills/skill-writer/references/grammar.md`), and a structured line leads to every other file. Skills only this repository uses live in `.agents/skills/` with `metadata.internal: true`.
 - **Headless, pure-load program:** `program.js` never imports `ui/`, declares supported state shapes in `schemas`, and registers `window.__babavossProgram` at top level with no I/O or randomness before `boot`.
 - **Dumb screen:** `ui/` reaches the program only through `window.__babavossScreen` and makes no host calls.
 - **View parity & refusals:** Project both `text(view)` and `screen` from the same `SessionView`, offer only actions that can currently succeed, and list all validation gaps in `422` refusal reasons.

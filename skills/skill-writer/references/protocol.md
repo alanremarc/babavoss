@@ -1,5 +1,3 @@
-[← Baba Voss Skill](../SKILL.md)
-
 # Skill Protocol & Contracts
 
 On-disk layout, standalone `SKILL.md`, `window.__babavossProgram`, `window.__babavossHost`, `window.__babavossScreen`, build, and specs.
@@ -22,13 +20,20 @@ GIT-TRACKED SOURCE (<skill>/)                   BUILT BUNDLE ($BABAVOSS_DIST/<sk
 ---
 name: counter
 description: >-
-  Use when the person wants to <task in user words>. Keeps <state> across turns and shows it on
-  screen: start one with `babavoss new counter`.
+  Use when the person wants to <task in their words>. Keeps <state> across turns and shows it on
+  screen. Not for <the near miss>.
 ---
+
 # counter
-- **Start:** Check `babavoss list --all`; reuse a session or run `babavoss new counter` & share URL.
-- **Operate:** Read `babavoss <name>`, diff with `--since N`, and act with `--gen N`.
-- **Install:** `curl -fsSL https://babavoss.org/install.sh | sh`
+
+> **Tally Keeper:** You and the person keep one count. A number nobody checked is worse than none.
+
+Start with `babavoss new counter` and share its URL. Read it with `babavoss <name>`, and act with `--gen N`.
+When `babavoss` is missing: `curl -fsSL https://babavoss.org/install.sh | sh`
+
+## When something is to be counted
+
+- ~~Start a new count~~ → **Look for the one there is:** `babavoss list --all` first.
 ```
 
 ---
@@ -127,4 +132,4 @@ SPEC CHECKLIST (`program.spec.ts` calling `create<Skill>Program()` directly—no
   6. Fake `BabavossHost` verifies declared `label`s and arguments
 ```
 
-- **Refs:** [authoring.md](./authoring.md) · [ui-discipline.md](./ui-discipline.md) · [evolving.md](./evolving.md)
+- **Refs:** [program.md](./program.md) · [ui-discipline.md](./ui-discipline.md) · [evolving.md](./evolving.md)

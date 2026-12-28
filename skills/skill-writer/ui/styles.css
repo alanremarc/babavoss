@@ -1,0 +1,97 @@
+/* The look of a skill-writer: Tailwind, and one set of tokens in which each colour names its light and its dark value */
+@import "tailwindcss" source(".");
+
+/* The browser picks a side of light-dark() by color-scheme, which follows the system, or the page the screen stands in. */
+:root {
+  color-scheme: light dark;
+}
+
+@theme static {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --text-meta: 0.6875rem;
+  --text-meta--line-height: 1.25rem;
+  --text-note: 0.75rem;
+  --text-note--line-height: 1.125rem;
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.25rem;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.5rem;
+
+  --color-ground: light-dark(oklch(0.985 0 0), oklch(0.17 0 0));
+  --color-field: light-dark(oklch(1 0 0), oklch(0.2 0 0));
+  --color-code: light-dark(oklch(0.2 0 0 / 5%), oklch(1 0 0 / 7%));
+  --color-hover: light-dark(oklch(0.2 0 0 / 5%), oklch(1 0 0 / 6%));
+  --color-picked: light-dark(oklch(0.2 0 0 / 9%), oklch(1 0 0 / 11%));
+  --color-line: light-dark(oklch(0.2 0 0 / 12%), oklch(1 0 0 / 11%));
+  --color-ink: light-dark(oklch(0.22 0 0), oklch(0.95 0 0));
+  --color-soft: light-dark(oklch(0.48 0 0), oklch(0.7 0 0));
+  --color-accent: light-dark(oklch(0.52 0.17 262), oklch(0.72 0.14 258));
+  --color-good: light-dark(oklch(0.52 0.13 150), oklch(0.75 0.15 150));
+  --color-warn: light-dark(oklch(0.53 0.12 65), oklch(0.78 0.13 75));
+  --color-danger: light-dark(oklch(0.52 0.19 27), oklch(0.72 0.16 25));
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  body {
+    @apply bg-ground font-sans text-body text-ink antialiased;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-default;
+  }
+  :focus-visible {
+    @apply outline-2 -outline-offset-1 outline-accent;
+  }
+}
+
+/* Markdown, inline in a line of a structured file, or a whole freeform one */
+@layer components {
+  .prose-text {
+    & > * + * {
+      @apply mt-3;
+    }
+    & :is(h1, h2, h3, h4) {
+      @apply font-semibold;
+    }
+    & :is(h1, h2) {
+      @apply mt-6 text-title first:mt-0;
+    }
+    & :is(ul, ol) {
+      @apply pl-5;
+    }
+    & ul {
+      @apply list-disc;
+    }
+    & ol {
+      @apply list-decimal;
+    }
+    & li + li {
+      @apply mt-1;
+    }
+    & table {
+      @apply block w-full overflow-x-auto text-note;
+    }
+    & :is(th, td) {
+      @apply border-b border-line py-1.5 pr-4 text-left align-top;
+    }
+    & th {
+      @apply font-medium text-soft;
+    }
+    & pre {
+      @apply overflow-x-auto rounded-md bg-code p-3 font-mono text-note;
+    }
+    & hr {
+      @apply border-line;
+    }
+  }
+  .prose-text :not(pre) > code,
+  .inline-text code {
+    @apply rounded-sm bg-code px-1 py-px font-mono text-[0.92em] break-words;
+  }
+}

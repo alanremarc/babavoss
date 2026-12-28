@@ -31,6 +31,7 @@ describe("babavoss types", () => {
 
     expect(printed).toBe(await readFile(join(REPO_ROOT, "host", "internal", "ports", "babavoss.d.ts"), "utf8"))
     expect(printed).toBe(await readFile(join(REPO_ROOT, "examples", "canvas", "babavoss.d.ts"), "utf8"))
+    expect(printed).toBe(await readFile(join(REPO_ROOT, "skills", "skill-writer", "babavoss.d.ts"), "utf8"))
     expect(await host.info()).toBeNull()
   })
 })

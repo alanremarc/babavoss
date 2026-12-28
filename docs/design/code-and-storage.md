@@ -2,29 +2,31 @@
 
 # Code & Storage (C4)
 
-On-disk layouts, `babavoss.db` SQLite tables, and hexagonal package map.
+On-disk `.baba/` and `~/.voss/` layouts, `voss.db` SQLite tables, and hexagonal package map.
 
 ---
 
-## 1. Skill Source, `$BABAVOSS_DIST` Bundles & `~/.babavoss/` Layout
+## 1. `.baba/` Bundles & `~/.voss/` Daemon Data
 
 ```text
-SKILL SOURCE (<skill>/)                          BABA VOSS DATA (~/.babavoss/ or $BABAVOSS_DATA)
-├── SKILL.md       standalone promptware         ├── config/{settings.json, token}
-├── babavoss.d.ts  optional (`babavoss types`)   ├── dist/<skill>/        (default $BABAVOSS_DIST)
-├── package.json   optional (React/Tailwind…)    │   ├── program.js       compiled __babavossProgram
-├── program.ts     TypeScript / JS source        │   └── screen/          optional index.html + UI
-├── ui/            optional UI source            ├── state/babavoss.db    SQLite database (WAL mode)
-└── dist/          optional pre-built fallback   │   ├── sessions         metadata + JSON1 state
-                                                 │   ├── snapshots        newest 10 per session
-DIST RESOLUTION ORDER FOR `<skill>`              │   ├── events           views, acts, calls, vm
-  1. $BABAVOSS_DIST/<skill>/ (~/.babavoss/dist/) │   ├── journals         repo-scoped friction notes
-  2. <skill>/dist/           (workdir / global)  │   └── sessions_fts     FTS5 over name/title/
-                                                 │                        skill/workdir/state
-                                                 └── run/babavoss.{json,log,lock}
+BABA ROOTS (flat built bundles; source optional)     VOSS DATA (~/.voss/ or $VOSS_DATA)
+  <workdir>/.baba/<baba>/  (project, takes priority) ├── config/{settings.json, token}
+  ~/.baba/<baba>/          (user, or $VOSS_BABA_DIR) │
+    ├── program.js         compiled __vossBaba       ├── state/voss.db       SQLite database (WAL mode)
+    ├── screen/            optional index.html + UI  │   ├── sessions        metadata + JSON1 state
+    └── src/               optional, ignored by voss │   ├── snapshots       newest 10 per session
+                                                     │   ├── events          views, acts, calls, vm
+BABA RESOLUTION ORDER FOR `<baba>`                   │   ├── journals        workdir-scoped friction notes
+  1. <workdir>/.baba/<baba>/  (when workdir is set)  │   └── sessions_fts    FTS5 over name/title/
+  2. ~/.baba/<baba>/          (user-level fallback)  │                       baba/workdir/state
+                                                     └── run/voss.{json,log,lock}
+PARALLEL SKILLS (decoupled pure promptware)
+  <workdir>/.agents/skills/<skill>/  (or ~/.agents/skills/)
+    ├── SKILL.md           structured promptware
+    └── references/        freeform docs + scripts
 ```
 
-- **Build boundary:** Any JS toolchain compiles `<skill>/` into `$BABAVOSS_DIST/<skill>/`; the daemon loads only built `program.js` and `screen/` assets.
+- **Build boundary:** Any JS toolchain compiles baba source (whether inside `.baba/<baba>/src/` or elsewhere) into `<root>/.baba/<baba>/program.js` and optional `screen/`. `voss` never compiles and reads only built bundle files.
 
 ---
 
@@ -32,20 +34,20 @@ DIST RESOLUTION ORDER FOR `<skill>`              │   ├── events         
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
-│ SKILLS & TESTS   skills/babavoss/ · examples/canvas/ · site/ · scripts/ · tests/             │
+│ BABAS, SKILLS & TESTS  examples/canvas/ · .baba/ · skills/ · scripts/ · tests/               │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│ COMPOSITION      host/cmd/babavoss/ (main.go, wire.go, daemon_unix.go)                       │
+│ COMPOSITION            host/cmd/voss/ (main.go, wire.go, daemon_unix.go)                     │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│ ADAPTERS         inbound:  host/internal/adapters/inbound/{httpapi,cli}/                     │
-│                  outbound: host/internal/adapters/outbound/{sqlite,quickjs,hostio,           │
-│                            skilldist,gitrepo,service,updater}/   (CGO_ENABLED=0)             │
-│                  hud:      hud/{contracts -> core -> adapters,ui -> views}                   │
+│ ADAPTERS               inbound:  host/internal/adapters/inbound/{httpapi,cli}/               │
+│                        outbound: host/internal/adapters/outbound/{sqlite,quickjs,hostio,     │
+│                                  babadist,gitrepo,service,updater}/   (CGO_ENABLED=0)        │
+│                        hud:      hud/{contracts -> core -> adapters,ui -> views}             │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│ APPLICATION      host/internal/app/ (session engine, view-ring, CAS, snapshots)              │
+│ APPLICATION            host/internal/app/ (session engine, view-ring, CAS, snapshots)        │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│ DOMAIN & PORTS   host/internal/domain/ · host/internal/ports/ (`babavoss.d.ts`)              │
+│ DOMAIN & PORTS         host/internal/domain/ · host/internal/ports/ (`voss.d.ts`)            │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Transport boundaries:** `cli/` communicates with `httpapi/` over HTTP + SSE + Bearer token; `app/` drives QuickJS via the `VMRunner` port; browser screens connect to `httpapi/` over HTTP + SSE via `window.__babavossScreen`.
-- **Refs:** [AGENTS.md](../../AGENTS.md) · [sessions-and-programs.md](./sessions-and-programs.md)
+- **Transport boundaries:** `cli/` talks to `httpapi/` over HTTP(S) + SSE + Bearer token (local or remote); `app/` drives QuickJS via the `VMRunner` port; browser screens connect to `httpapi/` over HTTP(S) + SSE via `window.__vossScreen`.
+- **Refs:** [AGENTS.md](../../AGENTS.md) · [sessions-and-babas.md](./sessions-and-babas.md)

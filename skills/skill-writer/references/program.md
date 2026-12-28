@@ -1,8 +1,6 @@
-[← Baba Voss Skill](../SKILL.md)
+# A Skill's Program and Screen
 
-# Authoring a Skill
-
-Workflow, dual-projection view parity, multi-gap `422` refusals, diff-friendly text keys, and state rules.
+A **program** holds one session's state and rules, `babavoss` runs it, and the person sees it on a **screen**. Workflow, dual-projection view parity, multi-gap `422` refusals, diff-friendly text keys, and state rules.
 
 ---
 
@@ -41,7 +39,7 @@ Routes               Keep `/` concise; expose full detail and scoped actions on 
 Durable state only   Store only irreproducible state; `dump()` defines what survives `idle`
 Ephemeral UI state   Keep hover, selection, camera, and drafts in `screen` (avoids `409` churn)
 `boot` & `schemas`   Validate all fields in `boot(found)`; append new `schemas` & migrate older
-Standalone SKILL.md  State trigger + start/read/act commands; put workflow rules in `text(view)`
+SKILL.md             How to start and read a session; rules for work in it go in `text(view)`
 ```
 
-- **Refs:** [protocol.md](./protocol.md) · [ui-discipline.md](./ui-discipline.md) · [examples/canvas](../../../examples/canvas)
+- **Refs:** [protocol.md](./protocol.md) · [ui-discipline.md](./ui-discipline.md) · [canvas](https://github.com/alanremarc/babavoss/tree/main/examples/canvas), a whole example

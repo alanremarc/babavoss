@@ -12,11 +12,12 @@ Paste this into your coding agent:
 
 ```text
 Install Baba Voss (`curl -fsSL https://babavoss.org/install.sh | sh` and
-`npx skills add alanremarc/babavoss -g`), then read the babavoss skill.
+`npx skills add alanremarc/babavoss -g --skill babavoss skill-writer`),
+then read the babavoss skill.
 ```
 
 Then ask it to build a skill for a workflow you want to steer, or to start a session.
 
 ---
 
-[babavoss.org](https://babavoss.org) · [Skill](skills/babavoss/SKILL.md) · [Example](examples/canvas) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0
+[babavoss.org](https://babavoss.org) · Skills: [babavoss](skills/babavoss/SKILL.md), [skill-writer](skills/skill-writer/SKILL.md) · [Example](examples/canvas) · [Design](docs/DESIGN.md) · [Changelog](CHANGELOG.md) · Apache 2.0

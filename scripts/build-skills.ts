@@ -1,4 +1,4 @@
-// Builds the skills in examples/ into a dist root: program.ts into one program.js and ui/ into screen/
+// Builds the skills in skills/ and examples/ into a dist root: program.ts into one program.js and ui/ into screen/
 
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, extname, join, resolve } from "node:path"
@@ -6,7 +6,7 @@ import { parseArgs } from "node:util"
 import { compile, optimize } from "@tailwindcss/node"
 import { Scanner } from "@tailwindcss/oxide"
 
-const EXAMPLES = resolve(import.meta.dir, "..", "examples")
+const SOURCES = ["skills", "examples"].map((dir) => resolve(import.meta.dir, "..", dir))
 
 const exists = (path: string): Promise<boolean> =>
   stat(path).then(
@@ -82,15 +82,17 @@ export async function buildSkill(skillDir: string, name: string, outDir: string)
   return target
 }
 
-/** Builds every folder of examples/ that has a program. */
-export async function buildExamples(outDir: string): Promise<string[]> {
+/** Builds every folder of skills/ and examples/ that has a program. */
+export async function buildSkills(outDir: string): Promise<string[]> {
   const built: string[] = []
 
-  for (const entry of await readdir(EXAMPLES, { withFileTypes: true })) {
-    const skillDir = join(EXAMPLES, entry.name)
+  for (const source of SOURCES) {
+    for (const entry of await readdir(source, { withFileTypes: true })) {
+      const skillDir = join(source, entry.name)
 
-    if (entry.isDirectory() && (await exists(join(skillDir, "program.ts")))) {
-      built.push(await buildSkill(skillDir, entry.name, outDir))
+      if (entry.isDirectory() && (await exists(join(skillDir, "program.ts")))) {
+        built.push(await buildSkill(skillDir, entry.name, outDir))
+      }
     }
   }
 
@@ -101,7 +103,7 @@ if (import.meta.main) {
   const { values } = parseArgs({ options: { out: { type: "string" } } })
   const outDir = resolve(values.out || process.env.BABAVOSS_DIST || join(import.meta.dir, "..", "dist", "skills"))
 
-  for (const target of await buildExamples(outDir)) {
+  for (const target of await buildSkills(outDir)) {
     console.log(`built ${target}`)
   }
 }

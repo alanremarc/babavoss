@@ -1,8 +1,6 @@
-[← Baba Voss Skill](../SKILL.md)
+# Evidence from the Journal and the Audit
 
-# Evolving a Skill from Audit & Journal Evidence
-
-Evidence-driven loop for improving a skill's program, screen, and promptware.
+What `babavoss` records of a skill in use, and which fix each sign points to. Keep what you find as notes in the skill's `skill-writer` session.
 
 ---
 

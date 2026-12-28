@@ -8,7 +8,7 @@
   "scripts": {
     "test": "bun test",
     "check": "tsc --noEmit",
-    "build": "bun ../../scripts/build-examples.ts"
+    "build": "bun ../../scripts/build-skills.ts"
   },
   "dependencies": {
     "lucide-react": "^1.66.0",
