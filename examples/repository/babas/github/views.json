@@ -1,7 +1,0 @@
-[
-  { "title": "Activity", "query": "" },
-  { "title": "Failed runs", "query": "result=failure" },
-  { "title": "Open issues", "query": "tab=issues" },
-  { "title": "Closed issues", "query": "state=closed" },
-  { "title": "All issues", "query": "state=all" }
-]

@@ -14,7 +14,19 @@ import (
 	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
+	"github.com/fastschema/qjs"
 )
+
+// The engine compiles once per process. Under the race detector that alone can outlast a script's time limit.
+func TestMain(m *testing.M) {
+	// It also keeps the first caller's options, so these match the ones a script runs with.
+	rt, err := qjs.New(qjs.Option{CloseOnContextDone: true})
+	if err != nil {
+		panic(err)
+	}
+	rt.Close()
+	os.Exit(m.Run())
+}
 
 func install(t *testing.T, root, folder, text string) {
 	t.Helper()
