@@ -76,8 +76,11 @@ function Stack({ current, title, url, entries, expanded, expand, dismiss, action
       <ActionMenu key={home ? app.id : entry.url} actions={() => actions(entry)}>
         <div
           className={cn(
-            "group/row flex h-7 items-center rounded-full ring-inset has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-ring pointer-coarse:h-10",
-            active ? "bg-accent" : "hover:bg-muted"
+            "group/row flex h-7 items-center rounded-md ring-inset has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-ring pointer-coarse:h-10",
+            active ? "bg-accent" : "hover:bg-muted",
+            // Only the ends of the list follow the panel’s corners.
+            entry === entries[0] && "rounded-t-[0.875rem]",
+            entry === entries.at(-1) && "rounded-b-[0.875rem]"
           )}
         >
           <a
@@ -85,7 +88,7 @@ function Stack({ current, title, url, entries, expanded, expand, dismiss, action
             aria-current={active ? "page" : undefined}
             aria-label={[...new Set([name, home ? "" : app.title, place])].filter(Boolean).join(" · ")}
             title={[...new Set([name, home ? "" : app.title, place])].filter(Boolean).join(" · ")}
-            className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pl-1.5 text-sm font-medium outline-none pointer-coarse:pl-2.5"
+            className="flex h-full min-w-0 flex-1 items-center gap-2 pl-1.5 text-sm font-medium outline-none pointer-coarse:pl-2.5"
             onClick={(e) => {
               if (entry.url === location.pathname + location.search && !isModifiedClick(e)) e.preventDefault()
               expand(false)

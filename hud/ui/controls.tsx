@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react"
 import { useState, useRef } from "react"
 import { ContextMenu, Tooltip } from "radix-ui"
 import type { LucideIcon } from "lucide-react"
+import { cn } from "./cn.ts"
 
 export function Hints({ children }: { children?: ReactNode }) {
   return (
@@ -81,11 +82,15 @@ export function ActionMenu({
             collisionPadding={8}
             className="z-[80] min-w-44 max-w-[90vw] overflow-auto rounded-[1.125rem] border bg-popover p-1 text-sm text-popover-foreground shadow-popover max-h-(--radix-context-menu-content-available-height)"
           >
-            {menu.map(({ label, icon: Icon, run, divider }) => (
+            {menu.map(({ label, icon: Icon, run, divider }, index) => (
               <div key={label} role="presentation">
                 {divider && <ContextMenu.Separator className="mx-2.5 my-1 h-px bg-border-subtle" />}
                 <ContextMenu.Item
-                  className="flex min-h-7 cursor-default items-center gap-2 rounded-full px-2.5 outline-none select-none data-highlighted:bg-accent pointer-coarse:min-h-10"
+                  className={cn(
+                    "flex min-h-7 cursor-default items-center gap-2 rounded-md px-2.5 outline-none select-none data-highlighted:bg-accent pointer-coarse:min-h-10",
+                    index === 0 && "rounded-t-[0.875rem]",
+                    index === menu.length - 1 && "rounded-b-[0.875rem]"
+                  )}
                   onSelect={run}
                 >
                   <Icon className="size-3.5 text-muted-foreground" />
