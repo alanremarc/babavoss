@@ -1,6 +1,6 @@
 // The current view’s floating avatar expands into the open stack without reserving any of the baba's viewport.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { LocateFixed, Move, X } from "lucide-react"
+import { LocateFixed, X } from "lucide-react"
 import { ActionMenu, type MenuAction } from "./controls.tsx"
 import { Button } from "./button.tsx"
 import { HOME_ID, type Baba } from "../contracts/library.ts"
@@ -31,6 +31,8 @@ function restore(): Position {
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
 const holdDelay = 80
+/** A pointer that travels this far before the hold drags the avatar. A finger trembles more. */
+const dragStart = { mouse: 3, touch: 8 }
 const padding = 4
 const gap = 1
 /** A pointer this close to the stack still points at its nearest entry. */
@@ -234,7 +236,7 @@ export function FloatingHUD(props: Props) {
   const avatar = useRef<HTMLSpanElement>(null)
   const [position, setPosition] = useState(restore)
   const [size, setSize] = useState<Size>()
-  const [moving, setMoving] = useState(false)
+  const [dragging, setDragging] = useState(false)
   // The stack stays on screen while it collapses.
   const [present, setPresent] = useState(false)
   if (expanded && !present) setPresent(true)
@@ -360,7 +362,17 @@ export function FloatingHUD(props: Props) {
 
   const [held, setHeld] = useState(false)
   const [aimed, setAimed] = useState<string>()
-  const hold = useRef<{ id: number; timer: number; x: number; y: number; left: boolean } | null>(null)
+  const hold = useRef<{
+    id: number
+    timer: number
+    /** The hold is over and the stack opens, though it may not be drawn yet. */
+    opened: boolean
+    x: number
+    y: number
+    left: boolean
+    /** Set once the pointer drags the avatar: where both started. */
+    drag?: { x: number; y: number; position: Position }
+  } | null>(null)
   useEffect(() => () => window.clearTimeout(hold.current?.timer), [])
   function point(x: number, y: number) {
     const link = aim(root.current!, x, y)
@@ -376,6 +388,7 @@ export function FloatingHUD(props: Props) {
     window.clearTimeout(hold.current?.timer)
     hold.current = null
     setHeld(false)
+    setDragging(false)
     setAimed(undefined)
   }
 
@@ -387,41 +400,24 @@ export function FloatingHUD(props: Props) {
       // The position still works for the lifetime of this tab.
     }
   }
-  const nudge = (dx: number, dy: number) => ({
-    x: clamp(position.x + dx / Math.max(1, size!.width - size!.handle)),
-    y: clamp(position.y + dy / Math.max(1, size!.height - size!.handle)),
+  const nudge = (dx: number, dy: number, from = position) => ({
+    x: clamp(from.x + dx / Math.max(1, size!.width - size!.handle)),
+    y: clamp(from.y + dy / Math.max(1, size!.height - size!.handle)),
   })
-  function under(event: { clientX: number; clientY: number }) {
-    const box = root.current!.getBoundingClientRect()
-    const { width, height, handle } = size!
-    return {
-      x: clamp((event.clientX - box.left - handle / 2) / Math.max(1, width - handle)),
-      y: clamp((event.clientY - box.top - handle / 2) / Math.max(1, height - handle)),
-    }
-  }
   useEffect(() => {
-    if (!moving) return
+    if (!dragging) return
     function cancel(event: KeyboardEvent) {
       if (event.key !== "Escape") return
+      release()
       setPosition(restore())
-      setMoving(false)
     }
     window.addEventListener("keydown", cancel)
     return () => window.removeEventListener("keydown", cancel)
-  }, [moving])
+  }, [dragging])
 
   const own = (): MenuAction[] => [
     ...actions(),
-    {
-      label: "Move",
-      icon: Move,
-      divider: true,
-      run: () => {
-        expand(false)
-        setMoving(true)
-      },
-    },
-    { label: "Reset position", icon: LocateFixed, run: () => save(initial) },
+    { label: "Reset position", icon: LocateFixed, divider: true, run: () => save(initial) },
   ]
   const identity = [current.worktree?.name, current.title, title !== current.title && title].filter(Boolean).join(" · ")
   return (
@@ -430,21 +426,7 @@ export function FloatingHUD(props: Props) {
       className="pointer-events-none fixed inset-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 [--handle:2.25rem] [--row:1.75rem] [--stack:15rem] pointer-coarse:[--handle:2.75rem] pointer-coarse:[--row:2.5rem] pointer-coarse:[--stack:18rem]"
     >
       {/* Keep the isolated document from taking the pointer. */}
-      {held && <div className="pointer-events-auto fixed inset-0" />}
-      {moving && (
-        <div
-          className="pointer-events-auto fixed inset-0 z-10 cursor-grabbing touch-none"
-          onPointerMove={(e) => setPosition(under(e))}
-          onPointerDown={(e) => {
-            e.preventDefault()
-            setPosition(under(e))
-          }}
-          onClick={(e) => {
-            save(under(e))
-            setMoving(false)
-          }}
-        />
-      )}
+      {held && <div className={cn("pointer-events-auto fixed inset-0", dragging && "cursor-grabbing")} />}
       {present && size && (
         <div className="pointer-events-auto contents" inert={!expanded}>
           <Stack
@@ -464,7 +446,8 @@ export function FloatingHUD(props: Props) {
           variant="ghost"
           className={cn(
             "absolute size-(--handle) touch-none rounded-full border-0 p-0 hover:bg-transparent active:not-aria-[haspopup]:translate-y-0 aria-expanded:bg-transparent dark:hover:bg-transparent",
-            (!expanded || held) && "pointer-events-auto"
+            (!expanded || held) && "pointer-events-auto",
+            dragging && "cursor-grabbing"
           )}
           style={{
             left: position.x * 100 + "%",
@@ -490,7 +473,11 @@ export function FloatingHUD(props: Props) {
             if (e.pointerType !== "mouse") e.preventDefault()
             hold.current = {
               id: e.pointerId,
-              timer: window.setTimeout(() => expand(true), holdDelay),
+              timer: window.setTimeout(() => {
+                hold.current!.opened = true
+                expand(true)
+              }, holdDelay),
+              opened: false,
               x: e.clientX,
               y: e.clientY,
               left: false,
@@ -499,13 +486,31 @@ export function FloatingHUD(props: Props) {
             e.currentTarget.setPointerCapture(e.pointerId)
           }}
           onPointerMove={(e) => {
-            if (hold.current?.id !== e.pointerId) return
-            hold.current.x = e.clientX
-            hold.current.y = e.clientY
-            if (expanded) point(e.clientX, e.clientY)
+            const now = hold.current
+            if (now?.id !== e.pointerId) return
+            if (now.opened) {
+              now.x = e.clientX
+              now.y = e.clientY
+              if (expanded) point(e.clientX, e.clientY)
+              return
+            }
+            if (!now.drag) {
+              const reach = e.pointerType === "touch" ? dragStart.touch : dragStart.mouse
+              if (Math.hypot(e.clientX - now.x, e.clientY - now.y) < reach) return
+              window.clearTimeout(now.timer)
+              now.drag = { x: now.x, y: now.y, position }
+              setDragging(true)
+            }
+            setPosition(nudge(e.clientX - now.drag.x, e.clientY - now.drag.y, now.drag.position))
           }}
           onPointerUp={(e) => {
             if (hold.current?.id !== e.pointerId) return
+            const { drag } = hold.current
+            if (drag) {
+              release()
+              save(nudge(e.clientX - drag.x, e.clientY - drag.y, drag.position))
+              return
+            }
             const link = expanded ? point(e.clientX, e.clientY) : undefined
             const { left } = hold.current
             release()
@@ -514,9 +519,12 @@ export function FloatingHUD(props: Props) {
           }}
           onLostPointerCapture={(e) => {
             if (hold.current?.id !== e.pointerId) return
+            if (hold.current.drag) setPosition(hold.current.drag.position)
             release()
             expand(false)
           }}
+          // The click that follows a tap would land on the entry drawn under the finger.
+          onTouchEnd={(e) => e.cancelable && e.preventDefault()}
           onClick={(e) => {
             // A pointer already decided on release.
             if (!e.detail) expand(true)
