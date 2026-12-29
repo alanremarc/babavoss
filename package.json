@@ -35,6 +35,7 @@
     "voss": "./dist/voss",
     "test:player": "bun scripts/test-player.ts",
     "build:babas": "bun scripts/build-babas.ts",
+    "build:tools": "bun scripts/build-tools.ts",
     "new:baba": "bun scripts/new-baba.ts"
   },
   "devDependencies": {

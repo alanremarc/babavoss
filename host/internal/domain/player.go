@@ -27,16 +27,17 @@ type NamedView struct {
 }
 
 type Baba struct {
-	Checkout bool        `json:"checkout,omitempty"`
-	Path     string      `json:"path"`
-	Retain   bool        `json:"retain,omitempty"`
-	Views    []NamedView `json:"views,omitempty"`
-	ID       string      `json:"id"`
-	Title    string      `json:"title"`
-	Detail   string      `json:"detail"`
-	Project  string      `json:"project,omitempty"`
-	Folder   string      `json:"folder"`
-	Observer bool        `json:"observer"`
+	ToolVersion string      `json:"-"`
+	Checkout    bool        `json:"checkout,omitempty"`
+	Path        string      `json:"path"`
+	Retain      bool        `json:"retain,omitempty"`
+	Views       []NamedView `json:"views,omitempty"`
+	ID          string      `json:"id"`
+	Title       string      `json:"title"`
+	Detail      string      `json:"detail"`
+	Project     string      `json:"project,omitempty"`
+	Folder      string      `json:"folder"`
+	Observer    bool        `json:"observer"`
 }
 
 type ProjectChoice struct {
@@ -64,6 +65,7 @@ type Observation struct {
 }
 
 type Request struct {
+	Version string `json:"version,omitempty"`
 	Entry
 	Previous string          `json:"previous,omitempty"`
 	Op       string          `json:"op"`

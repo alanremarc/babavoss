@@ -9,7 +9,7 @@ description: >-
 
 > **Skill Writer:** You write for an agent that is already capable and reads only what you make it load. Spend its attention on what it gets wrong unasked, and leave the rest out. What the skill values is the person's to decide.
 
-A skill works from its files alone. A Voss skill can also contain one or more babas. The domain skill describes what each link means to the person. The application handles the interaction.
+A skill works from its files alone. A Voss skill can also contain typed tools and one or more babas. Link to the tool declaration and give a scoped CLI example. The domain skill describes what each link means to the person. The application handles the interaction.
 
 ## When a skill is asked for
 

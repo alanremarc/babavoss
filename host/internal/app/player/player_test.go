@@ -19,7 +19,7 @@ type sample struct {
 
 func (s *sample) Resolve(path string) string { return "project/repository/github" }
 
-func (s *sample) Observe(_ context.Context, _ string, _ map[string]any) (domain.Observation, error) {
+func (s *sample) Observe(_ context.Context, _ string, _ map[string]any, _ func(string, string) (any, error)) (domain.Observation, error) {
 	return s.value, s.err
 }
 

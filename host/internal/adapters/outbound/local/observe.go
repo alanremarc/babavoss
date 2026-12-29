@@ -15,7 +15,7 @@ import (
 	"github.com/fastschema/qjs"
 )
 
-func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (domain.Observation, error) {
+func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any, read func(string, string) (any, error)) (domain.Observation, error) {
 	base, _, linked := strings.Cut(id, "@")
 	app, ok := a.lookup(base)
 	if !ok || !app.Observer || (linked && !app.Checkout) {
@@ -26,11 +26,16 @@ func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (do
 		return domain.Observation{}, e
 	}
 	var source any
-	name := map[string]string{github: "issues", deploy: "runs", prompt: "files"}[base]
+	name := map[string]string{github: "issues", deploy: "runs"}[base]
 	if id == github && frame["tab"] == "commits" {
 		name = "commits"
 	}
-	if name != "" {
+	if app.observe != "" {
+		source, e = read(app.observe, app.ToolVersion)
+		if e != nil {
+			return domain.Observation{}, e
+		}
+	} else if name != "" {
 		source, e = a.Resource(ctx, id, name, nil)
 		if e != nil {
 			return domain.Observation{}, e
@@ -40,16 +45,33 @@ func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (do
 }
 
 func evaluate(parent context.Context, code string, frame map[string]any, source any) (out domain.Observation, err error) {
+	args, e := json.Marshal([]any{frame, source})
+	if e != nil {
+		return out, e
+	}
+	quoted, _ := json.Marshal(string(args))
+	script := code + "\nJSON.stringify(observe(...JSON.parse(" + string(quoted) + ")))"
+	text, e := runScript(parent, script, 65536)
+	if e != nil {
+		return out, e
+	}
+	if json.Unmarshal([]byte(text), &out) != nil || out.Attention == nil {
+		return out, errors.New("observe must return a description with an attention array")
+	}
+	return out, nil
+}
+
+func runScript(parent context.Context, script string, limit int) (out string, err error) {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
-	dir, e := os.MkdirTemp("", "voss-observe-")
+	dir, e := os.MkdirTemp("", "voss-js-")
 	if e != nil {
 		return out, e
 	}
 	defer os.RemoveAll(dir)
 	defer func() {
 		if recover() != nil {
-			err = errors.New("observation interrupted")
+			err = errors.New("execution interrupted")
 		}
 	}()
 	rt, e := qjs.New(qjs.Option{CWD: dir, Context: ctx, CloseOnContextDone: true, MemoryLimit: 48 << 20, MaxStackSize: 1 << 20, Stdout: io.Discard, Stderr: io.Discard})
@@ -57,21 +79,17 @@ func evaluate(parent context.Context, code string, frame map[string]any, source 
 		return out, e
 	}
 	defer rt.Close()
-	args, e := json.Marshal([]any{frame, source})
+	const isolate = `for (const k of ["std","os","loadFile","loadScript","scriptArgs","print","bjson"]) delete globalThis[k];
+`
+	value, e := rt.Eval("baba.js", qjs.Code(isolate+script))
 	if e != nil {
-		return out, e
-	}
-	quoted, _ := json.Marshal(string(args))
-	script := `for (const k of ["std","os","loadFile","loadScript","scriptArgs","print","bjson"]) delete globalThis[k]
- ` + code + "\nJSON.stringify(observe(...JSON.parse(" + string(quoted) + ")))"
-	value, e := rt.Eval("baba.js", qjs.Code(script))
-	if e != nil {
-		return out, fmt.Errorf("observe: %w", e)
+		return out, fmt.Errorf("execution: %w", e)
 	}
 	defer value.Free()
 	text := value.String()
-	if len(text) > 65536 || json.Unmarshal([]byte(text), &out) != nil || out.Attention == nil {
-		return out, errors.New("observe must return a description with an attention array")
+
+	if len(text) > limit {
+		return "", errors.New("result too large")
 	}
-	return out, nil
+	return text, nil
 }

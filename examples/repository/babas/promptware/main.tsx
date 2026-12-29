@@ -1,4 +1,5 @@
 // Find instructions, follow skill references and address precise source passages.
+import { tools } from "../../dist/client.ts"
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { List, RefreshCw } from "lucide-react"
 import {
@@ -33,8 +34,8 @@ function Promptware() {
     waiting,
     error,
     refresh,
-  } = useResource(() => voss.host.read<Record<string, string>>("files"))
-  const apps = useResource(() => voss.host.read<Record<string, SkillBaba[]>>("skillBabas"))
+  } = useResource(() => tools.promptware.files())
+  const apps = useResource(() => tools.promptware.babas())
   const [unavailable, setUnavailable] = useState("")
   function launch(baba: SkillBaba) {
     setUnavailable("")

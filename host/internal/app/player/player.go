@@ -122,6 +122,8 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			return nil, errors.New("Choose a project folder first")
 		}
 		return true, p.AddProject(project.Selection, project.Name)
+	case "invoke":
+		return p.fromBaba(ctx, "browser", id, r.Name, r.Version, r.Value)
 	case "resource":
 		if id == domain.HomeID {
 			switch r.Name {
@@ -152,7 +154,9 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 		if len(pin) == 0 || string(pin) == "null" {
 			return nil, errors.New("view is no longer pinned")
 		}
-		result, err := p.Observe(ctx, id, frame)
+		result, err := p.Observe(ctx, id, frame, func(name, version string) (any, error) {
+			return p.fromBaba(ctx, "observer", id, name, version, json.RawMessage("{}"))
+		})
 		if err == nil {
 			for i := range result.Attention {
 				signal := &result.Attention[i]

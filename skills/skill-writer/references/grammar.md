@@ -44,7 +44,7 @@ Any other line is plain text. A few are fine: a command to start with, or where 
 - A structured file has one stance. A second stance is a second file, because an agent that reads both holds neither.
 - Everything else is freeform: steps, reference tables, examples, schemas, scripts, pictures, long prose. Write it in whatever form serves it.
 - An agent reaches a file only through a structured line. A freeform file that points on to another one does not count.
-- Files go in `references/` (to read), `scripts/` (to run) and `assets/` (to use in what is made). Voss applications live under `babas/<name>/`. The domain skill links to the HTML shell, React source, named views and any observer. Generated assets/build directories are excluded. A link never leaves the skill's folder: an installed copy has nothing outside it.
+- Files go in `references/` (to read), `scripts/` (to run) and `assets/` (to use in what is made). Voss tool declarations and handlers live under `tools/`. Link to the entrypoint from the owning skill. Voss applications live under `babas/<name>/`. The domain skill links to the HTML shell, React source, named views and any observer. Generated assets/build directories are excluded. A link never leaves the skill's folder: an installed copy has nothing outside it.
 
 ## Sizes
 

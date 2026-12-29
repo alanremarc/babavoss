@@ -2,9 +2,11 @@
 package local
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -35,6 +37,7 @@ func TestWorktreeViews(t *testing.T) {
 	git("worktree", "add", "-b", "feature/first", linked)
 	write(linked, "AGENTS.md", "changed")
 	write(linked, folder+"/baba.js", `throw Error("wrong code")`)
+	grantFixture(t, root)
 	apps, err := Discover(root, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +56,14 @@ func TestWorktreeViews(t *testing.T) {
 	}
 	check := func(id, want string) {
 		t.Helper()
-		observed, err := apps.Observe(ctx, id, nil)
+		observed, err := apps.Observe(ctx, id, nil, func(name, version string) (any, error) {
+			tool := apps.Tools("project")[0]
+			if tool.Name != name || tool.Version != version {
+				t.Fatal(name)
+			}
+			_, tree, _ := strings.Cut(id, "@")
+			return apps.Execute(ctx, tool, tree, json.RawMessage("{}"))
+		})
 		if err != nil || observed.Title != want {
 			t.Fatal(observed, err)
 		}
@@ -78,7 +88,7 @@ func TestWorktreeViews(t *testing.T) {
 	}
 	check(id, "changed")
 	git("worktree", "remove", "--force", moved)
-	if _, err := apps.Resource(ctx, id, "files", nil); err == nil || len(apps.Checkouts(ctx)) != 1 {
+	if _, err := apps.Execute(ctx, apps.Tools("project")[0], "picker", json.RawMessage("{}")); err == nil || len(apps.Checkouts(ctx)) != 1 {
 		t.Fatal("removed checkout fell back to the registered project")
 	}
 }

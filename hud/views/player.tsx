@@ -325,6 +325,8 @@ function Browser({
         return navigate(m.url)
       case "browse":
         return browse()
+      case "invoke":
+        return run("invoke", { name: m.name, version: m.version, value: m.value })
       case "storage.get":
       case "storage.set":
         return run(m.op, { name: m.name, value: m.value })

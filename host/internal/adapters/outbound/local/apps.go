@@ -10,7 +10,6 @@ import (
 	"maps"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -22,11 +21,13 @@ import (
 
 type installation struct {
 	domain.Baba
-	dir string
+	dir     string
+	observe string
 }
 
 type Apps struct {
 	Root, Data  string
+	tools       map[string]operation
 	installed   map[string]installation
 	routes      map[string]string
 	home        fs.FS
@@ -40,14 +41,12 @@ type Apps struct {
 var slug = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
 const (
-	prompt = "project/repository/promptware"
 	github = "project/repository/github"
 	deploy = "project/repository/deployment"
 	ideas  = "project/asombro/ideas"
 )
 
 var catalogue = map[string][2]string{
-	prompt: {"Promptware", "Project files"},
 	github: {"Repository pulse", "GitHub"},
 	deploy: {"Deployment", "GitHub Actions"},
 	ideas:  {"Asombro", "Private notebook"},
@@ -109,7 +108,7 @@ func discover(root, data string) (*Apps, error) {
 }
 
 func scan(root, data string, locations []location) (*Apps, error) {
-	a := &Apps{Root: root, Data: data, installed: map[string]installation{}, projects: map[string]string{}, routes: map[string]string{}}
+	a := &Apps{tools: map[string]operation{}, Root: root, Data: data, installed: map[string]installation{}, projects: map[string]string{}, routes: map[string]string{}}
 	for _, loc := range locations {
 		if loc.scope == "project" {
 			a.projects[projectName(root)] = loc.scope
@@ -126,6 +125,10 @@ func scan(root, data string, locations []location) (*Apps, error) {
 		for _, pkg := range dirs {
 			if !pkg.IsDir() || !slug.MatchString(pkg.Name()) {
 				continue
+			}
+			bindings, err := a.discoverTools(loc, pkg.Name())
+			if err != nil {
+				return nil, err
 			}
 			parent := filepath.Join(loc.dir, pkg.Name(), "babas")
 			if fi, e := os.Lstat(parent); e != nil || !fi.IsDir() {
@@ -154,10 +157,15 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					}
 					title, detail = meta[0], meta[1]
 				}
+				binding := bindings[entry.Name()]
+				if binding.Title != "" {
+					title, detail = binding.Title, binding.Detail
+				}
 				baba := domain.Baba{
-					Checkout: id == prompt,
-					Retain:   id == prompt || id == github || id == deploy,
-					ID:       id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
+					ToolVersion: binding.version,
+					Checkout:    binding.Checkout,
+					Retain:      binding.Retain || id == github || id == deploy,
+					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
 				}
 				if loc.scope == "project" {
@@ -174,7 +182,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					return nil, fmt.Errorf("duplicate baba name at %s (%s and %s)", baba.Path, other, id)
 				}
 				a.routes[baba.Path] = id
-				a.installed[id] = installation{baba, dir}
+				a.installed[id] = installation{Baba: baba, dir: dir, observe: binding.Observe}
 			}
 		}
 	}
@@ -292,29 +300,12 @@ func (a *Apps) Asset(id, path string) ([]byte, error) {
 }
 
 func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error) {
-	base, tree, linked := strings.Cut(id, "@")
+	base, _, linked := strings.Cut(id, "@")
 	app, ok := a.lookup(base)
 	if !ok || (linked && !app.Checkout) {
 		return nil, fs.ErrNotExist
 	}
 	switch base {
-	case prompt:
-		switch name {
-		case "files":
-			if !linked {
-				return files(ctx, a.Root)
-			}
-			if tree == "" {
-				return nil, fs.ErrNotExist
-			}
-			root, err := a.ProjectFolder(ctx, app.Project, tree)
-			if err != nil {
-				return nil, err
-			}
-			return files(ctx, root)
-		case "skillBabas":
-			return a.skillBabas(tree), nil
-		}
 	case github:
 		switch name {
 		case "issues":
@@ -348,46 +339,6 @@ func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMess
 		return a.vault(name, value)
 	}
 	return nil, errors.New("operation unavailable for this application")
-}
-
-type skillBaba struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Path  string `json:"path"`
-}
-
-func (a *Apps) skillBabas(tree string) map[string][]skillBaba {
-	bySkill := make(map[string][]skillBaba)
-	for _, app := range a.List() {
-		if !strings.HasPrefix(app.ID, "project/") {
-			continue
-		}
-		if app.Checkout && tree != "" {
-			app.Path = strings.Replace(app.Path, "/"+app.Project+"/", "/"+app.Project+"@"+tree+"/", 1)
-		}
-		skill := path.Join(path.Dir(path.Dir(app.Folder)), "SKILL.md")
-		bySkill[skill] = append(bySkill[skill], skillBaba{app.ID, app.Title, app.Path})
-	}
-	return bySkill
-}
-
-func files(ctx context.Context, root string) (any, error) {
-	names, e := command(ctx, root, "git", "ls-files", "-z", "--", "AGENTS.md", "skills", "examples", ".agents/skills")
-	if e != nil {
-		return nil, e
-	}
-	result := map[string]string{}
-	for _, name := range strings.Split(string(names), "\x00") {
-		if !strings.HasSuffix(name, ".md") || !regular(root, name) {
-			continue
-		}
-		b, e := readRoot(root, name)
-		if e != nil {
-			return nil, e
-		}
-		result[name] = string(b)
-	}
-	return result, nil
 }
 
 func readRoot(root, name string) ([]byte, error) {

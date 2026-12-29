@@ -70,6 +70,7 @@ const sdk: BrowserSDK = {
       call("describe", { value, generation: snapshot ? snapshots.get(snapshot) : generation }),
   },
   open: (url) => call("open", { url }),
+  invoke: (name, value, version) => call("invoke", { name, value, version }),
   host: {
     read: (name, value) => call("read", { name, value }),
     write: (name, value) => call("write", { name, value }),

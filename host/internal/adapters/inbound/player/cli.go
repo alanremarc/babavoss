@@ -1,0 +1,127 @@
+// Generate command help and typed JSON input from the local tool catalogue.
+package player
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
+)
+
+type Commands interface {
+	Projects() map[string]string
+	Tools(string) []domain.Tool
+	InvokeCLI(context.Context, string, string, string, json.RawMessage) (json.RawMessage, error)
+}
+
+var checkoutKey = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
+
+func Command(ctx context.Context, p Commands, args []string, w io.Writer) error {
+	scope, tree := "personal", ""
+	projects := p.Projects()
+	for _, id := range projects {
+		if id == "project" {
+			scope = id
+			break
+		}
+	}
+	if len(args) > 0 && args[0] == "--project" {
+		if len(args) < 2 {
+			return errors.New("expected --project name[@worktree]")
+		}
+		project, key, linked := strings.Cut(args[1], "@")
+		scope = projects[project]
+		if project == "personal" {
+			scope = project
+		}
+		if scope == "" || linked && (!checkoutKey.MatchString(key) || len(key) > 515) {
+			return errors.New("unknown project or invalid worktree")
+		}
+		tree = key
+		args = args[2:]
+	}
+	list := p.Tools(scope)
+	if len(args) == 0 || len(args) == 1 && (args[0] == "tools" || args[0] == "--help") {
+		fmt.Fprintln(w, "voss [--project name[@worktree]] <skill> <group> <method> [--help]")
+		for _, t := range list {
+			if t.CLI && (tree == "" || t.Checkout) {
+				fmt.Fprintf(w, "  %s  %s\n", strings.ReplaceAll(t.Name, ".", " "), t.Description)
+			}
+		}
+		return nil
+	}
+	if len(args) < 3 {
+		return errors.New("use voss tools for available operations")
+	}
+	name := strings.Join(args[:3], ".")
+	var spec domain.Tool
+	for _, t := range list {
+		if t.Name == name && t.CLI {
+			spec = t
+			break
+		}
+	}
+	if len(args) == 4 && args[3] == "--help" {
+		if spec.Name == "" || tree != "" && !spec.Checkout {
+			return errors.New("tool unavailable")
+		}
+		fmt.Fprintln(w, spec.Description)
+		fmt.Fprint(w, "voss [--project name[@worktree]] ", strings.Join(args[:3], " "))
+		for _, k := range slices.Sorted(maps.Keys(spec.Input)) {
+			typ, optional := strings.CutSuffix(spec.Input[k], "?")
+			flag := "--" + k + " <" + typ + ">"
+			if optional {
+				flag = "[" + flag + "]"
+			}
+			fmt.Fprint(w, " ", flag)
+		}
+		_, err := fmt.Fprintln(w)
+		return err
+	}
+	input := map[string]any{}
+	for flags := args[3:]; len(flags) > 0; flags = flags[2:] {
+		key, ok := strings.CutPrefix(flags[0], "--")
+		if !ok || len(flags) < 2 || key == "" {
+			return errors.New("expected --field value")
+		}
+		if _, exists := input[key]; exists {
+			return errors.New("duplicate field")
+		}
+		raw := flags[1]
+		switch strings.TrimSuffix(spec.Input[key], "?") {
+		case "boolean":
+			if raw == "true" || raw == "false" {
+				input[key] = raw == "true"
+			} else {
+				input[key] = nil
+			}
+		case "number":
+			n, err := strconv.ParseFloat(raw, 64)
+			if err != nil || !json.Valid([]byte(raw)) {
+				input[key] = nil
+			} else {
+				input[key] = n
+			}
+		default:
+			input[key] = raw
+		}
+	}
+	data, err := json.Marshal(input)
+	if err != nil {
+		return err
+	}
+	result, err := p.InvokeCLI(ctx, scope, tree, name, data)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(w, string(result))
+	return err
+}

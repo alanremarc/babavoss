@@ -77,9 +77,6 @@ func run() error {
 		}
 		fmt.Println(config.Origin.String())
 		return nil
-	case "serve", "list", "token", "origin":
-	default:
-		return fmt.Errorf("usage: voss serve | list | origin | version | token | check-https <directory> | export-skills <new directory>")
 	}
 	port := os.Getenv("BABAVOSS_PORT")
 	if port == "" {
@@ -151,6 +148,14 @@ func run() error {
 	}
 	if err = os.MkdirAll(data, 0700); err != nil {
 		return err
+	}
+	if action != "serve" && action != "token" {
+		db, err := local.Open(filepath.Join(data, "voss.sqlite"))
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		return web.Command(context.Background(), &player.Player{Applications: apps, Data: db}, os.Args[1:], os.Stdout)
 	}
 	file := filepath.Join(data, "voss.token")
 	if _, e := os.Lstat(file); os.IsNotExist(e) {

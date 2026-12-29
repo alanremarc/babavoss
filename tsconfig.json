@@ -24,6 +24,7 @@
       "bun"
     ],
     "paths": {
+      "@voss/tools": ["./hud/contracts/tools.ts"],
       "@voss/baba": [
         "./hud/baba.ts"
       ]
@@ -33,6 +34,8 @@
     "hud",
     "tests",
     "scripts",
+    "examples/*/tools/**/*.ts",
+    "skills/*/tools/**/*.ts",
     "examples/*/babas/**/*.ts",
     "examples/*/babas/**/*.tsx",
     "skills/*/babas/**/*.tsx",

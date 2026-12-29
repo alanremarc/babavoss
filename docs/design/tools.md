@@ -71,3 +71,15 @@ A successful invocation returns the declared result. A failure carries a stable 
 A retry is a new invocation. A tool can support a request key for deduplication. Voss cannot promise exactly-once effects across arbitrary systems. A CLI exit code, a browser exception and an MCP error all preserve this distinction.
 
 The shared contract ends at the operation boundary. A tool may return links or contextual actions, but callers need no universal Surface document, session engine or workflow language.
+
+## First implementation profile
+
+A trusted build reads a skill's `tools/index.ts` declaration. It emits a private, versioned package with metadata and JavaScript, and a typed client containing only invocation bindings. A package digest binds discovery, grants and execution to the same bytes. Runtime discovery never imports the authoring module.
+
+The first input vocabulary consists of named string, boolean and number fields with optional fields explicitly marked. Results support scalars, records, arrays and fixed objects. A command such as `voss --project atlas repository promptware files --file AGENTS.md` resolves the same operation as `tools.promptware.files({ file: "AGENTS.md" })` in the repository skill's browser client. The CLI derives flags and help from the registered metadata. A missing file produces an empty selection.
+
+The initial execution profile runs synchronous read-only JavaScript in a disposable QuickJS context. Requested sources are fixed by the approved declaration. The host can supply a bounded snapshot of tracked text matching declared roots and suffixes, or a projection of the current scope's baba directory. No shell, long-lived process or arbitrary path operation is exposed to the implementation.
+
+The [repository declaration](../../examples/repository/tools/index.ts) produces `dist/tools.json` and `dist/client.ts` inside the package. The development build treats this checkout as trusted and writes an approval to `dist/grants/project/<area>/<package>.sha256` at the repository root. Personal and registered installations read `<data>/grants/<scope>/<area>/<package>.sha256` independently of the project. The area is `skills` or `examples`. The file contains the SHA-256 digest of the package JSON. Discovery occurs at startup and execution rechecks the digest. Each grant binds a scope, package location and digest. The package binds individual operations to the CLI, specific local babas and optional observer reads. A new version needs a new grant. The browser never supplies a scope override. The CLI uses the same invocation service directly against the local installation.
+
+Each authorized or rejected call records an attempt in the private store. The entry includes a generated ID, timestamp, interface, resolved caller and operation when known, version, scope, elapsed time and disposition. It contains neither request values nor results. Diagnostics browsing belongs to the next phase.

@@ -12,7 +12,7 @@ const PLACES = ["skills", ".claude/skills", ".agents/skills", ".codex/skills"] a
 const FOLDER = /^(?:\.(?:claude|agents|codex)\/)?skills\/([a-z0-9]+(?:-[a-z0-9]+)*)$/
 
 /** The parts of a skill that an agent reads or runs. A program, a screen and a build beside them are code. */
-const PARTS = ["references", "scripts", "assets", "babas"] as const
+const PARTS = ["references", "scripts", "assets", "babas", "tools"] as const
 const GENERATED = /^babas\/[^/]+\/assets\/build(?:\/|$)/
 const FILE = new RegExp(`^(?:SKILL\\.md|(?:${PARTS.join("|")})/.+)$`)
 
@@ -69,7 +69,7 @@ const ACTIONS = {
   propose: {
     description: "Offer the person one exact change",
     params: {
-      file: text("SKILL.md, or a path in references/, scripts/, assets/ or babas/"),
+      file: text("SKILL.md, or a path in references/, scripts/, assets/, babas/ or tools/"),
       why: text("what the change is for, in one line"),
       old: maybe("the text to replace, which the file must hold once; leave it out for a new file"),
       new: maybe("the text to put there; empty takes old out"),

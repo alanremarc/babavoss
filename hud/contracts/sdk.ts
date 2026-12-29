@@ -14,6 +14,7 @@ export interface BrowserSDK {
   }
   hud: { describe(value: Description, frame?: Frame): Promise<boolean>; dirty(value: boolean): Promise<void> }
   open(url: string): Promise<void>
+  invoke<T>(name: string, input: unknown, version: string): Promise<T>
   host: { read<T>(name: string, input?: unknown): Promise<T>; write<T>(name: string, input: unknown): Promise<T> }
   storage: { get<T>(name: string): Promise<T | null>; set(name: string, value: unknown): Promise<void> }
 }

@@ -65,7 +65,7 @@ func TestDiscoveryAndObservation(t *testing.T) {
 			t.Fatal("unexpected access")
 		}
 	}
-	observed, e := a.Observe(t.Context(), "project/news/report", map[string]any{"q": []string{"first", "second"}})
+	observed, e := a.Observe(t.Context(), "project/news/report", map[string]any{"q": []string{"first", "second"}}, nil)
 	if e != nil || observed.Title != "first,second:undefined" {
 		t.Fatal(observed, e)
 	}
@@ -79,6 +79,7 @@ func TestRetentionIsLimitedToReadOnlyRepositoryBabas(t *testing.T) {
 	for _, dir := range []string{"repository/babas/promptware", "repository/babas/deployment", "repository/babas/github", "asombro/babas/ideas", "other/babas/summary"} {
 		install(t, root, filepath.Join("examples", dir), "fixture")
 	}
+	grantFixture(t, root)
 	apps, err := Discover(root, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +131,7 @@ func TestLibraryOnlyExposesViewRecords(t *testing.T) {
 	}
 	defer store.Close()
 	const url = "/sample/report"
-	for _, kind := range []string{"bookmark", "visit", "observation", "seen", "stale", "link", "storage/project/news/report", "unknown"} {
+	for _, kind := range []string{"bookmark", "visit", "observation", "seen", "stale", "link", "storage/project/news/report", "invocation", "unknown"} {
 		if err := store.Save(kind, url, kind); err != nil {
 			t.Fatal(err)
 		}
@@ -454,7 +455,7 @@ func TestMigrateSavedViewPaths(t *testing.T) {
 	}
 }
 
-func TestPromptwareBabasStayInTheirCheckoutAndSkill(t *testing.T) {
+func TestDirectoryStaysInItsProject(t *testing.T) {
 	root, data, other := t.TempDir(), t.TempDir(), t.TempDir()
 	install(t, root, "examples/repository/babas/promptware", "")
 	install(t, root, "examples/repository/babas/deployment", "")
@@ -471,19 +472,8 @@ func TestPromptwareBabasStayInTheirCheckoutAndSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := apps.Resource(t.Context(), prompt, "skillBabas", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	groups := result.(map[string][]skillBaba)
-	examples := groups["examples/repository/SKILL.md"]
-	skills := groups["skills/repository/SKILL.md"]
-	if len(groups) != 2 || len(examples) != 2 || len(skills) != 1 ||
-		examples[0] != (skillBaba{deploy, "Deployment", "/" + projectName(root) + "/deployment"}) ||
-		examples[1].ID != prompt || skills[0].ID != "project/repository/other" {
-		t.Fatal(groups)
-	}
-	if _, err := apps.Resource(t.Context(), deploy, "skillBabas", nil); err == nil {
-		t.Fatal("unexpected access from a sibling baba")
+	items := apps.directory("project", "")
+	if len(items) != 3 || items[0].ID != deploy || items[0].Path != "/"+projectName(root)+"/deployment" || items[2].ID != prompt || items[1].Folder != "skills/repository/babas/other" {
+		t.Fatal(items)
 	}
 }

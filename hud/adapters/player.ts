@@ -5,6 +5,7 @@ import type { Description, Frame, Patch } from "../contracts/sdk.ts"
 
 export type Installed = Baba & { src: string; retain?: boolean }
 export type BridgeMessage =
+  | { op: "invoke"; name: string; version: string; value: unknown }
   | { op: "dirty"; value: boolean }
   | { op: "update"; patch: Patch; replace: boolean }
   | { op: "describe"; generation: number; value: Description }

@@ -2,15 +2,15 @@
 
 # Monorepo profile
 
-This profile describes the player at commit `893caef4`. The proposed skill runtime extends that baseline.
+The repository skill supplies the first [typed operations](tools.md#first-implementation-profile). The other babas still use named host resources.
 
-| Capability | Current implementation | Target addition |
-| --- | --- | --- |
-| Discovery | Registered application directories and named views | Discoverable typed tool contracts |
-| Human interaction | Home, floating HUD, sandboxed babas and browser SDK | Generated bindings to granted tools |
-| Agent access | Skills, `voss list`, framing URLs and external tools | Generated CLI and optional MCP adapter |
-| Host execution | Explicit resource handlers and read-only observers | General tool invocation and optional supervision |
-| Evidence | Visits, pins, observations and attention | Invocation audit and Diagnostics baba |
+| Component | Current implementation |
+| --- | --- |
+| [Authoring](../../hud/contracts/tools.ts) | A package exports literal input and output types, source requirements, callers and synchronous handlers. |
+| [Build](../../scripts/build-tools.ts) | Bun emits a private package and a versioned client from the same definition. |
+| [Discovery](../../host/internal/adapters/outbound/local/skill_tools.go) | Approved packages contribute operations and optional baba metadata to a scope. |
+| [Invocation](../../host/internal/app/player/invoke.go) | The CLI, active baba and pin observer share authorization, validation and private evidence. |
+| [CLI](../../host/internal/adapters/inbound/player/cli.go) | The registry provides command names, field types, help and JSON results. |
 
 ## Composition
 
@@ -22,7 +22,7 @@ The [registry](../../host/internal/adapters/outbound/local/apps.go) discovers `<
 
 ## Current operation boundary
 
-The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.host.read(name, input)` and `voss.host.write(name, input)`. The [player](../../hud/views/player.tsx) identifies the active caller, and the [host](../../host/internal/app/player/player.go) dispatches recognized operations. The checkout binds its example handlers to specific installations. Another registered project with a similarly named baba receives none of those grants.
+The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.invoke(name, input, version)` alongside `voss.host.read(name, input)` and `voss.host.write(name, input)`. The [player](../../hud/views/player.tsx) identifies the active caller, and the [host](../../host/internal/app/player/player.go) dispatches recognized operations. The checkout binds its example handlers to specific installations. Another registered project with a similarly named baba receives none of those grants.
 
 | Baba | Access and identity |
 | --- | --- |
@@ -34,7 +34,7 @@ The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.host.read(name, inpu
 
 The editor of a URL can change the selection within these limits. Promptware uses a relative file path and one-based source line. A removed worktree or missing line remains unavailable. Repository pulse and Deployment share a full commit revision for cross-navigation. A run outside the selected sample stays unresolved. Asombro exposes only the notebook address. Restoring a previous notebook creates a new revision against the expected current revision. Local history cannot recover a lost disk or passphrase.
 
-An optional private `baba.js` defines a read-only observation for a framing. On explicit refresh the [observer](../../host/internal/adapters/outbound/local/observe.go) evaluates it in a fresh QuickJS context with a host-selected source snapshot. It has no persistent application runtime. General skill-provided tools and a Diagnostics baba are absent from this implementation.
+An optional private `baba.js` defines a read-only observation for a framing. On explicit refresh the [observer](../../host/internal/adapters/outbound/local/observe.go) evaluates it in a fresh QuickJS context with a host-selected source snapshot. It has no persistent application runtime. Promptware binds its observer to `repository.promptware.files` with empty input. An invocation records the outcome independently of the resulting observation.
 
 ## Browser implementation
 

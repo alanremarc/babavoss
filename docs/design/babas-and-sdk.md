@@ -41,7 +41,7 @@ Voss serves the selected document in a sandboxed iframe. Each document has a ded
 | `voss.hud.dirty(value)` | Report pending edits for leave warnings. |
 | `voss.storage.get/set` | Read and write private data scoped to the installed baba. |
 
-The [current host bridge](monorepo.md#current-operation-boundary) exposes specific reads and writes. The target adds [typed tool bindings](tools.md). The browser receives a client binding. Tool implementations, native credentials and private files remain outside public assets.
+The [current host bridge](monorepo.md#current-operation-boundary) exposes [typed tool bindings](tools.md#first-implementation-profile) alongside specific reads and writes. The browser receives a client binding. Tool implementations, native credentials and private files remain outside public assets.
 
 ## Composition
 

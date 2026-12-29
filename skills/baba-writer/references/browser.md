@@ -22,6 +22,14 @@ function Topics() {
 mount(<Topics />)
 ```
 
+## Skill tools in this checkout
+
+Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Sources are `none`, `directory`, or `tracked` with literal roots and a suffix. The package can name an observer operation that accepts empty input.
+
+Only build reviewed skill code. The build imports the authoring module with local privileges. For a trusted development package, run `bun run build:tools --checkout examples/<package>` to generate and approve that version. Use `bun run build:tools examples/<package>` to generate without approval. Rebuild the baba and restart the player after updating tools. Registered projects require independent grants in private storage.
+
+Import `{ tools }` from `../../dist/client.ts` in the baba. For example, `await tools.promptware.files({ file: "AGENTS.md" })` invokes the same contract as `voss repository promptware files --file AGENTS.md`. Keep tool implementations out of the web bundle.
+
 ## Direct SDK access
 
 ```js

@@ -1,35 +1,32 @@
-# From sessions to perspectives
+# From a personal browser to shared tools
 
-**A baba is a programmed, interactive view of the world for a human.** A URL captures a framing. A skill teaches an agent how to offer it. Voss serves the application, keeps useful perspectives within reach and highlights changes. The [design](docs/DESIGN.md) defines the contracts.
+A skill can carry agent knowledge, typed tools and human-facing babas. Voss exposes the same operation to the CLI and the browser, checks its authority and records the outcome. The [design](docs/DESIGN.md) describes the target.
 
-## Boundaries
+## Migration boundaries
 
-Keep the single Go host, browser isolation, authentication, scoped resource access and personal HUD. Keep agent tools independent of the human interface. The source of a resource owns writes, revisions and recovery. Voss owns navigation and personal browser data. People can share a URL through any channel.
+| Keep | Move into skills | Retire as each migration lands |
+| --- | --- | --- |
+| Home, HUD, URLs, history, pins and attention | Domain vocabulary, tool contracts, implementations and views | Go branches keyed by application name |
+| Browser grants, isolated documents, project and worktree resolution | Selection, filtering and interpretation of source data | Parallel CLI and browser definitions of the same operation |
+| React reader and workspace primitives, standalone HTML, local installation | Read-only observation inputs and descriptions | Hardcoded selection of a snapshot for each observer |
 
-Retire the session engine, per-session VM, generation counter, universal actions, snapshots and paired text/screen projections from the player. Preserve existing records through an explicit export boundary. A plain HTML application works without a build, headless function or agent.
+Voss retains credentials, authorization, scope resolution and invocation evidence. The source system retains work and revisions. The legacy session binary remains isolated for existing installations.
 
 ## Delivery sequence
 
 | Phase | Exit criterion |
 | --- | --- |
-| 1 · Simplification | Existing work is recoverable. A new Voss instance opens without a session database. |
-| 2 · Player | A scoped link resolves to an isolated index.html with no prior visit. |
-| 3 · SDK | Gestures change the URL. Back, Forward and sharing preserve a perspective. Resource access is explicit. |
-| 4 · Authoring | Four complementary skills teach Voss, baba authoring, conventional UI and skill writing. A single page and a substantial editor use the same SDK. |
-| 5 · Personal HUD | Pins, history and attention follow the person across clients of an instance. |
-| 6 · Headless capabilities | A saved question can acquire a new answer with its tab closed. A failed refresh preserves the last observation as stale. |
+| 1 · Tool contract | One skill definition supplies typed input, output, documentation and operation names. Discovery reads versioned data without running skill code. |
+| 2 · Invocation runtime | Authorized calls resolve one implementation and scope, validate both boundaries, run with limits and leave a private audit record. |
+| 3 · Generated interfaces | CLI help, flags, JSON results and typed browser calls derive from the same contract. No browser is required for CLI use. |
+| 4 · Promptware | The repository skill supplies Promptware's operations, presentation metadata and observer binding. The CLI, reader and pin refresh use the same tools across checkouts. |
+| 5 · Diagnostics | A Diagnostics baba and CLI investigate shared evidence by operation, version and outcome, with separate grants and retention controls. |
+| 6 · Remaining babas | Migrate Repository pulse and Deployment, then Asombro. Preserve read limits, encrypted revisions and stale-write checks. Remove each superseded host handler. |
+| 7 · Optional supervision | Correlate invocations with managed processes, limits, lifecycle events and redacted diagnostics. Tools still own domain semantics and external jobs. |
+| 8 · Optional MCP | Selected operations can be offered to compatible harnesses through another adapter to the same runtime. |
 
-## Proof in this repository
+## Current delivery · phases 1–4
 
-- Inspect the promptware behind this repository. Open a rule in context and share the framing.
-- Explore issues and repository activity. Inspect the release and deployment workflows and actual run outcomes.
-- Compose and revise private Asombro ideas. Authenticate separately, keep personal data out of Git and recover an earlier encrypted local revision.
-- Open an agent-authored URL, refine the framing and reopen the copied link independently.
+The [current player](docs/design/monorepo.md) implements synchronous, read-only tools. Phase 5 is next. The repository skill is the first consumer. One proof is a CLI lookup of a changed instruction in a linked worktree, followed by opening the same source in the reader and refreshing a pin. The worktree supplies data. The registered skill supplies code.
 
-The UI skill carries a React 19 and TypeScript starter with Tailwind CSS 4, Radix UI, shared shadcn-style components and Lucide React. The SDK provides capabilities. Each baba owns its domain and remains free to choose its rendering stack.
-
-## Current delivery boundary
-
-The local `voss` target implements the six phases in this checkout. The previous binary remains a separate compatibility build so existing sessions can still be exported. The new browser has no session engine. A future release can retire the compatibility target after the remaining old documents have been converted.
-
-The [monorepo profile](docs/design/monorepo.md) has explicit resource grants, manual observation refresh and a loopback HUD. Cross-device access requires a private connection to the same instance. The [personal installation](docs/design/installation.md) adds an agent-managed player with independently registered projects. Separate backup storage for Asombro and a standalone mobile client are outside this delivery.
+A second skill can supply a tool without a baba or a change to the Go binary. Invalid inputs, changed code, unauthorized callers and unavailable checkouts fail explicitly. The audit excludes document contents. No universal workflow, Surface protocol, process manager or harness integration is required for this milestone.

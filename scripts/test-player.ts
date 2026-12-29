@@ -532,7 +532,14 @@ try {
     assert.equal(await page.getByRole("button", { name: "Threads" }).count(), 0)
     await page.goto(origin)
     await openBaba("Promptware")
+    const browserFiles = page.waitForResponse((response) =>
+      response.request().method() === "POST" && response.request().postDataJSON()?.name === "repository.promptware.files")
     await openView("Skills")
+    const cliFiles = Bun.spawnSync(["./dist/voss", "--project", basename(process.cwd()), "repository", "promptware", "files"], {
+      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
+    })
+    assert.equal(cliFiles.exitCode, 0, cliFiles.stderr.toString())
+    assert.deepEqual(await (await browserFiles).json(), JSON.parse(cliFiles.stdout.toString()))
     await page.waitForURL(/promptware[?]type=SKILL.md/)
     await baba.locator("#files button").first().waitFor()
     const contents = baba.getByRole("button", { name: "Contents", exact: true })
@@ -626,7 +633,7 @@ try {
     const sameDocument = await page.frameLocator("iframe:not([hidden])").locator("html").elementHandle()
     const frameRequests: string[] = []
     const monitor = (r: import("playwright-core").Request) => {
-      if (r.resourceType() === "document" || r.postDataJSON()?.op === "resource") frameRequests.push(r.url())
+      if (r.resourceType() === "document" || ["resource", "invoke"].includes(r.postDataJSON()?.op)) frameRequests.push(r.url())
     }
     page.on("request", monitor)
     await baba.locator("body").evaluate((_,path) => window.voss.open(path), "/"+basename(process.cwd())+"/promptware")

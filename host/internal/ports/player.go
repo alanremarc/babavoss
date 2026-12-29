@@ -17,7 +17,9 @@ type Applications interface {
 	AddProject(selection, name string) error
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
-	Observe(ctx context.Context, id string, frame map[string]any) (domain.Observation, error)
+	Tools(scope string) []domain.Tool
+	Execute(context.Context, domain.Tool, string, json.RawMessage) (json.RawMessage, error)
+	Observe(ctx context.Context, id string, frame map[string]any, read func(name, version string) (any, error)) (domain.Observation, error)
 	Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error)
 }
 
