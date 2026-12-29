@@ -30,7 +30,6 @@ type Baba struct {
 	ToolVersion string      `json:"-"`
 	Checkout    bool        `json:"checkout,omitempty"`
 	Path        string      `json:"path"`
-	Retain      bool        `json:"retain,omitempty"`
 	Views       []NamedView `json:"views,omitempty"`
 	ID          string      `json:"id"`
 	Title       string      `json:"title"`

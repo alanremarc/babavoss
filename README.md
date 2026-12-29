@@ -42,7 +42,7 @@ The default data directory is `.local/voss/`, ignored by Git. `BABAVOSS_DATA` se
 
 Click the floating avatar to switch between Home and the last baba. Hover over it or press **Ctrl+K** or **⌘K** to see every open view. Home starts with what needs attention, then pins, recent views and installed babas. Its search spans all of them, across projects. Use the arrow keys and Enter to open a result.
 
-Drag the avatar or focus it and use the arrow keys to move it. Right-click the avatar or a view, or press **Shift+F10** for actions on it, including **Lock Voss**. Promptware stays open in the tab after its first visit. Returning after 30 seconds refreshes older reads in place. Use **Refresh** for an immediate read.
+Drag the avatar or focus it and use the arrow keys to move it. Right-click the avatar or a view, or press **Shift+F10** for actions on it, including **Lock Voss**. An open baba stays loaded until you close it, unsaved edits included. Returning after 30 seconds refreshes older reads in place. Use **Refresh** for an immediate read.
 
 The root opens the built-in Baba Voss application at `/`. Use **+** beside **Projects** to choose a trusted folder on the host desktop. Select a folder containing `skills/` or `examples/`, review its name and baba count, then choose **Add project**. The project is available immediately. Choose a project to see its babas, pins and recent views. Search long project lists by name. On narrow screens, tap the current project to switch. Open `/babavoss`, `/personal` or `/settings`. Each baba has a short link such as `/babavoss/promptware`. Settings shows the running version and checks GitHub for a compatible release. Choose a baba to open it, or the arrow on its row to browse its views.
 

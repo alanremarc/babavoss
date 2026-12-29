@@ -8,8 +8,31 @@ const listeners = new Set<() => void>()
 const snapshots = new WeakMap<Frame, number>()
 let sequence = 0,
   generation = 0,
+  opening = 0,
   current: Frame = {}
 const { promise: ready, resolve } = Promise.withResolvers<void>()
+
+const parsed = new Promise<void>((done) => {
+  if (document.readyState === "complete") done()
+  else window.addEventListener("DOMContentLoaded", () => done(), { once: true })
+})
+// Idle time comes after the rendering that a new frame or an answered read has queued.
+const calm = () =>
+  new Promise<void>((done) => requestAnimationFrame(() => requestIdleCallback(() => done(), { timeout: 100 })))
+
+/** Report an opened view once its reads have answered and what they brought is on screen. */
+async function settle(turn: number, first: boolean) {
+  await parsed
+  // Everything on a first view is new, and drawing it can take a frame longer.
+  const enough = first ? 3 : 2
+  for (let quiet = 0; quiet < enough; ) {
+    await calm()
+    // The baba may refine its own frame meanwhile. Only a later opening replaces this one.
+    if (turn !== opening) return
+    quiet = pending.size || document.fonts.status === "loading" ? 0 : quiet + 1
+  }
+  port.postMessage({ op: "settled", opening: turn })
+}
 
 async function call<T>(op: string, params: Record<string, unknown> = {}): Promise<T> {
   await ready
@@ -23,6 +46,7 @@ port.onmessage = ({
   data,
 }: MessageEvent<{
   frame?: Frame
+  opening?: number
   resumed?: boolean
   libraryChanged?: boolean
   generation: number
@@ -40,6 +64,7 @@ port.onmessage = ({
     resolve()
     for (const listener of listeners) listener()
     if (data.resumed) window.dispatchEvent(new Event("voss:resume"))
+    if (data.opening) void settle((opening = data.opening), !data.resumed)
     return
   }
   const request = pending.get(data.id)

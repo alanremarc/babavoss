@@ -9,7 +9,6 @@ export default {
       title: "Promptware",
       detail: "Project files",
       checkout: true,
-      retain: true,
       observe: "promptware.files",
     },
   },

@@ -3,7 +3,7 @@ import { applicationPath, homeAddress, viewFrame } from "../core/view-path.ts"
 import type { Baba, LibraryRecord } from "../contracts/library.ts"
 import type { Description, Frame, Patch } from "../contracts/sdk.ts"
 
-export type Installed = Baba & { src: string; retain?: boolean }
+export type Installed = Baba & { src: string }
 export type BridgeMessage =
   | { op: "invoke"; name: string; version: string; value: unknown }
   | { op: "dirty"; value: boolean }
@@ -11,6 +11,7 @@ export type BridgeMessage =
   | { op: "describe"; generation: number; value: Description }
   | { op: "open"; url: string }
   | { op: "browse" }
+  | { op: "settled"; opening: number }
   | { op: "storage.get" | "storage.set" | "read" | "write"; name: string; value: unknown }
 
 export const here = () => location.pathname + location.search
@@ -68,32 +69,40 @@ export function connect(
   doc: HTMLIFrameElement,
   pathname: string,
   handle: (m: BridgeMessage) => Promise<unknown>,
-  onChange: () => void
+  onChange: () => void,
+  onSettled: () => void
 ) {
   let port: MessagePort | undefined
   let generation = 0
+  let opening = 0
   let published = ""
-  const active = () => doc.isConnected && !doc.hidden && applicationPath(location.pathname) === pathname
+  const active = () => doc.isConnected && applicationPath(location.pathname) === pathname
   function sync() {
     if (!active()) {
       published = ""
       return
     }
     if (!port || published === here()) return
-    const resumed = generation > 0 && !published
+    const opened = !published
+    const resumed = opened && generation > 0
     published = here()
-    port.postMessage({ frame: frame(), generation: ++generation, resumed })
+    port.postMessage({ frame: frame(), generation: ++generation, opening: opened ? ++opening : undefined, resumed })
   }
   function accept(e: MessageEvent) {
     if (port || e.source !== doc.contentWindow || e.data !== "voss:connect" || !e.ports[0]) return
     const channel = (port = e.ports[0])
     channel.onmessage = async ({ data }: MessageEvent<BridgeMessage & { id: number }>) => {
+      if (data.op === "settled") {
+        if (active() && data.opening === opening) onSettled()
+        return
+      }
       try {
         if (data.op === "describe" && (!active() || data.generation !== generation)) {
           channel.postMessage({ id: data.id, value: false })
           return
         }
-        if (!active()) throw Error("Inactive baba")
+        // A save can finish after its baba left the screen.
+        if (!active() && data.op !== "dirty") throw Error("Inactive baba")
         if (data.op === "update") {
           if (changeFrame(data.patch, data.replace)) {
             sync()
@@ -110,6 +119,7 @@ export function connect(
   window.addEventListener("message", accept)
   return {
     sync,
+    connected: () => !!port,
     invalidateLibrary() {
       if (active()) port?.postMessage({ libraryChanged: true })
     },

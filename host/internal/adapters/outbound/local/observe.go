@@ -71,6 +71,17 @@ func scriptReason(e error) string {
 	return line
 }
 
+// WarmEngine compiles the script engine, which otherwise delays the first call of a process.
+// The library keeps the options of whoever compiles first, so these match runScript.
+func WarmEngine() error {
+	rt, err := qjs.New(qjs.Option{CloseOnContextDone: true, Stdout: io.Discard, Stderr: io.Discard})
+	if err != nil {
+		return err
+	}
+	rt.Close()
+	return nil
+}
+
 func runScript(parent context.Context, script string, limit int) (out string, err error) {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()

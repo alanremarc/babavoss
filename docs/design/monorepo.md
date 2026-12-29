@@ -38,4 +38,4 @@ An optional private `baba.js` defines a read-only observation for a framing. On 
 
 A conventional baba has its own React 19 root with strict TypeScript, Tailwind CSS 4, Radix UI, Lucide React and [shared components](../../hud/baba.ts). The build bundles application code and styles into `assets/build/`. Voss serves ready files and `/_/sdk.js`. A single HTML file can use the SDK directly.
 
-Home and Promptware are eligible for document reuse. Inactive documents remain hidden and inert. The SDK rejects calls from inactive channels. A returning reader receives its current frame. Diagnostics uses full navigation. The [open stack](hud.md#open-stack) remembers URLs separately from mounted documents.
+The [surfaces](../../hud/views/surfaces.tsx) stack one document per open baba and [switch](hud.md#switching) between them. Inactive documents are transparent and inert. The SDK rejects their calls, except a change of their unsaved state. A returning document receives its current frame. The [open stack](hud.md#open-stack) remembers URLs separately from mounted documents. The host compiles the script engine at startup, ahead of the first invocation.

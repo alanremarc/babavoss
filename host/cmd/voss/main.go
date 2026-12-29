@@ -233,6 +233,8 @@ func run() error {
 	fmt.Printf("Voss %s/  ·  request access in the browser\n", preferred)
 	defer srv.Close()
 	go func() { done <- srv.Serve(ln) }()
+	// A failure shows up again, with its caller, on the first call.
+	go func() { _ = local.WarmEngine() }()
 	select {
 	case <-ctx.Done():
 		return nil

@@ -94,7 +94,7 @@ try {
       if (response.status() >= 400 && !(response.url().endsWith("/_/api/apps") && response.status() === 401))
         errors.push(String(response.status()) + " " + response.url())
     })
-    const baba = page.frameLocator("iframe:not([hidden])")
+    const baba = page.frameLocator("iframe:not([inert], [aria-busy])")
     const bounds = async (target: ReturnType<typeof page.locator>) => {
       await target.waitFor()
       return target.evaluate(async (el) => {
@@ -177,7 +177,7 @@ try {
     }
     const editPin = () => menu(/^(Pin view|Edit pin)$/)
     const mark = await bounds(switchView)
-    const surface = page.locator("iframe:not([hidden])")
+    const surface = page.locator("iframe:not([inert], [aria-busy])")
     assert.deepEqual((await bounds(surface)).slice(0, 4), [0, 0, 1280, 720])
     assert(mark[0]! < 20 && mark[1]! > 640 && mark[3]! >= 44)
     await page.mouse.move(mark[0]! + mark[2]! / 2, mark[1]! + mark[3]! / 2)
@@ -208,7 +208,7 @@ try {
     // A view without a description uses the baba title. The duplicate label must not widen the HUD.
     await page.setViewportSize({ width: 390, height: 844 })
     await noOverflow()
-    assert.equal((await bounds(page.locator("iframe")))[2], 390)
+    assert.equal((await bounds(page.locator("iframe:not([inert], [aria-busy])")))[2], 390)
     await baba.locator("body").evaluate(async () => {
       if ("agent" in window.voss) throw Error("Unexpected agent interface")
       await window.voss.hud.describe({
@@ -489,7 +489,7 @@ try {
     const markShape = await diagnosticsMark.locator("svg path").first().getAttribute("d")
     await diagnosticsMark.click()
     await page.waitForURL(origin + "/" + basename(process.cwd()) + "/diagnostics")
-    await page.locator('iframe:not([hidden])[title="Diagnostics"]').waitFor()
+    await page.locator('iframe:not([inert], [aria-busy])[title="Diagnostics"]').waitFor()
     assert.equal(await switchView.locator('[data-slot="session-avatar"] path').first().getAttribute("d"), markShape)
     await page.goBack()
     await page.waitForURL(/promptware[?]type=SKILL.md/)
@@ -547,7 +547,9 @@ try {
     await stack.getByRole("button",{name:/^Close (Problems|Diagnostics)$/}).click()
     await page.reload()
     await baba.locator("#files button").first().waitFor()
-    assert.equal(await page.locator("iframe").count(),1)
+    // After a reload Home loads behind the active baba. A closed one stays gone.
+    await page.locator('iframe[inert][title="Baba Voss"]').waitFor({ state: "attached" })
+    assert.equal(await page.locator('iframe[title="Diagnostics"]').count(),0)
     await switchView.press("Control+k")
     await stack.waitFor()
     assert.equal(await stack.getByRole("link",{name:/Diagnostics/}).count(),0)
@@ -563,7 +565,7 @@ try {
     await finder.waitFor()
     await switchView.click()
     await page.waitForURL((u) => u.searchParams.has("file"))
-    const sameDocument = await page.frameLocator("iframe:not([hidden])").locator("html").elementHandle()
+    const sameDocument = await page.frameLocator("iframe:not([inert], [aria-busy])").locator("html").elementHandle()
     const frameRequests: string[] = []
     const monitor = (r: import("playwright-core").Request) => {
       if (r.resourceType() === "document" || ["resource", "invoke"].includes(r.postDataJSON()?.op)) frameRequests.push(r.url())
@@ -716,7 +718,7 @@ try {
     const shared = await page.locator('iframe[title="Promptware"]').elementHandle()
     await switchView.click()
     await finder.waitFor()
-    const inactive = page.frameLocator("iframe[hidden][title='Promptware']")
+    const inactive = page.frameLocator("iframe[inert][title='Promptware']")
     const refusals = await inactive.locator("body").evaluate(async () => {
       const sdk = window.voss
       return Promise.all(
@@ -749,6 +751,55 @@ try {
     assert.equal(await entries.count(), open - 1)
     assert.equal(page.url(), first)
     await page.keyboard.press("Escape")
+
+    // The previous screen stays until the next baba is ready. A longer wait shows that baba's mark.
+    await page.goto(origin)
+    await finder.waitFor()
+    const held = Promise.withResolvers<void>()
+    await page.route("**/_/app/*/index.html", async (route) => {
+      await held.promise
+      await route.continue()
+    }, { times: 1 })
+    await apps.getByRole("link", { name: "Diagnostics" }).click()
+    await page.locator('iframe[title="Diagnostics"][aria-busy]').waitFor({ state: "attached" })
+    assert.equal(await page.locator('iframe[title="Baba Voss"]').evaluate((el) => getComputedStyle(el).opacity), "1")
+    await page.getByRole("status", { name: "Opening Diagnostics" }).waitFor()
+    held.resolve()
+    await baba.getByRole("heading", { name: "Diagnostics" }).waitFor()
+    await page.getByRole("status", { name: "Opening Diagnostics" }).waitFor({ state: "detached" })
+    // Switching between open babas loads no document again.
+    const documents: string[] = []
+    const watch = (r: import("playwright-core").Request) => {
+      if (r.resourceType() === "document") documents.push(r.url())
+    }
+    page.on("request", watch)
+    for (let i = 0; i < 2; i++) {
+      await switchView.click()
+      await finder.waitFor()
+      await switchView.click()
+      await baba.getByRole("heading", { name: "Diagnostics" }).waitFor()
+    }
+    assert.deepEqual(documents, [])
+    page.off("request", watch)
+    // Unsaved edits survive a switch, so only closing their baba asks about them.
+    await page.goto(origin + "/personal/module")
+    await baba.getByText("Loaded module").waitFor()
+    await baba.locator("body").evaluate(async (body) => {
+      body.textContent = "Unsaved draft"
+      await window.voss.hud.dirty(true)
+    })
+    await switchView.click()
+    await finder.waitFor()
+    await switchView.click()
+    await baba.getByText("Unsaved draft").waitFor()
+    await reveal()
+    const closeDraft = stack.getByRole("button", { name: "Close module" })
+    page.once("dialog", (dialog) => void dialog.dismiss())
+    await closeDraft.click()
+    assert.equal(await closeDraft.count(), 1)
+    page.once("dialog", (dialog) => void dialog.accept())
+    await closeDraft.click()
+    await page.locator('iframe[title="module"]').waitFor({ state: "detached" })
 
     const cli = (...args: string[]) => Bun.spawnSync(["./dist/voss", ...args], {
       env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },

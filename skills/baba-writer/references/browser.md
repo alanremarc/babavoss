@@ -44,6 +44,8 @@ voss.frame.subscribe(render)
 render()
 ```
 
+The document stays loaded while its baba is open, and one document serves every open view of it. Subscribe to the frame and render what it says each time. Voss shows a view once the calls made on arrival have answered, so request what the first screen needs right away and leave slower extras for later. Refresh older data on the window event `voss:resume`.
+
 An optional `views.json` next to the page gives Home named entry points. Each entry has a title and query fields for this baba. For example, `[{"title":"All articles","query":""},{"title":"Art","query":"topic=art"}]`.
 
 - Give a view a short, recognizable name with `voss.hud.describe({title}, frame)`. Prefer the selected object or the query that leads to it. Keep private text and credentials out of descriptions.

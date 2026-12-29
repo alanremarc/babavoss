@@ -29,7 +29,7 @@ Only shareable framing belongs in the URL. A private notebook can expose the who
 
 ## Browser connection
 
-Voss serves the selected document in a sandboxed iframe. Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations.
+Voss serves the selected document in a sandboxed iframe. Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).
 
 | Existing interface | Contract |
 | --- | --- |
@@ -38,7 +38,7 @@ Voss serves the selected document in a sandboxed iframe. Each document has a ded
 | `voss.frame.subscribe(listener)` | Notify after effective navigation, including Back and Forward. Returns an unsubscribe function. |
 | `voss.open(url)` | Navigate to an addressed view, including another baba. |
 | `voss.hud.describe(description, frame)` | Associate a title and optional attention signals with the visit that produced them. Stale descriptions are ignored. |
-| `voss.hud.dirty(value)` | Report pending edits for leave warnings. |
+| `voss.hud.dirty(value)` | Report unsaved edits. Closing the baba, locking or leaving the page then asks first. |
 | `voss.storage.get/set` | Read and write private data scoped to the installed baba. |
 
 The [current host bridge](monorepo.md#current-operation-boundary) exposes [typed tool bindings](tools.md#first-implementation-profile) alongside specific reads and writes. The browser receives a client binding. Tool implementations, native credentials and private files remain outside public assets.

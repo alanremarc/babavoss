@@ -8,9 +8,9 @@ import type { Description } from "../contracts/sdk.ts"
 import { activate, close, lastOpen, restoreOpen, type OpenBabas } from "../core/open-babas.ts"
 import { withWorktrees } from "../core/directory.ts"
 import { applicationPath } from "../core/view-path.ts"
-import { address, library } from "../core/library.ts"
+import { library } from "../core/library.ts"
 import { isHomeKey, isModifiedClick } from "../core/keys.ts"
-import { connect, here, records, request, run } from "../adapters/player.ts"
+import { here, records, request, run } from "../adapters/player.ts"
 import type { BridgeMessage, Installed } from "../adapters/player.ts"
 import { followAppearance } from "../ui/appearance.ts"
 import { FloatingHUD } from "../ui/floating-hud.tsx"
@@ -19,6 +19,7 @@ import type { MenuAction } from "../ui/controls.tsx"
 import type { View } from "../core/library.ts"
 import { Button } from "../ui/button.tsx"
 import { viewMenu, type ViewAction } from "../ui/view-picker.tsx"
+import { Surfaces } from "./surfaces.tsx"
 import { Access, PinPanel, message } from "./player-panels.tsx"
 import type { PinTarget } from "./player-panels.tsx"
 
@@ -106,52 +107,6 @@ function Player() {
   )
 }
 
-// Retained readers have separate channels. Mounting is lazy and never prefetches resources.
-function Surface({
-  app,
-  active,
-  url,
-  handle,
-  rows,
-  changed,
-}: {
-  app: Installed
-  active: boolean
-  url: string
-  handle: (m: BridgeMessage, caller: string) => Promise<unknown>
-  rows: LibraryRecord[]
-  changed: () => void
-}) {
-  const ref = useRef<HTMLIFrameElement>(null)
-  const bridge = useRef<ReturnType<typeof connect>>(null)
-  useLayoutEffect(() => {
-    if (!ref.current) return
-    const connection = connect(ref.current, address(app), (m) => handle(m, app.id), changed)
-    bridge.current = connection
-    return () => {
-      connection.close()
-      bridge.current = null
-    }
-  }, [app.path])
-  useLayoutEffect(() => {
-    bridge.current?.sync()
-  }, [url, active])
-  useLayoutEffect(() => {
-    if (app.id === HOME_ID) bridge.current?.invalidateLibrary()
-  }, [rows, app])
-  return (
-    <iframe
-      ref={ref}
-      title={app.title}
-      hidden={!active}
-      inert={!active}
-      className="block h-full w-full border-0 in-[[inert]]:pointer-events-none"
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-      src={app.src}
-    />
-  )
-}
-
 function Browser({
   installed,
   locations,
@@ -173,17 +128,15 @@ function Browser({
   const [switcher, showSwitcher] = useState<"hover" | "focus" | false>(false)
   const [save, setSave] = useState<PinTarget>()
   const [notice, notify] = useState("")
-  const dirty = useRef(false)
+  // Leaving a baba keeps its document, so unsaved edits only end with it.
+  const dirty = useRef(new Set<string>())
   const model = useMemo(() => library(apps, rows), [apps, rows])
   const view = model.view(url)
   const app = apps.find((a) => a.id === view.app?.id)
   const title = view.name || info.title || view.visit?.value.title || app?.title || "Find a view"
   const [stack, setStack] = useState(readStack)
-  const [readers, setReaders] = useState(new Set<string>())
   useLayoutEffect(() => {
-    if (!app) return
-    setStack((old) => activate(old, url))
-    if (app.retain) setReaders((old) => (old.has(app.id) ? old : new Set(old).add(app.id)))
+    if (app) setStack((old) => activate(old, url))
   }, [app, url])
   useLayoutEffect(() => persist(stack), [stack])
   const open = stack.views.map((v) => model.view(v.url)).filter((v) => v.app && v.app.id !== HOME_ID)
@@ -191,18 +144,16 @@ function Browser({
   const last = lastOpen({ ...stack, views: stack.views.filter((v) => model.view(v.url).app) })?.url ?? home.url
   function dismiss(target: View) {
     if (!target.app || target.app.id === HOME_ID) return
-    const active = target.url === url
-    if (active && dirty.current) {
-      if (!confirm("Discard unsaved changes and close this baba?")) return
-      dirty.current = false
-    }
+    const { id } = target.app
     const next = close(stack, target.url)
+    // Views of one baba share its document. Closing the last of them releases it.
+    if (dirty.current.has(id) && !next.views.some((v) => model.view(v.url).app?.id === id)) {
+      if (!confirm("Discard unsaved changes and close this baba?")) return
+      dirty.current.delete(id)
+    }
     persist(next)
     setStack(next)
-    // Views of one baba share its document. Closing the last of them releases it.
-    if (!next.views.some((v) => model.view(v.url).app === target.app))
-      setReaders((old) => new Set([...old].filter((id) => id !== target.app!.id)))
-    if (active) navigate(lastOpen(next)?.url ?? home.url)
+    if (target.url === url) navigate(lastOpen(next)?.url ?? home.url)
   }
   // The starting pin follows browser history, never a shared URL or a different baba.
   useLayoutEffect(() => {
@@ -293,21 +244,19 @@ function Browser({
     const path = next.pathname + next.search
     if (next.origin !== location.origin || !target) throw Error("Unknown baba")
     showSwitcher(false)
-    if (dirty.current || !target.retain || (app && !app.retain)) {
-      location.assign(path)
-      return
-    }
     if (path === here()) return
     history.pushState(null, "", path)
     setInfo({ title: "" })
     setUrl(path)
   }
   const handle = useEffectEvent(async (m: BridgeMessage, caller: string) => {
+    if (m.op === "dirty") {
+      if (m.value === true) dirty.current.add(caller)
+      else dirty.current.delete(caller)
+      return
+    }
     if (app?.id !== caller) throw Error("Inactive baba")
     switch (m.op) {
-      case "dirty":
-        dirty.current = m.value === true
-        return
       case "describe": {
         const value = m.value
         if (typeof value?.title !== "string") return false
@@ -382,7 +331,7 @@ function Browser({
   })
   useEffect(() => {
     function beforeUnload(e: BeforeUnloadEvent) {
-      if (dirty.current) {
+      if (dirty.current.size) {
         e.preventDefault()
         e.returnValue = true
       }
@@ -402,7 +351,7 @@ function Browser({
     }
   }
   async function lock() {
-    if (dirty.current && !confirm("Discard unsaved changes and lock this workspace?")) return
+    if (dirty.current.size && !confirm("Discard unsaved changes and lock this workspace?")) return
     try {
       await request("/_/logout", {})
       onLock()
@@ -452,14 +401,18 @@ function Browser({
           ]}
         />
       )}
-      <main className="relative min-h-0 flex-1" inert={!!save}>
-        {apps
-          .filter((a) => a === app || readers.has(a.id))
-          .map((a) => (
-            <Surface key={a.id} app={a} url={url} active={a === app} rows={rows} handle={handle} changed={changed} />
-          ))}
+      <main className="relative isolate min-h-0 flex-1" inert={!!save}>
+        <Surfaces
+          apps={apps}
+          current={app}
+          open={new Set(open.map((v) => v.app!.id))}
+          url={url}
+          rows={rows}
+          handle={handle}
+          changed={changed}
+        />
         {!app && (
-          <div className="grid h-full place-content-center gap-3 text-center">
+          <div className="relative grid h-full place-content-center gap-3 bg-background text-center">
             <p role="alert">{url.split("?")[0]?.includes("@") ? "Worktree view unavailable" : "View unavailable"}</p>
             <Button onClick={() => navigate("/")}>Home</Button>
           </div>

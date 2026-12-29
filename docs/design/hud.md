@@ -44,12 +44,24 @@ A project registration starts with a native directory choice. The host returns a
 | Move inside a baba | Its entry follows the URL and keeps its place. |
 | Open another view of an open baba | Add an entry. Both views share one document. |
 | Open the plain address of an open baba | Take over the entry used last. |
-| Select an entry | Open its last URL. A retained reader can resume in place. |
-| Close an entry | Release its document with the last view that uses it. Closing the active entry returns to the previous view or Home. Home remains open. |
-| Reload | Restore tab-local addresses and load the active document. Other entries load on demand. |
+| Select an entry | Open its last URL in the document that is already there. |
+| Close an entry | Release its document with the last view that uses it, after a confirmation if it reports unsaved edits. Closing the active entry returns to the previous view or Home. Home remains open. |
+| Reload | Restore tab-local addresses and load the active document. The other open documents load once it is on screen. |
 | Lock | Revoke browser access and clear the open stack. |
 
 Entries keep the order in which they were opened. The avatar starts in the lower left corner. Dragging it changes its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
+
+## Switching
+
+Home and every open baba keep their documents, along with scroll positions, drafts and unsaved edits. A switch changes the address and the avatar at once, then the screen.
+
+| Moment | On screen |
+| --- | --- |
+| The next view is getting ready | The previous baba, without accepting input |
+| Still not ready after 400 ms | The mark of the next baba on the plain background |
+| Ready | The next baba |
+
+A view is ready when its first reads have answered and the result is drawn. A document that was on screen before is shown after 150 ms at the latest, and a new one 600 ms after it has loaded. From then on the baba shows its own progress. A page without the SDK is ready once it has loaded. An open document that is not active receives no frame and starts no operation.
 
 ## Pins and attention
 

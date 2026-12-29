@@ -23,7 +23,7 @@ type observerCase struct{ Field, Equals, Tool string }
 type binding struct {
 	ObserveWhen            []observerCase
 	Title, Detail, Observe string
-	Checkout, Retain       bool
+	Checkout               bool
 	version                string
 }
 

@@ -146,7 +146,6 @@ func scan(root, data string, locations []location) (*Apps, error) {
 				baba := domain.Baba{
 					ToolVersion: binding.version,
 					Checkout:    binding.Checkout,
-					Retain:      binding.Retain,
 					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
 				}
@@ -208,7 +207,7 @@ func (a *Apps) IncludeHome(files fs.FS) error {
 	if err != nil {
 		return err
 	}
-	home := domain.Baba{Path: "/", ID: domain.HomeID, Title: "Baba Voss", Retain: true}
+	home := domain.Baba{Path: "/", ID: domain.HomeID, Title: "Baba Voss"}
 	if err := json.Unmarshal(views, &home.Views); err != nil {
 		return err
 	}

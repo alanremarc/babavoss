@@ -76,7 +76,6 @@ export interface Package {
       title: string
       detail?: string
       checkout?: boolean
-      retain?: boolean
       observe?: string
       observeWhen?: { field: string; equals?: string; tool: string }[]
     }

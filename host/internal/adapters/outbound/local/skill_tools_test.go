@@ -11,7 +11,7 @@ import (
 )
 
 const prompt = "project/repository/promptware"
-const fixture = `{"format":1,"code":"globalThis.__skill={tools:{'reader.files':{run:(_,s)=>s}}}","tools":{"reader.files":{"description":"tracked","input":{},"output":{"record":"string"},"source":{"kind":"tracked","roots":["AGENTS.md"],"suffix":".md"},"babas":["promptware"],"checkout":true}},"babas":{"promptware":{"title":"Reader","checkout":true,"retain":true,"observe":"reader.files"}}}`
+const fixture = `{"format":1,"code":"globalThis.__skill={tools:{'reader.files':{run:(_,s)=>s}}}","tools":{"reader.files":{"description":"tracked","input":{},"output":{"record":"string"},"source":{"kind":"tracked","roots":["AGENTS.md"],"suffix":".md"},"babas":["promptware"],"checkout":true}},"babas":{"promptware":{"title":"Reader","checkout":true,"observe":"reader.files"}}}`
 
 func writeFixture(t *testing.T, path, body string) {
 	t.Helper()

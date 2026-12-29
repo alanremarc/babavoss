@@ -14,17 +14,13 @@ import (
 	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
-	"github.com/fastschema/qjs"
 )
 
-// The engine compiles once per process. Under the race detector that alone can outlast a script's time limit.
+// Compiling the engine under the race detector can alone outlast a script's time limit.
 func TestMain(m *testing.M) {
-	// It also keeps the first caller's options, so these match the ones a script runs with.
-	rt, err := qjs.New(qjs.Option{CloseOnContextDone: true})
-	if err != nil {
+	if err := WarmEngine(); err != nil {
 		panic(err)
 	}
-	rt.Close()
 	os.Exit(m.Run())
 }
 
@@ -96,7 +92,7 @@ func TestDiscoveryAndObservation(t *testing.T) {
 	}
 }
 
-func TestRetentionRequiresApprovedBinding(t *testing.T) {
+func TestPresentationRequiresApprovedBinding(t *testing.T) {
 	root := t.TempDir()
 	for _, dir := range []string{"repository/babas/promptware", "repository/babas/deployment", "repository/babas/github", "asombro/babas/ideas", "other/babas/summary"} {
 		install(t, root, filepath.Join("examples", dir), "fixture")
@@ -110,7 +106,7 @@ func TestRetentionRequiresApprovedBinding(t *testing.T) {
 		t.Fatal("missing fixtures")
 	}
 	for _, app := range apps.List() {
-		if app.Retain != (app.ID == prompt) {
+		if app.Checkout != (app.ID == prompt) {
 			t.Fatal(app.ID)
 		}
 	}
