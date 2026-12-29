@@ -5,7 +5,7 @@
 ## Player and authoring
 
 - See [ROADMAP.md](ROADMAP.md) for scope. Keep application code under `babas/<name>/` and every durable edit in the system that owns the resource. SDK operations and the player use the player ports. No dependency on the legacy engine.
-- Use `skills/voss` for operating the player, `skills/baba-writer` for framing and browser contracts, `skills/baba-ui` for conventional UI and `skills/skill-writer` for promptware. The conventional stack is React 19, strict TypeScript, Tailwind CSS 4, Radix UI, shared shadcn-style primitives and Lucide React. Scaffold with `bun run new:baba examples/<package>/babas/<name>`. Import shared components and typed hooks from `@voss/baba`. Voss serves `/voss/sdk.js` to each document.
+- Use `skills/voss` for operating the player, `skills/baba-writer` for framing and browser contracts, `skills/baba-ui` for conventional UI and `skills/skill-writer` for promptware. The conventional stack is React 19, strict TypeScript, Tailwind CSS 4, Radix UI, shared shadcn-style primitives and Lucide React. Scaffold with `bun run new:baba examples/<package>/babas/<name>`. Import shared components and typed hooks from `@voss/baba`. Voss serves `/_/sdk.js` to each document.
 - Never put personal notes or credentials in a URL, a saved description, Git or a test fixture. Keep notebook checks disposable. The HUD copies only the framing URL.
 - `bun run build:player` builds the project babas and embeds the HUD and SDK. `bun run build:babas [folder]` rebuilds all or one application. Keep generated `assets/build/` files out of Git. `bun run test:player` checks the resulting binary in a local Chrome installation. The regular build also builds the legacy compatibility target for its tests.
 

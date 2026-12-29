@@ -8,6 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
 func install(t *testing.T, root, folder, text string) {
@@ -70,6 +74,25 @@ func TestDiscoveryAndObservation(t *testing.T) {
 	}
 }
 
+func TestRetentionIsLimitedToReadOnlyRepositoryBabas(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"repository/babas/promptware", "repository/babas/deployment", "repository/babas/github", "asombro/babas/ideas", "other/babas/summary"} {
+		install(t, root, filepath.Join("examples", dir), "fixture")
+	}
+	apps, err := Discover(root, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apps.List()) != 5 {
+		t.Fatal("missing fixtures")
+	}
+	for _, app := range apps.List() {
+		if app.Retain != strings.HasPrefix(app.ID, "project/repository/") {
+			t.Fatal(app.ID)
+		}
+	}
+}
+
 func TestNotebookHistory(t *testing.T) {
 	a := Apps{Data: t.TempDir()}
 	if _, e := a.vault("save", []byte(`{"data":{"body":"plaintext"}}`)); e == nil {
@@ -106,7 +129,7 @@ func TestLibraryOnlyExposesViewRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	const url = "/b/project/news/report"
+	const url = "/sample/report"
 	for _, kind := range []string{"bookmark", "visit", "observation", "seen", "stale", "link", "storage/project/news/report", "unknown"} {
 		if err := store.Save(kind, url, kind); err != nil {
 			t.Fatal(err)
@@ -149,6 +172,284 @@ func TestNamedViews(t *testing.T) {
 		write(bad)
 		if namedViews(dir) != nil {
 			t.Fatal("accepted invalid views", bad)
+		}
+	}
+}
+
+func TestPersonalRegistryIsIndependentOfCheckoutGrants(t *testing.T) {
+	data := t.TempDir()
+	registrations := filepath.Join(data, "projects")
+	if err := os.MkdirAll(registrations, 0700); err != nil {
+		t.Fatal(err)
+	}
+	install(t, data, "skills/books/babas/read", "personal")
+	for _, scope := range []string{"east", "west", "project", "personal"} {
+		dir := t.TempDir()
+		install(t, dir, "examples/repository/babas/github", scope)
+		install(t, dir, "skills/books/babas/read", scope)
+		if err := os.Symlink(dir, filepath.Join(registrations, scope)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(data, "gone"), filepath.Join(registrations, "unavailable")); err != nil {
+		t.Fatal(err)
+	}
+	apps, err := DiscoverPersonal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := apps.Projects(); len(got) != 2 || got["east"] != "east" || got["west"] != "west" {
+		t.Fatal(got)
+	}
+	if len(apps.List()) != 5 {
+		t.Fatal(apps.List())
+	}
+	for _, scope := range []string{"east", "west", "personal"} {
+		got, err := apps.Asset(scope+"/books/read", "index.html")
+		if err != nil || string(got) != scope {
+			t.Fatal(scope, string(got), err)
+		}
+	}
+	for _, scope := range []string{"east", "west"} {
+		if _, err := apps.Resource(t.Context(), scope+"/repository/github", "issues", nil); err == nil || err.Error() != "operation unavailable for this application" {
+			t.Fatal("unexpected resource access", err)
+		}
+	}
+}
+
+func TestHomeCannotBeReplacedByPersonalBaba(t *testing.T) {
+	dir := t.TempDir()
+	install(t, dir, "skills/voss/babas/home", "personal")
+	apps, err := DiscoverPersonal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = apps.IncludeHome(fstest.MapFS{
+		"index.html":          {Data: []byte("embedded")},
+		"views.json":          {Data: []byte(`[{"title":"Home","query":""}]`)},
+		"assets/build/app.js": {Data: []byte("code")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"personal/voss/home": "personal", domain.HomeID: "embedded"} {
+		if got, err := apps.Asset(id, "index.html"); err != nil || string(got) != want {
+			t.Fatal(id, string(got), err)
+		}
+	}
+	if _, err := apps.Asset(domain.HomeID, "views.json"); err == nil {
+		t.Fatal("served private metadata")
+	}
+	if _, err := apps.Asset(domain.HomeID, "assets/build/app.js"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHomePinsKeepTheirNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "personal.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Pin("", domain.Entry{URL: "/b/voss/home?view=settings", Title: "My version"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.MigrateLinks(&Apps{}); err != nil {
+		t.Fatal(err)
+	}
+	const target = "/settings"
+	got, err := store.Read("bookmark", target)
+	var pin domain.Entry
+	if err != nil || json.Unmarshal(got, &pin) != nil || pin.URL != target || pin.Title != "My version" {
+		t.Fatal(string(got), err)
+	}
+}
+
+func TestCheckoutIncludesRegisteredProjects(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "primary")
+	data := t.TempDir()
+	other := filepath.Join(t.TempDir(), "checkout")
+	install(t, root, "examples/repository/babas/github", "checkout")
+	install(t, other, "examples/repository/babas/github", "registered")
+	if err := os.Mkdir(filepath.Join(data, "projects"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"primary", "studio"} {
+		if err := os.Symlink(other, filepath.Join(data, "projects", name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apps, err := Discover(root, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := apps.Projects(); len(got) != 2 || got["primary"] != "project" || got["studio"] != "studio" {
+		t.Fatal(got)
+	}
+	if list := apps.List(); len(list) != 2 || list[0].Project != "primary" || list[1].Project != "studio" {
+		t.Fatal(list)
+	}
+	if _, err := apps.Resource(t.Context(), "studio/repository/github", "issues", nil); err == nil {
+		t.Fatal("registered project inherited checkout resources")
+	}
+}
+
+func TestConfirmSelectedProject(t *testing.T) {
+	data := t.TempDir()
+	folder := filepath.Join(t.TempDir(), "New Books")
+	install(t, folder, "skills/books/babas/read", "reader")
+	apps, err := DiscoverPersonal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.previewProject(t.TempDir()); err == nil {
+		t.Fatal("folder without skills or examples accepted")
+	}
+	choice, err := apps.previewProject(folder)
+	if err != nil || choice.Name != "new-books" || choice.Count != 1 || choice.Selection == "" {
+		t.Fatal(choice, err)
+	}
+	if len(apps.List()) != 0 || apps.AddProject(folder, "books") == nil {
+		t.Fatal("a path alone must not register a project")
+	}
+	for _, name := range []string{"", "../escape", "bad--scope", "project", "personal", "Mixed"} {
+		if apps.AddProject(choice.Selection, name) == nil {
+			t.Fatal("invalid scope", name)
+		}
+	}
+	dir := filepath.Join(data, "projects")
+	if err := os.MkdirAll(filepath.Join(dir, "occupied"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if apps.AddProject(choice.Selection, "occupied") == nil || len(apps.List()) != 0 {
+		t.Fatal("existing directory replaced")
+	}
+	if err := apps.AddProject(choice.Selection, "books"); err != nil {
+		t.Fatal(err)
+	}
+	if apps.AddProject(choice.Selection, "again") == nil {
+		t.Fatal("selection reused")
+	}
+	if same, err := apps.previewProject(folder); err != nil || !same.Existing || same.Name != "books" {
+		t.Fatal(same, err)
+	}
+	fresh, err := DiscoverPersonal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, registry := range []*Apps{apps, fresh} {
+		got, err := registry.Asset("books/books/read", "index.html")
+		if err != nil || string(got) != "reader" || registry.Projects()["books"] != "books" {
+			t.Fatal(registry.List(), err)
+		}
+	}
+}
+
+func TestProjectSelectionExpiresAndRejectsChangedFolder(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "books")
+	install(t, folder, "skills/books/babas/read", "reader")
+	apps, err := DiscoverPersonal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := apps.previewProject(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := apps.previewProject(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if apps.AddProject(first.Selection, "old") == nil {
+		t.Fatal("replaced selection accepted")
+	}
+	if err := os.Rename(folder, folder+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	install(t, folder, "skills/books/babas/read", "replacement")
+	if apps.AddProject(second.Selection, "books") == nil {
+		t.Fatal("changed folder accepted")
+	}
+	third, err := apps.previewProject(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps.pending.expires = time.Time{}
+	if apps.AddProject(third.Selection, "late") == nil || len(apps.Projects()) != 0 {
+		t.Fatal("expired selection accepted")
+	}
+}
+
+func TestBabaRoutesUseProjectAndName(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "atlas")
+	data := t.TempDir()
+	install(t, root, "skills/editorial/babas/review", "editorial")
+	install(t, data, "skills/notes/babas/review", "notes")
+	apps, err := Discover(root, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if apps.Resolve("/atlas/review") != "project/editorial/review" || apps.Resolve("/personal/review") != "personal/notes/review" {
+		t.Fatal(apps.List())
+	}
+	install(t, root, "examples/duplicate/babas/review", "ambiguous")
+	if _, err := Discover(root, data); err == nil || !strings.Contains(err.Error(), "/atlas/review") {
+		t.Fatal("duplicate public path should identify the conflict", err)
+	}
+}
+
+func TestMigrateSavedViewPaths(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "atlas")
+	data := t.TempDir()
+	install(t, root, "skills/editorial/babas/review", "editorial")
+	apps, err := Discover(root, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(filepath.Join(data, "library.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	const old = "/b/project/editorial/review?selected=2&selected=1"
+	const target = "/atlas/review?selected=2&selected=1"
+	for _, kind := range []string{"bookmark", "visit"} {
+		if err := store.Save(kind, old, domain.Entry{URL: old, Title: "Review"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{"observation", "seen"} {
+		if err := store.Save(kind, old, domain.Observation{Attention: []domain.Signal{{URL: old}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := store.MigrateLinks(apps); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{"bookmark", "visit", "observation", "seen"} {
+		raw, err := store.Read(kind, target)
+		var value struct {
+			URL       string          `json:"url"`
+			Attention []domain.Signal `json:"attention"`
+		}
+		if err != nil || json.Unmarshal(raw, &value) != nil {
+			t.Fatal(kind, err)
+		}
+		if kind == "visit" || kind == "bookmark" {
+			if value.URL != target {
+				t.Fatal(kind, string(raw))
+			}
+		} else if len(value.Attention) != 1 || value.Attention[0].URL != target {
+			t.Fatal(kind, string(raw))
 		}
 	}
 }

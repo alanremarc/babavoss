@@ -32,4 +32,4 @@ The UI skill carries a React 19 and TypeScript starter with Tailwind CSS 4, Radi
 
 The local `voss` target implements the six phases in this checkout. The previous binary remains a separate compatibility build so existing sessions can still be exported. The new browser has no session engine. A future release can retire the compatibility target after the remaining old documents have been converted.
 
-The [monorepo profile](docs/design/monorepo.md) has explicit resource grants, manual observation refresh and a loopback HUD. Cross-device access requires a private connection to the same instance. Separate backup storage for Asombro, public distribution and a standalone mobile client are outside this delivery.
+The [monorepo profile](docs/design/monorepo.md) has explicit resource grants, manual observation refresh and a loopback HUD. Cross-device access requires a private connection to the same instance. The [personal installation](docs/design/installation.md) adds an agent-managed player with independently registered projects. Separate backup storage for Asombro and a standalone mobile client are outside this delivery.

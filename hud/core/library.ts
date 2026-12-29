@@ -1,8 +1,10 @@
 // Resolve the open view and the ordered, searchable groups of the view picker.
-import type { Baba, LibraryRecord } from "../contracts/library.ts"
+import { applicationPath, homeAddress } from "./view-path.ts"
+import { HOME_ID, type Baba, type LibraryRecord } from "../contracts/library.ts"
 
 export function address(app: Baba, query = "") {
-  return "/b/" + app.id + (query ? "?" + query : "")
+  if (app.id === HOME_ID) return homeAddress(new URLSearchParams(query))
+  return app.path + (query ? "?" + query : "")
 }
 
 export function library(apps: readonly Baba[], records: readonly LibraryRecord[]) {
@@ -39,13 +41,13 @@ export function library(apps: readonly Baba[], records: readonly LibraryRecord[]
   }
   function view(url: string) {
     const [path = "", query] = url.split("?", 2)
-    const app = parents.get(path)
+    const app = parents.get(applicationPath(path))
     const pin = pins.get(url)
     const visit = visits.get(url)
     const observation = observations.get(url)
     const params = new URLSearchParams(query)
     params.sort()
-    const preset = app && named.get(address(app, params.toString()))
+    const preset = app && named.get(path + (params.size ? "?" + params : ""))
     const name = pin?.value.title || preset
     return {
       app,
@@ -62,7 +64,7 @@ export function library(apps: readonly Baba[], records: readonly LibraryRecord[]
     }
   }
   const pinned = Array.from(pins.keys(), view)
-  const recent = Array.from(visits.keys(), view).filter((v) => v.app && !v.pin)
+  const recent = Array.from(visits.keys(), view).filter((v) => v.app && v.app.id !== HOME_ID && !v.pin)
   function defaults(app: Baba) {
     const targets = (app.views ?? []).map((v) => address(app, v.query))
     if (!targets.includes(address(app))) targets.unshift(address(app))
@@ -73,7 +75,7 @@ export function library(apps: readonly Baba[], records: readonly LibraryRecord[]
 export type Library = ReturnType<typeof library>
 export type View = ReturnType<Library["view"]>
 type Result = { type: "view"; view: View } | { type: "baba"; app: Baba; direct?: string }
-export function choices(model: Library, query: string, scope?: Baba) {
+export function choices(model: Library, query: string, scope?: Baba, home = false, open: View[] = []) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups: { title: string; items: Result[] }[] = []
   function matches(...parts: unknown[]) {
@@ -84,12 +86,13 @@ export function choices(model: Library, query: string, scope?: Baba) {
   function add(title: string, views: View[], limit = Infinity) {
     const items: Result[] = []
     for (const view of views) {
-      if (shown.has(view.url) || (scope && view.app !== scope)) continue
+      if (shown.has(view.url) || (scope && view.app?.id !== scope.id)) continue
       if (
         !matches(
           view.title,
           view.preset,
           view.app?.title,
+          view.url === "/" ? "home" : "",
           view.url,
           view.observation?.value.title,
           ...view.signals.map((s) => s.reason)
@@ -102,20 +105,24 @@ export function choices(model: Library, query: string, scope?: Baba) {
     }
     if (items.length) groups.push({ title, items })
   }
+  if (!scope && !home) add("Open", open)
   add("Pinned", model.pinned)
   if (scope) {
     add("Views", model.defaults(scope))
     return groups
   }
   add("Recent", model.recent, words.length ? Infinity : 4)
-  if (words.length) add("Views", model.apps.flatMap(model.defaults))
+  const installed = model.apps.filter((a) => a.id !== HOME_ID)
+  if (words.length) add("Views", installed.flatMap(model.defaults))
   const babas: Result[] = []
-  for (const app of model.apps) {
+  for (const app of installed) {
     if (!matches(app.title, app.detail, app.project, app.folder)) continue
     const direct = model.defaults(app).length === 1 ? address(app) : undefined
     if (words.length && direct && shown.has(direct)) continue
     babas.push({ type: "baba", app, direct })
   }
   if (babas.length) groups.push({ title: "Babas", items: babas })
+  const builtIn = model.apps.find((a) => a.id === HOME_ID)
+  if (builtIn && (!home || words.length)) add(builtIn.title, model.defaults(builtIn))
   return groups
 }

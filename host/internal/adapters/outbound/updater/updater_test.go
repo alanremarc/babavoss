@@ -139,3 +139,31 @@ func TestVersionOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerReleaseRequiresCompatibleAssets(t *testing.T) {
+	for _, tc := range []struct {
+		current, tag, asset, want string
+		bad                       bool
+	}{
+		{"1.9.9+dev", "v1.10.0", "voss-linux-arm64", "1.10.0", false},
+		{"1.10.0+dev", "v1.10.0", "voss-linux-arm64", "", false},
+		{"2.0.0", "v1.10.0", "voss-linux-arm64", "", false},
+		{"1.0.0", "v1.10.0", "babavoss-linux-arm64", "", false},
+		{"1.0.0", "v1.10.0", "voss-linux-amd64", "", false},
+		{"1.0.0", "bad", "voss-linux-arm64", "", true},
+		{"dev", "v1.10.0", "voss-linux-arm64", "", true},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/repos/alanremarc/babavoss/releases/latest" || r.Method != "GET" {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL)
+			}
+			fmt.Fprintf(w, `{"tag_name":%q,"assets":[{"name":"checksums.txt"},{"name":%q}]}`, tc.tag, tc.asset)
+		}))
+		client := New(Options{APIBaseURL: server.URL, GOOS: "linux", GOARCH: "arm64"})
+		got, err := client.CheckVoss(t.Context(), tc.current)
+		server.Close()
+		if got != tc.want || (err != nil) != tc.bad {
+			t.Errorf("%+v: got %q with error %v", tc, got, err)
+		}
+	}
+}

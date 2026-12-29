@@ -17,6 +17,8 @@ type sample struct {
 	err   error
 }
 
+func (s *sample) Resolve(path string) string { return "project/repository/github" }
+
 func (s *sample) Observe(_ context.Context, _ string, _ map[string]any) (domain.Observation, error) {
 	return s.value, s.err
 }
@@ -40,7 +42,7 @@ func TestRefreshAndReadingAreIndependent(t *testing.T) {
 	app := &sample{value: domain.Observation{Title: "First", Attention: []domain.Signal{}}}
 	db := memory{values: map[string]json.RawMessage{}}
 	p := Player{Applications: app, Data: db}
-	const address = "/b/project/repository/github?state=open"
+	const address = "/sample/github?state=open"
 	call := func(op string, v json.RawMessage) (any, error) {
 		return p.Run(t.Context(), domain.Request{Entry: domain.Entry{URL: address}, Op: op, Value: v})
 	}
@@ -86,8 +88,8 @@ func TestRefreshAndReadingAreIndependent(t *testing.T) {
 }
 
 func TestFrameValues(t *testing.T) {
-	id, f, e := parse("/b/personal/atlas/view?selected=47&selected=12&topic=a+b&empty=")
-	if e != nil || id != "personal/atlas/view" || f["topic"] != "a b" || f["empty"] != "" {
+	id, f, e := parse("/personal/view?selected=47&selected=12&topic=a+b&empty=")
+	if e != nil || id != "/personal/view" || f["topic"] != "a b" || f["empty"] != "" {
 		t.Fatal(f, e)
 	}
 	ids := f["selected"].([]string)
@@ -98,9 +100,9 @@ func TestFrameValues(t *testing.T) {
 
 func TestUnsupportedOperationsLeaveLibraryUnchanged(t *testing.T) {
 	db := memory{values: map[string]json.RawMessage{}}
-	p := Player{Data: db}
+	p := Player{Applications: &sample{}, Data: db}
 	for _, op := range []string{"threads", "link", "send"} {
-		_, err := p.Run(t.Context(), domain.Request{Op: op, Entry: domain.Entry{URL: "/b/project/repository/promptware"}})
+		_, err := p.Run(t.Context(), domain.Request{Op: op, Entry: domain.Entry{URL: "/sample/promptware"}})
 		if err == nil || err.Error() != "unknown operation" {
 			t.Fatalf("%s: %v", op, err)
 		}

@@ -1,8 +1,9 @@
 // Authenticated player transport and document-scoped message channel.
+import { applicationPath, homeAddress, viewFrame } from "../core/view-path.ts"
 import type { Baba, LibraryRecord } from "../contracts/library.ts"
 import type { Description, Frame, Patch } from "../contracts/sdk.ts"
 
-export type Installed = Baba & { src: string }
+export type Installed = Baba & { src: string; retain?: boolean }
 export type BridgeMessage =
   | { op: "dirty"; value: boolean }
   | { op: "update"; patch: Patch; replace: boolean }
@@ -25,67 +26,95 @@ export async function request<T>(
     signal,
   })
   if (!res.ok) {
-    if (res.status === 401 && path === "/api/run") window.dispatchEvent(new Event("voss:locked"))
+    if (res.status === 401 && path === "/_/api/run") window.dispatchEvent(new Event("voss:locked"))
     throw new Error((await res.text()).trim())
   }
   return res.status === 204 ? (true as T) : res.json()
 }
 export function run<T = unknown>(op: string, params: Record<string, unknown> = {}) {
-  return request<T>("/api/run", { op, url: here(), ...params })
+  return request<T>("/_/api/run", { op, url: here(), ...params })
 }
 export const records = () => run<LibraryRecord[]>("library")
 
-export function frame(q = new URLSearchParams(location.search)): Frame {
-  return Object.fromEntries([...new Set(q.keys())].map((k) => [k, q.getAll(k).length === 1 ? q.get(k)! : q.getAll(k)]))
+function frame() {
+  return viewFrame(location.pathname, new URLSearchParams(location.search))
 }
+
 export function changeFrame(patch: Patch, replace: boolean) {
-  const url = new URL(location.href)
+  const home = applicationPath(location.pathname) === "/"
+  const params = new URLSearchParams(location.search)
+  if (home) {
+    for (const [key, value] of Object.entries(frame())) {
+      if (typeof value === "string") params.set(key, value)
+    }
+  }
   for (const [key, v] of Object.entries(patch)) {
     const values = Array.isArray(v) ? v : [v]
     if (v !== null && (!values.length || values.some((x) => typeof x !== "string"))) throw Error("Invalid frame field")
-    url.searchParams.delete(key)
-    if (v !== null) for (const value of values) url.searchParams.append(key, value)
+    params.delete(key)
+    if (v !== null) for (const value of values) params.append(key, value)
   }
+  const path = home ? homeAddress(params) : location.pathname + (params.size ? "?" + params : "")
+  const url = new URL(path, location.origin)
   if (url.href.length > 8192) throw Error("Framing is too long")
   const canonical = (f: Frame) => JSON.stringify(Object.entries(f).sort(([a], [b]) => a.localeCompare(b)))
-  if (canonical(frame()) === canonical(frame(url.searchParams))) return false
+  if (canonical(frame()) === canonical(viewFrame(url.pathname, url.searchParams))) return false
   history[replace ? "replaceState" : "pushState"](history.state, "", url)
   return true
 }
 
 export function connect(
   doc: HTMLIFrameElement,
+  pathname: string,
   handle: (m: BridgeMessage) => Promise<unknown>,
-  onChange: (generation: number) => void
+  onChange: () => void
 ) {
   let port: MessagePort | undefined
   let generation = 0
-  function publish() {
-    port?.postMessage({ frame: frame(), generation: ++generation })
-    onChange(generation)
+  let published = ""
+  const active = () => doc.isConnected && !doc.hidden && applicationPath(location.pathname) === pathname
+  function sync() {
+    if (!active()) {
+      published = ""
+      return
+    }
+    if (!port || published === here()) return
+    const resumed = generation > 0 && !published
+    published = here()
+    port.postMessage({ frame: frame(), generation: ++generation, resumed })
   }
   function accept(e: MessageEvent) {
     if (port || e.source !== doc.contentWindow || e.data !== "voss:connect" || !e.ports[0]) return
     const channel = (port = e.ports[0])
     channel.onmessage = async ({ data }: MessageEvent<BridgeMessage & { id: number }>) => {
       try {
-        if (data.op === "update") {
-          if (changeFrame(data.patch, data.replace)) publish()
-          channel.postMessage({ id: data.id })
-        } else if (data.op === "describe" && data.generation !== generation)
+        if (data.op === "describe" && (!active() || data.generation !== generation)) {
           channel.postMessage({ id: data.id, value: false })
-        else channel.postMessage({ id: data.id, value: await handle(data) })
+          return
+        }
+        if (!active()) throw Error("Inactive baba")
+        if (data.op === "update") {
+          if (changeFrame(data.patch, data.replace)) {
+            sync()
+            onChange()
+          }
+          channel.postMessage({ id: data.id })
+        } else channel.postMessage({ id: data.id, value: await handle(data) })
       } catch (error) {
         channel.postMessage({ id: data.id, error: error instanceof Error ? error.message : String(error) })
       }
     }
-    publish()
+    sync()
   }
   window.addEventListener("message", accept)
-  window.addEventListener("popstate", publish)
-  return () => {
-    window.removeEventListener("message", accept)
-    window.removeEventListener("popstate", publish)
-    port?.close()
+  return {
+    sync,
+    invalidateLibrary() {
+      if (active()) port?.postMessage({ libraryChanged: true })
+    },
+    close() {
+      window.removeEventListener("message", accept)
+      port?.close()
+    },
   }
 }

@@ -24,7 +24,7 @@ function observe(frame, source) {
             {
               key: "failed",
               reason: run.name + " failed at " + run.head_sha.slice(0, 7),
-              url: "/b/project/repository/deployment?stage=" + workflow + "&run=" + run.id,
+              url: "./deployment?stage=" + workflow + "&run=" + run.id,
             },
           ]
         : [],

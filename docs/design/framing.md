@@ -7,9 +7,11 @@ A baba defines a language of possible perspectives. The person speaks it through
 ## Address
 
 ```text
-https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling
-└──── instance ────┘   └─scope┘ └package┘ └─baba─┘ └──────── framing ───────┘
+https://voss.example/personal/explorer?library=atlas&trend=falling
+└──── instance ────┘ └─scope┘ └─baba─┘ └──────── framing ───────┘
 ```
+
+The root `/` shows Home. A single segment such as `/atlas` or `/personal` selects a project or personal babas. `/settings` opens Settings. A second segment identifies the baba, as in `/atlas/explorer`. The package remains part of its internal identity. Two babas in one scope cannot claim the same name. The host uses `/_/` for its SDK, assets and services.
 
 Voss resolves the path through the [registry](babas-and-sdk.md#discovery). The query belongs to the baba. An address names the intended instance, application and perspective. Access to each referenced resource is checked independently.
 
@@ -57,7 +59,7 @@ Links can appear in history, logs and conversations. The framing contains sharea
 The explorer and the editor have different vocabularies. Both understand an Atlas article reference. Opening the selected article in the editor can produce this address.
 
 ```text
-https://voss.example/b/personal/editorial/editor?library=atlas&article=12
+https://voss.example/personal/editor?library=atlas&article=12
 ```
 
 The translation preserves the article identity. The explorer's trend filter has no meaning in the editor. Back returns to the comparison. Voss can carry a URL between babas without knowing what an article is.

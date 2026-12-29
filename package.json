@@ -30,7 +30,7 @@
     "check": "unfmt=$(gofmt -l host) && [ -z \"$unfmt\" ] || { echo \"$unfmt\" >&2; exit 1; }; tsc --noEmit && tsc --noEmit -p examples/canvas/tsconfig.json && tsc --noEmit -p skills/skill-writer/tsconfig.json",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./host/... && go test -race -count=1 ./host/... && go vet ./host/...",
     "test": "bun test",
-    "build:player": "bun run build:babas && bun scripts/build-player.ts && CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o ./dist/voss ./host/cmd/voss",
+    "build:player": "bun run build:babas && bun scripts/build-player.ts && CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w -X main.version=$npm_package_version+dev\" -o ./dist/voss ./host/cmd/voss",
     "build:legacy": "bun run build:hud && bun run build:skills && bun run build:go",
     "voss": "./dist/voss",
     "test:player": "bun scripts/test-player.ts",

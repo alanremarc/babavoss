@@ -16,20 +16,21 @@ import (
 
 type Player struct {
 	ports.Applications
-	Data ports.Personal
-	mu   sync.Mutex
+	Version string
+	Updates ports.PlayerUpdates
+	Data    ports.Personal
+	mu      sync.Mutex
 }
 
-var address = regexp.MustCompile("^/b/([a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+)$")
 var key = regexp.MustCompile("^[a-zA-Z0-9_.-]{1,128}$")
 
 func parse(raw string) (string, map[string]any, error) {
 	u, e := url.Parse(raw)
-	if e != nil || u.IsAbs() || u.Host != "" || u.Fragment != "" || len(raw) > 8192 || !strings.HasPrefix(raw, "/b/") {
+	if e != nil || u.IsAbs() || u.Host != "" || strings.Contains(raw, "#") || len(raw) > 8192 {
 		return "", nil, errors.New("invalid framing")
 	}
-	match := address.FindStringSubmatch(u.EscapedPath())
-	if match == nil {
+	path := u.EscapedPath()
+	if !domain.ViewPath.MatchString(path) {
 		return "", nil, errors.New("invalid application address")
 	}
 	q, e := url.ParseQuery(u.RawQuery)
@@ -44,27 +45,37 @@ func parse(raw string) (string, map[string]any, error) {
 			frame[k] = v
 		}
 	}
-	return match[1], frame, nil
+	if !strings.Contains(path[1:], "/") {
+		path = "/"
+	}
+	return path, frame, nil
 }
 
 func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 	if r.Op == "library" {
 		return p.Data.Library()
 	}
-	id, frame, e := parse(r.URL)
+	path, frame, e := parse(r.URL)
 	if e != nil {
 		return nil, e
 	}
 	if len([]rune(r.Title)) > 300 {
 		return nil, errors.New("title too long")
 	}
+	id := domain.HomeID
+	if path != "/" {
+		id = p.Resolve(path)
+		if id == "" && r.Op != "unpin" {
+			return nil, errors.New("unknown baba")
+		}
+	}
 	switch r.Op {
 	case "visit":
 		return true, p.Data.Save(r.Op, r.URL, r.Entry)
 	case "pin":
-		if r.Previous != "" {
+		if r.Previous != "" && r.Previous != r.URL {
 			previous, _, err := parse(r.Previous)
-			if err != nil || previous != id {
+			if err != nil || previous != path {
 				return nil, errors.New("invalid starting pin")
 			}
 		}
@@ -90,7 +101,37 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			return nil, errors.New("preference too large")
 		}
 		return true, p.Data.Save("storage/"+id, r.Name, r.Value)
+	case "chooseProject", "addProject":
+		if id != domain.HomeID {
+			return nil, errors.New("Only Home can register a project")
+		}
+		if r.Op == "chooseProject" {
+			return p.ChooseProject(ctx)
+		}
+		var project struct{ Selection, Name string }
+		if json.Unmarshal(r.Value, &project) != nil || project.Selection == "" {
+			return nil, errors.New("Choose a project folder first")
+		}
+		return true, p.AddProject(project.Selection, project.Name)
 	case "resource":
+		if id == domain.HomeID {
+			switch r.Name {
+			case "environment":
+				records, err := p.Data.Library()
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"apps": p.List(), "projects": p.Projects(), "records": records}, nil
+			case "version":
+				return p.Version, nil
+			case "updates":
+				if p.Updates == nil {
+					return nil, errors.New("release check unavailable")
+				}
+				return p.Updates.CheckVoss(ctx, p.Version)
+			}
+			return nil, errors.New("unknown Home resource")
+		}
 		return p.Resource(ctx, id, r.Name, r.Value)
 	case "observe":
 		p.mu.Lock()
@@ -104,7 +145,11 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 		}
 		result, err := p.Observe(ctx, id, frame)
 		if err == nil {
-			for _, signal := range result.Attention {
+			for i := range result.Attention {
+				signal := &result.Attention[i]
+				if strings.HasPrefix(signal.URL, "./") {
+					signal.URL = path[:strings.LastIndex(path, "/")+1] + signal.URL[2:]
+				}
 				if _, _, e := parse(signal.URL); e != nil || signal.Reason == "" || signal.Key == "" {
 					err = errors.New("invalid attention signal")
 					break

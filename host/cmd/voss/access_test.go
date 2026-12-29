@@ -6,7 +6,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,14 +44,14 @@ func TestDesktopAccess(t *testing.T) {
 			t.Fatal(e)
 		}
 		core := &player.Player{Applications: apps, Data: db}
-		return web.Handler(core, hud.Files, "example.com", "", &player.Access{Dialog: prompt, Store: db}), db
+		return web.Handler(core, hud.Files, url.URL{Scheme: "http", Host: "example.com"}, "", (&player.Access{Dialog: prompt, Store: db}).At("")), db
 	}
 	server, store := open()
 	const origin = "http://example.com"
 	invoke := func(path, site string, c *http.Cookie, status int) *http.Cookie {
 		t.Helper()
 		method := "POST"
-		if path == "/api/apps" {
+		if path == "/_/api/apps" {
 			method = "GET"
 		}
 		req := httptest.NewRequest(method, origin+path, nil)
@@ -74,20 +76,20 @@ func TestDesktopAccess(t *testing.T) {
 		return cookies[0]
 	}
 	for _, site := range []string{"", "null", "https://foreign.invalid"} {
-		invoke("/access", site, nil, 403)
+		invoke("/_/access", site, nil, 403)
 	}
 	if calls != 0 {
 		t.Fatal("foreign request reached the desktop")
 	}
-	invoke("/access", origin, nil, 403)
+	invoke("/_/access", origin, nil, 403)
 	choice = domain.AllowOnce
-	once := invoke("/access", origin, nil, 204)
+	once := invoke("/_/access", origin, nil, 204)
 	if once == nil || !once.Expires.IsZero() {
 		t.Fatal("expected a session grant")
 	}
-	invoke("/api/apps", origin, once, 200)
+	invoke("/_/api/apps", origin, once, 200)
 	choice = domain.AlwaysAllow
-	saved := invoke("/access", origin, nil, 204)
+	saved := invoke("/_/access", origin, nil, 204)
 	if saved == nil || !saved.Expires.After(time.Now()) || once.Value == saved.Value {
 		t.Fatal("expected separate persistent grant")
 	}
@@ -99,21 +101,22 @@ func TestDesktopAccess(t *testing.T) {
 	}
 	server, store = open()
 	defer store.Close()
-	invoke("/api/apps", origin, once, 401)
-	invoke("/api/apps", origin, saved, 200)
-	other := invoke("/access", origin, nil, 204)
-	invoke("/logout", origin, saved, 204)
-	invoke("/api/apps", origin, saved, 401)
-	invoke("/api/apps", origin, other, 200)
+	invoke("/_/api/apps", origin, once, 401)
+	invoke("/_/api/apps", origin, saved, 200)
+	other := invoke("/_/access", origin, nil, 204)
+	invoke("/_/logout", origin, saved, 204)
+	invoke("/_/api/apps", origin, saved, 401)
+	invoke("/_/api/apps", origin, other, 200)
 }
 
 func TestPendingAndCancelledRequests(t *testing.T) {
 	waiting := make(chan struct{})
-	access := player.Access{Dialog: dialogFunc(func(ctx context.Context, n string) (domain.Decision, error) {
+	gate := player.Access{Dialog: dialogFunc(func(ctx context.Context, n string) (domain.Decision, error) {
 		close(waiting)
 		<-ctx.Done()
 		return domain.AlwaysAllow, nil
 	})}
+	access := gate.At("")
 	if _, e := access.Request(t.Context(), "bad"); !errors.Is(e, domain.ErrNumber) {
 		t.Fatal(e)
 	}
@@ -122,11 +125,64 @@ func TestPendingAndCancelledRequests(t *testing.T) {
 	result := make(chan error, 1)
 	go func() { _, e := access.Request(ctx, "000001"); result <- e }()
 	<-waiting
-	if _, e := access.Request(t.Context(), "000002"); !errors.Is(e, domain.ErrPending) {
+	if _, e := gate.At("https://voss.localhost:8443").Request(t.Context(), "000002"); !errors.Is(e, domain.ErrPending) {
 		t.Fatal(e)
 	}
 	cancel()
 	if err := <-result; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
+	}
+}
+
+func TestHTTPSOriginIsolation(t *testing.T) {
+	dir := t.TempDir()
+	db, err := local.Open(filepath.Join(dir, "voss.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	apps, err := local.Discover(dir, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	core := &player.Player{Applications: apps, Data: db}
+	gate := &player.Access{Store: db, Dialog: dialogFunc(func(context.Context, string) (domain.Decision, error) {
+		return domain.AlwaysAllow, nil
+	})}
+	endpoint := url.URL{Scheme: "https", Host: "voss.localhost:8443"}
+	secure := gate.At(endpoint.String())
+	server := web.Handler(core, hud.Files, endpoint, "", secure)
+	call := func(host, origin, serverName string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest("POST", endpoint.String()+"/_/access", nil)
+		req.Host = host
+		req.TLS.ServerName = serverName
+		req.Header.Set("X-Voss", "1")
+		req.Header.Set("X-Voss-Request", "012345")
+		req.Header.Set("Origin", origin)
+		req.Header.Set("X-Forwarded-Host", endpoint.Host)
+		req.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("want %d got %d", want, w.Code)
+		}
+		return w
+	}
+	call("other.localhost:8443", endpoint.String(), endpoint.Hostname(), 403)
+	call(endpoint.Host, "http://"+endpoint.Host, endpoint.Hostname(), 403)
+	call(endpoint.Host, endpoint.String(), "other.localhost", 403)
+	w := call(endpoint.Host, endpoint.String(), endpoint.Hostname(), 204)
+	c := w.Result().Cookies()[0]
+	if !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Domain != "" || c.Path != "/" || !strings.HasPrefix(c.Name, "__Host-") {
+		t.Fatal("insecure HTTPS cookie")
+	}
+	for _, g := range []string{c.Value, secure.Temporary().Credential} {
+		if !secure.Valid(g) || gate.At("").Valid(g) || gate.At("https://other.localhost:8443").Valid(g) {
+			t.Fatal("cross-origin grant")
+		}
+	}
+	if secure.Valid(gate.At("").Temporary().Credential) {
+		t.Fatal("HTTP grant accepted over HTTPS")
 	}
 }

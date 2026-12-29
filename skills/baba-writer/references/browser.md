@@ -1,10 +1,14 @@
-# Browser contract in this checkout
+# Browser contract
 
-The player discovers `skills/<package>/babas/<name>/index.html` and `examples/<package>/babas/<name>/index.html` on startup. A new directory needs a restart. The link begins with `/b/project/<package>/<name>`. Personal packages use the data directory's `skills` folder and the `personal` scope.
+For the installed player, `~/.local/bin/voss list` shows the exact scopes and URLs. Personal babas live under `skills/<package>/babas/<name>` in the user data directory. Register trusted projects through voss-install. Restart after adding an application. Only browser-ready files are served.
+
+## Development checkout
+
+The player discovers `skills/<package>/babas/<name>/index.html` and `examples/<package>/babas/<name>/index.html` on startup. A new directory needs a restart. The link is `/<project>/<name>`. Baba names must be unique within the project. Use `./<name>` to open a sibling baba. Personal packages use the data directory's `skills` folder and the `personal` scope.
 
 The conventional source is `main.tsx` beside `index.html`. Use the baba-ui skill for React 19, TypeScript, Tailwind CSS 4, the shared Radix components and Lucide React. Run `bun run build:babas` to compile the project applications or pass one application directory. Commit source and exclude generated `assets/build/`.
 
-The HTML shell loads `/voss/sdk.js`, `./assets/build/app.css` and `./assets/build/app.js`. The isolated document cannot use host cookies, native form submissions or arbitrary network calls. Plain HTML remains supported.
+The HTML shell loads `/_/sdk.js`, `./assets/build/app.css` and `./assets/build/app.js`. The isolated document cannot use host cookies, native form submissions or arbitrary network calls. Plain HTML remains supported.
 
 ```tsx
 import { Button, field, mount, update, useDescription, useFrame } from "@voss/baba"

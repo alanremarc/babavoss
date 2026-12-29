@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -24,9 +25,15 @@ type installation struct {
 }
 
 type Apps struct {
-	Root, Data string
-	installed  map[string]installation
-	vaultMu    sync.Mutex
+	Root, Data  string
+	installed   map[string]installation
+	routes      map[string]string
+	home        fs.FS
+	projects    map[string]string
+	vaultMu     sync.Mutex
+	registryMu  sync.RWMutex
+	selectionMu sync.Mutex
+	pending     *pendingProject
 }
 
 var slug = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -45,14 +52,69 @@ var catalogue = map[string][2]string{
 	ideas:  {"Asombro", "Private notebook"},
 }
 
-func Discover(root, data string) (*Apps, error) {
-	a := &Apps{Root: root, Data: data, installed: map[string]installation{}}
-	locations := []struct{ scope, dir string }{
-		{"project", filepath.Join(root, "examples")},
-		{"project", filepath.Join(root, "skills")},
-		{"personal", filepath.Join(data, "skills")},
+type location struct{ scope, dir string }
+
+func projectName(root string) string {
+	name := filepath.Base(root)
+	if !slug.MatchString(name) || name == "personal" || name == "settings" {
+		return "project"
 	}
+	return name
+}
+
+func Discover(root, data string) (*Apps, error) {
+	return discover(root, data)
+}
+
+// DiscoverPersonal never treats the launcher's working directory as a grant.
+func DiscoverPersonal(data string) (*Apps, error) {
+	return discover("", data)
+}
+
+func discover(root, data string) (*Apps, error) {
+	locations := []location{{"personal", filepath.Join(data, "skills")}}
+	addProject := func(scope, folder string) {
+		for _, name := range []string{"examples", "skills"} {
+			locations = append(locations, location{scope, filepath.Join(folder, name)})
+		}
+	}
+	if root != "" {
+		addProject("project", root)
+	}
+	dir := filepath.Join(data, "projects")
+	projects, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	for _, entry := range projects {
+		scope := entry.Name()
+		if !slug.MatchString(scope) || scope == "personal" || scope == "project" || scope == "settings" || entry.Type()&os.ModeSymlink == 0 {
+			continue
+		}
+		if root != "" && scope == projectName(root) {
+			continue
+		}
+		folder, err := filepath.EvalSymlinks(filepath.Join(dir, scope))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		addProject(scope, folder)
+	}
+
+	return scan(root, data, locations)
+}
+
+func scan(root, data string, locations []location) (*Apps, error) {
+	a := &Apps{Root: root, Data: data, installed: map[string]installation{}, projects: map[string]string{}, routes: map[string]string{}}
 	for _, loc := range locations {
+		if loc.scope == "project" {
+			a.projects[projectName(root)] = loc.scope
+		} else if loc.scope != "personal" {
+			a.projects[loc.scope] = loc.scope
+		}
 		dirs, err := os.ReadDir(loc.dir)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -92,12 +154,24 @@ func Discover(root, data string) (*Apps, error) {
 					title, detail = meta[0], meta[1]
 				}
 				baba := domain.Baba{
-					ID: id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
+					Retain: id == prompt || id == github || id == deploy,
+					ID:     id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
 				}
 				if loc.scope == "project" {
-					baba.Project = filepath.Base(filepath.Clean(root))
+					baba.Project = projectName(root)
+				} else if loc.scope != "personal" {
+					baba.Project = loc.scope
 				}
+				scope := loc.scope
+				if scope == "project" {
+					scope = baba.Project
+				}
+				baba.Path = "/" + scope + "/" + entry.Name()
+				if other, ok := a.routes[baba.Path]; ok {
+					return nil, fmt.Errorf("duplicate baba name at %s (%s and %s)", baba.Path, other, id)
+				}
+				a.routes[baba.Path] = id
 				a.installed[id] = installation{baba, dir}
 			}
 		}
@@ -136,7 +210,43 @@ func regular(dir, path string) bool {
 	return e == nil && fi.Mode().IsRegular()
 }
 
+// IncludeHome binds only the embedded application to the reserved identity.
+func (a *Apps) IncludeHome(files fs.FS) error {
+	views, err := fs.ReadFile(files, "views.json")
+	if err != nil {
+		return err
+	}
+	home := domain.Baba{Path: "/", ID: domain.HomeID, Title: "Baba Voss", Retain: true}
+	if err := json.Unmarshal(views, &home.Views); err != nil {
+		return err
+	}
+	a.home = files
+	a.installed[domain.HomeID] = installation{Baba: home}
+	return nil
+}
+
+func (a *Apps) Resolve(path string) string {
+	a.registryMu.RLock()
+	defer a.registryMu.RUnlock()
+	return a.routes[path]
+}
+
+func (a *Apps) Projects() map[string]string {
+	a.registryMu.RLock()
+	defer a.registryMu.RUnlock()
+	return maps.Clone(a.projects)
+}
+
+func (a *Apps) lookup(id string) (installation, bool) {
+	a.registryMu.RLock()
+	defer a.registryMu.RUnlock()
+	app, ok := a.installed[id]
+	return app, ok
+}
+
 func (a *Apps) List() []domain.Baba {
+	a.registryMu.RLock()
+	defer a.registryMu.RUnlock()
 	list := []domain.Baba{}
 	for _, app := range a.installed {
 		list = append(list, app.Baba)
@@ -146,9 +256,15 @@ func (a *Apps) List() []domain.Baba {
 }
 
 func (a *Apps) Asset(id, path string) ([]byte, error) {
-	app, ok := a.installed[id]
+	app, ok := a.lookup(id)
 	if !ok || !fs.ValidPath(path) {
 		return nil, fs.ErrNotExist
+	}
+	if id == domain.HomeID {
+		if path != "index.html" && !strings.HasPrefix(path, "assets/") {
+			return nil, fs.ErrNotExist
+		}
+		return fs.ReadFile(a.home, path)
 	}
 	dir := app.dir
 	if path != "index.html" {
@@ -165,7 +281,7 @@ func (a *Apps) Asset(id, path string) ([]byte, error) {
 }
 
 func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error) {
-	if _, ok := a.installed[id]; !ok {
+	if _, ok := a.lookup(id); !ok {
 		return nil, fs.ErrNotExist
 	}
 	switch id {

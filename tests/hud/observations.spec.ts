@@ -29,7 +29,7 @@ test("an issue label narrows the reported issues and only open issues need atten
   const issues = [item, { ...item, number: 8, state: "closed" }, { ...item, number: 11, labels: [] }]
   const all = observe({ state: "all", label: "design" }, issues)
   expect(all.title).toStartWith("2 ")
-  expect(all.attention.map((entry) => entry.url)).toEqual(["/b/project/repository/github?issue=4"])
+  expect(all.attention.map((entry) => entry.url)).toEqual(["./github?issue=4"])
 })
 
 test("a commit can lead to any workflow and missing pinned runs stay unresolved", () => {
@@ -48,7 +48,7 @@ test("a commit can lead to any workflow and missing pinned runs stay unresolved"
     ],
   }
   expect(observe({ commit: "abc", q: "main" }, source).attention[0]?.url).toBe(
-    "/b/project/repository/deployment?stage=site&run=12"
+    "./deployment?stage=site&run=12"
   )
   expect(observe({ stage: "release", commit: "abc" }, source).attention).toHaveLength(0)
   expect(() => observe({ stage: "site", run: "11" }, source)).toThrow()

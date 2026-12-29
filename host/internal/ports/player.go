@@ -9,10 +9,19 @@ import (
 )
 
 type Applications interface {
+	Resolve(path string) string
+	Projects() map[string]string
+	ChooseProject(context.Context) (*domain.ProjectChoice, error)
+	AddProject(selection, name string) error
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
 	Observe(ctx context.Context, id string, frame map[string]any) (domain.Observation, error)
 	Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error)
+}
+
+// PlayerUpdates reports a newer installable version or an empty string.
+type PlayerUpdates interface {
+	CheckVoss(context.Context, string) (string, error)
 }
 
 type Personal interface {

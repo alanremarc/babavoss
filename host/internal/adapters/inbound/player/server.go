@@ -11,8 +11,12 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"net/url"
+	"os"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/host/internal/ports"
@@ -20,9 +24,15 @@ import (
 
 func equal(a, b string) bool { return b != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-func Handler(p ports.Player, files fs.FS, authority, token string, access ports.BrowserAccess) http.Handler {
+func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access ports.BrowserAccess) http.Handler {
+	authority := endpoint.Host
+	origin := endpoint.String()
+	secure := endpoint.Scheme == "https"
 	mux := http.NewServeMux()
 	cookie := "voss_" + strings.ReplaceAll(authority, ":", "_")
+	if secure {
+		cookie = "__Host-" + cookie
+	}
 	credential := func(r *http.Request) string {
 		if c, err := r.Cookie(cookie); err == nil {
 			return c.Value
@@ -30,11 +40,11 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 		return ""
 	}
 	grant := func(w http.ResponseWriter, g domain.BrowserGrant) {
-		http.SetCookie(w, &http.Cookie{Name: cookie, Value: g.Credential, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Expires: g.Expires})
+		http.SetCookie(w, &http.Cookie{Name: cookie, Value: g.Credential, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode, Expires: g.Expires})
 		w.WriteHeader(http.StatusNoContent)
 	}
-	mux.HandleFunc("POST /access", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") != "http://"+authority {
+	mux.HandleFunc("POST /_/access", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") != origin {
 			http.Error(w, "Open Voss on this device to ask for access.", http.StatusForbidden)
 			return
 		}
@@ -58,7 +68,7 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 			http.Error(w, "Desktop approval is unavailable. Try again or use an access token.", http.StatusServiceUnavailable)
 		}
 	})
-	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /_/login", func(w http.ResponseWriter, r *http.Request) {
 		if !equal(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
 			http.Error(w, "Invalid access token", 401)
 			return
@@ -69,14 +79,14 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 		}
 		grant(w, access.Temporary())
 	})
-	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /_/logout", func(w http.ResponseWriter, r *http.Request) {
 		if value := credential(r); value != "" {
 			if err := access.Revoke(value); err != nil {
 				http.Error(w, "Could not revoke access. Try again.", http.StatusInternalServerError)
 				return
 			}
 		}
-		http.SetCookie(w, &http.Cookie{Name: cookie, Path: "/", HttpOnly: true, MaxAge: -1, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, &http.Cookie{Name: cookie, Path: "/", HttpOnly: true, Secure: secure, MaxAge: -1, SameSite: http.SameSiteStrictMode})
 		w.WriteHeader(http.StatusNoContent)
 	})
 	serve := func(name string) http.HandlerFunc {
@@ -104,36 +114,61 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 		io.WriteString(w, strings.Replace(string(html), "__STYLE_NONCE__", nonce, 1))
 	}
 	mux.HandleFunc("GET /{$}", shell)
-	mux.HandleFunc("GET /b/{scope}/{pkg}/{baba}", shell)
-	mux.HandleFunc("GET /voss/sdk.js", serve("dist/sdk.js"))
-	mux.HandleFunc("GET /voss/player.css", serve("dist/player.css"))
-	mux.HandleFunc("GET /voss/ui.js", serve("dist/ui.js"))
-	mux.HandleFunc("GET /voss/ui.css", serve("ui/voss.css"))
-	mux.HandleFunc("GET /voss/player.js", serve("dist/player.js"))
-	mux.HandleFunc("GET /voss/inter.woff2", func(w http.ResponseWriter, r *http.Request) {
+	view := func(w http.ResponseWriter, r *http.Request) {
+		if !domain.ViewPath.MatchString(r.URL.EscapedPath()) {
+			http.NotFound(w, r)
+			return
+		}
+		shell(w, r)
+	}
+	mux.HandleFunc("GET /{scope}", view)
+	mux.HandleFunc("GET /{scope}/{baba}", view)
+	mux.HandleFunc("GET /_/sdk.js", serve("dist/sdk.js"))
+	mux.HandleFunc("GET /_/player.css", serve("dist/player.css"))
+	mux.HandleFunc("GET /_/ui.js", serve("dist/ui.js"))
+	mux.HandleFunc("GET /_/ui.css", serve("ui/voss.css"))
+	mux.HandleFunc("GET /_/player.js", serve("dist/player.js"))
+	mux.HandleFunc("GET /_/inter.woff2", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		serve("dist/inter.woff2")(w, r)
 	})
-	mux.HandleFunc("GET /voss/licenses.txt", serve("dist/licenses.txt"))
+	mux.HandleFunc("GET /_/licenses.txt", serve("dist/licenses.txt"))
 	// The opaque iframe omits cookies for module imports. Each installation
 	// has a random browser asset root. Only its public assets are CORS-readable.
 	type entry struct {
 		domain.Baba
 		Source string `json:"src"`
 	}
-	entries := []entry{}
+	var handlesMu sync.RWMutex
+	handles := map[string]string{}
 	installed := map[string]string{}
-	for _, app := range p.List() {
-		handle := rand.Text()
-		installed[handle] = app.ID
-		entries = append(entries, entry{app, "/app/" + handle + "/index.html"})
+	entries := func() []entry {
+		apps := p.List()
+		handlesMu.Lock()
+		defer handlesMu.Unlock()
+		result := make([]entry, 0, len(apps))
+		for _, app := range apps {
+			handle := handles[app.ID]
+			if handle == "" {
+				handle = rand.Text()
+				handles[app.ID] = handle
+				installed[handle] = app.ID
+			}
+			result = append(result, entry{app, "/_/app/" + handle + "/index.html"})
+		}
+		return result
 	}
-	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
-	mux.HandleFunc("GET /api/apps", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(entries)
+	// Public liveness check contains no registry, browser or resource data.
+	mux.HandleFunc("GET /_/health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, "voss "+strconv.Itoa(os.Getpid()))
 	})
-	mux.HandleFunc("POST /api/run", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
+	mux.HandleFunc("GET /_/api/apps", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(entries())
+	})
+	mux.HandleFunc("POST /_/api/run", func(w http.ResponseWriter, r *http.Request) {
 		var req domain.Request
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&req) != nil {
 			http.Error(w, "invalid request", 400)
@@ -147,8 +182,10 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(v)
 	})
-	mux.HandleFunc("GET /app/{handle}/{file...}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /_/app/{handle}/{file...}", func(w http.ResponseWriter, r *http.Request) {
+		handlesMu.RLock()
 		id, ok := installed[r.PathValue("handle")]
+		handlesMu.RUnlock()
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -168,10 +205,10 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 			return
 		}
 		permissions := "allow-scripts"
-		if id == "project/repository/github" || id == "project/repository/deployment" {
+		if id == domain.HomeID || id == "project/repository/github" || id == "project/repository/deployment" {
 			permissions += " allow-popups allow-popups-to-escape-sandbox"
 		}
-		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' http://"+authority+"; style-src 'unsafe-inline' http://"+authority+"; img-src data: blob: http://"+authority+"; font-src http://"+authority+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; img-src data: blob: "+origin+"; font-src "+origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
 		w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
 		w.Write(b)
 	})
@@ -181,17 +218,17 @@ func Handler(p ports.Player, files fs.FS, authority, token string, access ports.
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
-		if r.Host != authority {
+		if r.Host != authority || secure != (r.TLS != nil) || (secure && r.TLS.ServerName != endpoint.Hostname()) {
 			http.Error(w, "wrong host", 403)
 			return
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
-			if o := r.Header.Get("Origin"); o != "" && o != "http://"+authority || r.Header.Get("X-Voss") != "1" {
+			if o := r.Header.Get("Origin"); o != "" && o != origin || r.Header.Get("X-Voss") != "1" {
 				http.Error(w, "foreign request", 403)
 				return
 			}
 		}
-		if strings.HasPrefix(r.URL.Path, "/api/") {
+		if strings.HasPrefix(r.URL.Path, "/_/api/") {
 			bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !equal(bearer, token) && !access.Valid(credential(r)) {
 				http.Error(w, "Request access to Voss", 401)

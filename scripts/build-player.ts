@@ -8,6 +8,10 @@ const hud = resolve(import.meta.dir, "../hud")
 const outdir = resolve(hud, "dist")
 await mkdir(outdir, { recursive: true })
 await buildUI(resolve(hud, "views/player.tsx"), outdir, "player")
+const home = resolve(hud, "babas/home")
+await buildUI(resolve(home, "main.tsx"), resolve(outdir, "home/assets/build"), "app")
+for (const file of ["index.html", "views.json"]) await copyFile(resolve(home, file), resolve(outdir, "home", file))
+await buildUI(resolve(hud, "../skills/baba-ui/assets/starter/main.tsx"), resolve(outdir, "starter"), "app")
 const built = await Bun.build({
   entrypoints: [resolve(hud, "adapters/sdk.ts"), resolve(hud, "ui/ui.js")],
   naming: "[name].[ext]",

@@ -12,7 +12,7 @@ function observe(frame, files) {
     attention.push({
       key: "missing",
       reason: "The selected file is missing or outside this filter",
-      url: "/b/project/repository/promptware",
+      url: "./promptware",
     })
   } else if (frame.file && frame.line) {
     const line = files[frame.file].split("\n")[Number(frame.line) - 1]
@@ -20,7 +20,7 @@ function observe(frame, files) {
       attention.push({
         key: "line",
         reason: "The selected line has disappeared",
-        url: "/b/project/repository/promptware?file=" + encodeURIComponent(frame.file),
+        url: "./promptware?file=" + encodeURIComponent(frame.file),
       })
     } else {
       title = frame.file + " · " + frame.line + " · " + (line.trim().slice(0, 120) || "blank line")

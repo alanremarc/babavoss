@@ -1,6 +1,6 @@
 name: Release
 
-# A release is a tag vX.Y.Z of this repository with the babavoss binaries, which site/install.sh and `babavoss update`
+# A release is a tag vX.Y.Z of this repository with the voss and legacy babavoss binaries, which site/install.sh and `babavoss update`
 # download. When main holds a version that has no tag yet, the checks run and the tag is made, with a GitHub release whose
 # notes are the version's section of the changelog. When main changes what is released under a version that is tagged
 # already, it fails.
@@ -70,13 +70,15 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
+          bash scripts/package-voss.sh
           mkdir -p dist/release
+          cp dist/voss-release/* dist/release/
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os=${target%/*}
             arch=${target#*/}
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "dist/release/babavoss-${os}-${arch}" ./host/cmd/babavoss
           done
-          (cd dist/release && sha256sum babavoss-* > checksums.txt)
+          (cd dist/release && sha256sum babavoss-* >> checksums.txt)
       - name: tag and release
         env:
           GH_TOKEN: ${{ github.token }}

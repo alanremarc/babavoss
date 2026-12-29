@@ -269,7 +269,7 @@ function Editor({ initial }: { initial: Notebook }) {
             variant="ghost"
             id="history"
             aria-label="Notebook revisions"
-            title="Notebook revisions"
+            hint="Notebook revisions"
             disabled={busy || !book.revision}
             onClick={() => {
               if (canLeave()) {
@@ -285,10 +285,10 @@ function Editor({ initial }: { initial: Notebook }) {
             variant="ghost"
             id="lock"
             aria-label="Lock notebook"
-            title="Lock notebook"
+            hint="Lock notebook"
             disabled={busy}
             onClick={() => {
-              if (canLeave()) void voss.open("/b/project/asombro/ideas")
+              if (canLeave()) void voss.open("./ideas")
             }}
           >
             <LockKeyhole />
@@ -301,6 +301,19 @@ function Editor({ initial }: { initial: Notebook }) {
           title={filter.replace(/^tag:/, "#") || "Ideas"}
           id="notes"
           selected={selected?.id}
+          menu={(id) => {
+            const idea = showing.find((i) => i.id === id)!
+            return [
+              {
+                label: "Open idea",
+                icon: Lightbulb,
+                run: () => {
+                  if (id !== selected?.id && canLeave()) pick(idea)
+                },
+              },
+              { label: "Show " + idea.stage + " ideas", icon: symbol(idea.stage), run: () => setFilter(idea.stage) },
+            ]
+          }}
           items={showing.map((i) => ({
             id: i.id,
             title: i.title,

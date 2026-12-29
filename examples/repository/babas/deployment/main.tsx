@@ -90,7 +90,10 @@ function StepLine({ step }: { step: Step }) {
   )
 }
 function Jobs({ id, revision }: { id: number; revision: number }) {
-  const { data, busy, error } = useResource(() => voss.host.read<{ jobs: Job[] }>("jobs", id), id + "/" + revision)
+  const { data, busy, waiting, error } = useResource(
+    () => voss.host.read<{ jobs: Job[] }>("jobs", id),
+    id + "/" + revision
+  )
   return (
     <section id="jobs" aria-live="polite" aria-busy={busy}>
       <h2 className="mb-2 font-semibold">
@@ -101,7 +104,7 @@ function Jobs({ id, revision }: { id: number; revision: number }) {
           {error}
         </p>
       )}
-      {busy && <p className="text-muted-foreground">Reading jobs…</p>}
+      {waiting && !data && <p className="text-muted-foreground">Reading jobs…</p>}
       {data?.jobs.length === 0 && <p>No jobs yet</p>}
       {data?.jobs.map((job) => (
         <Disclosure key={job.id} title={<StepLine step={job} />} open={outcome(job) === "failure"}>
@@ -152,7 +155,14 @@ function Deployment() {
   const definition = file && Object.hasOwn(source.data ?? {}, file) ? source.data?.[file] : undefined
   const meta = run ? [run.head_branch, run.event, new Date(run.created_at).toLocaleString()].join(" · ") : ""
   const identity = run ? run.name + " #" + run.run_number : "Run"
-  const missing = history.busy ? "Reading runs…" : selectedID ? "Pinned run unavailable" : "No matching runs"
+  const missing =
+    history.busy && !history.data
+      ? history.waiting
+        ? "Reading runs…"
+        : ""
+      : selectedID
+        ? "Pinned run unavailable"
+        : "No matching runs"
   const group = workflows.find((w) => w.id === stage)?.label || "Unknown workflow"
   const title =
     selectedID && run
@@ -164,7 +174,7 @@ function Deployment() {
   const fileButton = (mobile: boolean) => (
     <Button
       variant="ghost"
-      title="Workflow file"
+      hint="Workflow file"
       aria-label="Workflow file"
       id={mobile ? "mobileFile" : "stageFile"}
       className={mobile ? "min-[941px]:hidden" : "mt-2 w-full justify-start font-mono"}
@@ -198,7 +208,7 @@ function Deployment() {
           {commit && (
             <Button
               variant="outline"
-              title="Clear commit filter"
+              hint="Clear commit filter"
               onClick={() => update({ commit: null, stage: "all", run: null })}
             >
               <X />
@@ -209,7 +219,7 @@ function Deployment() {
             id="github"
             variant="ghost"
             className="hidden lg:inline-flex"
-            onClick={() => voss.open("/b/project/repository/github")}
+            onClick={() => voss.open("./github")}
           >
             <GitBranch />
             Repository pulse
@@ -233,7 +243,31 @@ function Deployment() {
           id="runs"
           selected={String(run?.id ?? "")}
           onSelect={openRun}
-          empty={history.busy ? "Reading runs…" : "No matching runs"}
+          menu={(id) => {
+            const target = items.find((r) => String(r.id) === id)!
+            return [
+              { label: "Pin run #" + target.run_number, icon: Pin, run: () => openRun(id) },
+              {
+                label: "Open commit",
+                icon: GitCommitHorizontal,
+                run: () =>
+                  void voss.open(
+                    "./github?tab=commits&commit=" + encodeURIComponent(target.head_sha)
+                  ),
+              },
+              {
+                label: "Open on GitHub",
+                icon: ExternalLink,
+                run: () =>
+                  window.open(
+                    "https://github.com/alanremarc/babavoss/actions/runs/" + id,
+                    "_blank",
+                    "noopener,noreferrer"
+                  ),
+              },
+            ]
+          }}
+          empty={missing}
           items={items.map((r) => ({
             id: String(r.id),
             title: r.name + " #" + r.run_number,
@@ -313,9 +347,9 @@ function Deployment() {
                 id="commit"
                 variant="ghost"
                 className="font-mono"
-                title="Open commit in Repository pulse"
+                hint="Open commit in Repository pulse"
                 onClick={() =>
-                  voss.open("/b/project/repository/github?tab=commits&commit=" + encodeURIComponent(run.head_sha))
+                  voss.open("./github?tab=commits&commit=" + encodeURIComponent(run.head_sha))
                 }
               >
                 <GitCommitHorizontal />

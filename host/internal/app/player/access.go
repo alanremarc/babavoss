@@ -23,12 +23,26 @@ type Access struct {
 
 var requestNumber = regexp.MustCompile(`^[0-9]{6}$`)
 
-func digest(value string) string {
+// OriginAccess shares the desktop prompt gate while separating grants for each endpoint.
+type OriginAccess struct {
+	*Access
+	scope string
+}
+
+func (a *Access) At(scope string) *OriginAccess {
+	return &OriginAccess{Access: a, scope: scope}
+}
+
+func (a *OriginAccess) digest(value string) string {
+	// Keep installed grants on the original HTTP endpoint valid.
+	if a.scope != "" {
+		value = a.scope + "\x00" + value
+	}
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:])
 }
 
-func (a *Access) Request(ctx context.Context, number string) (domain.BrowserGrant, error) {
+func (a *OriginAccess) Request(ctx context.Context, number string) (domain.BrowserGrant, error) {
 	var empty domain.BrowserGrant
 	if !requestNumber.MatchString(number) {
 		return empty, domain.ErrNumber
@@ -51,7 +65,7 @@ func (a *Access) Request(ctx context.Context, number string) (domain.BrowserGran
 		return a.Temporary(), nil
 	case domain.AlwaysAllow:
 		g := domain.BrowserGrant{Credential: rand.Text(), Expires: time.Now().Add(365 * 24 * time.Hour)}
-		if err := a.Store.Remember(digest(g.Credential), g.Expires.Unix()); err != nil {
+		if err := a.Store.Remember(a.digest(g.Credential), g.Expires.Unix()); err != nil {
 			return empty, err
 		}
 		return g, nil
@@ -60,25 +74,25 @@ func (a *Access) Request(ctx context.Context, number string) (domain.BrowserGran
 	}
 }
 
-func (a *Access) Temporary() domain.BrowserGrant {
+func (a *OriginAccess) Temporary() domain.BrowserGrant {
 	g := domain.BrowserGrant{Credential: rand.Text()}
-	a.temporary.Store(digest(g.Credential), true)
+	a.temporary.Store(a.digest(g.Credential), true)
 	return g
 }
 
-func (a *Access) Valid(credential string) bool {
+func (a *OriginAccess) Valid(credential string) bool {
 	if credential == "" {
 		return false
 	}
-	id := digest(credential)
+	id := a.digest(credential)
 	if _, ok := a.temporary.Load(id); ok {
 		return true
 	}
 	return a.Store.Remembered(id, time.Now().Unix())
 }
 
-func (a *Access) Revoke(credential string) error {
-	id := digest(credential)
+func (a *OriginAccess) Revoke(credential string) error {
+	id := a.digest(credential)
 	if _, ok := a.temporary.LoadAndDelete(id); ok {
 		return nil
 	}

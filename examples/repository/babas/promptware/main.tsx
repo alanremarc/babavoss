@@ -1,5 +1,5 @@
 // Browse project instructions and address a file, section or individual line.
-import { useLayoutEffect, useRef } from "react"
+import { useLayoutEffect, useMemo, useRef } from "react"
 import { BookOpen, Files, Layers, FileText } from "lucide-react"
 import {
   Button,
@@ -55,18 +55,32 @@ function related(files: Record<string, string>, path: string, body: string) {
 
 function Promptware() {
   const frame = useFrame()
-  const { data: files = {}, busy, error, refresh } = useResource(() => voss.host.read<Record<string, string>>("files"))
+  const {
+    data: files = {},
+    busy,
+    waiting,
+    error,
+    refresh,
+  } = useResource(() => voss.host.read<Record<string, string>>("files"))
   const type = field(frame, "type"),
     q = field(frame, "q"),
     requested = field(frame, "file"),
     line = field(frame, "line")
-  const matches = Object.keys(files).filter((p) => (p + "\n" + files[p]).toLowerCase().includes(q.toLowerCase()))
+  const search = q.toLowerCase()
+  const index = useMemo(
+    () => Object.entries(files).map(([path, text]) => ({ path, text: (path + "\n" + text).toLowerCase() })),
+    [files]
+  )
+  const matches = useMemo(
+    () => index.filter((entry) => entry.text.includes(search)).map((entry) => entry.path),
+    [index, search]
+  )
   const visible = matches.filter((p) => !type || kind(p).id === type)
   const path = requested || (visible.includes("AGENTS.md") ? "AGENTS.md" : (visible[0] ?? ""))
   const body = visible.includes(path) ? files[path] : undefined
-  const lines = body?.split("\n") ?? []
-  const sections = outline(lines),
-    refs = related(files, path, body ?? "")
+  const lines = useMemo(() => body?.split("\n") ?? [], [body])
+  const sections = useMemo(() => outline(lines), [lines]),
+    refs = useMemo(() => related(files, path, body ?? ""), [files, path, body])
   const number = Number(line),
     selected = Number.isInteger(number) && number > 0 && number <= lines.length
   const active = sections.filter((s) => s.line <= number).at(-1)
@@ -128,7 +142,15 @@ function Promptware() {
           })}
           selected={path}
           onSelect={choose}
-          empty={busy ? "Reading files…" : "No matching files"}
+          menu={(file) => [
+            { label: "Open file", icon: FileText, run: () => choose(file) },
+            {
+              label: "Show only this kind",
+              icon: Layers,
+              run: () => update({ file, type: kind(file).id, line: null }),
+            },
+          ]}
+          empty={busy ? (waiting ? "Reading files…" : "") : "No matching files"}
         />
       }
     >
@@ -137,7 +159,7 @@ function Promptware() {
           <div className="flex items-center gap-2">
             <Symbol className="size-4 shrink-0 text-muted-foreground" />
             <h1 id="path" title={path} className="flex-1 truncate text-base font-semibold">
-              {path || (busy ? "Reading files…" : "No match")}
+              {path || (busy ? (waiting ? "Reading files…" : "") : "No match")}
             </h1>
           </div>
           <div className="flex h-7 items-center gap-2">
@@ -193,7 +215,7 @@ function Promptware() {
             <p className="p-3 text-muted-foreground">{path ? "File missing or filtered out" : "No matching files"}</p>
           )}
           {lines.map((text, i) => {
-            const match = !!q && text.toLowerCase().includes(q.toLowerCase())
+            const match = !!q && text.toLowerCase().includes(search)
             return (
               <button
                 key={i}

@@ -1,7 +1,16 @@
 // Addressable browser applications and personal records.
 package domain
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"regexp"
+)
+
+// ViewPath accepts Home, project indexes and babas. The host namespace is outside this grammar.
+var ViewPath = regexp.MustCompile(`^/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)?)?$`)
+
+// HomeID is outside the three-part namespace available to installed applications.
+const HomeID = "voss/home"
 
 type NamedView struct {
 	Title string `json:"title"`
@@ -9,6 +18,8 @@ type NamedView struct {
 }
 
 type Baba struct {
+	Path     string      `json:"path"`
+	Retain   bool        `json:"retain,omitempty"`
 	Views    []NamedView `json:"views,omitempty"`
 	ID       string      `json:"id"`
 	Title    string      `json:"title"`
@@ -16,6 +27,14 @@ type Baba struct {
 	Project  string      `json:"project,omitempty"`
 	Folder   string      `json:"folder"`
 	Observer bool        `json:"observer"`
+}
+
+type ProjectChoice struct {
+	Selection string `json:"selection,omitempty"`
+	Folder    string `json:"folder"`
+	Name      string `json:"name"`
+	Count     int    `json:"count"`
+	Existing  bool   `json:"existing,omitempty"`
 }
 
 type Entry struct {

@@ -1,0 +1,39 @@
+// Home owns the root and single-segment paths. Only its framing is encoded in the path.
+import type { Frame } from "../contracts/sdk.ts"
+
+export function applicationPath(path: string) {
+  return /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(path) ? "/" : path
+}
+
+export function homeAddress(fields: URLSearchParams) {
+  const params = new URLSearchParams(fields)
+  const settings = params.get("view") === "settings"
+  const project = params.get("project")
+  if (project && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(project)) throw Error("Invalid project")
+  const path = settings ? "/settings" : params.has("scope") ? "/personal" : "/" + (project || "")
+  if (settings) params.delete("view")
+  else {
+    params.delete("scope")
+    params.delete("project")
+  }
+  return path + (params.size ? "?" + params : "")
+}
+
+export function viewFrame(path: string, search: URLSearchParams): Frame {
+  const params = new URLSearchParams(search)
+  if (applicationPath(path) === "/") {
+    if (path === "/settings") {
+      const project = params.get("project")
+      if (project && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(project)) return { invalid: "project" }
+      params.append("view", "settings")
+    } else {
+      if (params.size) return { invalid: "query" }
+      if (path === "/personal") params.set("scope", "personal")
+      else if (path !== "/") params.set("project", path.slice(1))
+    }
+  }
+  return Object.fromEntries([...new Set(params.keys())].map((key) => {
+    const values = params.getAll(key)
+    return [key, values.length === 1 ? values[0]! : values]
+  }))
+}

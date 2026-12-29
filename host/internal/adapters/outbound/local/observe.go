@@ -15,7 +15,7 @@ import (
 )
 
 func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (domain.Observation, error) {
-	app, ok := a.installed[id]
+	app, ok := a.lookup(id)
 	if !ok || !app.Observer {
 		return domain.Observation{}, errors.New("no observer for this application")
 	}

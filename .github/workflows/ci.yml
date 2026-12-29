@@ -29,3 +29,10 @@ jobs:
       - run: bun run check
       - run: bun test
       - run: bun run test:player
+      - name: test HTTPS with isolated Chrome trust
+        run: |
+          if ! command -v certutil >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y libnss3-tools
+          fi
+          TEST_HTTPS=1 bun run test:player

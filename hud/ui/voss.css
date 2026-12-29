@@ -1,7 +1,7 @@
 /* Compact, framework-independent controls shared by Voss and its babas. */
 @font-face {
   font-family: "Inter Variable";
-  src: url("/voss/inter.woff2") format("woff2");
+  src: url("/_/inter.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }

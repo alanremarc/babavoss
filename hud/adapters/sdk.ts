@@ -21,12 +21,25 @@ async function call<T>(op: string, params: Record<string, unknown> = {}): Promis
 }
 port.onmessage = ({
   data,
-}: MessageEvent<{ frame?: Frame; generation: number; id: number; value: unknown; error?: string }>) => {
+}: MessageEvent<{
+  frame?: Frame
+  resumed?: boolean
+  libraryChanged?: boolean
+  generation: number
+  id: number
+  value: unknown
+  error?: string
+}>) => {
+  if (data.libraryChanged) {
+    window.dispatchEvent(new Event("voss:library"))
+    return
+  }
   if (data.frame) {
     current = data.frame
     generation = data.generation
     resolve()
     for (const listener of listeners) listener()
+    if (data.resumed) window.dispatchEvent(new Event("voss:resume"))
     return
   }
   const request = pending.get(data.id)

@@ -11,13 +11,13 @@
 An editor asks an agent which articles in the *Atlas* library are losing readers. The agent knows the library's tools and the URL language of its explorer baba. Part of the answer is a link.
 
 ```text
-https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling
+https://voss.example/personal/explorer?library=atlas&trend=falling
 ```
 
 The editor opens a chart of declining readership across the whole library. She narrows it to education, selects two articles and asks the agent, *What changed for these two?* She copies the URL from the HUD and shares it with her question.
 
 ```text
-https://voss.example/b/personal/editorial/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47
+https://voss.example/personal/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47
 ```
 
 The agent can read the source data with its own tools. The editor can open article 12 in a second baba, spend the afternoon rewriting it and save the draft directly to the library. Neither participant needs to wait for the other to take a turn.
@@ -75,4 +75,5 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 - [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
 - [Object map](design/objects.md) — object identity, relationships, attributes and actions
 - [HUD](design/hud.md) — the picker, navigation, personal attention and cross-device access
+- [Personal installation](design/installation.md) — release assets, desktop startup and registered projects
 - [Monorepo profile](design/monorepo.md) — browser grants, bundled examples and migration boundary

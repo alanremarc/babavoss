@@ -8,7 +8,7 @@ The HUD has two primary objects. Voss supplies the surrounding browser. A projec
 
 | Object | Identity | Primary information | Secondary information |
 | --- | --- | --- | --- |
-| Baba | Scope, package, name | Mark, name, views | Resource source, installation folder |
+| Baba | Scope and name in the URL, package in the registry | Mark, name, views | Resource source, installation folder |
 | View | Owning baba and framing URL | Title, selection, parent baba | Pin, last visit, observations |
 
 A pin adds a personal name to a view. A visit gives it a timestamp. An observation can give it a reason for attention. These attributes can coexist on the same view.
@@ -18,7 +18,7 @@ A pin adds a personal name to a view. A visit gives it a timestamp. An observati
 | From | To a baba | To a view |
 | --- | --- | --- |
 | Baba | Other babas in its scope | One default, zero or more additional named and personal views |
-| View | Exactly one owning baba | Other framings of the same baba |
+| View | Exactly one owning baba. | Other views of the same owner |
 
 The picker indexes the relationships in both directions. A missing target retains its address. Removing a pin does not delete the resource or its visits.
 
@@ -26,7 +26,7 @@ The picker indexes the relationships in both directions. A missing target retain
 
 | Object | Primary action | Other actions | Repeated representation |
 | --- | --- | --- | --- |
-| Baba | Browse views | Open the only view directly | Same mark and name in the picker and top bar |
+| Baba | Browse views | Open the only view directly | Same mark in the floating HUD, picker results and current view footer |
 | View | Open | Refine, pin, copy link | Title nested under its baba or beside the parent mark. A filled star identifies the pinned framing. |
 | Pinned view | Reopen | Rename, update, refresh when supported, unpin | Same view with its personal title, observed state and available actions |
 
@@ -34,6 +34,7 @@ The picker indexes the relationships in both directions. A missing target retain
 
 | Baba | Containment | Selection and actions |
 | --- | --- | --- |
+| Baba Voss | Registered projects, personal and project babas → views | Select a project, open a baba or view, or open Settings |
 | Deployment | Workflow → run → job → step | The latest matching run follows the workflow. Selecting a run fixes its ID. Jobs reveal their steps. |
 | Repository pulse | Repository → issue or commit | State and search narrow the issue list. A selection leads to issue details and its GitHub address. |
 | Promptware | File → section → line | File and line identify the selection. The URL preserves the selection. |
@@ -49,6 +50,7 @@ The picker and babas both support search and selection. A group of related objec
 | --- | --- | --- | --- |
 | Promptware | Kind → files by path | File name, folder, numbered source | Section → first line, line → file and section, reference → related file |
 | Repository pulse | Issue state → issues, activity → commits | Issue number and title, or commit subject and hash | Label → matching issues, day or author → commits, commit → workflow runs |
+| Baba Voss | Project name and baba count | The selected project’s babas, pins and recent views | Open a view or browse the views of a baba |
 | Deployment | Workflow → runs | Run number, outcome, revision and subject | Definition → workflow, job → steps, commit → Repository pulse |
 | Asombro | Stage and tag → ideas | Title, stage, tags and body | Idea → save or discard, notebook → lock, preview or restore a revision |
 

@@ -2,8 +2,26 @@
 import type { CSSProperties } from "react"
 import { useMemo } from "react"
 import { AVATAR_RADIUS, AVATAR_OUTLINE, avatarShape } from "../core/avatar.ts"
+import { HOME_ID } from "../contracts/library.ts"
 import { cn } from "./cn.ts"
+export function VossMark({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden data-slot="voss-mark" viewBox="0 0 44 44" className={cn("size-4 shrink-0 fill-current", className)}>
+      <circle cx="22" cy="22" r="22" />
+      <g className="fill-background">
+        <circle cx="14" cy="22" r="5.5" />
+        <circle cx="30" cy="22" r="5.5" />
+      </g>
+    </svg>
+  )
+}
+
 export function Mark({ id, className }: { id: string; className?: string }) {
+  if (id === HOME_ID) return <VossMark className={className} />
+  return <GeneratedMark id={id} className={className} />
+}
+
+function GeneratedMark({ id, className }: { id: string; className?: string }) {
   const { hue, isDeep, path, cut } = useMemo(() => avatarShape(id), [id])
   return (
     <svg

@@ -1,28 +1,59 @@
 // One picker at the root and over a running baba, with status and actions on each pin.
-import { useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useMemo, useLayoutEffect, useRef, useState } from "react"
 import {
+  Copy,
+  ExternalLink,
+  Star,
   ArrowLeft,
   ArrowUpRight,
   Check,
   ChevronRight,
   Ellipsis,
-  LockKeyhole,
   RefreshCw,
   Search,
   StarOff,
   X,
 } from "lucide-react"
-import type { Baba } from "../contracts/library.ts"
-import { choices } from "../core/library.ts"
+import { HOME_ID, type Baba } from "../contracts/library.ts"
+import { choices, address } from "../core/library.ts"
 import type { Library, View } from "../core/library.ts"
-import { Dialog, DialogContent, DialogTitle } from "../ui/dialog.tsx"
-import { Mark } from "../ui/mark.tsx"
-import { Button } from "../ui/button.tsx"
-import { Popover, PopoverTrigger, PopoverContent } from "../ui/popover.tsx"
-import { cn } from "../ui/cn.ts"
+import { Dialog, DialogContent, DialogTitle } from "./dialog.tsx"
+import { ActionMenu } from "./controls.tsx"
+import type { MenuAction } from "./controls.tsx"
+import { Mark } from "./mark.tsx"
+import { Button } from "./button.tsx"
+import { Popover, PopoverTrigger, PopoverContent } from "./popover.tsx"
+import { cn } from "./cn.ts"
+
+export type ViewAction = "open" | "copy" | "editPin" | "observe" | "unpin"
+
+export function viewMenu(target: View, current: string, perform: (op: ViewAction) => void): MenuAction[] {
+  const items: MenuAction[] = []
+  if (target.app) {
+    if (target.url !== current) items.push({ label: "Open view", icon: ArrowUpRight, run: () => perform("open") })
+    items.push({
+      label: "Open in new tab",
+      icon: ExternalLink,
+      run: () => window.open(target.url, "_blank", "noopener,noreferrer"),
+    })
+  }
+  items.push({ label: "Copy link", icon: Copy, run: () => perform("copy") })
+  if (target.app) items.push({
+    label: target.pin ? "Edit pin" : "Pin view",
+    icon: Star,
+    divider: true,
+    run: () => perform("editPin"),
+  })
+  if (target.pin) {
+    if (target.app?.observer)
+      items.push({ label: "Refresh observation", icon: RefreshCw, run: () => perform("observe") })
+    items.push({ label: "Unpin", icon: StarOff, run: () => perform("unpin") })
+  }
+  return items
+}
 
 type Action = (op: "observe" | "unpin", url: string) => Promise<void>
-function PinMenu({ view, action }: { view: View; action: Action }) {
+function PinMenu({ view, action, focus }: { view: View; action: Action; focus: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function apply(op: "observe" | "unpin") {
@@ -46,7 +77,7 @@ function PinMenu({ view, action }: { view: View; action: Action }) {
           className="mr-1 size-7 text-muted-foreground pointer-coarse:size-10"
           aria-label={"Options for " + view.title}
           aria-description={status || undefined}
-          title={status || "Pin options"}
+          hint={status || "Pin options"}
         >
           {status ? (
             <span
@@ -66,6 +97,10 @@ function PinMenu({ view, action }: { view: View; action: Action }) {
         align="end"
         collisionPadding={8}
         aria-label="Pin options"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          focus()
+        }}
         className="pane max-h-[60dvh] w-64 max-w-[90vw] gap-1"
       >
         <strong className="truncate px-2 py-1 font-medium">{view.title}</strong>
@@ -99,28 +134,47 @@ function PinMenu({ view, action }: { view: View; action: Action }) {
 }
 
 interface Props {
+  viewActions: (view: View) => MenuAction[]
   model: Library
   current?: string
   action: Action
   close?: () => void
-  lock?: () => void
+  footer?: ReactNode
+  open?: View[]
+  showProjects?: boolean
 }
-export function ViewPicker({ model, current, action, close, lock }: Props) {
+export function ViewPicker({ viewActions, model, current, action, close, footer, open, showProjects }: Props) {
   const [scope, setScope] = useState<Baba>()
   const [query, type] = useState("")
   const [index, select] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const announce = useRef<HTMLSpanElement>(null)
-  const groups = choices(model, query, scope)
+  const groups = useMemo(
+    () => choices(model, query, scope, !close, open),
+    [model, query, scope, !!close, open]
+  )
+  const names = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const app of model.apps) counts.set(app.title, (counts.get(app.title) ?? 0) + 1)
+    return counts
+  }, [model.apps])
   const count = groups.reduce((sum, g) => sum + g.items.length, 0)
   const active = Math.min(index, count - 1)
   const row = (i: number) => results.current?.querySelector<HTMLElement>('[data-choice="' + i + '"]')
   const focus = () => {
     if (!matchMedia("(pointer:coarse)").matches) input.current?.focus({ preventScroll: true })
   }
+  // Let the browser paint the modal above the sandbox before accepting pointer hits.
+  // Search and keyboard navigation stay available from the first render.
+  const [presented, setPresented] = useState(!close)
   useLayoutEffect(() => {
     focus()
+    if (!close) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setPresented(true))
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
   useLayoutEffect(() => {
     results.current?.scrollTo(0, 0)
@@ -149,16 +203,19 @@ export function ViewPicker({ model, current, action, close, lock }: Props) {
           back()
         }
       }}
-      className="flex min-h-0 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground"
+      className={cn("flex min-h-0 min-w-0 flex-col", close && "max-h-[80dvh] overflow-hidden rounded-xl bg-popover text-popover-foreground")}
     >
       <span className="sr-only" role="status" ref={announce} />
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-3">
+      <div className={cn(
+        "flex h-12 shrink-0 items-center gap-2 px-3",
+        close ? "border-b border-border-subtle" : "rounded-xl bg-muted focus-within:ring-1 focus-within:ring-input"
+      )}>
         {scope ? (
-          <Button aria-label="All babas" variant="ghost" size="icon-sm" onClick={() => browse()}>
+          <Button aria-label="All babas" hint="Back" variant="ghost" size="icon-sm" onClick={() => browse()}>
             <ArrowLeft className="size-4" />
           </Button>
         ) : (
-          <Search className="ml-1 size-4 shrink-0 text-subtle-foreground" />
+          <Search className="mx-1 size-4 shrink-0 text-subtle-foreground" />
         )}
         <input
           type="search"
@@ -204,27 +261,20 @@ export function ViewPicker({ model, current, action, close, lock }: Props) {
             size="icon-sm"
             className="text-muted-foreground"
             aria-label={query ? "Clear search" : "Close picker"}
+            hint={query ? "Clear search" : "Close picker"}
+            shortcut="Esc"
             onClick={query ? back : close}
           >
             <X className="size-3.5" />
           </Button>
         ) : (
-          lock && (
-            <Button
-              id="lock"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Lock Voss"
-              title="Lock Voss"
-              className="text-subtle-foreground"
-              onClick={lock}
-            >
-              <LockKeyhole className="size-3.5" />
-            </Button>
-          )
+          <span className="size-6 shrink-0" />
         )}
       </div>
-      <div ref={results} className="pane max-h-[min(60dvh,480px)] p-1.5">
+      <div ref={results} className={cn(
+        close ? "pane max-h-[min(60dvh,480px)] p-1.5" : "pane mt-4",
+        !presented && "pointer-events-none"
+      )}>
         {groups.map((group) => (
           <section key={group.title} aria-label={group.title} className="mb-2 last:mb-0">
             <h2 className="flex h-7 items-center gap-2 px-2.5 text-xs font-medium text-subtle-foreground">
@@ -236,19 +286,14 @@ export function ViewPicker({ model, current, action, close, lock }: Props) {
               const app = item.type === "baba" ? item.app : item.view.app
               const href = item.type === "view" ? item.view.url : item.direct
               const title = item.type === "view" ? item.view.title : item.app.title
-              const duplicate = app && model.apps.some((a) => a.id !== app.id && a.title === app.title)
-              const location = app && (app.project || "Personal") + " · " + app.id.split("/")[1]
-              const secondary = scope
-                ? ""
-                : duplicate
-                  ? location
-                  : view
-                    ? !app
-                      ? "Unavailable"
-                      : title.toLowerCase() === app.title.toLowerCase()
-                        ? ""
-                        : app.title
-                    : ""
+              let secondary = ""
+              if (!app) secondary = "Unavailable"
+              else if (!scope && app.id !== HOME_ID) {
+                if ((names.get(app.title) ?? 0) > 1) secondary = (app.project || "Personal") + " · " + app.id.split("/")[1]
+                else if (view) secondary = title.toLowerCase() === app.title.toLowerCase() ? "" : app.title
+                else if (showProjects) secondary = app.project || "Personal"
+                else if (!close) secondary = app.detail || ""
+              }
               const content = (
                 <>
                   <Mark id={app?.id ?? title} className="size-4" />
@@ -265,42 +310,47 @@ export function ViewPicker({ model, current, action, close, lock }: Props) {
               const props = {
                 "data-choice": i,
                 "aria-label": title,
-                title: href ?? app?.folder,
+
                 className:
                   "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-base font-medium outline-offset-[-2px] pointer-coarse:h-11",
                 onFocus: () => select(i),
               }
               return (
-                <div
+                <ActionMenu
                   key={item.type === "baba" ? item.app.id : item.view.url}
-                  onPointerMove={() => select(i)}
-                  className={cn(
-                    "flex items-center rounded-md",
-                    active === i && "bg-accent",
-                    view && !view.pin && model.pinned.length > 0 && "pr-8 pointer-coarse:pr-11"
-                  )}
+                  actions={() => viewActions(item.type === "view" ? item.view : model.view(address(item.app)))}
                 >
-                  {href ? (
-                    <a
-                      {...props}
-                      href={href}
-                      aria-current={current === href ? "page" : undefined}
-                      onClick={(e) => {
-                        if (close && current === href && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                          e.preventDefault()
-                          close()
-                        }
-                      }}
-                    >
-                      {content}
-                    </a>
-                  ) : (
-                    <button {...props} type="button" onClick={() => browse(app)}>
-                      {content}
-                    </button>
-                  )}
-                  {view?.pin && <PinMenu view={view} action={action} />}
-                </div>
+                  <div
+                    onPointerMove={() => select(i)}
+                    className={cn(
+                      "flex items-center rounded-md",
+                      active === i && "bg-accent",
+                      view && !view.pin && model.pinned.length > 0 && "pr-8 pointer-coarse:pr-11"
+                    )}
+                  >
+                    {href ? (
+                      <a
+                        {...props}
+                        href={href}
+                        aria-current={current === href ? "page" : undefined}
+                        onClick={(e) => {
+                          if (current === href && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                            e.preventDefault()
+                            if (close) close()
+                            else browse()
+                          }
+                        }}
+                      >
+                        {content}
+                      </a>
+                    ) : (
+                      <button {...props} type="button" onClick={() => browse(app)}>
+                        {content}
+                      </button>
+                    )}
+                    {view?.pin && <PinMenu view={view} action={action} focus={focus} />}
+                  </div>
+                </ActionMenu>
               )
             })}
           </section>
@@ -309,6 +359,7 @@ export function ViewPicker({ model, current, action, close, lock }: Props) {
           <p className="p-6 text-center text-muted-foreground">{query ? "No matching views" : "No babas installed"}</p>
         )}
       </div>
+      {footer}
     </section>
   )
   if (!close) return picker

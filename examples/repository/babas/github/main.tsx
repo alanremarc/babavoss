@@ -66,7 +66,7 @@ function Filters({ frame, keys }: { frame: Frame; keys: string[] }) {
       {active.map((k) => (
         <Button
           key={k}
-          title={"Clear " + k}
+          hint={"Clear " + k}
           size="sm"
           variant="outline"
           className="max-w-full"
@@ -179,7 +179,7 @@ function Repository() {
     author = field(frame, "author")
   const issueID = field(frame, "issue"),
     sha = field(frame, "commit")
-  const { data, busy, error, refresh } = useResource(async () => {
+  const { data, busy, waiting, error, refresh } = useResource(async () => {
     const [repo, commits, sample] = await Promise.all([
       voss.host.read<{ stargazers_count: number; forks_count: number }>("repo"),
       voss.host.read<Commit[]>("commits"),
@@ -203,15 +203,18 @@ function Repository() {
   const commit = !tab ? undefined : sha ? results.find((c) => c.sha === sha) : results[0]
   const selection = commit?.sha ?? issue?.number
   const url = commit ? base + "commit/" + commit.sha : issue ? base + "issues/" + issue.number : ""
-  const missing = busy
-    ? "Reading GitHub…"
-    : tab
-      ? sha
-        ? "Commit " + sha.slice(0, 7) + " outside sample or filter"
-        : "No matching commits"
-      : issueID
-        ? "Issue #" + issueID + " unavailable"
-        : "No matching issues"
+  const missing =
+    busy && !data
+      ? waiting
+        ? "Reading GitHub…"
+        : ""
+      : tab
+        ? sha
+          ? "Commit " + sha.slice(0, 7) + " outside sample or filter"
+          : "No matching commits"
+        : issueID
+          ? "Issue #" + issueID + " unavailable"
+          : "No matching issues"
   const viewTitle = tab
     ? sha
       ? "Commit " + sha.slice(0, 7)
@@ -268,7 +271,7 @@ function Repository() {
           <small className="hidden text-xs tabular-nums text-muted-foreground lg:block">
             {data && data.repo.stargazers_count + " stars · " + data.repo.forks_count + " forks"}
           </small>
-          <Button id="deploy" variant="ghost" onClick={() => voss.open("/b/project/repository/deployment")}>
+          <Button id="deploy" variant="ghost" onClick={() => voss.open("./deployment")}>
             <Workflow />
             Deployment
           </Button>
@@ -282,8 +285,34 @@ function Repository() {
           id="list"
           selected={String(selection ?? "")}
           items={rows}
+          menu={(id) => [
+            {
+              label: tab ? "Open commit" : "Open issue",
+              icon: tab ? GitCommitHorizontal : CircleDot,
+              run: () => (tab ? openCommit(id) : update({ issue: id })),
+            },
+            ...(tab
+              ? [
+                  {
+                    label: "Workflow runs",
+                    icon: Workflow,
+                    run: () => void voss.open("./deployment?commit=" + encodeURIComponent(id)),
+                  },
+                ]
+              : []),
+            {
+              label: "Open on GitHub",
+              icon: ExternalLink,
+              run: () =>
+                window.open(
+                  base + (tab ? "commit/" : "issues/") + encodeURIComponent(id),
+                  "_blank",
+                  "noopener,noreferrer"
+                ),
+            },
+          ]}
           onSelect={(id) => (tab ? openCommit(id) : update({ issue: id }))}
-          empty={busy ? "Reading GitHub…" : missing}
+          empty={missing}
         />
       }
     >
@@ -305,7 +334,7 @@ function Repository() {
               <Button
                 id="runs"
                 variant="outline"
-                onClick={() => voss.open("/b/project/repository/deployment?commit=" + encodeURIComponent(commit.sha))}
+                onClick={() => voss.open("./deployment?commit=" + encodeURIComponent(commit.sha))}
               >
                 <Workflow />
                 Workflow runs

@@ -6,7 +6,7 @@ The smallest baba is one `index.html`. Voss serves the application and the SDK i
 
 ## Discovery
 
-The registry maps a scope, package and baba name to one application directory. In a skill, the package name is the skill name. A standalone registration can supply the same names without a skill file.
+The registry resolves a scope and baba name to one application directory. The scope, package and baba name together identify the installation for resource grants and private storage. In a skill, the package name is the skill name. A standalone registration can supply the same names without a skill file.
 
 ```text
 editorial/
@@ -29,6 +29,8 @@ editorial/
 Personal babas are available across projects. A project can supply its own scope, such as `atlas-team`. The picker can prefer that scope inside the project. A resolved URL includes the scope, so a later lookup from another directory still addresses the same application. A missing registration leaves the link unresolved. A similarly named installation in another scope cannot take its place.
 
 A single page, a generated document and a compiled web application share the same entrypoint. Voss serves browser-ready files. It has no application build step or required client package. The host keeps private files, including its function entrypoint, out of the files served to the browser.
+
+The player embeds the Baba Voss baba and its named views. Its reserved two-part identity `voss/home` cannot be registered by a project or personal folder. It is present even in an empty installation. Its [Home framing](hud.md#home) selects registry entries without changing the instance or the working directory.
 
 ## Conventional React application
 
@@ -95,8 +97,8 @@ voss.hud.describe({
 
 Here `readReport` belongs to the explorer. The SDK carries its description without having to understand the report.
 
-Leaving the document retires its SDK connection. A new document obtains its own connection and reads its initial frame from the URL.
+A retained document receives its current frame on return. A resource refresh preserves the displayed data for the same key until the new read completes. Destroying the document retires its SDK connection. A new document obtains its own connection and reads its initial frame from the URL.
 
 ## Standalone HTML
 
-Alongside the SDK, Voss serves a stylesheet at `/voss/ui.css` and an optional browser script at `/voss/ui.js`. The latter exposes `vossUI` with the HUD's icons, navigation groups, counted lists, selected rows, keyboard selection and detail controls. The baba supplies the domain objects, labels, selection and callbacks. The components perform no host calls, navigation or persistence on their own.
+Alongside the SDK, Voss serves a stylesheet at `/_/ui.css` and an optional browser script at `/_/ui.js`. The latter exposes `vossUI` with the HUD's icons, navigation groups, counted lists, selected rows, keyboard selection and detail controls. The baba supplies the domain objects, labels, selection and callbacks. The components perform no host calls, navigation or persistence on their own.

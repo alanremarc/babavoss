@@ -1,0 +1,10 @@
+# Local HTTPS
+
+For a managed installation, use the commands below from the installation skill. The default login service continues on HTTP loopback. HTTPS adds a separate browser origin, normally `https://voss.localhost:8443/`. It requires a fresh browser grant and shares the same data. The person compares the request number on the desktop.
+
+1. Diagnose the existing service. If a local certificate authority is already trusted and mkcert is available, run `bash scripts/manage.sh https enable`. Otherwise use `bash scripts/manage.sh https enable /absolute/chain.pem /absolute/key.pem` with a dedicated trusted server certificate and matching unencrypted leaf key. Never provide an authority key.
+2. Set `VOSS_HTTPS_HOST` to a single lowercase label under `.localhost` and `VOSS_HTTPS_PORT` to a free port to override the defaults. Port 443 gives a portless URL where the account can bind it. Leave privileges and system port policy unchanged.
+3. Check `bash scripts/manage.sh diagnose`. It validates HTTPS using curl's trust store and checks the service process. Return its URL. The browser may use a different trust store. Check the browser before declaring browser trust verified. Never bypass a certificate warning.
+4. Use `bash scripts/manage.sh https renew` with mkcert or supply the replacement pair as above. The existing hostname and port are reused. The service copies its leaf files, so renew after replacing external certificates. Use `bash scripts/manage.sh https disable` to return to the original address. Changes restart the service and expire temporary grants.
+
+If the person wants a new local authority, explain that trusting one can authorize certificates for other websites too. Only after explicit authorization, follow the mkcert setup for their platform, including its separate trust installation. Never commit private keys, change DNS, expose a LAN listener or grant Voss elevated privileges. Uninstall preserves the private data directory. Disable HTTPS first to remove the managed key copy. Voss never removes an external trust anchor.

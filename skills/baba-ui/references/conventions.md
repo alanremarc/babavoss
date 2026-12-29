@@ -4,6 +4,8 @@
 
 Use React 19, strict TypeScript and Tailwind CSS 4. Import icons from `lucide-react`. The HUD and babas use the same local shadcn-style primitives, built on Radix UI. The host serves Inter and the SDK. No CDN, runtime package installation or server process belongs to a baba.
 
+The installed skill includes a browser-ready copy of `assets/starter` with its compiled assets. To try it without build tools, copy the folder to a new `skills/<package>/babas/<name>` under the personal directory reported by voss-install. Restart the managed player and use `~/.local/bin/voss list`. Leave the distributed copy untouched. A custom build of the React source requires the monorepo toolchain.
+
 From the checkout root, choose a new directory and run
 
 ```sh
@@ -21,14 +23,18 @@ Import from `@voss/baba` in this repository. The alias resolves to TypeScript so
 | --- | --- |
 | Start the document | `mount(<App />)` waits for the SDK and follows system appearance |
 | Select and navigate | `useFrame()`, `field(frame, key)`, `update(patch, replace)` |
-| Observe a resource | `useResource(() => voss.host.read<Document[]>("items"))` returns data, busy, error and refresh. The host must grant the operation. |
+| Observe a resource | `useResource(() => voss.host.read<Document[]>("items"))` returns data, busy, waiting, error and refresh. The host must grant the operation. |
 | Describe the captured view | `useDescription(frame, { title, attention })` |
 | Search and narrow | `Workspace` provides the search field, Radix navigation groups, mobile picker and actions |
 | Choose an object | `Collection` gives keyed rows, arrow keys, persistent selection and a stable scroll area |
 | Inspect and edit | `Detail`, `DetailHeader`, a `pane` body and `Footer` |
+| Explain an icon | `Button` accepts `hint` and an optional `shortcut`. Supply an accessible name independently. `Hint` wraps other focusable controls. |
+| Offer secondary actions | `Collection` accepts `menu(id)` returning actions with `label`, Lucide `icon` and `run`. `ActionMenu` wraps a custom trigger. |
 | Act or confirm | `Button`, `Input`, `Picker`, `Segmented`, `Dialog`, `DialogContent`, `DialogTitle` and `DialogDescription` |
 
 Keep data shapes, validation, selection rules and resource writes inside the baba. Use the same ID for the row, the selected detail and its URL field. Pass a resource identity as the second argument of `useResource` when the selected object determines what to read. A changed identity invalidates the previous result. Keep private drafts in React state. Report pending edits through `voss.hud.dirty`.
+
+Keep the primary action available directly. Right-click and Shift+F10 act on the targeted row. Preserve normal text editing menus. Use `busy` to prevent duplicate work and `waiting` to show progress after a short delay. Keep the existing view visible while refreshing the same resource.
 
 ## Presentation
 

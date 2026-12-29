@@ -4,6 +4,8 @@ import type { ComponentProps, KeyboardEvent, ReactNode } from "react"
 import { ChevronRight, RefreshCw, Search } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { ToggleGroup } from "radix-ui"
+import { ActionMenu } from "./controls.tsx"
+import type { MenuAction } from "./controls.tsx"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
 
@@ -41,7 +43,7 @@ export function Status({ value, compact = false }: { value: string; compact?: bo
 }
 export function Refresh({ busy, onClick }: { busy: boolean; onClick: () => void }) {
   return (
-    <Button id="reload" variant="outline" aria-label="Refresh" title="Refresh" disabled={busy} onClick={onClick}>
+    <Button id="reload" variant="outline" aria-label="Refresh" hint="Refresh" disabled={busy} onClick={onClick}>
       <RefreshCw className={busy ? "animate-spin" : ""} />
       <span className="hidden lg:inline">Refresh</span>
     </Button>
@@ -89,7 +91,7 @@ export function Workspace({
   return (
     <main
       ref={root}
-      className="mx-auto flex h-dvh min-h-0 max-w-[1392px] flex-col gap-3 px-5 py-4 max-[681px]:overflow-y-auto max-[681px]:[scrollbar-gutter:stable] max-[681px]:gap-2 max-[681px]:p-2"
+      className="mx-auto flex h-dvh min-h-0 max-w-[1392px] flex-col gap-3 px-5 py-4 max-[681px]:overflow-y-auto max-[681px]:[scrollbar-gutter:stable] max-[681px]:gap-2 max-[681px]:p-2 max-[681px]:pb-16"
     >
       <header className="flex shrink-0 items-center gap-2 max-[681px]:flex-wrap">
         <label className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border bg-card px-3 text-subtle-foreground focus-within:border-input max-[681px]:basis-full">
@@ -199,6 +201,7 @@ export function Collection({
   items,
   selected,
   onSelect,
+  menu,
   empty = "No matches",
   action,
   mobile,
@@ -208,6 +211,7 @@ export function Collection({
   items: readonly Item[]
   selected?: string
   onSelect: (id: string) => void
+  menu?: (id: string) => MenuAction[]
   empty?: string
   action?: ReactNode
   mobile?: ReactNode
@@ -232,6 +236,38 @@ export function Collection({
       buttons[next]?.focus()
     }
   }
+  const rows = (
+    <div
+      ref={root}
+      id={id}
+      className={cn(
+        "pane flex flex-1 flex-col gap-px max-[681px]:h-[clamp(108px,20dvh,176px)] max-[681px]:flex-none",
+        mobile && "max-[681px]:hidden"
+      )}
+      onKeyDown={move}
+    >
+      {items.map(({ id: key, title, meta, label, icon: Icon, badge }) => (
+        <button
+          type="button"
+          key={key}
+          data-object={key}
+          title={label || title}
+          aria-label={label}
+          aria-pressed={key === selected}
+          onClick={() => onSelect(key)}
+          className="flex h-[52px] w-full shrink-0 items-center gap-2 rounded-md px-2 text-left outline-offset-[-2px] hover:bg-muted aria-pressed:bg-accent"
+        >
+          {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="truncate font-medium">{title}</span>
+            <span className="truncate text-xs text-muted-foreground">{meta}</span>
+          </span>
+          {badge}
+        </button>
+      ))}
+      {!items.length && <p className="empty p-2 text-muted-foreground">{empty}</p>}
+    </div>
+  )
   return (
     <section className="flex min-h-0 min-w-0 flex-col">
       <Caption>
@@ -239,36 +275,18 @@ export function Collection({
         {action ?? <span className="tabular-nums">{items.length}</span>}
       </Caption>
       {mobile}
-      <div
-        ref={root}
-        id={id}
-        className={cn(
-          "pane flex flex-1 flex-col gap-px max-[681px]:h-[clamp(108px,20dvh,176px)] max-[681px]:flex-none",
-          mobile && "max-[681px]:hidden"
-        )}
-        onKeyDown={move}
-      >
-        {items.map(({ id: key, title, meta, label, icon: Icon, badge }) => (
-          <button
-            type="button"
-            key={key}
-            data-object=""
-            title={label || title}
-            aria-label={label}
-            aria-pressed={key === selected}
-            onClick={() => onSelect(key)}
-            className="flex h-[52px] w-full shrink-0 items-center gap-2 rounded-md px-2 text-left outline-offset-[-2px] hover:bg-muted aria-pressed:bg-accent"
-          >
-            {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
-            <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="truncate font-medium">{title}</span>
-              <span className="truncate text-xs text-muted-foreground">{meta}</span>
-            </span>
-            {badge}
-          </button>
-        ))}
-        {!items.length && <p className="empty p-2 text-muted-foreground">{empty}</p>}
-      </div>
+      {menu ? (
+        <ActionMenu
+          actions={(target) => {
+            const id = target.closest<HTMLElement>("[data-object]")?.dataset.object
+            return id ? menu(id) : []
+          }}
+        >
+          {rows}
+        </ActionMenu>
+      ) : (
+        rows
+      )}
     </section>
   )
 }

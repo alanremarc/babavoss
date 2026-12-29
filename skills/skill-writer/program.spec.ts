@@ -233,7 +233,7 @@ describe("the skills of this repository", () => {
   const REPO = resolve(import.meta.dir, "../..")
   const PARTS = ["references", "scripts", "assets", "babas"]
 
-  it.each(["skills/babavoss", "skills/skill-writer", "skills/voss", "skills/baba-writer", "skills/baba-ui", "examples/canvas", "examples/repository", "examples/asombro"])("%s passes the checks", async (folder) => {
+  it.each(["skills/babavoss", "skills/skill-writer", "skills/voss", "skills/voss-install", "skills/baba-writer", "skills/baba-ui", "examples/canvas", "examples/repository", "examples/asombro"])("%s passes the checks", async (folder) => {
     const all = await readdir(join(REPO, folder), { recursive: true, withFileTypes: true })
     const paths = all
       .filter((entry) => entry.isFile())

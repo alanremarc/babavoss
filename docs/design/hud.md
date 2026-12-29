@@ -2,19 +2,42 @@
 
 # HUD
 
-The current view is the navigation control. Its mark, baba and title open the picker. The star reflects whether the displayed framing is pinned. Copy link puts only the current URL on the clipboard. The baba owns the controls that adjust the framing.
+The active baba occupies the viewport. The HUD floats above it, initially at the bottom center. Its avatar matches the current view in the picker. Views of the same baba share an avatar. The built-in Baba Voss views use the two-eye mark. Hover or keyboard focus reveals the current baba and view. A dot indicates attention reported by the active baba. Dragging or pressing arrow keys with the mark focused moves it within the visible area. The browser remembers its relative position locally. Reset position restores the default.
+
+The picker footer identifies the current view and provides pin, attention, copy and lock actions. The star reflects whether the displayed framing is pinned. Copy link puts only the current URL on the clipboard. The baba owns the controls that adjust the framing.
+
+## Home
+
+After authentication the root serves the bundled Baba Voss application. The selected Home path supplies its SDK framing. Home and Settings are named views of this baba. They use the same two-eye mark, SDK, isolated document, browser history and pin actions as other views.
+
+| Framing | Contents |
+| --- | --- |
+| `/` | All personal and project babas, pins and recent views |
+| `/babavoss` | One registered project, identified by its registration name or the checkout directory name |
+| `/personal` | Personal babas and their views |
+| `/settings` | The current host, running version and [release check](installation.md#release-status) |
+
+Home shows a project list beside the views and babas. Each registered project has a link and a count of its babas. All babas and Personal are separate choices. Long lists support project search. On narrow screens the selected project opens the same list. All babas shows the source of each baba. A project with no babas remains selectable and has an empty list.
+
+The Projects heading includes Add project even when the list is empty. The host desktop supplies the folder. Home shows the folder, discovered baba count and editable registration name. Confirmation adds the project and selects its URL. Cancellation leaves the registry unchanged. A folder already registered opens under its existing name.
+
+Settings preserves an optional project or personal selection in its query for the return to Home. An unknown project or invalid combination has an explicit recovery action. Search text stays local. Each tab has its own framing. Selecting a project changes the list inside Home. The HUD picker remains global.
 
 ## Picker
 
-The root URL opens the picker. Ctrl+K or ⌘K and the current view open the same picker over the running document. Dismissing it preserves unfinished input. The [object map](objects.md) describes the two kinds of result.
+The mark, Ctrl+K or ⌘K opens the picker over the active baba. Dismissing it preserves unfinished input. The [object map](objects.md) describes the two kinds of result.
 
 | Group | Contents |
 | --- | --- |
+| Open | Other babas still open in this tab, most recently active first, each at its last framing |
 | Pinned | Personal views, with any observed changes or attention on their rows |
-| Recent | The latest unpinned views, with older visits available through search |
+| Recent | The latest unpinned views outside the built-in baba, with older visits available through search |
 | Babas | Installed applications. A baba with multiple views opens its list. A single view opens directly. |
+| Baba Voss | The built-in baba’s named views. Home omits this group from its own unfiltered results. |
 
-Search includes named views without a prior visit. Within a baba the picker lists pins and its predefined views. Arrow keys move the selection and Enter opens it. Escape clears a query, returns from a baba or dismisses the picker, in that order. A missing baba leaves its pins removable.
+Open is specific to the floating HUD. It excludes the current baba, whose view is in the footer. A URL listed in Open is omitted from subsequent groups of views. Closing or reloading the tab clears Open. Search includes named views without a prior visit. Within a baba the picker lists pins and its predefined views. Arrow keys move the selection and Enter opens it. Escape clears a query, returns from a baba or dismisses the picker, in that order. A missing baba leaves its pins removable.
+
+Hovering or focusing an icon reveals its action. The floating mark and picker results expose a context menu through secondary click or Shift+F10. View actions use the selected URL even when another view is open. The browser handles modified link clicks and text editing menus.
 
 ## Pins
 
@@ -48,7 +71,7 @@ For example, the explorer observes a pinned question after a weekly report arriv
     {
       "key": "education-decline",
       "reason": "Two education articles lost readers for a third week.",
-      "url": "/b/personal/editorial/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47"
+      "url": "/personal/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47"
     }
   ]
 }

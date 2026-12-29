@@ -1,13 +1,16 @@
-// Command voss composes a personal browser bound to this checkout and loopback.
+// Command voss composes a loopback browser for a checkout or installed personal registry.
 package main
 
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -17,9 +20,13 @@ import (
 
 	web "github.com/alanremarc/babavoss/host/internal/adapters/inbound/player"
 	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/local"
+	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/updater"
 	"github.com/alanremarc/babavoss/host/internal/app/player"
 	"github.com/alanremarc/babavoss/hud"
+	"github.com/alanremarc/babavoss/skills"
 )
+
+var version = "dev"
 
 func main() {
 	if err := run(); err != nil {
@@ -29,37 +36,98 @@ func main() {
 }
 
 func run() error {
-	root, err := os.Getwd()
-	if err != nil {
-		return err
+	action := "serve"
+	if len(os.Args) > 1 {
+		action = os.Args[1]
 	}
-	data := os.Getenv("BABAVOSS_DATA")
-	if data == "" {
-		data = filepath.Join(root, ".local", "voss")
-	}
-	data, err = filepath.Abs(data)
-	if err != nil {
-		return err
+	switch action {
+	case "version":
+		fmt.Println(version)
+		return nil
+	case "export-skills":
+		if len(os.Args) != 3 {
+			return fmt.Errorf("usage: voss export-skills <new directory>")
+		}
+		if err := os.Mkdir(os.Args[2], 0700); err != nil {
+			return err
+		}
+		if err := os.CopyFS(os.Args[2], skills.Files); err != nil {
+			return err
+		}
+		assets, err := fs.Sub(hud.Files, "dist/starter")
+		if err != nil {
+			return err
+		}
+		return os.CopyFS(filepath.Join(os.Args[2], "baba-ui", "assets", "starter", "assets", "build"), assets)
+	case "check-https":
+		if len(os.Args) != 3 {
+			return fmt.Errorf("usage: voss check-https <directory>")
+		}
+		config, err := local.ReadHTTPS(os.Args[2])
+		if err != nil {
+			return err
+		}
+		if config == nil {
+			return fmt.Errorf("no HTTPS configuration")
+		}
+		fmt.Println(config.Origin.String())
+		return nil
+	case "serve", "list", "token", "origin":
+	default:
+		return fmt.Errorf("usage: voss serve | list | origin | version | token | check-https <directory> | export-skills <new directory>")
 	}
 	port := os.Getenv("BABAVOSS_PORT")
 	if port == "" {
 		port = "7788"
 	}
-	action := "serve"
-	if len(os.Args) > 1 {
-		action = os.Args[1]
+	data := os.Getenv("VOSS_HOME")
+	var apps *local.Apps
+	var err error
+	if data != "" {
+		if !filepath.IsAbs(data) {
+			return fmt.Errorf("VOSS_HOME must be absolute")
+		}
+		apps, err = local.DiscoverPersonal(data)
+	} else {
+		root, e := os.Getwd()
+		if e != nil {
+			return e
+		}
+		data = os.Getenv("BABAVOSS_DATA")
+		if data == "" {
+			data = filepath.Join(root, ".local", "voss")
+		}
+		data, e = filepath.Abs(data)
+		if e != nil {
+			return e
+		}
+		apps, err = local.Discover(root, data)
 	}
-	if action != "serve" && action != "list" && action != "token" {
-		fmt.Println("voss serve | list | token   ·   run from the project root")
-		return nil
-	}
-	apps, err := local.Discover(root, data)
 	if err != nil {
 		return err
 	}
-	if action == "list" {
+	home, err := fs.Sub(hud.Files, "dist/home")
+	if err != nil {
+		return err
+	}
+	if err := apps.IncludeHome(home); err != nil {
+		return err
+	}
+	secure, tlsErr := local.ReadHTTPS(filepath.Join(data, "https"))
+	if action == "list" || action == "origin" {
+		if tlsErr != nil {
+			return tlsErr
+		}
+		origin := "http://127.0.0.1:" + port
+		if secure != nil {
+			origin = secure.Origin.String()
+		}
+		if action == "origin" {
+			fmt.Println(origin)
+			return nil
+		}
 		for _, app := range apps.List() {
-			fmt.Printf("http://127.0.0.1:%s/b/%s\t%s\n", port, app.ID, app.Title)
+			fmt.Printf("%s%s\t%s\n", origin, app.Path, app.Title)
 		}
 		return nil
 	}
@@ -104,16 +172,46 @@ func run() error {
 		return err
 	}
 	defer db.Close()
-	base := "http://" + ln.Addr().String()
-	core := &player.Player{Applications: apps, Data: db}
-	access := &player.Access{Dialog: local.Desktop{}, Store: db}
-	srv := http.Server{Handler: web.Handler(core, hud.Files, ln.Addr().String(), token, access), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
-	fmt.Printf("Voss %s/  ·  request access in the browser\n", base)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	go func() { <-ctx.Done(); srv.Close() }()
-	if err = srv.Serve(ln); err == http.ErrServerClosed {
-		return nil
+	if err := db.MigrateLinks(apps); err != nil {
+		return err
 	}
-	return err
+	base := url.URL{Scheme: "http", Host: ln.Addr().String()}
+	core := &player.Player{Applications: apps, Data: db, Version: version, Updates: updater.New(updater.Options{})}
+	access := &player.Access{Dialog: local.Desktop{}, Store: db}
+	server := func(origin url.URL) *http.Server {
+		scope := ""
+		if origin.Scheme == "https" {
+			scope = origin.String()
+		}
+		return &http.Server{Handler: web.Handler(core, hud.Files, origin, token, access.At(scope)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
+	}
+	srv := server(base)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	done := make(chan error, 2)
+	preferred := base.String()
+	if secure != nil {
+		var listener net.Listener
+		listener, tlsErr = net.Listen("tcp4", net.JoinHostPort("127.0.0.1", secure.ListenPort))
+		if tlsErr == nil {
+			defer listener.Close()
+			preferred = secure.Origin.String()
+			https := server(secure.Origin)
+			defer https.Close()
+			https.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{secure.Certificate}}
+			go func() { done <- https.ServeTLS(listener, "", "") }()
+		}
+	}
+	if tlsErr != nil {
+		fmt.Fprintln(os.Stderr, "Voss HTTPS unavailable:", tlsErr)
+	}
+	fmt.Printf("Voss %s/  ·  request access in the browser\n", preferred)
+	defer srv.Close()
+	go func() { done <- srv.Serve(ln) }()
+	select {
+	case <-ctx.Done():
+		return nil
+	case err := <-done:
+		return err
+	}
 }

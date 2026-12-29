@@ -5,7 +5,7 @@
 
 @font-face {
   font-family: "Inter Variable";
-  src: url("/voss/inter.woff2") format("woff2");
+  src: url("/_/inter.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
@@ -45,4 +45,20 @@
 /* Match the background immediately when the OS switches palettes. */
 [data-changing-theme] * {
   transition: none !important;
+}
+
+/* Paint the document in the desktop palette before the deferred React entrypoint runs. */
+@media (prefers-color-scheme: dark) {
+  html:not(.dark),
+  html:not(.dark) body {
+    background-color: oklch(0.158 0 0);
+    color-scheme: dark;
+  }
+}
+
+/* No exit animation can intercept a click aimed at the document beneath a menu. */
+[data-slot="dialog-overlay"],
+[data-slot="dialog-content"],
+[data-slot="popover-content"] {
+  animation: none !important;
 }

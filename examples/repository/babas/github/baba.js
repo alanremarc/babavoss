@@ -34,7 +34,7 @@ function observe(frame, items) {
       .map((i) => ({
         key: String(i.number),
         reason: "#" + i.number + " · " + i.title,
-        url: "/b/project/repository/github?issue=" + i.number,
+        url: "./github?issue=" + i.number,
       })),
   }
 }

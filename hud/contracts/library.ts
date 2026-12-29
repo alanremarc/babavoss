@@ -1,5 +1,8 @@
 // The registered babas and personal records that appear together in the library.
+export const HOME_ID = "voss/home"
+
 export interface Baba {
+  path: string
   id: string
   title: string
   detail?: string

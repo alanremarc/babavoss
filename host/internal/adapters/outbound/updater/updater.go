@@ -59,9 +59,16 @@ func New(opts Options) *Client {
 	return &Client{opts: opts}
 }
 
-// Check returns the latest release when it is newer than currentVersion. A build without a version, such as "dev", is
-// older than every release.
-func (c *Client) Check(ctx context.Context, currentVersion string) (*ports.ReleaseInfo, error) {
+type githubRelease struct {
+	TagName     string    `json:"tag_name"`
+	HTMLURL     string    `json:"html_url"`
+	PublishedAt time.Time `json:"published_at"`
+	Assets      []struct {
+		Name string `json:"name"`
+	} `json:"assets"`
+}
+
+func (c *Client) latest(ctx context.Context) (*githubRelease, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	body, err := c.get(ctx, c.opts.APIBaseURL+"/repos/"+c.opts.Repo+"/releases/latest")
@@ -69,13 +76,51 @@ func (c *Client) Check(ctx context.Context, currentVersion string) (*ports.Relea
 		return nil, fmt.Errorf("ask for the latest release: %w", err)
 	}
 	defer body.Close()
-	var release struct {
-		TagName     string    `json:"tag_name"`
-		HTMLURL     string    `json:"html_url"`
-		PublishedAt time.Time `json:"published_at"`
-	}
-	if err := json.NewDecoder(body).Decode(&release); err != nil {
+	var release githubRelease
+	if err := json.NewDecoder(io.LimitReader(body, 2<<20)).Decode(&release); err != nil {
 		return nil, fmt.Errorf("read the latest release: %w", err)
+	}
+	return &release, nil
+}
+
+// CheckVoss reads metadata only. Older releases shipped just the legacy executable.
+func (c *Client) CheckVoss(ctx context.Context, currentVersion string) (string, error) {
+	current, ok := parseVersion(currentVersion)
+	if !ok {
+		return "", errors.New("unknown player version")
+	}
+	release, err := c.latest(ctx)
+	if err != nil {
+		return "", err
+	}
+	latest, ok := parseVersion(release.TagName)
+	if !ok || len(latest.prerelease) > 0 {
+		return "", errors.New("invalid stable release")
+	}
+	if latest.compare(current) <= 0 {
+		return "", nil
+	}
+	var binary, checksums bool
+	for _, asset := range release.Assets {
+		switch asset.Name {
+		case "voss-" + c.opts.GOOS + "-" + c.opts.GOARCH:
+			binary = true
+		case checksumsFile:
+			checksums = true
+		}
+	}
+	if !binary || !checksums {
+		return "", nil
+	}
+	return strings.TrimPrefix(release.TagName, "v"), nil
+}
+
+// Check returns the latest release when it is newer than currentVersion. A build without a version, such as "dev", is
+// older than every release.
+func (c *Client) Check(ctx context.Context, currentVersion string) (*ports.ReleaseInfo, error) {
+	release, err := c.latest(ctx)
+	if err != nil {
+		return nil, err
 	}
 	latest, ok := parseVersion(release.TagName)
 	if !ok {

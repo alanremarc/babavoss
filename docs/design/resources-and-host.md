@@ -44,6 +44,12 @@ A grant identifies the registered application, its trusted source, the operation
 
 The SDK connection exposes only the operations available to that document. A denied or unavailable capability produces an explicit result. The host keeps its credentials outside the iframe. A remote client authenticates to the instance and is subject to the same checks. Host records can identify the caller, operation, resource and outcome while omitting sensitive payloads.
 
+### Home capabilities
+
+Only the embedded Home document can request the desktop folder chooser (`chooseProject`) and confirm a project (`addProject`) through SDK writes. The chooser returns a preview and a temporary selection ID. Confirmation accepts the ID and registration name. The host resolves the directory from its pending selection. A new selection replaces the previous one, and an expired or consumed ID cannot register a project. The folder path stays out of URLs, pins and visits.
+
+The embedded `voss/home` document has SDK reads for `environment` (registry metadata, project names and personal library records), `version` and `updates`. Its HUD operations can request a pin editor, copy a view link, unpin or refresh an observation. A library change invalidates the displayed snapshot. The document receives neither browser credentials nor other applications’ private storage or asset handles. The host identifies the calling application through its active channel. Naming a project in a frame grants no file access.
+
 ## Optional host functions
 
 A baba can supply `baba.js` alongside `index.html`. Voss invokes its functions on demand with explicit inputs and scoped host access. No running browser, persistent JavaScript context or per-view database is required.
