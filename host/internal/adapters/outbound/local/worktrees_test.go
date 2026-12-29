@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
 func TestWorktreeViews(t *testing.T) {
@@ -62,7 +64,7 @@ func TestWorktreeViews(t *testing.T) {
 				t.Fatal(name)
 			}
 			_, tree, _ := strings.Cut(id, "@")
-			return apps.Execute(ctx, tool, tree, "test", json.RawMessage("{}"))
+			return apps.Execute(ctx, tool, tree, domain.Invocation{ID: "test"}, json.RawMessage("{}"))
 		})
 		if err != nil || observed.Title != want {
 			t.Fatal(observed, err)
@@ -88,7 +90,7 @@ func TestWorktreeViews(t *testing.T) {
 	}
 	check(id, "changed")
 	git("worktree", "remove", "--force", moved)
-	if _, err := apps.Execute(ctx, apps.Tools("project")[0], "picker", "test", json.RawMessage("{}")); err == nil || len(apps.Checkouts(ctx)) != 1 {
+	if _, err := apps.Execute(ctx, apps.Tools("project")[0], "picker", domain.Invocation{ID: "test"}, json.RawMessage("{}")); err == nil || len(apps.Checkouts(ctx)) != 1 {
 		t.Fatal("removed checkout fell back to the registered project")
 	}
 }

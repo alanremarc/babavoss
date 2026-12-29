@@ -13,7 +13,10 @@ export interface BrowserSDK {
     update(patch: Patch, options?: { replace?: boolean }): Promise<void>
   }
   hud: { describe(value: Description, frame?: Frame): Promise<boolean>; dirty(value: boolean): Promise<void> }
+  /** Opens another baba, or a page of another site in a new tab after a click. */
   open(url: string): Promise<void>
+  /** The package of this document, with the version of its tools. */
+  skill?: { name: string; version: string }
   invoke<T>(name: string, input: unknown, version: string): Promise<T>
   host: { read<T>(name: string, input?: unknown): Promise<T>; write<T>(name: string, input: unknown): Promise<T> }
   storage: { get<T>(name: string): Promise<T | null>; set(name: string, value: unknown): Promise<void> }

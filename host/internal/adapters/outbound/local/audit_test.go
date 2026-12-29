@@ -86,7 +86,7 @@ func TestAuditGrantsAreIndependent(t *testing.T) {
 	if err := os.Remove(prefix + ".audit.sha256"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := apps.Execute(t.Context(), op, "", "test", json.RawMessage("{}")); !errors.Is(err, domain.ErrToolDenied) {
+	if _, err := apps.Execute(t.Context(), op, "", domain.Invocation{ID: "test"}, json.RawMessage("{}")); !errors.Is(err, domain.ErrToolDenied) {
 		t.Fatal(err)
 	}
 }

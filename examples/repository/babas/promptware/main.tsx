@@ -1,11 +1,15 @@
 // Find instructions, follow skill references and address precise source passages.
-import { tools } from "../../dist/client.ts"
+import type skill from "../../tools/index.ts"
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { List, RefreshCw } from "lucide-react"
 import {
   Button,
+  client,
+  cn,
+  field,
   Inline,
   JumpList,
+  mount,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -15,9 +19,6 @@ import {
   Segmented,
   Stack,
   Text,
-  cn,
-  field,
-  mount,
   update,
   useDescription,
   useFrame,
@@ -29,6 +30,8 @@ import type { SkillBaba } from "./navigation.tsx"
 import { Navigation, openFile } from "./navigation.tsx"
 import { Reading } from "./reading.tsx"
 import "./promptware.css"
+
+const tools = client<typeof skill>()
 
 const empty: Record<string, string> = {}
 

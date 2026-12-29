@@ -21,7 +21,7 @@ import {
   lasting,
   update,
 } from "voss"
-import { tools } from "../../dist/client.ts"
+import { tools } from "./tools.ts"
 import { isBad } from "./calls.ts"
 import type { Call, Problem } from "./calls.ts"
 import { caller, count, operation, outcome, reason, reasons } from "./wording.ts"

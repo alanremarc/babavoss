@@ -1,4 +1,5 @@
 // Each isolated document receives one browser SDK and one private reply channel.
+import { failure } from "../core/failures.ts"
 import { isHomeKey } from "../core/keys.ts"
 import type { BrowserSDK, Frame } from "../contracts/sdk.ts"
 
@@ -49,6 +50,7 @@ port.onmessage = ({
   opening?: number
   resumed?: boolean
   libraryChanged?: boolean
+  filesChanged?: boolean
   generation: number
   id: number
   value: unknown
@@ -56,6 +58,10 @@ port.onmessage = ({
 }>) => {
   if (data.libraryChanged) {
     window.dispatchEvent(new Event("voss:library"))
+    return
+  }
+  if (data.filesChanged) {
+    window.dispatchEvent(new Event("voss:changed"))
     return
   }
   if (data.frame) {
@@ -70,7 +76,7 @@ port.onmessage = ({
   const request = pending.get(data.id)
   if (!request) return
   pending.delete(data.id)
-  if (data.error) request.fail(new Error(data.error))
+  if (data.error) request.fail(failure(data.error))
   else request.ok(data.value)
 }
 const sdk: BrowserSDK = {

@@ -1,6 +1,7 @@
 // Mount a React baba against the host-injected SDK, keeping navigation and reads scoped to its document.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import type { BrowserSDK, Description, Frame, Patch } from "../contracts/sdk.ts"
+import type { Client, Package } from "../contracts/tools.ts"
 
 /** The connection to Voss, for what the hooks below do not cover. */
 export const voss: BrowserSDK = window.voss
@@ -22,6 +23,26 @@ export function update(patch: Patch, replace = false) {
   void voss.frame.update(patch, { replace })
 }
 
+/** The tools of this package, typed by their declaration: `client<typeof skill>()` with `import type skill from "../../tools/index.ts"`. */
+export function client<T extends Package>() {
+  const methods = (group: string) =>
+    new Proxy(
+      {},
+      {
+        get:
+          (_, method) =>
+          (input: unknown = {}) =>
+            call(group + "." + String(method), input),
+      }
+    )
+  return new Proxy({}, { get: (_, group) => methods(String(group)) }) as Client<T>
+}
+function call(name: string, input: unknown) {
+  const { skill } = voss
+  if (!skill) throw Error("Only a baba with a main.tsx has tools")
+  return voss.invoke(skill.name + "." + name, input, skill.version)
+}
+
 /** Names the current view for the HUD and its pins. */
 export function useDescription(frame: Frame, value: Description) {
   const serialized = JSON.stringify(value)
@@ -37,7 +58,7 @@ export interface Resource<T> {
   busy: boolean
   waiting: boolean
 }
-/** Reads data and reads it again when `key` changes. `busy` is every read, `waiting` one slow enough to show. */
+/** Reads data and reads it again when `key` changes or a watched file does. `busy` is every read, `waiting` one slow enough to show. */
 export function useResource<T>(load: () => Promise<T>, key = "default") {
   const [reload, setReload] = useState(0)
   const [result, setResult] = useState<Resource<T>>({ key, busy: true, waiting: false })
@@ -47,8 +68,13 @@ export function useResource<T>(load: () => Promise<T>, key = "default") {
     function resume() {
       if (Date.now() >= staleAt.current) setReload((n) => n + 1)
     }
+    const changed = () => setReload((n) => n + 1)
     window.addEventListener("voss:resume", resume)
-    return () => window.removeEventListener("voss:resume", resume)
+    window.addEventListener("voss:changed", changed)
+    return () => {
+      window.removeEventListener("voss:resume", resume)
+      window.removeEventListener("voss:changed", changed)
+    }
   }, [])
   useEffect(() => {
     let current = true

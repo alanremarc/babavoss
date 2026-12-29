@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -65,12 +66,17 @@ func githubSnapshot(ctx context.Context, s domain.Source, input json.RawMessage)
 }
 
 // commandResult runs a declared program in the project. Its input arrives on standard input, never as an argument.
-func commandResult(ctx context.Context, root string, run []string, input json.RawMessage) (json.RawMessage, error) {
+// An object that holds only `error` is a refusal in the words of the program.
+func commandResult(ctx context.Context, root string, run []string, caller string, input json.RawMessage) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, run[0], run[1:]...)
 	cmd.Dir = root
 	cmd.Stdin = bytes.NewReader(input)
+	if caller != "cli" {
+		caller = "baba"
+	}
+	cmd.Env = append(os.Environ(), "VOSS_CALLER="+caller)
 	// A program that leaves a child behind must not hold the call open.
 	cmd.WaitDelay = time.Second
 	stdout, err := cmd.StdoutPipe()
@@ -90,6 +96,11 @@ func commandResult(ctx context.Context, root string, run []string, input json.Ra
 	}
 	if wait != nil || !json.Valid(data) {
 		return nil, domain.ErrSourceUnavailable
+	}
+	var said map[string]json.RawMessage
+	var reason string
+	if json.Unmarshal(data, &said) == nil && len(said) == 1 && json.Unmarshal(said["error"], &reason) == nil && reason != "" {
+		return nil, domain.Refusal(reason)
 	}
 	return data, nil
 }

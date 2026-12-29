@@ -267,8 +267,15 @@ function Browser({
         })
         return true
       }
-      case "open":
-        return navigate(m.url)
+      case "open": {
+        const target = new URL(m.url, location.href)
+        if (target.origin === location.origin) return navigate(m.url)
+        if (!/^https?:$/.test(target.protocol)) throw Error("Only web pages can be opened")
+        // The click in the document counts here too. Without one a baba could send people, or what it knows, away.
+        if (!navigator.userActivation.isActive) throw Error("Another site opens on a click")
+        window.open(target, "_blank", "noopener")
+        return
+      }
       case "browse":
         return browse()
       case "invoke":

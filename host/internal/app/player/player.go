@@ -122,6 +122,8 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			return nil, errors.New("Choose a project folder first")
 		}
 		return true, p.AddProject(project.Selection, project.Name)
+	case "changes":
+		return p.Changes(ctx, id, r.Version)
 	case "invoke":
 		return p.fromBaba(ctx, "browser", id, r.Name, r.Version, r.Value)
 	case "resource":

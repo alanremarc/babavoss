@@ -37,6 +37,7 @@ type Baba struct {
 	Project     string      `json:"project,omitempty"`
 	Folder      string      `json:"folder"`
 	Observer    bool        `json:"observer"`
+	Watches     bool        `json:"watches,omitempty"`
 }
 
 type ProjectChoice struct {

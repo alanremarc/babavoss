@@ -1,53 +1,29 @@
-// Compile explicitly selected, trusted skills into data-only discovery metadata and separate client bindings.
+// Compile explicitly selected, trusted skills into data-only discovery metadata.
 import { createHash } from "node:crypto"
 import { mkdir, writeFile } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import type { Contract, Package } from "../hud/contracts/tools.ts"
+import * as contract from "../hud/contracts/tools.ts"
+import type { Package } from "../hud/contracts/tools.ts"
 
 /** A source that needs a grant beyond the one for its package. */
 export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes" | "command"
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
+// A package of another project imports the contract by the same name.
+const contractFile = resolve(import.meta.dir, "../hud/contracts/tools.ts")
+Bun.plugin({
+  name: "contract",
+  setup: (build) => void build.module("@voss/tools", () => ({ exports: contract, loader: "object" })),
+})
 
-function typeOf(shape: Contract["output"]): string {
-  if (typeof shape === "string") return shape
-  if ("nullable" in shape) return typeOf(shape.nullable) + " | null"
-  if ("record" in shape) return "Record<string, " + typeOf(shape.record) + ">"
-  if ("array" in shape) return "Array<" + typeOf(shape.array) + ">"
-  return (
-    "{ " +
-    Object.entries(shape.fields)
-      .map(([k, v]) => JSON.stringify(k) + ": " + typeOf(v))
-      .join(", ") +
-    " }"
-  )
-}
-
-function client(pkg: string, tools: Package["tools"], digest: string) {
-  const groups = new Map<string, string[]>()
+function check(tools: Package["tools"]) {
   for (const [name, { spec }] of Object.entries(tools)) {
     const [group, method, ...rest] = name.split(".")
     if (!group || !method || rest.length || !slug.test(group) || !slug.test(method))
       throw Error("Expected group.method: " + name)
-    const inputs = Object.entries(spec.input)
-    const fields = inputs.map(([key, kind]) => {
+    for (const key of Object.keys(spec.input))
       if (!slug.test(key) || key === "help") throw Error("Invalid input name: " + key)
-      return JSON.stringify(key) + (kind.endsWith("?") ? "?" : "") + ": " + kind.replace("?", "")
-    })
-    if (!spec.babas?.length) continue
-    const arg = fields.length
-      ? "input: { " + fields.join(", ") + " }" + (inputs.every(([, kind]) => kind.endsWith("?")) ? " = {}" : "")
-      : ""
-    const line = `    "${method}": (${arg}) => window.voss.invoke<${typeOf(spec.output)}>("${pkg}.${name}", ${arg ? "input" : "{}"}, version),`
-    groups.set(group, [...(groups.get(group) ?? []), line])
   }
-  if (!groups.size) return "// This skill has no browser operations.\nexport const tools = {}\n"
-  return `// Generated from tools/index.ts. No implementation code is included.
-const version = "${digest}"
-export const tools = {
-${Array.from(groups, ([group, lines]) => '  "' + group + '": {\n' + lines.join("\n") + "\n  },").join("\n")}
-}
-`
 }
 
 /** Where an approval is written. Without one the package is only generated. */
@@ -71,6 +47,7 @@ export async function buildTools(folder: string, grant?: Grant, capabilities: Ca
       {
         name: "entry",
         setup(build) {
+          build.onResolve({ filter: /^@voss\/tools$/ }, () => ({ path: contractFile }))
           build.onResolve({ filter: /^voss:entry$/ }, () => ({ path: "entry", namespace: "voss" }))
           build.onLoad({ filter: /.*/, namespace: "voss" }, () => ({
             contents: `import skill from ${JSON.stringify(entry)}\nglobalThis.__skill = skill`,
@@ -83,14 +60,13 @@ export async function buildTools(folder: string, grant?: Grant, capabilities: Ca
   if (!bundle.success) throw new AggregateError(bundle.logs, "Tool build failed")
   if (bundle.outputs.length !== 1) throw Error("Expected one self-contained tool bundle")
   const code = await bundle.outputs[0]!.text()
+  check(definition.tools)
   const tools = Object.fromEntries(Object.entries(definition.tools).map(([name, { spec }]) => [name, spec]))
   const manifest = JSON.stringify({ format: 1, tools, babas: definition.babas, code })
   const digest = createHash("sha256").update(manifest).digest("hex")
-  const binding = client(pkg, definition.tools, digest)
   const out = join(dir, "dist")
   await mkdir(out, { recursive: true })
   await writeFile(join(out, "tools.json"), manifest)
-  await writeFile(join(out, "client.ts"), binding)
   if (grant) {
     const grants = join(grant.grants, grant.scope, area)
     await mkdir(grants, { recursive: true })

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,8 +24,10 @@ type observerCase struct{ Field, Equals, Tool string }
 type binding struct {
 	ObserveWhen            []observerCase
 	Title, Detail, Observe string
-	Checkout               bool
-	version                string
+	// Files and folders of the project whose change makes the baba read again.
+	Watch    []string
+	Checkout bool
+	version  string
 }
 
 type operation struct {
@@ -131,6 +134,11 @@ func (a *Apps) discoverTools(loc location, pkg string) (map[string]binding, erro
 		if !slug.MatchString(name) || meta.Title == "" {
 			return nil, fmt.Errorf("invalid baba binding for %s", pkg)
 		}
+		for _, path := range meta.Watch {
+			if !fs.ValidPath(path) || path == "." || len(meta.Watch) > 16 {
+				return nil, fmt.Errorf("invalid path to watch for %s", name)
+			}
+		}
 		validate := func(tool string) bool {
 			spec, ok := manifest.Tools[tool]
 			return ok && !spec.Source.Writes() && spec.Source.Capability() == "" && slices.Contains(spec.Babas, name) && spec.Accepts(json.RawMessage("{}"))
@@ -185,7 +193,7 @@ func (a *Apps) directory(scope, tree string) []directoryItem {
 	return items
 }
 
-func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt string, input json.RawMessage) (json.RawMessage, error) {
+func (a *Apps) Execute(parent context.Context, t domain.Tool, tree string, call domain.Invocation, input json.RawMessage) (json.RawMessage, error) {
 	limit := 10 * time.Second
 	if t.Source.Kind == "command" {
 		limit = 35 * time.Second
@@ -222,12 +230,12 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 	case "github":
 		source, err = githubSnapshot(ctx, t.Source, input)
 	case "command":
-		source, err = commandResult(ctx, root, t.Source.Run, input)
+		source, err = commandResult(ctx, root, t.Source.Run, call.Interface, input)
 	case "audit":
 		if a.Audit == nil {
 			return nil, domain.ErrSourceUnavailable
 		}
-		source, err = a.Audit.history(t.Scope, attempt)
+		source, err = a.Audit.history(t.Scope, call.ID)
 	case "threads":
 		source, err = a.Threads.history(ctx, root, t.Source, input)
 	case "notes":
@@ -240,7 +248,8 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 	case "tracked":
 		source, err = tracked(ctx, root, t.Source)
 	}
-	if errors.Is(err, domain.ErrInvalidInput) || errors.Is(err, domain.ErrSnapshotLimit) {
+	var refusal domain.Refusal
+	if errors.Is(err, domain.ErrInvalidInput) || errors.Is(err, domain.ErrSnapshotLimit) || errors.As(err, &refusal) {
 		return nil, err
 	}
 	if err != nil {

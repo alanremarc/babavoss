@@ -4,10 +4,13 @@ package local
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
 const prompt = "project/repository/promptware"
@@ -49,7 +52,7 @@ func TestIndependentToolGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixture(t, filepath.Join(root, "examples/repository/dist/tools.json"), fixture+" ")
-	if _, err := apps.Execute(t.Context(), tool, "", "test", json.RawMessage("{}")); err == nil || err.Error() != "tool version changed" {
+	if _, err := apps.Execute(t.Context(), tool, "", domain.Invocation{ID: "test"}, json.RawMessage("{}")); err == nil || err.Error() != "tool version changed" {
 		t.Fatal(err)
 	}
 	changed, err := Discover(root, data)
@@ -60,7 +63,7 @@ func TestIndependentToolGrant(t *testing.T) {
 
 func TestCommandNeedsItsOwnGrant(t *testing.T) {
 	root, data := t.TempDir(), t.TempDir()
-	const declared = `{"format":1,"code":"globalThis.__skill={tools:{'deck.save':{run:(input,s)=>s.said+input.name}}}","tools":{"deck.save":{"description":"save","input":{"name":"string"},"output":"string","source":{"kind":"command","run":["sh","save.sh"],"write":true},"babas":["deck"],"cli":true}},"babas":{"deck":{"title":"Deck"}}}`
+	const declared = `{"format":1,"code":"globalThis.__skill={tools:{'deck.save':{run:(input,s)=>s.said+input.name}}}","tools":{"deck.save":{"description":"save","input":{"name":"string"},"output":"string","source":{"kind":"command","run":["sh","save.sh"],"write":true},"babas":["deck"],"cli":true}},"babas":{"deck":{"title":"Deck","watch":["deck.json","notes"]}}}`
 	pin := fmt.Sprintf("%x", sha256.Sum256([]byte(declared)))
 	writeFixture(t, filepath.Join(root, ".agents/skills/cards/dist/tools.json"), declared)
 	writeFixture(t, filepath.Join(root, ".agents/skills/cards/babas/deck/main.tsx"), "")
@@ -82,15 +85,54 @@ func TestCommandNeedsItsOwnGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	tool := apps.Tools("studio")[0]
-	result, err := apps.Execute(t.Context(), tool, "", "test", json.RawMessage(`{"name":"$(id)"}`))
+	result, err := apps.Execute(t.Context(), tool, "", domain.Invocation{ID: "test"}, json.RawMessage(`{"name":"$(id)"}`))
 	saved, _ := os.ReadFile(filepath.Join(root, "saved"))
 	if err != nil || string(result) != `"kept $(id)"` || string(saved) != `{"name":"$(id)"}`+"\n" {
 		t.Fatal(err, string(result), string(saved))
 	}
+	writeFixture(t, filepath.Join(root, "save.sh"), `echo "{\"error\":\"Asked by $VOSS_CALLER\"}"`)
+	var refusal domain.Refusal
+	if _, err := apps.Execute(t.Context(), tool, "", domain.Invocation{Interface: "browser"}, json.RawMessage(`{"name":"a"}`)); !errors.As(err, &refusal) || refusal != "Asked by baba" {
+		t.Fatal(err)
+	}
 	for _, script := range []string{"exit 1", "echo no", "head -c 6000000 /dev/zero"} {
 		writeFixture(t, filepath.Join(root, "save.sh"), script)
-		if _, err := apps.Execute(t.Context(), tool, "", "test", json.RawMessage(`{"name":"a"}`)); err == nil {
+		if _, err := apps.Execute(t.Context(), tool, "", domain.Invocation{ID: "test"}, json.RawMessage(`{"name":"a"}`)); err == nil {
 			t.Fatal("accepted", script)
 		}
+	}
+}
+
+func TestWatchedFilesChange(t *testing.T) {
+	root, data := t.TempDir(), t.TempDir()
+	const declared = `{"format":1,"code":"globalThis.__skill={tools:{'deck.read':{run:()=>1}}}","tools":{"deck.read":{"description":"read","input":{},"output":"number","source":{"kind":"none"},"babas":["deck"]}},"babas":{"deck":{"title":"Deck","watch":["deck.json","notes"]}}}`
+	writeFixture(t, filepath.Join(root, "skills/cards/dist/tools.json"), declared)
+	writeFixture(t, filepath.Join(root, "skills/cards/babas/deck/main.tsx"), "")
+	writeFixture(t, filepath.Join(data, "grants/studio/skills/cards.sha256"), fmt.Sprintf("%x", sha256.Sum256([]byte(declared))))
+	if os.Mkdir(filepath.Join(data, "projects"), 0700) != nil || os.Symlink(root, filepath.Join(data, "projects", "studio")) != nil {
+		t.Fatal("registration")
+	}
+	apps, err := DiscoverPersonal(data)
+	if err != nil || !apps.List()[0].Watches {
+		t.Fatal(err)
+	}
+	const id = "studio/cards/deck"
+	before, err := apps.Changes(t.Context(), id, "")
+	if err != nil || before == "" {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"deck.json", "notes/deep/first.md"} {
+		told := make(chan string)
+		go func() { stamp, _ := apps.Changes(t.Context(), id, before); told <- stamp }()
+		writeFixture(t, filepath.Join(root, "elsewhere"), name)
+		writeFixture(t, filepath.Join(root, name), name)
+		after := <-told
+		if after == before {
+			t.Fatal("missed", name)
+		}
+		before = after
+	}
+	if _, err := apps.Changes(t.Context(), "studio/cards/other", ""); err == nil {
+		t.Fatal("watched for an unknown baba")
 	}
 }

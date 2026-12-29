@@ -1,7 +1,7 @@
 // Documents of the open babas, stacked and kept laid out so that a switch only changes which one is visible.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { HOME_ID, type LibraryRecord } from "../contracts/library.ts"
-import { connect } from "../adapters/player.ts"
+import { connect, run } from "../adapters/player.ts"
 import type { BridgeMessage, Installed } from "../adapters/player.ts"
 import { address } from "../core/library.ts"
 import { cn } from "../ui/cn.ts"
@@ -51,6 +51,28 @@ function Surface({ app, active, visible, url, rows, handle, changed, reveal }: S
   useLayoutEffect(() => {
     if (app.id === HOME_ID) bridge.current?.invalidateLibrary()
   }, [rows, app])
+  // The stamp of the watched files as the document last read them. It survives while another baba is on screen.
+  const files = useRef("")
+  useEffect(() => {
+    if (!active || !app.watches || !loaded) return
+    const stop = new AbortController()
+    async function follow() {
+      while (!stop.signal.aborted) {
+        if (document.hidden) {
+          await new Promise((done) =>
+            document.addEventListener("visibilitychange", done, { once: true, signal: stop.signal })
+          )
+          continue
+        }
+        const stamp = await run<string>("changes", { url: address(app), version: files.current }, stop.signal)
+        if (files.current && stamp !== files.current) bridge.current?.filesChanged()
+        files.current = stamp
+      }
+    }
+    // A failure ends the watch. Refresh still works, and the next opening starts it again.
+    follow().catch(() => {})
+    return () => stop.abort()
+  }, [active, loaded, app.path])
   useEffect(() => {
     if (!active || visible || !loaded) return
     // A page without the SDK is ready as soon as it has loaded.

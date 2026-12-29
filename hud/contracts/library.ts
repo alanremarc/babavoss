@@ -14,6 +14,8 @@ export interface Baba {
   folder?: string
   project?: string
   observer?: boolean
+  /** The baba declared files to watch. */
+  watches?: boolean
   views?: readonly { title: string; query: string }[]
 }
 interface Signal {

@@ -18,7 +18,9 @@ type Applications interface {
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
 	Tools(scope string) []domain.Tool
-	Execute(context.Context, domain.Tool, string, string, json.RawMessage) (json.RawMessage, error)
+	Execute(ctx context.Context, tool domain.Tool, tree string, call domain.Invocation, input json.RawMessage) (json.RawMessage, error)
+	// Changes waits until the files a baba declared differ from the stamp it has seen.
+	Changes(ctx context.Context, id, seen string) (string, error)
 	Observe(ctx context.Context, id string, frame map[string]any, read func(name, version string) (any, error)) (domain.Observation, error)
 }
 

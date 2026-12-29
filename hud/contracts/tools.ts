@@ -1,18 +1,26 @@
 // Skill authoring contract. Literal declarations infer both handler and client types.
 type Scalar = "string" | "boolean" | "number"
 type Value<T> = T extends "string" ? string : T extends "boolean" ? boolean : T extends "number" ? number : never
-type Shape = { nullable: Shape } | Scalar | { record: Shape } | { array: Shape } | { fields: Record<string, Shape> }
+type Shape =
+  | Scalar
+  | { one: readonly string[] }
+  | { nullable: Shape }
+  | { record: Shape }
+  | { array: Shape }
+  | { fields: Record<string, Shape> }
 type Result<T> = Shape extends T
   ? unknown
-  : T extends { nullable: infer U }
-    ? Result<U> | null
-    : T extends { record: infer R }
-      ? Record<string, Result<R>>
-      : T extends { array: infer E }
-        ? Result<E>[]
-        : T extends { fields: infer F }
-          ? { [K in keyof F]: Result<F[K]> }
-          : Value<T>
+  : T extends { one: readonly (infer W)[] }
+    ? W
+    : T extends { nullable: infer U }
+      ? Result<U> | null
+      : T extends { record: infer R }
+        ? Record<string, Result<R>>
+        : T extends { array: infer E }
+          ? Result<E>[]
+          : T extends { fields: infer F }
+            ? { [K in keyof F]: Result<F[K]> }
+            : Value<T>
 type Inputs = Record<string, Scalar | `${Scalar}?`>
 type Args<T extends Inputs> = {
   [K in keyof T as T[K] extends Scalar ? K : never]: Value<T[K]>
@@ -95,10 +103,18 @@ export interface Contract {
   checkout?: boolean
 }
 
+type Declared<I, O, S> = Omit<Contract, "input" | "output" | "source"> & { input: I; output: O; source: S }
+/** One operation. The handler turns its source into the result. A command that already prints the result needs none. */
+export function tool<
+  const I extends Inputs,
+  const O extends Shape,
+  const S extends Extract<Source, { kind: "command" }>,
+>(spec: Declared<I, O, S>): { spec: Declared<I, O, S>; run: (input: Args<I>, printed: Result<O>) => Result<O> }
 export function tool<const I extends Inputs, const O extends Shape, const S extends Source>(
-  spec: Omit<Contract, "input" | "output" | "source"> & { input: I; output: O; source: S },
+  spec: Declared<I, O, S>,
   run: (input: Args<I>, snapshot: Snapshot<S>) => Result<O>
-) {
+): { spec: Declared<I, O, S>; run: (input: Args<I>, snapshot: Snapshot<S>) => Result<O> }
+export function tool(spec: Contract, run: (input: never, snapshot: never) => unknown = (_, printed) => printed) {
   return { spec, run }
 }
 
@@ -109,9 +125,24 @@ export interface Package {
       title: string
       detail?: string
       checkout?: boolean
+      /** Files and folders of the project. When one changes, the open baba reads again. */
+      watch?: readonly string[]
       observe?: string
       observeWhen?: { field: string; equals?: string; tool: string }[]
     }
   >
   tools: Record<string, { spec: Contract; run: (input: never, snapshot: never) => unknown }>
+}
+
+type Call<T> = T extends { spec: { input: infer I extends Inputs; output: infer O } }
+  ? {} extends Args<I>
+    ? (input?: Args<I>) => Promise<Result<O>>
+    : (input: Args<I>) => Promise<Result<O>>
+  : never
+type Named<T extends Package> = keyof T["tools"] & string
+/** The tools of a package as its babas call them: `tools.films.list()`. */
+export type Client<T extends Package> = {
+  readonly [G in Named<T> extends infer K ? (K extends `${infer Group}.${string}` ? Group : never) : never]: {
+    readonly [K in Named<T> as K extends `${G}.${infer Method}` ? Method : never]: Call<T["tools"][K]>
+  }
 }

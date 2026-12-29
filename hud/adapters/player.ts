@@ -33,8 +33,8 @@ export async function request<T>(
   }
   return res.status === 204 ? (true as T) : res.json()
 }
-export function run<T = unknown>(op: string, params: Record<string, unknown> = {}) {
-  return request<T>("/_/api/run", { op, url: here(), ...params })
+export function run<T = unknown>(op: string, params: Record<string, unknown> = {}, signal?: AbortSignal) {
+  return request<T>("/_/api/run", { op, url: here(), ...params }, {}, signal)
 }
 export const records = () => run<LibraryRecord[]>("library")
 
@@ -122,6 +122,9 @@ export function connect(
     connected: () => !!port,
     invalidateLibrary() {
       if (active()) port?.postMessage({ libraryChanged: true })
+    },
+    filesChanged() {
+      port?.postMessage({ filesChanged: true })
     },
     close() {
       window.removeEventListener("message", accept)

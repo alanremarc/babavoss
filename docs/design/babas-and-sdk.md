@@ -49,7 +49,7 @@ Voss serves the selected document in a sandboxed iframe. Each document has a ded
 | `voss.frame.current()` | Snapshot of decoded query fields. One value is a string, repeated values form an ordered list. |
 | `voss.frame.update(patch, options)` | Merge fields, remove keys set to `null` and preserve omitted keys. `replace: true` replaces the current entry. |
 | `voss.frame.subscribe(listener)` | Notify after effective navigation, including Back and Forward. Returns an unsubscribe function. |
-| `voss.open(url)` | Navigate to an addressed view, including another baba. |
+| `voss.open(url)` | Navigate to an addressed view, including another baba. An address of another site opens in a new tab while a click is in effect. |
 | `voss.hud.describe(description, frame)` | Associate a title and optional attention signals with the visit that produced them. Stale descriptions are ignored. |
 | `voss.hud.dirty(value)` | Report unsaved edits. Closing the baba, locking or leaving the page then asks first. |
 | `voss.storage.get/set` | Read and write private data scoped to the installed baba. |

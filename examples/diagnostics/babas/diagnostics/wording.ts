@@ -8,6 +8,7 @@ export const reasons: Record<string, [name: string, next: string]> = {
   invalid_input: ["Invalid input", "Compare the supplied fields with the tool’s help."],
   tool_changed: ["Tool changed", "The installed code differs from the approved version. Restart Voss after a build."],
   source_unavailable: ["Source unavailable", "Check the selected checkout or the upstream service."],
+  refused: ["Refused by the program", "The program behind the tool gave a reason to its caller."],
   invalid_result: ["Invalid result", "The response did not match the tool’s output."],
   revision_conflict: ["Revision conflict", "Another edit was saved first. Reopen the current revision."],
   snapshot_too_large: ["Source too large", "The source exceeded the size limit."],

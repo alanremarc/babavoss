@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -20,6 +21,11 @@ var (
 	ErrSourceUnavailable = errors.New("source unavailable")
 	ErrSnapshotLimit     = errors.New("snapshot too large")
 )
+
+// Refusal is what a program of the project says to the person in place of a result.
+type Refusal string
+
+func (r Refusal) Error() string { return string(r) }
 
 type Invocation struct {
 	ID, Interface, Caller, Scope, Operation, Version, Outcome string
@@ -163,6 +169,7 @@ type Shape struct {
 	kind   string
 	item   *Shape
 	fields map[string]Shape
+	words  []string
 }
 
 func scalar(kind string) bool { return kind == "string" || kind == "number" || kind == "boolean" }
@@ -181,6 +188,10 @@ func (s *Shape) UnmarshalJSON(data []byte) error {
 		case "array", "record", "nullable":
 			s.item = new(Shape)
 			return json.Unmarshal(v, s.item)
+		case "one":
+			if json.Unmarshal(v, &s.words) == nil && len(s.words) > 0 {
+				return nil
+			}
 		case "fields":
 			if json.Unmarshal(v, &s.fields) == nil && s.fields != nil {
 				return nil
@@ -196,6 +207,9 @@ func (s Shape) Matches(v any) bool {
 	switch s.kind {
 	case "nullable":
 		return v == nil || s.item.Matches(v)
+	case "one":
+		word, ok := v.(string)
+		return ok && slices.Contains(s.words, word)
 	case "boolean":
 		_, ok := v.(bool)
 		return ok

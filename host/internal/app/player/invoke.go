@@ -81,9 +81,14 @@ func (p *Player) invoke(ctx context.Context, e evidence, tree, name, version str
 	if !tool.Accepts(input) {
 		return fail("invalid_input")
 	}
-	result, err = p.Execute(ctx, tool, tree, e.ID, input)
+	result, err = p.Execute(ctx, tool, tree, e, input)
 	if err != nil {
+		var refusal domain.Refusal
 		switch {
+		// The history keeps that the program refused. Its words go to the caller alone.
+		case errors.As(err, &refusal):
+			e.Outcome = "refused"
+			return nil, refusal
 		// The caller left before a result arrived. Nothing failed at the source.
 		case errors.Is(ctx.Err(), context.Canceled):
 			return fail("cancelled")

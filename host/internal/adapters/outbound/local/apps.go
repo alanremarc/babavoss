@@ -173,7 +173,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 				baba := domain.Baba{
 					ToolVersion: binding.version,
 					Checkout:    binding.Checkout,
-					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
+					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Watches: len(binding.Watch) > 0, Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(loc.folder(), pkg.Name(), "babas", entry.Name())),
 				}
 				if loc.scope == "project" {

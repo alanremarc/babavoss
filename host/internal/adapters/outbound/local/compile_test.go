@@ -73,7 +73,7 @@ mount(<Star aria-label={label + closing + source + old} />)`)
 	if strings.Contains(page, "moon-icon") || strings.Contains(page, "<!--") {
 		t.Error("the page holds an unused icon or an open comment")
 	}
-	if n := strings.Count(page, "</script>"); n != 4 {
+	if n := strings.Count(page, "</script>"); n != 5 {
 		t.Errorf("the code closes its own script: %d", n)
 	}
 	// The next opening reads the files again, and a mistake is what it shows.

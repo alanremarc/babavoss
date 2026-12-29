@@ -31,13 +31,48 @@ mount(<Topics />)
 
 A folder with an `index.html` is served as it is, together with public files under `assets/`. Use that for a page that needs no framework or brings its own build. It loads `/_/sdk.js` for the calls below.
 
-## Skill tools in this checkout
+## Tools
 
-Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, `github` with a fixed repository and GET endpoint, or `command` with `run: ["bun", "<path from the project>"]`, a program that gets the input as JSON on its standard input and prints JSON. Set `write: true` when it changes something. Let it print a refusal as a result, because a failed run only says that the source is unavailable. An observer can name an empty-input read and select another with `observeWhen`. Commands, audit history, retention, sealed data, agent threads and notes need separate grants. Keep writes out of observers.
+Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, `github` with a fixed repository and GET endpoint, or `command`.  An observer can name an empty-input read and select another with `observeWhen`. Commands, audit history, retention, sealed data, agent threads and notes need separate grants. Keep writes out of observers.
 
-Only build reviewed skill code. The build imports the authoring module with local privileges. For a trusted development package, run `bun run build:tools --checkout examples/<package>` to generate and approve that version. Use `bun run build:tools examples/<package>` to generate without approval. Restart the player after updating tools. Registered projects require independent grants in private storage. From this checkout `bun run build:tools --grant <data directory> <project> <package folder> [command]` builds such a package and grants it there.
+Only build reviewed skill code. The build imports the authoring module with local privileges. Run these in the checkout of Voss, then restart Voss:
 
-Import `{ tools }` from `../../dist/client.ts` in the baba. For example, `await tools.promptware.files({ file: "AGENTS.md" })` invokes the same contract as `voss repository promptware files --file AGENTS.md`. Keep tool implementations out of the web bundle.
+| Package | Command |
+| --- | --- |
+| Of the checkout, trusted | `bun run build:tools --checkout examples/<package>` |
+| Of a registered project | `bun run build:tools --grant <data directory> <project> <absolute package folder> [command]` |
+| Without approval | `bun run build:tools <package folder>` |
+
+The baba takes its calls from the type of the declaration, so nothing is generated and the type checker sees every field:
+
+```ts
+import { client } from "voss"
+import type skill from "../../tools/index.ts"
+export const tools = client<typeof skill>()
+```
+
+`await tools.promptware.files({ file: "AGENTS.md" })` is then the same call as `voss repository promptware files --file AGENTS.md`. Keep tool implementations out of the web bundle.
+
+### A program of the project
+
+A `command` source is the way to data that only code of the project can reach.
+
+```ts
+"films.cut": tool({
+  description: "Cut a film to a length in minutes.",
+  cli: true,
+  babas: ["films"],
+  input: { film: "string", minutes: "number" },
+  output: { fields: { state: { one: ["rough", "locked"] }, due: { nullable: "string" } } },
+  source: { kind: "command", run: ["bun", ".agents/skills/cinema/tools/run.ts", "cut"], write: true },
+})
+```
+
+- The input arrives as JSON on standard input. What the program prints as JSON is the result, and a handler is only needed to change it.
+- Printing `{ "error": "A locked film cannot be cut" }` refuses. The baba gets those words as the message of the error. A crash only says that the source could not be read.
+- `VOSS_CALLER` is `baba` or `cli`, which tells a person from an agent.
+- Set `write: true` when it changes something. A run has 30 seconds and 5 MB.
+- `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh.
 
 ## Direct SDK access
 
@@ -59,8 +94,8 @@ An optional `views.json` next to the page gives Home named entry points. Each en
 
 - Give a view a short, recognizable name with `voss.hud.describe({title}, frame)`. Prefer the selected object or the query that leads to it. Keep private text and credentials out of descriptions.
 - `voss.frame.update({ topic: "art", selected: ["12", "47"], focus: null })` changes the address. Null removes a key. Use a second argument of `{ replace: true }` during continuous gestures.
-- `voss.open(url)` requests a new baba. The HUD can copy the current URL.
+- `voss.open(url)` opens another baba. An address of another site opens in a new tab, on a click. The HUD can copy the current URL.
 - `voss.storage.get(key)` and `voss.storage.set(key, value)` hold private preferences. Keys consist of letters, digits, dot, underscore and hyphen.
-- Use generated bindings for skill operations. The embedded Home document alone uses `voss.host` to access private player controls. Surface denials and conflicts inline.
+- Use the typed client for the tools of a package. The embedded Home document alone uses `voss.host` to access private player controls. Surface denials and conflicts inline.
 
 A private sibling `baba.js` can define a synchronous `function observe(frame, source)` returning `{title, attention: []}`. Each attention entry carries a stable key, reason and root-relative baba URL. The host supplies a read-only snapshot for registered sources. With no source the input is null. A refresh starts from scratch. It is never served.

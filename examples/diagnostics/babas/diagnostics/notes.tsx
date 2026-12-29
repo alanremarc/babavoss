@@ -2,7 +2,7 @@
 import { useState } from "react"
 import { Check } from "lucide-react"
 import { Button, Row, Rows, Section, Text, update, when } from "voss"
-import { tools } from "../../dist/client.ts"
+import { tools } from "./tools.ts"
 
 export type Note = { id: string; at: string; thread: string; title: string; text: string; closed: boolean }
 

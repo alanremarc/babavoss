@@ -45,6 +45,7 @@ const page = `<!doctype html>
 <link rel="stylesheet" href="%s">
 <style>%s</style>
 <script src="/_/sdk.js"></script>
+<script>voss.skill = %s</script>
 <script type="importmap">%s</script>
 <script>
 function failed(message) {
@@ -71,6 +72,11 @@ func (a *Apps) compile(app installation) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The document calls the tools of its package in the version it was written against.
+	skill, err := json.Marshal(map[string]string{"name": strings.Split(app.ID, "/")[1], "version": app.ToolVersion})
+	if err != nil {
+		return nil, err
+	}
 	code, style, err := bundle(app.dir, app.root, a.framework)
 	if err != nil {
 		message, e := json.Marshal(err.Error())
@@ -79,7 +85,7 @@ func (a *Apps) compile(app installation) ([]byte, error) {
 		}
 		code, style = "failed("+string(message)+")", ""
 	}
-	return fmt.Appendf(nil, page, html.EscapeString(app.Title), a.framework.Style, style, names, code), nil
+	return fmt.Appendf(nil, page, html.EscapeString(app.Title), a.framework.Style, style, skill, names, code), nil
 }
 
 func bundle(dir, root string, shared Framework) (code, style string, err error) {

@@ -5,6 +5,7 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, wri
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { chromium } from "playwright-core"
+import { buildTools } from "./build-tools.ts"
 import { testBrowserHome } from "./test-https.ts"
 
 const data = await mkdtemp(join(tmpdir(), "voss-browser-"))
@@ -70,6 +71,51 @@ function gitFixture(...args: string[]) {
 gitFixture("init", "-b", "main")
 gitFixture("commit", "--allow-empty", "-m", "fixture")
 gitFixture("worktree", "add", "-b", "review/copy", linkedFolder)
+// A registered package whose program reads and refuses, beside a file that changes under its open baba.
+const films = join(data, "fixtures", "studio-18", "checkout")
+const filmsPackage = join(films, "skills", "cinema")
+await mkdir(join(filmsPackage, "tools"), { recursive: true })
+await mkdir(join(filmsPackage, "babas", "films"), { recursive: true })
+await writeFile(join(films, "films.json"), '["Harbor"]')
+await writeFile(
+  join(films, "films.sh"),
+  `if [ "$1" = list ]; then cat films.json; else echo "{\\"error\\":\\"The $VOSS_CALLER cannot cut a locked film\\"}"; fi`
+)
+await writeFile(
+  join(filmsPackage, "tools", "index.ts"),
+  `// The films of the fixture.
+import { tool, type Package } from "@voss/tools"
+const run = (name: string) => ({ kind: "command" as const, run: ["sh", "films.sh", name] })
+export default {
+  babas: { films: { title: "Films", watch: ["films.json"] } },
+  tools: {
+    "films.list": tool({ description: "List", babas: ["films"], input: {}, output: { array: "string" }, source: run("list") }),
+    "films.cut": tool({ description: "Cut", babas: ["films"], input: {}, output: "string", source: run("cut") }),
+  },
+} satisfies Package
+`
+)
+await writeFile(
+  join(filmsPackage, "babas", "films", "main.tsx"),
+  `// Lists films, tries to cut one and leads to another site.
+import { useState } from "react"
+import { Button, client, mount, useResource, voss } from "voss"
+import type skill from "../../tools/index.ts"
+const tools = client<typeof skill>()
+function Films() {
+  const films = useResource(() => tools.films.list())
+  const [said, say] = useState("")
+  return <>
+    <p>{films.data?.join(", ")}</p>
+    <Button onClick={() => tools.films.cut().catch((e) => say(e.message))}>Cut</Button>
+    <Button onClick={() => voss.open("http://127.0.0.1:9/film")}>Site</Button>
+    <p role="alert">{said}</p>
+  </>
+}
+mount(<Films />)
+`
+)
+await buildTools(filmsPackage, { grants: join(data, "grants"), scope: "studio-18" }, ["command"])
 // Exercise every installed layout without writing to the source directory.
 for (const layout of ["levels", "reader"]) {
   const copy = join(data, "skills", "fixture", "babas", layout)
@@ -330,6 +376,18 @@ try {
     await baba.getByText("No longer here").waitFor()
     await baba.getByRole("button", { name: "Back to Projects" }).click()
     await page.waitForURL("**/personal/levels")
+    // A program of the project answers, refuses in its own words, and its file reaches the open baba by itself.
+    await page.goto(origin + "/studio-18/films")
+    await baba.getByText("Harbor", { exact: true }).waitFor()
+    await writeFile(join(films, "films.json"), '["Harbor","North Ridge"]')
+    await baba.getByText("Harbor, North Ridge", { exact: true }).waitFor()
+    await baba.getByRole("button", { name: "Cut" }).click()
+    await baba.getByText("The baba cannot cut a locked film", { exact: true }).waitFor()
+    // Another site opens beside Voss.
+    const site = page.waitForEvent("popup")
+    await baba.getByRole("button", { name: "Site" }).click()
+    await (await site).close()
+    assert.equal(new URL(page.url()).pathname, "/studio-18/films")
     // Every example of the design system runs.
     await page.goto(origin + "/" + basename(process.cwd()) + "/design-system")
     await baba.locator("[data-object=button]").waitFor()
