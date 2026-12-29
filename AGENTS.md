@@ -50,7 +50,7 @@ Build inside-out. Never import from an outer ring or across peer adapters.
 ## Code & Tests
 
 - **Go** >= 1.27.5, `CGO_ENABLED=0` (including pure-Go SQLite via `ncruces/go-sqlite3`). **Bun** >= 1.4 runs repo TypeScript builds, checks, and tests.
-- **TypeScript:** erasable syntax only, `.ts` extensions on relative imports, `import type` for types, no `any`, no semicolons, double quotes.
+- **TypeScript:** erasable syntax only, `.ts` extensions on relative imports, `import type` for types, no `any`. Run `bun run format` before the checks.
 - Every `.ts` and `.go` file opens with one comment line stating its role.
 - Unit-test skill programs directly as pure state machines in TypeScript; test daemon/CLI/SQLite/VM behavior against Go.
 
