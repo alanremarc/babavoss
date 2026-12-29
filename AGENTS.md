@@ -5,7 +5,7 @@
 ## Player and authoring
 
 - See [ROADMAP.md](ROADMAP.md) for scope. Keep application code under `babas/<name>/` and every durable edit in the system that owns the resource. SDK operations and the player use the player ports. No dependency on the legacy engine.
-- Use `skills/voss` for operating the player, `skills/baba-writer` for making a baba, its framing and browser contracts, `skills/baba-ui` for its design, before any layout and `skills/skill-writer` for promptware. The conventional stack is React 19, strict TypeScript, Tailwind CSS 4, Radix UI, shared shadcn-style primitives and Lucide React. Scaffold with `bun run new:baba examples/<package>/babas/<name>`. Import shared components and typed hooks from `@voss/baba`. Voss serves `/_/sdk.js` to each document.
+- Use `skills/voss` for operating the player, `skills/babavoss` for making or changing a baba (open it before any layout), `skills/babavoss-sessions` for legacy sessions and `skills/skill-writer` for promptware. The conventional stack is React 19, strict TypeScript, Tailwind CSS 4, Radix UI, shared shadcn-style primitives and Lucide React. Scaffold with `bun run new:baba examples/<package>/babas/<name>`. Import shared components and typed hooks from `@voss/baba`. Voss serves `/_/sdk.js` to each document.
 - Never put personal notes or credentials in a URL, a saved description, Git or a test fixture. The HUD copies only the framing URL.
 - `bun run build:player` builds the project babas and embeds the HUD and SDK. `bun run build:babas [folder]` rebuilds all or one application. Keep generated `assets/build/` files out of Git. `bun run test:player` checks the resulting binary in a local Chrome installation. The regular build also builds the legacy compatibility target for its tests.
 
@@ -39,7 +39,7 @@ Build inside-out. Never import from an outer ring or across peer adapters.
 
 ## Legacy session compatibility
 
-- **Zero-SDK authoring:** `skills/babavoss/` packs zero runtime code, `skill-writer` works from its files alone when its program is not built, and authored skills depend on no `babavoss` npm package (`babavoss types` emits `babavoss.d.ts`). Track skill source + `SKILL.md` in git, never built bundles (unless publishing `<skill>/dist/`): build tools install into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`), and `babavoss` never compiles.
+- **Zero-SDK authoring:** `skills/babavoss-sessions/` packs zero runtime code, `skill-writer` works from its files alone when its program is not built, and authored skills depend on no `babavoss` npm package (`babavoss types` emits `babavoss.d.ts`). Track skill source + `SKILL.md` in git, never built bundles (unless publishing `<skill>/dist/`): build tools install into `$BABAVOSS_DIST/<skill>/` (`~/.babavoss/dist/<skill>/`), and `babavoss` never compiles.
 - **Structured root, freeform rest (all skills):** A skill's `SKILL.md` keeps Salience GFM (`skills/skill-writer/references/grammar.md`), and a structured line leads to every other file. Skills only this repository uses live in `.agents/skills/` with `metadata.internal: true`.
 - **Headless, pure-load program:** `program.js` never imports `ui/`, declares supported state shapes in `schemas`, and registers `window.__babavossProgram` at top level with no I/O or randomness before `boot`.
 - **Dumb screen:** `ui/` reaches the program only through `window.__babavossScreen` and makes no host calls.

@@ -42,7 +42,7 @@ for path in "$unit" "$skills" "$data"; do
 done
 [[ "$port" =~ ^[1-9][0-9]{0,4}$ && "$port" -le 65535 && "$port" != 7777 ]] || fail "Invalid or reserved Voss port"
 origin="http://127.0.0.1:$port"
-names=(voss baba-ui baba-writer skill-writer voss-install)
+names=(voss babavoss skill-writer voss-install)
 source "$scripts/https.sh"
 local_http() { curl -q --noproxy '*' -s --max-time 2 "$@"; }
 health() {

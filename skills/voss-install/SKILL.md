@@ -2,7 +2,7 @@
 name: voss-install
 description: >-
   Use when asked to install Baba Voss, update Voss, fix startup, configure local HTTPS, register a project or uninstall
-  the personal player on macOS or Linux. For opening a view use voss. For legacy sessions use babavoss.
+  the personal player on macOS or Linux. For opening a view use voss. For legacy sessions use babavoss-sessions.
 ---
 
 # voss-install

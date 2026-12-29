@@ -40,7 +40,7 @@
     "examples/*/babas/**/*.tsx",
     "skills/*/babas/**/*.tsx",
     "skills/*/babas/**/*.ts",
-    "skills/baba-ui/assets/*/**/*.tsx"
+    "skills/babavoss/assets/*/**/*.tsx"
   ],
   "exclude": [
     "**/node_modules/**",

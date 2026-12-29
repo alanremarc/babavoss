@@ -12,7 +12,7 @@ const home = resolve(hud, "babas/home")
 await buildUI(resolve(home, "main.tsx"), resolve(outdir, "home/assets/build"), "app")
 for (const file of ["index.html", "views.json"]) await copyFile(resolve(home, file), resolve(outdir, "home", file))
 for (const layout of ["levels", "starter", "reader"]) {
-  await buildUI(resolve(hud, "../skills/baba-ui/assets", layout, "main.tsx"), resolve(outdir, layout), "app")
+  await buildUI(resolve(hud, "../skills/babavoss/assets", layout, "main.tsx"), resolve(outdir, layout), "app")
 }
 const built = await Bun.build({
   entrypoints: [resolve(hud, "adapters/sdk.ts"), resolve(hud, "ui/ui.js")],

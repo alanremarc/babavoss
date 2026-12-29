@@ -71,7 +71,7 @@ func run() error {
 			if err != nil {
 				return err
 			}
-			if err := os.CopyFS(filepath.Join(os.Args[2], "baba-ui", "assets", layout, "assets", "build"), assets); err != nil {
+			if err := os.CopyFS(filepath.Join(os.Args[2], "babavoss", "assets", layout, "assets", "build"), assets); err != nil {
 				return err
 			}
 		}

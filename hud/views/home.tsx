@@ -27,7 +27,7 @@ import { Launcher, PlaceMark, PlaceName, SessionName, UnseenDot } from "./marks.
 import { useNow } from "./use-now.ts"
 import { useSessionSearch } from "./use-session-search.ts"
 
-const FIRST_PROMPT = "Use the babavoss skill to build me a small program for "
+const FIRST_PROMPT = "Use the skill-writer skill to build me a small program for "
 
 const FIELD = '[data-slot="home-field"]'
 

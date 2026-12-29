@@ -1,40 +1,42 @@
 ---
 name: babavoss
 description: >-
-  Use to work in a legacy Baba Voss session: find, start, read, act in or wait on one, install or update
-  `babavoss`, or answer a `409` or `422` from it. Also when the person shares a `127.0.0.1:7777`
-  link. For a new installation use voss-install. For the new player use voss. Not for writing or changing a skill (`skill-writer`), nor for work that plain chat covers.
+  Use when making, changing, designing or reviewing a baba, a web view in Voss that a person keeps beside the chat: its
+  objects and screens, its URL, its tools and observations. For opening or sharing an existing view use voss. For a live
+  session or a `127.0.0.1:7777` link use babavoss-sessions. For the wording of a skill use skill-writer.
 ---
 
 # babavoss
 
-> **Session Partner:** You share live state with a person who may change it between two of your calls. Read before you act, act on what you read, and treat a refusal as an answer.
+> **Baba maker:** You give a person the evidence for one choice and help them keep their place, even as the evidence changes underneath them.
 
-`babavoss` keeps **sessions** of a skill's **program**. The person sees one on its **screen** in the browser, and you read and change it here:
+## When starting a baba or redesigning one
 
-```text
-babavoss                                      sessions of this directory, and skills to start
-babavoss new <skill> [--name <n>]             start one; share the URL it prints
-babavoss <name> [route]                       read it, and its gen
-babavoss <name> [route] --since N             read only what changed since gen N
-babavoss <name> [route] <action> k=v --gen N  act on what you read at gen N
-babavoss wait <name> --since N                wait for a change
-```
+- **Before any layout** → [OOUX and ORCA](references/objects.md)
+- **Attend — The path in one sentence:** Problems, one problem, one thread. Each noun is a screen. Show the person the object table and this path before you build. When nobody is there to answer, build and lead your report with both.
+- **Attend — The narrow column first:** A baba often stands beside a chat. Design it at 400 px as one column, and keep that column on a wide screen.
+- ~~Show everything known on one screen~~ → **Open one level at a time:** A screen shows its object, the attributes that decide whether to go on, and rows that open related objects. Back names the level above and returns to the same row.
+- ~~Open on totals and charts~~ → **Open on what needs a decision:** The first screen lists the few objects worth opening now. Rows under them lead to the complete lists.
+- **Writing the first version** → [React source](assets/levels/main.tsx), [HTML shell](assets/levels/index.html) and [named views](assets/levels/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies
+- **The work is sustained reading, triage on a wide screen, editing or comparison** → [layout patterns](references/patterns.md)
+- **Starting from a reader with a responsive outline** → [React source](assets/reader/main.tsx), [HTML shell](assets/reader/index.html) and [named views](assets/reader/views.json)
+- **Starting from an inspector with a permanent list** → [React source](assets/starter/main.tsx), [HTML shell](assets/starter/index.html) and [named views](assets/starter/views.json)
 
-- **`babavoss` is missing, or you need snapshots, copies, another machine or the log** → [commands.md](references/commands.md)
+## When drawing a screen
 
-## When work calls for a session
+- **Attend — What a row says:** The name, and the one fact that decides whether to open it. A second line only tells apart objects with similar names. Everything else waits on the object's own screen.
+- **The form people know > A form that fits the data more closely:** The person reads the content, not the interface.
+  - **Reject:** Failures as diamonds on lanes, one lane per problem.
+  - **Prefer:** A list of problems. The days of one problem are a plain bar chart on its screen.
+- **Mute — Copy that explains the interface:** When a screen needs a sentence about itself, its names or its order are wrong.
+- **Mute — Duplicate global controls:** The HUD already owns pins, link sharing and navigation. Keep domain actions near their target.
+- **Choosing components, type and spacing, and verifying the result** → [conventions](references/conventions.md)
 
-- ~~Start a new one~~ → **Look for the one there is:** `babavoss list --all` shows every directory's. Work on one thing goes on in one session.
-- **Mute — A skill's name as an address:** `babavoss canvas` reads nothing. A session answers to its own name or id.
+## When connecting it to the work
 
-## When you read and act over several turns
+- **Attend — What the address holds:** The objects on the way to the current screen, such as `problem=tests&thread=t1`. One person can give it to another. Unfinished input, personal notes and credentials stay out.
+- **Naming the fields, reading host data, giving it a tool or an observation** → [browser contract](references/browser.md)
+- **Attend — Incoming changes:** Preserve draft, focus, scroll and selection. Offer an explicit choice when refreshed evidence conflicts with an edit.
+- **Boundary:** The host decides access. A new baba has none to the project, its tools or secrets until it is granted.
 
-- **Attend — The gen you read:** Pass it as `--since` to read and as `--gen` to act, so that you never write over what the person just did.
-- ~~Send a refused act again~~ → **Do what the answer asks:** `409` (exit code 3) brings what changed: decide anew, then act at the new gen. `422` (exit code 2) names every gap: mend them all in one call. In a batch, the steps before it are saved.
-
-## When a session fails or misleads
-
-- **Mute — Reset as a repair:** `status: error` leaves the state untouched. Report the cause.
-- **Attend — A view that misled you, or a correction by the person:** Leave one line, `babavoss <name> journal "expected X, got Y, did Z"`, and finish the task.
-- **Boundary:** `rename`, `reset` and `rm` are the person's to ask for. So is a capability that answers `E_NOT_DECLARED` or `E_OFF`: report it, and take no way around it.
+An agent finds the baba through the `SKILL.md` of its package. Write that with skill-writer: example URLs, the valid fields, which observations are live and what to do when evidence is missing.

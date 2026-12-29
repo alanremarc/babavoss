@@ -2,7 +2,7 @@
 
 **Voss is a personal browser for interactive views of work.** A baba is a web application for a person. Its URL describes the perspective, so an agent can offer a precise link and the person can refine it through direct interaction.
 
-[Design](docs/DESIGN.md) · [Roadmap](ROADMAP.md) · [Authoring](skills/baba-writer/SKILL.md) · [UI conventions](skills/baba-ui/SKILL.md)
+[Design](docs/DESIGN.md) · [Roadmap](ROADMAP.md) · [Making babas](skills/babavoss/SKILL.md)
 
 ## Install with an agent
 
@@ -63,7 +63,7 @@ bun run check
 
 Edit the generated `main.tsx` and `views.json`. Rebuild one app with `bun run build:babas examples/editorial/babas/explorer` or all project apps with `bun run build:babas`. Restart the player after adding a folder. Reload after rebuilding a view. Commit the sources. Bun generates the ignored browser files under `assets/build/`.
 
-The default [levels](skills/baba-ui/assets/levels/main.tsx) layout shows one object per screen, in one column that fits beside a chat. For documents, run `bun run new:baba examples/editorial/babas/guide reader` to start with a [reader](skills/baba-ui/assets/reader/main.tsx) and a responsive outline. Append `inspector` for a permanent [list with details](skills/baba-ui/assets/starter/main.tsx). See the [layout guide](skills/baba-ui/references/patterns.md) and [authoring conventions](skills/baba-ui/references/conventions.md). Existing single-file HTML babas still work.
+The default [levels](skills/babavoss/assets/levels/main.tsx) layout shows one object per screen, in one column that fits beside a chat. For documents, run `bun run new:baba examples/editorial/babas/guide reader` to start with a [reader](skills/babavoss/assets/reader/main.tsx) and a responsive outline. Append `inspector` for a permanent [list with details](skills/babavoss/assets/starter/main.tsx). See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md). Existing single-file HTML babas still work.
 
 ## Development
 

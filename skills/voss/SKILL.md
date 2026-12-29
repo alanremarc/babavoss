@@ -1,6 +1,6 @@
 ---
 name: voss
-description: Use when someone wants a human-facing view of work, a Voss link, or help interpreting a Voss URL. For building a new view use baba-writer.
+description: Use when someone wants a human-facing view of work, a Voss link, or help interpreting a Voss URL. For making or changing one use babavoss.
 ---
 
 # voss

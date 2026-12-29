@@ -17,7 +17,7 @@ await mkdir(dirname(dir), { recursive: true })
 await mkdir(dir)
 for (const name of ["index.html", "main.tsx", "views.json"]) {
   await copyFile(
-    resolve(import.meta.dir, "../skills/baba-ui/assets", layout === "inspector" ? "starter" : layout, name),
+    resolve(import.meta.dir, "../skills/babavoss/assets", layout === "inspector" ? "starter" : layout, name),
     resolve(dir, name)
   )
 }
