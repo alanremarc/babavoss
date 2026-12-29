@@ -6,6 +6,10 @@ const harnesses: Record<string, string> = { claudeAgent: "Claude", codex: "Codex
 /** A problem is over once this many days with work have passed without it. */
 const calm = 3
 
+/** A thread can move between harnesses. The one behind most of the calls comes first. */
+const named = (ran: ReadonlyMap<string, number>) =>
+  [...ran].sort((a, b) => b[1] - a[1]).map(([id]) => harnesses[id] ?? id).join(", ")
+
 export function review(history: ThreadHistory, only?: string) {
   const index = new Map(history.days.map((d, i) => [d.day, i]))
   const failed = history.days.map(() => 0)
@@ -28,17 +32,18 @@ export function review(history: ThreadHistory, only?: string) {
     .filter(([id]) => !only || id === only)
     .map(([id, events]) => {
       const days = history.days.map(() => 0)
-      const threads = new Map<string, { id: string; title: string; harness: string; calls: number; last: string }>()
+      const threads = new Map<string, { id: string; title: string; harnesses: Map<string, number>; calls: number; last: string }>()
       for (const e of events) {
         days[index.get(e.day)!]!++
         const thread = threads.get(e.thread) ?? {
           id: e.thread,
           title: history.threads[e.thread] ?? "",
-          harness: harnesses[e.harness] ?? e.harness,
+          harnesses: new Map<string, number>(),
           calls: 0,
           last: e.at,
         }
         thread.calls++
+        thread.harnesses.set(e.harness, (thread.harnesses.get(e.harness) ?? 0) + 1)
         if (e.at > thread.last) thread.last = e.at
         threads.set(e.thread, thread)
       }
@@ -51,7 +56,8 @@ export function review(history: ThreadHistory, only?: string) {
         recent: last.day >= recently,
         days,
         spread: threads.size,
-        threads: [...threads.values()].sort((a, b) => b.calls - a.calls || b.last.localeCompare(a.last)).slice(0, 12),
+        threads: [...threads.values()].sort((a, b) => b.calls - a.calls || b.last.localeCompare(a.last)).slice(0, 12)
+          .map(({ harnesses: ran, ...thread }) => ({ ...thread, harness: named(ran) })),
       }
     })
   // What nobody has sorted yet goes last, however often it happened.

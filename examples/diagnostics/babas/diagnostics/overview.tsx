@@ -209,7 +209,9 @@ function Threads({ threads }: { threads: NonNullable<Row["agent"]>["threads"] })
       <span className="truncate" title={thread.title || thread.id}>
         {thread.title || "Untitled thread"}
       </span>
-      <span className="text-subtle-foreground max-sm:hidden">{thread.harness}</span>
+      <span className="truncate pr-2 text-subtle-foreground max-sm:hidden" title={thread.harness}>
+        {thread.harness}
+      </span>
       <time className="text-right whitespace-nowrap text-subtle-foreground" title={exactly(thread.last)}>
         {when(thread.last)}
       </time>

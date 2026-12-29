@@ -59,6 +59,12 @@ test("problems still happening come first and unsorted ones last", () => {
   expect(review(history, "tests").days).toEqual(days)
 })
 
+test("a thread that moved names every harness, the one that failed most first", () => {
+  const moved = ["claudeAgent", "codex", "codex"].map((harness) => event(day(5), ["tests"], { harness }))
+  const [problem] = review({ ...history, failures: moved, stops: [] }).problems
+  expect(problem!.threads.map((t) => [t.harness, t.calls])).toEqual([["Codex, Claude", 3]])
+})
+
 test("agent and Voss problems share the days of the range", () => {
   const { days, problems } = review(history)
   const at = (n: number) => new Date(2026, 0, n, 12).toISOString()
