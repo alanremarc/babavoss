@@ -9,15 +9,13 @@ description: Use when designing, reviewing or improving a Voss interface, especi
 
 ## When starting a baba
 
-- **Attend — The next decision:** Name one real object, what the person needs to see beside it, and what must stay in place as they act. Choose the smallest layout that keeps that evidence available.
+- **Before any layout, for a new view or a redesign** → [OOUX and ORCA](references/objects.md)
+- **Attend — The narrow column first:** A baba often stands beside a chat. Design it at 400 px as one column. A wider screen may keep the parent in view and adds nothing else.
+- ~~Show everything known on one screen~~ → **Open one level at a time:** A list names its objects. Opening one shows its attributes and related objects, and those open in turn. Back returns to the level above, at the same place.
 - **Choosing a reader, inspector, monitor, editor or comparison** → [layout patterns](references/patterns.md)
 - **Starting from a working reader with a responsive outline** → [React source](assets/reader/main.tsx), [HTML shell](assets/reader/index.html) and [named views](assets/reader/views.json)
 - **Attend — The shared stack:** Start with React 19, strict TypeScript, Tailwind CSS 4, Radix UI, the HUD’s shadcn-style components and Lucide React. Use `bun run new:baba examples/<package>/babas/<name> reader` for sustained reading or replace `reader` with `inspector` for repeated selection.
 - **Starting from a working inspector** → [React source](assets/starter/main.tsx), [HTML shell](assets/starter/index.html) and [named views](assets/starter/views.json)
-
-## When the structure is unclear
-
-- **Mapping objects and their relationships before choosing controls** → [OOUX and ORCA](references/objects.md)
 - **Attend — The same thing in a second place:** Keep the name and identifying mark. A selected item in a list and its detail view should be recognizable as the same object.
 
 ## When choosing the surface

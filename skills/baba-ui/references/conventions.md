@@ -50,7 +50,7 @@ Keep the primary action available directly. Right-click and Shift+F10 act on the
 - For a chart, use `ChartContainer`, `ChartTooltip` and `ChartTooltipContent` from `@voss/baba` around Recharts, with `var(--chart-1)` for a single series. Turn animation off.
 - Rows and controls are pills. Groups of rows use rounded corners and spacing in place of borders. Inside a popover or a menu, rows have slightly rounded corners, and only the first and the last follow the corners of the panel.
 - The floating avatar starts in the lower left corner. End a leading column with the `avatar-room` utility. `Workspace`, `Split` and `Reader` already do.
-- Take the layout people know from other tools: figures, then a chart, then a table for an overview, and a list with details for inspection. Invent a form only when the usual one cannot show the data.
+- Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Start with a dominant object and its nearest relationships. Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
 - Use Radix dialogs for consequential changes. In the sandbox handle clicks and key events explicitly. Render external text as React text. Leave Ctrl+K and ⌘K to Voss.
 
