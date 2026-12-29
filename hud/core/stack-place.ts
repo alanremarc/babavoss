@@ -39,6 +39,24 @@ export function placeStack({
   return { index: before, top, height: center + half + after * step - top, scroll: top - start }
 }
 
+/** The stack opens to the right. It opens to the left only when there is room for it there and not on the right. */
+export function opensLeft({
+  start,
+  handle,
+  room,
+  stack,
+}: {
+  /** The avatar's left edge, from the left of the room. */
+  start: number
+  /** Width of the avatar. */
+  handle: number
+  room: number
+  /** Width of the stack. */
+  stack: number
+}) {
+  return start + stack > room && start + handle >= stack
+}
+
 /** Entries with the active one at its place. The others keep their order. */
 export function arrange<T>(entries: T[], from: number, to: number) {
   const rest = entries.filter((_, i) => i !== from)

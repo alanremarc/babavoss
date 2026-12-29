@@ -1,6 +1,6 @@
 // The active entry stays under the avatar at every edge of the window.
 import { expect, test } from "bun:test"
-import { arrange, placeStack } from "../../hud/core/stack-place.ts"
+import { arrange, opensLeft, placeStack } from "../../hud/core/stack-place.ts"
 
 const size = { room: 680, row: 28, gap: 1, padding: 4 }
 /** The middle of the active entry as drawn. */
@@ -29,4 +29,12 @@ test("scrolls a list taller than the window to the active entry", () => {
     expect(place.top + place.height).toBeLessThanOrEqual(684)
     expect(place.scroll).toBe(60 * 29 - 1 + 8 - place.height)
   }
+})
+
+test("opens to the right unless only the left has room", () => {
+  const left = (start: number, room: number) => opensLeft({ start, handle: 36, room, stack: 240 })
+  expect([left(0, 1240), left(700, 1240), left(1000, 1240)]).toEqual([false, false, false])
+  expect([left(1001, 1240), left(1204, 1240)]).toEqual([true, true])
+  // Neither side has room, so the stack moves over as far as it must.
+  expect(left(120, 280)).toBe(false)
 })

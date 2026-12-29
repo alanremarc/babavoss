@@ -6,7 +6,7 @@ import { Button } from "./button.tsx"
 import { HOME_ID, type Baba } from "../contracts/library.ts"
 import { isModifiedClick } from "../core/keys.ts"
 import type { View } from "../core/library.ts"
-import { arrange, placeStack } from "../core/stack-place.ts"
+import { arrange, opensLeft, placeStack } from "../core/stack-place.ts"
 import { useScrollFade } from "./scroll-fade.ts"
 import { Mark } from "./mark.tsx"
 import { cn } from "./cn.ts"
@@ -56,6 +56,7 @@ interface Size {
   height: number
   handle: number
   row: number
+  stack: number
 }
 
 interface Props {
@@ -102,8 +103,13 @@ const Stack = memo(
       padding,
     })
     const rows = arrange(entries, index, place.index)
-    // Beside the right edge every row is mirrored, so its mark stays in the avatar's column.
-    const mirrored = position.x > 0.5
+    // A stack that opens to the left keeps its marks in the avatar's column, at the end of each row.
+    const leftward = opensLeft({
+      start: position.x * (size.width - size.handle),
+      handle: size.handle,
+      room: size.width,
+      stack: size.stack,
+    })
     useLayoutEffect(() => {
       list.current!.scrollTop = place.scroll
     }, [url, place.scroll])
@@ -120,8 +126,8 @@ const Stack = memo(
         aria-label="Open babas"
         className="absolute w-(--stack) max-w-full text-popover-foreground"
         style={{
-          [mirrored ? "right" : "left"]:
-            `clamp(0px, ${(mirrored ? 1 - position.x : position.x) * 100}% - ${mirrored ? 1 - position.x : position.x} * var(--handle), max(0px, 100% - var(--stack)))`,
+          [leftward ? "right" : "left"]:
+            `clamp(0px, ${(leftward ? 1 - position.x : position.x) * 100}% - ${leftward ? 1 - position.x : position.x} * var(--handle), max(0px, 100% - var(--stack)))`,
           top: place.top,
           height: place.height,
         }}
@@ -152,8 +158,7 @@ const Stack = memo(
                   <div
                     data-aimed={entry.url === aimed || undefined}
                     className={cn(
-                      "group/row flex h-(--row) items-center rounded-md ring-inset has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-ring",
-                      mirrored && "flex-row-reverse",
+                      "group/row relative flex h-(--row) items-center rounded-md ring-inset has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-ring",
                       (held && aimed ? entry.url === aimed : active) ? "bg-accent" : !held && "hover:bg-muted",
                       // Only the ends of the list follow the panel’s corners.
                       at === 0 && "rounded-t-[0.875rem]",
@@ -167,14 +172,14 @@ const Stack = memo(
                       title={held ? undefined : label}
                       className={cn(
                         "flex h-full min-w-0 flex-1 items-center gap-2 text-sm font-medium outline-none",
-                        mirrored ? "flex-row-reverse pr-1.5 pointer-coarse:pr-2.5" : "pl-1.5 pointer-coarse:pl-2.5"
+                        leftward ? "px-1.5 pointer-coarse:px-2.5" : "pl-1.5 pointer-coarse:pl-2.5"
                       )}
                       onClick={(e) => {
                         if (entry.url === location.pathname + location.search && !isModifiedClick(e)) e.preventDefault()
                         expand(false)
                       }}
                     >
-                      <span data-mark className="relative">
+                      <span data-mark className={cn("relative", leftward && "order-last")}>
                         <Mark id={app.id} className="size-4" />
                         {active && attention && (
                           <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-warning" />
@@ -186,12 +191,14 @@ const Stack = memo(
                         <span
                           className={cn(
                             "truncate text-xs font-normal text-subtle-foreground",
-                            home && (mirrored ? "pl-2.5" : "pr-2.5")
+                            home && !leftward && "pr-2.5"
                           )}
                         >
                           {place.split(" / ").at(-1)}
                         </span>
                       )}
+                      {/* The close button lies here, between the title and the mark. */}
+                      {leftward && <span className={cn("grow", !home && "min-w-3 pointer-coarse:min-w-6")} />}
                     </a>
                     {!home && (
                       <Button
@@ -199,7 +206,8 @@ const Stack = memo(
                         size="icon-sm"
                         className={cn(
                           "mx-0.5 text-subtle-foreground opacity-0 transition-none focus-visible:opacity-100 pointer-coarse:size-9 pointer-coarse:opacity-100",
-                          !held && "group-hover/row:opacity-100"
+                          !held && "group-hover/row:opacity-100",
+                          leftward && "absolute right-6 pointer-coarse:right-7"
                         )}
                         aria-label={"Close " + name}
                         onClick={() => dismiss(entry)}
@@ -244,11 +252,13 @@ export function FloatingHUD(props: Props) {
   useLayoutEffect(() => {
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const length = (name: string) => parseFloat(getComputedStyle(root.current!).getPropertyValue(name)) * rem
       setSize({
         width: root.current!.clientWidth,
         height: root.current!.clientHeight,
         handle: button.current!.offsetHeight,
-        row: parseFloat(getComputedStyle(root.current!).getPropertyValue("--row")) * rem,
+        row: length("--row"),
+        stack: length("--stack"),
       })
     }
     const observer = new ResizeObserver(measure)
