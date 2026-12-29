@@ -24,8 +24,8 @@ export default {
       {
         ...access,
         description:
-          "Group what failed in this project's agent threads, with the days and threads of each problem. Days: 1–90, default 30.",
-        input: { days: "number?", problem: "string?" },
+          "Group what failed in this project's agent threads, with the days and threads of each problem. Days: 1–90, default 30. Threads named per problem: default 12.",
+        input: { days: "number?", problem: "string?", threads: "number?" },
         output: {
           fields: {
             days: {
@@ -56,7 +56,7 @@ export default {
         },
         source: { kind: "threads", output, command },
       },
-      ({ problem }, history) => review(history, problem)
+      ({ problem, threads }, history) => review(history, problem, threads)
     ),
     "notes.list": tool(
       {

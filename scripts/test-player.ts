@@ -71,8 +71,8 @@ function gitFixture(...args: string[]) {
 gitFixture("init", "-b", "main")
 gitFixture("commit", "--allow-empty", "-m", "fixture")
 gitFixture("worktree", "add", "-b", "review/copy", linkedFolder)
-// Exercise both installed layouts without writing to the source directory.
-for (const layout of ["starter", "reader"]) {
+// Exercise every installed layout without writing to the source directory.
+for (const layout of ["levels", "starter", "reader"]) {
   const starter = join(data, "skills", "fixture", "babas", layout)
   const source = join(import.meta.dir, "../skills/baba-ui/assets", layout)
   await mkdir(starter, { recursive: true })
@@ -153,9 +153,15 @@ try {
         if (frame !== page.mainFrame() && !(await (await frame.frameElement()).isVisible())) continue
         const size = await frame.evaluate(async () => {
           await document.fonts.ready
-          return [document.documentElement.scrollWidth, innerWidth] as const
+          const main = document.querySelector("main")
+          return [
+            document.documentElement.scrollWidth,
+            innerWidth,
+            main?.scrollWidth ?? 0,
+            main?.clientWidth ?? 0,
+          ] as const
         })
-        assert(size[0] <= size[1], "Unexpected horizontal scrolling at " + size[1])
+        assert(size[0] <= size[1] && size[2] <= size[3], "Unexpected horizontal scrolling at " + size[1])
       }
     }
     await page.goto(origin)
@@ -276,6 +282,11 @@ try {
     await page.waitForURL("**/starter?item=credits")
     await page.reload()
     await baba.getByRole("heading", { name: "Credits" }).waitFor()
+    await page.goto(origin + "/personal/levels?project=atlas&document=credits")
+    await baba.getByRole("heading", { level: 1, name: "Credits" }).waitFor()
+    await baba.getByRole("button", { name: "Back to Atlas" }).click()
+    await page.waitForURL("**/personal/levels?project=atlas")
+    await baba.getByRole("button", { name: /Outline/ }).waitFor()
     await page.goto(origin + "/personal/reader?walk=ridge&section=pack")
     await baba.locator("article [aria-current]").getByText("Packing list").waitFor()
     await baba.getByRole("button", { name: /Lake circuit/ }).click()
@@ -507,7 +518,7 @@ try {
     await page.waitForURL(/diagnostics[?]view=calls/)
     await page.locator('#switch[aria-label*="Voss calls"]').waitFor()
     assert.deepEqual(await avatar(switchView), callsAvatar)
-    await baba.getByRole("radio", { name: "Voss calls", checked: true }).waitFor()
+    await baba.getByRole("heading", { level: 1, name: "Voss calls" }).waitFor()
     await page.setViewportSize({ width: 320, height: 740 })
     await noOverflow()
     await reveal()
@@ -890,14 +901,22 @@ try {
     }
     const diagnostics = origin + "/" + basename(process.cwd()) + "/diagnostics"
     await page.goto(diagnostics + "?id=" + refused.ID)
-    await baba.locator("article").getByText("Invalid input", { exact: true }).waitFor()
+    const level = (name: string) => baba.getByRole("heading", { level: 1, name, exact: true })
+    const row = (id: string) => baba.locator(`[data-object="${id}"]`)
+    const back = (name: string) => baba.getByRole("button", { name: "Back to " + name, exact: true }).click()
+    await level(refused.Operation).waitFor()
     await baba.getByText(refused.ID, { exact: true }).waitFor()
-    await baba.getByRole("button", { name: "Open problem" }).click()
-    await page.waitForURL((u) => u.searchParams.get("outcome") === "invalid_input")
+    // A call leads to the others like it, and each level names the one above.
+    await row(refused.Operation + " invalid_input").click()
+    await page.waitForURL((u) => u.searchParams.get("outcome") === "invalid_input" && !u.searchParams.has("id"))
     await page.reload()
-    await baba.getByRole("button", { name: /^Invalid input · /, expanded: true }).waitFor()
-    await baba.getByRole("cell", { name: refused.Version.slice(0, 8) }).waitFor()
-    // One day carries the chart, the agents' failures and the note somebody left.
+    await level("Invalid input").waitFor()
+    await row(refused.ID).click()
+    await level(refused.Operation).waitFor()
+    await back("Invalid input")
+    await level("Invalid input").waitFor()
+    await back("Diagnostics")
+    await level("Diagnostics").waitFor()
     const found = cli("diagnostics", "threads", "problems")
     assert.equal(JSON.parse(found.stdout.toString()).problems[0].id, "missing-path")
     assert.doesNotMatch(found.stdout.toString(), /private-command/)
@@ -905,29 +924,38 @@ try {
       cli("diagnostics", "notes", "leave", "--text", "The build hides its error.", "--thread", "t").exitCode,
       0
     )
+    // One thread's problem is no pattern across threads, so it waits among all of them.
     await page.goto(diagnostics)
-    await baba.locator("#timeline .recharts-bar-rectangle path").first().waitFor()
-    await baba.getByRole("button", { name: /^Path doesn't exist/ }).click()
+    await level("Diagnostics").waitFor()
+    await baba.getByText("Problems across threads").waitFor()
+    assert.equal(await row("missing-path").count(), 0)
+    await row("problems").click()
+    await row("missing-path").click()
     await page.waitForURL((u) => u.searchParams.get("problem") === "missing-path")
-    await baba.locator('[data-thread="t"]').getByText("Port the reader").waitFor()
-    // Escape closes the details and leaves the table where it was.
-    const details = baba.locator('[data-slot="sheet"]')
-    await details.getByRole("heading", { name: "Path doesn't exist" }).waitFor()
-    await page.keyboard.press("Escape")
-    await details.waitFor({ state: "detached" })
-    await baba.getByRole("button", { name: /^Command time \d/ }).click()
-    await page.waitForURL((u) => u.searchParams.get("metric") === "time" && !u.searchParams.has("problem"))
-    await baba.getByRole("radio", { name: "Notes 1" }).click()
-    await page.waitForURL((u) => u.searchParams.get("view") === "notes")
-    const left = baba.locator("[data-note]")
-    await left.getByText("The build hides its error.").hover()
+    await baba.locator(".recharts-bar-rectangle path").first().waitFor()
+    await row("t").click()
+    await level("Port the reader").waitFor()
+    await baba.getByRole("region", { name: "Notes" }).getByText("The build hides its error.").waitFor()
+    // Coming back keeps the row that was opened in focus, and the browser returns to the same thread.
+    await back("Path doesn't exist")
+    await baba.locator('[data-object="t"]:focus').waitFor()
+    await page.goBack()
+    await level("Port the reader").waitFor()
+    await page.goto(diagnostics + "?thread=gone")
+    await level("Untitled thread").waitFor()
+    await back("Diagnostics")
+    await row("notes").click()
+    await baba.locator("[data-object]").getByText("The build hides its error.").click()
+    await level("Note").waitFor()
+    await row("t").getByText("Port the reader").waitFor()
     const closed = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" && response.request().postDataJSON()?.name === "diagnostics.notes.close"
     )
-    await left.getByRole("button", { name: "Close" }).click()
+    await baba.getByRole("button", { name: "Close note" }).click()
     assert.equal((await closed).status(), 200)
-    await left.waitFor({ state: "detached" })
+    await level("Notes").waitFor()
+    await baba.getByText("None", { exact: true }).waitFor()
     assert.equal(cli("diagnostics", "notes", "list").stdout.toString().trim(), "[]")
     await page.goto(diagnostics + "?view=calls")
     await baba.getByRole("button", { name: "Retention" }).click()
@@ -935,15 +963,12 @@ try {
     await baba.getByRole("button", { name: "Reduce history" }).click()
     await baba.getByRole("dialog").waitFor({ state: "hidden" })
     assert.equal(JSON.parse(cli("diagnostics", "history", "list").stdout.toString()).limit, 250)
-    // On a phone the list and the object take turns.
-    await page.setViewportSize({ width: 390, height: 844 })
-    await noOverflow()
-    await baba.locator("article").waitFor({ state: "hidden" })
-    await baba.locator("[data-object]").first().click()
-    await baba.locator("article").waitFor()
-    await noOverflow()
-    await baba.getByRole("button", { name: "Back" }).click()
-    await baba.locator("article").waitFor({ state: "hidden" })
+    await baba.getByRole("searchbox", { name: "Find a call" }).fill("invalid_input")
+    await row(refused.ID).waitFor()
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await noOverflow()
+    }
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto(origin)
     await finder.waitFor()

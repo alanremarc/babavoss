@@ -37,7 +37,7 @@ Diagnostics gathers failures into problems from two sources.
 | Agent threads | Failed calls of one kind, such as a path that does not exist | Three days with work have passed without it |
 | Invocations | Failures of one operation for one reason | A later call of the operation succeeded |
 
-The baba opens on four figures for the range: failed calls, calls, command time and context resets. One of them is charted per day, and a table lists the problems. A selected problem opens beside the table with its own days and its threads or versions. Notes and single invocations have pages of their own. A framing selects a range, a measure, a problem or a single invocation. The agent also reads the commits to agent instructions, so it can compare a problem before and after a change. The agent can inspect that evidence without reading the UI.
+The baba shows one object per screen. It opens on the problems that still happen in more than one thread, the widest first, with rows for all problems, the notes and the invocations. A problem shows its days and its threads, or its invocations. A thread shows its problems and its notes. A note leads to its thread, and a failed invocation to its problem. A framing names the range and the objects on the way to the current screen, and the level above is always one step back. The agent also reads the commits to agent instructions, so it can compare a problem before and after a change. The agent can inspect that evidence without reading the UI.
 
 An agent leaves a note when working in the project misled it or cost it time. A note carries its thread. It stays open until a person or an agent closes it, and a closed note stays on record.
 

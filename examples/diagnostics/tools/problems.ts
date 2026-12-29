@@ -7,13 +7,13 @@ const harnesses: Record<string, string> = { claudeAgent: "Claude", codex: "Codex
 const calm = 3
 
 /** A thread can move between harnesses. The one behind most of the calls comes first. */
-const named = (ran: ReadonlyMap<string, number>) =>
+const ranIn = (ran: ReadonlyMap<string, number>) =>
   [...ran]
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => harnesses[id] ?? id)
     .join(", ")
 
-export function review(history: ThreadHistory, only?: string) {
+export function review(history: ThreadHistory, only?: string, named = 12) {
   const index = new Map(history.days.map((d, i) => [d.day, i]))
   const failed = history.days.map(() => 0)
   const found = new Map<string, ThreadEvent[]>()
@@ -64,8 +64,8 @@ export function review(history: ThreadHistory, only?: string) {
         spread: threads.size,
         threads: [...threads.values()]
           .sort((a, b) => b.calls - a.calls || b.last.localeCompare(a.last))
-          .slice(0, 12)
-          .map(({ harnesses: ran, ...thread }) => ({ ...thread, harness: named(ran) })),
+          .slice(0, named)
+          .map(({ harnesses: ran, ...thread }) => ({ ...thread, harness: ranIn(ran) })),
       }
     })
   // What nobody has sorted yet goes last, however often it happened.

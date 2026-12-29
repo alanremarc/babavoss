@@ -53,17 +53,3 @@ export function problems(calls: readonly Call[], now: number): Problem[] {
   }
   return all.sort((a, b) => Number(!!a.recovered) - Number(!!b.recovered) || at(b.calls[0]!) - at(a.calls[0]!))
 }
-
-/** How each installed version of an operation fared, the latest first. */
-export function versions(calls: readonly Call[], problem: Problem) {
-  const found = new Map<string, { version: string; failed: number; completed: number; last: string }>()
-  for (const call of calls) {
-    if (call.Operation !== problem.operation) continue
-    const row = found.get(call.Version) ?? { version: call.Version, failed: 0, completed: 0, last: call.Started }
-    if (call.Outcome === problem.outcome) row.failed++
-    if (call.Outcome === "completed") row.completed++
-    if (Date.parse(call.Started) > Date.parse(row.last)) row.last = call.Started
-    found.set(call.Version, row)
-  }
-  return [...found.values()].sort((a, b) => Date.parse(b.last) - Date.parse(a.last))
-}

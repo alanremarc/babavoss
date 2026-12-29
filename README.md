@@ -49,7 +49,7 @@ The root opens the built-in Baba Voss application at `/`. Use **+** beside **Pro
 ## Try a round trip
 
 1. Open [Promptware](http://127.0.0.1:7788/babavoss/promptware?file=AGENTS.md). Choose a file and section, select a line, copy the link and reopen it in a fresh tab. The URL preserves the path and line. The inspector reads current working copies of tracked Markdown files.
-2. Open [Diagnostics](http://127.0.0.1:7788/babavoss/diagnostics). It groups failed tool calls into problems and marks those that work again. **All calls** lists every call.
+2. Open [Diagnostics](http://127.0.0.1:7788/babavoss/diagnostics). It starts with what keeps failing across agent threads. Open a problem to see where it happened, then a thread to see what else went wrong there. **Voss calls** lists every call.
 3. Right-click the avatar and choose **Pin view**. Adjust the view in the baba, then update the pin or pin it as new. The menu beside a pin can refresh its observation, show a reason for attention or unpin it.
 
 ## Build a baba
@@ -63,7 +63,7 @@ bun run check
 
 Edit the generated `main.tsx` and `views.json`. Rebuild one app with `bun run build:babas examples/editorial/babas/explorer` or all project apps with `bun run build:babas`. Restart the player after adding a folder. Reload after rebuilding a view. Commit the sources. Bun generates the ignored browser files under `assets/build/`.
 
-The default [inspector](skills/baba-ui/assets/starter/main.tsx) pairs rows with details. For documents, run `bun run new:baba examples/editorial/babas/guide reader` to start with a [reader](skills/baba-ui/assets/reader/main.tsx) and a responsive outline. See the [layout guide](skills/baba-ui/references/patterns.md) and [authoring conventions](skills/baba-ui/references/conventions.md). Existing single-file HTML babas still work.
+The default [levels](skills/baba-ui/assets/levels/main.tsx) layout shows one object per screen, in one column that fits beside a chat. For documents, run `bun run new:baba examples/editorial/babas/guide reader` to start with a [reader](skills/baba-ui/assets/reader/main.tsx) and a responsive outline. Append `inspector` for a permanent [list with details](skills/baba-ui/assets/starter/main.tsx). See the [layout guide](skills/baba-ui/references/patterns.md) and [authoring conventions](skills/baba-ui/references/conventions.md). Existing single-file HTML babas still work.
 
 ## Development
 

@@ -1,6 +1,6 @@
 // Diagnostics groups failures and never blames a tool for a caller that left.
 import { expect, test } from "bun:test"
-import { problems, versions } from "../../examples/diagnostics/babas/diagnostics/calls.ts"
+import { problems } from "../../examples/diagnostics/babas/diagnostics/calls.ts"
 
 const now = Date.parse("2026-01-02T12:00:00Z")
 function call(minutes: number, Operation: string, Outcome: string, Version = "v1") {
@@ -34,13 +34,5 @@ test("problems that still hold come before the ones that work again", () => {
     ["runs.list", "source_unavailable", 1, false],
     ["notes.save", "started", 1, false],
     ["files.read", "execution_failed", 2, true],
-  ])
-})
-
-test("a comparison of versions shows which one fixed the operation", () => {
-  const problem = problems(calls, now).find((p) => p.operation === "files.read")!
-  expect(versions(calls, problem)).toMatchObject([
-    { version: "v2", failed: 0, completed: 1 },
-    { version: "v1", failed: 2, completed: 0 },
   ])
 })

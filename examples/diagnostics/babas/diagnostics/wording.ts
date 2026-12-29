@@ -1,5 +1,4 @@
-// Say what a Voss call did and what to check next.
-import { CircleCheck, CircleDashed, CircleX, Clock3 } from "lucide-react"
+// Say what a Voss call did, what to check next and how many there are.
 import { isRunning } from "./calls.ts"
 import type { Call } from "./calls.ts"
 
@@ -16,12 +15,13 @@ export const reasons: Record<string, [name: string, next: string]> = {
   execution_failed: ["Execution failed", "Check the tool’s implementation and its source."],
 }
 export const reason = (outcome: string) => reasons[outcome]?.[0] ?? outcome.replaceAll("_", " ")
+export const count = (n: number, noun: string) => n.toLocaleString() + " " + noun + (n === 1 ? "" : "s")
 export const operation = (name: string) => name || "Unknown tool"
 export const caller = (call: Call) => call.Interface + (call.Interface === "cli" ? "" : " · " + call.Caller)
 
 export function outcome(call: Call, now: number) {
-  if (isRunning(call, now)) return { label: "Running", icon: CircleDashed }
-  if (call.Outcome === "completed") return { label: "Completed", icon: CircleCheck }
-  if (call.Outcome === "cancelled") return { label: "Cancelled by the caller", icon: CircleDashed }
-  return { label: reason(call.Outcome), icon: call.Outcome === "started" ? Clock3 : CircleX }
+  if (isRunning(call, now)) return "Running"
+  if (call.Outcome === "completed") return "Completed"
+  if (call.Outcome === "cancelled") return "Cancelled by the caller"
+  return reason(call.Outcome)
 }

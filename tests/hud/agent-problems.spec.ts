@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import type { ThreadEvent, ThreadHistory } from "@voss/tools"
 import { command, kindOf, output } from "../../examples/diagnostics/tools/kinds.ts"
 import { review } from "../../examples/diagnostics/tools/problems.ts"
-import { perDay, rowsOf, ticks } from "../../examples/diagnostics/babas/diagnostics/timeline.ts"
+import { across, perDay, rowsOf, threadsOf } from "../../examples/diagnostics/babas/diagnostics/timeline.ts"
 
 function event(day: string, signs: string[], rest: Partial<ThreadEvent> = {}): ThreadEvent {
   return { thread: "a", harness: "claudeAgent", day, at: day + "T12:00:00.000Z", tool: "", code: 1, signs, ...rest }
@@ -67,7 +67,7 @@ test("a thread that moved names every harness, the one that failed most first", 
   expect(problem!.threads.map((t) => [t.harness, t.calls])).toEqual([["Codex, Claude", 3]])
 })
 
-test("agent and Voss problems share the days of the range", () => {
+test("the widest problems come first, and only those within the range", () => {
   const { days, problems } = review(history)
   const at = (n: number) => new Date(2026, 0, n, 12).toISOString()
   expect(perDay(days, [at(2), at(2), at(5), at(9)])).toEqual([0, 2, 0, 0, 1])
@@ -87,12 +87,22 @@ test("agent and Voss problems share the days of the range", () => {
     outcome: "failed",
     calls: [{ ...call, Started: at(n) }],
   })
-  const rows = rowsOf(days, problems, [problem("in", 5), problem("out", 9)], (p) => p.operation)
+  const rows = rowsOf(days, problems, [problem("in", 5), problem("out", 9)])
   expect(rows.map((r) => r.key)).toEqual(["go-build", "missing-path", "stopped", "in", "other-command", "tests"])
+  expect(across(rows)).toEqual([])
+  const wide = review({ ...history, failures: [event(day(4), ["tests"]), event(day(5), ["tests"], { thread: "b" })] })
+  expect(across(rowsOf(days, wide.problems, [problem("in", 5)])).map((r) => r.key)).toEqual(["tests"])
 })
 
-test("axis steps are round", () => {
-  expect(ticks(1)).toEqual([1])
-  expect(ticks(84)).toEqual([25, 50, 75, 100])
-  expect(ticks(95, true)).toEqual([30, 60, 90, 120])
+test("a thread gathers its problems, the most frequent first", () => {
+  const found = threadsOf(review(history).problems)
+  expect(found.get("a")).toMatchObject({ title: "First", harness: "Claude", last: day(5) + "T12:00:00.000Z" })
+  expect(found.get("a")!.problems.map((p) => [p.id, p.calls])).toEqual([
+    ["go-build", 2],
+    ["stopped", 1],
+    ["tests", 1],
+  ])
+  expect(found.get("b")!.problems.map((p) => p.id)).toEqual(["other-command", "missing-path"])
+  // An agent asks for a few threads, the page for all of them.
+  expect(review(history, "other-command", 0).problems[0]).toMatchObject({ spread: 1, threads: [] })
 })
