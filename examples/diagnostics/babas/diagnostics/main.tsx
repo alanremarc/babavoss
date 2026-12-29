@@ -1,6 +1,5 @@
 // Show how the work went: what failed across agent threads and Voss calls, when, and what agents noted.
 import { useRef, useState } from "react"
-import { CircleCheck } from "lucide-react"
 import {
   Page,
   Refresh,
@@ -17,8 +16,10 @@ import { tools } from "../../dist/client.ts"
 import { problems } from "./calls.ts"
 import { Retention, VossCalls } from "./history.tsx"
 import { Overview, metrics } from "./overview.tsx"
-import type { Metric, Note } from "./overview.tsx"
-import { perDay, rowsOf } from "./timeline.ts"
+import { Notes } from "./notes.tsx"
+import type { Note } from "./notes.tsx"
+import { ProblemSheet } from "./problem.tsx"
+import { rowsOf } from "./timeline.ts"
 import type { Day } from "./timeline.ts"
 import { operation, outcome, reason } from "./wording.ts"
 
@@ -45,7 +46,7 @@ function Diagnostics() {
   const threads = agents.data ?? last.current
   // One moment per reading keeps every verdict consistent.
   const history = useResource(async () => ({ ...(await tools.history.list()), now: Date.now() }))
-  const notes = useResource<Note[]>(() => tools.notes.list({ closed: true }))
+  const notes = useResource<Note[]>(() => tools.notes.list({}))
   const [closed, setClosed] = useState<string[]>([])
   const [failure, setFailure] = useState("")
 
@@ -53,7 +54,8 @@ function Diagnostics() {
   const calls = history.data?.items ?? []
   const voss = problems(calls, now)
   const id = field(frame, "id")
-  const face = field(frame, "view") === "calls" || id ? "calls" : "overview"
+  const view = field(frame, "view")
+  const face = view === "calls" || id ? "calls" : view === "notes" ? "notes" : "overview"
   const days = threads?.days ?? (agents.error ? recentDays(Number(range), now || Date.now()) : [])
   const rows = rowsOf(days, threads?.problems ?? [], voss, (p) => reason(p.outcome) + " · " + operation(p.operation))
   const selected = rows.find((r) =>
@@ -70,7 +72,9 @@ function Diagnostics() {
         ? call
           ? operation(call.Operation) + " · " + outcome(call, now).label
           : "Voss calls"
-        : (selected?.title ?? "Diagnostics"),
+        : face === "notes"
+          ? "Notes"
+          : (selected?.title ?? "Diagnostics"),
   })
   async function close(note: string) {
     setClosed((all) => [...all, note])
@@ -88,13 +92,10 @@ function Diagnostics() {
     notes.refresh()
   }
   const busy = agents.busy || history.busy || notes.busy
-  const quiet = !busy && !rows.length && !open.length && !agents.error && !history.error
-  const work = days.reduce((sum, d) => sum + d.calls, 0)
   return (
     <Page
       id="project/diagnostics/diagnostics"
       title="Diagnostics"
-      context={face === "overview" && work ? work.toLocaleString() + " calls" : undefined}
       error={
         failure ||
         (face === "calls"
@@ -109,11 +110,12 @@ function Diagnostics() {
           value={face}
           options={[
             { value: "overview", label: "Overview" },
+            { value: "notes", label: open.length ? "Notes " + open.length : "Notes" },
             { value: "calls", label: "Voss calls" },
           ]}
           onChange={(next) =>
             update({
-              view: next === "calls" ? next : null,
+              view: next === "overview" ? null : next,
               id: null,
               q: null,
               problem: null,
@@ -131,7 +133,7 @@ function Diagnostics() {
               search={field(frame, "q")}
               onSearch={(q) => update({ q: q || null, id: null, view: "calls" }, true)}
             />
-          ) : (
+          ) : face === "overview" ? (
             <Segmented
               className="ml-auto max-[681px]:ml-0 max-[681px]:mr-auto"
               label="Range"
@@ -139,6 +141,8 @@ function Diagnostics() {
               options={ranges.map((value) => ({ value, label: value + " days" }))}
               onChange={(next) => update({ days: next === "30" ? null : next }, true)}
             />
+          ) : (
+            <span className="flex-1" />
           )}
           <Refresh busy={busy} onClick={refresh} />
           {face === "calls" && history.data && <Retention limit={history.data.limit} refresh={history.refresh} />}
@@ -154,29 +158,20 @@ function Diagnostics() {
           search={field(frame, "q")}
           loading={history.busy && !history.data && (history.waiting ? "Reading history…" : "")}
         />
-      ) : quiet ? (
-        <div
-          id="quiet"
-          className="grid flex-1 content-center justify-items-center gap-3 pb-20 text-base text-muted-foreground"
-        >
-          <CircleCheck className="size-6 text-success" />
-          Nothing failed in {range} days
-        </div>
+      ) : face === "notes" ? (
+        <Notes notes={open} empty={notes.data ? "No open notes" : ""} close={(note) => void close(note)} />
       ) : (
-        <Overview
-          days={days}
-          changes={threads?.changes ?? []}
-          notes={open}
-          perNote={perDay(
-            days,
-            (notes.data ?? []).map((n) => n.at)
-          )}
-          rows={rows}
-          selected={selected}
-          metric={metric as Metric}
-          calls={calls}
-          close={(note) => void close(note)}
-        />
+        <>
+          <Overview
+            days={threads?.days ?? []}
+            changes={threads?.changes ?? []}
+            rows={rows}
+            selected={selected}
+            metric={metric}
+            empty={busy ? "" : "Nothing failed in " + range + " days"}
+          />
+          {selected && <ProblemSheet key={selected.key} row={selected} days={days} calls={calls} />}
+        </>
       )}
     </Page>
   )

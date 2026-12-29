@@ -34,4 +34,4 @@ Share a view as `/babavoss/diagnostics?problem=<id>&days=14`.
 
 - **A failure is sorted wrongly or not at all** → [kinds](tools/kinds.ts)
 - **An operation or its evidence changes** → [tools](tools/index.ts) and [problem rules](tools/problems.ts)
-- **The page changes** → [page](babas/diagnostics/main.tsx), [overview](babas/diagnostics/overview.tsx), [timeline](babas/diagnostics/timeline.ts), [Voss calls](babas/diagnostics/history.tsx), [call rules](babas/diagnostics/calls.ts), [wording](babas/diagnostics/wording.ts), [shell](babas/diagnostics/index.html) and [views](babas/diagnostics/views.json)
+- **The page changes** → [page](babas/diagnostics/main.tsx), [overview](babas/diagnostics/overview.tsx), [problem details](babas/diagnostics/problem.tsx), [notes](babas/diagnostics/notes.tsx), [timeline](babas/diagnostics/timeline.ts), [Voss calls](babas/diagnostics/history.tsx), [call rules](babas/diagnostics/calls.ts), [wording](babas/diagnostics/wording.ts), [shell](babas/diagnostics/index.html) and [views](babas/diagnostics/views.json)

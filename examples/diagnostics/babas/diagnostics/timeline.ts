@@ -18,6 +18,7 @@ export type Row = {
   days: number[]
   calls: number
   recent: boolean
+  last: string
   agent?: AgentProblem
   voss?: VossProblem
 }
@@ -46,13 +47,29 @@ export function rowsOf(
   name: (problem: VossProblem) => string
 ): Row[] {
   const rows = [
-    ...agent.map((p): Row => ({ key: p.id, title: p.title, days: p.days, calls: p.calls, recent: p.recent, agent: p })),
+    ...agent.map((p): Row => ({
+      key: p.id,
+      title: p.title,
+      days: p.days,
+      calls: p.calls,
+      recent: p.recent,
+      last: p.last,
+      agent: p,
+    })),
     ...voss.map((p): Row => {
       const counts = perDay(
         days,
         p.calls.map((c: Call) => c.Started)
       )
-      return { key: p.key, title: name(p), days: counts, calls: total(counts), recent: !p.recovered, voss: p }
+      return {
+        key: p.key,
+        title: name(p),
+        days: counts,
+        calls: total(counts),
+        recent: !p.recovered,
+        last: p.calls[0]!.Started,
+        voss: p,
+      }
     }),
   ].filter((row) => row.calls)
   // What nobody has sorted yet goes last, however often it happened.

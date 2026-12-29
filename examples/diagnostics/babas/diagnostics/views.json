@@ -1,3 +1,4 @@
 [
+  { "title": "Notes", "query": "view=notes" },
   { "title": "Voss calls", "query": "view=calls" }
 ]

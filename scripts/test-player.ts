@@ -910,15 +910,22 @@ try {
     await baba.getByRole("button", { name: /^Path doesn't exist/ }).click()
     await page.waitForURL((u) => u.searchParams.get("problem") === "missing-path")
     await baba.locator('[data-thread="t"]').getByText("Port the reader").waitFor()
-    await baba.getByRole("button", { name: /^Notes/ }).click()
-    await page.waitForURL((u) => u.searchParams.get("metric") === "notes")
+    // Escape closes the details and leaves the table where it was.
+    const details = baba.locator('[data-slot="sheet"]')
+    await details.getByRole("heading", { name: "Path doesn't exist" }).waitFor()
+    await page.keyboard.press("Escape")
+    await details.waitFor({ state: "detached" })
+    await baba.getByRole("button", { name: /^Command time \d/ }).click()
+    await page.waitForURL((u) => u.searchParams.get("metric") === "time" && !u.searchParams.has("problem"))
+    await baba.getByRole("radio", { name: "Notes 1" }).click()
+    await page.waitForURL((u) => u.searchParams.get("view") === "notes")
     const left = baba.locator("[data-note]")
     await left.getByText("The build hides its error.").hover()
     const closed = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" && response.request().postDataJSON()?.name === "diagnostics.notes.close"
     )
-    await left.getByRole("button", { name: "Close note" }).click()
+    await left.getByRole("button", { name: "Close" }).click()
     assert.equal((await closed).status(), 200)
     await left.waitFor({ state: "detached" })
     assert.equal(cli("diagnostics", "notes", "list").stdout.toString().trim(), "[]")
