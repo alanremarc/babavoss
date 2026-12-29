@@ -27,7 +27,7 @@ export function Status({ value, compact = false }: { value: string; compact?: bo
     ? "bg-success"
     : ["failure", "timed_out"].includes(value)
       ? "bg-destructive"
-      : ["queued", "in_progress", "started"].includes(value)
+      : ["queued", "in_progress", "started", "ongoing"].includes(value)
         ? "bg-selection"
         : "bg-subtle-foreground"
   return (
