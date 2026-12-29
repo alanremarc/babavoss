@@ -41,7 +41,12 @@ export function Prose({ text, follow }: { text: string; follow: Follow }) {
 function Inline({ text, follow }: { text: string; follow: Follow }) {
   return (
     <span className="inline-text">
-      <Markdown remarkPlugins={PLUGINS} allowedElements={["a", "code", "em", "strong", "del"]} unwrapDisallowed components={{ a: linkTo(follow) }}>
+      <Markdown
+        remarkPlugins={PLUGINS}
+        allowedElements={["a", "code", "em", "strong", "del"]}
+        unwrapDisallowed
+        components={{ a: linkTo(follow) }}
+      >
         {text}
       </Markdown>
     </span>
@@ -83,9 +88,7 @@ export function Line({ block, follow }: { block: Block; follow: Follow }) {
       return <h2 className="pt-5 pb-1 font-semibold">{inline(block.text)}</h2>
     case "attend":
     case "mute":
-      return (
-        <Row kind={block.kind === "attend" ? "Attend" : "Mute"}>{named(block.name, block.text)}</Row>
-      )
+      return <Row kind={block.kind === "attend" ? "Attend" : "Mute"}>{named(block.name, block.text)}</Row>
     case "leap":
       return (
         <Row kind="Leap">
@@ -98,7 +101,12 @@ export function Line({ block, follow }: { block: Block; follow: Follow }) {
           {strong(block.winner)} &gt; {inline(block.loser)}
           {block.text && <div>{inline(block.text)}</div>}
           <div className="mt-1 grid gap-x-4 gap-y-1 text-note sm:grid-cols-2">
-            {([["Reject", block.reject], ["Prefer", block.prefer]] as const).map(([side, text]) => (
+            {(
+              [
+                ["Reject", block.reject],
+                ["Prefer", block.prefer],
+              ] as const
+            ).map(([side, text]) => (
               <div key={side}>
                 <span className="block text-meta text-soft">{side}</span>
                 {text ? inline(text) : "–"}

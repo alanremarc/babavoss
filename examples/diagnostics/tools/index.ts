@@ -23,12 +23,15 @@ export default {
     "threads.problems": tool(
       {
         ...access,
-        description: "Group what failed in this project's agent threads, with the days and threads of each problem. Days: 1–90, default 30.",
+        description:
+          "Group what failed in this project's agent threads, with the days and threads of each problem. Days: 1–90, default 30.",
         input: { days: "number?", problem: "string?" },
         output: {
           fields: {
             days: {
-              array: { fields: { day: "string", calls: "number", failed: "number", seconds: "number", compactions: "number" } },
+              array: {
+                fields: { day: "string", calls: "number", failed: "number", seconds: "number", compactions: "number" },
+              },
             },
             problems: {
               array: {
@@ -41,7 +44,9 @@ export default {
                   days: { array: "number" },
                   spread: "number",
                   threads: {
-                    array: { fields: { id: "string", title: "string", harness: "string", calls: "number", last: "string" } },
+                    array: {
+                      fields: { id: "string", title: "string", harness: "string", calls: "number", last: "string" },
+                    },
                   },
                 },
               },
@@ -60,7 +65,14 @@ export default {
         input: { closed: "boolean?" },
         output: {
           array: {
-            fields: { id: "string", at: "string", thread: "string", title: "string", text: "string", closed: "boolean" },
+            fields: {
+              id: "string",
+              at: "string",
+              thread: "string",
+              title: "string",
+              text: "string",
+              closed: "boolean",
+            },
           },
         },
         source: { kind: "notes" },

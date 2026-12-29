@@ -6,7 +6,10 @@ import { XIcon } from "lucide-react"
 import { canvasFacts, numberOf } from "../facts.ts"
 import type { CanvasFacts, CardFact, LinkFact } from "../facts.ts"
 
-export type Picked = { readonly kind: "card"; readonly id: string } | { readonly kind: "link"; readonly from: string; readonly to: string } | null
+export type Picked =
+  | { readonly kind: "card"; readonly id: string }
+  | { readonly kind: "link"; readonly from: string; readonly to: string }
+  | null
 
 /** A card the person is writing and has not added yet, and where it will go. */
 export interface Draft {
@@ -80,7 +83,12 @@ function Field({
         {label}
       </label>
       {lines ? (
-        <textarea {...shared} rows={lines} className={`${FIELD} resize-y`} onChange={(event) => onChange(event.target.value)} />
+        <textarea
+          {...shared}
+          rows={lines}
+          className={`${FIELD} resize-y`}
+          onChange={(event) => onChange(event.target.value)}
+        />
       ) : (
         <input {...shared} className={FIELD} onChange={(event) => onChange(event.target.value)} />
       )}
@@ -227,8 +235,21 @@ export function DraftPanel({
   return (
     <Sheet>
       <Field label="Title" autoFocus value={title} placeholder="One idea" onChange={setTitle} onKeyDown={onKeyDown} />
-      <Field label="Text" lines={5} value={text} placeholder="What the idea needs, no more" onChange={setText} onKeyDown={onKeyDown} />
-      <Hint>{draft.near ? `It goes beside ${draft.near}, into its group.` : draft.at ? "It goes where you clicked." : "It starts a new group."}</Hint>
+      <Field
+        label="Text"
+        lines={5}
+        value={text}
+        placeholder="What the idea needs, no more"
+        onChange={setText}
+        onKeyDown={onKeyDown}
+      />
+      <Hint>
+        {draft.near
+          ? `It goes beside ${draft.near}, into its group.`
+          : draft.at
+            ? "It goes where you clicked."
+            : "It starts a new group."}
+      </Hint>
       <div className="flex gap-1.5">
         <Button tone="main" disabled={title.trim() === ""} onClick={() => void add()}>
           Add card
@@ -266,7 +287,13 @@ export function CardPanel({
 
   return (
     <Sheet>
-      <SavedField {...shared} label={`Card ${card.id}`} value={card.title} placeholder="One idea" onSave={(title) => run("write", { id: card.id, title })} />
+      <SavedField
+        {...shared}
+        label={`Card ${card.id}`}
+        value={card.title}
+        placeholder="One idea"
+        onSave={(title) => run("write", { id: card.id, title })}
+      />
       <SavedField
         {...shared}
         label="Text"
@@ -297,14 +324,23 @@ export function CardPanel({
 
             return (
               <li key={`${link.from} ${link.to}`} className="flex h-7 min-w-0 items-center gap-1">
-                <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-start hover:text-accent" onClick={() => onPickLink(link)}>
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-start hover:text-accent"
+                  onClick={() => onPickLink(link)}
+                >
                   <span className="shrink-0 text-soft">{out ? "→" : "←"}</span>
                   <span className="shrink-0 font-mono text-meta text-faint">{other}</span>
                   <span className="min-w-0 truncate">{titles.get(other)}</span>
                   {link.label && <span className="min-w-0 shrink-[2] truncate text-meta text-soft">{link.label}</span>}
                 </button>
                 {offered.has("unlink") && (
-                  <Button icon tone="quiet" title="Remove link" onClick={() => void run("unlink", { from: link.from, to: link.to })}>
+                  <Button
+                    icon
+                    tone="quiet"
+                    title="Remove link"
+                    onClick={() => void run("unlink", { from: link.from, to: link.to })}
+                  >
                     <XIcon size={12} />
                   </Button>
                 )}
@@ -317,7 +353,17 @@ export function CardPanel({
   )
 }
 
-export function LinkPanel({ link, facts, offered, run }: { link: LinkFact; facts: CanvasFacts; offered: ReadonlySet<string>; run: Run }) {
+export function LinkPanel({
+  link,
+  facts,
+  offered,
+  run,
+}: {
+  link: LinkFact
+  facts: CanvasFacts
+  offered: ReadonlySet<string>
+  run: Run
+}) {
   const titles = new Map(facts.cards.map((one) => [one.id, one.title]))
 
   return (

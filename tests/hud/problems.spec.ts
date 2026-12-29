@@ -5,7 +5,17 @@ import { problems, versions } from "../../examples/diagnostics/babas/diagnostics
 const now = Date.parse("2026-01-02T12:00:00Z")
 function call(minutes: number, Operation: string, Outcome: string, Version = "v1") {
   const Started = new Date(now - minutes * 60_000).toISOString()
-  return { ID: Operation + minutes, Interface: "browser", Caller: "a", Scope: "project", Operation, Version, Outcome, Started, DurationMS: 1 }
+  return {
+    ID: Operation + minutes,
+    Interface: "browser",
+    Caller: "a",
+    Scope: "project",
+    Operation,
+    Version,
+    Outcome,
+    Started,
+    DurationMS: 1,
+  }
 }
 const calls = [
   call(0, "notes.save", "started"),

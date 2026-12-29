@@ -50,11 +50,7 @@ ${Array.from(groups, ([group, lines]) => '  "' + group + '": {\n' + lines.join("
 `
 }
 
-export async function buildTools(
-  folder: string,
-  checkout = false,
-  capabilities: Capability[] = []
-) {
+export async function buildTools(folder: string, checkout = false, capabilities: Capability[] = []) {
   const dir = resolve(folder)
   const pkg = basename(dir)
   if (!slug.test(pkg)) throw Error("Invalid package name")

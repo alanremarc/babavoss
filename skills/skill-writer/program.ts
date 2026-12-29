@@ -60,7 +60,10 @@ const ACTIONS = {
   },
   case: {
     description: "Keep a request that should start the skill, or one that should not",
-    params: { ask: text("the request, in the person's words"), fires: { type: "boolean", required: true, description: "true when the skill should start" } },
+    params: {
+      ask: text("the request, in the person's words"),
+      fires: { type: "boolean", required: true, description: "true when the skill should start" },
+    },
   },
   note: {
     description: "Keep what went wrong when the skill was used, or a question for the person",
@@ -77,7 +80,10 @@ const ACTIONS = {
       note: maybe("the id of the note it answers"),
     },
   },
-  accept: { description: "Write a proposal to its file. Only on the person's word", params: { id: text("such as p3") } },
+  accept: {
+    description: "Write a proposal to its file. Only on the person's word",
+    params: { id: text("such as p3") },
+  },
   decline: {
     description: "Turn a proposal down. Only on the person's word",
     params: { id: text("such as p3"), because: maybe("the person's reason") },
@@ -107,7 +113,11 @@ export function changedLines(before: string, after: string): { line: number; rem
     end += 1
   }
 
-  return { line: start + 1, removed: a.slice(start, a.length - end).join("\n"), added: b.slice(start, b.length - end).join("\n") }
+  return {
+    line: start + 1,
+    removed: a.slice(start, a.length - end).join("\n"),
+    added: b.slice(start, b.length - end).join("\n"),
+  }
 }
 
 /** The files of the skill as they are now. */
@@ -146,7 +156,7 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
       .fs.read({ label: READ, path: at(path) })
       .then(
         (file) => file.content ?? null,
-        () => null,
+        () => null
       )
 
   const walk = async (dir: string): Promise<string[]> => {
@@ -180,7 +190,7 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
         .fs.read({ label: LIST, path: place, listDir: true })
         .then(
           ({ entries }) => !entries?.includes(nameOf(state.folder)),
-          (reason: unknown) => /E_NOT_FOUND|no such|not exist/i.test(messageOf(reason)),
+          (reason: unknown) => /E_NOT_FOUND|no such|not exist/i.test(messageOf(reason))
         )
 
       await watch(place)
@@ -234,7 +244,12 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
       ...base,
       does: "edit",
       fits,
-      ...(fits ? changedLines(now, now.replace(proposal.old, () => proposal.new!)) : { line: 1, removed: proposal.old, added: proposal.new }),
+      ...(fits
+        ? changedLines(
+            now,
+            now.replace(proposal.old, () => proposal.new!)
+          )
+        : { line: 1, removed: proposal.old, added: proposal.new }),
     }
   }
 
@@ -249,7 +264,11 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
       const content = files.texts.get(wanted)
 
       if (!fact || content === undefined) {
-        return { path: wanted, shape: "freeform", missing: fact ? "this file cannot be shown as text" : `there is no ${wanted}` }
+        return {
+          path: wanted,
+          shape: "freeform",
+          missing: fact ? "this file cannot be shown as text" : `there is no ${wanted}`,
+        }
       }
 
       return fact.shape === "structured"
@@ -284,9 +303,14 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
 
   /** Checks everything about a call before it changes anything. */
   const perform = async (action: ActionName, payload: unknown, facts: SkillFacts): Promise<ActResult> => {
-    const given = typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as Readonly<Record<string, unknown>>) : {}
+    const given =
+      typeof payload === "object" && payload !== null && !Array.isArray(payload)
+        ? (payload as Readonly<Record<string, unknown>>)
+        : {}
     const params: Readonly<Record<string, ActionParam>> = ACTIONS[action].params
-    const gaps = Object.keys(given).flatMap((key) => (key in params ? [] : [`${key}= is unknown (it takes ${Object.keys(params).join(", ")})`]))
+    const gaps = Object.keys(given).flatMap((key) =>
+      key in params ? [] : [`${key}= is unknown (it takes ${Object.keys(params).join(", ")})`]
+    )
     const refusal = (): ActResult => ({ ok: false, status: 422, reason: `${action}: ${gaps.join("; ")}` })
 
     /** A text param. Null when it is not given. */
@@ -329,7 +353,9 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
         const path = (say("path") ?? "").replace(/^\.\//, "").replace(/\/+$/, "")
 
         if (path && !FOLDER.test(path)) {
-          gaps.push(`path= must be ${PLACES.map((place) => `${place}/<name>`).join(" or ")}, with a name of lowercase letters, digits and single hyphens`)
+          gaps.push(
+            `path= must be ${PLACES.map((place) => `${place}/<name>`).join(" or ")}, with a name of lowercase letters, digits and single hyphens`
+          )
         }
         if (gaps.length > 0) {
           return refusal()
@@ -380,7 +406,11 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
 
         if (GENERATED.test(file)) {
           gaps.push("file= points to a generated bundle. Edit the baba source instead.")
-        } else if (file && !isKnown && (!FILE.test(file) || file.split("/").some((part) => part === "" || part.startsWith(".")))) {
+        } else if (
+          file &&
+          !isKnown &&
+          (!FILE.test(file) || file.split("/").some((part) => part === "" || part.startsWith(".")))
+        ) {
           gaps.push(`file= must be SKILL.md, or a path in ${PARTS.map((part) => `${part}/`).join(", ")}`)
         } else if (isDelete) {
           if (old !== null || next !== null) {
@@ -404,7 +434,11 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
           const count = countOf((await read(file)) ?? "", old)
 
           if (count !== 1) {
-            gaps.push(count === 0 ? `${file} does not hold the text in old=` : `${file} holds the text in old= ${count} times: take in more around it`)
+            gaps.push(
+              count === 0
+                ? `${file} does not hold the text in old=`
+                : `${file} holds the text in old= ${count} times: take in more around it`
+            )
           }
           if (old === next) {
             gaps.push("old= and new= are the same")
@@ -414,7 +448,14 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
           return refusal()
         }
         const id = `p${state.next}`
-        const proposal: Proposal = { id, file, old: isDelete ? "" : old || null, new: isDelete ? null : next, why, ...(note ? { note: note.id } : {}) }
+        const proposal: Proposal = {
+          id,
+          file,
+          old: isDelete ? "" : old || null,
+          new: isDelete ? null : next,
+          why,
+          ...(note ? { note: note.id } : {}),
+        }
 
         state = { ...state, proposals: [...state.proposals, proposal], next: state.next + 1 }
 
@@ -439,7 +480,11 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
             const now = proposal.old === null ? null : await read(proposal.file)
             const content = now === null ? proposal.new : now.replace(proposal.old!, () => proposal.new!)
 
-            await host().fs.write({ label: WRITE, path: at(proposal.file), content: content.endsWith("\n") ? content : `${content}\n` })
+            await host().fs.write({
+              label: WRITE,
+              path: at(proposal.file),
+              content: content.endsWith("\n") ? content : `${content}\n`,
+            })
           }
         } catch (err) {
           return { ok: false, status: 422, reason: `accept: ${proposal.file} could not be written: ${messageOf(err)}` }
@@ -448,7 +493,10 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
           ...state,
           proposals: state.proposals.filter((one) => one !== proposal),
           // The note is answered, unless another proposal still answers it.
-          notes: state.notes.filter((one) => one.id !== proposal.note || state.proposals.some((other) => other !== proposal && other.note === one.id)),
+          notes: state.notes.filter(
+            (one) =>
+              one.id !== proposal.note || state.proposals.some((other) => other !== proposal && other.note === one.id)
+          ),
         }
 
         return { ok: true, summary: `${proposal.id} is in ${proposal.file}` }
@@ -479,7 +527,8 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
         if (gaps.length > 0 || !one) {
           return refusal()
         }
-        const others = <T extends { readonly id: string }>(all: readonly T[]): T[] => all.filter((each) => each.id !== one.id)
+        const others = <T extends { readonly id: string }>(all: readonly T[]): T[] =>
+          all.filter((each) => each.id !== one.id)
 
         state = { ...state, cases: others(state.cases), notes: others(state.notes), proposals: others(state.proposals) }
 
@@ -492,7 +541,8 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
     schemas: SCHEMAS,
     about: {
       name: "skill-writer",
-      description: "Write one skill and keep it good: its files, when it starts, what went wrong, and changes to decide on",
+      description:
+        "Write one skill and keep it good: its files, when it starts, what went wrong, and changes to decide on",
       source: "github:alanremarc/babavoss/skills/skill-writer",
       version: "1.0.0",
       paths: { read: PLACES, write: PLACES, watch: PLACES },
@@ -534,20 +584,31 @@ export function createSkillWriterProgram(host: () => BabavossHost = () => window
 
 // Boot: the saved state once every part of it holds
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value)
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
 
 const isText = (value: unknown): value is string => typeof value === "string"
 
 /** Takes the saved state, or throws with everything that is wrong with it. A throw leaves what is saved as it is. */
 function adopt(found: BabavossFound): State {
   if (!(SCHEMAS as readonly string[]).includes(found.schema)) {
-    throw new Error(`skill-writer reads ${SCHEMAS.join(", ")}, and the saved state is ${found.schema || "without a schema"}`)
+    throw new Error(
+      `skill-writer reads ${SCHEMAS.join(", ")}, and the saved state is ${found.schema || "without a schema"}`
+    )
   }
   const saved = isRecord(found.state) ? found.state : {}
   const gaps: string[] = []
   const isProposal = (one: Readonly<Record<string, unknown>>): boolean =>
-    isText(one.file) && isText(one.why) && (one.old === null || isText(one.old)) && (one.new === null || isText(one.new)) && (one.note === undefined || isText(one.note))
-  const list = (key: string, letter: string, holds: (one: Readonly<Record<string, unknown>>) => boolean): readonly unknown[] => {
+    isText(one.file) &&
+    isText(one.why) &&
+    (one.old === null || isText(one.old)) &&
+    (one.new === null || isText(one.new)) &&
+    (one.note === undefined || isText(one.note))
+  const list = (
+    key: string,
+    letter: string,
+    holds: (one: Readonly<Record<string, unknown>>) => boolean
+  ): readonly unknown[] => {
     const value = saved[key]
 
     if (!Array.isArray(value)) {

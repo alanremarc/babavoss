@@ -105,7 +105,8 @@ function groupsOf(cards: readonly CardFact[]): CardFact[][] {
   return groups.sort((a, b) => topOf(a) - topOf(b) || leftOf(a) - leftOf(b))
 }
 
-const isFree = (spot: Box, others: readonly CardFact[]): boolean => others.every((other) => spaceBetween(spot, other) >= GRID)
+const isFree = (spot: Box, others: readonly CardFact[]): boolean =>
+  others.every((other) => spaceBetween(spot, other) >= GRID)
 
 /** A free place beside a card: right against that side if nothing stands there, else further along it. */
 function placeBeside(anchor: CardFact, side: Side, h: number, others: readonly CardFact[]): Point {
@@ -385,7 +386,8 @@ function readParams(action: ActionName, payload: unknown, state: CanvasState) {
 }
 
 /** "right of c1", "below c1". */
-const beside = (side: Side, id: string): string => (side === "right" || side === "left" ? `${side} of ${id}` : `${side} ${id}`)
+const beside = (side: Side, id: string): string =>
+  side === "right" || side === "left" ? `${side} of ${id}` : `${side} ${id}`
 
 const withCard = (state: CanvasState, changed: Card): CanvasState => ({
   ...state,
@@ -438,7 +440,10 @@ function perform(state: CanvasState, action: ActionName, payload: unknown): Outc
         return refusal()
       }
 
-      return { next: withCard(state, { ...old, title: title ?? old.title, text: body ?? old.text }), summary: `wrote ${old.id}` }
+      return {
+        next: withCard(state, { ...old, title: title ?? old.title, text: body ?? old.text }),
+        summary: `wrote ${old.id}`,
+      }
     }
 
     case "move": {
@@ -457,7 +462,10 @@ function perform(state: CanvasState, action: ActionName, payload: unknown): Outc
       const others = state.cards.filter((one) => one.id !== old.id).map(factOf)
       const spot = near ? placeBeside(factOf(near), side, heightOf(old.text), others) : at
 
-      return { next: withCard(state, { ...old, ...spot }), summary: near ? `moved ${old.id} ${beside(side, near.id)}` : `moved ${old.id}` }
+      return {
+        next: withCard(state, { ...old, ...spot }),
+        summary: near ? `moved ${old.id} ${beside(side, near.id)}` : `moved ${old.id}`,
+      }
     }
 
     case "remove": {
@@ -492,7 +500,9 @@ function perform(state: CanvasState, action: ActionName, payload: unknown): Outc
       return {
         next: {
           ...state,
-          links: known ? state.links.map((one) => (one.from === from.id && one.to === to.id ? link : one)) : [...state.links, link],
+          links: known
+            ? state.links.map((one) => (one.from === from.id && one.to === to.id ? link : one))
+            : [...state.links, link],
         },
         summary: `${from.id} → ${to.id}${label ? ` (${label})` : ""}`,
       }
@@ -505,7 +515,9 @@ function perform(state: CanvasState, action: ActionName, payload: unknown): Outc
       if (from && to && !state.links.some((link) => link.from === from.id && link.to === to.id)) {
         const leaving = state.links.filter((link) => link.from === from.id).map((link) => link.to)
 
-        gaps.push(`there is no link from ${from.id} to ${to.id} (${from.id} links to: ${leaving.join(", ") || "nothing"})`)
+        gaps.push(
+          `there is no link from ${from.id} to ${to.id} (${from.id} links to: ${leaving.join(", ") || "nothing"})`
+        )
       }
       if (gaps.length > 0 || !from || !to) {
         return refusal()
@@ -541,7 +553,12 @@ function readCard(value: unknown): Card | null {
   }
   const { id, title, text, x, y } = value
 
-  return typeof id === "string" && /^c[1-9]\d*$/.test(id) && typeof title === "string" && typeof text === "string" && Number.isFinite(x) && Number.isFinite(y)
+  return typeof id === "string" &&
+    /^c[1-9]\d*$/.test(id) &&
+    typeof title === "string" &&
+    typeof text === "string" &&
+    Number.isFinite(x) &&
+    Number.isFinite(y)
     ? { id, title, text, x: x as number, y: y as number }
     : null
 }
@@ -560,7 +577,9 @@ function readLink(value: unknown, ids: ReadonlySet<string>): LinkFact | null {
 /** Takes the saved state, or throws with everything that is wrong with it. A throw leaves what is saved as it is. */
 function adopt(found: BabavossFound): CanvasState {
   if (!(SCHEMAS as readonly string[]).includes(found.schema)) {
-    throw new Error(`this canvas reads ${SCHEMAS.join(", ")}, and the saved state is ${found.schema || "without a schema"}`)
+    throw new Error(
+      `this canvas reads ${SCHEMAS.join(", ")}, and the saved state is ${found.schema || "without a schema"}`
+    )
   }
   const saved = isRecord(found.state) ? found.state : {}
   const gaps: string[] = []
@@ -580,7 +599,9 @@ function adopt(found: BabavossFound): CanvasState {
   }
   const cards = list("cards").flatMap((value, i) => readCard(value) ?? (gaps.push(`cards[${i}] is no card`), []))
   const ids = new Set(cards.map((card) => card.id))
-  const links = list("links").flatMap((value, i) => readLink(value, ids) ?? (gaps.push(`links[${i}] is no link between two cards`), []))
+  const links = list("links").flatMap(
+    (value, i) => readLink(value, ids) ?? (gaps.push(`links[${i}] is no link between two cards`), [])
+  )
 
   if (ids.size < cards.length) {
     gaps.push("two cards have one id")

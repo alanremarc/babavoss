@@ -28,7 +28,10 @@ interface Drawing {
 /** Makes every choice of a drawing. */
 type Pick = <T>(from: readonly T[]) => T
 
-const polar = (angle: number, distance: number): Point => [Math.sin(angle * 2 * Math.PI) * distance, -Math.cos(angle * 2 * Math.PI) * distance]
+const polar = (angle: number, distance: number): Point => [
+  Math.sin(angle * 2 * Math.PI) * distance,
+  -Math.cos(angle * 2 * Math.PI) * distance,
+]
 const range = (count: number): readonly number[] => Array.from({ length: count }, (_, index) => index)
 const circle = (r: number, [x, y]: Point = [0, 0]): readonly Point[] =>
   range(28).map((index) => {
@@ -37,7 +40,8 @@ const circle = (r: number, [x, y]: Point = [0, 0]): readonly Point[] =>
     return [x + dx, y + dy]
   })
 /** A part of a disc, from one angle to another, in turns. */
-const slice = (from: number, to: number, r: number): readonly Point[] => range(21).map((index) => polar(from + ((to - from) * index) / 20, r))
+const slice = (from: number, to: number, r: number): readonly Point[] =>
+  range(21).map((index) => polar(from + ((to - from) * index) / 20, r))
 const turned = (points: readonly Point[], turn: number): readonly Point[] => {
   const [sin, cos] = [Math.sin(turn * 2 * Math.PI), Math.cos(turn * 2 * Math.PI)]
 
@@ -45,7 +49,11 @@ const turned = (points: readonly Point[], turn: number): readonly Point[] => {
 }
 /** A leaf that points up, from one distance to another. */
 const leaf = (from: number, to: number, width: number): readonly Point[] => {
-  const side = (sign: number) => range(9).map((index): Point => [sign * width * Math.sin((index / 8) * Math.PI), -(from + ((to - from) * index) / 8)])
+  const side = (sign: number) =>
+    range(9).map((index): Point => [
+      sign * width * Math.sin((index / 8) * Math.PI),
+      -(from + ((to - from) * index) / 8),
+    ])
 
   return [...side(1), ...[...side(-1)].reverse()]
 }
@@ -63,17 +71,36 @@ const FAMILIES: readonly ((pick: Pick) => Drawing)[] = [
     }
   },
   function star(pick) {
-    const [count, inner] = pick([[4, 0.36], [5, 0.48], [6, 0.55], [8, 0.62]] as const)
+    const [count, inner] = pick([
+      [4, 0.36],
+      [5, 0.48],
+      [6, 0.55],
+      [8, 0.62],
+    ] as const)
 
     return { shape: [range(count * 2).map((index) => polar(index / count / 2, index % 2 === 0 ? R : R * inner))] }
   },
   function polygon(pick) {
-    const [count, turn] = pick([[3, 0], [3, 0.5], [4, 0], [4, 0.125], [5, 0], [6, 0]] as const)
+    const [count, turn] = pick([
+      [3, 0],
+      [3, 0.5],
+      [4, 0],
+      [4, 0.125],
+      [5, 0],
+      [6, 0],
+    ] as const)
 
-    return { shape: [range(count).map((index) => polar(index / count + turn, R * 0.95))], cut: pick([true, false]) ? [circle(10)] : [] }
+    return {
+      shape: [range(count).map((index) => polar(index / count + turn, R * 0.95))],
+      cut: pick([true, false]) ? [circle(10)] : [],
+    }
   },
   function hourglass(pick) {
-    const half: readonly Point[] = [[0, 0], [R * 0.72, -R * 0.72], [-R * 0.72, -R * 0.72]]
+    const half: readonly Point[] = [
+      [0, 0],
+      [R * 0.72, -R * 0.72],
+      [-R * 0.72, -R * 0.72],
+    ]
     const turn = pick([0, 0.125, 0.25])
 
     return { shape: [turned(half, turn), turned(half, turn + 0.5)] }
@@ -86,7 +113,10 @@ const FAMILIES: readonly ((pick: Pick) => Drawing)[] = [
   },
   function arch(pick) {
     const turn = pick([0, 0.25, 0.5, 0.75])
-    const bow = [...slice(-0.25, 0.25, R), ...[...slice(-0.25, 0.25, R * 0.45)].reverse()].map(([x, y]): Point => [x, y + R / 2])
+    const bow = [...slice(-0.25, 0.25, R), ...[...slice(-0.25, 0.25, R * 0.45)].reverse()].map(([x, y]): Point => [
+      x,
+      y + R / 2,
+    ])
 
     return { shape: [turned(bow, turn)] }
   },
@@ -99,12 +129,24 @@ const FAMILIES: readonly ((pick: Pick) => Drawing)[] = [
     return { shape: [circle(R)], cut: [circle(pick([14, 24]))] }
   },
   function dots(pick) {
-    const [count, turn, r] = pick([[2, 0.25, 13], [2, 0.125, 13], [3, 0, 11], [3, 0.5, 11], [4, 0.125, 9]] as const)
+    const [count, turn, r] = pick([
+      [2, 0.25, 13],
+      [2, 0.125, 13],
+      [3, 0, 11],
+      [3, 0.5, 11],
+      [4, 0.125, 9],
+    ] as const)
 
     return { shape: range(count).map((index) => circle(r, polar(index / count + turn, R - r))) }
   },
   function leaves(pick) {
-    const [count, turn, width] = pick([[2, 0.125, 13], [3, 0, 10], [3, 0.5, 10], [5, 0, 7], [6, 0, 5]] as const)
+    const [count, turn, width] = pick([
+      [2, 0.125, 13],
+      [3, 0, 10],
+      [3, 0.5, 10],
+      [5, 0, 7],
+      [6, 0, 5],
+    ] as const)
 
     return { shape: range(count).map((index) => turned(leaf(2, R, width), index / count + turn)) }
   },
@@ -113,7 +155,12 @@ const FAMILIES: readonly ((pick: Pick) => Drawing)[] = [
 
     return pick([
       { shape: [slice(turn, turn + 0.5, R)] },
-      { shape: [[[0, 0], ...slice(turn, turn + 0.25, R)], [[0, 0], ...slice(turn + 0.5, turn + 0.75, R)]] },
+      {
+        shape: [
+          [[0, 0], ...slice(turn, turn + 0.25, R)],
+          [[0, 0], ...slice(turn + 0.5, turn + 0.75, R)],
+        ],
+      },
       { shape: [[[0, 0], ...slice(turn, turn + 0.75, R)]] },
     ])
   },
@@ -131,7 +178,10 @@ const FAMILIES: readonly ((pick: Pick) => Drawing)[] = [
     const body = range(40).map((index): Point => {
       const t = (index / 40) * 2 * Math.PI
 
-      return [R * 0.94 * Math.sin(t) ** 3, -R * (0.76 * Math.cos(t) - 0.29 * Math.cos(2 * t) - 0.12 * Math.cos(3 * t) - 0.06 * Math.cos(4 * t))]
+      return [
+        R * 0.94 * Math.sin(t) ** 3,
+        -R * (0.76 * Math.cos(t) - 0.29 * Math.cos(2 * t) - 0.12 * Math.cos(3 * t) - 0.06 * Math.cos(4 * t)),
+      ]
     })
 
     return { shape: [turned(body, pick([0, 0.5]))] }

@@ -51,9 +51,7 @@ export function problems(calls: readonly Call[], now: number): Problem[] {
       if (!problem.recovered || at(call) < at(problem.recovered)) problem.recovered = call
     }
   }
-  return all.sort(
-    (a, b) => Number(!!a.recovered) - Number(!!b.recovered) || at(b.calls[0]!) - at(a.calls[0]!)
-  )
+  return all.sort((a, b) => Number(!!a.recovered) - Number(!!b.recovered) || at(b.calls[0]!) - at(a.calls[0]!))
 }
 
 /** How each installed version of an operation fared, the latest first. */

@@ -52,13 +52,20 @@ function tellMap(facts: CanvasFacts): TextPart[] {
     parts.push(...group.map((card) => cardOnMap(facts, card)))
   }
   if (alone.length > 0) {
-    parts.push({ key: "alone", text: `On ${alone.length === 1 ? "its" : "their"} own: ${alone.map((card) => card.id).join(", ")}` })
+    parts.push({
+      key: "alone",
+      text: `On ${alone.length === 1 ? "its" : "their"} own: ${alone.map((card) => card.id).join(", ")}`,
+    })
     parts.push(...alone.map((card) => cardOnMap(facts, card)))
   }
 
   return [
     ...parts,
-    { key: "change", text: "To change what is there:", actions: ["write", "move", "remove", "link", "unlink", "clear"] },
+    {
+      key: "change",
+      text: "To change what is there:",
+      actions: ["write", "move", "remove", "link", "unlink", "clear"],
+    },
   ]
 }
 
@@ -67,7 +74,8 @@ function tellCard(facts: CanvasFacts, card: CardFact): TextPart[] {
   const byId = new Map(facts.cards.map((one) => [one.id, one]))
   const group = (facts.groups.find((ids) => ids.includes(card.id)) ?? []).map((id) => byId.get(id)!)
   const links = linksOf(facts, card, (id) => `${id} ${byId.get(id)?.title ?? ""}`)
-  const standing = group.length > 1 ? `It stands in a group of ${group.length}, row by row: ${rowsIn(group)}` : "It stands on its own."
+  const standing =
+    group.length > 1 ? `It stands in a group of ${group.length}, row by row: ${rowsIn(group)}` : "It stands on its own."
 
   return [
     { key: `card ${card.id}`, text: `${card.id} ${card.title}\n${card.text || "It has no text."}` },
@@ -110,4 +118,5 @@ const rowsIn = (group: readonly CardFact[]): string =>
     .join(" / ")
 
 /** The card of a group with the lowest number: a group keeps its key while that card stays in it. */
-const firstOf = (group: readonly CardFact[]): string => [...group].sort((a, b) => numberOf(a.id) - numberOf(b.id))[0]!.id
+const firstOf = (group: readonly CardFact[]): string =>
+  [...group].sort((a, b) => numberOf(a.id) - numberOf(b.id))[0]!.id

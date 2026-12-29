@@ -80,7 +80,13 @@ function PinMenu({ view, action, focus }: { view: View; action: Action; focus: (
       setBusy(false)
     }
   }
-  const status = view.stale ? "Couldn’t refresh" : view.signals.length ? "Needs attention" : view.changed ? "Changed" : ""
+  const status = view.stale
+    ? "Couldn’t refresh"
+    : view.signals.length
+      ? "Needs attention"
+      : view.changed
+        ? "Changed"
+        : ""
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -334,8 +340,7 @@ export function ViewPicker({
                 const app = view ? view.app : item.type === "baba" ? item.app : undefined
                 const title = view ? view.title : (app?.title ?? "")
                 const href = view ? view.url : address(app!)
-                const destination =
-                  app?.id === HOME_ID ? places.find((p) => p.project && p.path === href) : undefined
+                const destination = app?.id === HOME_ID ? places.find((p) => p.project && p.path === href) : undefined
                 const PlaceIcon = destination && placeIcon(destination, current === href)
                 const alert = view && attention(view)
                 const recent = group.title === "Recent" && view?.visit

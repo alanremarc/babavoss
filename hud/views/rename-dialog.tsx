@@ -31,7 +31,9 @@ export function RenameDialog({ session, onClose }: { readonly session: SessionSu
       >
         <DialogHeader>
           <DialogTitle>Rename {session.name}</DialogTitle>
-          <DialogDescription>Lowercase letters and digits, with single hyphens between words. The address changes with it.</DialogDescription>
+          <DialogDescription>
+            Lowercase letters and digits, with single hyphens between words. The address changes with it.
+          </DialogDescription>
         </DialogHeader>
         <form
           className="flex gap-2"

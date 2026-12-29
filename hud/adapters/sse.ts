@@ -37,7 +37,7 @@ function parseEvent(data: unknown): SSEGlobalEvent | null {
 export function subscribeGlobalEvents(
   token: string | undefined,
   onEvent: (event: SSEGlobalEvent) => void,
-  listeners: StreamListeners = {},
+  listeners: StreamListeners = {}
 ): () => void {
   // An EventSource cannot send a header, so the token goes into the query.
   const url = `/__api/events${token ? `?token=${encodeURIComponent(token)}` : ""}`

@@ -20,7 +20,10 @@ function useIsPageVisible(): boolean {
 }
 
 /** Ids of the unseen sessions. The one in view counts as seen while the page is visible. */
-export function useUnseen(sessions: readonly SessionSummary[] | null, inView: SessionSummary | undefined): ReadonlySet<string> {
+export function useUnseen(
+  sessions: readonly SessionSummary[] | null,
+  inView: SessionSummary | undefined
+): ReadonlySet<string> {
   const [seen, setSeen] = useState<Seen | null>(readSeen)
   const isVisible = useIsPageVisible()
   const isPruned = useRef(false)
@@ -44,9 +47,15 @@ export function useUnseen(sessions: readonly SessionSummary[] | null, inView: Se
     () =>
       new Set(
         (sessions ?? [])
-          .filter((session) => seen && !session.closed && isUnseen(session, seen) && !(isVisible && session.sessionId === inView?.sessionId))
-          .map((session) => session.sessionId),
+          .filter(
+            (session) =>
+              seen &&
+              !session.closed &&
+              isUnseen(session, seen) &&
+              !(isVisible && session.sessionId === inView?.sessionId)
+          )
+          .map((session) => session.sessionId)
       ),
-    [inView?.sessionId, isVisible, seen, sessions],
+    [inView?.sessionId, isVisible, seen, sessions]
   )
 }

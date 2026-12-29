@@ -53,7 +53,9 @@ export function readSeen(): Seen | null {
     const parsed: unknown = JSON.parse(read(SEEN_KEY) ?? "null")
     if (typeof parsed !== "object" || parsed === null) return null
 
-    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === "number"))
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === "number")
+    )
   } catch {
     return null
   }

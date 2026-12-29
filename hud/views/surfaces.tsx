@@ -125,8 +125,15 @@ export function Surfaces({
         />
       ))}
       {waiting && slow && (
-        <div role="status" aria-label={"Opening " + current.title} className="absolute inset-0 grid place-content-center bg-background">
-          <Mark id={current.id} className="size-10 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500" />
+        <div
+          role="status"
+          aria-label={"Opening " + current.title}
+          className="absolute inset-0 grid place-content-center bg-background"
+        >
+          <Mark
+            id={current.id}
+            className="size-10 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500"
+          />
         </div>
       )}
     </>

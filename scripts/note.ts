@@ -16,9 +16,12 @@ if (!(await Bun.file(voss).exists())) {
 }
 // T3 Code names the thread in every shell it opens, so the note leads back to its evidence.
 const thread = process.env.T3CODE_THREAD_ID
-const left = Bun.spawnSync([voss, "diagnostics", "notes", "leave", "--text", text, ...(thread ? ["--thread", thread] : [])], {
-  cwd: root,
-  stderr: "inherit",
-})
+const left = Bun.spawnSync(
+  [voss, "diagnostics", "notes", "leave", "--text", text, ...(thread ? ["--thread", thread] : [])],
+  {
+    cwd: root,
+    stderr: "inherit",
+  }
+)
 if (left.exitCode) process.exit(1)
 console.log("Noted")

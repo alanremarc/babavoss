@@ -79,7 +79,9 @@ function StripMenu({
   )
 }
 
-const Note = ({ children }: { readonly children: ReactNode }) => <span className="ml-auto shrink-0 pl-3 text-xs text-subtle-foreground tabular-nums">{children}</span>
+const Note = ({ children }: { readonly children: ReactNode }) => (
+  <span className="ml-auto shrink-0 pl-3 text-xs text-subtle-foreground tabular-nums">{children}</span>
+)
 
 /** The same program elsewhere: opened where it has a session, started where the item says so. */
 function PlaceItems({ session, place }: { readonly session: SessionSummary; readonly place: Place }) {
@@ -93,7 +95,9 @@ function PlaceItems({ session, place }: { readonly session: SessionSummary; read
       {shown.map((other) => {
         const there = sessionsAt(sessions, other).filter((candidate) => candidate.skill === session.skill)
         const last = lastUsed(there, recent)
-        const skill = other.isMissing ? undefined : data.skillsIn.get(other.key)?.find((candidate) => candidate.name === session.skill)
+        const skill = other.isMissing
+          ? undefined
+          : data.skillsIn.get(other.key)?.find((candidate) => candidate.name === session.skill)
         const canStart = !last && skill && !skill.broken && (skill.local || isShared)
 
         return (
@@ -148,7 +152,9 @@ function ProgramItems({ session, place }: { readonly session: SessionSummary; re
       {near.map(item)}
       {near.length > 0 && others.length > 0 && <DropdownMenuSeparator />}
       {others.map(item)}
-      {near.length + others.length === 0 && <DropdownMenuItem disabled>{place.isMissing ? "This folder is gone" : "No programs"}</DropdownMenuItem>}
+      {near.length + others.length === 0 && (
+        <DropdownMenuItem disabled>{place.isMissing ? "This folder is gone" : "No programs"}</DropdownMenuItem>
+      )}
     </>
   )
 }
@@ -156,7 +162,15 @@ function ProgramItems({ session, place }: { readonly session: SessionSummary; re
 /** More would push the actions out of sight. Home has them all. */
 const MAX_SESSIONS = 8
 
-function SessionItems({ session, place, onRename }: { readonly session: SessionSummary; readonly place: Place; readonly onRename: () => void }) {
+function SessionItems({
+  session,
+  place,
+  onRename,
+}: {
+  readonly session: SessionSummary
+  readonly place: Place
+  readonly onRename: () => void
+}) {
   const { actions, attempt, data, navigate, openHome, unseen } = useHud()
   const here = sessionsAt(data.sessions ?? [], place)
   const listed = here.filter((other, index) => index < MAX_SESSIONS || other === session)
@@ -204,7 +218,10 @@ function SessionItems({ session, place, onRename }: { readonly session: SessionS
         <RotateCwIcon /> Reload
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem title="The name your agent uses" onSelect={() => void attempt(() => navigator.clipboard.writeText(session.name))}>
+      <DropdownMenuItem
+        title="The name your agent uses"
+        onSelect={() => void attempt(() => navigator.clipboard.writeText(session.name))}
+      >
         <CopyIcon /> Copy name <DropdownMenuShortcut className="max-w-32 truncate">{session.name}</DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={onRename}>
@@ -217,8 +234,11 @@ function SessionItems({ session, place, onRename }: { readonly session: SessionS
         <ScrollTextIcon /> Audit
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => void attempt(() => data.patchSettings({ showStrip: !data.settings.showStrip }))}>
-        {data.settings.showStrip ? <EyeOffIcon /> : <EyeIcon />} {data.settings.showStrip ? "Hide this strip" : "Keep this strip"}
+      <DropdownMenuItem
+        onSelect={() => void attempt(() => data.patchSettings({ showStrip: !data.settings.showStrip }))}
+      >
+        {data.settings.showStrip ? <EyeOffIcon /> : <EyeIcon />}{" "}
+        {data.settings.showStrip ? "Hide this strip" : "Keep this strip"}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => void actions.close(session)}>
         <XIcon /> Close
@@ -239,7 +259,15 @@ const Slash = () => (
 /** Says to a finger what pointing says to a mouse: this opens. */
 const Hint = () => <ChevronDownIcon aria-hidden className="hidden size-3! opacity-50 sm:pointer-coarse:block" />
 
-function Address({ session, onRename, onMenu }: { readonly session: SessionSummary; readonly onRename: () => void; readonly onMenu: (menu: MenuName, open: boolean) => void }) {
+function Address({
+  session,
+  onRename,
+  onMenu,
+}: {
+  readonly session: SessionSummary
+  readonly onRename: () => void
+  readonly onMenu: (menu: MenuName, open: boolean) => void
+}) {
   const { data, placeOf, places } = useHud()
   const { lookUpSkills } = data
   const place = placeOf(session)
@@ -312,7 +340,12 @@ function News() {
   if (!next) return null
 
   return (
-    <button type="button" title={`${next.skill} · ${titleOf(next)}`} onClick={() => actions.open(next)} className={cn(CONTROL, "shrink-0 gap-1.5")}>
+    <button
+      type="button"
+      title={`${next.skill} · ${titleOf(next)}`}
+      onClick={() => actions.open(next)}
+      className={cn(CONTROL, "shrink-0 gap-1.5")}
+    >
       <UnseenDot />
       <span className="tabular-nums">
         {news.length}
@@ -345,7 +378,15 @@ export function Strip({ route, session, isHomeOpen, onHome, onRename }: StripPro
       data-slot="strip"
       className="flex h-8 shrink-0 items-center gap-0.5 border-b border-border-subtle bg-background px-1.5 whitespace-nowrap select-none pointer-coarse:h-10"
     >
-      <button type="button" aria-label="Home" title="Home" aria-expanded={isHomeOpen} onMouseDown={keepFocus} onClick={onHome} className={cn(CONTROL, "aria-expanded:bg-muted aria-expanded:text-foreground")}>
+      <button
+        type="button"
+        aria-label="Home"
+        title="Home"
+        aria-expanded={isHomeOpen}
+        onMouseDown={keepFocus}
+        onClick={onHome}
+        className={cn(CONTROL, "aria-expanded:bg-muted aria-expanded:text-foreground")}
+      >
         <LayoutGridIcon />
       </button>
       {route.kind === "session" ? (
@@ -357,17 +398,33 @@ export function Strip({ route, session, isHomeOpen, onHome, onRename }: StripPro
           />
         )
       ) : (
-        <span className="px-1.5 font-medium">{PAGES.find((page) => page.kind === route.kind)?.label ?? "Baba Voss"}</span>
+        <span className="px-1.5 font-medium">
+          {PAGES.find((page) => page.kind === route.kind)?.label ?? "Baba Voss"}
+        </span>
       )}
       <span className="flex-1" />
       <News />
       {(route.kind !== "session" || isHomeOpen) &&
         PAGES.map(({ kind, label, icon }) => (
-          <RouteLink key={kind} to={{ kind }} aria-label={label} title={label} aria-current={kind === route.kind ? "page" : undefined} className={cn(CONTROL, "shrink-0 aria-[current=page]:text-foreground")}>
+          <RouteLink
+            key={kind}
+            to={{ kind }}
+            aria-label={label}
+            title={label}
+            aria-current={kind === route.kind ? "page" : undefined}
+            className={cn(CONTROL, "shrink-0 aria-[current=page]:text-foreground")}
+          >
             {icon}
           </RouteLink>
         ))}
-      <button type="button" aria-label={`Find (${shortcut})`} title="Find" onMouseDown={keepFocus} onClick={onHome} className={cn(CONTROL, "shrink-0")}>
+      <button
+        type="button"
+        aria-label={`Find (${shortcut})`}
+        title="Find"
+        onMouseDown={keepFocus}
+        onClick={onHome}
+        className={cn(CONTROL, "shrink-0")}
+      >
         <SearchIcon />
         <kbd className="font-sans text-xs text-subtle-foreground pointer-coarse:hidden">{shortcut}</kbd>
       </button>
@@ -377,12 +434,20 @@ export function Strip({ route, session, isHomeOpen, onHome, onRename }: StripPro
 
   return (
     // A hidden strip leaves a thin edge. Pointing at it, tapping it, or reaching it with Tab lays the strip over the screen.
-    <div data-slot="strip-edge" tabIndex={-1} className="group/edge absolute inset-x-0 top-0 z-30 h-1.5 outline-none pointer-coarse:h-3">
-      <span aria-hidden className="absolute top-0.5 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-foreground/20" />
+    <div
+      data-slot="strip-edge"
+      tabIndex={-1}
+      className="group/edge absolute inset-x-0 top-0 z-30 h-1.5 outline-none pointer-coarse:h-3"
+    >
+      <span
+        aria-hidden
+        className="absolute top-0.5 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-foreground/20"
+      />
       <div
         className={cn(
           "relative shadow-popover",
-          !openMenu && "pointer-events-none opacity-0 group-focus-within/edge:pointer-events-auto group-focus-within/edge:opacity-100 group-hover/edge:pointer-events-auto group-hover/edge:opacity-100 group-focus/edge:pointer-events-auto group-focus/edge:opacity-100",
+          !openMenu &&
+            "pointer-events-none opacity-0 group-focus-within/edge:pointer-events-auto group-focus-within/edge:opacity-100 group-hover/edge:pointer-events-auto group-hover/edge:opacity-100 group-focus/edge:pointer-events-auto group-focus/edge:opacity-100"
         )}
       >
         {strip}

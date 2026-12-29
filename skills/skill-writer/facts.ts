@@ -73,7 +73,12 @@ export interface SkillFacts {
   readonly cases: readonly CaseFact[]
   readonly notes: readonly NoteFact[]
   readonly proposals: readonly ProposalFact[]
-  readonly declined: readonly { readonly id: string; readonly file: string; readonly why: string; readonly because: string }[]
+  readonly declined: readonly {
+    readonly id: string
+    readonly file: string
+    readonly why: string
+    readonly because: string
+  }[]
   /** The file that a route `/file/<path>` is about. */
   readonly open?: OpenFile
   /** Set when the folder cannot be read at all. */
@@ -85,4 +90,5 @@ export const skillFacts = (facts: Readonly<Record<string, unknown>>): SkillFacts
 export const routeOf = (path: string): string => `/file/${path}`
 
 /** How a file is reached by whoever loads the skill. */
-export const reachOf = (file: FileFact): "always" | "led" | "lost" => (file.path === ROOT_FILE ? "always" : file.from.length > 0 ? "led" : "lost")
+export const reachOf = (file: FileFact): "always" | "led" | "lost" =>
+  file.path === ROOT_FILE ? "always" : file.from.length > 0 ? "led" : "lost"

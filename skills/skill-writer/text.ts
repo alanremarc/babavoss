@@ -15,7 +15,11 @@ const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : 
 export function tellSkill(facts: SkillFacts): TextPart[] {
   if (!facts.folder) {
     return [
-      { key: "skill", text: "This session has no skill yet. Agree with the person on its name, then say where it lives.", actions: ["folder"] },
+      {
+        key: "skill",
+        text: "This session has no skill yet. Agree with the person on its name, then say where it lives.",
+        actions: ["folder"],
+      },
       { key: "how", text: HOW },
       ...casesPart(facts),
       ...notesPart(facts),
@@ -53,7 +57,9 @@ function aboutFile(file: FileFact): string {
       ? "always read"
       : reachOf(file) === "lost"
         ? "nothing leads to it"
-        : file.from.map(({ file: from, line, when }) => `opened from ${from}:${line}${when ? ` "${when}"` : ""}`).join(", ")
+        : file.from
+            .map(({ file: from, line, when }) => `opened from ${from}:${line}${when ? ` "${when}"` : ""}`)
+            .join(", ")
 
   return `${file.path}  ${file.shape}${size}, ${reach}`
 }
@@ -70,7 +76,10 @@ function tellFile(facts: SkillFacts): TextPart[] {
   return [
     { key: `file ${file.path}`, text: `${aboutFile(file)}\nRead it at ${facts.folder}/${file.path}` },
     ...(open.blocks ? [{ key: "outline", text: outlineOf(open.blocks) }] : []),
-    ...checksPart(facts, facts.checks.filter((check) => check.file === file.path)),
+    ...checksPart(
+      facts,
+      facts.checks.filter((check) => check.file === file.path)
+    ),
     ...proposalParts(facts.proposals.filter((one) => one.file === file.path)),
   ]
 }
@@ -107,14 +116,29 @@ function outlineOf(blocks: readonly Block[]): string {
     }
   }
 
-  return blocks.map((block) => `${String(block.line).padStart(3)} ${block.kind === "when" ? block.text : `  ${LABELS[block.kind]}: ${headOf(block)}`}`).join("\n")
+  return blocks
+    .map(
+      (block) =>
+        `${String(block.line).padStart(3)} ${block.kind === "when" ? block.text : `  ${LABELS[block.kind]}: ${headOf(block)}`}`
+    )
+    .join("\n")
 }
 
 function checksPart(facts: SkillFacts, checks: SkillFacts["checks"]): TextPart[] {
   return checks.length > 0
-    ? [{ key: "checks", text: `To fix:\n${checks.map((check) => `- ${check.file}${check.line ? `:${check.line}` : ""} ${check.text}`).join("\n")}` }]
+    ? [
+        {
+          key: "checks",
+          text: `To fix:\n${checks.map((check) => `- ${check.file}${check.line ? `:${check.line}` : ""} ${check.text}`).join("\n")}`,
+        },
+      ]
     : facts.files.length > 0
-      ? [{ key: "checks", text: "The checks find nothing to fix. They read the form of the lines and not whether they are right." }]
+      ? [
+          {
+            key: "checks",
+            text: "The checks find nothing to fix. They read the form of the lines and not whether they are right.",
+          },
+        ]
       : []
 }
 
@@ -124,7 +148,10 @@ function casesPart({ cases }: SkillFacts): TextPart[] {
   return [
     {
       key: "cases",
-      text: lines.length > 0 ? `Requests to hold the description against:\n${lines.join("\n")}` : "No request is kept yet that should start the skill, or should not.",
+      text:
+        lines.length > 0
+          ? `Requests to hold the description against:\n${lines.join("\n")}`
+          : "No request is kept yet that should start the skill, or should not.",
       actions: ["case"],
     },
   ]
@@ -137,14 +164,25 @@ function notesPart({ notes, proposals }: SkillFacts): TextPart[] {
     return `- ${note.id} ${note.text}${answers.length > 0 ? ` (answered by ${answers.join(", ")})` : ""}`
   })
 
-  return [{ key: "notes", text: lines.length > 0 ? `Notes on what went wrong or is open:\n${lines.join("\n")}` : "No note is open.", actions: ["note", "drop"] }]
+  return [
+    {
+      key: "notes",
+      text: lines.length > 0 ? `Notes on what went wrong or is open:\n${lines.join("\n")}` : "No note is open.",
+      actions: ["note", "drop"],
+    },
+  ]
 }
 
 function proposalParts(proposals: readonly ProposalFact[]): TextPart[] {
-  const quoted = (text: string, mark: string): string[] => (text ? text.split("\n").map((line) => `   ${mark} ${line}`) : [])
+  const quoted = (text: string, mark: string): string[] =>
+    text ? text.split("\n").map((line) => `   ${mark} ${line}`) : []
 
   return [
-    { key: "propose", text: proposals.length > 0 ? "Proposals the person has not decided on:" : "No proposal waits.", actions: ["propose"] },
+    {
+      key: "propose",
+      text: proposals.length > 0 ? "Proposals the person has not decided on:" : "No proposal waits.",
+      actions: ["propose"],
+    },
     ...proposals.map((one) => ({
       key: `proposal ${one.id}`,
       text: [
@@ -154,7 +192,9 @@ function proposalParts(proposals: readonly ProposalFact[]): TextPart[] {
         ...quoted(one.added, "+"),
       ].join("\n"),
     })),
-    ...(proposals.length > 0 ? [{ key: "decide", text: "Once the person has said so:", actions: ["accept", "decline"] }] : []),
+    ...(proposals.length > 0
+      ? [{ key: "decide", text: "Once the person has said so:", actions: ["accept", "decline"] }]
+      : []),
   ]
 }
 

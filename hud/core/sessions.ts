@@ -41,7 +41,9 @@ export const isUnseen = (session: SessionSummary, seen: Seen): boolean => sessio
 export function markSeen(seen: Seen, sessions: readonly SessionSummary[]): Seen {
   const news = sessions.filter((session) => isUnseen(session, seen))
 
-  return news.length === 0 ? seen : { ...seen, ...Object.fromEntries(news.map((session) => [session.sessionId, session.gen])) }
+  return news.length === 0
+    ? seen
+    : { ...seen, ...Object.fromEntries(news.map((session) => [session.sessionId, session.gen])) }
 }
 
 /** Without the sessions that are gone. */
@@ -57,7 +59,9 @@ export const openIds = (sessions: readonly SessionSummary[]): ReadonlySet<string
 
 /** By program, then the oldest first, so that a list stays as the person knows it. */
 export const byProgramThenAge = (a: SessionSummary, b: SessionSummary): number =>
-  a.skill.localeCompare(b.skill) || Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.sessionId.localeCompare(b.sessionId)
+  a.skill.localeCompare(b.skill) ||
+  Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+  a.sessionId.localeCompare(b.sessionId)
 
 /** The session of a program that was last used in a place. */
 export function lastUsed(sessions: readonly SessionSummary[], recent: readonly string[]): SessionSummary | undefined {

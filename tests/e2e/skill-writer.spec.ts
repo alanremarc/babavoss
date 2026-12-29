@@ -10,7 +10,8 @@ setDefaultTimeout(SPEC_TIMEOUT_MS)
 
 const makeHost = useHosts()
 
-const SKILL = "---\nname: brew\ndescription: Use when the person wants coffee.\n---\n\n# brew\n\n> **Barista:** You make one cup.\n\n- **Mute — Speed:** It burns.\n"
+const SKILL =
+  "---\nname: brew\ndescription: Use when the person wants coffee.\n---\n\n# brew\n\n> **Barista:** You make one cup.\n\n- **Mute — Speed:** It burns.\n"
 
 describe("a skill-writer session", () => {
   it("follows a skill from no folder to an accepted change, and names every host call", async () => {
@@ -27,7 +28,17 @@ describe("a skill-writer session", () => {
     await writeFile(join(folder, "references", "beans.md"), "# Beans\n")
     await writeFile(join(folder, "SKILL.md"), SKILL)
     expect(await host.ok("brew")).toContain("references/beans.md  freeform, 1 line, nothing leads to it")
-    await host.ok("brew", "propose", "--data", JSON.stringify({ file: "SKILL.md", old: "It burns.", new: "It burns.\n- **The beans are new** → [beans.md](references/beans.md)", why: "lead to the beans" }))
+    await host.ok(
+      "brew",
+      "propose",
+      "--data",
+      JSON.stringify({
+        file: "SKILL.md",
+        old: "It burns.",
+        new: "It burns.\n- **The beans are new** → [beans.md](references/beans.md)",
+        why: "lead to the beans",
+      })
+    )
     await waiting
 
     expect(await host.ok("brew", "accept", "id=p1")).toContain('opened from SKILL.md:11 "The beans are new"')

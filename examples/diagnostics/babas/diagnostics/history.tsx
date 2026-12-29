@@ -109,7 +109,16 @@ function CallDetail({ call, now, like }: { call: Call; now: number; like?: Probl
             <p>{reasons[call.Outcome]?.[1]}</p>
             <Button
               variant="outline"
-              onClick={() => update({ view: null, id: null, q: null, problem: null, operation: call.Operation, outcome: call.Outcome })}
+              onClick={() =>
+                update({
+                  view: null,
+                  id: null,
+                  q: null,
+                  problem: null,
+                  operation: call.Operation,
+                  outcome: call.Outcome,
+                })
+              }
             >
               {like.calls.length === 1 ? "Open problem" : "All " + like.calls.length + " like this"}
             </Button>

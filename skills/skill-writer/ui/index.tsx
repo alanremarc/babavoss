@@ -36,7 +36,7 @@ function useSession(screen: BabavossScreen) {
       setError(null)
       screen.view(route.current).then(take, (err: unknown) => setError(messageOf(err)))
     },
-    [screen, take],
+    [screen, take]
   )
 
   useEffect(() => {
@@ -65,7 +65,17 @@ function useSession(screen: BabavossScreen) {
   return { view: current?.view ?? null, run, show, error }
 }
 
-function FileButton({ file, isOpen, waiting, onOpen }: { file: FileFact; isOpen: boolean; waiting: number; onOpen: () => void }) {
+function FileButton({
+  file,
+  isOpen,
+  waiting,
+  onOpen,
+}: {
+  file: FileFact
+  isOpen: boolean
+  waiting: number
+  onOpen: () => void
+}) {
   const Icon = file.shape === "structured" ? ListTreeIcon : FileIcon
 
   return (
@@ -91,7 +101,10 @@ const GROUPS = [
 
 function Files({ facts, open }: { facts: SkillFacts; open: (path: string) => void }) {
   return (
-    <nav aria-label="Files of the skill" className="shrink-0 border-line p-3 max-sm:border-b sm:w-52 sm:overflow-y-auto sm:border-r">
+    <nav
+      aria-label="Files of the skill"
+      className="shrink-0 border-line p-3 max-sm:border-b sm:w-52 sm:overflow-y-auto sm:border-r"
+    >
       {GROUPS.map(([reach, title]) => {
         const files = facts.files.filter((file) => reachOf(file) === reach)
 
@@ -114,7 +127,17 @@ function Files({ facts, open }: { facts: SkillFacts; open: (path: string) => voi
   )
 }
 
-function Button({ main = false, disabled = false, onClick, children }: { main?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+function Button({
+  main = false,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  main?: boolean
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
@@ -128,12 +151,31 @@ function Button({ main = false, disabled = false, onClick, children }: { main?: 
 }
 
 const Raw = ({ text, isOld = false }: { text: string; isOld?: boolean }) =>
-  text ? <pre className={`overflow-x-auto py-1 font-mono text-note whitespace-pre-wrap ${isOld ? "text-soft line-through" : ""}`}>{text}</pre> : null
+  text ? (
+    <pre
+      className={`overflow-x-auto py-1 font-mono text-note whitespace-pre-wrap ${isOld ? "text-soft line-through" : ""}`}
+    >
+      {text}
+    </pre>
+  ) : null
 
 /** One change, where it would go: what it takes out struck through, what it puts in, why, and the person's two answers. */
-function Proposal({ one, facts, asLines, follow, run }: { one: ProposalFact; facts: SkillFacts; asLines: boolean; follow: Follow; run: Run }) {
+function Proposal({
+  one,
+  facts,
+  asLines,
+  follow,
+  run,
+}: {
+  one: ProposalFact
+  facts: SkillFacts
+  asLines: boolean
+  follow: Follow
+  run: Run
+}) {
   const note = facts.notes.find((each) => each.id === one.note)
-  const lines = (text: string) => parseDoc(text).blocks.map((block) => <Line key={block.line} block={block} follow={follow} />)
+  const lines = (text: string) =>
+    parseDoc(text).blocks.map((block) => <Line key={block.line} block={block} follow={follow} />)
 
   return (
     <section aria-label={`Proposal ${one.id}`} className="my-1.5 rounded-md border border-accent/50 px-3 py-2">
@@ -182,11 +224,28 @@ const touches = (one: ProposalFact, block: Block): boolean =>
   one.fits && one.removed !== "" && one.line <= block.end && one.line + one.removed.split("\n").length > block.line
 
 /** The block after which a change is shown, or -1 for before them all. */
-const placeOf = (one: ProposalFact, blocks: readonly Block[]): number => blocks.findLastIndex((block) => (one.removed ? block.line <= one.line : block.end < one.line))
+const placeOf = (one: ProposalFact, blocks: readonly Block[]): number =>
+  blocks.findLastIndex((block) => (one.removed ? block.line <= one.line : block.end < one.line))
 
-function Structured({ blocks, checks, proposals, ...rest }: { blocks: readonly Block[]; checks: readonly Check[]; proposals: readonly ProposalFact[]; facts: SkillFacts; follow: Follow; run: Run }) {
-  const at = (place: number) => proposals.filter((one) => placeOf(one, blocks) === place).map((one) => <Proposal key={one.id} one={one} asLines {...rest} />)
-  const isWithin = (check: Check, block: Block): boolean => check.line !== undefined && check.line >= block.line && check.line <= block.end
+function Structured({
+  blocks,
+  checks,
+  proposals,
+  ...rest
+}: {
+  blocks: readonly Block[]
+  checks: readonly Check[]
+  proposals: readonly ProposalFact[]
+  facts: SkillFacts
+  follow: Follow
+  run: Run
+}) {
+  const at = (place: number) =>
+    proposals
+      .filter((one) => placeOf(one, blocks) === place)
+      .map((one) => <Proposal key={one.id} one={one} asLines {...rest} />)
+  const isWithin = (check: Check, block: Block): boolean =>
+    check.line !== undefined && check.line >= block.line && check.line <= block.end
 
   return (
     <>
@@ -228,8 +287,16 @@ function Starts({ facts, run }: { facts: SkillFacts; run: Run }) {
           {[...facts.cases]
             .sort((a, b) => Number(b.fires) - Number(a.fires))
             .map((one) => (
-              <li key={one.id} className="group flex min-h-6 items-center gap-1.5" title={one.fires ? "Should start the skill" : "Should not start it"}>
-                {one.fires ? <CheckIcon size={12} className="shrink-0 text-good" /> : <MinusIcon size={12} className="shrink-0 text-soft" />}
+              <li
+                key={one.id}
+                className="group flex min-h-6 items-center gap-1.5"
+                title={one.fires ? "Should start the skill" : "Should not start it"}
+              >
+                {one.fires ? (
+                  <CheckIcon size={12} className="shrink-0 text-good" />
+                ) : (
+                  <MinusIcon size={12} className="shrink-0 text-soft" />
+                )}
                 <span className={`min-w-0 ${one.fires ? "" : "text-soft"}`}>“{one.ask}”</span>
                 <DropButton id={one.id} run={run} />
               </li>
@@ -309,7 +376,9 @@ function Page({ screen }: { screen: BabavossScreen }) {
       <main ref={main} className="min-w-0 flex-1 sm:overflow-y-auto">
         <div className="mx-auto max-w-2xl px-6 py-5">
           <header className="mb-3 flex flex-wrap items-baseline gap-x-2">
-            <h1 className="text-title font-semibold">{path === ROOT_FILE ? facts.name || "New skill" : path.split("/").pop()}</h1>
+            <h1 className="text-title font-semibold">
+              {path === ROOT_FILE ? facts.name || "New skill" : path.split("/").pop()}
+            </h1>
             {file && (
               <p className="text-note text-soft">
                 {file.shape === "structured" ? "Structured" : "Freeform"}
@@ -332,7 +401,14 @@ function Page({ screen }: { screen: BabavossScreen }) {
             ))}
 
           {open.blocks ? (
-            <Structured blocks={open.blocks} checks={checks} proposals={proposals} facts={facts} follow={follow} run={run} />
+            <Structured
+              blocks={open.blocks}
+              checks={checks}
+              proposals={proposals}
+              facts={facts}
+              follow={follow}
+              run={run}
+            />
           ) : (
             <>
               <Checks checks={checks} />

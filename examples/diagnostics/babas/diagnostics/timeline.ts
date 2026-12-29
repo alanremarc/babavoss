@@ -48,7 +48,10 @@ export function rowsOf(
   const rows = [
     ...agent.map((p): Row => ({ key: p.id, title: p.title, days: p.days, calls: p.calls, recent: p.recent, agent: p })),
     ...voss.map((p): Row => {
-      const counts = perDay(days, p.calls.map((c: Call) => c.Started))
+      const counts = perDay(
+        days,
+        p.calls.map((c: Call) => c.Started)
+      )
       return { key: p.key, title: name(p), days: counts, calls: total(counts), recent: !p.recovered, voss: p }
     }),
   ].filter((row) => row.calls)
@@ -59,7 +62,9 @@ export function rowsOf(
 
 /** Round steps for a count axis. Time counts in minutes, so its steps follow the clock. */
 export function ticks(most: number, minutes = false) {
-  const steps = minutes ? [1, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720] : [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
+  const steps = minutes
+    ? [1, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720]
+    : [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
   const step = steps.find((s) => most / s <= 4) ?? Math.ceil(most / 4)
   return Array.from({ length: Math.max(1, Math.ceil(most / step)) }, (_, i) => (i + 1) * step)
 }

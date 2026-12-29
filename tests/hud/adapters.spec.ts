@@ -22,10 +22,17 @@ describe("bootstrap", () => {
   })
 
   it("fills every gap", () => {
-    const defaults = { version: "dev", machineName: "This machine", settings: { appearance: "system", showStrip: true } } as const
+    const defaults = {
+      version: "dev",
+      machineName: "This machine",
+      settings: { appearance: "system", showStrip: true },
+    } as const
 
     expect(parseBootstrap(undefined, 4242)).toEqual({ port: 4242, ...defaults })
-    expect(parseBootstrap({ port: "x", token: "", settings: { appearance: "pink", showStrip: 1 } })).toEqual({ port: 7777, ...defaults })
+    expect(parseBootstrap({ port: "x", token: "", settings: { appearance: "pink", showStrip: 1 } })).toEqual({
+      port: 7777,
+      ...defaults,
+    })
   })
 })
 
@@ -66,7 +73,9 @@ describe("the API client", () => {
   })
 
   it("fails with the daemon's code and message", async () => {
-    const { client } = clientOf(() => Response.json({ ok: false, code: "E_INVALID", message: "No such name" }, { status: 400 }))
+    const { client } = clientOf(() =>
+      Response.json({ ok: false, code: "E_INVALID", message: "No such name" }, { status: 400 })
+    )
     const error = await client.renameSession("id-1", "?").catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(ApiError)
@@ -124,7 +133,8 @@ describe("the event stream", () => {
     first.close()
     first.dispatchEvent(new Event("error"))
     const deadline = Date.now() + 5_000
-    while (FakeEventSource.opened.length < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10))
+    while (FakeEventSource.opened.length < 2 && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10))
     expect(FakeEventSource.opened).toHaveLength(2)
 
     stop()
@@ -153,7 +163,8 @@ describe("the event stream", () => {
     first.close()
     first.dispatchEvent(new Event("error"))
     const deadline = Date.now() + 5_000
-    while (FakeEventSource.opened.length < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10))
+    while (FakeEventSource.opened.length < 2 && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10))
     FakeEventSource.opened[1]?.dispatchEvent(new Event("open"))
     expect(heard).toEqual(["lost", "open", "reconnect"])
     stop()

@@ -11,7 +11,7 @@ const SOURCES = ["skills", "examples"].map((dir) => resolve(import.meta.dir, "..
 const exists = (path: string): Promise<boolean> =>
   stat(path).then(
     () => true,
-    () => false,
+    () => false
   )
 
 /** One self-contained script. The daemon runs it as a script and not as a module, and so does the page of a screen. */
@@ -39,7 +39,9 @@ async function bundle(entry: string, outfile: string): Promise<string[]> {
 async function compileStyles(sheet: string, sources: readonly string[], outfile: string): Promise<void> {
   const compiler = await compile(await readFile(sheet, "utf8"), { base: dirname(sheet), onDependency: () => {} })
   const candidates = new Scanner({}).scanFiles(
-    await Promise.all(sources.map(async (file) => ({ content: await readFile(file, "utf8"), extension: extname(file).slice(1) }))),
+    await Promise.all(
+      sources.map(async (file) => ({ content: await readFile(file, "utf8"), extension: extname(file).slice(1) }))
+    )
   )
 
   await writeFile(outfile, optimize(compiler.build(candidates), { minify: true }).code)
@@ -65,7 +67,11 @@ export async function buildSkill(skillDir: string, name: string, outDir: string)
       await mkdir(screen)
       const inputs = await bundle(join(ui, "index.tsx"), join(screen, "ui.js"))
 
-      await compileStyles(join(ui, "styles.css"), inputs.filter((file) => file.startsWith(ui)), join(screen, "styles.css"))
+      await compileStyles(
+        join(ui, "styles.css"),
+        inputs.filter((file) => file.startsWith(ui)),
+        join(screen, "styles.css")
+      )
       await copyFile(join(ui, "index.html"), join(screen, "index.html"))
     }
     if (await exists(join(target, "screen"))) {

@@ -63,7 +63,15 @@ function useSessionInView(name: string | null, sessions: readonly SessionSummary
   return { session, goneId: !session && last.current?.name === name ? last.current?.sessionId : undefined }
 }
 
-function Notice({ text, action, onClose }: { readonly text: ReactNode; readonly action?: { readonly label: string; readonly run: () => void } | undefined; readonly onClose?: () => void }) {
+function Notice({
+  text,
+  action,
+  onClose,
+}: {
+  readonly text: ReactNode
+  readonly action?: { readonly label: string; readonly run: () => void } | undefined
+  readonly onClose?: () => void
+}) {
   return (
     <div
       role="status"
@@ -104,10 +112,19 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
   const systemIsDark = useSyncExternalStore(subscribePrefersDark, prefersDark)
   const shortcut = homeShortcut(isApplePlatform())
 
-  const places = useMemo(() => placesOf({ ...workdirs, sessions: sessions ?? [], chosen }), [chosen, sessions, workdirs])
-  const placeOf = useCallback((of: SessionSummary): Place | undefined => places.find((place) => place.key === (of.workdir ?? ANYWHERE)), [places])
+  const places = useMemo(
+    () => placesOf({ ...workdirs, sessions: sessions ?? [], chosen }),
+    [chosen, sessions, workdirs]
+  )
+  const placeOf = useCallback(
+    (of: SessionSummary): Place | undefined => places.find((place) => place.key === (of.workdir ?? ANYWHERE)),
+    [places]
+  )
 
-  useLayoutEffect(() => applyColorScheme(resolveAppearance(settings.appearance, systemIsDark)), [settings.appearance, systemIsDark])
+  useLayoutEffect(
+    () => applyColorScheme(resolveAppearance(settings.appearance, systemIsDark)),
+    [settings.appearance, systemIsDark]
+  )
 
   // Whatever the person chose is in view now, and what lay over the last view has done its work.
   useEffect(() => {
@@ -174,7 +191,10 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
     return () => clearTimeout(timer)
   }, [deleted])
 
-  const openHome = useCallback((at?: string, { showsAll = false } = {}) => setHomeAt({ place: at ?? inViewPlace ?? chosen, showsAll }), [chosen, inViewPlace])
+  const openHome = useCallback(
+    (at?: string, { showsAll = false } = {}) => setHomeAt({ place: at ?? inViewPlace ?? chosen, showsAll }),
+    [chosen, inViewPlace]
+  )
   const closeHome = useCallback(() => setHomeAt(null), [])
   /** At `/` home is all there is, so it can only take the keys. */
   const toggleHome = useCallback(() => {
@@ -239,7 +259,8 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
 
     return {
       open,
-      start: (skill, at) => openNew(() => client.createSession({ skill, ...(at.key === ANYWHERE ? {} : { workdir: at.key }) })),
+      start: (skill, at) =>
+        openNew(() => client.createSession({ skill, ...(at.key === ANYWHERE ? {} : { workdir: at.key }) })),
       fork: (target) => openNew(() => client.forkSession(target.sessionId)),
       rename: (target, name) => change(() => client.renameSession(target.sessionId, name)),
       undo: async (target) => void (await change(() => client.undoSession(target.sessionId))),
@@ -249,7 +270,9 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
         setReloads((count) => count + 1)
       },
       exportJson: async (target) =>
-        void (await attempt(async () => downloadJson(`${target.name}.json`, await client.exportSession(target.sessionId)))),
+        void (await attempt(async () =>
+          downloadJson(`${target.name}.json`, await client.exportSession(target.sessionId))
+        )),
       close: async (target) => {
         leave(target)
         await change(() => client.closeSession(target.sessionId))
@@ -272,14 +295,29 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
   }, [attempt, client, homeAt, inViewId, navigate, recent, refreshSessions, sessions])
 
   const hud = useMemo<Hud>(
-    () => ({ client, bootstrap, data, places, placeOf, navigate, actions, recent, unseen, openHome, shortcut, attempt }),
-    [actions, attempt, bootstrap, client, data, navigate, openHome, placeOf, places, recent, shortcut, unseen],
+    () => ({
+      client,
+      bootstrap,
+      data,
+      places,
+      placeOf,
+      navigate,
+      actions,
+      recent,
+      unseen,
+      openHome,
+      shortcut,
+      attempt,
+    }),
+    [actions, attempt, bootstrap, client, data, navigate, openHome, placeOf, places, recent, shortcut, unseen]
   )
 
   const view = () => {
     switch (route.kind) {
       case "home":
-        return <Home currentId={undefined} firstPlace={chosen} isUnfolded={false} onPlace={choosePlace} onClose={null} />
+        return (
+          <Home currentId={undefined} firstPlace={chosen} isUnfolded={false} onPlace={choosePlace} onClose={null} />
+        )
       case "audit":
         return <AuditPage route={route} />
       case "settings":
@@ -289,8 +327,13 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
         if (!sessions) return null
 
         return (
-          <Card icon={<SearchXIcon className="text-muted-foreground" />} title={goneId ? `${route.name} was deleted` : `No session is named ${route.name}`}>
-            <p className="text-muted-foreground">{goneId ? "It was deleted somewhere else, by you or an agent." : "It may have been deleted or renamed."}</p>
+          <Card
+            icon={<SearchXIcon className="text-muted-foreground" />}
+            title={goneId ? `${route.name} was deleted` : `No session is named ${route.name}`}
+          >
+            <p className="text-muted-foreground">
+              {goneId ? "It was deleted somewhere else, by you or an agent." : "It may have been deleted or renamed."}
+            </p>
             <div className="flex gap-2">
               {goneId && <Button onClick={() => void actions.restore(goneId, { isOpened: true })}>Restore it</Button>}
               <Button variant={goneId ? "outline" : "default"} onClick={() => openHome()}>
@@ -304,7 +347,12 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
 
   const toast = () => {
     if (data.problem) {
-      return <Notice text={PROBLEMS[data.problem]} action={data.problem === "unauthorized" ? { label: "Reload", run: () => location.reload() } : undefined} />
+      return (
+        <Notice
+          text={PROBLEMS[data.problem]}
+          action={data.problem === "unauthorized" ? { label: "Reload", run: () => location.reload() } : undefined}
+        />
+      )
     }
     if (notice) return <Notice text={notice} onClose={() => setNotice(null)} />
     if (!deleted) return null
@@ -322,7 +370,13 @@ export function App({ bootstrap }: { readonly bootstrap: HudBootstrap }) {
   return (
     <HudContext value={hud}>
       <div className="relative flex h-full flex-col overflow-hidden">
-        <Strip route={route} session={session} isHomeOpen={homeAt !== null} onHome={toggleHome} onRename={setRenaming} />
+        <Strip
+          route={route}
+          session={session}
+          isHomeOpen={homeAt !== null}
+          onHome={toggleHome}
+          onRename={setRenaming}
+        />
         <div className="relative min-h-0 flex-1">
           <div inert={homeAt !== null} className="h-full">
             {view()}

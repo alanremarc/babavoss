@@ -12,7 +12,7 @@ export function pushRecent(recent: readonly string[], sessionId: string): readon
 export function previousSessionId(
   recent: readonly string[],
   currentId: string | undefined,
-  existing: ReadonlySet<string>,
+  existing: ReadonlySet<string>
 ): string | undefined {
   return recent.find((id) => id !== currentId && existing.has(id))
 }

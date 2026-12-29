@@ -9,7 +9,13 @@ import { clockTime, timeAgo } from "../core/format.ts"
 import type { HudRoute } from "../core/routes.ts"
 import { Badge } from "../ui/badge.tsx"
 import { Button } from "../ui/button.tsx"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "../ui/dropdown-menu.tsx"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import { Switch } from "../ui/switch.tsx"
@@ -20,8 +26,17 @@ import { useNow } from "./use-now.ts"
 
 type AuditRoute = Extract<HudRoute, { kind: "audit" }>
 
-const TAB_LABELS: Readonly<Record<EventTab, string>> = { all: "All", call: "Calls", act: "Acts", view: "Views", vm: "VM" }
-const BADGE_VARIANT = { neutral: "secondary", warning: "warning", error: "destructive" } as const satisfies Record<Tone, string>
+const TAB_LABELS: Readonly<Record<EventTab, string>> = {
+  all: "All",
+  call: "Calls",
+  act: "Acts",
+  view: "Views",
+  vm: "VM",
+}
+const BADGE_VARIANT = { neutral: "secondary", warning: "warning", error: "destructive" } as const satisfies Record<
+  Tone,
+  string
+>
 
 function Badges({ badges }: { readonly badges: readonly AuditBadge[] }) {
   return badges.map(({ text, tone }) => (
@@ -49,7 +64,9 @@ function FilterMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" aria-label={`Filter by ${label.toLowerCase()}`}>
-          <span className="max-w-40 truncate">{value ? (options.get(value) ?? value) : `Any ${label.toLowerCase()}`}</span>
+          <span className="max-w-40 truncate">
+            {value ? (options.get(value) ?? value) : `Any ${label.toLowerCase()}`}
+          </span>
           <ChevronDownIcon />
         </Button>
       </DropdownMenuTrigger>
@@ -92,7 +109,9 @@ function EventRow({ event, now }: { readonly event: AuditEvent; readonly now: nu
         <p className="flex flex-wrap items-center gap-2 font-medium break-all">
           {line.title} <Badges badges={line.badges} />
         </p>
-        {line.detail && <p className="max-h-60 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap">{line.detail}</p>}
+        {line.detail && (
+          <p className="max-h-60 overflow-y-auto font-mono text-xs break-words whitespace-pre-wrap">{line.detail}</p>
+        )}
         <p className="text-xs text-muted-foreground">{[who, event.skill, ...line.meta].filter(Boolean).join(" · ")}</p>
         <p className="text-xs text-subtle-foreground">{new Date(event.ts).toLocaleString()}</p>
       </PopoverContent>
@@ -107,7 +126,7 @@ function EventList({ route }: { readonly route: AuditRoute }) {
   const now = useNow()
   const filter = useMemo(
     () => toEventFilter({ tab, unnamedOnly, ...(sessionId ? { sessionId } : {}), ...(skill ? { skill } : {}) }),
-    [sessionId, skill, tab, unnamedOnly],
+    [sessionId, skill, tab, unnamedOnly]
   )
   const { events, hasMore, loadMore } = useAuditEvents(filter)
 
@@ -130,7 +149,9 @@ function EventList({ route }: { readonly route: AuditRoute }) {
         </label>
       </div>
       <div className="flex flex-col">
-        {events?.map((event) => <EventRow key={event.id} event={event} now={now} />)}
+        {events?.map((event) => (
+          <EventRow key={event.id} event={event} now={now} />
+        ))}
         {events?.length === 0 && <p className="px-2 py-1.5 text-muted-foreground">No events here</p>}
       </div>
       {hasMore && (
@@ -151,7 +172,9 @@ function Journal({ route }: { readonly route: AuditRoute }) {
   useEffect(() => {
     let isCurrent = true
     void attempt(async () => {
-      const answer = await client.journals(toJournalFilter({ ...(sessionId ? { sessionId } : {}), ...(skill ? { skill } : {}) }))
+      const answer = await client.journals(
+        toJournalFilter({ ...(sessionId ? { sessionId } : {}), ...(skill ? { skill } : {}) })
+      )
       if (isCurrent) setEntries(answer.entries)
     })
 
@@ -163,11 +186,22 @@ function Journal({ route }: { readonly route: AuditRoute }) {
   return (
     <section aria-label="Friction journal" className="flex flex-col gap-3 px-2">
       {entries?.map((entry) => {
-        const line = formatJournalEntry(entry, data.sessions?.find((session) => session.sessionId === entry.sessionId)?.name)
+        const line = formatJournalEntry(
+          entry,
+          data.sessions?.find((session) => session.sessionId === entry.sessionId)?.name
+        )
 
         return (
           <article key={entry.id} className="flex flex-col gap-0.5">
-            <p className={entry.stale ? "text-sm/relaxed whitespace-pre-wrap text-muted-foreground" : "text-sm/relaxed whitespace-pre-wrap"}>{line.text}</p>
+            <p
+              className={
+                entry.stale
+                  ? "text-sm/relaxed whitespace-pre-wrap text-muted-foreground"
+                  : "text-sm/relaxed whitespace-pre-wrap"
+              }
+            >
+              {line.text}
+            </p>
             <p className="flex flex-wrap items-center gap-2 text-xs text-subtle-foreground">
               <time dateTime={entry.ts} title={new Date(entry.ts).toLocaleString()}>
                 {timeAgo(entry.ts, now)}
@@ -214,7 +248,12 @@ export function AuditPage({ route }: { readonly route: AuditRoute }) {
           ]}
           onChange={setPart}
         />
-        <FilterMenu label="Session" value={route.sessionId} options={sessionNames} onChange={(sessionId) => filterBy({ sessionId })} />
+        <FilterMenu
+          label="Session"
+          value={route.sessionId}
+          options={sessionNames}
+          onChange={(sessionId) => filterBy({ sessionId })}
+        />
         <FilterMenu
           label="Skill"
           value={route.skill}

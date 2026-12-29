@@ -97,7 +97,8 @@ function Page({ screen }: { screen: BabavossScreen }) {
   const facts = canvasFacts(view.facts)
   const offered: ReadonlySet<string> = new Set(view.actions.map((action) => action.name))
   const card = picked?.kind === "card" ? facts.cards.find((one) => one.id === picked.id) : undefined
-  const link = picked?.kind === "link" ? facts.links.find((one) => one.from === picked.from && one.to === picked.to) : undefined
+  const link =
+    picked?.kind === "link" ? facts.links.find((one) => one.from === picked.from && one.to === picked.to) : undefined
 
   const pickCard = (id: string) => {
     if (!linking || linking === id) {
@@ -193,7 +194,13 @@ function Page({ screen }: { screen: BabavossScreen }) {
           <Link2Icon size={14} />
         </Button>
         <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-        <Button icon tone="quiet" title="Show all cards" disabled={facts.cards.length === 0} onClick={() => setFit((n) => n + 1)}>
+        <Button
+          icon
+          tone="quiet"
+          title="Show all cards"
+          disabled={facts.cards.length === 0}
+          onClick={() => setFit((n) => n + 1)}
+        >
           <ScanIcon size={14} />
         </Button>
       </div>

@@ -56,7 +56,13 @@ function memory(files: Record<string, string>) {
         if (!listDir) {
           return path in files ? Promise.resolve({ path, content: files[path]! }) : missing(path)
         }
-        const entries = [...new Set(Object.keys(files).flatMap((file) => (file.startsWith(`${path}/`) ? [file.slice(path.length + 1).split("/")[0]!] : [])))]
+        const entries = [
+          ...new Set(
+            Object.keys(files).flatMap((file) =>
+              file.startsWith(`${path}/`) ? [file.slice(path.length + 1).split("/")[0]!] : []
+            )
+          ),
+        ]
 
         return entries.length > 0 ? Promise.resolve({ path, entries: entries.sort() }) : missing(path)
       },
@@ -89,7 +95,8 @@ async function writer(files: Readonly<Record<string, string>> = FILES, found: Ba
 
   await program.boot(found)
   const view = async (route = "/"): Promise<SessionView> => program.view(route)
-  const act = async (action: string, payload?: unknown): Promise<ActResult> => program.act(action, payload, { route: "/" })
+  const act = async (action: string, payload?: unknown): Promise<ActResult> =>
+    program.act(action, payload, { route: "/" })
 
   return {
     ...disk,
@@ -104,7 +111,11 @@ async function writer(files: Readonly<Record<string, string>> = FILES, found: Ba
       const names = shown.actions.map((action) => action.name)
 
       return (await program.text!(shown))
-        .map((part) => [part.text, ...(part.actions ?? []).flatMap((name) => (names.includes(name) ? [`  -> ${name}`] : []))].join("\n"))
+        .map((part) =>
+          [part.text, ...(part.actions ?? []).flatMap((name) => (names.includes(name) ? [`  -> ${name}`] : []))].join(
+            "\n"
+          )
+        )
         .join("\n\n")
     },
     saved: async (): Promise<unknown> => JSON.parse(JSON.stringify(await program.dump())),
@@ -119,7 +130,12 @@ async function opened(files = FILES) {
   return a
 }
 
-const EDIT = { file: "SKILL.md", old: "It is no proof.", new: "Open the page and look.", why: "a green run hid a broken page" }
+const EDIT = {
+  file: "SKILL.md",
+  old: "It is no proof.",
+  new: "Open the page and look.",
+  why: "a green run hid a broken page",
+}
 
 describe("the grammar", () => {
   it("reads every kind of line, with where it stands", () => {
@@ -133,16 +149,34 @@ describe("the grammar", () => {
       { kind: "when", text: "When asked to release", line: 15, end: 15 },
       { kind: "attend", name: "The tree", text: "An edit after green makes the checks stale.", line: 17, end: 18 },
       { kind: "mute", name: "A green run", text: "It is no proof.", line: 19, end: 19 },
-      { kind: "leap", from: "Offer a review", to: "Run the checks", text: "A failed check makes no tag.", line: 20, end: 20 },
+      {
+        kind: "leap",
+        from: "Offer a review",
+        to: "Run the checks",
+        text: "A failed check makes no tag.",
+        line: 20,
+        end: 20,
+      },
       { kind: "open", when: "Ready to run it", target: "references/steps.md", text: "", line: 21, end: 21 },
       { kind: "when", text: "When writing the changelog", line: 23, end: 23 },
-      { kind: "taste", winner: "What to do", loser: "What we did", text: "They upgrade.", reject: '"Refactor the bar"', prefer: '"`a` is now `b`"', line: 25, end: 27 },
+      {
+        kind: "taste",
+        winner: "What to do",
+        loser: "What we did",
+        text: "They upgrade.",
+        reject: '"Refactor the bar"',
+        prefer: '"`a` is now `b`"',
+        line: 25,
+        end: 27,
+      },
       { kind: "boundary", text: "Whether to release.", line: 28, end: 28 },
     ])
   })
 
   it("leaves what is in a fence alone, and closes it only with its own mark", () => {
-    const doc = parseDoc("# x\n\n````md\n```\n## No heading\n- **Mute — No cue:** [no](link.md)\n````\n\n## A heading\n")
+    const doc = parseDoc(
+      "# x\n\n````md\n```\n## No heading\n- **Mute — No cue:** [no](link.md)\n````\n\n## A heading\n"
+    )
 
     expect(doc.blocks.map((block) => block.kind)).toEqual(["text", "when"])
     expect(doc.links).toEqual([])
@@ -163,17 +197,19 @@ describe("the grammar", () => {
 
 describe("which file leads to which", () => {
   const map = (files: Record<string, string>) => mapSkill("release", Object.keys(files), new Map(Object.entries(files)))
-  const reached = (files: Record<string, string>) => Object.fromEntries(map(files).files.map((file) => [file.path, [file.shape, file.from.map((lead) => lead.when)]]))
+  const reached = (files: Record<string, string>) =>
+    Object.fromEntries(map(files).files.map((file) => [file.path, [file.shape, file.from.map((lead) => lead.when)]]))
 
   it("follows structured files on, and freeform ones not", () => {
     expect(
       reached({
         "SKILL.md": SKILL.replace("steps.md](references/steps.md)", "back.md](references/back.md)"),
-        "references/back.md": "# Back\n\n> **Responder:** You bring it back.\n\n- **It is down** → [steps.md](steps.md)\n",
+        "references/back.md":
+          "# Back\n\n> **Responder:** You bring it back.\n\n- **It is down** → [steps.md](steps.md)\n",
         "references/steps.md": "See [more](more.md), and run `scripts/go.sh`",
         "references/more.md": "More",
         "scripts/go.sh": "",
-      }),
+      })
     ).toEqual({
       "SKILL.md": ["structured", []],
       "references/back.md": ["structured", ["Ready to run it"]],
@@ -184,7 +220,11 @@ describe("which file leads to which", () => {
   })
 
   it("takes a path in backticks as a lead without a when", () => {
-    expect(reached({ "SKILL.md": `${SKILL}\nRun \`scripts/go.sh\`.\n`, "references/steps.md": "", "scripts/go.sh": "" })["scripts/go.sh"]).toEqual(["freeform", [""]])
+    expect(
+      reached({ "SKILL.md": `${SKILL}\nRun \`scripts/go.sh\`.\n`, "references/steps.md": "", "scripts/go.sh": "" })[
+        "scripts/go.sh"
+      ]
+    ).toEqual(["freeform", [""]])
   })
 
   it("says what is lost, gone, or outside", () => {
@@ -199,7 +239,8 @@ describe("which file leads to which", () => {
 })
 
 describe("the checks of a structured file", () => {
-  const checksOf = (body: string, meta = "---\nname: x\ndescription: Use when x.\n---\n") => mapSkill("x", ["SKILL.md"], new Map([["SKILL.md", meta + body]])).checks.map((check) => check.text)
+  const checksOf = (body: string, meta = "---\nname: x\ndescription: Use when x.\n---\n") =>
+    mapSkill("x", ["SKILL.md"], new Map([["SKILL.md", meta + body]])).checks.map((check) => check.text)
 
   it("finds nothing in a file that keeps the form", () => {
     expect(checksOf("> **Role:** You.\n\n## When it runs\n\n- **Mute — a:** b\n")).toEqual([])
@@ -212,7 +253,11 @@ describe("the checks of a structured file", () => {
     ["a bucket", "> **A:** a\n\n## Rules & notes\n", "names a kind of line"],
     ["taste without cases", "> **A:** a\n\n- **B > C:** d\n- **Mute — a:** b\n", "needs a Reject and a Prefer"],
     ["praise", "> **A:** You write robust code.\n", '"robust" says nothing'],
-    ["six Attend lines", `> **A:** a\n\n- **Mute — a:** b\n${"- **Attend — a:** b\n".repeat(6)}`, "6 Attend lines: keep 5"],
+    [
+      "six Attend lines",
+      `> **A:** a\n\n- **Mute — a:** b\n${"- **Attend — a:** b\n".repeat(6)}`,
+      "6 Attend lines: keep 5",
+    ],
     ["eleven lines at once", `> **A:** a\n\n${"- **Mute — a:** b\n".repeat(11)}`, "11 lines ask for attention"],
     ["much plain text", `> **A:** a\n\n${"plain\n".repeat(21)}`, "21 lines are plain text"],
     ["a long file", `> **A:** a\n${"\n".repeat(90)}## When\n`, "every use of the skill reads them all"],
@@ -224,8 +269,13 @@ describe("the checks of a structured file", () => {
   })
 
   it("holds the name against the folder, and asks for a description", () => {
-    expect(checksOf("> **A:** a\n", "---\nname: y\n---\n")).toEqual(['its name is "y", and its folder is x', "it has no description, so no agent knows when to load it"])
-    expect(checksOf("> **A:** a\n", "")).toEqual(["it has no name and description at the top, so no agent can find the skill"])
+    expect(checksOf("> **A:** a\n", "---\nname: y\n---\n")).toEqual([
+      'its name is "y", and its folder is x',
+      "it has no description, so no agent knows when to load it",
+    ])
+    expect(checksOf("> **A:** a\n", "")).toEqual([
+      "it has no name and description at the top, so no agent can find the skill",
+    ])
   })
 })
 
@@ -233,14 +283,26 @@ describe("the skills of this repository", () => {
   const REPO = resolve(import.meta.dir, "../..")
   const PARTS = ["references", "scripts", "assets", "babas", "tools"]
 
-  it.each(["skills/babavoss", "skills/skill-writer", "skills/voss", "skills/voss-install", "skills/baba-writer", "skills/baba-ui", "examples/canvas", "examples/repository", "examples/diagnostics"])("%s passes the checks", async (folder) => {
+  it.each([
+    "skills/babavoss",
+    "skills/skill-writer",
+    "skills/voss",
+    "skills/voss-install",
+    "skills/baba-writer",
+    "skills/baba-ui",
+    "examples/canvas",
+    "examples/repository",
+    "examples/diagnostics",
+  ])("%s passes the checks", async (folder) => {
     const all = await readdir(join(REPO, folder), { recursive: true, withFileTypes: true })
     const paths = all
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name).slice(join(REPO, folder).length + 1))
       .filter((path) => !/^babas\/[^/]+\/assets\/build\//.test(path))
       .filter((path) => path === "SKILL.md" || PARTS.some((part) => path.startsWith(`${part}/`)))
-    const texts = new Map(await Promise.all(paths.map(async (path) => [path, await readFile(join(REPO, folder, path), "utf8")] as const)))
+    const texts = new Map(
+      await Promise.all(paths.map(async (path) => [path, await readFile(join(REPO, folder, path), "utf8")] as const))
+    )
 
     expect(paths).toContain("SKILL.md")
     expect(mapSkill(folder.split("/")[1]!, paths, texts).checks).toEqual([])
@@ -252,7 +314,10 @@ describe("a session without a skill", () => {
     const a = await writer({})
 
     expect(await a.names()).toEqual(["folder", "case", "note"])
-    expect(await a.act("folder", { path: "docs/release" })).toMatchObject({ ok: false, reason: expect.stringContaining("skills/<name>") })
+    expect(await a.act("folder", { path: "docs/release" })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("skills/<name>"),
+    })
     expect(await a.act("folder", { path: "skills/../x" })).toMatchObject({ ok: false })
     expect(await a.act("folder", {})).toMatchObject({ ok: false, reason: expect.stringContaining("path= is missing") })
     expect(await a.act("folder", { path: "./.claude/skills/release/" })).toMatchObject({ ok: true })
@@ -320,7 +385,11 @@ describe("a skill's view", () => {
     const a = await opened()
 
     expect((await a.facts("/file/SKILL.md")).open).toMatchObject({ shape: "structured", blocks: { length: 10 } })
-    expect((await a.facts("/file/references/steps.md")).open).toEqual({ path: "references/steps.md", shape: "freeform", text: FILES["skills/release/references/steps.md"]! })
+    expect((await a.facts("/file/references/steps.md")).open).toEqual({
+      path: "references/steps.md",
+      shape: "freeform",
+      text: FILES["skills/release/references/steps.md"]!,
+    })
     expect((await a.facts("/file/no.md")).open).toMatchObject({ missing: "there is no no.md" })
     expect(await a.read("/file/SKILL.md")).toMatchInlineSnapshot(`
       "SKILL.md  structured, 28 lines, always read
@@ -351,7 +420,11 @@ describe("a skill's view", () => {
     expect((await a.facts()).files.map((file) => file.path)).toEqual(["SKILL.md", "references/steps.md"])
     a.files["skills/release/babas/runs/assets/build/app.js"] = "generated"
     a.files["skills/release/scripts/deep/go.sh"] = "true"
-    expect((await a.facts()).files.map((file) => file.path)).toEqual(["SKILL.md", "references/steps.md", "scripts/deep/go.sh"])
+    expect((await a.facts()).files.map((file) => file.path)).toEqual([
+      "SKILL.md",
+      "references/steps.md",
+      "scripts/deep/go.sh",
+    ])
   })
 
   it("says why when the folder cannot be read", async () => {
@@ -375,7 +448,9 @@ describe("a skill's view", () => {
     const watches = a.calls.filter((call) => call.startsWith("watch"))
 
     expect(watches).toHaveLength(new Set(watches).size)
-    expect(watches.map((call) => call.split(" ").pop())).toEqual(expect.arrayContaining(["skills/release", "skills/release/references"]))
+    expect(watches.map((call) => call.split(" ").pop())).toEqual(
+      expect.arrayContaining(["skills/release", "skills/release/references"])
+    )
   })
 })
 
@@ -398,7 +473,10 @@ describe("a proposal", () => {
         added: "- **Mute — A green run:** Open the page and look.",
       },
     ])
-    expect(await a.act("drop", { id: "n1" })).toMatchObject({ ok: false, reason: expect.stringContaining("a proposal answers n1") })
+    expect(await a.act("drop", { id: "n1" })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("a proposal answers n1"),
+    })
     expect(a.files["skills/release/SKILL.md"]).toBe(SKILL)
     expect(await a.act("accept", { id: "p2" })).toEqual({ ok: true, summary: "p2 is in SKILL.md" })
     expect(a.files["skills/release/SKILL.md"]).toBe(SKILL.replace(EDIT.old, EDIT.new))
@@ -418,7 +496,10 @@ describe("a proposal", () => {
 
     await a.act("propose", { file: "references/back.md", new: "# Back", why: "a way back" })
     await a.act("propose", { file: "references/steps.md", delete: true, why: "old" })
-    expect((await a.facts()).proposals).toMatchObject([{ does: "create", fits: true, added: "# Back" }, { does: "delete", fits: true }])
+    expect((await a.facts()).proposals).toMatchObject([
+      { does: "create", fits: true, added: "# Back" },
+      { does: "delete", fits: true },
+    ])
     await a.act("accept", { id: "p1" })
     await a.act("accept", { id: "p2" })
     expect((await a.facts()).files.map((file) => file.path)).toEqual(["SKILL.md", "references/back.md"])
@@ -434,7 +515,10 @@ describe("a proposal", () => {
     expect(await a.names()).not.toContain("accept")
     expect(await a.read()).toContain("no longer fits")
     await a.act("propose", { ...EDIT, old: "Something else." })
-    expect(await a.act("accept", { id: "p1" })).toMatchObject({ ok: false, reason: expect.stringContaining("propose it again") })
+    expect(await a.act("accept", { id: "p1" })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("propose it again"),
+    })
     expect(a.files["skills/release/SKILL.md"]).toContain("Something else.")
   })
 
@@ -443,7 +527,11 @@ describe("a proposal", () => {
 
     await a.act("propose", EDIT)
     a.host.fs.write = () => Promise.reject(new Error("read-only"))
-    expect(await a.act("accept", { id: "p1" })).toEqual({ ok: false, status: 422, reason: "accept: SKILL.md could not be written: read-only" })
+    expect(await a.act("accept", { id: "p1" })).toEqual({
+      ok: false,
+      status: 422,
+      reason: "accept: SKILL.md could not be written: read-only",
+    })
     expect((await a.facts()).proposals).toHaveLength(1)
   })
 
@@ -511,12 +599,19 @@ describe("saved state", () => {
     [{}, "cases is not a list"],
     [{ folder: "../x", cases: [], notes: [], proposals: [], declined: [], next: 1 }, "folder is not"],
     [{ folder: "", cases: [{ id: "c1" }], notes: [], proposals: [], declined: [], next: 2 }, "cases[0] is not whole"],
-    [{ folder: "", cases: [], notes: [{ id: "n3", text: "x" }], proposals: [], declined: [], next: 2 }, "next is not above n3"],
+    [
+      { folder: "", cases: [], notes: [{ id: "n3", text: "x" }], proposals: [], declined: [], next: 2 },
+      "next is not above n3",
+    ],
   ])("is refused when it is not whole: %j", async (state, reason) => {
     expect(writer({}, { schema: "skill-writer/1", hash: "", state })).rejects.toThrow(reason)
   })
 
   it("refuses an action that is not offered", async () => {
-    expect(await (await writer()).act("accept", { id: "p1" })).toEqual({ ok: false, status: 422, reason: '"accept" cannot be done now. What can: folder, case, note' })
+    expect(await (await writer()).act("accept", { id: "p1" })).toEqual({
+      ok: false,
+      status: 422,
+      reason: '"accept" cannot be done now. What can: folder, case, note',
+    })
   })
 })

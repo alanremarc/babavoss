@@ -13,7 +13,10 @@ export interface SessionSearch {
 
 export function useSessionSearch(client: HudApiClient, text: string): SessionSearch {
   const query = text.trim()
-  const [answer, setAnswer] = useState<{ readonly query: string; readonly matches: readonly SessionSummary[] }>({ query: "", matches: [] })
+  const [answer, setAnswer] = useState<{ readonly query: string; readonly matches: readonly SessionSummary[] }>({
+    query: "",
+    matches: [],
+  })
 
   useEffect(() => {
     if (!query) return
@@ -22,7 +25,7 @@ export function useSessionSearch(client: HudApiClient, text: string): SessionSea
       const matches = await client.searchSessions(query, abort.signal).then(
         (response) => response.sessions,
         // Without an answer, the rows matched by name are still there.
-        () => [],
+        () => []
       )
       if (!abort.signal.aborted) setAnswer({ query, matches })
     }, PAUSE_MS)

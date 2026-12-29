@@ -43,7 +43,7 @@ for (const name of ["empty", ...Array.from({ length: 18 }, (_, i) => "studio-" +
   if (name !== "empty") {
     const app = join(folder, "skills", "editorial", "babas", "notes")
     await mkdir(app, { recursive: true })
-    await writeFile(join(app, "index.html"), '<script src="/_/sdk.js"></script><body>' + name + '</body>')
+    await writeFile(join(app, "index.html"), '<script src="/_/sdk.js"></script><body>' + name + "</body>")
   }
   await symlink(folder, join(data, "projects", name))
 }
@@ -51,8 +51,21 @@ for (const name of ["empty", ...Array.from({ length: 18 }, (_, i) => "studio-" +
 const gitFolder = join(data, "fixtures", "studio-1", "checkout")
 const linkedFolder = join(data, "fixtures", "proofs")
 function gitFixture(...args: string[]) {
-  const result = Bun.spawnSync(["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-    "-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args], {cwd:gitFolder})
+  const result = Bun.spawnSync(
+    [
+      "git",
+      "-c",
+      "core.hooksPath=/dev/null",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.invalid",
+      ...args,
+    ],
+    { cwd: gitFolder }
+  )
   assert.equal(result.exitCode, 0, result.stderr.toString())
 }
 gitFixture("init", "-b", "main")
@@ -74,19 +87,33 @@ const threads = join(data, "threads.sqlite")
   db.run("create table orchestration_v2_projection_threads(thread_id, project_id, title, default_provider)")
   db.run("create table orchestration_v2_projection_runs(run_id, provider)")
   db.run("create table orchestration_v2_projection_nodes(node_id, started_at, completed_at)")
-  db.run("create table orchestration_v2_projection_turn_items(thread_id, run_id, node_id, type, status, updated_at, payload_json)")
+  db.run(
+    "create table orchestration_v2_projection_turn_items(thread_id, run_id, node_id, type, status, updated_at, payload_json)"
+  )
   db.run("insert into projection_projects values('p', ?)", [process.cwd()])
   db.run("insert into orchestration_v2_projection_threads values('t', 'p', 'Port the reader', 'claudeAgent')")
-  const item = db.prepare("insert into orchestration_v2_projection_turn_items values('t', null, null, 'command_execution', ?, ?, ?)")
+  const item = db.prepare(
+    "insert into orchestration_v2_projection_turn_items values('t', null, null, 'command_execution', ?, ?, ?)"
+  )
   const now = new Date().toISOString()
   item.run("completed", now, "{}")
-  item.run("failed", now, JSON.stringify({ input: "cat private-command", exitCode: 1, output: "cat: x: No such file or directory" }))
+  item.run(
+    "failed",
+    now,
+    JSON.stringify({ input: "cat private-command", exitCode: 1, output: "cat: x: No such file or directory" })
+  )
   db.close()
 }
 const https = process.env.TEST_HTTPS === "1"
 const browserEnv = https ? testBrowserHome(data) : process.env
 const proc = Bun.spawn(["./dist/voss", "serve"], {
-  env: { ...process.env, PATH: data + ":" + process.env.PATH, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
+  env: {
+    ...process.env,
+    PATH: data + ":" + process.env.PATH,
+    BABAVOSS_DATA: data,
+    BABAVOSS_PORT: "0",
+    VOSS_THREADS: threads,
+  },
   stdout: "pipe",
   stderr: "inherit",
 })
@@ -158,10 +185,14 @@ try {
     assert(!(await Bun.file(join(data, "prompt")).exists()))
     // Hold one request in the browser so cancellation never reaches the desktop.
     const pending = Promise.withResolvers<void>()
-    await page.route("**/_/access", async (route) => {
-      await pending.promise
-      await route.abort()
-    }, { times: 1 })
+    await page.route(
+      "**/_/access",
+      async (route) => {
+        await pending.promise
+        await route.abort()
+      },
+      { times: 1 }
+    )
     const beforeRequest = await bounds(identity)
     await access.click()
     await page.getByText(/^\d{6}$/).waitFor()
@@ -182,7 +213,7 @@ try {
     await access.click()
     await baba.getByText("module", { exact: true }).waitFor()
     const switchView = page.locator("#switch")
-    const stack = page.getByRole("navigation", {name:"Open babas"})
+    const stack = page.getByRole("navigation", { name: "Open babas" })
     // A pointer that jumps between frames never reports leaving the avatar, so travel there.
     const reveal = async () => {
       await page.mouse.move(160, 300, { steps: 8 })
@@ -190,8 +221,8 @@ try {
       await stack.waitFor()
     }
     const menu = async (name: string | RegExp) => {
-      await switchView.click({button:"right"})
-      await page.getByRole("menuitem", {name}).click()
+      await switchView.click({ button: "right" })
+      await page.getByRole("menuitem", { name }).click()
     }
     const editPin = () => menu(/^(Pin view|Edit pin)$/)
     const mark = await bounds(switchView)
@@ -231,9 +262,7 @@ try {
       if ("agent" in window.voss) throw Error("Unexpected agent interface")
       await window.voss.hud.describe({
         title: "Module",
-        attention: [
-          { key: "missing", reason: "Check missing document", url: "/personal/starter?item=deleted" },
-        ],
+        attention: [{ key: "missing", reason: "Check missing document", url: "/personal/starter?item=deleted" }],
       })
     })
     await page.locator('#switch[aria-label*="Needs attention"]').waitFor()
@@ -269,16 +298,18 @@ try {
     const list = projects.locator(".scroll-fade")
     await projects.locator("[data-fade-bottom]:not([data-fade-top])").waitFor()
     assert.notEqual(await list.evaluate((pane) => getComputedStyle(pane).maskImage), "none")
-    await list.evaluate((pane) => { pane.scrollTop = pane.scrollHeight })
+    await list.evaluate((pane) => {
+      pane.scrollTop = pane.scrollHeight
+    })
     await projects.locator("[data-fade-top]:not([data-fade-bottom])").waitFor()
-    const resize = baba.getByRole("separator", {name:"Resize sidebar"})
+    const resize = baba.getByRole("separator", { name: "Resize sidebar" })
     const initialWidth = (await bounds(projects))[2]!
     await resize.press("ArrowRight")
-    assert.equal((await bounds(projects))[2], initialWidth+12)
-    await baba.getByRole("button",{name:"Collapse sidebar"}).click()
-    await projects.waitFor({state:"hidden"})
-    await baba.getByRole("button",{name:"Expand sidebar"}).click()
-    assert.equal((await bounds(projects))[2], initialWidth+12)
+    assert.equal((await bounds(projects))[2], initialWidth + 12)
+    await baba.getByRole("button", { name: "Collapse sidebar" }).click()
+    await projects.waitFor({ state: "hidden" })
+    await baba.getByRole("button", { name: "Expand sidebar" }).click()
+    assert.equal((await bounds(projects))[2], initialWidth + 12)
     const folder = join(data, "Brand Studio")
     const brief = join(folder, "skills", "editorial", "babas", "brief")
     await mkdir(brief, { recursive: true })
@@ -296,11 +327,11 @@ try {
     await baba.locator("footer").getByRole("button", { name: worktreePath, exact: true }).click()
     await baba.getByRole("dialog", { name: "Directory path" }).getByText(worktreePath, { exact: true }).waitFor()
     await page.keyboard.press("Escape")
-    const across = baba.getByRole("region", {name:"Across studio-1"})
-    assert.equal(await across.getByRole("link", {name:"notes"}).getAttribute("href"), "/studio-1/notes")
-    await baba.getByRole("link", {name:"Settings"}).click()
+    const across = baba.getByRole("region", { name: "Across studio-1" })
+    assert.equal(await across.getByRole("link", { name: "notes" }).getAttribute("href"), "/studio-1/notes")
+    await baba.getByRole("link", { name: "Settings" }).click()
     await page.waitForURL("**/settings?project=studio-1%40proofs")
-    await baba.getByRole("link", {name:"Home", exact:true}).click()
+    await baba.getByRole("link", { name: "Home", exact: true }).click()
     await page.waitForURL("**/studio-1@proofs")
     await choose("All babas")
     await writeFile(chooser, linkedFolder)
@@ -326,8 +357,8 @@ try {
       assert.equal(geometry.gap, 1)
     }
     await finder.fill("Promptware")
-    await baba.getByRole("heading",{name:"Search results"}).waitFor()
-    await apps.getByRole("link",{name:"Promptware",exact:true}).first().waitFor()
+    await baba.getByRole("heading", { name: "Search results" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware", exact: true }).first().waitFor()
     await finder.press("Escape")
     await across.waitFor()
     await choose("All babas")
@@ -357,7 +388,10 @@ try {
     await addProject.click()
     await registration.getByRole("button", { name: "Open project" }).click()
     await registration.waitFor({ state: "detached" })
-    assert.deepEqual((await readdir(join(data, "projects"))).filter((n) => n === "editorial" || n === "brand-studio"), ["editorial"])
+    assert.deepEqual(
+      (await readdir(join(data, "projects"))).filter((n) => n === "editorial" || n === "brand-studio"),
+      ["editorial"]
+    )
     await findProject.fill("studio-17")
     await findProject.press("Enter")
     await page.waitForURL("**/studio-17")
@@ -439,15 +473,15 @@ try {
     await baba.getByText("No updates available").waitFor()
     await page.goForward()
     await home.waitFor()
-    await page.setViewportSize({width:1280,height:720})
+    await page.setViewportSize({ width: 1280, height: 720 })
     await baba.getByRole("link", { name: "Settings", exact: true }).click()
     await baba.getByText("No updates available").waitFor()
     await editPin()
     const settingsPin = page.locator("#pin-dialog")
     await settingsPin.getByLabel("View name").fill("My settings")
     await settingsPin.getByRole("button", { name: "Pin view", exact: true }).click()
-    await switchView.click({button:"right"})
-    await page.getByRole("menuitem",{name:"Edit pin"}).waitFor()
+    await switchView.click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Edit pin" }).waitFor()
     await page.keyboard.press("Escape")
     await openView("Home")
     await home.waitFor()
@@ -463,7 +497,9 @@ try {
     await finder.fill("Voss calls")
     const callsView = baba.getByRole("link", { name: "Voss calls", exact: true })
     const avatar = (target: ReturnType<typeof page.locator>) =>
-      target.locator('[data-slot="session-avatar"]').evaluate((svg) => [svg.style.getPropertyValue("--hue"), svg.innerHTML])
+      target
+        .locator('[data-slot="session-avatar"]')
+        .evaluate((svg) => [svg.style.getPropertyValue("--hue"), svg.innerHTML])
     const callsAvatar = await avatar(callsView)
     assert.equal(await callsView.getAttribute("href"), "/" + basename(process.cwd()) + "/diagnostics?view=calls")
     assert.deepEqual(await bounds(finder), searchBox)
@@ -475,7 +511,7 @@ try {
     await page.setViewportSize({ width: 320, height: 740 })
     await noOverflow()
     await reveal()
-    await stack.getByRole("link",{name:/Diagnostics/}).waitFor()
+    await stack.getByRole("link", { name: /Diagnostics/ }).waitFor()
     assert((await bounds(stack))[2]! < 320)
     await noOverflow()
     await page.keyboard.press("Escape")
@@ -483,12 +519,18 @@ try {
     assert.equal(await page.getByRole("button", { name: "Threads" }).count(), 0)
     await page.goto(origin)
     await openBaba("Promptware")
-    const browserFiles = page.waitForResponse((response) =>
-      response.request().method() === "POST" && response.request().postDataJSON()?.name === "repository.promptware.files")
+    const browserFiles = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.request().postDataJSON()?.name === "repository.promptware.files"
+    )
     await openView("Skills")
-    const cliFiles = Bun.spawnSync(["./dist/voss", "--project", basename(process.cwd()), "repository", "promptware", "files"], {
-      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
-    })
+    const cliFiles = Bun.spawnSync(
+      ["./dist/voss", "--project", basename(process.cwd()), "repository", "promptware", "files"],
+      {
+        env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
+      }
+    )
     assert.equal(cliFiles.exitCode, 0, cliFiles.stderr.toString())
     assert.deepEqual(await (await browserFiles).json(), JSON.parse(cliFiles.stdout.toString()))
     await page.waitForURL(/promptware[?]type=SKILL.md/)
@@ -557,20 +599,20 @@ try {
       await page.goBack()
       await page.waitForURL((u) => !u.searchParams.has("line"))
     }
-    await page.setViewportSize({width:1280,height:720})
+    await page.setViewportSize({ width: 1280, height: 720 })
     await reveal()
-    assert.equal(await stack.getByRole("button",{name:"Close Home"}).count(),0)
+    assert.equal(await stack.getByRole("button", { name: "Close Home" }).count(), 0)
     // The plain address took over the entry that showed all calls.
-    assert.equal(await stack.getByRole("link",{name:/Diagnostics/}).count(),1)
-    await stack.getByRole("button",{name:/^Close Diagnostics$/}).click()
+    assert.equal(await stack.getByRole("link", { name: /Diagnostics/ }).count(), 1)
+    await stack.getByRole("button", { name: /^Close Diagnostics$/ }).click()
     await page.reload()
     await baba.locator("#files button").first().waitFor()
     // After a reload Home loads behind the active baba. A closed one stays gone.
     await page.locator('iframe[inert][title="Baba Voss"]').waitFor({ state: "attached" })
-    assert.equal(await page.locator('iframe[title="Diagnostics"]').count(),0)
+    assert.equal(await page.locator('iframe[title="Diagnostics"]').count(), 0)
     await switchView.press("Control+k")
     await stack.waitFor()
-    assert.equal(await stack.getByRole("link",{name:/Diagnostics/}).count(),0)
+    assert.equal(await stack.getByRole("link", { name: /Diagnostics/ }).count(), 0)
     await page.keyboard.press("Escape")
     await switchView.focus()
     await switchView.press("Shift+F10")
@@ -586,10 +628,13 @@ try {
     const sameDocument = await page.frameLocator("iframe:not([inert], [aria-busy])").locator("html").elementHandle()
     const frameRequests: string[] = []
     const monitor = (r: import("playwright-core").Request) => {
-      if (r.resourceType() === "document" || ["resource", "invoke"].includes(r.postDataJSON()?.op)) frameRequests.push(r.url())
+      if (r.resourceType() === "document" || ["resource", "invoke"].includes(r.postDataJSON()?.op))
+        frameRequests.push(r.url())
     }
     page.on("request", monitor)
-    await baba.locator("body").evaluate((_,path) => window.voss.open(path), "/"+basename(process.cwd())+"/promptware")
+    await baba
+      .locator("body")
+      .evaluate((_, path) => window.voss.open(path), "/" + basename(process.cwd()) + "/promptware")
     await baba.locator("#files button").first().waitFor()
     await page.waitForURL(origin + "/" + basename(process.cwd()) + "/promptware")
     assert(await sameDocument.evaluate((e) => e.isConnected))
@@ -604,7 +649,12 @@ try {
     const projectInstructions = rail.getByRole("button", { name: "Project instructions", exact: true })
     assert(await projectInstructions.evaluate((el) => el === document.activeElement))
     await projectInstructions.press("ArrowDown")
-    assert(await rail.locator("button").nth(1).evaluate((el) => el === document.activeElement))
+    assert(
+      await rail
+        .locator("button")
+        .nth(1)
+        .evaluate((el) => el === document.activeElement)
+    )
     await skill.click({ button: "right" })
     await baba.getByRole("menuitem", { name: "Open file" }).click()
     await page.waitForURL((u) => u.searchParams.get("file") === "skills/baba-ui/SKILL.md")
@@ -639,8 +689,8 @@ try {
     await editor.getByLabel("View name").fill("Rule under review")
     await pinAction("Pin view")
     await editor.waitFor({ state: "detached" })
-    await switchView.click({button:"right"})
-    await page.getByRole("menuitem",{name:"Edit pin"}).waitFor()
+    await switchView.click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Edit pin" }).waitFor()
     await page.keyboard.press("Escape")
     assert.deepEqual(await bounds(baba.locator("#source")), inspectorBox)
     assert.equal(await baba.getByRole("button", { name: /Ask about/ }).count(), 0)
@@ -655,9 +705,9 @@ try {
       })
     })
     await switchView.press("Control+k")
-    await stack.getByRole("link").first().click({button:"right"})
+    await stack.getByRole("link").first().click({ button: "right" })
     await page.getByRole("menuitem", { name: "Copy link" }).click()
-    assert.equal(await page.locator("body").getAttribute("data-copied"),origin+"/")
+    assert.equal(await page.locator("body").getAttribute("data-copied"), origin + "/")
     assert.match(page.url(), /promptware.*line=2/)
     await switchView.click({ button: "right" })
     await page.getByRole("menuitem", { name: "Copy link" }).click()
@@ -682,8 +732,8 @@ try {
     assert.equal(new URL(page.url()).searchParams.get("line"), "2")
     await baba.locator("#source button").nth(2).click()
     await page.waitForURL(/line=3/)
-    await switchView.click({button:"right"})
-    await page.getByRole("menuitem",{name:"Pin view"}).waitFor()
+    await switchView.click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Pin view" }).waitFor()
     await page.keyboard.press("Escape")
     await page.reload()
     await baba.locator("#source button.active").waitFor()
@@ -774,10 +824,14 @@ try {
     await page.goto(origin)
     await finder.waitFor()
     const held = Promise.withResolvers<void>()
-    await page.route("**/_/app/*/index.html", async (route) => {
-      await held.promise
-      await route.continue()
-    }, { times: 1 })
+    await page.route(
+      "**/_/app/*/index.html",
+      async (route) => {
+        await held.promise
+        await route.continue()
+      },
+      { times: 1 }
+    )
     await apps.getByRole("link", { name: "Diagnostics" }).click()
     await page.locator('iframe[title="Diagnostics"][aria-busy]').waitFor({ state: "attached" })
     assert.equal(await page.locator('iframe[title="Baba Voss"]').evaluate((el) => getComputedStyle(el).opacity), "1")
@@ -819,9 +873,10 @@ try {
     await closeDraft.click()
     await page.locator('iframe[title="module"]').waitFor({ state: "detached" })
 
-    const cli = (...args: string[]) => Bun.spawnSync(["./dist/voss", ...args], {
-      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
-    })
+    const cli = (...args: string[]) =>
+      Bun.spawnSync(["./dist/voss", ...args], {
+        env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
+      })
     assert.equal(cli("diagnostics", "history", "retain", "--limit", "5").exitCode, 1)
     const result = cli("diagnostics", "history", "list", "--outcome", "invalid_input")
     assert.equal(result.exitCode, 0)
@@ -838,7 +893,7 @@ try {
     await baba.locator("article").getByText("Invalid input", { exact: true }).waitFor()
     await baba.getByText(refused.ID, { exact: true }).waitFor()
     await baba.getByRole("button", { name: "Open problem" }).click()
-    await page.waitForURL(u => u.searchParams.get("outcome") === "invalid_input")
+    await page.waitForURL((u) => u.searchParams.get("outcome") === "invalid_input")
     await page.reload()
     await baba.getByRole("button", { name: /^Invalid input · /, expanded: true }).waitFor()
     await baba.getByRole("cell", { name: refused.Version.slice(0, 8) }).waitFor()
@@ -846,18 +901,23 @@ try {
     const found = cli("diagnostics", "threads", "problems")
     assert.equal(JSON.parse(found.stdout.toString()).problems[0].id, "missing-path")
     assert.doesNotMatch(found.stdout.toString(), /private-command/)
-    assert.equal(cli("diagnostics", "notes", "leave", "--text", "The build hides its error.", "--thread", "t").exitCode, 0)
+    assert.equal(
+      cli("diagnostics", "notes", "leave", "--text", "The build hides its error.", "--thread", "t").exitCode,
+      0
+    )
     await page.goto(diagnostics)
     await baba.locator("#timeline .recharts-bar-rectangle path").first().waitFor()
     await baba.getByRole("button", { name: /^Path doesn't exist/ }).click()
-    await page.waitForURL(u => u.searchParams.get("problem") === "missing-path")
+    await page.waitForURL((u) => u.searchParams.get("problem") === "missing-path")
     await baba.locator('[data-thread="t"]').getByText("Port the reader").waitFor()
     await baba.getByRole("button", { name: /^Notes/ }).click()
-    await page.waitForURL(u => u.searchParams.get("metric") === "notes")
+    await page.waitForURL((u) => u.searchParams.get("metric") === "notes")
     const left = baba.locator("[data-note]")
     await left.getByText("The build hides its error.").hover()
-    const closed = page.waitForResponse((response) =>
-      response.request().method() === "POST" && response.request().postDataJSON()?.name === "diagnostics.notes.close")
+    const closed = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" && response.request().postDataJSON()?.name === "diagnostics.notes.close"
+    )
     await left.getByRole("button", { name: "Close note" }).click()
     assert.equal((await closed).status(), 200)
     await left.waitFor({ state: "detached" })
@@ -869,7 +929,7 @@ try {
     await baba.getByRole("dialog").waitFor({ state: "hidden" })
     assert.equal(JSON.parse(cli("diagnostics", "history", "list").stdout.toString()).limit, 250)
     // On a phone the list and the object take turns.
-    await page.setViewportSize({width:390,height:844})
+    await page.setViewportSize({ width: 390, height: 844 })
     await noOverflow()
     await baba.locator("article").waitFor({ state: "hidden" })
     await baba.locator("[data-object]").first().click()
@@ -877,7 +937,7 @@ try {
     await noOverflow()
     await baba.getByRole("button", { name: "Back" }).click()
     await baba.locator("article").waitFor({ state: "hidden" })
-    await page.setViewportSize({width:1280,height:720})
+    await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto(origin)
     await finder.waitFor()
     await menu("Lock Voss")

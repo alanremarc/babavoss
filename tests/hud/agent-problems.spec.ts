@@ -54,7 +54,9 @@ test("problems still happening come first and unsorted ones last", () => {
     ["other-command", true, 2],
     ["tests", false, 1],
   ])
-  expect(problems[1]!.threads).toEqual([{ id: "b", title: "Second", harness: "Codex", calls: 1, last: day(5) + "T12:00:00.000Z" }])
+  expect(problems[1]!.threads).toEqual([
+    { id: "b", title: "Second", harness: "Codex", calls: 1, last: day(5) + "T12:00:00.000Z" },
+  ])
   expect(review(history, "tests").problems.map((p) => p.id)).toEqual(["tests"])
   expect(review(history, "tests").days).toEqual(days)
 })
@@ -69,8 +71,22 @@ test("agent and Voss problems share the days of the range", () => {
   const { days, problems } = review(history)
   const at = (n: number) => new Date(2026, 0, n, 12).toISOString()
   expect(perDay(days, [at(2), at(2), at(5), at(9)])).toEqual([0, 2, 0, 0, 1])
-  const call = { ID: "1", Interface: "cli", Caller: "", Scope: "p", Operation: "files.read", Version: "v", Outcome: "failed", DurationMS: 1 }
-  const problem = (key: string, n: number) => ({ key, operation: "files.read", outcome: "failed", calls: [{ ...call, Started: at(n) }] })
+  const call = {
+    ID: "1",
+    Interface: "cli",
+    Caller: "",
+    Scope: "p",
+    Operation: "files.read",
+    Version: "v",
+    Outcome: "failed",
+    DurationMS: 1,
+  }
+  const problem = (key: string, n: number) => ({
+    key,
+    operation: "files.read",
+    outcome: "failed",
+    calls: [{ ...call, Started: at(n) }],
+  })
   const rows = rowsOf(days, problems, [problem("in", 5), problem("out", 9)], (p) => p.operation)
   expect(rows.map((r) => r.key)).toEqual(["go-build", "missing-path", "stopped", "in", "other-command", "tests"])
 })

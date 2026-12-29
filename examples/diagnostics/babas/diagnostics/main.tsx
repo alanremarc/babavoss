@@ -112,7 +112,14 @@ function Diagnostics() {
             { value: "calls", label: "Voss calls" },
           ]}
           onChange={(next) =>
-            update({ view: next === "calls" ? next : null, id: null, q: null, problem: null, operation: null, outcome: null })
+            update({
+              view: next === "calls" ? next : null,
+              id: null,
+              q: null,
+              problem: null,
+              operation: null,
+              outcome: null,
+            })
           }
         />
       }
@@ -148,7 +155,10 @@ function Diagnostics() {
           loading={history.busy && !history.data && (history.waiting ? "Reading history…" : "")}
         />
       ) : quiet ? (
-        <div id="quiet" className="grid flex-1 content-center justify-items-center gap-3 pb-20 text-base text-muted-foreground">
+        <div
+          id="quiet"
+          className="grid flex-1 content-center justify-items-center gap-3 pb-20 text-base text-muted-foreground"
+        >
           <CircleCheck className="size-6 text-success" />
           Nothing failed in {range} days
         </div>
@@ -157,7 +167,10 @@ function Diagnostics() {
           days={days}
           changes={threads?.changes ?? []}
           notes={open}
-          perNote={perDay(days, (notes.data ?? []).map((n) => n.at))}
+          perNote={perDay(
+            days,
+            (notes.data ?? []).map((n) => n.at)
+          )}
           rows={rows}
           selected={selected}
           metric={metric as Metric}

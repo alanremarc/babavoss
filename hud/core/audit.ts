@@ -81,7 +81,7 @@ export function formatEvent(event: AuditEvent): EventLine {
         title: event.route || "/",
         detail: joinParts(
           event.viewBytes === undefined ? undefined : `view ${formatBytes(event.viewBytes)}`,
-          event.diffBytes === undefined ? undefined : `diff ${formatBytes(event.diffBytes)}`,
+          event.diffBytes === undefined ? undefined : `diff ${formatBytes(event.diffBytes)}`
         ),
         meta: keep(event.actor, genOf(event.gen), latency),
         badges: [],
@@ -114,7 +114,7 @@ export function formatJournalEntry(entry: JournalEntry, sessionName?: string): J
     about: joinParts(
       entry.skill,
       sessionName ?? entry.sessionId,
-      entry.gen === undefined ? undefined : `gen ${entry.gen}`,
+      entry.gen === undefined ? undefined : `gen ${entry.gen}`
     ),
     badges: entry.stale ? [{ text: "stale", tone: "neutral" }] : [],
   }

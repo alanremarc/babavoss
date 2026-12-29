@@ -102,9 +102,7 @@ export const needsAttention = (view: View) => !!view.stale || view.signals.lengt
 
 function hasMore(model: Library, app: Baba) {
   return (
-    model.defaults(app).length > 1 ||
-    model.pinned.some((v) => v.app === app) ||
-    model.recent.some((v) => v.app === app)
+    model.defaults(app).length > 1 || model.pinned.some((v) => v.app === app) || model.recent.some((v) => v.app === app)
   )
 }
 
@@ -120,7 +118,11 @@ export function choices(model: Library, query: string, scope?: Baba, near?: Read
   const far = (app?: Baba) => !!near && !!app && !near.has(app.id)
   // The name of a baba finds the baba. Its views answer only to something of their own.
   const own = (view: View) =>
-    !!view.pin || query.toLowerCase().split(/\s+/).some((word) => word && view.title.toLowerCase().includes(word))
+    !!view.pin ||
+    query
+      .toLowerCase()
+      .split(/\s+/)
+      .some((word) => word && view.title.toLowerCase().includes(word))
   function add(title: string, views: View[], limit = Infinity) {
     const found: Parameters<typeof push>[1] = []
     for (const view of views) {
@@ -153,11 +155,17 @@ export function choices(model: Library, query: string, scope?: Baba, near?: Read
   const installed = model.apps.filter((a) => a.id !== HOME_ID)
   if (searching) {
     add("Pinned", model.pinned)
-    add("Views", installed.flatMap(model.defaults).filter((v) => v.preset))
+    add(
+      "Views",
+      installed.flatMap(model.defaults).filter((v) => v.preset)
+    )
     add("Recent", model.recent, 10)
   } else {
     add("Needs attention", model.pinned.filter(needsAttention))
-    add("Pinned", [...model.pinned].sort((a, b) => Number(b.changed) - Number(a.changed)))
+    add(
+      "Pinned",
+      [...model.pinned].sort((a, b) => Number(b.changed) - Number(a.changed))
+    )
     add("Recent", model.recent, 6)
   }
   const babas = installed.flatMap((app) => {

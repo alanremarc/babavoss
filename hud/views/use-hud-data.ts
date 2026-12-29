@@ -68,14 +68,14 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap, firstW
       workdirs: createRefresher(async () => setWorkdirs(await client.workdirs(keptWorkdir.current))),
       skills: createRefresher(async () => {
         const answers = await Promise.all(
-          [...wantedSkills.current].map(async (key) => [key, (await client.skills(key || undefined)).skills] as const),
+          [...wantedSkills.current].map(async (key) => [key, (await client.skills(key || undefined)).skills] as const)
         )
         setSkillsIn(new Map(answers))
       }),
       status: createRefresher(async () => setStatus(await client.status())),
       settings: createRefresher(async () => setSettings(await client.settings())),
     }),
-    [client],
+    [client]
   )
 
   useEffect(() => {
@@ -106,7 +106,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap, firstW
         onOpen: refreshAll,
         onReconnect: () => setReconnects((count) => count + 1),
         onLost: () => void refreshers.sessions.refresh(),
-      },
+      }
     )
   }, [bootstrap.token, refreshers])
 
@@ -117,7 +117,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap, firstW
       for (const key of news) wantedSkills.current.add(key)
       void refreshers.skills.refresh()
     },
-    [refreshers],
+    [refreshers]
   )
 
   const keepWorkdir = useCallback(
@@ -131,7 +131,7 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap, firstW
 
       return isKnown
     },
-    [client],
+    [client]
   )
 
   const patchSettings = useCallback(
@@ -144,25 +144,38 @@ export function useHudData(client: HudApiClient, bootstrap: HudBootstrap, firstW
         throw error
       }
     },
-    [client, refreshers],
+    [client, refreshers]
   )
 
   return useMemo(
     () => ({
-    sessions,
-    workdirs,
-    skillsIn,
-    status,
-    settings,
-    auditVersion,
-    reconnects,
-    problem,
-    refreshSessions: refreshers.sessions.refresh,
-    refreshStatus: refreshers.status.refresh,
-    lookUpSkills,
-    keepWorkdir,
-    patchSettings,
-  }),
-    [sessions, workdirs, skillsIn, status, settings, auditVersion, reconnects, problem, refreshers, lookUpSkills, keepWorkdir, patchSettings],
+      sessions,
+      workdirs,
+      skillsIn,
+      status,
+      settings,
+      auditVersion,
+      reconnects,
+      problem,
+      refreshSessions: refreshers.sessions.refresh,
+      refreshStatus: refreshers.status.refresh,
+      lookUpSkills,
+      keepWorkdir,
+      patchSettings,
+    }),
+    [
+      sessions,
+      workdirs,
+      skillsIn,
+      status,
+      settings,
+      auditVersion,
+      reconnects,
+      problem,
+      refreshers,
+      lookUpSkills,
+      keepWorkdir,
+      patchSettings,
+    ]
   )
 }

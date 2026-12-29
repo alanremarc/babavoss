@@ -65,7 +65,11 @@ function readMeta(lines: readonly string[]): { meta: Doc["meta"]; next: number }
     if (at < 0) {
       return ""
     }
-    const parts = [lines[at]!.slice(key.length + 1).trim().replace(/^[>|][+-]?$/, "")]
+    const parts = [
+      lines[at]!.slice(key.length + 1)
+        .trim()
+        .replace(/^[>|][+-]?$/, ""),
+    ]
 
     for (let i = at + 1; i < close && /^(\s+\S|\s*$)/.test(lines[i]!); i += 1) {
       parts.push(lines[i]!.trim())
@@ -111,9 +115,13 @@ export function parseDoc(source: string): Doc {
 
     return end
   }
-  const joined = (first: string, from: number, end: number): string => [first, ...lines.slice(from, end)].map((part) => part.trim()).filter(Boolean).join(" ")
+  const joined = (first: string, from: number, end: number): string =>
+    [first, ...lines.slice(from, end)]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ")
 
-  for (let i = next; i < lines.length; ) {
+  for (let i = next; i < lines.length;) {
     const line = lines[i]!
     const mark = FENCE.exec(line)?.[1]
 
@@ -177,14 +185,25 @@ export function parseDoc(source: string): Doc {
       }
       const rest = lines.slice(i + 1, end).map((one) => one.replace(/^>\s?/, "").trim())
 
-      return { kind: "framing", name: framing[1]!, text: [framing[2]!, ...rest].filter(Boolean).join(" "), line: i + 1, end }
+      return {
+        kind: "framing",
+        name: framing[1]!,
+        text: [framing[2]!, ...rest].filter(Boolean).join(" "),
+        line: i + 1,
+        end,
+      }
     }
     const end = tail(i)
     const span = { line: i + 1, end }
     const cue = CUE.exec(line)
 
     if (cue) {
-      return { kind: cue[1]!.toLowerCase() as "attend" | "mute", name: cue[2]!, text: joined(cue[3]!, i + 1, end), ...span }
+      return {
+        kind: cue[1]!.toLowerCase() as "attend" | "mute",
+        name: cue[2]!,
+        text: joined(cue[3]!, i + 1, end),
+        ...span,
+      }
     }
     const boundary = BOUNDARY.exec(line)
 
@@ -214,7 +233,15 @@ export function parseDoc(source: string): Doc {
         last = stop
       }
 
-      return { kind: "taste", winner: taste[1]!, loser: taste[2]!, text: joined(taste[3]!, i + 1, end), ...sides, line: i + 1, end: last }
+      return {
+        kind: "taste",
+        winner: taste[1]!,
+        loser: taste[2]!,
+        text: joined(taste[3]!, i + 1, end),
+        ...sides,
+        line: i + 1,
+        end: last,
+      }
     }
 
     return null

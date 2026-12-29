@@ -20,7 +20,15 @@ export function focusScreen(): void {
   if (!frame?.closest("[inert]")) frame?.focus()
 }
 
-export function Card({ icon, title, children }: { readonly icon: ReactNode; readonly title: string; readonly children: ReactNode }) {
+export function Card({
+  icon,
+  title,
+  children,
+}: {
+  readonly icon: ReactNode
+  readonly title: string
+  readonly children: ReactNode
+}) {
   return (
     <main className="flex h-full items-center justify-center p-6">
       <section className="flex w-full max-w-md flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-popover">
@@ -95,7 +103,9 @@ function ErrorCard({ session }: { readonly session: SessionSummary }) {
 function MissingCard({ session }: { readonly session: SessionSummary }) {
   return (
     <Card icon={<TriangleAlertIcon className="text-destructive" />} title={`The program ${session.skill} is missing`}>
-      <p className="text-muted-foreground">Its saved state is untouched. Ask your agent to build the skill again, and the session goes on from here.</p>
+      <p className="text-muted-foreground">
+        Its saved state is untouched. Ask your agent to build the skill again, and the session goes on from here.
+      </p>
     </Card>
   )
 }
@@ -129,7 +139,15 @@ function HeadlessCard({ session }: { readonly session: SessionSummary }) {
  * `reloads` counts the reloads asked for and the returns of a lost daemon, each of which loads the screen anew.
  * While home lies over it, the screen leaves the keys alone.
  */
-export function ScreenFrame({ session, reloads, isInView }: { readonly session: SessionSummary; readonly reloads: number; readonly isInView: boolean }) {
+export function ScreenFrame({
+  session,
+  reloads,
+  isInView,
+}: {
+  readonly session: SessionSummary
+  readonly reloads: number
+  readonly isInView: boolean
+}) {
   const { data } = useHud()
   const { lookUpSkills } = data
   const skills = data.skillsIn.get(skillsKey(session.workdir))

@@ -25,7 +25,7 @@ async function settle(turn: number, first: boolean) {
   await parsed
   // Everything on a first view is new, and drawing it can take a frame longer.
   const enough = first ? 3 : 2
-  for (let quiet = 0; quiet < enough; ) {
+  for (let quiet = 0; quiet < enough;) {
     await calm()
     // The baba may refine its own frame meanwhile. Only a later opening replaces this one.
     if (turn !== opening) return

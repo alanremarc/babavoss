@@ -67,7 +67,7 @@ export function placesOf({ workdirs, worktrees, sessions, chosen }: PlacesInput)
   const used = new Set(sessions.map((session) => session.workdir ?? ANYWHERE))
   const open = new Set(sessions.filter((session) => !session.closed).map((session) => session.workdir ?? ANYWHERE))
   const infos = [...new Map([...worktrees, ...workdirs].map((info) => [info.path, info])).values()].filter(
-    (info) => !info.missing || used.has(info.path),
+    (info) => !info.missing || used.has(info.path)
   )
   const repoOf = (info: WorkdirInfo): string => info.repoRoot || info.path
 
@@ -75,7 +75,9 @@ export function placesOf({ workdirs, worktrees, sessions, chosen }: PlacesInput)
   const checkoutOf = (info: WorkdirInfo): string => {
     if (!info.repoRoot) return info.path
     if (!info.isWorktree) return info.repoRoot
-    const tops = infos.filter((other) => other.isWorktree && other.repoRoot === info.repoRoot && info.path.startsWith(`${other.path}/`))
+    const tops = infos.filter(
+      (other) => other.isWorktree && other.repoRoot === info.repoRoot && info.path.startsWith(`${other.path}/`)
+    )
 
     return tops.reduce((top, other) => (other.path.length < top.length ? other.path : top), info.path)
   }
@@ -112,7 +114,7 @@ export function placesOf({ workdirs, worktrees, sessions, chosen }: PlacesInput)
       Number(a.isLinked) - Number(b.isLinked) ||
       a.name.localeCompare(b.name) ||
       (a.branch ?? "").localeCompare(b.branch ?? "") ||
-      a.key.localeCompare(b.key),
+      a.key.localeCompare(b.key)
   )
   const hues = huesOf([...new Set(drafts.map((place) => place.repo))])
   const places: readonly Place[] = drafts.map((place) => ({ ...place, hue: hues.get(place.repo) ?? null }))
@@ -120,7 +122,16 @@ export function placesOf({ workdirs, worktrees, sessions, chosen }: PlacesInput)
 
   return [
     ...places,
-    { key: ANYWHERE, name: "Anywhere", displayPath: "", repo: ANYWHERE, hue: null, isLinked: false, isMissing: false, isListed: open.has(ANYWHERE) || places.length === 0 },
+    {
+      key: ANYWHERE,
+      name: "Anywhere",
+      displayPath: "",
+      repo: ANYWHERE,
+      hue: null,
+      isLinked: false,
+      isMissing: false,
+      isListed: open.has(ANYWHERE) || places.length === 0,
+    },
   ]
 }
 

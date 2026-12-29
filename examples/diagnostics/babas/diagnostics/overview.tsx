@@ -42,7 +42,8 @@ function useSmall() {
   )
 }
 const noon = (day: string) => day + "T12:00:00"
-const hours = (minutes: number) => (minutes >= 60 ? (minutes / 60).toFixed(minutes < 600 ? 1 : 0) + " h" : Math.round(minutes) + " min")
+const hours = (minutes: number) =>
+  minutes >= 60 ? (minutes / 60).toFixed(minutes < 600 ? 1 : 0) + " h" : Math.round(minutes) + " min"
 const share = (part: number, whole: number) => (whole ? ((part / whole) * 100).toFixed(1) + "%" : "–")
 const names: Record<Metric, string> = {
   failed: "Failed calls",
@@ -61,7 +62,11 @@ export function measure(metric: Metric, days: readonly Day[], notes: readonly nu
 
 function Metrics({ days, notes, metric }: { days: readonly Day[]; notes: readonly number[]; metric: Metric }) {
   return (
-    <div role="group" aria-label="Measure" className="grid content-start gap-px pr-4 max-sm:grid-cols-2 max-sm:pr-0 max-sm:pb-3">
+    <div
+      role="group"
+      aria-label="Measure"
+      className="grid content-start gap-px pr-4 max-sm:grid-cols-2 max-sm:pr-0 max-sm:pb-3"
+    >
       {metrics.map((name) => (
         <button
           key={name}
@@ -106,7 +111,12 @@ function Timeline({
       config={{ part: { color: "var(--chart-1)" }, rest: { color: "var(--chart-1)" } }}
       className="col-span-2 h-48 max-sm:col-span-3 max-sm:h-40"
     >
-      <BarChart accessibilityLayer data={data} margin={{ top: 8, right: narrow ? 12 : 0, bottom: 0, left: 0 }} barCategoryGap="16%">
+      <BarChart
+        accessibilityLayer
+        data={data}
+        margin={{ top: 8, right: narrow ? 12 : 0, bottom: 0, left: 0 }}
+        barCategoryGap="16%"
+      >
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="day"
@@ -167,10 +177,14 @@ function Changes({ days, changes }: { days: readonly Day[]; changes: readonly Ch
         {days.map((d, i) => {
           const made = changes.filter((c) => c.day === d.day)
           if (!made.length) return null
-          const label = day(noon(d.day)) + " · " + made[0]!.title + (made.length > 1 ? " and " + (made.length - 1) + " more" : "")
+          const label =
+            day(noon(d.day)) + " · " + made[0]!.title + (made.length > 1 ? " and " + (made.length - 1) + " more" : "")
           return (
             <Hint key={d.day} label={label}>
-              <span className="absolute top-0 grid h-full w-3 -translate-x-1/2 place-items-center" style={at(i, days.length)}>
+              <span
+                className="absolute top-0 grid h-full w-3 -translate-x-1/2 place-items-center"
+                style={at(i, days.length)}
+              >
                 <span className="size-1.5 rotate-45 rounded-[1px] bg-foreground" />
               </span>
             </Hint>
@@ -181,7 +195,17 @@ function Changes({ days, changes }: { days: readonly Day[]; changes: readonly Ch
   )
 }
 
-function Lane({ days, counts, most, faint }: { days: readonly Day[]; counts: readonly number[]; most: number; faint: boolean }) {
+function Lane({
+  days,
+  counts,
+  most,
+  faint,
+}: {
+  days: readonly Day[]
+  counts: readonly number[]
+  most: number
+  faint: boolean
+}) {
   return (
     <span className="relative h-full">
       {counts.map((count, i) => {
@@ -201,7 +225,8 @@ function Lane({ days, counts, most, faint }: { days: readonly Day[]; counts: rea
 }
 
 // A count stands under the calls of the problem it belongs to.
-const under = "grid grid-cols-[minmax(0,1fr)_6rem_4rem_3.5rem] items-center px-2.5 pr-[4.125rem] max-sm:grid-cols-[minmax(0,1fr)_4rem_2.5rem] max-sm:pr-2.5"
+const under =
+  "grid grid-cols-[minmax(0,1fr)_6rem_4rem_3.5rem] items-center px-2.5 pr-[4.125rem] max-sm:grid-cols-[minmax(0,1fr)_4rem_2.5rem] max-sm:pr-2.5"
 
 function Threads({ threads }: { threads: NonNullable<Row["agent"]>["threads"] }) {
   return threads.slice(0, 5).map((thread) => (
@@ -226,7 +251,8 @@ function VossProblem({ problem, calls }: { problem: Problem; calls: readonly Cal
       <p>
         {problem.recovered ? (
           <span className="text-success">
-            Working again since <time title={exactly(problem.recovered.Started)}>{when(problem.recovered.Started)}</time>
+            Working again since{" "}
+            <time title={exactly(problem.recovered.Started)}>{when(problem.recovered.Started)}</time>
           </span>
         ) : (
           reasons[problem.outcome]?.[1]
@@ -261,7 +287,10 @@ function VossProblem({ problem, calls }: { problem: Problem; calls: readonly Cal
           <button
             key={call.ID}
             type="button"
-            className={cn(under, "h-6 w-full rounded-full text-left text-muted-foreground hover:bg-muted pointer-coarse:h-10")}
+            className={cn(
+              under,
+              "h-6 w-full rounded-full text-left text-muted-foreground hover:bg-muted pointer-coarse:h-10"
+            )}
             onClick={() => update({ view: "calls", id: call.ID, operation: null, outcome: null })}
           >
             <span className="truncate">{caller(call)}</span>
@@ -288,7 +317,14 @@ function select(chosen: Row | undefined) {
   )
 }
 
-function Problems({ title, rows, days, most, selected, calls }: {
+function Problems({
+  title,
+  rows,
+  days,
+  most,
+  selected,
+  calls,
+}: {
   title: string
   rows: readonly Row[]
   days: readonly Day[]
@@ -315,7 +351,12 @@ function Problems({ title, rows, days, most, selected, calls }: {
                 type="button"
                 data-object={r.key}
                 aria-expanded={open}
-                className={cn(columns, row, "text-left font-medium outline-offset-[-2px] hover:bg-muted aria-expanded:bg-accent", !r.recent && "font-normal text-muted-foreground")}
+                className={cn(
+                  columns,
+                  row,
+                  "text-left font-medium outline-offset-[-2px] hover:bg-muted aria-expanded:bg-accent",
+                  !r.recent && "font-normal text-muted-foreground"
+                )}
                 onClick={() => select(open ? undefined : r)}
               >
                 <span className="truncate pr-3" title={r.title}>
@@ -348,7 +389,11 @@ function Notes({ notes, close }: { notes: readonly Note[]; close: (id: string) =
       <h2 className={cn("flex", heading)}>Notes</h2>
       <div className="grid gap-px">
         {notes.map((note) => (
-          <div key={note.id} data-note={note.id} className="group/note flex items-start gap-2 rounded-2xl py-1 pr-1 pl-2.5 hover:bg-muted">
+          <div
+            key={note.id}
+            data-note={note.id}
+            className="group/note flex items-start gap-2 rounded-2xl py-1 pr-1 pl-2.5 hover:bg-muted"
+          >
             <p className="min-w-0 flex-1 text-base text-pretty select-text [overflow-wrap:anywhere]">
               {note.text}
               <span className="ml-2 text-xs whitespace-nowrap text-subtle-foreground" title={exactly(note.at)}>

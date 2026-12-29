@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeou
 import { existsSync } from "node:fs"
 import { mkdir, readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { ActResponse, HudBootstrap, SessionSummary, SSEViewChangeEvent, ViewResponse } from "../../hud/contracts/index.ts"
+import type {
+  ActResponse,
+  HudBootstrap,
+  SessionSummary,
+  SSEViewChangeEvent,
+  ViewResponse,
+} from "../../hud/contracts/index.ts"
 import { BINARY, BUILT_SKILLS, REPO_ROOT, SPEC_TIMEOUT_MS, useHosts } from "./support.ts"
 import type { Host } from "./support.ts"
 
@@ -103,14 +109,24 @@ describe("the pages of a session", () => {
     expect(page).toContain("babavoss:home")
     expect(page.indexOf("__babavossScreen")).toBeLessThan(page.indexOf("./ui.js"))
     expect(page).not.toContain((await host.info())!.token)
-    expect((await host.fetch(`/__screen/${session.sessionId}/ui.js`, { headers: { Origin: "null" } })).headers.get("Access-Control-Allow-Origin")).toBe("*")
+    expect(
+      (await host.fetch(`/__screen/${session.sessionId}/ui.js`, { headers: { Origin: "null" } })).headers.get(
+        "Access-Control-Allow-Origin"
+      )
+    ).toBe("*")
 
-    const { screenToken, sessionId, gen } = injected<{ screenToken: string; sessionId: string; gen: number }>(page, "window.__BABAVOSS_SCREEN__")
+    const { screenToken, sessionId, gen } = injected<{ screenToken: string; sessionId: string; gen: number }>(
+      page,
+      "window.__BABAVOSS_SCREEN__"
+    )
     expect({ sessionId, gen }).toEqual({ sessionId: session.sessionId, gen: 1 })
     const headers = { Origin: "null", Authorization: `Bearer ${screenToken}`, "Content-Type": "application/json" }
     const api = `/__api/sessions/${sessionId}`
 
-    const allowed = await host.fetch(`${api}/act`, { method: "OPTIONS", headers: { Origin: "null", "Access-Control-Request-Method": "POST" } })
+    const allowed = await host.fetch(`${api}/act`, {
+      method: "OPTIONS",
+      headers: { Origin: "null", "Access-Control-Request-Method": "POST" },
+    })
     expect(allowed.status).toBe(204)
     expect(allowed.headers.get("Access-Control-Allow-Headers")).toContain("Authorization")
 
@@ -124,14 +140,24 @@ describe("the pages of a session", () => {
     expect((await stream.find<SSEViewChangeEvent>("view_change")).gen).toBe(1)
     expect((await host.json<ViewResponse>("kizi")).session.viewers).toBe(1)
 
-    const act = await host.fetch(`${api}/act`, { method: "POST", headers, body: JSON.stringify({ action: "add", payload: { title: "ByHand" } }) })
+    const act = await host.fetch(`${api}/act`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "add", payload: { title: "ByHand" } }),
+    })
     expect(act.status).toBe(200)
     expect((await act.json()) as ActResponse).toMatchObject({ ok: true, gen: 2 })
     expect((await stream.find<SSEViewChangeEvent>("view_change")).gen).toBe(2)
     stream.close()
     expect(await host.ok("audit", "--session", "kizi", "--kind", "act", "--limit", "1")).toContain("person")
 
-    for (const path of ["/__api/sessions", "/__api/audit/events", "/__api/settings", `${api}/export`, `/__api/sessions/${other.sessionId}/view`]) {
+    for (const path of [
+      "/__api/sessions",
+      "/__api/audit/events",
+      "/__api/settings",
+      `${api}/export`,
+      `/__api/sessions/${other.sessionId}/view`,
+    ]) {
       expect([path, (await host.fetch(path, { headers })).status]).toEqual([path, 401])
     }
     expect((await host.fetch(`${api}/view`, { headers: { Origin: "null" } })).status).toBe(401)
@@ -170,11 +196,19 @@ describe("site/install.sh", () => {
   async function install(host: Host, release: string) {
     const child = Bun.spawn(["sh", join(REPO_ROOT, "site", "install.sh"), "--no-service"], {
       cwd: host.workdir,
-      env: { ...host.env, BABAVOSS_RELEASE_URL: `http://127.0.0.1:${releases.port}/${release}`, BABAVOSS_INSTALL_DIR: join(host.root, "bin") },
+      env: {
+        ...host.env,
+        BABAVOSS_RELEASE_URL: `http://127.0.0.1:${releases.port}/${release}`,
+        BABAVOSS_INSTALL_DIR: join(host.root, "bin"),
+      },
       stdout: "pipe",
       stderr: "pipe",
     })
-    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
+    const [code, out, err] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ])
 
     return { code, out, err }
   }

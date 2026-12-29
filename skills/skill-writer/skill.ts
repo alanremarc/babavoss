@@ -11,9 +11,11 @@ const MAX_ATTENDS = 5
 /** More plain lines than this in a structured file belong in a freeform one. */
 const MAX_PLAIN_LINES = 20
 
-const PRAISE = /\b(best practices?|clean code|high[- ]quality|production[- ]ready|robust|scalable|seamless|world[- ]class|elegant)\b/i
+const PRAISE =
+  /\b(best practices?|clean code|high[- ]quality|production[- ]ready|robust|scalable|seamless|world[- ]class|elegant)\b/i
 /** A heading that names a kind of line says nothing about when its lines apply. */
-const BUCKET = /^(?:the\s+)?(?:salience|cues?|signals?|attend|mute|leaps?|taste|axes|boundar(?:y|ies)|rules?|guidelines?|notes?|principles?|heuristics?|overview|introduction)(?:\s*(?:&|and|,|\/)\s*(?:salience|cues?|signals?|attend|mute|leaps?|taste|axes|boundar(?:y|ies)|rules?|guidelines?|notes?|principles?|heuristics?))*$/i
+const BUCKET =
+  /^(?:the\s+)?(?:salience|cues?|signals?|attend|mute|leaps?|taste|axes|boundar(?:y|ies)|rules?|guidelines?|notes?|principles?|heuristics?|overview|introduction)(?:\s*(?:&|and|,|\/)\s*(?:salience|cues?|signals?|attend|mute|leaps?|taste|axes|boundar(?:y|ies)|rules?|guidelines?|notes?|principles?|heuristics?))*$/i
 
 export const isMarkdown = (path: string): boolean => /\.md$/i.test(path)
 
@@ -45,7 +47,9 @@ export interface SkillMap {
 
 /** `paths` are the files of the skill, and `texts` holds at least the Markdown ones. */
 export function mapSkill(name: string, paths: readonly string[], texts: ReadonlyMap<string, string>): SkillMap {
-  const docs = new Map(paths.flatMap((path) => (isMarkdown(path) && texts.has(path) ? [[path, parseDoc(texts.get(path)!)] as const] : [])))
+  const docs = new Map(
+    paths.flatMap((path) => (isMarkdown(path) && texts.has(path) ? [[path, parseDoc(texts.get(path)!)] as const] : []))
+  )
   const isStructured = (path: string): boolean => path === ROOT_FILE || (docs.has(path) && setsStance(docs.get(path)!))
   const known = new Set(paths)
   const from = new Map<string, FileFact["from"][number][]>()
@@ -91,7 +95,11 @@ export function mapSkill(name: string, paths: readonly string[], texts: Readonly
   const root = docs.get(ROOT_FILE)
 
   if (root && !root.meta) {
-    checks.push({ file: ROOT_FILE, line: 1, text: "it has no name and description at the top, so no agent can find the skill" })
+    checks.push({
+      file: ROOT_FILE,
+      line: 1,
+      text: "it has no name and description at the top, so no agent can find the skill",
+    })
   } else if (root?.meta) {
     if (root.meta.name !== name) {
       checks.push({ file: ROOT_FILE, line: 1, text: `its name is "${root.meta.name}", and its folder is ${name}` })
@@ -125,8 +133,15 @@ export function mapSkill(name: string, paths: readonly string[], texts: Readonly
 }
 
 /** What a structured file leads to: by an Open line, by any other link, or by a path in backticks. */
-function leadsIn(doc: Doc, text: string, file: string, known: ReadonlySet<string>): { path: string; line: number; when: string }[] {
-  const opens = new Map(doc.blocks.flatMap((block) => (block.kind === "open" ? [[block.line, block.when] as const] : [])))
+function leadsIn(
+  doc: Doc,
+  text: string,
+  file: string,
+  known: ReadonlySet<string>
+): { path: string; line: number; when: string }[] {
+  const opens = new Map(
+    doc.blocks.flatMap((block) => (block.kind === "open" ? [[block.line, block.when] as const] : []))
+  )
   const leads = new Map<string, { path: string; line: number; when: string }>()
   const add = (path: string | null, line: number) => {
     if (path && known.has(path) && !leads.get(path)?.when) {
@@ -139,7 +154,10 @@ function leadsIn(doc: Doc, text: string, file: string, known: ReadonlySet<string
   }
   text.split("\n").forEach((one, i) => {
     for (const path of known) {
-      if (path !== file && new RegExp(`(?<![\\w./-])(?:\\./)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-])`).test(one)) {
+      if (
+        path !== file &&
+        new RegExp(`(?<![\\w./-])(?:\\./)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-])`).test(one)
+      ) {
         add(path, i + 1)
       }
     }
@@ -148,10 +166,16 @@ function leadsIn(doc: Doc, text: string, file: string, known: ReadonlySet<string
   return [...leads.values()]
 }
 
-const isCue = (block: Block): boolean => block.kind === "attend" || block.kind === "mute" || block.kind === "leap" || block.kind === "taste"
+const isCue = (block: Block): boolean =>
+  block.kind === "attend" || block.kind === "mute" || block.kind === "leap" || block.kind === "taste"
 
 const wordsOf = (block: Block): string =>
-  (block.kind === "taste" ? [block.winner] : Object.entries(block).flatMap(([key, value]) => (key !== "kind" && key !== "from" && typeof value === "string" ? [value] : [])))
+  (block.kind === "taste"
+    ? [block.winner]
+    : Object.entries(block).flatMap(([key, value]) =>
+        key !== "kind" && key !== "from" && typeof value === "string" ? [value] : []
+      )
+  )
     .join(" ")
     .replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, "")
 
@@ -173,7 +197,9 @@ function checkStructured(file: string, doc: Doc): Check[] {
     say(`it has ${doc.lines} lines, and every use of the skill reads them all: keep it within ${MAX_ROOT_LINES}`)
   }
   if (cues.length > MAX_CUES) {
-    say(`${cues.length} lines ask for attention at once: keep ${MAX_CUES}, and move a separate situation to its own file`)
+    say(
+      `${cues.length} lines ask for attention at once: keep ${MAX_CUES}, and move a separate situation to its own file`
+    )
   }
   if (of("attend").length > MAX_ATTENDS) {
     say(`${of("attend").length} Attend lines: keep ${MAX_ATTENDS}`)

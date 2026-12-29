@@ -25,7 +25,9 @@ async function canvas(found: BabavossFound | null = null) {
     names: async (route = "/"): Promise<string[]> => (await view(route)).actions.map((action) => action.name),
     /** The text of a route as an agent reads it, with only the names of the actions. */
     read: async (route = "/"): Promise<string> =>
-      (await parts(route)).map((part) => [part.text, ...(part.actions ?? []).map((name) => `  - ${name}`)].join("\n")).join("\n\n"),
+      (await parts(route))
+        .map((part) => [part.text, ...(part.actions ?? []).map((name) => `  - ${name}`)].join("\n"))
+        .join("\n\n"),
     /** The state as it comes back from the database. */
     saved: async (): Promise<unknown> => JSON.parse(JSON.stringify(await program.dump())),
   }
@@ -88,18 +90,29 @@ describe("canvas: boot and dump", () => {
   it("refuses another schema by its name", async () => {
     const state = await (await drafted()).saved()
 
-    await expect(canvas(found(state, "canvas/2"))).rejects.toThrow("this canvas reads canvas/1, and the saved state is canvas/2")
+    await expect(canvas(found(state, "canvas/2"))).rejects.toThrow(
+      "this canvas reads canvas/1, and the saved state is canvas/2"
+    )
   })
 
   it("refuses a corrupt state and names everything wrong with it", async () => {
-    await expect(canvas(found(null))).rejects.toThrow("this state is not a canvas: about is not text; cards is not a list; links is not a list")
+    await expect(canvas(found(null))).rejects.toThrow(
+      "this state is not a canvas: about is not text; cards is not a list; links is not a list"
+    )
 
     const card = { id: "c1", title: "One", text: "", x: 0, y: 0 }
 
     await expect(
-      canvas(found({ about: "", cards: [card, card, { ...card, id: "c2", x: "left" }], links: [{ from: "c1", to: "c7", label: "" }], nextCard: 1 })),
+      canvas(
+        found({
+          about: "",
+          cards: [card, card, { ...card, id: "c2", x: "left" }],
+          links: [{ from: "c1", to: "c7", label: "" }],
+          nextCard: 1,
+        })
+      )
     ).rejects.toThrow(
-      "this state is not a canvas: cards[2] is no card; links[0] is no link between two cards; two cards have one id; nextCard is not above every card's number",
+      "this state is not a canvas: cards[2] is no card; links[0] is no link between two cards; two cards have one id; nextCard is not above every card's number"
     )
   })
 
@@ -178,7 +191,10 @@ describe("canvas: one view, told in words", () => {
     const a = await drafted()
     const before = new Map((await a.parts()).map((part) => [part.key, part.text]))
 
-    expect(await a.act("move", { id: "c4", near: "c2", side: "below" })).toMatchObject({ ok: true, summary: "moved c4 below c2" })
+    expect(await a.act("move", { id: "c4", near: "c2", side: "below" })).toMatchObject({
+      ok: true,
+      summary: "moved c4 below c2",
+    })
 
     const after = await a.parts()
 
@@ -255,7 +271,9 @@ describe("canvas: actions", () => {
     const a = await canvas()
 
     expect(await a.names()).toEqual(["about", "add"])
-    expect(await a.act("write", { id: "c1", text: "x" })).toEqual(refused('"write" cannot be done now. What can: about, add'))
+    expect(await a.act("write", { id: "c1", text: "x" })).toEqual(
+      refused('"write" cannot be done now. What can: about, add')
+    )
     await a.act("add", { title: "First" })
     expect(await a.names()).toEqual(["about", "add", "write", "move", "remove", "clear"])
     await a.act("add", { title: "Second", near: "c1" })
@@ -269,14 +287,21 @@ describe("canvas: actions", () => {
     const a = await drafted()
     const before = await a.saved()
 
-    for (const [action, payload] of [["about", { text: "x" }], ["add", { title: "x" }], ["clear", {}]] as const) {
+    for (const [action, payload] of [
+      ["about", { text: "x" }],
+      ["add", { title: "x" }],
+      ["clear", {}],
+    ] as const) {
       expect(await a.act(action, payload, "/card/c1")).toEqual(
-        refused(`"${action}" cannot be done at /card/c1. What can: write, move, remove, link, unlink`),
+        refused(`"${action}" cannot be done at /card/c1. What can: write, move, remove, link, unlink`)
       )
     }
-    for (const [action, payload] of [["write", { id: "c1", text: "x" }], ["add", { title: "x" }]] as const) {
+    for (const [action, payload] of [
+      ["write", { id: "c1", text: "x" }],
+      ["add", { title: "x" }],
+    ] as const) {
       expect(await a.act(action, payload, "/card/c999")).toEqual(
-        refused(`"${action}" cannot be done at /card/c999. What can: nothing, the map of the cards is at /`),
+        refused(`"${action}" cannot be done at /card/c999. What can: nothing, the map of the cards is at /`)
       )
     }
     expect(await a.saved()).toEqual(before)
@@ -300,9 +325,21 @@ describe("canvas: actions", () => {
     const before = await a.saved()
 
     for (const [action, payload, reason] of [
-      ["add", { title: "", side: "up", x: "1" }, "add: title= is empty; x= and y= go together; side=up is not one of right, below, left, above; side= needs near="],
-      ["add", { titel: "x", text: { a: 1 } }, "add: titel= is no param of add (title, text, near, side, x, y); title= is missing; text= is not plain text"],
-      ["add", { title: "x", near: "c1", x: "a", y: 1e300 }, "add: x=a is not a number; y=1e+300 is too far away: at most 100000 either way; give near= or x= and y=, not both"],
+      [
+        "add",
+        { title: "", side: "up", x: "1" },
+        "add: title= is empty; x= and y= go together; side=up is not one of right, below, left, above; side= needs near=",
+      ],
+      [
+        "add",
+        { titel: "x", text: { a: 1 } },
+        "add: titel= is no param of add (title, text, near, side, x, y); title= is missing; text= is not plain text",
+      ],
+      [
+        "add",
+        { title: "x", near: "c1", x: "a", y: 1e300 },
+        "add: x=a is not a number; y=1e+300 is too far away: at most 100000 either way; give near= or x= and y=, not both",
+      ],
       ["about", undefined, "about: text= is missing"],
       ["write", { id: "c1", title: "t".repeat(81) }, "write: title= has 81 characters, and at most 80 fit"],
       ["write", {}, "write: id= is missing (a card's id: c1, c2, c3, c4); give title=, text=, or both"],
@@ -362,7 +399,10 @@ describe("canvas: actions", () => {
     await a.act("move", { id: "c2", x: 4000, y: 0 })
     expect((await a.facts()).groups).toHaveLength(3)
     await a.act("move", { id: "c2", near: "c4", side: "left" })
-    expect((await a.facts()).groups).toEqual([["c1", "c3"], ["c2", "c4"]])
+    expect((await a.facts()).groups).toEqual([
+      ["c1", "c3"],
+      ["c2", "c4"],
+    ])
   })
 
   it("edits a card, and a link's label in place", async () => {
@@ -370,11 +410,17 @@ describe("canvas: actions", () => {
 
     await a.act("write", { id: "c1", title: "Renamed" })
     await a.act("write", { id: "c2", text: "" })
-    expect(await a.act("link", { from: "c1", to: "c2", label: "because" })).toMatchObject({ ok: true, summary: "c1 → c2 (because)" })
+    expect(await a.act("link", { from: "c1", to: "c2", label: "because" })).toMatchObject({
+      ok: true,
+      summary: "c1 → c2 (because)",
+    })
 
     const facts = await a.facts()
 
-    expect(facts.cards.find((card) => card.id === "c1")).toMatchObject({ title: "Renamed", text: "The program says once what is true and what can be done." })
+    expect(facts.cards.find((card) => card.id === "c1")).toMatchObject({
+      title: "Renamed",
+      text: "The program says once what is true and what can be done.",
+    })
     expect(facts.cards.find((card) => card.id === "c2")).toMatchObject({ title: "text(view)", text: "", h: 44 })
     expect(facts.links).toEqual([
       { from: "c1", to: "c2", label: "because" },
@@ -400,6 +446,11 @@ describe("canvas: actions", () => {
     const a = await drafted()
 
     expect(await a.act("clear")).toMatchObject({ ok: true, summary: "removed every card and link" })
-    expect(await a.saved()).toEqual({ about: "How are the two sides of a session made?", cards: [], links: [], nextCard: 5 })
+    expect(await a.saved()).toEqual({
+      about: "How are the two sides of a session made?",
+      cards: [],
+      links: [],
+      nextCard: 5,
+    })
   })
 })

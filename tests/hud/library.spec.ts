@@ -185,7 +185,12 @@ test("switching checkouts keeps pins separate and leaves shared babas at their o
 })
 
 test("the name a person types leads and its log entries come last, once each", () => {
-  const prompt = { id: "project/repository/promptware", path: "/atlas/promptware", project: "atlas", title: "Promptware" }
+  const prompt = {
+    id: "project/repository/promptware",
+    path: "/atlas/promptware",
+    project: "atlas",
+    title: "Promptware",
+  }
   const log = { id: "project/diagnostics/log", path: "/atlas/log", project: "atlas", title: "Diagnostics" }
   const model = library(
     [log, prompt],
@@ -202,19 +207,29 @@ test("the name a person types leads and its log entries come last, once each", (
     ["Recent", 1],
   ])
   expect(found[0]?.items[0]).toMatchObject({ app: prompt })
-  expect([rank("prom", "Promptware"), rank("releases", "Failed releases"), rank("ware", "Promptware")]).toEqual([1, 2, 3])
+  expect([rank("prom", "Promptware"), rank("releases", "Failed releases"), rank("ware", "Promptware")]).toEqual([
+    1, 2, 3,
+  ])
   expect(rank("atlas files", "Promptware", "atlas")).toBeUndefined()
 })
 
 test("pins that failed to refresh or report a condition stand above everything else", () => {
   const issues = app.path + "?stage=ci"
-  const model = library([app], [
-    { kind: "bookmark", stamp: 3, key: app.path + "?quiet=1", value: { title: "Quiet" } },
-    { kind: "bookmark", stamp: 2, key: url, value: { title: "Releases" } },
-    { kind: "bookmark", stamp: 1, key: issues, value: { title: "Checks" } },
-    { kind: "observation", stamp: 1, key: url, value: { title: "", attention: [{ key: "a", reason: "Failed", url }] } },
-    { kind: "stale", stamp: 1, key: issues, value: "source offline" },
-  ])
+  const model = library(
+    [app],
+    [
+      { kind: "bookmark", stamp: 3, key: app.path + "?quiet=1", value: { title: "Quiet" } },
+      { kind: "bookmark", stamp: 2, key: url, value: { title: "Releases" } },
+      { kind: "bookmark", stamp: 1, key: issues, value: { title: "Checks" } },
+      {
+        kind: "observation",
+        stamp: 1,
+        key: url,
+        value: { title: "", attention: [{ key: "a", reason: "Failed", url }] },
+      },
+      { kind: "stale", stamp: 1, key: issues, value: "source offline" },
+    ]
+  )
   const [first, second] = choices(model, "")
   expect([first?.title, first?.items.length]).toEqual(["Needs attention", 2])
   expect([second?.title, second?.items.length]).toEqual(["Pinned", 1])

@@ -23,13 +23,21 @@ export function PlaceMark({ place }: { readonly place: Place }) {
         "size-2 shrink-0 rounded-[2.5px] border-[1.5px]",
         place.hue === null ? "border-subtle-foreground" : "border-(--place)",
         !place.isLinked && (place.hue === null ? "bg-subtle-foreground" : "bg-(--place)"),
-        place.isMissing && "opacity-40",
+        place.isMissing && "opacity-40"
       )}
     />
   )
 }
 
-export function PlaceName({ place, className, branchClassName }: { readonly place: Place; readonly className?: string; readonly branchClassName?: string }) {
+export function PlaceName({
+  place,
+  className,
+  branchClassName,
+}: {
+  readonly place: Place
+  readonly className?: string
+  readonly branchClassName?: string
+}) {
   return (
     <span className={cn("truncate", className)}>
       {place.name}
@@ -44,7 +52,13 @@ export function SessionAvatar({ sessionId, className }: { readonly sessionId: st
 }
 
 /** A session: its avatar and its title. */
-export const SessionName = ({ session, className }: { readonly session: SessionSummary; readonly className?: string }) => (
+export const SessionName = ({
+  session,
+  className,
+}: {
+  readonly session: SessionSummary
+  readonly className?: string
+}) => (
   <span data-slot="session-name" className={cn("flex min-w-0 items-center gap-2", className)}>
     <SessionAvatar sessionId={session.sessionId} />
     <span className="truncate">{titleOf(session)}</span>
@@ -55,7 +69,10 @@ export const SessionName = ({ session, className }: { readonly session: SessionS
 export const Launcher = ({ skill, className }: { readonly skill: string; readonly className?: string }) => (
   <span
     data-slot="launcher"
-    className={cn("inline-flex h-6 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-full border border-border bg-card pr-2.5 pl-1.5 text-sm text-muted-foreground", className)}
+    className={cn(
+      "inline-flex h-6 max-w-full min-w-0 shrink-0 items-center gap-1 rounded-full border border-border bg-card pr-2.5 pl-1.5 text-sm text-muted-foreground",
+      className
+    )}
   >
     <PlusIcon aria-hidden className="size-3! shrink-0 opacity-70" />
     <span className="truncate">{skill}</span>
@@ -63,7 +80,14 @@ export const Launcher = ({ skill, className }: { readonly skill: string; readonl
 )
 
 export function UnseenDot({ className }: { readonly className?: string }) {
-  return <span role="img" aria-label="New" data-slot="unseen" className={cn("size-1.5 shrink-0 rounded-full bg-selection", className)} />
+  return (
+    <span
+      role="img"
+      aria-label="New"
+      data-slot="unseen"
+      className={cn("size-1.5 shrink-0 rounded-full bg-selection", className)}
+    />
+  )
 }
 
 /** A plain link, so that a click with a modifier key opens another tab. */

@@ -48,7 +48,15 @@ export type ThreadHistory = {
   stops: ThreadEvent[]
   changes: { hash: string; day: string; title: string }[]
 }
-export type Note = { id: string; scope: string; thread: string; title: string; text: string; at: string; closed: boolean }
+export type Note = {
+  id: string
+  scope: string
+  thread: string
+  title: string
+  text: string
+  at: string
+  closed: boolean
+}
 type Source =
   | { kind: "github"; repo: string; endpoint: string }
   | { kind: "audit" | "retention" | "sealed" | "append" | "revision" }
@@ -66,15 +74,15 @@ type Snapshot<S> = S extends { kind: "github" }
       ? ThreadHistory
       : S extends { kind: "notes" }
         ? Note[]
-    : S extends { kind: "sealed" }
-      ? { revision: number; data: { version: number; salt: string; nonce: string; body: string } | null }
-      : S extends { kind: "revision" }
-        ? number
-        : S extends { kind: "tracked" }
-          ? Record<string, string>
-          : S extends { kind: "directory" }
-            ? DirectoryItem[]
-            : null
+        : S extends { kind: "sealed" }
+          ? { revision: number; data: { version: number; salt: string; nonce: string; body: string } | null }
+          : S extends { kind: "revision" }
+            ? number
+            : S extends { kind: "tracked" }
+              ? Record<string, string>
+              : S extends { kind: "directory" }
+                ? DirectoryItem[]
+                : null
 
 export interface Contract {
   description: string

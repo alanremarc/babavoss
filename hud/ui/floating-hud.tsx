@@ -98,12 +98,7 @@ function Stack({ current, title, url, entries, expanded, expand, dismiss, action
             <span className={cn("truncate", place !== here && "max-w-[65%] shrink-0")}>{name}</span>
             {/* The mark names the baba. A place matters only when it is not this one. */}
             {place !== here && (
-              <span
-                className={cn(
-                  "truncate text-xs font-normal text-subtle-foreground",
-                  home && "pr-2.5"
-                )}
-              >
+              <span className={cn("truncate text-xs font-normal text-subtle-foreground", home && "pr-2.5")}>
                 {place.split(" / ").at(-1)}
               </span>
             )}

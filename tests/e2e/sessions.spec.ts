@@ -4,7 +4,14 @@ import { describe, expect, it, setDefaultTimeout } from "bun:test"
 import { existsSync } from "node:fs"
 import { readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { ExportedSession, SessionSummary, SessionsResponse, SnapshotsResponse, StatusResponse, ViewResponse } from "../../hud/contracts/index.ts"
+import type {
+  ExportedSession,
+  SessionSummary,
+  SessionsResponse,
+  SnapshotsResponse,
+  StatusResponse,
+  ViewResponse,
+} from "../../hud/contracts/index.ts"
 import { BUILT_SKILLS, isAlive, SPEC_TIMEOUT_MS, until, useHosts } from "./support.ts"
 import type { Host } from "./support.ts"
 
@@ -27,7 +34,8 @@ interface CanvasFacts {
 
 const viewOf = (host: Host, ref: string): Promise<ViewResponse> => host.json<ViewResponse>(ref)
 
-const factsOf = async (host: Host, ref: string): Promise<CanvasFacts> => (await viewOf(host, ref)).view.facts as unknown as CanvasFacts
+const factsOf = async (host: Host, ref: string): Promise<CanvasFacts> =>
+  (await viewOf(host, ref)).view.facts as unknown as CanvasFacts
 
 const sessionOf = async (host: Host, name: string): Promise<SessionSummary> => {
   const { sessions } = await host.json<SessionsResponse>("list")
@@ -43,7 +51,14 @@ const sessionOf = async (host: Host, name: string): Promise<SessionSummary> => {
 /** A canvas at gen 3: a question, and two cards of one group. */
 async function makeCanvas(host: Host, name: string): Promise<void> {
   await host.ok("new", "canvas", "--name", name)
-  await host.ok("-e", `${name} about text="Why caches"`, "-e", `${name} add title=Speed`, "-e", `${name} add title=Cost near=c1`)
+  await host.ok(
+    "-e",
+    `${name} about text="Why caches"`,
+    "-e",
+    `${name} add title=Speed`,
+    "-e",
+    `${name} add title=Cost near=c1`
+  )
 }
 
 describe("the daemon", () => {
@@ -98,10 +113,14 @@ describe("a canvas over the CLI", () => {
     expect(first).toContain("There is no card yet.")
 
     expect(await host.ok("kizi", "about", "text=Why caches")).toStartWith("[gen 1]\nthe canvas explores: Why caches\n")
-    expect(await host.ok("kizi", "add", "title=Speed", "text=Memory is near")).toStartWith("[gen 2]\nadded c1 as a new group\n")
+    expect(await host.ok("kizi", "add", "title=Speed", "text=Memory is near")).toStartWith(
+      "[gen 2]\nadded c1 as a new group\n"
+    )
     expect(await host.ok("kizi", "add", "title=Cost", "near=c1")).toStartWith("[gen 3]\nadded c2 right of c1\n")
     expect(await host.ok("kizi", "move", "id=c2", "x=600", "y=400")).toStartWith("[gen 4]\nmoved c2\n")
-    expect(await host.ok("kizi", "link", "--data", '{"from":"c1","to":"c2","label":"but"}')).toStartWith("[gen 5]\nc1 → c2 (but)\n")
+    expect(await host.ok("kizi", "link", "--data", '{"from":"c1","to":"c2","label":"but"}')).toStartWith(
+      "[gen 5]\nc1 → c2 (but)\n"
+    )
 
     const facts = await factsOf(host, "kizi")
     expect(facts.about).toBe("Why caches")
@@ -162,7 +181,10 @@ describe("a canvas over the CLI", () => {
     await host.ok("reset", "kizi")
 
     expect(await host.json<SessionSummary>("fork", "kizi", "--name", "empty")).toMatchObject({ name: "empty", gen: 4 })
-    expect(await host.json<SessionSummary>("fork", "kizi", "3", "--name", "full")).toMatchObject({ name: "full", gen: 3 })
+    expect(await host.json<SessionSummary>("fork", "kizi", "3", "--name", "full")).toMatchObject({
+      name: "full",
+      gen: 3,
+    })
     expect((await factsOf(host, "empty")).cards).toEqual([])
     expect((await factsOf(host, "full")).cards).toHaveLength(2)
 
@@ -206,7 +228,13 @@ describe("a canvas over the CLI", () => {
     await here.ok("kizi", "link", "from=c1", "to=c2", "label=so")
 
     const text = await here.ok("export", "kizi")
-    expect(JSON.parse(text) as ExportedSession).toMatchObject({ skill: "canvas", schema: "canvas/1", gen: 4, name: "kizi", title: "Why caches" })
+    expect(JSON.parse(text) as ExportedSession).toMatchObject({
+      skill: "canvas",
+      schema: "canvas/1",
+      gen: 4,
+      name: "kizi",
+      title: "Why caches",
+    })
 
     expect(await there.okWith(text, "import")).toContain("kizi")
     expect((await there.info())!.pid).not.toBe((await here.info())!.pid)
@@ -278,7 +306,14 @@ describe("a program that changes its schema", () => {
   it("leaves a state alone that the build does not know", async () => {
     const host = await makeHost()
     await host.install("note", NOTE.second)
-    const foreign = { skill: "note", schema: "note/99", title: "From later", gen: 7, name: "memo", state: { pages: [["a"], ["b"]] } }
+    const foreign = {
+      skill: "note",
+      schema: "note/99",
+      title: "From later",
+      gen: 7,
+      name: "memo",
+      state: { pages: [["a"], ["b"]] },
+    }
     await host.okWith(JSON.stringify(foreign), "import")
 
     for (const args of [["memo"], ["memo", "write", "text=x"]]) {
@@ -294,7 +329,14 @@ describe("a program that changes its schema", () => {
     expect(await stateOf(host)).toEqual(foreign.state)
 
     // A build that knows it gets the session going again.
-    await host.install("note", NOTE.first.replace("note/1", "note/99").replace("found.state.text", "found.state.pages.flat().join()"))
-    expect(await viewOf(host, "memo")).toMatchObject({ gen: 7, session: { status: "active" }, view: { facts: { text: "a,b" } } })
+    await host.install(
+      "note",
+      NOTE.first.replace("note/1", "note/99").replace("found.state.text", "found.state.pages.flat().join()")
+    )
+    expect(await viewOf(host, "memo")).toMatchObject({
+      gen: 7,
+      session: { status: "active" },
+      view: { facts: { text: "a,b" } },
+    })
   })
 })

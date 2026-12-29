@@ -185,9 +185,11 @@ export class Host {
       stderr: "pipe",
       timeout: PATIENCE_MS,
     })
-    const answer: Promise<Answer> = Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]).then(
-      ([code, out, err]) => ({ code, out, err }),
-    )
+    const answer: Promise<Answer> = Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]).then(([code, out, err]) => ({ code, out, err }))
 
     return { answer, isRunning: () => child.exitCode === null && child.signalCode === null }
   }
@@ -212,7 +214,9 @@ export class Host {
 
   async #good(args: readonly string[], answer: Answer): Promise<string> {
     if (answer.code !== 0) {
-      throw new Error(`babavoss ${args.join(" ")} ended with ${answer.code}\n${answer.out}${answer.err}\n${await this.log()}`)
+      throw new Error(
+        `babavoss ${args.join(" ")} ended with ${answer.code}\n${answer.out}${answer.err}\n${await this.log()}`
+      )
     }
 
     return answer.out

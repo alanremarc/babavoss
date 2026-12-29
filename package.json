@@ -27,7 +27,7 @@
     "build:skills": "bun scripts/build-skills.ts --out ./dist/skills",
     "build:go": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o ./dist/babavoss ./host/cmd/babavoss",
     "build": "bun run build:player && bun run build:legacy",
-    "check": "unfmt=$(gofmt -l host) && [ -z \"$unfmt\" ] || { echo \"$unfmt\" >&2; exit 1; }; tsc --noEmit && tsc --noEmit -p examples/canvas/tsconfig.json && tsc --noEmit -p skills/skill-writer/tsconfig.json",
+    "check": "unfmt=$(gofmt -l host) && [ -z \"$unfmt\" ] || { echo \"$unfmt\" >&2; exit 1; }; prettier --check --log-level warn '**/*.{ts,tsx}' && tsc --noEmit && tsc --noEmit -p examples/canvas/tsconfig.json && tsc --noEmit -p skills/skill-writer/tsconfig.json",
     "format": "gofmt -w host && prettier --write --log-level warn '**/*.{ts,tsx}'",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./host/... && go test -race -count=1 ./host/... && go vet ./host/...",
     "test": "bun test",

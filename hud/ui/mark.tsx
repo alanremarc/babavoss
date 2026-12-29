@@ -6,7 +6,12 @@ import { HOME_ID } from "../contracts/library.ts"
 import { cn } from "./cn.ts"
 export function VossMark({ className }: { className?: string }) {
   return (
-    <svg aria-hidden data-slot="voss-mark" viewBox="0 0 44 44" className={cn("size-4 shrink-0 fill-current", className)}>
+    <svg
+      aria-hidden
+      data-slot="voss-mark"
+      viewBox="0 0 44 44"
+      className={cn("size-4 shrink-0 fill-current", className)}
+    >
       <circle cx="22" cy="22" r="22" />
       <g className="fill-background">
         <circle cx="14" cy="22" r="5.5" />

@@ -53,8 +53,18 @@ const wordsOf = (query: string): readonly string[] => query.toLowerCase().split(
 const textOf = (...parts: readonly (string | undefined)[]): string => parts.filter(Boolean).join(" ").toLowerCase()
 const hasAll = (text: string, words: readonly string[]): boolean => words.every((word) => text.includes(word))
 
-const sessionRow = (session: SessionSummary, place: Place): LauncherRow => ({ kind: "session", key: `session:${session.sessionId}`, session, place })
-const startRow = (skill: SkillSummary, place: Place): LauncherRow => ({ kind: "start", key: `start:${place.key}:${skill.name}`, skill, place })
+const sessionRow = (session: SessionSummary, place: Place): LauncherRow => ({
+  kind: "session",
+  key: `session:${session.sessionId}`,
+  session,
+  place,
+})
+const startRow = (skill: SkillSummary, place: Place): LauncherRow => ({
+  kind: "start",
+  key: `start:${place.key}:${skill.name}`,
+  skill,
+  place,
+})
 
 const isAt = (session: SessionSummary, place: Place): boolean => (session.workdir ?? ANYWHERE) === place.key
 
@@ -65,7 +75,9 @@ export function sessionsAt(sessions: readonly SessionSummary[], place: Place): r
 
 /** The closed sessions of a place, the last changed first. */
 export function closedAt(sessions: readonly SessionSummary[], place: Place): readonly SessionSummary[] {
-  return sessions.filter((session) => session.closed && isAt(session, place)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+  return sessions
+    .filter((session) => session.closed && isAt(session, place))
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 }
 
 export interface Programs {
@@ -85,12 +97,22 @@ export function programsAt(place: Place, sessions: readonly SessionSummary[], sk
 
 export function buildLauncher(input: LauncherInput): Launcher {
   const query = input.query.trim()
-  const groups = (query ? searchGroups(input, wordsOf(query)) : placeGroups(input)).filter((group) => group.rows.length > 0)
+  const groups = (query ? searchGroups(input, wordsOf(query)) : placeGroups(input)).filter(
+    (group) => group.rows.length > 0
+  )
 
   return { groups, selectedKey: firstSelected(groups, input, query) }
 }
 
-function placeGroups({ places, sessions, skillsIn, place, currentId, recent, showsClosed }: LauncherInput): readonly LauncherGroup[] {
+function placeGroups({
+  places,
+  sessions,
+  skillsIn,
+  place,
+  currentId,
+  recent,
+  showsClosed,
+}: LauncherInput): readonly LauncherGroup[] {
   if (!place) return []
   const here = sessionsAt(sessions, place)
   const { near, others } = programsAt(place, sessions, skillsIn)
@@ -106,8 +128,16 @@ function placeGroups({ places, sessions, skillsIn, place, currentId, recent, sho
     { id: "back", label: "Back to", rows: back },
     { id: "sessions", label: back.length > 0 ? "Here" : "", rows: here.map((session) => sessionRow(session, place)) },
     { id: "start", label: "Start", rows: near.map((skill) => startRow(skill, place)) },
-    { id: "others", label: near.length > 0 ? "More programs" : "Start", rows: others.map((skill) => startRow(skill, place)) },
-    { id: "closed", label: "Closed", rows: showsClosed ? closedAt(sessions, place).map((session) => sessionRow(session, place)) : [] },
+    {
+      id: "others",
+      label: near.length > 0 ? "More programs" : "Start",
+      rows: others.map((skill) => startRow(skill, place)),
+    },
+    {
+      id: "closed",
+      label: "Closed",
+      rows: showsClosed ? closedAt(sessions, place).map((session) => sessionRow(session, place)) : [],
+    },
   ]
 }
 
@@ -121,7 +151,10 @@ function searchGroups(input: LauncherInput, words: readonly string[]): readonly 
     return words.filter((word) => parts.some((part) => part.startsWith(word))).length
   }
   const best = <T>(items: readonly T[], scoreOf: (item: T) => number): readonly T[] =>
-    items.map((item) => [scoreOf(item), item] as const).sort(([a], [b]) => b - a).map(([, item]) => item)
+    items
+      .map((item) => [scoreOf(item), item] as const)
+      .sort(([a], [b]) => b - a)
+      .map(([, item]) => item)
 
   const rows = [...sessions].sort(byProgramThenAge).flatMap((session) => {
     const place = placeAt.get(session.workdir ?? ANYWHERE)
@@ -129,10 +162,14 @@ function searchGroups(input: LauncherInput, words: readonly string[]): readonly 
     return place ? [sessionRow(session, place)] : []
   })
   const named = rows.filter(
-    (row) => row.kind === "session" && hasAll(textOf(row.place.name, row.place.branch, row.session.skill, row.session.name, row.session.title), words),
+    (row) =>
+      row.kind === "session" &&
+      hasAll(textOf(row.place.name, row.place.branch, row.session.skill, row.session.name, row.session.title), words)
   )
   const found = best(named, (row) =>
-    row.kind === "session" ? score(row.place.name, row.place.branch, row.session.skill, row.session.name, labelOf(row.session)) : 0,
+    row.kind === "session"
+      ? score(row.place.name, row.place.branch, row.session.skill, row.session.name, labelOf(row.session))
+      : 0
   )
   const foundKeys = new Set(found.map((row) => row.key))
   const matchedKeys = new Set((input.matches ?? []).map((match) => `session:${match.sessionId}`))
@@ -152,21 +189,35 @@ function searchGroups(input: LauncherInput, words: readonly string[]): readonly 
       return [...near, ...others].map((skill) => ({ place, skill }))
     })
     .filter(({ place, skill }) => !skill.broken && hasAll(textOf(place.name, place.branch, skill.name), words))
-  const foundPlaces = places.filter((place) => hasAll(textOf(place.name, place.branch, place.displayPath, place.key), words))
+  const foundPlaces = places.filter((place) =>
+    hasAll(textOf(place.name, place.branch, place.displayPath, place.key), words)
+  )
 
   return [
     { id: "sessions", label: "", rows: matched.filter((row) => !isClosed(row)) },
-    { id: "start", label: "Start", rows: best(starts, ({ place, skill }) => score(place.name, place.branch, skill.name)).slice(0, MAX_FOUND).map(({ place, skill }) => startRow(skill, place)) },
+    {
+      id: "start",
+      label: "Start",
+      rows: best(starts, ({ place, skill }) => score(place.name, place.branch, skill.name))
+        .slice(0, MAX_FOUND)
+        .map(({ place, skill }) => startRow(skill, place)),
+    },
     { id: "closed", label: "Closed", rows: matched.filter(isClosed) },
     {
       id: "places",
       label: "Places",
-      rows: best(foundPlaces, (place) => score(place.name, place.branch)).slice(0, MAX_FOUND).map((place) => ({ kind: "place", key: `place:${place.key}`, place })),
+      rows: best(foundPlaces, (place) => score(place.name, place.branch))
+        .slice(0, MAX_FOUND)
+        .map((place) => ({ kind: "place", key: `place:${place.key}`, place })),
     },
   ]
 }
 
-function previousOf(sessions: readonly SessionSummary[], recent: readonly string[], currentId: string | undefined): SessionSummary | undefined {
+function previousOf(
+  sessions: readonly SessionSummary[],
+  recent: readonly string[],
+  currentId: string | undefined
+): SessionSummary | undefined {
   const id = previousSessionId(recent, currentId, openIds(sessions))
 
   return sessions.find((session) => session.sessionId === id)

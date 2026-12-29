@@ -28,13 +28,7 @@ const empty: Record<string, string> = {}
 
 function Promptware() {
   const frame = useFrame()
-  const {
-    data: files = empty,
-    busy,
-    waiting,
-    error,
-    refresh,
-  } = useResource(() => tools.promptware.files())
+  const { data: files = empty, busy, waiting, error, refresh } = useResource(() => tools.promptware.files())
   const apps = useResource(() => tools.promptware.babas())
   const [unavailable, setUnavailable] = useState("")
   function launch(baba: SkillBaba) {

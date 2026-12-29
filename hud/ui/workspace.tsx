@@ -171,11 +171,7 @@ function Sides({ list, children, open, onBack }: SplitProps) {
         data-inspecting={open || undefined}
         className={cn("flex min-h-0 min-w-0 flex-col pb-3 max-[681px]:avatar-room", !open && single)}
       >
-        <Button
-          variant="ghost"
-          className="mb-1 h-8 self-start min-[681px]:hidden pointer-coarse:h-10"
-          onClick={onBack}
-        >
+        <Button variant="ghost" className="mb-1 h-8 self-start min-[681px]:hidden pointer-coarse:h-10" onClick={onBack}>
           <ArrowLeft /> Back
         </Button>
         {children}
@@ -353,12 +349,7 @@ export function Collection({
     }
   }
   const rows = (
-    <div
-      ref={root}
-      id={id}
-      className="pane flex flex-1 flex-col gap-px"
-      onKeyDown={move}
-    >
+    <div ref={root} id={id} className="pane flex flex-1 flex-col gap-px" onKeyDown={move}>
       {items.map(({ id: key, title, meta, label, icon: Icon, badge, heading }, i) => (
         <Fragment key={key}>
           {heading && heading !== items[i - 1]?.heading && <Caption>{heading}</Caption>}

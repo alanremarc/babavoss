@@ -29,7 +29,10 @@ export function restoreOpen(raw: string | null): OpenBabas {
 
 /** The view used last, whether or not it is on screen now. */
 export function lastOpen(stack: OpenBabas) {
-  return stack.views.reduce<OpenView | undefined>((last, view) => (last && last.used > view.used ? last : view), undefined)
+  return stack.views.reduce<OpenView | undefined>(
+    (last, view) => (last && last.used > view.used ? last : view),
+    undefined
+  )
 }
 
 /**

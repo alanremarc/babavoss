@@ -66,7 +66,12 @@ export class HudApiClient {
     this.#fetch = fetcher
   }
 
-  async #request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  async #request<T>(
+    method: "GET" | "POST" | "PATCH" | "DELETE",
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal
+  ): Promise<T> {
     const response = await this.#fetch(`/__api/${path}`, {
       method,
       headers: {
@@ -82,7 +87,10 @@ export class HudApiClient {
     try {
       parsed = text ? JSON.parse(text) : undefined
     } catch {
-      throw new ApiError(`The daemon answered with something other than JSON (status ${response.status})`, response.status)
+      throw new ApiError(
+        `The daemon answered with something other than JSON (status ${response.status})`,
+        response.status
+      )
     }
     if (!response.ok) throw errorOf(parsed, response.status)
 

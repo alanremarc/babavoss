@@ -16,7 +16,8 @@ async function makeCanvas(): Promise<Host> {
   return host
 }
 
-const titlesOf = (view: ViewResponse): string[] => (view.view.facts.cards as { title: string }[]).map((card) => card.title)
+const titlesOf = (view: ViewResponse): string[] =>
+  (view.view.facts.cards as { title: string }[]).map((card) => card.title)
 
 describe("agents that read", () => {
   it("each ask for what changed since their own gen, and do not disturb each other", async () => {
@@ -62,7 +63,12 @@ describe("agents that write", () => {
 
     const asJson = await host.run("kizi", "add", "title=FromB", "--gen", "1", "--json")
     expect(asJson.code).toBe(3)
-    expect(JSON.parse(asJson.out) as ConflictResponse).toMatchObject({ status: 409, expectedGen: 1, currentGen: 2, diff: { fromGen: 1, toGen: 2 } })
+    expect(JSON.parse(asJson.out) as ConflictResponse).toMatchObject({
+      status: 409,
+      expectedGen: 1,
+      currentGen: 2,
+      diff: { fromGen: 1, toGen: 2 },
+    })
     expect(titlesOf(await host.json<ViewResponse>("kizi"))).toEqual(["Shared", "FromA"])
 
     expect(await host.ok("kizi", "add", "title=FromB", "--gen", "2")).toStartWith("[gen 3]")
@@ -70,7 +76,9 @@ describe("agents that write", () => {
 
   it("at the same moment get one winner", async () => {
     const host = await makeCanvas()
-    const answers = await Promise.all(Array.from({ length: 6 }, (_, i) => host.run("kizi", "add", `title=Agent${i}`, "--gen", "0")))
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => host.run("kizi", "add", `title=Agent${i}`, "--gen", "0"))
+    )
 
     expect(answers.map(({ code }) => code).sort()).toEqual([0, 3, 3, 3, 3, 3])
     const view = await host.json<ViewResponse>("kizi")

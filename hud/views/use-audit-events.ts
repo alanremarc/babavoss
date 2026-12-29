@@ -31,7 +31,11 @@ export function useAuditEvents(filter: EventFilter): AuditEvents {
   const load = useCallback(
     async (beforeId?: number) => {
       await attempt(async () => {
-        const { events } = await client.auditEvents({ ...filter, limit: PAGE, ...(beforeId === undefined ? {} : { beforeId }) })
+        const { events } = await client.auditEvents({
+          ...filter,
+          limit: PAGE,
+          ...(beforeId === undefined ? {} : { beforeId }),
+        })
         if (latest.current !== filter) return
         setLoaded((current) => {
           const same = current?.filter === filter ? current : null
@@ -45,7 +49,7 @@ export function useAuditEvents(filter: EventFilter): AuditEvents {
         })
       })
     },
-    [attempt, client, filter],
+    [attempt, client, filter]
   )
   const refresher = useMemo(() => createRefresher(() => load()), [load])
 

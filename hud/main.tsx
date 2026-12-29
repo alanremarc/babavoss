@@ -38,6 +38,6 @@ if (root) {
   createRoot(root).render(
     <ErrorBoundary>
       <App bootstrap={readBootstrap()} />
-    </ErrorBoundary>,
+    </ErrorBoundary>
   )
 }

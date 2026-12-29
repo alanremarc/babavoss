@@ -35,7 +35,8 @@ describe("the home key", () => {
 it("knows a screen's request for a new frame by one exact message", () => {
   expect(RELOAD_SCREEN_MESSAGE).toBe("babavoss:reload-screen")
   expect(isReloadScreenMessage({ type: "babavoss:reload-screen" })).toBe(true)
-  for (const data of [null, undefined, "babavoss:reload-screen", {}, { type: "babavoss:home" }]) expect(isReloadScreenMessage(data)).toBe(false)
+  for (const data of [null, undefined, "babavoss:reload-screen", {}, { type: "babavoss:home" }])
+    expect(isReloadScreenMessage(data)).toBe(false)
   expect(isHomeMessage({ type: "babavoss:reload-screen" })).toBe(false)
 })
 
@@ -67,13 +68,11 @@ it("formats sizes and times", () => {
   const now = Date.parse("2026-01-08T12:00:00Z")
 
   expect([12, 2048, 5 * 1024 * 1024].map(formatBytes)).toEqual(["12 B", "2 KB", "5.0 MB"])
-  expect(["2026-01-08T11:59:30Z", "2026-01-08T11:30:00Z", "2026-01-08T02:00:00Z", "2026-01-05T12:00:00Z", "x"].map((iso) => timeAgo(iso, now))).toEqual([
-    "now",
-    "30m",
-    "10h",
-    "3d",
-    "",
-  ])
+  expect(
+    ["2026-01-08T11:59:30Z", "2026-01-08T11:30:00Z", "2026-01-08T02:00:00Z", "2026-01-05T12:00:00Z", "x"].map((iso) =>
+      timeAgo(iso, now)
+    )
+  ).toEqual(["now", "30m", "10h", "3d", ""])
   expect(clockTime(new Date(now).toISOString(), now)).toMatch(/^\d\d:\d\d:\d\d$/)
   expect(clockTime("2025-12-24T12:00:00Z", now)).toMatch(/^Dec 2\d \d\d:\d\d:\d\d$/)
 })

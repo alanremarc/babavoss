@@ -25,15 +25,20 @@ export function AddProject({ projects, close, done }: Props) {
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let current = true
-    voss.host.write<Choice | null>("chooseProject", null).then((result) => {
-      if (!current) return
-      if (!result) return close()
-      setName(result.name)
-      setChoice(result)
-    }, (e: Error) => {
-      if (current) setError(e.message)
-    })
-    return () => { current = false }
+    voss.host.write<Choice | null>("chooseProject", null).then(
+      (result) => {
+        if (!current) return
+        if (!result) return close()
+        setName(result.name)
+        setChoice(result)
+      },
+      (e: Error) => {
+        if (current) setError(e.message)
+      }
+    )
+    return () => {
+      current = false
+    }
   }, [attempt])
 
   let issue = ""
@@ -63,14 +68,21 @@ export function AddProject({ projects, close, done }: Props) {
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !saving) close() }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !saving) close()
+      }}
+    >
       <DialogContent showCloseButton={false} className="gap-3 p-4 sm:max-w-[380px]">
         <div className="space-y-1">
           <DialogTitle className="text-lg font-semibold tracking-tight">Add project</DialogTitle>
           <DialogDescription>
-            {choice?.existing ? "This folder is already in Home." : choice
-              ? "Only add projects you trust. Voss can run their babas."
-              : "Choose a project folder on the host desktop."}
+            {choice?.existing
+              ? "This folder is already in Home."
+              : choice
+                ? "Only add projects you trust. Voss can run their babas."
+                : "Choose a project folder on the host desktop."}
           </DialogDescription>
         </div>
         {choice ? (
@@ -78,14 +90,20 @@ export function AddProject({ projects, close, done }: Props) {
             <div className="flex items-center gap-2 rounded-2xl bg-muted px-3 py-2">
               <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium" title={choice.folder}>{choice.folder.split("/").pop()}</p>
+                <p className="truncate font-medium" title={choice.folder}>
+                  {choice.folder.split("/").pop()}
+                </p>
                 <p className="truncate text-xs text-muted-foreground" title={choice.folder} dir="rtl">
                   <bdi>{choice.folder}</bdi>
                 </p>
               </div>
-              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={chooseAgain}>Change</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={chooseAgain}>
+                Change
+              </Button>
             </div>
-            {choice.existing ? <p className="truncate font-medium">{choice.name}</p> : (
+            {choice.existing ? (
+              <p className="truncate font-medium">{choice.name}</p>
+            ) : (
               <label className="space-y-1.5 font-medium">
                 Project name
                 <Input
@@ -108,14 +126,20 @@ export function AddProject({ projects, close, done }: Props) {
                 />
               </label>
             )}
-            {(issue || error) && <p role="alert" className="text-destructive">{issue || error}</p>}
+            {(issue || error) && (
+              <p role="alert" className="text-destructive">
+                {issue || error}
+              </p>
+            )}
             <div className="flex items-center justify-end gap-1">
               {!choice.existing && (
                 <span className="mr-auto text-xs text-muted-foreground">
                   {choice.count === 1 ? "1 baba" : choice.count + " babas"}
                 </span>
               )}
-              <Button type="button" variant="ghost" disabled={saving} onClick={close}>Cancel</Button>
+              <Button type="button" variant="ghost" disabled={saving} onClick={close}>
+                Cancel
+              </Button>
               <Button onClick={submit} disabled={saving || !!issue}>
                 {choice.existing ? "Open project" : saving ? "Adding…" : "Add project"}
               </Button>
@@ -123,10 +147,21 @@ export function AddProject({ projects, close, done }: Props) {
           </div>
         ) : (
           <>
-            {error && <p role="alert" className="text-destructive">{error}</p>}
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
             <div className="flex items-center justify-end gap-1">
-              {!error && <LoaderCircle aria-label="Choosing folder" className="mr-auto size-4 animate-spin text-muted-foreground" />}
-              <Button variant="ghost" onClick={close}>{error ? "Cancel" : "Close"}</Button>
+              {!error && (
+                <LoaderCircle
+                  aria-label="Choosing folder"
+                  className="mr-auto size-4 animate-spin text-muted-foreground"
+                />
+              )}
+              <Button variant="ghost" onClick={close}>
+                {error ? "Cancel" : "Close"}
+              </Button>
               {error && <Button onClick={chooseAgain}>Choose folder</Button>}
             </div>
           </>

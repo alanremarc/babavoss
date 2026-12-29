@@ -49,7 +49,9 @@ async function buildStyles(): Promise<void> {
   const compiler = await compile(await Bun.file(path).text(), { base, shouldRewriteUrls: true, onDependency: () => {} })
   // `source(".")` in the stylesheet makes hud/ the only place where class names are looked for.
   const root = compiler.root === "none" || compiler.root === null ? [] : [compiler.root]
-  const scanner = new Scanner({ sources: [...root.map((source) => ({ ...source, negated: false })), ...compiler.sources] })
+  const scanner = new Scanner({
+    sources: [...root.map((source) => ({ ...source, negated: false })), ...compiler.sources],
+  })
   const css = await copyAssets(compiler.build(scanner.scan()), base)
   await Bun.write(join(OUT_DIR, "styles.css"), optimize(css, { minify: true }).code)
 }

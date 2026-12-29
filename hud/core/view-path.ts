@@ -34,8 +34,10 @@ export function viewFrame(path: string, search: URLSearchParams): Frame {
       else if (path !== "/") params.set("project", path.slice(1))
     }
   }
-  return Object.fromEntries([...new Set(params.keys())].map((key) => {
-    const values = params.getAll(key)
-    return [key, values.length === 1 ? values[0]! : values]
-  }))
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key)
+      return [key, values.length === 1 ? values[0]! : values]
+    })
+  )
 }

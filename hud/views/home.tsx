@@ -6,7 +6,15 @@ import { CheckIcon, CopyIcon, FolderIcon, Loader2Icon, SearchIcon, Trash2Icon, X
 import { isTouchFirst } from "../adapters/page.ts"
 import { timeAgo } from "../core/format.ts"
 import { isModifiedClick } from "../core/keys.ts"
-import { buildLauncher, closedAt, isSelectable, selectableRows, sessionsAt, stepRow, typedPath } from "../core/launcher.ts"
+import {
+  buildLauncher,
+  closedAt,
+  isSelectable,
+  selectableRows,
+  sessionsAt,
+  stepRow,
+  typedPath,
+} from "../core/launcher.ts"
 import type { LauncherRow } from "../core/launcher.ts"
 import { ANYWHERE } from "../core/places.ts"
 import type { Place } from "../core/places.ts"
@@ -32,11 +40,22 @@ export function focusHome(): boolean {
 }
 
 /** The key deletes text first. */
-const hasTextAfter = (field: HTMLInputElement | null): boolean => field !== null && (field.selectionStart !== field.selectionEnd || field.selectionEnd !== field.value.length)
+const hasTextAfter = (field: HTMLInputElement | null): boolean =>
+  field !== null && (field.selectionStart !== field.selectionEnd || field.selectionEnd !== field.value.length)
 
 const rowId = (key: string): string => `home-${key}`
 
-function RowButton({ label, children, className, onClick }: { readonly label: string; readonly className?: string; readonly children: ReactNode; readonly onClick: () => void }) {
+function RowButton({
+  label,
+  children,
+  className,
+  onClick,
+}: {
+  readonly label: string
+  readonly className?: string
+  readonly children: ReactNode
+  readonly onClick: () => void
+}) {
   return (
     <button
       type="button"
@@ -51,7 +70,7 @@ function RowButton({ label, children, className, onClick }: { readonly label: st
       }}
       className={cn(
         "grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 group-hover/row:opacity-100 group-aria-selected/row:opacity-100 hover:bg-accent hover:text-foreground pointer-coarse:size-9 pointer-coarse:opacity-100 [&_svg]:size-3.5",
-        className,
+        className
       )}
     >
       {children}
@@ -79,7 +98,9 @@ function Row({
 }) {
   const { actions, data, unseen } = useHud()
   const isDisabled = !isSelectable(row)
-  const where = isElsewhere && row.kind !== "place" && <PlaceName place={row.place} className="max-w-[45%] shrink-0 text-muted-foreground" />
+  const where = isElsewhere && row.kind !== "place" && (
+    <PlaceName place={row.place} className="max-w-[45%] shrink-0 text-muted-foreground" />
+  )
 
   const face = () => {
     switch (row.kind) {
@@ -101,21 +122,32 @@ function Row({
                 </RowButton>
               )}
               {/* A phone has room for one: the other is in the session's menu. */}
-              <RowButton label={`Delete ${titleOf(session)}`} onClick={() => void actions.remove(session)} className={cn("hover:text-destructive", !session.closed && "max-sm:hidden")}>
+              <RowButton
+                label={`Delete ${titleOf(session)}`}
+                onClick={() => void actions.remove(session)}
+                className={cn("hover:text-destructive", !session.closed && "max-sm:hidden")}
+              >
                 <Trash2Icon />
               </RowButton>
             </span>
             <span className="w-24 shrink-0 truncate text-right text-muted-foreground max-sm:w-16">{session.skill}</span>
-            <span className="min-w-9 shrink-0 text-right text-xs text-subtle-foreground tabular-nums">{timeAgo(session.updatedAt, now)}</span>
+            <span className="min-w-9 shrink-0 text-right text-xs text-subtle-foreground tabular-nums">
+              {timeAgo(session.updatedAt, now)}
+            </span>
           </>
         )
       }
       case "start":
         return (
           <>
-            <Launcher skill={row.skill.name} className="max-w-40 group-aria-selected/row:border-input group-aria-selected/row:text-foreground" />
+            <Launcher
+              skill={row.skill.name}
+              className="max-w-40 group-aria-selected/row:border-input group-aria-selected/row:text-foreground"
+            />
             {where}
-            <span className="min-w-0 flex-1 truncate text-subtle-foreground">{row.skill.broken ?? row.skill.description}</span>
+            <span className="min-w-0 flex-1 truncate text-subtle-foreground">
+              {row.skill.broken ?? row.skill.description}
+            </span>
             {row.skill.broken && <span className="shrink-0 text-destructive">Program broken</span>}
           </>
         )
@@ -147,7 +179,7 @@ function Row({
       "group/row flex h-8.5 scroll-my-1.5 items-center gap-2 rounded-md px-2 outline-none pointer-coarse:h-11",
       isDisabled ? "opacity-60" : "cursor-pointer",
       // Without a keyboard no row is the next one.
-      isSelected && "bg-accent pointer-coarse:bg-transparent",
+      isSelected && "bg-accent pointer-coarse:bg-transparent"
     ),
   }
   const content = (
@@ -179,7 +211,19 @@ function Row({
   )
 }
 
-function Rail({ shown, place, onPlace, onMore, folded }: { readonly shown: readonly Place[]; readonly place: Place | undefined; readonly onPlace: (place: Place) => void; readonly onMore: () => void; readonly folded: number }) {
+function Rail({
+  shown,
+  place,
+  onPlace,
+  onMore,
+  folded,
+}: {
+  readonly shown: readonly Place[]
+  readonly place: Place | undefined
+  readonly onPlace: (place: Place) => void
+  readonly onMore: () => void
+  readonly folded: number
+}) {
   const { data, unseen } = useHud()
   const ref = useRef<HTMLElement | null>(null)
 
@@ -207,18 +251,25 @@ function Rail({ shown, place, onPlace, onMore, folded }: { readonly shown: reado
             onClick={() => onPlace(other)}
             className={cn(
               "flex h-8.5 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-muted-foreground hover:text-foreground aria-[current=true]:bg-accent aria-[current=true]:text-foreground pointer-coarse:h-10",
-              isUnderRepo && "sm:pl-5",
+              isUnderRepo && "sm:pl-5"
             )}
           >
             <PlaceMark place={other} />
             <span className="min-w-0 flex-1 truncate">{isUnderRepo ? other.branch : other.name}</span>
             {sessions.some((session) => unseen.has(session.sessionId)) && <UnseenDot />}
-            {sessions.length > 0 && <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">{sessions.length}</span>}
+            {sessions.length > 0 && (
+              <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">{sessions.length}</span>
+            )}
           </button>
         )
       })}
       {folded > 0 && (
-        <button type="button" tabIndex={-1} onClick={onMore} className="flex h-8.5 shrink-0 cursor-pointer items-center rounded-md px-2 text-left text-subtle-foreground hover:text-foreground pointer-coarse:h-10">
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={onMore}
+          className="flex h-8.5 shrink-0 cursor-pointer items-center rounded-md px-2 text-left text-subtle-foreground hover:text-foreground pointer-coarse:h-10"
+        >
           {folded} more
         </button>
       )}
@@ -242,7 +293,9 @@ function FirstRun() {
   return (
     <section data-slot="first-run" className="mx-auto flex max-w-md flex-col items-start gap-3 py-12">
       <h2 className="text-lg font-semibold">No programs yet</h2>
-      <p className="text-base text-muted-foreground">Your coding agent builds them. Tell it what you want to see and steer, and the program appears here.</p>
+      <p className="text-base text-muted-foreground">
+        Your coding agent builds them. Tell it what you want to see and steer, and the program appears here.
+      </p>
       <code className="w-full rounded-lg bg-well px-3 py-2.5 font-mono text-sm select-all">{FIRST_PROMPT}…</code>
       <Button onClick={() => void attempt(() => navigator.clipboard.writeText(FIRST_PROMPT)).then(setIsCopied)}>
         {isCopied ? <CheckIcon /> : <CopyIcon />} {isCopied ? "Copied" : "Copy for your agent"}
@@ -280,15 +333,29 @@ export function Home({ currentId, firstPlace, isUnfolded, onPlace, onClose }: Ho
   const search = useSessionSearch(client, query)
 
   const place = places.find((other) => other.key === (placeKey ?? firstPlace)) ?? places.find((other) => other.isListed)
-  const shown = useMemo(() => places.filter((other) => showsAll || other.isListed || other.key === place?.key), [place?.key, places, showsAll])
+  const shown = useMemo(
+    () => places.filter((other) => showsAll || other.isListed || other.key === place?.key),
+    [place?.key, places, showsAll]
+  )
   const path = typedPath(query, places)
 
   // The programs of every place in the rail are known before the person gets there.
   useEffect(() => lookUpSkills(shown.map((other) => other.key)), [lookUpSkills, shown])
 
   const { groups, selectedKey: proposedKey } = useMemo(
-    () => buildLauncher({ places, sessions: sessions ?? [], skillsIn, place, currentId, recent, query, showsClosed, matches: search.matches }),
-    [currentId, place, places, query, recent, search.matches, sessions, showsClosed, skillsIn],
+    () =>
+      buildLauncher({
+        places,
+        sessions: sessions ?? [],
+        skillsIn,
+        place,
+        currentId,
+        recent,
+        query,
+        showsClosed,
+        matches: search.matches,
+      }),
+    [currentId, place, places, query, recent, search.matches, sessions, showsClosed, skillsIn]
   )
   const foldedClosed = place && !query && !showsClosed ? closedAt(sessions ?? [], place).length : 0
   const rows = selectableRows(groups)
@@ -362,8 +429,14 @@ export function Home({ currentId, firstPlace, isUnfolded, onPlace, onClose }: Ho
       event.preventDefault()
       if (event.repeat) return
       if (path) void openPath(path)
-      else if (selected) (event.ctrlKey || event.metaKey) && selected.kind === "session" ? another(selected) : run(selected)
-    } else if (event.key === "Delete" && !event.repeat && selected?.kind === "session" && !hasTextAfter(inputRef.current)) {
+      else if (selected)
+        (event.ctrlKey || event.metaKey) && selected.kind === "session" ? another(selected) : run(selected)
+    } else if (
+      event.key === "Delete" &&
+      !event.repeat &&
+      selected?.kind === "session" &&
+      !hasTextAfter(inputRef.current)
+    ) {
       event.preventDefault()
       if (event.shiftKey) void actions.remove(selected.session)
       else if (!selected.session.closed) void actions.close(selected.session)
@@ -390,10 +463,16 @@ export function Home({ currentId, firstPlace, isUnfolded, onPlace, onClose }: Ho
   })
 
   // Until the first answer nobody knows whether there are programs, and a page that says "none" must not flash.
-  const isFirstRun = sessions?.length === 0 && skillsIn.size > 0 && ![...skillsIn.values()].some((skills) => skills.length > 0)
+  const isFirstRun =
+    sessions?.length === 0 && skillsIn.size > 0 && ![...skillsIn.values()].some((skills) => skills.length > 0)
 
   const status =
-    sessions === null || isFirstRun || rows.length > 0 || path || search.isSearching || (place && !skillsIn.has(place.key))
+    sessions === null ||
+    isFirstRun ||
+    rows.length > 0 ||
+    path ||
+    search.isSearching ||
+    (place && !skillsIn.has(place.key))
       ? ""
       : query
         ? "Nothing matches"
@@ -438,17 +517,40 @@ export function Home({ currentId, firstPlace, isUnfolded, onPlace, onClose }: Ho
         <div className="flex min-h-0 flex-1 gap-4 pt-3 max-sm:flex-col max-sm:gap-2 max-sm:pt-2">
           {places.some((other) => other.key !== ANYWHERE) && (
             // It stays while searching, so that nothing moves under the eye. Then the list is of no single place.
-            <Rail shown={shown} place={query ? undefined : place} folded={places.length - shown.length} onPlace={(other) => moveTo(other.key)} onMore={() => setShowsAll(true)} />
+            <Rail
+              shown={shown}
+              place={query ? undefined : place}
+              folded={places.length - shown.length}
+              onPlace={(other) => moveTo(other.key)}
+              onMore={() => setShowsAll(true)}
+            />
           )}
-          <div ref={listRef} id="home-list" role="listbox" aria-label="Sessions and programs" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+          <div
+            ref={listRef}
+            id="home-list"
+            role="listbox"
+            aria-label="Sessions and programs"
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-4"
+          >
             {path && (
-              <div role="option" aria-selected onClick={() => void openPath(path)} className="flex h-8.5 cursor-pointer items-center gap-2 rounded-md bg-accent px-2 pointer-coarse:h-11">
+              <div
+                role="option"
+                aria-selected
+                onClick={() => void openPath(path)}
+                className="flex h-8.5 cursor-pointer items-center gap-2 rounded-md bg-accent px-2 pointer-coarse:h-11"
+              >
                 <FolderIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate">Work in {path}</span>
               </div>
             )}
             {groups.map((group) => (
-              <div key={group.id} role="group" aria-label={group.label || "Sessions"} data-group={group.id} className="not-first:pt-3">
+              <div
+                key={group.id}
+                role="group"
+                aria-label={group.label || "Sessions"}
+                data-group={group.id}
+                className="not-first:pt-3"
+              >
                 {group.label && (
                   <div aria-hidden className="px-2 py-1 text-xs text-subtle-foreground">
                     {group.label}
@@ -464,7 +566,7 @@ export function Home({ currentId, firstPlace, isUnfolded, onPlace, onClose }: Ho
                     isBusy={row.key === busyKey}
                     onSelect={() => setPickedKey(row.key)}
                     onRun={() => run(row)}
-                    />
+                  />
                 ))}
               </div>
             ))}
@@ -486,7 +588,11 @@ export function Home({ currentId, firstPlace, isUnfolded, onPlace, onClose }: Ho
         </div>
 
         <footer className="flex h-8 shrink-0 items-center gap-4 border-t border-border-subtle px-2 text-xs text-subtle-foreground pointer-coarse:hidden">
-          {(path || selected) && <Hint name="↵">{path || selected?.kind === "place" ? "Go there" : selected?.kind === "start" ? "Start" : "Open"}</Hint>}
+          {(path || selected) && (
+            <Hint name="↵">
+              {path || selected?.kind === "place" ? "Go there" : selected?.kind === "start" ? "Start" : "Open"}
+            </Hint>
+          )}
           {!query && shown.length > 1 && <Hint name="← →">Place</Hint>}
           {selected?.kind === "session" && <Hint name="Ctrl ↵">Another</Hint>}
           {selected?.kind === "session" && !selected.session.closed && <Hint name="Del">Close</Hint>}

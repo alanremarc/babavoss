@@ -47,16 +47,12 @@ export function Segmented<T extends string>({
           value={option.value}
           className={cn(
             "group/seg inline-flex cursor-pointer items-center justify-center rounded-full whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-accent data-[state=on]:text-foreground [&_svg]:shrink-0",
-            size === "xs"
-              ? "h-5.5 gap-1 px-2 text-2xs [&_svg]:size-2.5"
-              : "h-6 gap-1.5 px-2.5 text-xs [&_svg]:size-3",
+            size === "xs" ? "h-5.5 gap-1 px-2 text-2xs [&_svg]:size-2.5" : "h-6 gap-1.5 px-2.5 text-xs [&_svg]:size-3"
           )}
         >
           {option.icon}
           <span className="inline-grid">
-            <span className="col-start-1 row-start-1 group-data-[state=on]/seg:font-medium">
-              {option.label}
-            </span>
+            <span className="col-start-1 row-start-1 group-data-[state=on]/seg:font-medium">{option.label}</span>
             <span aria-hidden className="invisible col-start-1 row-start-1 font-medium">
               {option.label}
             </span>

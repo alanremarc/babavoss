@@ -21,7 +21,15 @@ function launcherOf({ at = APP, ...fields }: Partial<LauncherInput> & { readonly
   const sessions = fields.sessions ?? []
   const all = placesOf({ workdirs: [app, notes], worktrees: [fix, add], sessions })
 
-  return buildLauncher({ places: all, sessions, skillsIn: new Map(), place: all.find((place) => place.key === at), recent: [], query: "", ...fields })
+  return buildLauncher({
+    places: all,
+    sessions,
+    skillsIn: new Map(),
+    place: all.find((place) => place.key === at),
+    recent: [],
+    query: "",
+    ...fields,
+  })
 }
 
 const keysIn = (launcher: Launcher, id: LauncherGroup["id"]): readonly string[] =>
@@ -30,12 +38,21 @@ const keysIn = (launcher: Launcher, id: LauncherGroup["id"]): readonly string[] 
 describe("places", () => {
   it("are named by repository, with a branch only when there are several checkouts", () => {
     expect(places({ workdirs: [app] }).map(placeText)).toEqual(["app"])
-    expect(places({ workdirs: [notes, app], worktrees: [fix, add] }).map(placeText)).toEqual(["app main", "app add", "app fix/login", "notes"])
+    expect(places({ workdirs: [notes, app], worktrees: [fix, add] }).map(placeText)).toEqual([
+      "app main",
+      "app add",
+      "app fix/login",
+      "notes",
+    ])
   })
 
   it("keep one order and one hue however they are used", () => {
     const one = places({ workdirs: [app, notes], worktrees: [fix, add] })
-    const other = places({ workdirs: [notes, fix, add], worktrees: [app], sessions: [sessionOf("x", { workdir: fix.path })] })
+    const other = places({
+      workdirs: [notes, fix, add],
+      worktrees: [app],
+      sessions: [sessionOf("x", { workdir: fix.path })],
+    })
 
     expect(other.map((place) => [place.key, place.hue])).toEqual(one.map((place) => [place.key, place.hue]))
     expect(one[0]?.hue).toBe(one[1]?.hue as number)
@@ -44,10 +61,16 @@ describe("places", () => {
 
   it("are listed when they have sessions, are a main checkout, or were chosen", () => {
     const listed = (fields: Partial<PlacesInput>) =>
-      places({ workdirs: [app], worktrees: [fix, add], ...fields }).filter((place) => place.isListed).map((place) => place.key)
+      places({ workdirs: [app], worktrees: [fix, add], ...fields })
+        .filter((place) => place.isListed)
+        .map((place) => place.key)
 
     expect(listed({})).toEqual([APP])
-    expect(listed({ sessions: [sessionOf("x", { workdir: fix.path })], chosen: add.path })).toEqual([APP, add.path, fix.path])
+    expect(listed({ sessions: [sessionOf("x", { workdir: fix.path })], chosen: add.path })).toEqual([
+      APP,
+      add.path,
+      fix.path,
+    ])
   })
 
   it("say where a deeper directory lies, and tell two repositories of one name apart", () => {
@@ -62,14 +85,26 @@ describe("places", () => {
     const gone = { ...notes, missing: true }
 
     expect(places({ workdirs: [app, gone] }).map((place) => place.key)).toEqual([APP])
-    const kept = places({ workdirs: [app, gone], sessions: [sessionOf("x", { workdir: notes.path }), sessionOf("y", { workdir: undefined })] })
-    expect(kept.map((place) => [place.key, place.isMissing])).toEqual([[APP, false], [notes.path, true], [ANYWHERE, false]])
+    const kept = places({
+      workdirs: [app, gone],
+      sessions: [sessionOf("x", { workdir: notes.path }), sessionOf("y", { workdir: undefined })],
+    })
+    expect(kept.map((place) => [place.key, place.isMissing])).toEqual([
+      [APP, false],
+      [notes.path, true],
+      [ANYWHERE, false],
+    ])
     expect(places({}).map((place) => place.name)).toEqual(["Anywhere"])
   })
 })
 
 describe("a place", () => {
-  const skillsIn = new Map([[APP, [skillOf("canvas"), skillOf("jira"), skillOf("mail", { local: false }), skillOf("bad", { broken: "syntax" })]]])
+  const skillsIn = new Map([
+    [
+      APP,
+      [skillOf("canvas"), skillOf("jira"), skillOf("mail", { local: false }), skillOf("bad", { broken: "syntax" })],
+    ],
+  ])
 
   it("lists its sessions by program and age, then its programs: its own before the shared ones", () => {
     const sessions = [
@@ -99,7 +134,11 @@ describe("a place", () => {
   })
 
   it("keeps closed sessions apart, until they are asked for", () => {
-    const sessions = [sessionOf("a"), sessionOf("b", { closed: true, updatedAt: "2026-02-01T00:00:00Z" }), sessionOf("c", { closed: true, updatedAt: "2026-03-01T00:00:00Z" })]
+    const sessions = [
+      sessionOf("a"),
+      sessionOf("b", { closed: true, updatedAt: "2026-02-01T00:00:00Z" }),
+      sessionOf("c", { closed: true, updatedAt: "2026-03-01T00:00:00Z" }),
+    ]
     const folded = launcherOf({ sessions, recent: ["id-b", "id-a"] })
 
     expect(keysIn(folded, "sessions")).toEqual(["session:id-a"])
@@ -113,10 +152,18 @@ describe("a place", () => {
   })
 
   it("is not listed for its closed sessions alone, and search still finds it", () => {
-    const [, tree] = placesOf({ workdirs: [app], worktrees: [fix], sessions: [sessionOf("a", { workdir: fix.path, closed: true })] })
+    const [, tree] = placesOf({
+      workdirs: [app],
+      worktrees: [fix],
+      sessions: [sessionOf("a", { workdir: fix.path, closed: true })],
+    })
 
     expect([tree?.key, tree?.isListed]).toEqual([fix.path, false])
-    const kept = placesOf({ workdirs: [{ ...notes, missing: true }], worktrees: [], sessions: [sessionOf("a", { workdir: notes.path, closed: true })] })
+    const kept = placesOf({
+      workdirs: [{ ...notes, missing: true }],
+      worktrees: [],
+      sessions: [sessionOf("a", { workdir: notes.path, closed: true })],
+    })
     expect(kept.map((place) => place.key)).toEqual([notes.path])
   })
 
@@ -124,7 +171,14 @@ describe("a place", () => {
     const sessions = [sessionOf("x", { skill: "lost", workdir: notes.path })]
     const [gone] = placesOf({ workdirs: [{ ...notes, missing: true }], worktrees: [], sessions })
     if (!gone) throw new Error("no place")
-    const launcher = buildLauncher({ places: [gone], sessions, skillsIn: new Map([[notes.path, [skillOf("canvas")]]]), place: gone, recent: [], query: "" })
+    const launcher = buildLauncher({
+      places: [gone],
+      sessions,
+      skillsIn: new Map([[notes.path, [skillOf("canvas")]]]),
+      place: gone,
+      recent: [],
+      query: "",
+    })
 
     expect(launcher.groups.flatMap((group) => group.rows.map((row) => row.key))).toEqual(["session:id-x"])
     expect(programsAt(gone, sessions, new Map([[notes.path, [skillOf("canvas")]]]))).toEqual({ near: [], others: [] })
@@ -135,7 +189,10 @@ describe("the way back", () => {
   const sessions = [sessionOf("a"), sessionOf("b"), sessionOf("c", { workdir: notes.path })]
 
   it("toggles between two sessions with Enter alone, also across places", () => {
-    for (const [one, two] of [["id-a", "id-b"], ["id-a", "id-c"]] as const) {
+    for (const [one, two] of [
+      ["id-a", "id-b"],
+      ["id-a", "id-c"],
+    ] as const) {
       let recent = pushRecent(pushRecent([], one), two)
       let currentId: string = two
       const visited: string[] = []
@@ -158,8 +215,15 @@ describe("the way back", () => {
   })
 
   it("skips a session that is gone, and starts nothing by accident", () => {
-    expect(launcherOf({ sessions, currentId: "id-a", recent: ["id-a", "id-gone", "id-b"] }).selectedKey).toBe("session:id-b")
-    const alone = { sessions: [sessionOf("a")], skillsIn: new Map([[APP, [skillOf("jira")]]]), currentId: "id-a", recent: ["id-a"] }
+    expect(launcherOf({ sessions, currentId: "id-a", recent: ["id-a", "id-gone", "id-b"] }).selectedKey).toBe(
+      "session:id-b"
+    )
+    const alone = {
+      sessions: [sessionOf("a")],
+      skillsIn: new Map([[APP, [skillOf("jira")]]]),
+      currentId: "id-a",
+      recent: ["id-a"],
+    }
     expect(launcherOf(alone).selectedKey).toBe("session:id-a")
   })
 })
@@ -171,7 +235,11 @@ describe("a search", () => {
     sessionOf("deploys", { skill: "deploys", workdir: notes.path }),
   ]
   const programs = [skillOf("canvas"), skillOf("jira")]
-  const skillsIn = new Map([[APP, programs], [fix.path, programs], [notes.path, [skillOf("canvas", { local: false })]]])
+  const skillsIn = new Map([
+    [APP, programs],
+    [fix.path, programs],
+    [notes.path, [skillOf("canvas", { local: false })]],
+  ])
 
   it("needs every word, in any part of the address and in any order", () => {
     expect(keysIn(launcherOf({ sessions, query: "auth fix" }), "sessions")).toEqual(["session:id-lomo"])
@@ -182,18 +250,27 @@ describe("a search", () => {
   it("puts names that begin like the words first", () => {
     const named = [sessionOf("a", { title: "Undeployed" }), ...sessions]
 
-    expect(keysIn(launcherOf({ sessions: named, query: "dep" }), "sessions")).toEqual(["session:id-deploys", "session:id-a"])
+    expect(keysIn(launcherOf({ sessions: named, query: "dep" }), "sessions")).toEqual([
+      "session:id-deploys",
+      "session:id-a",
+    ])
   })
 
   it("offers programs here and where the words say, and a repository means its main checkout", () => {
     expect(keysIn(launcherOf({ sessions, skillsIn, query: "jira" }), "start")).toEqual([`start:${APP}:jira`])
     expect(keysIn(launcherOf({ sessions, skillsIn, query: "fix jira" }), "start")).toEqual([`start:${fix.path}:jira`])
-    expect(keysIn(launcherOf({ sessions, skillsIn, at: notes.path, query: "app jira" }), "start")).toEqual([`start:${APP}:jira`])
+    expect(keysIn(launcherOf({ sessions, skillsIn, at: notes.path, query: "app jira" }), "start")).toEqual([
+      `start:${APP}:jira`,
+    ])
   })
 
   it("adds what the full-text search found, once", () => {
     const [kizi, , deploys] = sessions
-    const launcher = launcherOf({ sessions, query: "auth", matches: [kizi, deploys, deploys].flatMap((match) => match ?? []) })
+    const launcher = launcherOf({
+      sessions,
+      query: "auth",
+      matches: [kizi, deploys, deploys].flatMap((match) => match ?? []),
+    })
 
     expect(keysIn(launcher, "sessions")).toEqual(["session:id-kizi", "session:id-lomo", "session:id-deploys"])
   })
@@ -201,7 +278,11 @@ describe("a search", () => {
   it("finds places, also the ones that are not listed, and takes the path of a new one", () => {
     expect(keysIn(launcherOf({ query: "add" }), "places")).toEqual([`place:${add.path}`])
     const all = placesOf({ workdirs: [app], worktrees: [], sessions: [] })
-    expect([typedPath("/work/new/", all), typedPath(APP, all), typedPath("new", all)]).toEqual(["/work/new", null, null])
+    expect([typedPath("/work/new/", all), typedPath(APP, all), typedPath("new", all)]).toEqual([
+      "/work/new",
+      null,
+      null,
+    ])
   })
 })
 

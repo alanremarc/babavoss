@@ -48,7 +48,10 @@ function edgeToward(card: CardFact, toward: Point): Point {
   if (dx === 0 && dy === 0) {
     return from
   }
-  const reach = Math.min(dx === 0 ? Infinity : CARD_WIDTH / 2 / Math.abs(dx), dy === 0 ? Infinity : card.h / 2 / Math.abs(dy))
+  const reach = Math.min(
+    dx === 0 ? Infinity : CARD_WIDTH / 2 / Math.abs(dx),
+    dy === 0 ? Infinity : card.h / 2 / Math.abs(dy)
+  )
 
   return { x: from.x + dx * reach, y: from.y + dy * reach }
 }
@@ -69,12 +72,19 @@ function cameraOnAll(board: HTMLElement, cards: readonly CardFact[]): Camera {
   }
   const { left, top, right, bottom } = boundsOf(cards)
   const k = clamp(
-    Math.min(Math.max(200, free.right - free.left) / (right - left), Math.max(120, free.bottom - free.top) / (bottom - top)),
+    Math.min(
+      Math.max(200, free.right - free.left) / (right - left),
+      Math.max(120, free.bottom - free.top) / (bottom - top)
+    ),
     MIN_ZOOM,
-    1,
+    1
   )
 
-  return { k, x: (free.left + free.right) / 2 - ((left + right) / 2) * k, y: (free.top + free.bottom) / 2 - ((top + bottom) / 2) * k }
+  return {
+    k,
+    x: (free.left + free.right) / 2 - ((left + right) / 2) * k,
+    y: (free.top + free.bottom) / 2 - ((top + bottom) / 2) * k,
+  }
 }
 
 export function Board({
@@ -106,7 +116,12 @@ export function Board({
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, k: 1 })
   /** A card on its way: under the pointer, or dropped and not yet in the view. */
   const [carried, setCarried] = useState<{ readonly id: string; readonly x: number; readonly y: number } | null>(null)
-  const press = useRef<{ readonly start: Point; readonly camera: Camera; readonly card?: CardFact; moved: boolean } | null>(null)
+  const press = useRef<{
+    readonly start: Point
+    readonly camera: Camera
+    readonly card?: CardFact
+    moved: boolean
+  } | null>(null)
 
   const cards = facts.cards.map((card) => (carried?.id === card.id ? { ...card, x: carried.x, y: carried.y } : card))
   const byId = new Map(cards.map((card) => [card.id, card]))
@@ -192,7 +207,11 @@ export function Board({
         onPickNothing()
       }
     } else if (held.card && onMove && !linking) {
-      const dropped = { id: held.card.id, x: snap(held.card.x + by.x / camera.k), y: snap(held.card.y + by.y / camera.k) }
+      const dropped = {
+        id: held.card.id,
+        x: snap(held.card.x + by.x / camera.k),
+        y: snap(held.card.y + by.y / camera.k),
+      }
 
       // The card stays where it was dropped until the view says where it is.
       setCarried(dropped)
@@ -226,12 +245,15 @@ export function Board({
 
           onAddAt(
             snap((event.clientX - box.left - camera.x) / camera.k - CARD_WIDTH / 2),
-            snap((event.clientY - box.top - camera.y) / camera.k - GRID),
+            snap((event.clientY - box.top - camera.y) / camera.k - GRID)
           )
         }
       }}
     >
-      <div className="pointer-events-none absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.k})` }}>
+      <div
+        className="pointer-events-none absolute top-0 left-0 origin-top-left"
+        style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.k})` }}
+      >
         {facts.groups
           .filter((group) => group.length > 1)
           .map((group) => {
@@ -242,7 +264,12 @@ export function Board({
                 key={group.join(" ")}
                 data-group={group.join(" ")}
                 className="absolute rounded-2xl border border-dashed border-line bg-group"
-                style={{ left: left - GROUP_PAD, top: top - GROUP_PAD, width: right - left + GROUP_PAD * 2, height: bottom - top + GROUP_PAD * 2 }}
+                style={{
+                  left: left - GROUP_PAD,
+                  top: top - GROUP_PAD,
+                  width: right - left + GROUP_PAD * 2,
+                  height: bottom - top + GROUP_PAD * 2,
+                }}
               />
             )
           })}
@@ -271,7 +298,11 @@ export function Board({
             className={[
               "pointer-events-auto absolute overflow-hidden rounded-lg border bg-card px-3 py-[11px]",
               carried?.id === card.id ? "z-10 shadow-float" : "shadow-card",
-              picked?.kind === "card" && picked.id === card.id ? "border-accent ring-2 ring-accent/30" : linking ? "border-line hover:border-accent" : "border-line",
+              picked?.kind === "card" && picked.id === card.id
+                ? "border-accent ring-2 ring-accent/30"
+                : linking
+                  ? "border-line hover:border-accent"
+                  : "border-line",
               linking ? "cursor-crosshair" : onMove ? "cursor-grab" : "",
             ].join(" ")}
             style={{ left: card.x, top: card.y, width: CARD_WIDTH, height: card.h }}

@@ -49,9 +49,7 @@ export type ContractChecks = [
   Expect<Equal<ViewResponse["diff"], ViewDiff | undefined>>,
   // Only the title may be missing from a diff.
   Expect<Equal<{ [K in keyof ViewDiff]-?: undefined extends ViewDiff[K] ? K : never }[keyof ViewDiff], "titleChanged">>,
-  Expect<
-    Equal<SSEGlobalEvent["type"], "sessions_changed" | "skills_changed" | "settings_changed" | "audit_appended">
-  >,
+  Expect<Equal<SSEGlobalEvent["type"], "sessions_changed" | "skills_changed" | "settings_changed" | "audit_appended">>,
 ]
 
 describe("constants", () => {
@@ -79,7 +77,18 @@ describe("type guards", () => {
   for (const { name, guard, values } of guards) {
     it(`${name} accepts its own values and nothing else`, () => {
       for (const value of values) expect(guard(value)).toBe(true)
-      const foreign = ["", "unknown", "toString", "length", values[0].toUpperCase(), 0, null, undefined, {}, [values[0]]]
+      const foreign = [
+        "",
+        "unknown",
+        "toString",
+        "length",
+        values[0].toUpperCase(),
+        0,
+        null,
+        undefined,
+        {},
+        [values[0]],
+      ]
       for (const value of foreign) expect(guard(value)).toBe(false)
     })
   }

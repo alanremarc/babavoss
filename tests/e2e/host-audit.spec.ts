@@ -4,7 +4,13 @@ import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "bu
 import { existsSync } from "node:fs"
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { AuditEvent, AuditEventsResponse, JournalsResponse, SSEViewChangeEvent, ViewResponse } from "../../hud/contracts/index.ts"
+import type {
+  AuditEvent,
+  AuditEventsResponse,
+  JournalsResponse,
+  SSEViewChangeEvent,
+  ViewResponse,
+} from "../../hud/contracts/index.ts"
 import { SPEC_TIMEOUT_MS, until, useHosts } from "./support.ts"
 import type { Host } from "./support.ts"
 
@@ -75,7 +81,15 @@ async function call(host: Host, action: "read" | "write" | "exec" | "net", param
 
 /** The host calls of the acts, the oldest first. Those of views and of the boot are left out. */
 async function callsOf(host: Host): Promise<AuditEvent[]> {
-  const { events } = await host.json<AuditEventsResponse>("audit", "--session", "kizi", "--kind", "call", "--limit", "1000")
+  const { events } = await host.json<AuditEventsResponse>(
+    "audit",
+    "--session",
+    "kizi",
+    "--kind",
+    "call",
+    "--limit",
+    "1000"
+  )
 
   return events.filter((event) => event.causeOp?.startsWith("act ")).reverse()
 }
@@ -167,13 +181,21 @@ describe("the audit", () => {
     expect(await call(host, "exec", { command: "printf", args: ["%s", "plain"], label: "run a tool" })).toEqual({
       value: { exitCode: 0, stdout: "plain", stderr: "" },
     })
-    expect(await call(host, "exec", { command: "printf", args: ["loose"] })).toMatchObject({ value: { stdout: "loose" } })
-    expect(await call(host, "exec", { command: "printf", args: ["hunter2"], label: "log in" })).toMatchObject({ value: { stdout: "hunter2" } })
-    expect(await call(host, "net", { url: address, label: "ask the secret service" })).toMatchObject({ value: { status: 201, body: "pong" } })
+    expect(await call(host, "exec", { command: "printf", args: ["loose"] })).toMatchObject({
+      value: { stdout: "loose" },
+    })
+    expect(await call(host, "exec", { command: "printf", args: ["hunter2"], label: "log in" })).toMatchObject({
+      value: { stdout: "hunter2" },
+    })
+    expect(await call(host, "net", { url: address, label: "ask the secret service" })).toMatchObject({
+      value: { status: 201, body: "pong" },
+    })
     expect(seen).toEqual([address])
 
     const calls = await callsOf(host)
-    expect(calls.map(({ callName, label, unnamed, outcome }) => [callName, label ?? "", unnamed ?? false, outcome])).toEqual([
+    expect(
+      calls.map(({ callName, label, unnamed, outcome }) => [callName, label ?? "", unnamed ?? false, outcome])
+    ).toEqual([
       ["host.exec", "run a tool", false, "ok"],
       ["host.exec", "", true, "ok"],
       ["host.exec", "log in", false, "ok"],
@@ -201,9 +223,13 @@ describe("a host for sessions that are not trusted", () => {
     const host = await makeProbe({ BABAVOSS_UNTRUSTED: "1" })
 
     expect(await call(host, "read", { path: "notes/live.txt", label: "read a note" })).toEqual({ code: "E_OFF" })
-    expect(await call(host, "write", { path: "notes/new.txt", content: "x", label: "write a note" })).toEqual({ code: "E_OFF" })
+    expect(await call(host, "write", { path: "notes/new.txt", content: "x", label: "write a note" })).toEqual({
+      code: "E_OFF",
+    })
     expect(await call(host, "exec", { command: "printf", args: ["x"], label: "run a tool" })).toEqual({ code: "E_OFF" })
-    expect(await call(host, "net", { url: "http://127.0.0.1:9/", label: "ask the secret service" })).toEqual({ code: "E_OFF" })
+    expect(await call(host, "net", { url: "http://127.0.0.1:9/", label: "ask the secret service" })).toEqual({
+      code: "E_OFF",
+    })
     expect(existsSync(join(host.workdir, "notes", "new.txt"))).toBe(false)
     expect((await callsOf(host)).map((event) => event.outcome)).toEqual(["off", "off", "off", "off"])
     // Being on this machine is not enough here.
@@ -220,9 +246,20 @@ describe("the journal", () => {
 
     const read = async () => (await host.json<JournalsResponse>("journal", "--skill", "probe")).entries
     const [aboutSkill, aboutSession] = await read()
-    expect(aboutSession).toMatchObject({ skill: "probe", gen: 1, workdir: host.workdir, text: "the probe forgets its past calls", stale: false })
+    expect(aboutSession).toMatchObject({
+      skill: "probe",
+      gen: 1,
+      workdir: host.workdir,
+      text: "the probe forgets its past calls",
+      stale: false,
+    })
     expect(aboutSession!.afterEventId).toBeGreaterThan(0)
-    expect(aboutSkill).toMatchObject({ skill: "probe", hash: aboutSession!.hash, text: "a note about the skill", stale: false })
+    expect(aboutSkill).toMatchObject({
+      skill: "probe",
+      hash: aboutSession!.hash,
+      text: "a note about the skill",
+      stale: false,
+    })
 
     await host.install("probe", `${PROBE}\n// another build`)
     const entries = await until("the notes to be about an older build", async () => {
