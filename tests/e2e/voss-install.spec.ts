@@ -128,7 +128,7 @@ esac
       const demo = join(project, "skills/editor/babas/documents")
       mkdirSync(demo, { recursive: true })
       copyFileSync(join(skills, "baba-ui/assets/starter/index.html"), join(demo, "index.html"))
-      for (const layout of ["starter", "reader"]) {
+      for (const layout of ["levels", "starter", "reader"]) {
         for (const file of ["main.tsx", "index.html", "views.json", "assets/build/app.js", "assets/build/app.css"])
           expect(existsSync(join(skills, "baba-ui/assets", layout, file))).toBe(true)
       }

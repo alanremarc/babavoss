@@ -66,7 +66,7 @@ func run() error {
 		if err := os.CopyFS(os.Args[2], skills.Files); err != nil {
 			return err
 		}
-		for _, layout := range []string{"starter", "reader"} {
+		for _, layout := range []string{"levels", "starter", "reader"} {
 			assets, err := fs.Sub(hud.Files, "dist/"+layout)
 			if err != nil {
 				return err
