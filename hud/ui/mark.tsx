@@ -1,4 +1,4 @@
-// Stable two-tone identity shared by the library, strip and private notebook.
+// Stable two-tone identity shared by the library, stack and babas.
 import type { CSSProperties } from "react"
 import { useMemo } from "react"
 import { AVATAR_RADIUS, AVATAR_OUTLINE, avatarShape } from "../core/avatar.ts"

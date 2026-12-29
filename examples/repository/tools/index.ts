@@ -1,24 +1,10 @@
 // Repository tools share tracked working copies and application identities across clients.
 import { tool, type Package } from "@voss/tools"
 
-import { remote } from "./remote.ts"
-
 const access = { cli: true, babas: ["promptware"], checkout: true }
 
 export default {
   babas: {
-    github: {
-      title: "Repository pulse",
-      detail: "GitHub",
-      retain: true,
-      observe: "deployment.runs",
-      observeWhen: [
-        { field: "issue", tool: "github.issues" },
-        { field: "state", tool: "github.issues" },
-        { field: "label", tool: "github.issues" },
-        { field: "tab", equals: "issues", tool: "github.issues" },
-      ],
-    },
     promptware: {
       title: "Promptware",
       detail: "Project files",
@@ -28,23 +14,6 @@ export default {
     },
   },
   tools: {
-    ...remote,
-    "deployment.workflows": tool(
-      {
-        description: "Read the three local workflow definitions.",
-        cli: true,
-        babas: ["github"],
-        input: {},
-        output: { record: "string" },
-        source: {
-          kind: "tracked",
-          roots: [".github/workflows/ci.yml", ".github/workflows/site.yml", ".github/workflows/release.yml"],
-          suffix: ".yml",
-        },
-      },
-      (_, files) =>
-        Object.fromEntries(Object.entries(files).map(([path, text]) => [path.split("/").pop()!.slice(0, -4), text]))
-    ),
     "promptware.files": tool(
       {
         ...access,

@@ -42,22 +42,15 @@ The default data directory is `.local/voss/`, ignored by Git. `BABAVOSS_DATA` se
 
 Click the floating avatar to switch between Home and the last baba. Hover over it or press **Ctrl+K** or **⌘K** to see every open view. Home starts with what needs attention, then pins, recent views and installed babas. Its search spans all of them, across projects. Use the arrow keys and Enter to open a result.
 
-Drag the avatar or focus it and use the arrow keys to move it. Right-click the avatar or a view, or press **Shift+F10** for actions on it, including **Lock Voss**. Promptware and Repository pulse stay open in the tab after their first visit. Returning after 30 seconds refreshes older reads in place. Use **Refresh** for an immediate read. Asombro opens separately and locks on exit.
+Drag the avatar or focus it and use the arrow keys to move it. Right-click the avatar or a view, or press **Shift+F10** for actions on it, including **Lock Voss**. Promptware stays open in the tab after its first visit. Returning after 30 seconds refreshes older reads in place. Use **Refresh** for an immediate read.
 
-The root opens the built-in Baba Voss application at `/`. Use **+** beside **Projects** to choose a trusted folder on the host desktop. Select a folder containing `skills/` or `examples/`, review its name and baba count, then choose **Add project**. The project is available immediately. Choose a project to see its babas, pins and recent views. Search long project lists by name. On narrow screens, tap the current project to switch. Open `/babavoss`, `/personal` or `/settings`. Each baba has a short link such as `/babavoss/promptware`. Settings shows the running version and checks GitHub for a compatible release. Choose a baba to open it, or the arrow on its row to browse its views. [Failed runs](http://127.0.0.1:7788/babavoss/github?result=failure) opens Repository pulse with failures selected.
+The root opens the built-in Baba Voss application at `/`. Use **+** beside **Projects** to choose a trusted folder on the host desktop. Select a folder containing `skills/` or `examples/`, review its name and baba count, then choose **Add project**. The project is available immediately. Choose a project to see its babas, pins and recent views. Search long project lists by name. On narrow screens, tap the current project to switch. Open `/babavoss`, `/personal` or `/settings`. Each baba has a short link such as `/babavoss/promptware`. Settings shows the running version and checks GitHub for a compatible release. Choose a baba to open it, or the arrow on its row to browse its views.
 
 ## Try a round trip
 
 1. Open [Promptware](http://127.0.0.1:7788/babavoss/promptware?file=AGENTS.md). Choose a file and section, select a line, copy the link and reopen it in a fresh tab. The URL preserves the path and line. The inspector reads current working copies of tracked Markdown files.
-2. Open [Repository pulse](http://127.0.0.1:7788/babavoss/github). Each commit shows the outcome of its workflow runs. Select one to inspect its jobs. Narrow the list to a day, a contributor or the failures. [Open issues](http://127.0.0.1:7788/babavoss/github?tab=issues) are the other half. The host uses read-only GitHub CLI requests for `alanremarc/babavoss`. These views require `gh` with repository access. Counts and runs are bounded samples. Local workflow definitions remain available when GitHub is offline.
+2. Open [Diagnostics](http://127.0.0.1:7788/babavoss/diagnostics). It groups failed tool calls into problems and marks those that work again. **All calls** lists every call.
 3. Right-click the avatar and choose **Pin view**. Adjust the view in the baba, then update the pin or pin it as new. The menu beside a pin can refresh its observation, show a reason for attention or unpin it.
-4. [Asombro](http://127.0.0.1:7788/babavoss/ideas) is a private local notebook. Choose a long unique passphrase and keep it somewhere safe. The first save creates the notebook. Filter by stage or tag. Moving to another idea saves the edit. Use **Lock** when finished. Search, titles and drafts stay out of links and the HUD.
-
-## Private data and recovery
-
-The browser grant opens the HUD. The notebook has a separate passphrase. Browser Web Crypto derives a key with PBKDF2-SHA256 and encrypts the complete notebook using AES-GCM with a fresh nonce per save. Each save creates an encrypted revision under `.local/voss/asombro/`. A simultaneous stale save is refused. Open **Revisions** for a read-only preview. **Restore notebook** requires confirmation and saves the restored contents as a new revision. Restoring applies to the whole notebook.
-
-There is no off-device backup, password reset or automatic synchronization. Local revisions can recover accidental edits. They cannot recover a lost checkout, disk or key. Deleting ignored files, including with a Git clean that removes ignored files, can destroy this data. Run only trusted checkout code. The running page has access to the unlocked text.
 
 ## Build a baba
 
@@ -75,7 +68,7 @@ The default [inspector](skills/baba-ui/assets/starter/main.tsx) pairs rows with 
 ## Development
 
 - Project applications live under `examples/<package>/babas/<name>/` or `skills/<package>/babas/<name>/`. The checkout also reads explicit project links under `<data>/projects/<scope>` on startup, just like an installed instance. Private applications live under `<data>/skills/<package>/babas/<name>/`. Rebuild after changing host or embedded HUD code.
-- `bun run build && bun run test:go && bun run check && bun test` covers both binaries. `bun run test:player` exercises the new player with a disposable profile, local fixtures and a simulated desktop prompt. Set `CHROME` to a Chromium executable if needed. On Linux, `TEST_HTTPS=1 bun run test:player` uses OpenSSL and certutil to test with a disposable trust database. `LIVE_GITHUB=1 bun run test:player` also exercises authorized GitHub reads.
+- `bun run build && bun run test:go && bun run check && bun test` covers both binaries. `bun run test:player` exercises the new player with a disposable profile, local fixtures and a simulated desktop prompt. Set `CHROME` to a Chromium executable if needed. On Linux, `TEST_HTTPS=1 bun run test:player` uses OpenSSL and certutil to test with a disposable trust database.
 - The previous `babavoss` binary remains separately buildable with `bun run build:legacy`. Its `export <ref>` command emits a session as JSON. The new player never opens the old database. Moving a session's domain data to a resource requires an application-specific conversion.
 
 [Changelog](CHANGELOG.md) · Apache 2.0

@@ -27,7 +27,7 @@ Voss retains credentials, authorization, scope resolution and invocation evidenc
 
 ## Current delivery · phases 1–6
 
-The [current player](docs/design/monorepo.md) serves four skill babas. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse projects bounded GitHub samples of commits, runs and issues. Asombro keeps its existing sealed files and exposes only the current revision to the CLI.
+The [current player](docs/design/monorepo.md) serves two skill babas, Promptware and Diagnostics. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse and Asombro proved the GitHub and sealed sources, then left the checkout. Both sources remain available to a skill.
 
 [Diagnostics](examples/diagnostics/SKILL.md) correlates a failure ID with its caller, operation, version and scope. The inspector and CLI share project history. Separate grants protect reads and retention changes. History defaults to 1,000 calls per scope, with no request or response bodies.
 

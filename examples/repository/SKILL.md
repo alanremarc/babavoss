@@ -1,18 +1,17 @@
 ---
 name: repository
-description: Use to locate an instruction, trace a skill reference or share an exact passage in this checkout's promptware, explore Baba Voss issues and repository analytics, or trace a build, release or Pages deployment. Use the release skill for publishing.
+description: Use to locate an instruction, trace a skill reference or share an exact passage in this checkout's promptware.
 metadata:
   internal: true
 ---
 
 # repository
 
-> **Repository guide:** Connect the exact instruction, issue or failing job to an address the person can inspect.
+> **Repository guide:** Connect the exact instruction to an address the person can inspect.
 
 ## When opening a named view
 
 - **Instructions, skills or references** → [file views](babas/promptware/views.json)
-- **Commits, failed runs, releases, Pages or issues** → [repository pulse views](babas/github/views.json)
 
 ## When looking into agent behavior
 
@@ -24,14 +23,3 @@ metadata:
 - **Mute — A missing file with active filters:** Use `?type=SKILL.md&q=layout` for a literal search of paths and contents. Other kinds are AGENTS.md and ref. Search opens source. An unfiltered view starts at AGENTS.md or the first available file. Clear filters before treating a missing file as deleted.
 - **Mute — A link as proof of execution:** A baba shows the instructions available in this checkout. Only the agent's own context can establish which ones it loaded.
 - **Checking how the reader and its signals work** → [shell](babas/promptware/index.html), [view](babas/promptware/main.tsx), [skill navigation](babas/promptware/navigation.tsx), [Markdown index](babas/promptware/document.ts), [reader](babas/promptware/reading.tsx) and [observation](babas/promptware/baba.js)
-
-## When looking at GitHub
-
-- **Inspecting the source sample** → [GitHub reads](tools/remote.ts). Use `./dist/voss repository github issues` or `github commits` under the same prefix. For Actions use `./dist/voss repository deployment runs`, then `./dist/voss repository deployment jobs --id <run-id>`. The run ID differs from the displayed run number.
-
-- **Attend — Scope and sample:** Use `/babavoss/github?state=all&issue=12` for an issue, or `q` for title, number or label. The issue sample excludes pull requests after fetching. Commit counts cover up to 100 commits over 28 local days.
-- **Attend — One revision and its runs:** `/babavoss/github?commit=<hash>` selects a commit with the runs it started. Narrow the list with author, day or `result=failure`. Either sample can omit an older revision.
-- **Mute — A green build as deployment evidence:** Inspect the Pages job and the revision it actually deployed.
-- **Checking activity, delivery or alerts** → [repository pulse](babas/github/index.html), [entry](babas/github/main.tsx), [commits and runs](babas/github/activity.tsx), [delivery rules](babas/github/delivery.ts), [issues](babas/github/issues.tsx) and [observation](babas/github/baba.js)
-- **Attend — The run behind a failure:** Add `run=<run-id>` to open one run with its jobs. Compare the selected revision with the checkout before attributing a problem to a workflow.
-- **Boundary:** These links inspect delivery. They issue no releases, retries or deployments.

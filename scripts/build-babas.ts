@@ -13,7 +13,6 @@ if (import.meta.main) {
   const folders = process.argv.slice(2)
   const approved: Record<string, ("audit" | "retention" | "sealed")[]> = {
     "examples/repository": [],
-    "examples/asombro": ["sealed"],
     "examples/diagnostics": ["audit", "retention"],
   }
   for (const [pkg, capabilities] of Object.entries(approved)) {

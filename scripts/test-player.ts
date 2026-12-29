@@ -1,4 +1,4 @@
-// Browser smoke tests against an isolated player and a disposable notebook.
+// Browser smoke tests against an isolated player and disposable projects.
 import { strict as assert } from "node:assert"
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -64,77 +64,6 @@ for (const layout of ["starter", "reader"]) {
   await mkdir(starter, { recursive: true })
   for (const name of ["index.html", "views.json"]) await copyFile(join(source, name), join(starter, name))
   await buildUI(join(source, "main.tsx"), join(starter, "assets/build"), "app")
-}
-// Keep geometry tests deterministic offline, including actual overflowing lists.
-if (!process.env.LIVE_GITHUB) {
-  const runs = Array.from({ length: 28 }, (_, i) => ({
-    id: 100 + i,
-    run_number: 80 - i,
-    name: "Release",
-    path: ".github/workflows/release.yml",
-    display_title: "Release build " + i,
-    head_sha: i === 1 ? "fedcba98765" : "123456789ab",
-    head_branch: "main",
-    event: "push",
-    created_at: "2026-01-02T03:04:00Z",
-    conclusion: i === 1 ? "failure" : "success",
-  }))
-  const jobs = [
-    {
-      id: 1,
-      name: "check",
-      conclusion: "success",
-      steps: Array.from({ length: 32 }, (_, i) => ({ name: "Step " + i, conclusion: "success" })),
-    },
-  ]
-  const commits = [
-    {
-      sha: "123456789ab",
-      author: { login: "Ari" },
-      commit: {
-        message: "Publish updated documentation",
-        committer: { date: new Date().toISOString() },
-        author: { name: "Ari" },
-      },
-    },
-    {
-      sha: "abcd123456",
-      author: { login: "Sam" },
-      commit: { message: "Adjust issue list", committer: { date: new Date().toISOString() }, author: { name: "Sam" } },
-    },
-  ]
-  const issues = [
-    {
-      number: 7,
-      title: "Refresh the example library",
-      created_at: "2026-01-02T03:04:00Z",
-      state: "open",
-      comments: 2,
-      user: { login: "Ari" },
-      labels: [{ name: "design" }],
-      body: "Open the **library**.",
-    },
-    {
-      number: 9,
-      title: "Resolve layout shifts",
-      created_at: "2026-01-02T04:04:00Z",
-      state: "closed",
-      comments: 1,
-      user: { login: "Sam" },
-      labels: [],
-      body: "Closed",
-    },
-  ]
-  const fakeGh = `#!/bin/sh
-case "$*" in
-  */actions/runs/*/jobs) echo '${JSON.stringify({ jobs })}' ;;
-  */actions/runs*) echo '${JSON.stringify({ workflow_runs: runs })}' ;;
-  */issues*) echo '${JSON.stringify(issues)}' ;;
-  */commits*) echo '${JSON.stringify(commits)}' ;;
-  *) exit 1 ;;
-esac
-`
-  await writeFile(join(data, "gh"), fakeGh, { mode: 0o700 })
 }
 const https = process.env.TEST_HTTPS === "1"
 const browserEnv = https ? testBrowserHome(data) : process.env
@@ -513,22 +442,22 @@ try {
     await page.unroute("**/_/api/run")
     await page.setViewportSize({ width: 1280, height: 720 })
     const searchBox = await bounds(finder)
-    await finder.fill("Failed runs")
-    const releaseView = baba.getByRole("link", { name: "Failed runs", exact: true })
+    await finder.fill("All calls")
+    const callsView = baba.getByRole("link", { name: "All calls", exact: true })
     const avatar = (target: ReturnType<typeof page.locator>) =>
       target.locator('[data-slot="session-avatar"]').evaluate((svg) => [svg.style.getPropertyValue("--hue"), svg.innerHTML])
-    const repositoryAvatar = await avatar(releaseView)
-    assert.equal(await releaseView.getAttribute("href"), "/" + basename(process.cwd()) + "/github?result=failure")
+    const callsAvatar = await avatar(callsView)
+    assert.equal(await callsView.getAttribute("href"), "/" + basename(process.cwd()) + "/diagnostics?view=calls")
     assert.deepEqual(await bounds(finder), searchBox)
     await finder.press("Enter")
-    await page.waitForURL(/github[?]result=failure/)
-    await page.locator('#switch[aria-label*="Failed runs"]').waitFor()
-    assert.deepEqual(await avatar(switchView), repositoryAvatar)
-    await baba.locator("#failed[aria-pressed=true]").waitFor()
+    await page.waitForURL(/diagnostics[?]view=calls/)
+    await page.locator('#switch[aria-label*="All calls"]').waitFor()
+    assert.deepEqual(await avatar(switchView), callsAvatar)
+    await baba.getByRole("radio", { name: "All calls", checked: true }).waitFor()
     await page.setViewportSize({ width: 320, height: 740 })
     await noOverflow()
     await reveal()
-    await stack.getByRole("link",{name:/Repository pulse/}).waitFor()
+    await stack.getByRole("link",{name:/Diagnostics/}).waitFor()
     assert((await bounds(stack))[2]! < 320)
     await noOverflow()
     await page.keyboard.press("Escape")
@@ -550,18 +479,17 @@ try {
     const rail = baba.locator("#files")
     const skill = rail.getByRole("button", { name: "baba-ui", exact: true })
     const repositorySkill = rail.getByRole("button", { name: "repository", exact: true })
-    const repositoryMark = rail.getByRole("button", { name: "Open Repository pulse", exact: true })
-    await repositoryMark.waitFor()
+    const diagnosticsMark = rail.getByRole("button", { name: "Open Diagnostics", exact: true })
+    await diagnosticsMark.waitFor()
     const marks = (row: typeof skill) => row.locator("..").locator('[data-slot="session-avatar"]')
-    assert.equal(await marks(repositorySkill).count(), 2)
-    assert.equal(await marks(rail.getByRole("button", { name: "asombro", exact: true })).count(), 1)
+    assert.equal(await marks(repositorySkill).count(), 1)
     assert.equal(await marks(skill).count(), 0)
-    await repositoryMark.hover()
-    await baba.getByRole("tooltip", { name: "Repository pulse" }).waitFor()
-    const markShape = await repositoryMark.locator("svg path").first().getAttribute("d")
-    await repositoryMark.click()
-    await page.waitForURL(origin + "/" + basename(process.cwd()) + "/github")
-    await page.locator('iframe:not([hidden])[title="Repository pulse"]').waitFor()
+    await diagnosticsMark.hover()
+    await baba.getByRole("tooltip", { name: "Diagnostics" }).waitFor()
+    const markShape = await diagnosticsMark.locator("svg path").first().getAttribute("d")
+    await diagnosticsMark.click()
+    await page.waitForURL(origin + "/" + basename(process.cwd()) + "/diagnostics")
+    await page.locator('iframe:not([hidden])[title="Diagnostics"]').waitFor()
     assert.equal(await switchView.locator('[data-slot="session-avatar"] path').first().getAttribute("d"), markShape)
     await page.goBack()
     await page.waitForURL(/promptware[?]type=SKILL.md/)
@@ -614,15 +542,15 @@ try {
     await page.setViewportSize({width:1280,height:720})
     await reveal()
     assert.equal(await stack.getByRole("button",{name:"Close Home"}).count(),0)
-    // The plain address took over the entry that showed failed runs.
-    assert.equal(await stack.getByRole("link",{name:/Repository pulse/}).count(),1)
-    await stack.getByRole("button",{name:"Close Activity"}).click()
+    // The plain address took over the entry that showed all calls.
+    assert.equal(await stack.getByRole("link",{name:/Diagnostics/}).count(),1)
+    await stack.getByRole("button",{name:/^Close (Problems|Diagnostics)$/}).click()
     await page.reload()
     await baba.locator("#files button").first().waitFor()
     assert.equal(await page.locator("iframe").count(),1)
     await switchView.press("Control+k")
     await stack.waitFor()
-    assert.equal(await stack.getByRole("link",{name:/Repository pulse/}).count(),0)
+    assert.equal(await stack.getByRole("link",{name:/Diagnostics/}).count(),0)
     await page.keyboard.press("Escape")
     await switchView.focus()
     await switchView.press("Shift+F10")
@@ -779,229 +707,84 @@ try {
     await baba.getByRole("button", { name: "Unpin", exact: true }).click()
     await pins.getByRole("link", { name: "Revised view" }).waitFor({ state: "detached" })
     await finder.press("Escape")
-    {
-      const live = !!process.env.LIVE_GITHUB
-      await openBaba("Repository pulse")
-      await openView("Open issues")
-      await baba.locator("#list button").first().click()
-      await page.waitForURL(/issue=/)
-      if (!live) {
-        await page.waitForURL(/issue=7/)
-        await baba.locator("strong", { hasText: "library" }).waitFor()
-        await baba.locator("#labels button").first().click()
-        await page.waitForURL(/label=design/)
-        await baba.getByRole("button", { name: "Clear label" }).click()
-        await page.waitForURL((url) => !url.searchParams.has("label"))
-        await baba.locator("#state").selectOption("closed")
-        await baba.locator("#title").getByText("Resolve layout shifts").waitFor()
-      }
-      await baba.getByRole("radio", { name: "Activity" }).click()
-      await page.waitForURL(origin + "/" + basename(process.cwd()) + "/github")
-      await baba.locator("#chart .bar-value").first().waitFor()
-      const commits = baba.locator("#list button")
-      await commits.first().waitFor()
-      if (!live) {
-        await baba.locator("#delivery").getByRole("button", { name: /Release/ }).click()
-        await page.waitForURL(/commit=123456789ab&run=100/)
-        await baba.locator("#title").getByText("Publish updated documentation").waitFor()
-        await baba.locator("#jobs summary").first().click()
-        await baba.locator("#stageFile").click()
-        await baba.locator('#workflow[data-state="open"]').waitFor()
-        await baba.locator("#close").click()
-        await baba.locator("#workflow").waitFor({ state: "detached" })
-        await page.reload()
-        await baba.locator("#jobs summary").first().waitFor()
-        await commits.filter({ hasText: "Adjust issue list" }).click()
-        await baba.locator("#by").click()
-        await page.waitForURL(/author=Sam/)
-        const split = await bounds(baba.locator("article"))
-        await baba.locator("#failed").click()
-        await baba.locator("#list .empty").waitFor()
-        assert.deepEqual(await bounds(baba.locator("article")), split)
-        await baba.locator("#failed").click()
-        await baba.getByRole("button", { name: "Clear author" }).click()
-        await baba.locator("#chart button:enabled").last().click()
-        await page.waitForURL(/day=/)
-        await baba.getByRole("button", { name: "Clear day" }).click()
-        await page.waitForURL((url) => !url.searchParams.has("day"))
-      }
-      // On a phone the list and the object take turns.
-      await page.setViewportSize({ width: 390, height: 844 })
-      await noOverflow()
-      await commits.first().click()
-      await commits.first().waitFor({ state: "hidden" })
-      await baba.locator("#title").waitFor()
-      await noOverflow()
-      await baba.getByRole("button", { name: "Back" }).click()
-      await commits.first().waitFor()
-      await page.setViewportSize({ width: 1280, height: 720 })
-
-      // Two views of one baba share a document and keep separate entries in a stable order.
-      const first = page.url()
-      const repoDocument = await page.locator('iframe[title="Repository pulse"]').elementHandle()
-      await switchView.click()
-      await finder.waitFor()
-      const inactive = page.frameLocator("iframe[hidden][title='Repository pulse']")
-      const inactiveResult = await inactive.locator("body").evaluate(async () => {
-        const sdk = window.voss
-        return Promise.all(
-          [sdk.frame.update({ issue: "bad" }), sdk.host.read("runs")].map((p) =>
-            p.then(
-              () => "allowed",
-              (error: Error) => error.message
-            )
+    // Two views of one baba share a document and keep separate entries in a stable order.
+    await openBaba("Promptware")
+    await openView("Skills")
+    await page.waitForURL(/type=SKILL.md/)
+    await rail.locator("button").first().waitFor()
+    const first = page.url()
+    const shared = await page.locator('iframe[title="Promptware"]').elementHandle()
+    await switchView.click()
+    await finder.waitFor()
+    const inactive = page.frameLocator("iframe[hidden][title='Promptware']")
+    const refusals = await inactive.locator("body").evaluate(async () => {
+      const sdk = window.voss
+      return Promise.all(
+        [sdk.frame.update({ file: "bad" }), sdk.host.read("files")].map((p) =>
+          p.then(
+            () => "allowed",
+            (error: Error) => error.message
           )
         )
-      })
-      assert.deepEqual(inactiveResult, ["Inactive baba", "Inactive baba"])
-      assert(!page.url().includes("bad"))
-      await openBaba("Repository pulse")
-      await openView("All issues")
-      await page.waitForURL(/state=all/)
-      await reveal()
-      const pulses = stack.getByRole("link", { name: /Repository pulse/ })
-      assert.deepEqual(
-        await pulses.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href)),
-        [first, page.url()]
       )
-      await pulses.first().click()
-      await page.waitForURL(first)
-      await baba.locator("#chart .bar-value").first().waitFor()
-      assert(await repoDocument!.evaluate((e) => e.isConnected))
-      await reveal()
-      assert.equal(await pulses.first().getAttribute("aria-current"), "page")
-      await stack.getByRole("button", { name: "Close All issues" }).click()
-      assert.equal(await pulses.count(), 1)
-      assert.equal(page.url(), first)
-      await page.keyboard.press("Escape")
-
-      await page.goto(origin)
-      await finder.waitFor()
-    }
-    await apps.getByRole("link", { name: "Asombro" }).click()
-    const secret = "temporary notebook phrase"
-    const text = "disposable example idea"
-    await baba.locator("#pass").fill(secret)
-    await baba.locator("#again").fill(secret)
-    await baba.locator("#enter").click()
-    const tag = "disposable-idea-tag"
-    await baba.locator("#title").fill("test")
-    await baba.locator("#tags").fill(tag)
-    await baba.locator("#stage").selectOption("Experiment")
-    await baba.locator("#text").fill(text)
-    await baba.locator("#text").press("Control+k")
-    await stack.waitFor()
+    })
+    assert.deepEqual(refusals, ["Inactive baba", "Inactive baba"])
+    assert(!page.url().includes("bad"))
+    await openBaba("Promptware")
+    await openView("Rule under review")
+    await page.waitForURL(copied)
+    await reveal()
+    const entries = stack.getByRole("link", { name: /Promptware/ })
+    assert.deepEqual(
+      await entries.evaluateAll((links) => links.slice(-2).map((link) => (link as HTMLAnchorElement).href)),
+      [first, copied]
+    )
+    await stack.locator("a[href$='type=SKILL.md']").click()
+    await page.waitForURL(first)
+    assert(await shared!.evaluate((e) => e.isConnected))
+    await reveal()
+    assert.equal(await stack.locator("a[href$='type=SKILL.md']").getAttribute("aria-current"), "page")
+    const open = await entries.count()
+    await stack.getByRole("button", { name: "Close Rule under review" }).click()
+    assert.equal(await entries.count(), open - 1)
+    assert.equal(page.url(), first)
     await page.keyboard.press("Escape")
-    await stack.waitFor({state:"detached"})
-    assert.equal(await baba.locator("#text").inputValue(), text)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await baba.locator("#text").waitFor()
-    const beforeSave = await bounds(baba.locator("#text"))
-    const savedRequest = page.waitForRequest(r => r.method() === "POST" && r.postDataJSON()?.name === "asombro.notebook.save")
-    await baba.locator("#save").click()
-    await baba.getByText(/revision 1$/).waitFor()
-    assert.deepEqual(await bounds(baba.locator("#text")), beforeSave)
-    await page.setViewportSize({ width: 1280, height: 720 })
-    await baba
-      .locator("#categories")
-      .getByRole("radio", { name: /Experiment/ })
-      .click()
-    await baba.locator("#notes button").first().waitFor()
-    await baba
-      .locator("#categories")
-      .getByRole("radio", { name: new RegExp(tag) })
-      .click()
-    await baba.locator("#search").fill(tag)
-    await baba.locator("#notes button").first().waitFor()
-    assert.equal(new URL(page.url()).search, "")
-    await baba.locator("#text").fill("replacement")
-    await baba.locator("#notes button").first().click({ button: "right" })
-    await baba.getByRole("menuitem", { name: "Open idea" }).click()
-    assert.equal(await baba.locator("#text").inputValue(), "replacement")
-    // Moving to a new idea saves the edit instead of asking for it.
-    await baba.locator("#new").click()
-    const deadline = Date.now() + 5000
-    while (await baba.locator("#text").inputValue()) {
-      assert(Date.now() < deadline, "The new idea did not open")
-      await page.evaluate(() => new Promise(requestAnimationFrame))
-    }
-    await baba.locator("#notes button").first().click()
-    assert.equal(await baba.locator("#text").inputValue(), "replacement")
-    await baba.getByText(/revision 2$/).waitFor()
-    await baba.locator("#lock").click()
-    await baba.locator("#pass").fill("wrong phrase")
-    await baba.locator("#enter").click()
-    await baba.getByText(/Could not unlock/).waitFor()
-    await baba.locator("#pass").fill(secret)
-    await baba.locator("#enter").click()
-    await baba.locator("#history").click()
-    await baba.locator("#versions").selectOption("1")
-    await baba.locator("#preview").click()
-    await baba
-      .locator("#previewLabel")
-      .getByText(/Preview of revision 1/)
-      .waitFor()
-    assert.equal(await baba.locator("#text").inputValue(), text)
-    assert(await baba.locator("#text").isDisabled())
-    assert(await baba.locator("#save").isDisabled())
-    await baba.locator("#restore").click()
-    await baba.locator("#cancelRestore").click()
-    await baba.locator("#exitPreview").click()
-    assert.equal(await baba.locator("#text").inputValue(), "replacement")
-    await baba.locator("#history").click()
-    await baba.locator("#versions").selectOption("1")
-    await baba.locator("#preview").click()
-    await baba.locator("#restore").click()
-    await baba.locator("#applyRestore").click()
-    await baba.getByText(/revision 3$/).waitFor()
-    assert.equal(new URL(page.url()).search, "")
-    const stale = await page.evaluate(async (body) => {
-      const reply = await fetch("/_/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Voss": "1" },
-        body,
-      })
-      return { status: reply.status, text: await reply.text() }
-    }, (await savedRequest).postData())
-    assert.equal(stale.status, 400)
-    assert.match(stale.text, /revision_conflict/)
-    // The refusal is the one failed response this run provokes.
-    assert.deepEqual(errors.splice(0), ["400 " + origin + "/_/api/run"])
+
     const cli = (...args: string[]) => Bun.spawnSync(["./dist/voss", ...args], {
       env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
     })
-    assert.equal(cli("asombro", "notebook", "revision").stdout.toString().trim(), "3")
-    assert.equal(cli("asombro", "notebook", "load").exitCode, 1)
-    const result = cli("diagnostics", "history", "list", "--outcome", "revision_conflict")
+    assert.equal(cli("diagnostics", "history", "retain", "--limit", "5").exitCode, 1)
+    const result = cli("diagnostics", "history", "list", "--outcome", "invalid_input")
     assert.equal(result.exitCode, 0)
-    const conflict = JSON.parse(result.stdout.toString()).items[0]
-    assert.equal(conflict.Operation, "asombro.notebook.save")
-    assert.equal(conflict.Interface, "browser")
-    for (const file of await readdir(data, { recursive: true, withFileTypes: true })) {
-      if (!file.isFile()) continue
-      const bytes = await readFile(join(file.parentPath, file.name))
-      assert(!bytes.includes(text) && !bytes.includes(secret) && !bytes.includes(tag))
-    }
+    const refused = JSON.parse(result.stdout.toString()).items[0]
+    assert.equal(refused.Operation, "diagnostics.history.retain")
+    assert.equal(refused.Interface, "cli")
     await page.emulateMedia({ colorScheme: "dark" })
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       await noOverflow()
     }
     const diagnostics = origin + "/" + basename(process.cwd()) + "/diagnostics"
-    await page.goto(diagnostics + "?id=" + conflict.ID)
-    await baba.locator("article").getByText("Revision conflict", { exact: true }).waitFor()
-    await baba.getByText(conflict.ID, { exact: true }).waitFor()
+    await page.goto(diagnostics + "?id=" + refused.ID)
+    await baba.locator("article").getByText("Invalid input", { exact: true }).waitFor()
+    await baba.getByText(refused.ID, { exact: true }).waitFor()
     await baba.getByRole("button", { name: "Open problem" }).click()
-    await page.waitForURL(u => u.searchParams.get("outcome") === "revision_conflict")
+    await page.waitForURL(u => u.searchParams.get("outcome") === "invalid_input")
     await page.reload()
-    await baba.locator("article").getByText("asombro.notebook.save", { exact: true }).waitFor()
-    await baba.getByRole("cell", { name: conflict.Version.slice(0, 8) }).waitFor()
+    await baba.locator("article").getByText("diagnostics.history.retain", { exact: true }).waitFor()
+    await baba.getByRole("cell", { name: refused.Version.slice(0, 8) }).waitFor()
     await baba.getByRole("button", { name: "Retention" }).click()
     await baba.getByRole("spinbutton").fill("250")
     await baba.getByRole("button", { name: "Reduce history" }).click()
     await baba.getByRole("dialog").waitFor({ state: "hidden" })
     assert.equal(JSON.parse(cli("diagnostics", "history", "list").stdout.toString()).limit, 250)
+    // On a phone the list and the object take turns.
     await page.setViewportSize({width:390,height:844})
+    await noOverflow()
+    await baba.getByRole("button", { name: "Back" }).click()
+    await baba.locator("article").waitFor({ state: "hidden" })
+    await baba.locator("[data-object]").first().click()
+    await baba.locator("article").waitFor()
     await noOverflow()
     await page.setViewportSize({width:1280,height:720})
     await page.goto(origin)

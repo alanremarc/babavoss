@@ -43,7 +43,7 @@ Use the [inspector starter](../assets/starter/main.tsx). Place filters in `Works
 
 Pass `open` and `onBack` for a phone, where the list and the object take turns. Set `open` from an explicit selection. An object chosen by default leaves the list in front.
 
-When filters are few, replace `Workspace` with a `Page` that holds a `Split`. Name the baba once in `title` and its source in `context`. Put two or three alternative lists in `faces` as a `Segmented` control. Diagnostics and Repository pulse are built this way.
+When filters are few, replace `Workspace` with a `Page` that holds a `Split`. Name the baba once in `title` and its source in `context`. Put two or three alternative lists in `faces` as a `Segmented` control. Diagnostics is built this way.
 
 For a changing feed, give “Latest” and an explicit ID different meanings. Latest may advance. A selected run stays fixed even if it leaves the sample. Show the previous result while refreshing the same resource. Test a new run arriving during inspection of a failure. When nothing is wrong, say so in one line and leave the space empty.
 

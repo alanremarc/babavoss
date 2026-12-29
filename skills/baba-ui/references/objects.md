@@ -4,7 +4,7 @@ Run the four rounds on the actual work. Keep the model in the design material. U
 
 ## 1. Discovery
 
-Start with the person's nouns. Which things can they point to, revisit, change or discuss independently? Record actual instances and compare them. In Repository pulse, Release is a workflow, #35 is a run, and the build is a job inside that run. Failure is a state. Refresh is an action.
+Start with the person's nouns. Which things can they point to, revisit, change or discuss independently? Record actual instances and compare them. In a delivery monitor, Release is a workflow, #35 is a run, and the build is a job inside that run. Failure is a state. Refresh is an action.
 
 ## 2. Requirements
 
