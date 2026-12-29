@@ -119,6 +119,8 @@ declare module "voss" {
     title: string
     /** A fuller name for the HUD and pins, where nothing around it says what it belongs to. */
     name?: string
+    /** A shorter name for Back, such as `#16`, when the title is a sentence. */
+    short?: string
     detail?: ReactNode
     actions?: ReactNode
     /** What this screen reads. It gets the refresh button, the progress and the errors. */
@@ -228,6 +230,32 @@ declare module "voss" {
     }
     render(): ReactNode
   }
+
+  /** Shows a picture or a sound. Its place keeps its height while it loads and when it is missing, so nothing below moves. */
+  export function Preview(props: {
+    kind?: "picture" | "sound"
+    /** What it shows, for a person who does not see it. */
+    label: string
+    /** A `data:` address from a tool, or an imported file. A baba reaches no other site. */
+    url?: string
+    /** The read that delivers `url`. It gives the words for waiting and for a failure. */
+    read?: Omit<Read, "data">
+    /** The width of the place divided by its height. A picture of another form fits inside. */
+    ratio?: number
+    className?: string
+  }): JSX.Element
+
+  /** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
+  export function Action(
+    props: Omit<ButtonProps, "onClick" | "asChild"> & {
+      run: () => Promise<unknown>
+      /** Asks first. For what costs money, cannot be undone or reaches other people. */
+      confirm?: {
+        title: string
+        detail?: ReactNode
+      }
+    }
+  ): JSX.Element
 
   export interface MarkdownProps {
     children: string

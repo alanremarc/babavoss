@@ -21,6 +21,8 @@ export interface Shown {
   title: string
   /** A fuller name for the HUD and pins, where nothing around it says what it belongs to. */
   name?: string
+  /** A shorter name for Back, such as `#16`, when the title is a sentence. */
+  short?: string
   detail?: ReactNode
   actions?: ReactNode
   /** What this screen reads. It gets the refresh button, the progress and the errors. */
@@ -49,7 +51,7 @@ export function Levels({ id, levels }: { id: string; levels: readonly Level[] })
       detail={detail}
       back={
         above && {
-          label: list?.title || up!.title || levels[0]!.show().title,
+          label: list?.title || up!.short || up!.title || levels[0]!.show().title,
           onClick: () => update({ ...out, ...level.leave, ...list?.at }),
         }
       }

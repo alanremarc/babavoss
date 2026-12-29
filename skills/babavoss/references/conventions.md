@@ -43,7 +43,7 @@ Voss removes types without checking them. In the repository of Voss run `bun run
 
 Navigate with `useFrame()`, `field()` and `update()`. Read with `useResource(() => tools.films.list())`. Keep data shapes, validation, selection rules and resource writes inside the baba. Use the same ID for the row, the selected detail and its URL field. Pass a resource identity as the second argument of `useResource` when the selected object determines what to read. A changed identity invalidates the previous result. Keep what the person types in a `Form`, or in `useDraft` when it stands on the screen. Both keep it when the view changes and tell Voss about it.
 
-Pass what a screen reads as `reads`. The screen then refreshes it, says when it waits and shows what went wrong. A tool that refuses in a sentence needs no wording in the baba.
+Pass what a screen reads as `reads`. The screen then refreshes it, says when it waits and shows what went wrong. A tool that refuses in a sentence needs no wording in the baba. A button that calls a tool is an `Action`, which shows a refusal beside itself and can ask first.
 
 Keep the primary action available directly. Right-click and Shift+F10 act on the targeted row. Preserve normal text editing menus. Use `busy` to prevent duplicate work and `waiting` to show progress after a short delay. Keep the existing view visible while refreshing the same resource.
 

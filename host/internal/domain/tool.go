@@ -56,6 +56,7 @@ type Tool struct {
 }
 
 var toolPart = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
+var inputName = regexp.MustCompile("^[a-z][a-z0-9]*([A-Z-][a-z0-9]+)*$")
 
 func (s Source) Capability() string {
 	switch s.Kind {
@@ -103,7 +104,7 @@ func (t Tool) Valid() bool {
 		}
 	}
 	for name, kind := range t.Input {
-		if !toolPart.MatchString(name) || name == "help" || !scalar(strings.TrimSuffix(kind, "?")) {
+		if !inputName.MatchString(name) || name == "help" || !scalar(strings.TrimSuffix(kind, "?")) {
 			return false
 		}
 	}

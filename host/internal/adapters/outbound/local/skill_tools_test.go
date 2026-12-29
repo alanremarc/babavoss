@@ -132,6 +132,11 @@ func TestWatchedFilesChange(t *testing.T) {
 		}
 		before = after
 	}
+	// Installed packages are not what a person or an agent writes.
+	writeFixture(t, filepath.Join(root, "notes/node_modules/deep/index.js"), "")
+	if after, err := stampOf(os.DirFS(root), []string{"deck.json", "notes"}); err != nil || after != before {
+		t.Fatal("followed installed packages", err)
+	}
 	if _, err := apps.Changes(t.Context(), "studio/cards/other", ""); err == nil {
 		t.Fatal("watched for an unknown baba")
 	}

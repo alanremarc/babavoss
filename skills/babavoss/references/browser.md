@@ -70,9 +70,11 @@ A `command` source is the way to data that only code of the project can reach.
 
 - The input arrives as JSON on standard input. What the program prints as JSON is the result, and a handler is only needed to change it.
 - Printing `{ "error": "A locked film cannot be cut" }` refuses. The baba gets those words as the message of the error. A crash only says that the source could not be read.
+- An input such as `wasTitle` is `--was-title` on the command line.
+- A picture or a sound travels as a `data:` address in the result, for `Preview`. A run gives at most 5 MB, so the file has at most 3.5 MB.
 - `VOSS_CALLER` is `baba` or `cli`, which tells a person from an agent.
 - Set `write: true` when it changes something. A run has 30 seconds and 5 MB.
-- `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh.
+- `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh. Name the narrowest folders, 50,000 files at most.
 
 ## Direct SDK access
 

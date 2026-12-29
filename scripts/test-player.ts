@@ -99,21 +99,20 @@ await writeFile(
   join(filmsPackage, "babas", "films", "main.tsx"),
   `// Lists films, tries to cut one, edits its title against another person and leads to another site.
 import { useState } from "react"
-import { Button, Form, client, mount, useResource, voss } from "voss"
+import { Action, Button, Form, client, mount, useResource, voss } from "voss"
 import type skill from "../../tools/index.ts"
 const tools = client<typeof skill>()
 function Films() {
   const films = useResource(() => tools.films.list())
-  const [said, say] = useState("")
   const [editing, edit] = useState(false)
   const [title, setTitle] = useState("Harbor lights")
   return <>
     <p>{films.data?.join(", ")}</p>
-    <Button onClick={() => tools.films.cut().catch((e) => say(e.message))}>Cut</Button>
+    <Action run={() => tools.films.cut()} confirm={{ title: "Cut it?" }}>Cut</Action>
+    <Action run={async () => { throw Error("The film is in use") }}>Move</Action>
     <Button onClick={() => voss.open("http://127.0.0.1:9/film")}>Site</Button>
     <Button onClick={() => edit(true)}>Rename</Button>
     <p>{"Titled " + title}</p>
-    <p role="alert">{said}</p>
     {editing && <Form id="film" title="Film" fields={{ title: { label: "Title", value: title } }} onClose={() => edit(false)}
       save={async (now, was) => {
         if (!now.title) throw Error("A film needs a title")
@@ -392,7 +391,13 @@ try {
     await writeFile(join(films, "films.json"), '["Harbor","North Ridge"]')
     await baba.getByText("Harbor, North Ridge", { exact: true }).waitFor()
     await baba.getByRole("button", { name: "Cut" }).click()
-    await baba.getByText("The baba cannot cut a locked film", { exact: true }).waitFor()
+    const question = baba.getByRole("dialog", { name: "Cut it?" })
+    await question.getByRole("button", { name: "Cut" }).click()
+    await question.getByRole("alert").getByText("The baba cannot cut a locked film", { exact: true }).waitFor()
+    await question.getByRole("button", { name: "Cancel" }).click()
+    await baba.getByRole("button", { name: "Move" }).click()
+    await baba.getByRole("alert").getByText("The film is in use").waitFor()
+    await baba.locator("body").press("Escape")
     // A form shows a refusal, keeps what was typed when it closes, and shows another person's text before replacing it.
     await baba.getByRole("button", { name: "Rename" }).click()
     const form = baba.getByRole("dialog", { name: "Film" })

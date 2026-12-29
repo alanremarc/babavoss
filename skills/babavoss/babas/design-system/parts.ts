@@ -54,6 +54,10 @@ import Mark from "./examples/mark.tsx"
 import markCode from "./examples/mark.tsx?raw"
 import Button from "./examples/button.tsx"
 import buttonCode from "./examples/button.tsx?raw"
+import Action from "./examples/action.tsx"
+import actionCode from "./examples/action.tsx?raw"
+import Preview from "./examples/preview.tsx"
+import previewCode from "./examples/preview.tsx?raw"
 import Select from "./examples/select.tsx"
 import selectCode from "./examples/select.tsx?raw"
 import Segmented from "./examples/segmented.tsx"
@@ -156,12 +160,14 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       names: ["Table", "TableHead", "TableRow", "TableCell"],
     },
     { id: "bar-chart", title: "BarChart", Example: BarChart, code: barChartCode, names: ["BarChart"] },
+    { id: "preview", title: "Preview", Example: Preview, code: previewCode, names: ["Preview"] },
     { id: "status", title: "Status", Example: Status, code: statusCode, names: ["Status"] },
     { id: "badge", title: "Badge", Example: Badge, code: badgeCode, names: ["Badge"] },
     { id: "mark", title: "Mark", Example: Mark, code: markCode, names: ["Mark"] },
   ],
   Controls: [
     { id: "button", title: "Button", Example: Button, code: buttonCode, names: ["Button"] },
+    { id: "action", title: "Action", Example: Action, code: actionCode, names: ["Action"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
     { id: "segmented", title: "Segmented", Example: Segmented, code: segmentedCode, names: ["Segmented"] },
     { id: "switch", title: "Switch", Example: Switch, code: switchCode, names: ["Switch"] },

@@ -9,6 +9,8 @@ import type { Package } from "../hud/contracts/tools.ts"
 /** A source that needs a grant beyond the one for its package. */
 export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes" | "command"
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
+// The command line writes `wasTitle` as `--was-title`.
+const inputName = /^[a-z][a-z0-9]*([A-Z-][a-z0-9]+)*$/
 // A package of another project imports the contract by the same name.
 const contractFile = resolve(import.meta.dir, "../hud/contracts/tools.ts")
 Bun.plugin({
@@ -22,7 +24,8 @@ function check(tools: Package["tools"]) {
     if (!group || !method || rest.length || !slug.test(group) || !slug.test(method))
       throw Error("Expected group.method: " + name)
     for (const key of Object.keys(spec.input))
-      if (!slug.test(key) || key === "help") throw Error("Invalid input name: " + key)
+      if (!inputName.test(key) || key === "help")
+        throw Error("Invalid input name in " + name + ": " + key + ". Write it as wasTitle")
   }
 }
 

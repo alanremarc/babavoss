@@ -26,7 +26,7 @@ Replace the sample objects, named views and resource binding. Keep the existing 
 
 Use the [levels starter](../assets/levels/main.tsx). `Levels` shows one object in one column of at most 576 px, at every width. It takes one entry per object, from the first screen down.
 
-- Give each object a field in the address. `Levels` renders the innermost one, and Back takes only its field out, so the level above returns with its own state and its scroll position. Name other fields that belong to a level, such as a search, in `leave`. A link can name an object alone. `list` then says where Back leads.
+- Give each object a field in the address. `Levels` renders the innermost one, and Back takes only its field out, so the level above returns with its own state and its scroll position. Name other fields that belong to a level, such as a search, in `leave`. A link can name an object alone. `list` then says where Back leads. Every level needs fields of its own, because the fields that are set decide which levels are open.
 - When two objects open each other, such as a guest and an episode, fix one order in the address. Opening against that order starts a new path: set the outer object and clear the inner one. The browser's own Back still returns.
 - Give every `Row` the ID of its object, so that Back focuses the row that was opened. Use `Screen` alone only where the way is not in the address.
 - Write the object's identity in `title` and one line of `detail` below it. Put the actions on the object in `actions`, on the right of the bar.

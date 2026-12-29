@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 )
@@ -77,7 +78,7 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 		fmt.Fprint(w, "voss [--project name[@worktree]] ", strings.Join(args[:3], " "))
 		for _, k := range slices.Sorted(maps.Keys(spec.Input)) {
 			typ, optional := strings.CutSuffix(spec.Input[k], "?")
-			flag := "--" + k + " <" + typ + ">"
+			flag := "--" + flagOf(k) + " <" + typ + ">"
 			if optional {
 				flag = "[" + flag + "]"
 			}
@@ -91,6 +92,12 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 		key, ok := strings.CutPrefix(flags[0], "--")
 		if !ok || len(flags) < 2 || key == "" {
 			return errors.New("expected --field value")
+		}
+		for name := range spec.Input {
+			if flagOf(name) == key {
+				key = name
+				break
+			}
 		}
 		if _, exists := input[key]; exists {
 			return errors.New("duplicate field")
@@ -124,4 +131,16 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 	}
 	_, err = fmt.Fprintln(w, string(result))
 	return err
+}
+
+// flagOf writes an input such as wasTitle the way a command line does, was-title.
+func flagOf(name string) string {
+	var flag strings.Builder
+	for _, r := range name {
+		if unicode.IsUpper(r) {
+			flag.WriteByte('-')
+		}
+		flag.WriteRune(unicode.ToLower(r))
+	}
+	return flag.String()
 }

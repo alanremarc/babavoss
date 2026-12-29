@@ -1,7 +1,6 @@
 // Open feedback notes from agents, newest first. Closing one takes it off the list and keeps it on record.
-import { useState } from "react"
 import { Check } from "lucide-react"
-import { Button, Row, Rows, Section, Text, update, when } from "voss"
+import { Action, Row, Rows, Section, Text, update, when } from "voss"
 import { tools } from "./tools.ts"
 
 export type Note = { id: string; at: string; thread: string; title: string; text: string; closed: boolean }
@@ -38,27 +37,14 @@ export function NoteText({ note, onThread }: { note: Note; onThread: (id: string
 }
 
 export function CloseNote({ id, onClosed }: { id: string; onClosed: () => void }) {
-  const [state, setState] = useState<"open" | "busy" | "failed">("open")
   async function close() {
-    setState("busy")
-    try {
-      await tools.notes.close({ id })
-      onClosed()
-      update({ view: "notes", note: null }, true)
-    } catch {
-      setState("failed")
-    }
+    await tools.notes.close({ id })
+    onClosed()
+    update({ view: "notes", note: null }, true)
   }
   return (
-    <>
-      {state === "failed" && (
-        <Text as="span" role="alert" size="small" tone="danger">
-          Couldn’t close it
-        </Text>
-      )}
-      <Button variant="outline" disabled={state === "busy"} onClick={() => void close()}>
-        <Check /> Close note
-      </Button>
-    </>
+    <Action variant="outline" run={close}>
+      <Check /> Close note
+    </Action>
   )
 }

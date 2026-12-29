@@ -15,7 +15,7 @@ type fakeCommands struct{ called bool }
 
 func (*fakeCommands) Projects() map[string]string { return map[string]string{"atlas": "studio"} }
 func (*fakeCommands) Tools(scope string) []domain.Tool {
-	return []domain.Tool{{Name: "media.clip.list", Scope: scope, CLI: true, Checkout: true, Description: "List clips", Input: map[string]string{"clip": "string", "max": "number?", "audio": "boolean?"}}, {Name: "private.clip.list"}}
+	return []domain.Tool{{Name: "media.clip.list", Scope: scope, CLI: true, Checkout: true, Description: "List clips", Input: map[string]string{"clip": "string", "max": "number?", "audio": "boolean?", "wasTitle": "string?"}}, {Name: "private.clip.list"}}
 }
 func (c *fakeCommands) InvokeCLI(_ context.Context, scope, tree, name string, data json.RawMessage) (json.RawMessage, error) {
 	c.called = true
@@ -28,13 +28,13 @@ func TestCommand(t *testing.T) {
 	if run("tools") != nil || !strings.Contains(buf.String(), "media clip list") || strings.Contains(buf.String(), "private") {
 		t.Fatal(buf.String())
 	}
-	if run("media clip list --help") != nil || !strings.Contains(buf.String(), "[--audio <boolean>] --clip <string> [--max <number>]") || c.called {
+	if run("media clip list --help") != nil || !strings.Contains(buf.String(), "[--audio <boolean>] --clip <string> [--max <number>] [--was-title <string>]") || c.called {
 		t.Fatal(buf.String())
 	}
 	if run("--project missing media clip list") == nil || run("media clip list --clip 1 --clip 2") == nil || c.called {
 		t.Fatal("invalid command")
 	}
-	if run("--project atlas@cut media clip list --clip 042 --max 3 --audio false") != nil || strings.TrimSpace(buf.String()) != `["studio","cut","media.clip.list",{"audio":false,"clip":"042","max":3}]` {
+	if run("--project atlas@cut media clip list --clip 042 --max 3 --audio false --was-title Pier") != nil || strings.TrimSpace(buf.String()) != `["studio","cut","media.clip.list",{"audio":false,"clip":"042","max":3,"wasTitle":"Pier"}]` {
 		t.Fatal(buf.String())
 	}
 }
