@@ -32,6 +32,8 @@ type Source struct {
 	Kind           string
 	Roots          []string
 	Suffix         string
+	// Named patterns for the output and the command of a failed agent call.
+	Output, Command map[string]string
 }
 
 type Tool struct {
@@ -48,15 +50,35 @@ var toolPart = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
 func (s Source) Capability() string {
 	switch s.Kind {
-	case "audit", "retention":
+	case "audit", "retention", "threads":
 		return s.Kind
+	case "notes", "note", "close":
+		return "notes"
 	case "sealed", "revision", "append":
 		return "sealed"
 	}
 	return ""
 }
 
-func (s Source) Writes() bool { return s.Kind == "append" || s.Kind == "retention" }
+func (s Source) Writes() bool {
+	return s.Kind == "append" || s.Kind == "retention" || s.Kind == "note" || s.Kind == "close"
+}
+
+// Patterns ignore case and treat every line as one. They run in linear time, whatever the text.
+func (s Source) Patterns(declared map[string]string) (map[string]*regexp.Regexp, error) {
+	compiled := map[string]*regexp.Regexp{}
+	for name, pattern := range declared {
+		if !toolPart.MatchString(name) || len(pattern) > 1024 || len(declared) > 64 {
+			return nil, ErrInvalidInput
+		}
+		expr, err := regexp.Compile("(?im)" + pattern)
+		if err != nil {
+			return nil, err
+		}
+		compiled[name] = expr
+	}
+	return compiled, nil
+}
 
 var repositoryName = regexp.MustCompile("^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$")
 var endpoint = regexp.MustCompile(`^(/[a-zA-Z0-9_-]+|/\{id\})*(\?[a-zA-Z0-9_-]+=[a-zA-Z0-9_-]+(&[a-zA-Z0-9_-]+=[a-zA-Z0-9_-]+)*)?$`)
@@ -79,8 +101,12 @@ func (t Tool) Valid() bool {
 	switch t.Source.Kind {
 	case "github":
 		return repositoryName.MatchString(t.Source.Repo) && !strings.Contains(t.Source.Repo, "/.") && endpoint.MatchString(t.Source.Endpoint) && (!strings.Contains(t.Source.Endpoint, "{id}") || t.Input["id"] == "number")
-	case "audit", "retention", "revision":
+	case "audit", "retention", "revision", "notes", "note", "close":
 		return !t.Checkout
+	case "threads":
+		_, output := t.Source.Patterns(t.Source.Output)
+		_, command := t.Source.Patterns(t.Source.Command)
+		return !t.Checkout && output == nil && command == nil
 	case "sealed", "append":
 		return !t.CLI && !t.Checkout
 	case "directory", "none":

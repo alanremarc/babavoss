@@ -35,6 +35,18 @@ func main() {
 	}
 }
 
+// T3 Code keeps every harness's threads in one database. VOSS_THREADS names another one.
+func threads() local.Threads {
+	if path, ok := os.LookupEnv("VOSS_THREADS"); ok {
+		return local.Threads(path)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return local.Threads(filepath.Join(home, ".t3", "userdata", "statev2.sqlite"))
+}
+
 func run() error {
 	action := "serve"
 	if len(os.Args) > 1 {
@@ -108,6 +120,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	apps.Threads = threads()
 	home, err := fs.Sub(hud.Files, "dist/home")
 	if err != nil {
 		return err

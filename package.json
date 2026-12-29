@@ -36,7 +36,8 @@
     "test:player": "bun scripts/test-player.ts",
     "build:babas": "bun scripts/build-babas.ts",
     "build:tools": "bun scripts/build-tools.ts",
-    "new:baba": "bun scripts/new-baba.ts"
+    "new:baba": "bun scripts/new-baba.ts",
+    "note": "bun scripts/note.ts"
   },
   "devDependencies": {
     "@tailwindcss/node": "^4.3.3",
@@ -54,6 +55,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
+    "recharts": "^3.11.3",
     "remark-gfm": "^4.0.1",
     "typescript": "^5.9.3"
   }

@@ -201,7 +201,7 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 	}
 	t = op.tool
 	var root string
-	if tree != "" || t.Source.Kind == "tracked" {
+	if tree != "" || t.Source.Kind == "tracked" || t.Source.Kind == "threads" {
 		project := t.Scope
 		if project == "project" {
 			project = projectName(a.Root)
@@ -222,6 +222,13 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 			return nil, domain.ErrSourceUnavailable
 		}
 		source, err = a.Audit.history(t.Scope, attempt)
+	case "threads":
+		source, err = a.Threads.history(ctx, root, t.Source, input)
+	case "notes":
+		if a.Audit == nil {
+			return nil, domain.ErrSourceUnavailable
+		}
+		source, err = a.Audit.notes(ctx, t.Scope, a.Threads)
 	case "sealed", "revision":
 		source, err = a.vault(t.Owner, t.Source.Kind, input)
 	case "tracked":
@@ -244,7 +251,21 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 	if err != nil {
 		return nil, err
 	}
-	if t.Source.Writes() {
+	switch t.Source.Kind {
+	case "note", "close":
+		// The handler accepts the input or refuses it. The host commits exactly what the caller sent.
+		if value != "true" || a.Audit == nil {
+			return nil, domain.ErrInvalidInput
+		}
+		if t.Source.Kind == "note" {
+			err = a.Audit.leaveNote(t.Scope, input)
+		} else {
+			err = a.Audit.closeNote(t.Scope, input)
+		}
+		if err != nil {
+			return nil, err
+		}
+	case "retention", "append":
 		var proposed int
 		if json.Unmarshal([]byte(value), &proposed) != nil || !t.Output.Matches(float64(proposed)) {
 			return nil, domain.ErrInvalidResult

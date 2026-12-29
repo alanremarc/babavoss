@@ -20,7 +20,7 @@ Voss retains credentials, authorization, scope resolution and invocation evidenc
 | 2 · Invocation runtime | Authorized calls resolve one implementation and scope, validate both boundaries, run with limits and leave a private audit record. |
 | 3 · Generated interfaces | CLI help, flags, JSON results and typed browser calls derive from the same contract. No browser is required for CLI use. |
 | 4 · Promptware | The repository skill supplies Promptware's operations, presentation metadata and observer binding. The CLI, reader and pin refresh use the same tools across checkouts. |
-| 5 · Diagnostics | A Diagnostics baba and CLI investigate shared evidence by operation, version and outcome, with separate grants and retention controls. |
+| 5 · Diagnostics | A Diagnostics baba and CLI investigate shared evidence from agent threads, notes and invocations, with separate grants and retention controls. |
 | 6 · Remaining babas | Migrate Repository pulse with its workflow runs, then Asombro. Preserve read limits, encrypted revisions and stale-write checks. Remove each superseded host handler. |
 | 7 · Optional supervision | Correlate invocations with managed processes, limits, lifecycle events and redacted diagnostics. Tools still own domain semantics and external jobs. |
 | 8 · Optional MCP | Selected operations can be offered to compatible harnesses through another adapter to the same runtime. |
@@ -29,6 +29,6 @@ Voss retains credentials, authorization, scope resolution and invocation evidenc
 
 The [current player](docs/design/monorepo.md) serves two skill babas, Promptware and Diagnostics. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse and Asombro proved the GitHub and sealed sources, then left the checkout. Both sources remain available to a skill.
 
-[Diagnostics](examples/diagnostics/SKILL.md) correlates a failure ID with its caller, operation, version and scope. The inspector and CLI share project history. Separate grants protect reads and retention changes. History defaults to 1,000 calls per scope, with no request or response bodies.
+[Diagnostics](examples/diagnostics/SKILL.md) correlates a failure ID with its caller, operation, version and scope. The inspector and CLI share project history. Separate grants protect reads and retention changes. History defaults to 1,000 calls per scope, with no request or response bodies. It also gathers recurring failures from the agent threads in T3 Code, across harnesses, and the notes agents leave.
 
 The next decision is whether a real workload warrants optional process supervision. A tool can still own an external job independently.

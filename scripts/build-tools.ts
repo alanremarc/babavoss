@@ -5,6 +5,8 @@ import { basename, dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { Contract, Package } from "../hud/contracts/tools.ts"
 
+/** A source that needs a grant beyond the one for its package. */
+export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes"
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 function typeOf(shape: Contract["output"]): string {
@@ -51,7 +53,7 @@ ${Array.from(groups, ([group, lines]) => '  "' + group + '": {\n' + lines.join("
 export async function buildTools(
   folder: string,
   checkout = false,
-  capabilities: ("audit" | "retention" | "sealed")[] = []
+  capabilities: Capability[] = []
 ) {
   const dir = resolve(folder)
   const pkg = basename(dir)

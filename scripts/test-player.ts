@@ -1,5 +1,6 @@
 // Browser smoke tests against an isolated player and disposable projects.
 import { strict as assert } from "node:assert"
+import { Database } from "bun:sqlite"
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -65,10 +66,27 @@ for (const layout of ["starter", "reader"]) {
   for (const name of ["index.html", "views.json"]) await copyFile(join(source, name), join(starter, name))
   await buildUI(join(source, "main.tsx"), join(starter, "assets/build"), "app")
 }
+// Agent threads come from a small T3 Code history, never from the one on this machine.
+const threads = join(data, "threads.sqlite")
+{
+  const db = new Database(threads)
+  db.run("create table projection_projects(project_id, workspace_root)")
+  db.run("create table orchestration_v2_projection_threads(thread_id, project_id, title, default_provider)")
+  db.run("create table orchestration_v2_projection_runs(run_id, provider)")
+  db.run("create table orchestration_v2_projection_nodes(node_id, started_at, completed_at)")
+  db.run("create table orchestration_v2_projection_turn_items(thread_id, run_id, node_id, type, status, updated_at, payload_json)")
+  db.run("insert into projection_projects values('p', ?)", [process.cwd()])
+  db.run("insert into orchestration_v2_projection_threads values('t', 'p', 'Port the reader', 'claudeAgent')")
+  const item = db.prepare("insert into orchestration_v2_projection_turn_items values('t', null, null, 'command_execution', ?, ?, ?)")
+  const now = new Date().toISOString()
+  item.run("completed", now, "{}")
+  item.run("failed", now, JSON.stringify({ input: "cat private-command", exitCode: 1, output: "cat: x: No such file or directory" }))
+  db.close()
+}
 const https = process.env.TEST_HTTPS === "1"
 const browserEnv = https ? testBrowserHome(data) : process.env
 const proc = Bun.spawn(["./dist/voss", "serve"], {
-  env: { ...process.env, PATH: data + ":" + process.env.PATH, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
+  env: { ...process.env, PATH: data + ":" + process.env.PATH, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
   stdout: "pipe",
   stderr: "inherit",
 })
@@ -442,8 +460,8 @@ try {
     await page.unroute("**/_/api/run")
     await page.setViewportSize({ width: 1280, height: 720 })
     const searchBox = await bounds(finder)
-    await finder.fill("All calls")
-    const callsView = baba.getByRole("link", { name: "All calls", exact: true })
+    await finder.fill("Voss calls")
+    const callsView = baba.getByRole("link", { name: "Voss calls", exact: true })
     const avatar = (target: ReturnType<typeof page.locator>) =>
       target.locator('[data-slot="session-avatar"]').evaluate((svg) => [svg.style.getPropertyValue("--hue"), svg.innerHTML])
     const callsAvatar = await avatar(callsView)
@@ -451,9 +469,9 @@ try {
     assert.deepEqual(await bounds(finder), searchBox)
     await finder.press("Enter")
     await page.waitForURL(/diagnostics[?]view=calls/)
-    await page.locator('#switch[aria-label*="All calls"]').waitFor()
+    await page.locator('#switch[aria-label*="Voss calls"]').waitFor()
     assert.deepEqual(await avatar(switchView), callsAvatar)
-    await baba.getByRole("radio", { name: "All calls", checked: true }).waitFor()
+    await baba.getByRole("radio", { name: "Voss calls", checked: true }).waitFor()
     await page.setViewportSize({ width: 320, height: 740 })
     await noOverflow()
     await reveal()
@@ -469,7 +487,7 @@ try {
       response.request().method() === "POST" && response.request().postDataJSON()?.name === "repository.promptware.files")
     await openView("Skills")
     const cliFiles = Bun.spawnSync(["./dist/voss", "--project", basename(process.cwd()), "repository", "promptware", "files"], {
-      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
+      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
     })
     assert.equal(cliFiles.exitCode, 0, cliFiles.stderr.toString())
     assert.deepEqual(await (await browserFiles).json(), JSON.parse(cliFiles.stdout.toString()))
@@ -544,7 +562,7 @@ try {
     assert.equal(await stack.getByRole("button",{name:"Close Home"}).count(),0)
     // The plain address took over the entry that showed all calls.
     assert.equal(await stack.getByRole("link",{name:/Diagnostics/}).count(),1)
-    await stack.getByRole("button",{name:/^Close (Problems|Diagnostics)$/}).click()
+    await stack.getByRole("button",{name:/^Close Diagnostics$/}).click()
     await page.reload()
     await baba.locator("#files button").first().waitFor()
     // After a reload Home loads behind the active baba. A closed one stays gone.
@@ -802,7 +820,7 @@ try {
     await page.locator('iframe[title="module"]').waitFor({ state: "detached" })
 
     const cli = (...args: string[]) => Bun.spawnSync(["./dist/voss", ...args], {
-      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
+      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
     })
     assert.equal(cli("diagnostics", "history", "retain", "--limit", "5").exitCode, 1)
     const result = cli("diagnostics", "history", "list", "--outcome", "invalid_input")
@@ -822,8 +840,29 @@ try {
     await baba.getByRole("button", { name: "Open problem" }).click()
     await page.waitForURL(u => u.searchParams.get("outcome") === "invalid_input")
     await page.reload()
-    await baba.locator("article").getByText("diagnostics.history.retain", { exact: true }).waitFor()
+    await baba.getByRole("button", { name: /^Invalid input · /, expanded: true }).waitFor()
     await baba.getByRole("cell", { name: refused.Version.slice(0, 8) }).waitFor()
+    // One day carries the chart, the agents' failures and the note somebody left.
+    const found = cli("diagnostics", "threads", "problems")
+    assert.equal(JSON.parse(found.stdout.toString()).problems[0].id, "missing-path")
+    assert.doesNotMatch(found.stdout.toString(), /private-command/)
+    assert.equal(cli("diagnostics", "notes", "leave", "--text", "The build hides its error.", "--thread", "t").exitCode, 0)
+    await page.goto(diagnostics)
+    await baba.locator("#timeline .recharts-bar-rectangle path").first().waitFor()
+    await baba.getByRole("button", { name: /^Path doesn't exist/ }).click()
+    await page.waitForURL(u => u.searchParams.get("problem") === "missing-path")
+    await baba.locator('[data-thread="t"]').getByText("Port the reader").waitFor()
+    await baba.getByRole("button", { name: /^Notes/ }).click()
+    await page.waitForURL(u => u.searchParams.get("metric") === "notes")
+    const left = baba.locator("[data-note]")
+    await left.getByText("The build hides its error.").hover()
+    const closed = page.waitForResponse((response) =>
+      response.request().method() === "POST" && response.request().postDataJSON()?.name === "diagnostics.notes.close")
+    await left.getByRole("button", { name: "Close note" }).click()
+    assert.equal((await closed).status(), 200)
+    await left.waitFor({ state: "detached" })
+    assert.equal(cli("diagnostics", "notes", "list").stdout.toString().trim(), "[]")
+    await page.goto(diagnostics + "?view=calls")
     await baba.getByRole("button", { name: "Retention" }).click()
     await baba.getByRole("spinbutton").fill("250")
     await baba.getByRole("button", { name: "Reduce history" }).click()
@@ -832,11 +871,12 @@ try {
     // On a phone the list and the object take turns.
     await page.setViewportSize({width:390,height:844})
     await noOverflow()
-    await baba.getByRole("button", { name: "Back" }).click()
     await baba.locator("article").waitFor({ state: "hidden" })
     await baba.locator("[data-object]").first().click()
     await baba.locator("article").waitFor()
     await noOverflow()
+    await baba.getByRole("button", { name: "Back" }).click()
+    await baba.locator("article").waitFor({ state: "hidden" })
     await page.setViewportSize({width:1280,height:720})
     await page.goto(origin)
     await finder.waitFor()

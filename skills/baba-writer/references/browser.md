@@ -24,7 +24,7 @@ mount(<Topics />)
 
 ## Skill tools in this checkout
 
-Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, or `github` with a fixed repository and GET endpoint. An observer can name an empty-input read and select another with `observeWhen`. Audit history, retention and sealed data need separate grants. Keep writes out of observers.
+Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, or `github` with a fixed repository and GET endpoint. An observer can name an empty-input read and select another with `observeWhen`. Audit history, retention, sealed data, agent threads and notes need separate grants. Keep writes out of observers.
 
 Only build reviewed skill code. The build imports the authoring module with local privileges. For a trusted development package, run `bun run build:tools --checkout examples/<package>` to generate and approve that version. Use `bun run build:tools examples/<package>` to generate without approval. Rebuild the baba and restart the player after updating tools. Registered projects require independent grants in private storage.
 

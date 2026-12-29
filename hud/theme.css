@@ -37,6 +37,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-selection: var(--selection);
+  --color-chart-1: var(--chart-1);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -66,6 +67,7 @@
   --subtle-foreground: oklch(0.555 0 0);
   --accent: oklch(0.165 0 0 / 7.5%);
   --selection: oklch(0.53 0.165 255);
+  --chart-1: oklch(0.55 0.17 262);
   --destructive: oklch(0.55 0.21 26);
   --success: oklch(0.51 0.14 152);
   --warning: oklch(0.55 0.14 66);
@@ -91,6 +93,7 @@
   --subtle-foreground: oklch(0.685 0 0);
   --accent: oklch(1 0 0 / 10.5%);
   --selection: oklch(0.66 0.155 255);
+  --chart-1: oklch(0.66 0.165 262);
   --destructive: oklch(0.7 0.185 23);
   --success: oklch(0.74 0.145 152);
   --warning: oklch(0.79 0.14 75);

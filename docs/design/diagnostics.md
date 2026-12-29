@@ -2,7 +2,7 @@
 
 # Audit and diagnostics
 
-Voss records the calls it mediates. Diagnostics gives the person a baba for investigation and the agent tools for examining the same evidence. The audit covers Voss activity. Direct use of Git, FFmpeg or a remote API outside Voss is visible only through evidence those systems expose.
+Voss records the calls it mediates. Diagnostics gives the person a baba for investigation and the agent tools for examining the same evidence. The audit covers Voss activity. Direct use of Git, FFmpeg or a remote API outside Voss is visible only through evidence those systems expose. The harness that ran an agent holds the largest body of such evidence.
 
 ## What happened to preview p7?
 
@@ -30,14 +30,31 @@ Raw arguments, results, environment variables, credentials, private drafts and u
 
 ## Feedback into a skill
 
-The Diagnostics baba groups failures by operation and reason into problems. A problem has recovered when a later call of the same operation succeeded. Its detail compares versions. A framing can select a problem or a single invocation. The agent can inspect that evidence without reading the UI.
+Diagnostics gathers failures into problems from two sources.
+
+| Source | A problem is | It is over when |
+| --- | --- | --- |
+| Agent threads | Failed calls of one kind, such as a path that does not exist | Three days with work have passed without it |
+| Invocations | Failures of one operation for one reason | A later call of the operation succeeded |
+
+The baba puts all problems on one row of days, under a chart of failed calls, command time, context resets or notes. Commits to agent instructions stand on the same days, so a change and what followed it line up. A framing selects a range, a measure, a problem or a single invocation. The agent can inspect that evidence without reading the UI.
+
+An agent leaves a note when working in the project misled it or cost it time. A note carries its thread. It stays open until a person or an agent closes it, and a closed note stays on record.
 
 Repeated validation failures can expose an ambiguous parameter or a stale example in `SKILL.md`. Repeated exits on one codec can expose an implementation defect. A comparison across versions can reveal whether the failure rate changed, provided the sample and missing evidence are visible.
 
 Tool fixes and instruction changes live in the skill's source history. The audit preserves which version produced each result. An observation never modifies the skill or replays a failed write. Retention duration, storage format and alert delivery remain implementation choices.
 
+## Agent threads
+
+T3 Code keeps the threads of every harness in one local database. A `threads` source reads the threads whose project folder is the selected project. It opens the database read-only for each call and copies nothing. Without that database the source is unavailable, and invocations and notes remain.
+
+The skill declares patterns for output and commands. The host matches them against each failed call and passes on the names of those that matched, with the tool name, exit code, harness, thread and time. Command and output text stay in the host. The handler turns the names into a kind of problem. A search that found nothing and a script that ends with a lookup are answers and count as no failure.
+
+A read covers 30 days by default and at most 90, with the latest 2,000 failures. A command counts for at most ten minutes of command time, since one left in the background keeps nobody waiting. Failures that a pipeline hides from its exit code are not visible.
+
 ## Local implementation
 
-Diagnostics is a separately approved skill. Its history includes the selected project and its worktrees. A personal installation has its own scope. The read and retention capabilities require distinct digest grants in addition to the package grant. Refresh reads a bounded snapshot and never replays an invocation. Inspection calls are audited too. The snapshot excludes the call currently reading it.
+Diagnostics is a separately approved skill. Its history includes the selected project and its worktrees. A personal installation has its own scope. Reading invocations, changing retention, reading threads and using notes each require a distinct digest grant in addition to the package grant. Refresh reads a bounded snapshot and never replays an invocation. Inspection calls are audited too. The snapshot excludes the call currently reading it.
 
 The default window holds the latest 1,000 records per scope. The retention tool accepts an integer from 100 through 2,000. Reducing the limit prunes older audit records immediately and leaves bookmarks, observations and sealed history intact. A started record with no final outcome is unconfirmed. A call its caller abandoned is `cancelled` and counts as neither success nor problem. The history contains no raw exception, request or response body.

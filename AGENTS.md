@@ -9,6 +9,11 @@
 - Never put personal notes or credentials in a URL, a saved description, Git or a test fixture. The HUD copies only the framing URL.
 - `bun run build:player` builds the project babas and embeds the HUD and SDK. `bun run build:babas [folder]` rebuilds all or one application. Keep generated `assets/build/` files out of Git. `bun run test:player` checks the resulting binary in a local Chrome installation. The regular build also builds the legacy compatibility target for its tests.
 
+## Feedback
+
+- If this repository misled you or cost you time the next agent will lose too (a wrong instruction, a missing command, an error that hides its cause), leave one note: `bun run note "<what happened, and the change that would prevent it>"`. Leave none for ordinary work, and no personal data or credentials.
+- To review notes and recurring failures, use `examples/diagnostics`.
+
 ## Design Docs
 
 - Read [docs/DESIGN.md](./docs/DESIGN.md) and the relevant [docs/design/](./docs/design/) slice before changing architecture, protocol, storage schema, or user/agent-facing wording.

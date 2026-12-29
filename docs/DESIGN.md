@@ -56,6 +56,9 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | **Registry** | The mapping from names to installed code. A **scope** selects a personal collection or registered **project**, optionally a Git **worktree**. |
 | **Grant** | Authority for a caller to access a particular operation or resource within a boundary. A browser grant admits a browser profile to an instance. |
 | **Audit** | The record of observed invocations and their outcomes. **Diagnostics** makes that evidence available to authorized people and agents. |
+| **Thread** | One conversation with an agent, in whichever harness ran it. Its harness owns the record. |
+| **Problem** | Failures of the same kind, gathered with their days and their threads or versions. |
+| **Note** | Feedback an agent leaves about working in a project. It stays open until somebody has dealt with it. |
 
 ## 4. Contracts
 

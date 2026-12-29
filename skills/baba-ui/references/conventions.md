@@ -45,6 +45,7 @@ Keep the primary action available directly. Right-click and Shift+F10 act on the
 
 - Use semantic Tailwind utilities such as `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border-subtle` and `bg-accent`. The shared theme supplies both palettes. Keep class names statically discoverable.
 - Use `text-sm` for 12px rows, `text-base` for 13px controls and short details, 14–16 px for sustained reading, `text-lg` for 17px titles and `text-xs` for metadata. Align figures with `tabular-nums`. Pair status colors with words.
+- For a chart, use `ChartContainer`, `ChartTooltip` and `ChartTooltipContent` from `@voss/baba` around Recharts, with `var(--chart-1)` for a single series. Turn animation off, and put rows below a chart on its columns.
 - Rows and controls are pills. Groups of rows use rounded corners and spacing in place of borders. Inside a popover or a menu, rows have slightly rounded corners, and only the first and the last follow the corners of the panel.
 - The floating avatar starts in the lower left corner. End a leading column with the `avatar-room` utility. `Workspace`, `Split` and `Reader` already do.
 - Start with a dominant object and its nearest relationships. Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.

@@ -2,6 +2,7 @@
 import { resolve, dirname } from "node:path"
 import { buildUI } from "./build-ui.ts"
 import { buildTools } from "./build-tools.ts"
+import type { Capability } from "./build-tools.ts"
 
 export async function buildBaba(dir: string) {
   const html = resolve(dir, "index.html")
@@ -11,9 +12,9 @@ export async function buildBaba(dir: string) {
 }
 if (import.meta.main) {
   const folders = process.argv.slice(2)
-  const approved: Record<string, ("audit" | "retention" | "sealed")[]> = {
+  const approved: Record<string, Capability[]> = {
     "examples/repository": [],
-    "examples/diagnostics": ["audit", "retention"],
+    "examples/diagnostics": ["audit", "retention", "threads", "notes"],
   }
   for (const [pkg, capabilities] of Object.entries(approved)) {
     if (!folders.length || folders.some((dir) => resolve(dir).startsWith(resolve(pkg, "babas") + "/")))

@@ -1,6 +1,6 @@
 // Diagnostics groups failures and never blames a tool for a caller that left.
 import { expect, test } from "bun:test"
-import { problems, versions } from "../../examples/diagnostics/babas/diagnostics/problems.ts"
+import { problems, versions } from "../../examples/diagnostics/babas/diagnostics/calls.ts"
 
 const now = Date.parse("2026-01-02T12:00:00Z")
 function call(minutes: number, Operation: string, Outcome: string, Version = "v1") {

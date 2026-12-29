@@ -27,6 +27,7 @@ type installation struct {
 type Apps struct {
 	Root, Data  string
 	Audit       *Store
+	Threads     Threads
 	tools       map[string]operation
 	installed   map[string]installation
 	routes      map[string]string
