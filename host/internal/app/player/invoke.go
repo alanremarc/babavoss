@@ -84,6 +84,9 @@ func (p *Player) invoke(ctx context.Context, e evidence, tree, name, version str
 	result, err = p.Execute(ctx, tool, tree, e.ID, input)
 	if err != nil {
 		switch {
+		// The caller left before a result arrived. Nothing failed at the source.
+		case errors.Is(ctx.Err(), context.Canceled):
+			return fail("cancelled")
 		case errors.Is(err, domain.ErrToolDenied):
 			return fail("access_denied")
 		case errors.Is(err, domain.ErrRevisionConflict):

@@ -77,7 +77,11 @@ func TestInvoke(t *testing.T) {
 	check(call("v1", good), "invalid_result")
 	ops.result = ""
 	check(call("v1", good), "execution_failed")
-	if len(db.values) != 12 {
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	_, err = p.fromBaba(left, "browser", "project/repository/github", name, "v1", json.RawMessage(good))
+	check(err, "cancelled")
+	if len(db.values) != 13 {
 		t.Fatal(len(db.values))
 	}
 	for k, v := range db.values {

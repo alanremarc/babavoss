@@ -86,7 +86,7 @@ Each authorized or rejected call records an attempt in the private store. The en
 
 ## Extended sources and effects
 
-A fixed GitHub GET endpoint belongs to the reviewed skill. The host fixes the service origin and read method and interpolates only a validated positive numeric ID. The skill projects the response into its output contract. Observers select an approved read by exact match on a framing field, with an explicit default. No observer can request a write.
+A fixed GitHub GET endpoint belongs to the reviewed skill. The host fixes the service origin and read method and interpolates only a validated positive numeric ID. The skill projects the response into its output contract. Observers select an approved read by the presence or exact value of a framing field, with an explicit default. No observer can request a write.
 
 An audit snapshot is scoped by installation. Access to audit reads, retention changes and sealed revisions uses additional sibling grant files named `<package>.<capability>.sha256` for `audit`, `retention` and `sealed`. The development build explicitly selects these grants per package. Registered projects cannot inherit the development notebook.
 

@@ -78,7 +78,7 @@ export interface Package {
       checkout?: boolean
       retain?: boolean
       observe?: string
-      observeWhen?: { field: string; equals: string; tool: string }[]
+      observeWhen?: { field: string; equals?: string; tool: string }[]
     }
   >
   tools: Record<string, { spec: Contract; run: (input: never, snapshot: never) => unknown }>

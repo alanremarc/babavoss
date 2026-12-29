@@ -30,7 +30,7 @@ Raw arguments, results, environment variables, credentials, private drafts and u
 
 ## Feedback into a skill
 
-The Diagnostics baba groups failures by operation, version and reason. A framing can narrow the list to a single invocation or related job. The agent can inspect that evidence without reading the UI.
+The Diagnostics baba groups failures by operation and reason into problems. A problem has recovered when a later call of the same operation succeeded. Its detail compares versions. A framing can select a problem or a single invocation. The agent can inspect that evidence without reading the UI.
 
 Repeated validation failures can expose an ambiguous parameter or a stale example in `SKILL.md`. Repeated exits on one codec can expose an implementation defect. A comparison across versions can reveal whether the failure rate changed, provided the sample and missing evidence are visible.
 
@@ -40,4 +40,4 @@ Tool fixes and instruction changes live in the skill's source history. The audit
 
 Diagnostics is a separately approved skill. Its history includes the selected project and its worktrees. A personal installation has its own scope. The read and retention capabilities require distinct digest grants in addition to the package grant. Refresh reads a bounded snapshot and never replays an invocation. Inspection calls are audited too. The snapshot excludes the call currently reading it.
 
-The default window holds the latest 1,000 records per scope. The retention tool accepts an integer from 100 through 2,000. Reducing the limit prunes older audit records immediately and leaves bookmarks, observations and sealed history intact. A started record with no final outcome is unconfirmed. The history contains no raw exception, request or response body.
+The default window holds the latest 1,000 records per scope. The retention tool accepts an integer from 100 through 2,000. Reducing the limit prunes older audit records immediately and leaves bookmarks, observations and sealed history intact. A started record with no final outcome is unconfirmed. A call its caller abandoned is `cancelled` and counts as neither success nor problem. The history contains no raw exception, request or response body.

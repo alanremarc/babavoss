@@ -170,6 +170,10 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			}
 		}
 		if err != nil {
+			// Leaving during a refresh says nothing about the view itself.
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			if e := p.Data.Save("stale", r.URL, err.Error()); e != nil {
 				return nil, e
 			}

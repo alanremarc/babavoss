@@ -2,8 +2,10 @@
 package local
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,6 +70,14 @@ func TestDiscoveryAndObservation(t *testing.T) {
 	observed, e := a.Observe(t.Context(), "project/news/report", map[string]any{"q": []string{"first", "second"}}, nil)
 	if e != nil || observed.Title != "first,second:undefined" {
 		t.Fatal(observed, e)
+	}
+	if _, e = evaluate(t.Context(), `function observe(){throw Error("Issue outside current sample")}`, nil, nil); e == nil || e.Error() != "Issue outside current sample" {
+		t.Fatal(e)
+	}
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	if _, e = evaluate(left, "function observe(){return {}}", nil, nil); !errors.Is(e, errInterrupted) {
+		t.Fatal(e)
 	}
 	if _, e = evaluate(t.Context(), "function observe(){return {}}", nil, nil); e == nil {
 		t.Fatal("missing attention")

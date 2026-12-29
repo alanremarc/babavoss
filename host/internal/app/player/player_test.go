@@ -63,6 +63,12 @@ func TestRefreshAndReadingAreIndependent(t *testing.T) {
 	if string(previous) != string(db.values["observation"+address]) || db.values["stale"+address] == nil {
 		t.Fatal("lost prior result")
 	}
+	delete(db.values, "stale"+address)
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	if _, e := p.Run(left, domain.Request{Entry: domain.Entry{URL: address}, Op: "observe"}); e == nil || db.values["stale"+address] != nil {
+		t.Fatal("leaving marked the view as failed")
+	}
 	app.err = nil
 	app.value = domain.Observation{Title: "Second", Attention: []domain.Signal{{Key: "1", Reason: "Review", URL: address}}}
 	if _, e := call("observe", nil); e != nil {
