@@ -1,7 +1,7 @@
 // Badge primitive: a small pill for a state or a count
 
 import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { Slot } from "radix-ui"
 import { cn } from "./cn.ts"
 
@@ -23,12 +23,16 @@ const badgeVariants = cva(
   }
 )
 
+/** A small pill for a state or a count. */
 function Badge({
   className,
   variant = "secondary",
   asChild = false,
   ...props
-}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+}: React.ComponentProps<"span"> & {
+  variant?: "default" | "secondary" | "destructive" | "warning" | "outline"
+  asChild?: boolean
+}) {
   const Comp = asChild ? Slot.Root : "span"
 
   return (

@@ -1,8 +1,7 @@
 // Compact keyboard and pointer affordances shared by the HUD and isolated React roots.
-import type { ReactElement, ReactNode } from "react"
+import type { ComponentType, ReactElement, ReactNode } from "react"
 import { useState, useRef } from "react"
 import { ContextMenu, Tooltip } from "radix-ui"
-import type { LucideIcon } from "lucide-react"
 import { cn } from "./cn.ts"
 
 export function Hints({ children }: { children?: ReactNode }) {
@@ -13,6 +12,7 @@ export function Hints({ children }: { children?: ReactNode }) {
   )
 }
 
+/** Says what a control does when the pointer or the focus rests on it. */
 export function Hint({ label, shortcut, children }: { label: string; shortcut?: string; children: ReactElement }) {
   return (
     <Tooltip.Root>
@@ -33,11 +33,12 @@ export function Hint({ label, shortcut, children }: { label: string; shortcut?: 
 
 export interface MenuAction {
   label: string
-  icon: LucideIcon
+  icon: ComponentType<{ className?: string }>
   run: () => void
   divider?: boolean
 }
 
+/** Secondary actions on right click and Shift+F10. `actions` gets the element they were asked on. */
 export function ActionMenu({
   children,
   actions,

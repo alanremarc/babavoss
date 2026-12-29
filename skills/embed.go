@@ -4,6 +4,7 @@ package skills
 import "embed"
 
 //go:embed voss/SKILL.md voss-install/SKILL.md voss-install/references/*.md voss-install/scripts/*.sh
-//go:embed babavoss/SKILL.md babavoss/references/*.md babavoss/assets/*/*.html babavoss/assets/*/*.tsx babavoss/assets/*/*.json
+//go:embed babavoss/SKILL.md babavoss/references/*.md babavoss/assets/*/*.tsx babavoss/assets/*/*.json
+//go:embed babavoss/references/voss.d.ts babavoss/babas/design-system/*.tsx babavoss/babas/design-system/*.ts babavoss/babas/design-system/*.json babavoss/babas/design-system/examples/*.tsx
 //go:embed skill-writer/SKILL.md skill-writer/references/*.md
 var Files embed.FS

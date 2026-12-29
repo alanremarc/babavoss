@@ -127,16 +127,16 @@ esac
       const project = join(home, "my books")
       const demo = join(project, "skills/editor/babas/documents")
       mkdirSync(demo, { recursive: true })
-      copyFileSync(join(skills, "babavoss/assets/starter/index.html"), join(demo, "index.html"))
-      for (const layout of ["levels", "starter", "reader"]) {
-        for (const file of ["main.tsx", "index.html", "views.json", "assets/build/app.js", "assets/build/app.css"])
+      copyFileSync(join(skills, "babavoss/assets/levels/main.tsx"), join(demo, "main.tsx"))
+      for (const layout of ["levels", "reader"]) {
+        for (const file of ["main.tsx", "views.json"])
           expect(existsSync(join(skills, "babavoss/assets", layout, file))).toBe(true)
       }
       manage("add", "atlas", project)
       expect(run([installed, "list"])).toContain("/atlas/documents")
       expect(run(["bash", driver, "add", "personal", project], false)).toContain("unique project scope")
       manage("remove", "atlas")
-      expect(existsSync(join(demo, "index.html"))).toBe(true)
+      expect(existsSync(join(demo, "main.tsx"))).toBe(true)
       expect(run([installed, "list"]).trim().split("\n")).toEqual([`http://127.0.0.1:${port}/\tBaba Voss`])
       const personal = join(data, "skills/personal/babas/page")
       mkdirSync(personal, { recursive: true })

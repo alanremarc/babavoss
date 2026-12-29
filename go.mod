@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/evanw/esbuild v0.28.2
 	github.com/fastschema/qjs v0.0.6
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/ncruces/go-sqlite3 v0.39.0

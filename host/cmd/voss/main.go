@@ -63,19 +63,7 @@ func run() error {
 		if err := os.Mkdir(os.Args[2], 0700); err != nil {
 			return err
 		}
-		if err := os.CopyFS(os.Args[2], skills.Files); err != nil {
-			return err
-		}
-		for _, layout := range []string{"levels", "starter", "reader"} {
-			assets, err := fs.Sub(hud.Files, "dist/"+layout)
-			if err != nil {
-				return err
-			}
-			if err := os.CopyFS(filepath.Join(os.Args[2], "babavoss", "assets", layout, "assets", "build"), assets); err != nil {
-				return err
-			}
-		}
-		return nil
+		return os.CopyFS(os.Args[2], skills.Files)
 	case "check-https":
 		if len(os.Args) != 3 {
 			return fmt.Errorf("usage: voss check-https <directory>")
@@ -126,6 +114,13 @@ func run() error {
 		return err
 	}
 	if err := apps.IncludeHome(home); err != nil {
+		return err
+	}
+	framework, err := fs.Sub(hud.Files, "dist/framework")
+	if err != nil {
+		return err
+	}
+	if err := apps.IncludeFramework(framework); err != nil {
 		return err
 	}
 	secure, tlsErr := local.ReadHTTPS(filepath.Join(data, "https"))

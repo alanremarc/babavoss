@@ -4,6 +4,7 @@ import type { KeyboardEvent, ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
+import { Safe } from "./layout.tsx"
 import { Mark } from "./mark.tsx"
 
 type Place = { top: number; row: string }
@@ -57,13 +58,13 @@ export function Screen({
   })
   function move(e: KeyboardEvent) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (!step || !(e.target instanceof HTMLElement) || !e.target.matches("[data-object]")) return
+    if (!step || e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.matches("[data-object]")) return
     const rows = [...pane.current!.querySelectorAll<HTMLElement>("[data-object]")]
     e.preventDefault()
     rows[rows.indexOf(e.target) + step]?.focus()
   }
   return (
-    <main ref={pane} className="pane h-dvh [scrollbar-gutter:stable_both-edges]" onKeyDown={move}>
+    <main ref={pane} className="pane h-full [scrollbar-gutter:stable_both-edges]" onKeyDown={move}>
       <div className="avatar-room mx-auto max-w-xl px-1">
         <div className="sticky top-0 z-10 flex h-11 items-center gap-1 bg-background">
           {back ? (
@@ -97,7 +98,9 @@ export function Screen({
           </p>
         )}
         <Leave value={(row) => left.set(place, { top: pane.current!.scrollTop, row })}>
-          <div className="grid gap-4">{children}</div>
+          <div className="grid gap-4">
+            <Safe key={place}>{children}</Safe>
+          </div>
         </Leave>
       </div>
     </main>

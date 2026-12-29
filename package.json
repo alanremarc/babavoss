@@ -31,11 +31,11 @@
     "format": "gofmt -w host && prettier --write --log-level warn '**/*.{ts,tsx}'",
     "test:go": "CGO_ENABLED=0 go test -count=1 ./host/... && go test -race -count=1 ./host/... && go vet ./host/...",
     "test": "bun test",
-    "build:player": "bun run build:babas && bun scripts/build-player.ts && CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w -X main.version=$npm_package_version+dev\" -o ./dist/voss ./host/cmd/voss",
+    "build:types": "bun scripts/build-types.ts",
+    "build:player": "bun run build:tools && bun run build:types && bun scripts/build-player.ts && CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w -X main.version=$npm_package_version+dev\" -o ./dist/voss ./host/cmd/voss",
     "build:legacy": "bun run build:hud && bun run build:skills && bun run build:go",
     "voss": "./dist/voss",
     "test:player": "bun scripts/test-player.ts",
-    "build:babas": "bun scripts/build-babas.ts",
     "build:tools": "bun scripts/build-tools.ts",
     "new:baba": "bun scripts/new-baba.ts",
     "note": "bun scripts/note.ts"

@@ -4,11 +4,12 @@ import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 import { cn } from "./cn.ts"
 
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+/** A small panel beside its trigger. */
+function Popover({ ...props }: { open?: boolean; onOpenChange?: (open: boolean) => void; children?: React.ReactNode }) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />
 }
 
-function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
+function PopoverTrigger({ ...props }: React.ComponentProps<"button"> & { asChild?: boolean }) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
@@ -17,7 +18,14 @@ function PopoverContent({
   align = "center",
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<"div"> & {
+  side?: "top" | "right" | "bottom" | "left"
+  align?: "start" | "center" | "end"
+  sideOffset?: number
+  collisionPadding?: number
+  onOpenAutoFocus?: (event: Event) => void
+  onCloseAutoFocus?: (event: Event) => void
+}) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content

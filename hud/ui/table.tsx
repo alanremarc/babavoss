@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cn } from "./cn.ts"
 
+/** Many objects compared by the same few facts. */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <table

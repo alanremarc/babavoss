@@ -1,8 +1,8 @@
 // Show how the work went, one object at a time: a problem, a thread where it happened, a note or a Voss call.
 import { useRef } from "react"
 import type { ReactNode } from "react"
-import { Refresh, Screen, field, mount, update, useDescription, useFrame, useResource, when } from "@voss/baba"
-import type { Patch } from "@voss/baba"
+import { Refresh, Screen, Text, field, mount, update, useDescription, useFrame, useResource, when } from "voss"
+import type { Patch } from "voss"
 import { tools } from "../../dist/client.ts"
 import { problems } from "./calls.ts"
 import { CallFacts, Retention, VossCalls } from "./history.tsx"
@@ -62,7 +62,11 @@ function Diagnostics() {
     return {
       title: operation(one.Operation),
       name: operation(one.Operation) + " · " + label,
-      detail: <span className={like && "text-destructive"}>{label}</span>,
+      detail: (
+        <Text as="span" tone={like && "danger"}>
+          {label}
+        </Text>
+      ),
       body: <CallFacts call={one} like={at("operation") ? undefined : like} />,
     }
   }

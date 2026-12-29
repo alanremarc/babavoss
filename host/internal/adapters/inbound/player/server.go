@@ -132,6 +132,12 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		serve("dist/inter.woff2")(w, r)
 	})
+	// Every compiled baba imports the framework from its opaque document. A name carries the hash of the content.
+	mux.HandleFunc("GET /_/framework/{file}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		serve("dist/framework/"+r.PathValue("file"))(w, r)
+	})
 	mux.HandleFunc("GET /_/licenses.txt", serve("dist/licenses.txt"))
 	// The opaque iframe omits cookies for module imports. Each installation
 	// has a random browser asset root. Only its public assets are CORS-readable.

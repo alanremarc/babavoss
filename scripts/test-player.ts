@@ -6,7 +6,6 @@ import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { chromium } from "playwright-core"
 import { testBrowserHome } from "./test-https.ts"
-import { buildUI } from "./build-ui.ts"
 
 const data = await mkdtemp(join(tmpdir(), "voss-browser-"))
 // Keep OS prompts off the developer's desktop. Only these test processes see this PATH.
@@ -72,12 +71,11 @@ gitFixture("init", "-b", "main")
 gitFixture("commit", "--allow-empty", "-m", "fixture")
 gitFixture("worktree", "add", "-b", "review/copy", linkedFolder)
 // Exercise every installed layout without writing to the source directory.
-for (const layout of ["levels", "starter", "reader"]) {
-  const starter = join(data, "skills", "fixture", "babas", layout)
-  const source = join(import.meta.dir, "../skills/babavoss/assets", layout)
-  await mkdir(starter, { recursive: true })
-  for (const name of ["index.html", "views.json"]) await copyFile(join(source, name), join(starter, name))
-  await buildUI(join(source, "main.tsx"), join(starter, "assets/build"), "app")
+for (const layout of ["levels", "reader"]) {
+  const copy = join(data, "skills", "fixture", "babas", layout)
+  await mkdir(copy, { recursive: true })
+  for (const name of ["main.tsx", "views.json"])
+    await copyFile(join(import.meta.dir, "../skills/babavoss/assets", layout, name), join(copy, name))
 }
 // Agent threads come from a small T3 Code history, never from the one on this machine.
 const threads = join(data, "threads.sqlite")
@@ -217,7 +215,7 @@ try {
     assert((await readFile(join(data, "prompt"), "utf8")).includes(number))
     await writeFile(choice, "remember")
     await access.click()
-    await baba.getByText("module", { exact: true }).waitFor()
+    await baba.getByText("Module", { exact: true }).waitFor()
     const switchView = page.locator("#switch")
     const stack = page.getByRole("navigation", { name: "Open babas" })
     // A pointer that jumps between frames never reports leaving the avatar, so travel there.
@@ -243,7 +241,7 @@ try {
     const dragged = await bounds(switchView)
     assert(dragged[0]! > 1200 && dragged[1]! <= 20)
     await page.reload()
-    await baba.getByText("module", { exact: true }).waitFor()
+    await baba.getByText("Module", { exact: true }).waitFor()
     assert.deepEqual(await bounds(switchView), dragged)
     await page.setViewportSize({ width: 320, height: 480 })
     const small = await bounds(switchView)
@@ -258,7 +256,7 @@ try {
       const cookies = await page.context().cookies(origin)
       assert(cookies.some((c) => c.name.startsWith("__Host-") && c.secure && c.httpOnly && c.sameSite === "Strict"))
     }
-    await baba.getByText("module", { exact: true }).click()
+    await baba.getByText("Module", { exact: true }).click()
     await baba.getByText("Loaded module").waitFor()
     // A view without a description uses the baba title. The duplicate label must not widen the HUD.
     await page.setViewportSize({ width: 390, height: 844 })
@@ -268,20 +266,44 @@ try {
       if ("agent" in window.voss) throw Error("Unexpected agent interface")
       await window.voss.hud.describe({
         title: "Module",
-        attention: [{ key: "missing", reason: "Check missing document", url: "/personal/starter?item=deleted" }],
+        attention: [{ key: "missing", reason: "Check missing document", url: "/personal/levels?document=deleted" }],
       })
     })
     await page.locator('#switch[aria-label*="Needs attention"]').waitFor()
     await menu("Check missing document")
-    await page.waitForURL("**/starter?item=deleted")
+    await page.waitForURL("**/levels?document=deleted")
     await page.setViewportSize({ width: 1280, height: 720 })
-    await baba.getByRole("button", { name: "All documents" }).click()
-    await page.waitForURL("**/personal/starter")
-    await baba.getByRole("heading", { name: "Outline" }).waitFor()
-    await baba.getByRole("button", { name: /Credits/ }).click()
-    await page.waitForURL("**/starter?item=credits")
+    await baba.getByText("No longer here").waitFor()
+    await baba.getByRole("button", { name: "Back to Projects" }).click()
+    await page.waitForURL("**/personal/levels")
+    // Every example of the design system runs.
+    await page.goto(origin + "/" + basename(process.cwd()) + "/design-system")
+    await baba.locator("[data-object=button]").waitFor()
+    const parts = await baba.locator("[data-object]").evaluateAll((rows) => rows.map((row) => row.dataset.object!))
+    for (const part of parts) {
+      await baba.locator("body").evaluate((_, part) => window.voss.frame.update({ part }, { replace: true }), part)
+      await baba.getByRole("heading", { name: "Code", exact: true }).last().waitFor()
+      const alerts = await baba.getByRole("alert").allInnerTexts()
+      assert.deepEqual(alerts, part === "safe" ? ["This part failed: No waveform"] : [], part)
+    }
+    await page.goto(origin + "/personal/levels")
+    // A baba is its source. A reload shows an edit, and a mistake shows where it is.
+    const source = join(data, "skills/fixture/babas/levels/main.tsx")
+    const code = await readFile(source, "utf8")
+    await writeFile(source, code.replace('title: "Harbor"', 'title: "Lighthouse"'))
     await page.reload()
-    await baba.getByRole("heading", { name: "Credits" }).waitFor()
+    await baba.getByRole("button", { name: /Lighthouse/ }).waitFor()
+    await writeFile(source, code.replace("const projects = [", "const projects = <"))
+    await page.reload()
+    await baba
+      .getByRole("alert")
+      .getByText(/main\.tsx:\d+:\d+/)
+      .waitFor()
+    await writeFile(source, code.replaceAll("Section", "Sectionn"))
+    await page.reload()
+    await baba.getByRole("alert").getByText("Sectionn").waitFor()
+    errors.length = 0
+    await writeFile(source, code)
     await page.goto(origin + "/personal/levels?project=atlas&document=credits")
     await baba.getByRole("heading", { level: 1, name: "Credits" }).waitFor()
     await baba.getByRole("button", { name: "Back to Atlas" }).click()
@@ -339,7 +361,7 @@ try {
     await baba.getByRole("dialog", { name: "Directory path" }).getByText(worktreePath, { exact: true }).waitFor()
     await page.keyboard.press("Escape")
     const across = baba.getByRole("region", { name: "Across studio-1" })
-    assert.equal(await across.getByRole("link", { name: "notes" }).getAttribute("href"), "/studio-1/notes")
+    assert.equal(await across.getByRole("link", { name: "Notes" }).getAttribute("href"), "/studio-1/notes")
     await baba.getByRole("link", { name: "Settings" }).click()
     await page.waitForURL("**/settings?project=studio-1%40proofs")
     await baba.getByRole("link", { name: "Home", exact: true }).click()
@@ -407,7 +429,7 @@ try {
     await findProject.press("Enter")
     await page.waitForURL("**/studio-17")
     await projects.locator('a[aria-current="page"][aria-label="studio-17"]').waitFor()
-    const notes = apps.getByRole("link", { name: "notes", exact: true })
+    const notes = apps.getByRole("link", { name: "Notes", exact: true })
     assert.equal(await notes.getAttribute("href"), "/studio-17/notes")
     await notes.click()
     await baba.getByText("studio-17", { exact: true }).waitFor()
@@ -439,17 +461,17 @@ try {
     await page.setViewportSize({ width: 1280, height: 720 })
     await projects.getByRole("link", { name: "Personal", exact: true }).press("Enter")
     await page.waitForURL("**/personal")
-    await apps.getByRole("link", { name: "module" }).waitFor()
+    await apps.getByRole("link", { name: "Module" }).waitFor()
     assert.equal(await apps.getByRole("link", { name: "Promptware" }).count(), 0)
     await choose(basename(process.cwd()))
     await page.waitForURL((u) => u.pathname === "/" + basename(process.cwd()))
     await apps.getByRole("link", { name: "Promptware" }).waitFor()
-    assert.equal(await apps.getByRole("link", { name: "module" }).count(), 0)
+    assert.equal(await apps.getByRole("link", { name: "Module" }).count(), 0)
     await page.reload()
     await apps.getByRole("link", { name: "Promptware" }).waitFor()
     await page.goBack()
     await page.waitForURL("**/personal")
-    await apps.getByRole("link", { name: "module" }).waitFor()
+    await apps.getByRole("link", { name: "Module" }).waitFor()
     await page.goto(origin + "/missing")
     await baba.getByText("Project unavailable").waitFor()
     await baba.getByRole("link", { name: "Show all" }).click()
@@ -554,7 +576,8 @@ try {
     await diagnosticsMark.waitFor()
     const marks = (row: typeof skill) => row.locator("..").locator('[data-slot="session-avatar"]')
     assert.equal(await marks(repositorySkill).count(), 1)
-    assert.equal(await marks(skill).count(), 0)
+    assert.equal(await marks(skill).count(), 1)
+    assert.equal(await marks(rail.getByRole("button", { name: "skill-writer", exact: true })).count(), 0)
     await diagnosticsMark.hover()
     await baba.getByRole("tooltip", { name: "Diagnostics" }).waitFor()
     const markShape = await diagnosticsMark.locator("svg path").first().getAttribute("d")
@@ -586,7 +609,7 @@ try {
     await baba.locator("article").getByRole("button", { name: "conventions", exact: true }).click()
     await page.waitForURL((url) => url.searchParams.get("file") === "skills/babavoss/references/conventions.md")
     assert.equal(new URL(page.url()).searchParams.has("type"), false)
-    const reference = rail.getByRole("button", { name: "Conventional Voss UI" })
+    const reference = rail.getByRole("button", { name: "Conventions" })
     await reference.and(rail.locator("button[aria-current=page]")).waitFor()
     await page.reload()
     await reference.and(rail.locator("button[aria-current=page]")).waitFor()
@@ -882,7 +905,7 @@ try {
     assert.equal(await closeDraft.count(), 1)
     page.once("dialog", (dialog) => void dialog.accept())
     await closeDraft.click()
-    await page.locator('iframe[title="module"]').waitFor({ state: "detached" })
+    await page.locator('iframe[title="Module"]').waitFor({ state: "detached" })
 
     const cli = (...args: string[]) =>
       Bun.spawnSync(["./dist/voss", ...args], {

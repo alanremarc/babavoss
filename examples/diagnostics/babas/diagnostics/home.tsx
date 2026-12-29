@@ -1,5 +1,5 @@
 // The first level: what keeps failing across threads, then the way to everything else.
-import { Picker, Row, Rows, update } from "@voss/baba"
+import { Row, Rows, Select, update } from "voss"
 import { across } from "./timeline.ts"
 import type { Row as ProblemRow } from "./timeline.ts"
 import { count, operation, reason } from "./wording.ts"
@@ -9,18 +9,13 @@ const first = 6
 
 export function Range({ value }: { value: string }) {
   return (
-    <Picker
-      aria-label="Range"
-      className="-ml-1.5 bg-transparent px-0.5 text-base hover:bg-muted"
+    <Select
+      quiet
+      label="Range"
       value={value}
-      onChange={(e) => update({ days: e.target.value === "14" ? null : e.target.value }, true)}
-    >
-      {ranges.map((days) => (
-        <option key={days} value={days}>
-          Last {days} days
-        </option>
-      ))}
-    </Picker>
+      options={ranges.map((days) => ({ value: days, label: "Last " + days + " days" }))}
+      onChange={(days) => update({ days: days === "14" ? null : days }, true)}
+    />
   )
 }
 

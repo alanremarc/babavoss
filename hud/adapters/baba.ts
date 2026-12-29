@@ -1,8 +1,10 @@
 // Mount a React baba against the host-injected SDK, keeping navigation and reads scoped to its document.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
-import type { Description, Frame, Patch } from "../contracts/sdk.ts"
+import type { BrowserSDK, Description, Frame, Patch } from "../contracts/sdk.ts"
 
-export const voss = window.voss
+/** The connection to Voss, for what the hooks below do not cover. */
+export const voss: BrowserSDK = window.voss
+/** The fields of the address. The view follows them, so Back and a copied link work. */
 export function useFrame(): Frame {
   const [frame, setFrame] = useState(() => voss.frame.current())
   useLayoutEffect(() => {
@@ -10,14 +12,17 @@ export function useFrame(): Frame {
   }, [])
   return frame
 }
+/** One field of the address as text, empty when it is not there. */
 export function field(frame: Frame, key: string) {
   const v = frame[key]
   return typeof v === "string" ? v : ""
 }
+/** Changes fields of the address. `null` removes one. `replace` keeps a gesture such as typing out of the history. */
 export function update(patch: Patch, replace = false) {
   void voss.frame.update(patch, { replace })
 }
 
+/** Names the current view for the HUD and its pins. */
 export function useDescription(frame: Frame, value: Description) {
   const serialized = JSON.stringify(value)
   useEffect(() => {
@@ -25,13 +30,14 @@ export function useDescription(frame: Frame, value: Description) {
   }, [frame, serialized])
 }
 
-interface Resource<T> {
+export interface Resource<T> {
   key: string
   data?: T
   error?: string
   busy: boolean
   waiting: boolean
 }
+/** Reads data and reads it again when `key` changes. `busy` is every read, `waiting` one slow enough to show. */
 export function useResource<T>(load: () => Promise<T>, key = "default") {
   const [reload, setReload] = useState(0)
   const [result, setResult] = useState<Resource<T>>({ key, busy: true, waiting: false })

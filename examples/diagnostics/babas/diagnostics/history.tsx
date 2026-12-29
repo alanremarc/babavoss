@@ -8,16 +8,19 @@ import {
   DialogDescription,
   DialogTitle,
   Facts,
+  Field,
   Input,
   Row,
   Rows,
   SearchField,
+  Section,
+  Text,
   clock,
   day,
   exactly,
   lasting,
   update,
-} from "@voss/baba"
+} from "voss"
 import { tools } from "../../dist/client.ts"
 import { isBad } from "./calls.ts"
 import type { Call, Problem } from "./calls.ts"
@@ -44,8 +47,7 @@ export function Retention({ limit, refresh }: { limit: number; refresh: () => vo
     <Dialog open={open} onOpenChange={setOpen}>
       <Button
         variant="ghost"
-        className="size-8 p-0 text-muted-foreground pointer-coarse:size-10"
-        aria-label="Retention"
+        size="icon"
         hint="Retention"
         onClick={() => {
           setValue(limit)
@@ -61,8 +63,7 @@ export function Retention({ limit, refresh }: { limit: number; refresh: () => vo
           Keep the latest calls for this project and its worktrees. Reducing the limit permanently removes older
           records.
         </DialogDescription>
-        <label className="grid gap-2">
-          Calls to keep
+        <Field label="Calls to keep">
           <Input
             type="number"
             min={100}
@@ -70,8 +71,12 @@ export function Retention({ limit, refresh }: { limit: number; refresh: () => vo
             value={value || ""}
             onChange={(e) => setValue(Number(e.target.value))}
           />
-        </label>
-        {error && <p role="alert">{error}</p>}
+        </Field>
+        {error && (
+          <Text role="alert" tone="danger">
+            {error}
+          </Text>
+        )}
         <Button
           disabled={busy || !Number.isInteger(value) || value < 100 || value > 2000 || value === limit}
           onClick={save}
@@ -86,7 +91,11 @@ export function Retention({ limit, refresh }: { limit: number; refresh: () => vo
 export function CallFacts({ call, like }: { call: Call; like?: Problem }) {
   return (
     <>
-      {reasons[call.Outcome] && <p className="px-2.5 text-base">{reasons[call.Outcome]![1]}</p>}
+      {reasons[call.Outcome] && (
+        <Section>
+          <Text>{reasons[call.Outcome]![1]}</Text>
+        </Section>
+      )}
       <Facts
         rows={{
           Started: exactly(call.Started),
@@ -138,9 +147,9 @@ export function VossCalls({
   const days = [...Map.groupBy(listed, (c) => day(c.Started))]
   return (
     <>
-      <div className="flex px-1">
+      <Section>
         <SearchField placeholder="Find a call" search={q} onSearch={(next) => update({ q: next || null }, true)} />
-      </div>
+      </Section>
       {!days.length && <Rows empty={empty} />}
       {days.map(([name, some], i) => (
         <Rows
@@ -155,7 +164,15 @@ export function VossCalls({
               id={c.ID}
               title={operation(c.Operation)}
               detail={caller(c)}
-              value={isBad(c, now) ? <span className="text-destructive">{outcome(c, now)}</span> : clock(c.Started)}
+              value={
+                isBad(c, now) ? (
+                  <Text as="span" tone="danger">
+                    {outcome(c, now)}
+                  </Text>
+                ) : (
+                  clock(c.Started)
+                )
+              }
               onOpen={() => update({ id: c.ID })}
             />
           ))}

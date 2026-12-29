@@ -13,11 +13,10 @@ media/
 │   └── timeline.ts
 └── babas/
     ├── editor/
-    │   ├── index.html
-    │   ├── views.json
-    │   └── assets/
+    │   ├── main.tsx
+    │   └── views.json
     └── monitor/
-        └── index.html
+        └── main.tsx
 ```
 
 | Part | Reader | Contribution |

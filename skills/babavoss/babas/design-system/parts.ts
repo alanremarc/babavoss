@@ -1,0 +1,180 @@
+// Every part of the design system with its example, once running and once as text.
+import type { ComponentType } from "react"
+import Colors from "./examples/colors.tsx"
+import colorsCode from "./examples/colors.tsx?raw"
+import Text from "./examples/text.tsx"
+import textCode from "./examples/text.tsx?raw"
+import Icons from "./examples/icons.tsx"
+import iconsCode from "./examples/icons.tsx?raw"
+import OwnPart from "./examples/own-part.tsx"
+import ownPartCode from "./examples/own-part.tsx?raw"
+import Screen from "./examples/screen.tsx"
+import screenCode from "./examples/screen.tsx?raw"
+import Reader from "./examples/reader.tsx"
+import readerCode from "./examples/reader.tsx?raw"
+import Stack from "./examples/stack.tsx"
+import stackCode from "./examples/stack.tsx?raw"
+import Inline from "./examples/inline.tsx"
+import inlineCode from "./examples/inline.tsx?raw"
+import Grid from "./examples/grid.tsx"
+import gridCode from "./examples/grid.tsx?raw"
+import Section from "./examples/section.tsx"
+import sectionCode from "./examples/section.tsx?raw"
+import Card from "./examples/card.tsx"
+import cardCode from "./examples/card.tsx?raw"
+import Scroll from "./examples/scroll.tsx"
+import scrollCode from "./examples/scroll.tsx?raw"
+import Prose from "./examples/prose.tsx"
+import proseCode from "./examples/prose.tsx?raw"
+import Code from "./examples/code.tsx"
+import codeCode from "./examples/code.tsx?raw"
+import Safe from "./examples/safe.tsx"
+import safeCode from "./examples/safe.tsx?raw"
+import Rows from "./examples/rows.tsx"
+import rowsCode from "./examples/rows.tsx?raw"
+import Facts from "./examples/facts.tsx"
+import factsCode from "./examples/facts.tsx?raw"
+import Collection from "./examples/collection.tsx"
+import collectionCode from "./examples/collection.tsx?raw"
+import JumpList from "./examples/jump-list.tsx"
+import jumpListCode from "./examples/jump-list.tsx?raw"
+import Table from "./examples/table.tsx"
+import tableCode from "./examples/table.tsx?raw"
+import BarChart from "./examples/bar-chart.tsx"
+import barChartCode from "./examples/bar-chart.tsx?raw"
+import Status from "./examples/status.tsx"
+import statusCode from "./examples/status.tsx?raw"
+import Badge from "./examples/badge.tsx"
+import badgeCode from "./examples/badge.tsx?raw"
+import Mark from "./examples/mark.tsx"
+import markCode from "./examples/mark.tsx?raw"
+import Button from "./examples/button.tsx"
+import buttonCode from "./examples/button.tsx?raw"
+import Select from "./examples/select.tsx"
+import selectCode from "./examples/select.tsx?raw"
+import Segmented from "./examples/segmented.tsx"
+import segmentedCode from "./examples/segmented.tsx?raw"
+import Switch from "./examples/switch.tsx"
+import switchCode from "./examples/switch.tsx?raw"
+import Field from "./examples/field.tsx"
+import fieldCode from "./examples/field.tsx?raw"
+import SearchField from "./examples/search-field.tsx"
+import searchFieldCode from "./examples/search-field.tsx?raw"
+import Refresh from "./examples/refresh.tsx"
+import refreshCode from "./examples/refresh.tsx?raw"
+import Dialog from "./examples/dialog.tsx"
+import dialogCode from "./examples/dialog.tsx?raw"
+import Popover from "./examples/popover.tsx"
+import popoverCode from "./examples/popover.tsx?raw"
+import Hint from "./examples/hint.tsx"
+import hintCode from "./examples/hint.tsx?raw"
+import ActionMenu from "./examples/action-menu.tsx"
+import actionMenuCode from "./examples/action-menu.tsx?raw"
+
+export interface Part {
+  id: string
+  title: string
+  Example: ComponentType
+  code: string
+  /** The exports it shows, by their names in voss.d.ts. The first one says what the part is for. */
+  names: readonly string[]
+  purpose?: string
+  /** A layout fills its place, so the example needs a height. */
+  height?: number
+}
+
+export const groups: Readonly<Record<string, readonly Part[]>> = {
+  Foundations: [
+    {
+      id: "colors",
+      title: "Colors",
+      Example: Colors,
+      code: colorsCode,
+      names: [],
+      purpose: "Every color of the theme, in both palettes, as a CSS variable.",
+    },
+    { id: "text", title: "Text", Example: Text, code: textCode, names: ["Text"] },
+    {
+      id: "icons",
+      title: "Icons",
+      Example: Icons,
+      code: iconsCode,
+      names: [],
+      purpose: "Any icon of Lucide. A baba carries only those it uses.",
+    },
+    {
+      id: "own-part",
+      title: "Your own part",
+      Example: OwnPart,
+      code: ownPartCode,
+      names: [],
+      purpose: "Plain React and CSS go between any two parts. The theme is there as variables.",
+    },
+  ],
+  Layouts: [
+    { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen"], height: 380 },
+    { id: "reader", title: "Reader", Example: Reader, code: readerCode, names: ["Reader"], height: 380 },
+  ],
+  Arrangement: [
+    { id: "stack", title: "Stack", Example: Stack, code: stackCode, names: ["Stack"] },
+    { id: "inline", title: "Inline", Example: Inline, code: inlineCode, names: ["Inline"] },
+    { id: "grid", title: "Grid", Example: Grid, code: gridCode, names: ["Grid"] },
+    { id: "section", title: "Section", Example: Section, code: sectionCode, names: ["Section"] },
+    { id: "card", title: "Card", Example: Card, code: cardCode, names: ["Card"] },
+    { id: "scroll", title: "Scroll", Example: Scroll, code: scrollCode, names: ["Scroll"] },
+    { id: "prose", title: "Prose", Example: Prose, code: proseCode, names: ["Prose"] },
+    { id: "code", title: "Code", Example: Code, code: codeCode, names: ["Code"] },
+    { id: "safe", title: "Safe", Example: Safe, code: safeCode, names: ["Safe"] },
+  ],
+  Objects: [
+    { id: "rows", title: "Rows", Example: Rows, code: rowsCode, names: ["Rows", "Row"] },
+    { id: "facts", title: "Facts", Example: Facts, code: factsCode, names: ["Facts"] },
+    { id: "collection", title: "Collection", Example: Collection, code: collectionCode, names: ["Collection"] },
+    { id: "jump-list", title: "JumpList", Example: JumpList, code: jumpListCode, names: ["JumpList"] },
+    {
+      id: "table",
+      title: "Table",
+      Example: Table,
+      code: tableCode,
+      names: ["Table", "TableHead", "TableRow", "TableCell"],
+    },
+    { id: "bar-chart", title: "BarChart", Example: BarChart, code: barChartCode, names: ["BarChart"] },
+    { id: "status", title: "Status", Example: Status, code: statusCode, names: ["Status"] },
+    { id: "badge", title: "Badge", Example: Badge, code: badgeCode, names: ["Badge"] },
+    { id: "mark", title: "Mark", Example: Mark, code: markCode, names: ["Mark"] },
+  ],
+  Controls: [
+    { id: "button", title: "Button", Example: Button, code: buttonCode, names: ["Button"] },
+    { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
+    { id: "segmented", title: "Segmented", Example: Segmented, code: segmentedCode, names: ["Segmented"] },
+    { id: "switch", title: "Switch", Example: Switch, code: switchCode, names: ["Switch"] },
+    {
+      id: "field",
+      title: "Field",
+      Example: Field,
+      code: fieldCode,
+      names: ["Field", "Input", "Textarea"],
+      purpose: "Names the one control inside it. Input takes one line, Textarea several.",
+    },
+    { id: "search-field", title: "SearchField", Example: SearchField, code: searchFieldCode, names: ["SearchField"] },
+    { id: "refresh", title: "Refresh", Example: Refresh, code: refreshCode, names: ["Refresh"] },
+  ],
+  "On demand": [
+    {
+      id: "dialog",
+      title: "Dialog",
+      Example: Dialog,
+      code: dialogCode,
+      names: ["Dialog", "DialogContent", "DialogTitle", "DialogDescription"],
+    },
+    {
+      id: "popover",
+      title: "Popover",
+      Example: Popover,
+      code: popoverCode,
+      names: ["Popover", "PopoverTrigger", "PopoverContent"],
+    },
+    { id: "hint", title: "Hint", Example: Hint, code: hintCode, names: ["Hint"] },
+    { id: "action-menu", title: "ActionMenu", Example: ActionMenu, code: actionMenuCode, names: ["ActionMenu"] },
+  ],
+}

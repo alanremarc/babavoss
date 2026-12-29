@@ -1,19 +1,19 @@
 // Bundle browser code, local typography and licenses for the standalone Voss binary.
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
+import { buildFramework } from "./build-framework.ts"
 import { buildUI } from "./build-ui.ts"
 
 const hud = resolve(import.meta.dir, "../hud")
 const outdir = resolve(hud, "dist")
 await mkdir(outdir, { recursive: true })
+for (const name of await readdir(outdir)) if (name !== ".gitkeep") await rm(resolve(outdir, name), { recursive: true })
 await buildUI(resolve(hud, "views/player.tsx"), outdir, "player")
 const home = resolve(hud, "babas/home")
 await buildUI(resolve(home, "main.tsx"), resolve(outdir, "home/assets/build"), "app")
 for (const file of ["index.html", "views.json"]) await copyFile(resolve(home, file), resolve(outdir, "home", file))
-for (const layout of ["levels", "starter", "reader"]) {
-  await buildUI(resolve(hud, "../skills/babavoss/assets", layout, "main.tsx"), resolve(outdir, layout), "app")
-}
+await buildFramework(resolve(outdir, "framework"))
 const built = await Bun.build({
   entrypoints: [resolve(hud, "adapters/sdk.ts"), resolve(hud, "ui/ui.js")],
   naming: "[name].[ext]",

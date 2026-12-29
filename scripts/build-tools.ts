@@ -96,10 +96,16 @@ export async function buildTools(folder: string, checkout = false, capabilities:
   console.log("Built tools", pkg, digest)
 }
 
+// The tools of this repository, with the sources each package may read.
+const approved: Record<string, Capability[]> = {
+  "examples/repository": [],
+  "examples/diagnostics": ["audit", "retention", "threads", "notes"],
+}
 if (import.meta.main) {
   const args = process.argv.slice(2)
   const checkout = args[0] === "--checkout"
   if (checkout) args.shift()
-  if (!args.length) throw Error("Expected at least one trusted skill folder")
+  if (!args.length)
+    for (const [folder, capabilities] of Object.entries(approved)) await buildTools(folder, true, capabilities)
   for (const folder of args) await buildTools(folder, checkout)
 }

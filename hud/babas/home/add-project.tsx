@@ -1,7 +1,7 @@
 // Home reviews a native folder selection and confirms its public project name.
 import { useEffect, useState } from "react"
 import { FolderOpen, LoaderCircle } from "lucide-react"
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, voss } from "@voss/baba"
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, voss } from "voss"
 
 interface Choice {
   selection?: string

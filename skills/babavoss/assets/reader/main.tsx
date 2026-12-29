@@ -1,6 +1,20 @@
 // Browse a field guide and reopen a section by its stable identifier.
 import { useLayoutEffect, useRef } from "react"
-import { Button, Collection, JumpList, Reader, field, mount, update, useDescription, useFrame } from "@voss/baba"
+import {
+  Button,
+  Collection,
+  JumpList,
+  Prose,
+  Reader,
+  Scroll,
+  Stack,
+  Text,
+  field,
+  mount,
+  update,
+  useDescription,
+  useFrame,
+} from "voss"
 
 const walks = [
   {
@@ -51,11 +65,11 @@ function Guide() {
           }}
         />
       )}
-      toolbar={<span className="flex-1 truncate font-medium">Field guide</span>}
+      toolbar={<Text strong>Field guide</Text>}
       outline={
         walk &&
         ((close) => (
-          <div className="pane">
+          <Scroll>
             <JumpList
               id="sections"
               title="On this page"
@@ -66,33 +80,33 @@ function Guide() {
                 update({ walk: walk.id, section })
               }}
             />
-          </div>
+          </Scroll>
         ))
       }
     >
-      <div ref={pane} className="pane flex-1">
-        <article className="mx-auto max-w-[680px] px-5 pt-10 pb-24">
-          <h1 className="text-2xl font-semibold">{walk?.title ?? "Walk unavailable"}</h1>
+      <Scroll ref={pane}>
+        <Prose>
+          <h1>{walk?.title ?? "Walk unavailable"}</h1>
           {(!walk || (section && !passage)) && (
-            <div role="status">
-              {walk && <p className="mt-4">Section unavailable</p>}
-              <Button className="mt-4" variant="outline" onClick={() => update({ walk: null, section: null })}>
+            <Stack align="start">
+              {walk && <Text role="status">Section unavailable</Text>}
+              <Button variant="outline" onClick={() => update({ walk: null, section: null })}>
                 Return to the guide
               </Button>
-            </div>
+            </Stack>
           )}
           {walk?.sections.map((item) => (
             <section
               key={item.id}
               aria-current={item === passage ? "location" : undefined}
-              className="mt-8 scroll-m-6 aria-[current=location]:text-selection"
+              style={{ color: item === passage ? "var(--selection)" : undefined, scrollMargin: 24 }}
             >
-              <h2 className="text-lg font-medium">{item.title}</h2>
-              <p className="mt-2 text-[14px] leading-6 text-foreground">{item.text}</p>
+              <h2>{item.title}</h2>
+              <p>{item.text}</p>
             </section>
           ))}
-        </article>
-      </div>
+        </Prose>
+      </Scroll>
     </Reader>
   )
 }

@@ -1,5 +1,5 @@
 // One agent thread: everything that failed in it, and the notes it left.
-import { Row, Rows, update } from "@voss/baba"
+import { Row, Rows, update } from "voss"
 import { NoteRow } from "./notes.tsx"
 import type { Note } from "./notes.tsx"
 import type { Thread as Failed } from "./timeline.ts"

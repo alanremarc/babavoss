@@ -1,32 +1,34 @@
 // Keep the work mounted as the library and outline move between rails and dialogs.
-import { useMemo, useState, useSyncExternalStore } from "react"
-import type { ReactNode } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
+import type { ComponentType, ReactNode, RefObject } from "react"
 import { ListTree, PanelLeft } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
 import { Dialog as Primitive } from "radix-ui"
 import { Button } from "./button.tsx"
 import { Dialog, DialogContent, DialogTitle } from "./dialog.tsx"
 import { cn } from "./cn.ts"
 
+/** Draws a panel. `close` dismisses it on a narrow screen and does nothing beside the document. */
 type Panel = (close: () => void) => ReactNode
-function useWide(width: number) {
-  const media = useMemo(() => window.matchMedia("(min-width: " + width + "px)"), [width])
-  return useSyncExternalStore(
-    (notify) => {
-      media.addEventListener("change", notify)
-      return () => media.removeEventListener("change", notify)
-    },
-    () => media.matches
-  )
+/** The width of the reader itself, which can stand in a part of the page. */
+function useWidth(ref: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const measure = () => setWidth(ref.current!.clientWidth)
+    const observer = new ResizeObserver(measure)
+    measure()
+    observer.observe(ref.current!)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
 }
 
-function PanelButton({ label, icon: Icon, panel }: { label: string; icon: LucideIcon; panel: Panel }) {
+function PanelButton({ label, icon: Icon, panel }: { label: string; icon: ComponentType; panel: Panel }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Primitive.Trigger asChild>
-        <Button variant="ghost" aria-label={label} className="size-9 p-0">
-          <Icon className="size-4" />
+        <Button variant="ghost" size="icon" aria-label={label}>
+          <Icon />
         </Button>
       </Primitive.Trigger>
       <DialogContent aria-describedby={undefined} className="flex h-[80dvh] flex-col gap-3">
@@ -38,6 +40,7 @@ function PanelButton({ label, icon: Icon, panel }: { label: string; icon: Lucide
 }
 
 const stayOpen = () => {}
+/** A document in the middle, a library beside it and an outline. On a narrow screen both move behind buttons. */
 export function Reader({
   navigation,
   navigationLabel,
@@ -55,10 +58,12 @@ export function Reader({
   toolbar: ReactNode
   children: ReactNode
 }) {
-  const showNav = useWide(800)
-  const showOutline = useWide(1120)
+  const root = useRef<HTMLElement>(null)
+  const width = useWidth(root)
+  const showNav = width >= 800
+  const showOutline = width >= 1120
   return (
-    <main className="mx-auto flex h-dvh max-w-[1560px]">
+    <main ref={root} className="mx-auto flex h-full max-w-[1560px]">
       {showNav && (
         <nav
           aria-label={navigationLabel}
@@ -78,7 +83,7 @@ export function Reader({
           )}
         >
           {!showNav && <PanelButton label={navigationLabel} icon={PanelLeft} panel={navigation} />}
-          {toolbar}
+          <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">{toolbar}</div>
           {outline && !showOutline && <PanelButton label={outlineLabel} icon={ListTree} panel={outline} />}
         </header>
         <div className="flex min-h-0 flex-1">
@@ -94,6 +99,7 @@ export function Reader({
   )
 }
 
+/** Links to the parts of a document. */
 export function JumpList({
   id,
   title,

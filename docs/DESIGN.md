@@ -50,7 +50,8 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | **Tool** | A named operation with a typed contract and an implementation. The contract describes inputs, results and the meaning of success. |
 | **Invocation** | One attempt by a caller to use a tool in a scope. A longer operation may span many invocations. |
 | **Resource** | Something the work refers to or changes. Its owning system defines its identity, revisions and recovery. |
-| **Baba** | A human-facing web application with an `index.html` entrypoint. |
+| **Baba** | A human-facing web application. Its entrypoint is `main.tsx`, which Voss compiles, or a ready `index.html`. |
+| **Framework** | The components, hooks and theme that Voss serves to every compiled baba under the name `voss`. |
 | **Framing** | The choice of perspective encoded in a URL. The decoded fields form a **frame**. A **view** is what the baba presents for that frame. |
 | **Voss** | The personal environment that hosts babas, exposes tools and records invocations. The **host** mediates access. The **HUD** provides navigation. |
 | **Registry** | The mapping from names to installed code. A **scope** selects a personal collection or registered **project**, optionally a Git **worktree**. |

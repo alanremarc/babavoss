@@ -1,54 +1,15 @@
 // One problem: the days it happened on, then the threads or the calls where it did.
-import { Bar, BarChart, XAxis } from "recharts"
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  Row,
-  Rows,
-  clock,
-  day,
-  exactly,
-  update,
-  when,
-} from "@voss/baba"
+import { BarChart, Row, Rows, Section, Text, clock, day, exactly, update, when } from "voss"
 import type { Problem } from "./calls.ts"
 import { perDay } from "./timeline.ts"
 import type { AgentProblem, Day } from "./timeline.ts"
 import { caller, reasons } from "./wording.ts"
 
 const first = 8
-const noon = (date: string) => day(date + "T12:00:00")
 
 function Daily({ days, values }: { days: readonly Day[]; values: readonly number[] }) {
-  // Four dates fit beside each other at 320 px, counted back from today.
-  const every = Math.ceil(days.length / 4)
   return (
-    <ChartContainer
-      role="img"
-      aria-label="Calls per day"
-      config={{ calls: { label: "Calls", color: "var(--chart-1)" } }}
-      className="h-20"
-    >
-      <BarChart
-        accessibilityLayer
-        data={days.map((d, i) => ({ day: d.day, calls: values[i] ?? 0 }))}
-        margin={{ top: 4, right: 10, bottom: 0, left: 10 }}
-        barCategoryGap="15%"
-      >
-        <XAxis
-          dataKey="day"
-          axisLine={{ stroke: "var(--border)" }}
-          tickLine={false}
-          height={20}
-          tickMargin={4}
-          interval={0}
-          tickFormatter={(date: string, i: number) => ((days.length - 1 - i) % every ? "" : noon(date))}
-        />
-        <ChartTooltip isAnimationActive={false} content={<ChartTooltipContent title={noon} />} />
-        <Bar dataKey="calls" fill="var(--color-calls)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-      </BarChart>
-    </ChartContainer>
+    <BarChart label="Calls" data={days.map((d, i) => ({ name: day(d.day + "T12:00:00"), value: values[i] ?? 0 }))} />
   )
 }
 
@@ -87,15 +48,15 @@ export function ProblemCalls({ problem, days, all, onMore }: More & { problem: P
   const calls = all ? problem.calls : problem.calls.slice(0, first)
   return (
     <>
-      <p className="px-2.5 text-base">
+      <Section>
         {problem.recovered ? (
-          <span className="text-success" title={exactly(problem.recovered.Started)}>
+          <Text tone="success" title={exactly(problem.recovered.Started)}>
             Working again since {when(problem.recovered.Started)}
-          </span>
+          </Text>
         ) : (
-          reasons[problem.outcome]?.[1]
+          <Text>{reasons[problem.outcome]?.[1]}</Text>
         )}
-      </p>
+      </Section>
       <Daily
         days={days}
         values={perDay(

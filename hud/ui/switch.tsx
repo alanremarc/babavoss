@@ -4,7 +4,14 @@ import * as React from "react"
 import { Switch as SwitchPrimitive } from "radix-ui"
 import { cn } from "./cn.ts"
 
-function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
+/** A setting that is on or off. */
+function Switch({
+  className,
+  ...props
+}: React.ComponentProps<"button"> & {
+  checked?: boolean
+  onCheckedChange?: (checked: boolean) => void
+}) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"

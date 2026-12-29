@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react"
 import type { MouseEvent } from "react"
 import { ArrowLeft, ArrowUpRight, RefreshCw, PanelLeft } from "lucide-react"
-import { Button, cn, mount, update, useDescription, useFrame, useResource, voss } from "@voss/baba"
+import { Button, cn, mount, update, useDescription, useFrame, useResource, voss } from "voss"
 import { homeAddress } from "../../core/view-path.ts"
 import { ViewPicker, viewMenu } from "../../ui/view-picker.tsx"
 import { ProjectNavigation } from "../../ui/project-navigation.tsx"

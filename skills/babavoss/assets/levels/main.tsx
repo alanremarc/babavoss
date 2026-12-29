@@ -1,5 +1,5 @@
 // Projects, one project, one document: a level per object, in one column at every width.
-import { Facts, Row, Rows, Screen, field, mount, update, useDescription, useFrame } from "@voss/baba"
+import { Facts, Row, Rows, Screen, Section, Text, field, mount, update, useDescription, useFrame } from "voss"
 
 const projects = [
   { id: "atlas", title: "Atlas", owner: "Mira" },
@@ -30,7 +30,11 @@ function Projects() {
         detail={document?.state ?? "No longer here"}
         back={{ label: at ? (project?.title ?? "Project") : "Projects", onClick: () => update({ document: null }) }}
       >
-        {document && <p className="max-w-prose px-2.5 text-[0.9375rem]/relaxed">{document.text}</p>}
+        {document && (
+          <Section>
+            <Text size="read">{document.text}</Text>
+          </Section>
+        )}
       </Screen>
     )
   if (at)

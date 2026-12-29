@@ -25,9 +25,7 @@
     ],
     "paths": {
       "@voss/tools": ["./hud/contracts/tools.ts"],
-      "@voss/baba": [
-        "./hud/baba.ts"
-      ]
+      "voss": ["./hud/baba.ts"]
     }
   },
   "include": [
@@ -43,6 +41,7 @@
     "skills/babavoss/assets/*/**/*.tsx"
   ],
   "exclude": [
+    "skills/babavoss/references/**",
     "**/node_modules/**",
     "**/dist/**"
   ]

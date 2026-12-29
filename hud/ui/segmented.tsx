@@ -19,6 +19,7 @@ export interface SegmentedProps<T extends string> {
   readonly className?: string
 }
 
+/** One choice out of a few, all in view. */
 export function Segmented<T extends string>({
   label,
   value,

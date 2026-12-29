@@ -2,7 +2,7 @@
 
 # Babas, framing and the SDK
 
-The smallest baba is a browser-ready `index.html`. A static report, a document reader and an editor used throughout the day share this entrypoint. The browser owns rendering and gestures. Voss supplies a stable address, navigation and access to authorized operations.
+The smallest baba is one file, `main.tsx` or `index.html`. A static report, a document reader and an editor used throughout the day start the same way. The browser owns rendering and gestures. Voss supplies a stable address, navigation and access to authorized operations.
 
 ## Framing
 
@@ -26,6 +26,19 @@ The path selects an installation through the [registry](skills.md#names-and-scop
 A URL normally resolves against current data. A fixed revision is possible when the source retains it and the baba's vocabulary includes it. A large selection can reference a saved collection. Missing selections stay unresolved. An invalid filter cannot silently widen an edit. Opening a link or traversing history never commits a domain edit.
 
 Only shareable framing belongs in the URL. A private notebook can expose the whole notebook as a destination while keeping individual notes, searches and drafts inside the unlocked document.
+
+## From source to view
+
+| Entrypoint | What Voss serves | What it can use |
+| --- | --- | --- |
+| `main.tsx` | One HTML document with the compiled code and styles in it, made when the baba opens | The [framework](../../hud/baba.ts), React, any Lucide icon, CSS, and npm packages installed in the project |
+| `index.html` | The file as it is, with the public files under `assets/` | Anything a browser runs in the sandbox |
+
+`index.html` wins when both exist. A baba composes the framework freely. Its parts are React components, so own components and packages stand between them. The theme is available as CSS variables.
+
+The imports `voss`, `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` resolve to modules that Voss serves. Every baba on an instance therefore runs the same version of the framework and one copy of React, including for packages that bring their own. The other imports are compiled into the document. Icons arrive one by one.
+
+Compilation reads the files on each opening and keeps no result. It removes types without checking them. It reads only files inside the project, or inside the personal skills folder. A mistake in the code appears in the baba's place, with its file and line when the compiler found it. A component that fails while running is replaced by its message, and the rest of the screen stays.
 
 ## Browser connection
 

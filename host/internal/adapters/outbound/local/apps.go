@@ -21,6 +21,7 @@ import (
 type installation struct {
 	domain.Baba
 	dir     string
+	root    string
 	binding binding
 }
 
@@ -32,6 +33,7 @@ type Apps struct {
 	installed   map[string]installation
 	routes      map[string]string
 	home        fs.FS
+	framework   Framework
 	projects    map[string]string
 	vaultMu     sync.Mutex
 	registryMu  sync.RWMutex
@@ -42,6 +44,19 @@ type Apps struct {
 var slug = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
 type location struct{ scope, dir string }
+
+// The code of a baba can come from its whole project. Personal skills are a project of their own.
+func (l location) root() string {
+	if l.scope == "personal" {
+		return l.dir
+	}
+	return filepath.Dir(l.dir)
+}
+
+// titled reads a folder name as words, for a baba that has no title of its own.
+func titled(name string) string {
+	return strings.ToUpper(name[:1]) + strings.ReplaceAll(name[1:], "-", " ")
+}
 
 func projectName(root string) string {
 	name := filepath.Base(root)
@@ -132,14 +147,14 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					continue
 				}
 				dir := filepath.Join(parent, entry.Name())
-				if !regular(dir, "index.html") {
+				if !regular(dir, "index.html") && !regular(dir, "main.tsx") {
 					continue
 				}
 				id := loc.scope + "/" + pkg.Name() + "/" + entry.Name()
 				if _, ok := a.installed[id]; ok {
 					return nil, fmt.Errorf("duplicate application %s", id)
 				}
-				title, detail := entry.Name(), pkg.Name()
+				title, detail := titled(entry.Name()), pkg.Name()
 				binding := bindings[entry.Name()]
 				if binding.Title != "" {
 					title, detail = binding.Title, binding.Detail
@@ -164,7 +179,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					return nil, fmt.Errorf("duplicate baba name at %s (%s and %s)", baba.Path, other, id)
 				}
 				a.routes[baba.Path] = id
-				a.installed[id] = installation{Baba: baba, dir: dir, binding: binding}
+				a.installed[id] = installation{Baba: baba, dir: dir, root: loc.root(), binding: binding}
 			}
 		}
 	}
@@ -268,6 +283,9 @@ func (a *Apps) Asset(id, path string) ([]byte, error) {
 		return fs.ReadFile(a.home, path)
 	}
 	dir := app.dir
+	if path == "index.html" && !regular(dir, path) {
+		return a.compile(app)
+	}
 	if path != "index.html" {
 		if !strings.HasPrefix(path, "assets/") {
 			return nil, fs.ErrNotExist

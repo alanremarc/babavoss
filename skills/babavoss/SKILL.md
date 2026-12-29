@@ -17,10 +17,9 @@ description: >-
 - **Attend — The narrow column first:** A baba often stands beside a chat. Design it at 400 px as one column, and keep that column on a wide screen.
 - ~~Show everything known on one screen~~ → **Open one level at a time:** A screen shows its object, the attributes that decide whether to go on, and rows that open related objects. Back names the level above and returns to the same row.
 - ~~Open on totals and charts~~ → **Open on what needs a decision:** The first screen lists the few objects worth opening now. Rows under them lead to the complete lists.
-- **Writing the first version** → [React source](assets/levels/main.tsx), [HTML shell](assets/levels/index.html) and [named views](assets/levels/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies
+- **Writing the first version** → [React source](assets/levels/main.tsx) and [named views](assets/levels/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies
 - **The work is sustained reading, triage on a wide screen, editing or comparison** → [layout patterns](references/patterns.md)
-- **Starting from a reader with a responsive outline** → [React source](assets/reader/main.tsx), [HTML shell](assets/reader/index.html) and [named views](assets/reader/views.json)
-- **Starting from an inspector with a permanent list** → [React source](assets/starter/main.tsx), [HTML shell](assets/starter/index.html) and [named views](assets/starter/views.json)
+- **Starting from a reader with a responsive outline** → [React source](assets/reader/main.tsx) and [named views](assets/reader/views.json)
 
 ## When drawing a screen
 
@@ -28,9 +27,10 @@ description: >-
 - **The form people know > A form that fits the data more closely:** The person reads the content, not the interface.
   - **Reject:** Failures as diamonds on lanes, one lane per problem.
   - **Prefer:** A list of problems. The days of one problem are a plain bar chart on its screen.
+- **Choosing parts, before writing a control or a style of your own** → [every part with its props](references/voss.d.ts), [examples to copy](babas/design-system/examples/) and the [design system](babas/design-system/) that shows them running at `/babavoss/design-system`
 - **Mute — Copy that explains the interface:** When a screen needs a sentence about itself, its names or its order are wrong.
 - **Mute — Duplicate global controls:** The HUD already owns pins, link sharing and navigation. Keep domain actions near their target.
-- **Choosing components, type and spacing, and verifying the result** → [conventions](references/conventions.md)
+- **Styling, own packages, type checking, and verifying the result** → [conventions](references/conventions.md)
 
 ## When connecting it to the work
 

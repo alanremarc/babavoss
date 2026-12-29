@@ -54,16 +54,16 @@ The root opens the built-in Baba Voss application at `/`. Use **+** beside **Pro
 
 ## Build a baba
 
-The standard stack is **React 19, TypeScript, Tailwind CSS 4, Radix UI and Lucide React**. The player and babas share the [same component sources](hud/baba.ts) and theme. The browser boundary stays small. Voss serves the SDK and the HTML entrypoint.
+A baba is one React file. Voss compiles it when it opens and serves the framework it is made of, so there is nothing to install or build.
 
 ```sh
 bun run new:baba examples/editorial/babas/explorer
 bun run check
 ```
 
-Edit the generated `main.tsx` and `views.json`. Rebuild one app with `bun run build:babas examples/editorial/babas/explorer` or all project apps with `bun run build:babas`. Restart the player after adding a folder. Reload after rebuilding a view. Commit the sources. Bun generates the ignored browser files under `assets/build/`.
+Edit the generated `main.tsx` and `views.json`, then reload. Restart the player once for a new folder. The default [levels](skills/babavoss/assets/levels/main.tsx) layout shows one object per screen, in one column that fits beside a chat. Append `reader` for a [document reader](skills/babavoss/assets/reader/main.tsx).
 
-The default [levels](skills/babavoss/assets/levels/main.tsx) layout shows one object per screen, in one column that fits beside a chat. For documents, run `bun run new:baba examples/editorial/babas/guide reader` to start with a [reader](skills/babavoss/assets/reader/main.tsx) and a responsive outline. Append `inspector` for a permanent [list with details](skills/babavoss/assets/starter/main.tsx). See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md). Existing single-file HTML babas still work.
+[Design system](http://127.0.0.1:7788/babavoss/design-system) shows every part running, with its code and its props. All of them are in one [type file](skills/babavoss/references/voss.d.ts). Own components, CSS and npm packages fit between the parts. A folder with an `index.html` is served as it is. See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md).
 
 ## Development
 

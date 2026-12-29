@@ -4,12 +4,17 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { List, RefreshCw } from "lucide-react"
 import {
   Button,
+  Inline,
   JumpList,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Reader,
+  Scroll,
+  Section,
   Segmented,
+  Stack,
+  Text,
   cn,
   field,
   mount,
@@ -18,11 +23,12 @@ import {
   useFrame,
   useResource,
   voss,
-} from "@voss/baba"
+} from "voss"
 import { documentIndex, library } from "./document.ts"
 import type { SkillBaba } from "./navigation.tsx"
 import { Navigation, openFile } from "./navigation.tsx"
 import { Reading } from "./reading.tsx"
+import "./promptware.css"
 
 const empty: Record<string, string> = {}
 
@@ -114,15 +120,11 @@ function Promptware() {
       )}
       toolbar={
         <>
-          <span
-            id="path"
-            title={path}
-            className="min-w-0 flex-1 truncate text-sm text-muted-foreground [direction:rtl] text-left"
-          >
+          <span id="path" title={path}>
             {path ? (
               <>
-                <bdi className="hidden min-[540px]:inline">{path}</bdi>
-                <bdi className="min-[540px]:hidden">{active?.title ?? path}</bdi>
+                <bdi className="full">{path}</bdi>
+                <bdi className="short">{active?.title ?? path}</bdi>
               </>
             ) : busy ? (
               waiting ? (
@@ -146,22 +148,12 @@ function Promptware() {
           )}
           <Popover open={contents} onOpenChange={setContents}>
             <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                className="size-9 p-0 text-muted-foreground"
-                aria-label="Contents"
-                hint="Contents"
-              >
-                <List className="size-4" />
+              <Button variant="ghost" size="icon" hint="Contents">
+                <List />
               </Button>
             </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              collisionPadding={10}
-              aria-label="Contents"
-              className="max-w-[calc(100vw-20px)] gap-2"
-            >
-              <div className="flex items-center justify-between">
+            <PopoverContent align="end" collisionPadding={10} aria-label="Contents" className="contents-panel">
+              <Inline between>
                 <Segmented
                   label="Display"
                   value={source ? "source" : "read"}
@@ -186,11 +178,11 @@ function Promptware() {
                     refresh()
                   }}
                 >
-                  <RefreshCw className={busy && waiting ? "animate-spin" : ""} /> Refresh
+                  <RefreshCw /> Refresh
                 </Button>
-              </div>
+              </Inline>
               {!!doc.headings.length && (
-                <div className="pane max-h-[60dvh] border-t border-border-subtle pt-3 [&_nav]:mb-0">
+                <Scroll className="contents-list">
                   <JumpList
                     id="outline"
                     title="On this page"
@@ -201,7 +193,7 @@ function Promptware() {
                       jump(next)
                     }}
                   />
-                </div>
+                </Scroll>
               )}
             </PopoverContent>
           </Popover>
@@ -209,24 +201,26 @@ function Promptware() {
       }
     >
       {(error || unavailable || apps.error) && (
-        <p role="alert" className="px-5 py-2 text-destructive">
-          {error || unavailable || "Baba links unavailable"}
-        </p>
+        <Section>
+          <Text role="alert" tone="danger">
+            {error || unavailable || "Baba links unavailable"}
+          </Text>
+        </Section>
       )}
-      <div id="source" ref={pane} className="pane flex-1" onScroll={trackHeading}>
+      <Scroll id="source" ref={pane} onScroll={trackHeading}>
         {body === undefined ? (
           !busy && (
-            <div className="grid justify-items-center gap-4 py-16 text-muted-foreground">
-              {requested ? "File missing or filtered out" : "No matching files"}
+            <Stack align="center" className="missing">
+              <Text tone="muted">{requested ? "File missing or filtered out" : "No matching files"}</Text>
               <Button variant="outline" onClick={reset}>
                 All files
               </Button>
-            </div>
+            </Stack>
           )
         ) : (
           <>
             {line && !selected && (
-              <p role="status" className="p-4">
+              <p role="status" className="missing-line">
                 Line {line} unavailable{" "}
                 <Button variant="ghost" onClick={() => update({ line: null })}>
                   Clear selection
@@ -235,7 +229,7 @@ function Promptware() {
             )}
             {source ? (
               <div
-                className="px-2 pt-5 pb-28 font-mono text-sm leading-5 sm:px-6"
+                className="lines"
                 onKeyDown={(e) => {
                   if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return
                   e.preventDefault()
@@ -251,18 +245,13 @@ function Promptware() {
                       key={i}
                       data-line={i + 1}
                       type="button"
-                      className={cn(
-                        "grid w-full grid-cols-[4ch_1fr] items-baseline gap-3 rounded-sm px-1.5 py-0.5 text-left whitespace-pre-wrap [overflow-wrap:anywhere] outline-offset-[-2px] hover:bg-muted",
-                        /^#{1,6} /.test(text) && "font-semibold",
-                        match && "bg-selection/10",
-                        number === i + 1 && "active bg-selection/15 inset-ring-1 inset-ring-selection/30"
-                      )}
+                      className={cn(/^#{1,6} /.test(text) && "heading", number === i + 1 && "active")}
                       aria-pressed={i + 1 === number}
                       data-match={match || undefined}
                       tabIndex={i + 1 === (selected ? number : 1) ? 0 : -1}
                       onClick={() => jump(String(i + 1))}
                     >
-                      <span className="text-right font-normal text-subtle-foreground select-none">{i + 1}</span>
+                      <span>{i + 1}</span>
                       <span>{text || " "}</span>
                     </button>
                   )
@@ -279,7 +268,7 @@ function Promptware() {
             )}
           </>
         )}
-      </div>
+      </Scroll>
     </Reader>
   )
 }

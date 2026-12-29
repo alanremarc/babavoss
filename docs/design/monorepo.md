@@ -18,7 +18,7 @@ Repository and Diagnostics provide [typed operations](tools.md#extended-sources-
 
 The built-in project's internal scope is `project`. Its URL uses the checkout name when valid, otherwise `project`. That address takes precedence over an identically named registration. The legacy `host/cmd/babavoss` binary, session engine, database and credentials remain separate.
 
-The [registry](../../host/internal/adapters/outbound/local/apps.go) discovers `<package>/babas/<name>/index.html`. The document and public assets have application-specific handles. A handle carries no authority to call the host API. Optional `views.json` supplies an ordered list of title and query pairs. An empty query selects the default. A malformed list leaves the default address available.
+The [registry](../../host/internal/adapters/outbound/local/apps.go) discovers folders `<package>/babas/<name>/` that hold a `main.tsx` or an `index.html`. A baba without a title of its own is called by its folder name. The document and public assets have application-specific handles. A handle carries no authority to call the host API. Optional `views.json` supplies an ordered list of title and query pairs. An empty query selects the default. A malformed list leaves the default address available.
 
 ## Current operation boundary
 
@@ -36,6 +36,8 @@ An optional private `baba.js` defines a read-only observation for a framing. On 
 
 ## Browser implementation
 
-A conventional baba has its own React 19 root with strict TypeScript, Tailwind CSS 4, Radix UI, Lucide React and [shared components](../../hud/baba.ts). The build bundles application code and styles into `assets/build/`. Voss serves ready files and `/_/sdk.js`. A single HTML file can use the SDK directly.
+The [framework](../../hud/baba.ts) consists of shadcn-style primitives on Radix UI, layouts, parts for objects and hooks for the address and resources. The [framework build](../../scripts/build-framework.ts) turns it into JavaScript modules and one stylesheet, named by their content, and embeds them. Tailwind CSS 4 styles the framework itself. The [compiler](../../host/internal/adapters/outbound/local/compile.go) is esbuild inside the host. The [type file](../../skills/babavoss/references/voss.d.ts) is generated from the same source and describes every export. The [design system](../../skills/babavoss/babas/design-system/main.tsx) is a baba that shows each part with its example.
+
+Home is embedded with its own build. The HUD shares the same component sources.
 
 The [surfaces](../../hud/views/surfaces.tsx) stack one document per open baba and [switch](hud.md#switching) between them. Inactive documents are transparent and inert. The SDK rejects their calls, except a change of their unsaved state. A returning document receives its current frame. The [open stack](hud.md#open-stack) remembers URLs separately from mounted documents. The host compiles the script engine at startup, ahead of the first invocation.

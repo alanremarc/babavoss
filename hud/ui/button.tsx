@@ -1,7 +1,7 @@
 // Button primitive in compact sizes
 
 import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { Slot } from "radix-ui"
 import { Hint } from "./controls.tsx"
 import { cn } from "./cn.ts"
@@ -21,6 +21,7 @@ const buttonVariants = cva(
         default:
           "h-7 gap-1 px-2 text-sm/relaxed has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         sm: "h-6 gap-1 px-2 text-sm/relaxed has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+        icon: "size-8 text-muted-foreground pointer-coarse:size-10",
         "icon-sm": "size-6 [&_svg:not([class*='size-'])]:size-3",
       },
     },
@@ -28,6 +29,18 @@ const buttonVariants = cva(
   }
 )
 
+export interface ButtonProps extends React.ComponentProps<"button"> {
+  /** One `default` per screen at most, for the main action. */
+  variant?: "default" | "outline" | "ghost"
+  size?: "default" | "sm" | "icon" | "icon-sm"
+  /** Gives the look to the child, such as a link. */
+  asChild?: boolean
+  /** A tooltip. It names a button that shows only an icon. */
+  hint?: string
+  shortcut?: string
+}
+
+/** Does one thing on a click. */
 function Button({
   className,
   variant = "default",
@@ -36,8 +49,7 @@ function Button({
   hint,
   shortcut,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean; hint?: string; shortcut?: string }) {
+}: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button"
 
   const button = (
@@ -45,6 +57,8 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
+      // An icon says nothing by itself, so its hint is its name.
+      aria-label={size?.startsWith("icon") ? hint : undefined}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

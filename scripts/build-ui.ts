@@ -5,6 +5,17 @@ import { compile, optimize } from "@tailwindcss/node"
 import { Scanner } from "@tailwindcss/oxide"
 
 const hud = resolve(import.meta.dir, "../hud")
+/** The theme and the utilities named in these source files. */
+export async function styles(inputs: readonly string[]) {
+  const sources = inputs.filter((p) => !p.includes("node_modules/") && /\.[jt]sx?$/.test(p))
+  const classes = new Scanner({ sources: [] }).scanFiles(
+    await Promise.all(
+      sources.map(async (file) => ({ content: await readFile(file, "utf8"), extension: extname(file).slice(1) }))
+    )
+  )
+  const css = await compile(await readFile(resolve(hud, "react.css"), "utf8"), { base: hud, onDependency: () => {} })
+  return optimize(css.build(classes), { minify: true }).code
+}
 export async function buildUI(entry: string, out: string, name: string) {
   const result = await Bun.build({
     entrypoints: [entry],
@@ -17,20 +28,7 @@ export async function buildUI(entry: string, out: string, name: string) {
   if (!result.success) throw new AggregateError(result.logs, entry)
   const [script, ...rest] = result.outputs
   if (!script || rest.length) throw Error("Expected one browser script for " + entry)
-  const sources = Object.keys(result.metafile?.inputs ?? {}).filter(
-    (p) => !p.includes("node_modules/") && /\.[jt]sx?$/.test(p)
-  )
-  const scanner = new Scanner({ sources: [] })
-  const classes = scanner.scanFiles(
-    await Promise.all(
-      sources.map(async (file) => ({ content: await readFile(file, "utf8"), extension: extname(file).slice(1) }))
-    )
-  )
-  const css = await compile(await readFile(resolve(hud, "react.css"), "utf8"), { base: hud, onDependency: () => {} })
-  const output = optimize(css.build(classes), { minify: true })
+  const css = await styles(Object.keys(result.metafile?.inputs ?? {}))
   await mkdir(out, { recursive: true })
-  await Promise.all([
-    Bun.write(resolve(out, name + ".js"), script),
-    writeFile(resolve(out, name + ".css"), output.code),
-  ])
+  await Promise.all([Bun.write(resolve(out, name + ".js"), script), writeFile(resolve(out, name + ".css"), css)])
 }

@@ -13,4 +13,3 @@ node_modules/
 
 /hud/dist/*
 !/hud/dist/.gitkeep
-**/babas/*/assets/build/
