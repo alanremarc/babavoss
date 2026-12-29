@@ -1,6 +1,6 @@
 // The same picker resolves named views, personal pins and recent visits.
 import { expect, test } from "bun:test"
-import { choices, library } from "../../hud/core/library.ts"
+import { choices, library, rank } from "../../hud/core/library.ts"
 import { viewFrame } from "../../hud/core/view-path.ts"
 import { atPlace, directory, navigationChoices, placeFor, selection, withWorktrees } from "../../hud/core/directory.ts"
 import type { LibraryRecord } from "../../hud/contracts/library.ts"
@@ -26,21 +26,21 @@ test("a pin replaces the same recent result and survives a missing baba", () => 
   expect(model.recent.map((v) => v.title)).toEqual(["Build 12"])
   expect(library([app], []).view(url).title).toBe("Failed releases")
   expect(library([], rows).pinned[0]?.title).toBe("Check releases")
-  expect(choices(model, "").map((g) => g.title)).toEqual(["Babas"])
+  expect(choices(model, "").map((g) => g.title)).toEqual(["Pinned", "Recent", "Babas"])
   expect(choices(model, "", app).map((g) => g.items.length)).toEqual([1, 1, 1])
 })
 test("search reaches unvisited named views and older visits", () => {
   const model = library(
     [app],
-    Array.from({ length: 6 }, (_, i) => ({
+    Array.from({ length: 9 }, (_, i) => ({
       kind: "visit",
-      stamp: 10 - i,
+      stamp: 20 - i,
       key: app.path + "?run=" + i,
       value: { title: "Build " + i },
     }))
   )
-  expect(choices(model, "", app).find((g) => g.title === "Recent")?.items.length).toBe(4)
-  expect(choices(model, "build 5")[0]?.title).toBe("Recent")
+  expect(choices(model, "", app).find((g) => g.title === "Recent")?.items.length).toBe(6)
+  expect(choices(model, "build 8")[0]?.title).toBe("Recent")
   expect(choices(model, "deployment failed")[0]?.items[0]).toMatchObject({ type: "view", view: { url } })
 })
 
@@ -95,8 +95,8 @@ test("the selected location lists each baba once and search reaches all location
   const place = placeFor(url, places)
   const picker = { model, place, places, query: "" }
   const { groups } = navigationChoices(picker)
-  expect(groups.map((g) => g.title)).toEqual(["Babas"])
-  expect(groups[0]?.items).toEqual([{ type: "baba", app, pinned: true }])
+  expect(groups.map((g) => g.title)).toEqual(["Pinned", "Recent", "Babas"])
+  expect(groups.at(-1)?.items).toEqual([{ type: "baba", app, more: true }])
   expect(navigationChoices({ ...picker, query: "books" }).groups.length).toBeGreaterThan(0)
   expect(navigationChoices({ ...picker, query: "failed" }).groups.flatMap((g) => g.items)).toHaveLength(1)
   expect(navigationChoices({ ...picker, scope: app }).groups.map((g) => g.title)).toEqual(["Pinned", "Views", "Recent"])
@@ -177,9 +177,45 @@ test("switching checkouts keeps pins separate and leaves shared babas at their o
   expect(choices(model, "feature/nav").length).toBeGreaterThan(0)
   const picker = { model, place: nested, places, query: "" }
   const { groups } = navigationChoices(picker)
-  expect(groups.map((g) => g.title)).toEqual(["In this worktree", "Across atlas"])
+  expect(groups.map((g) => g.title)).toEqual(["Pinned", "In this worktree", "Across atlas"])
   expect(navigationChoices({ ...picker, place: places[0]!, query: "feature/nav" }).groups[0]?.title).toBe(
     "Projects and worktrees"
   )
   expect(selection({ project: "atlas@removed" }, env).error).toBe("Worktree unavailable")
+})
+
+test("the name a person types leads and its log entries come last, once each", () => {
+  const prompt = { id: "project/repository/promptware", path: "/atlas/promptware", project: "atlas", title: "Promptware" }
+  const log = { id: "project/diagnostics/log", path: "/atlas/log", project: "atlas", title: "Diagnostics" }
+  const model = library(
+    [log, prompt],
+    Array.from({ length: 40 }, (_, i) => ({
+      kind: "visit",
+      stamp: i,
+      key: log.path + "?id=" + i,
+      value: { title: "repository.promptware.files" },
+    }))
+  )
+  const found = choices(model, "promptware")
+  expect(found.map((g) => [g.title, g.items.length])).toEqual([
+    ["Babas", 1],
+    ["Recent", 1],
+  ])
+  expect(found[0]?.items[0]).toMatchObject({ app: prompt })
+  expect([rank("prom", "Promptware"), rank("releases", "Failed releases"), rank("ware", "Promptware")]).toEqual([1, 2, 3])
+  expect(rank("atlas files", "Promptware", "atlas")).toBeUndefined()
+})
+
+test("pins that failed to refresh or report a condition stand above everything else", () => {
+  const issues = app.path + "?stage=ci"
+  const model = library([app], [
+    { kind: "bookmark", stamp: 3, key: app.path + "?quiet=1", value: { title: "Quiet" } },
+    { kind: "bookmark", stamp: 2, key: url, value: { title: "Releases" } },
+    { kind: "bookmark", stamp: 1, key: issues, value: { title: "Checks" } },
+    { kind: "observation", stamp: 1, key: url, value: { title: "", attention: [{ key: "a", reason: "Failed", url }] } },
+    { kind: "stale", stamp: 1, key: issues, value: "source offline" },
+  ])
+  const [first, second] = choices(model, "")
+  expect([first?.title, first?.items.length]).toEqual(["Needs attention", 2])
+  expect([second?.title, second?.items.length]).toEqual(["Pinned", 1])
 })

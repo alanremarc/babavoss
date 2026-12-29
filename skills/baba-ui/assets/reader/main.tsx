@@ -41,7 +41,6 @@ function Guide() {
       navigationLabel="Walks"
       navigation={(close) => (
         <Collection
-          fill
           id="walks"
           title="Walks"
           items={walks}

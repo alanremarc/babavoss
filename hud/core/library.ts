@@ -1,4 +1,4 @@
-// Resolve the open view and the ordered, searchable groups of the view picker.
+// Resolve the open view, the lists of a place and the ranked results of a search.
 import { applicationPath, homeAddress } from "./view-path.ts"
 import { HOME_ID, type Baba, type LibraryRecord } from "../contracts/library.ts"
 
@@ -64,7 +64,13 @@ export function library(apps: readonly Baba[], records: readonly LibraryRecord[]
     }
   }
   const pinned = Array.from(pins.keys(), view)
-  const recent = Array.from(visits.keys(), view).filter((v) => v.app && v.app.id !== HOME_ID && !v.pin)
+  // The plain address of a baba is already its own row. One title stands for repeated visits to it.
+  const met = new Set<string>()
+  const recent = Array.from(visits.keys(), view).filter((v) => {
+    if (!v.app || v.app.id === HOME_ID || v.pin || v.url === v.app.path) return false
+    const key = v.app.id + " " + v.title
+    return !met.has(key) && !!met.add(key)
+  })
   function defaults(app: Baba) {
     const targets = (app.views ?? []).map((v) => address(app, v.query))
     if (!targets.includes(address(app))) targets.unshift(address(app))
@@ -74,57 +80,95 @@ export function library(apps: readonly Baba[], records: readonly LibraryRecord[]
 }
 export type Library = ReturnType<typeof library>
 export type View = ReturnType<Library["view"]>
-type Result = { type: "view"; view: View } | { type: "baba"; app: Baba; direct?: string; pinned: boolean }
-export function choices(model: Library, query: string, scope?: Baba) {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const groups: { title: string; items: Result[] }[] = []
-  function matches(...parts: unknown[]) {
-    const text = parts.join(" ").toLowerCase()
-    return words.every((w) => text.includes(w))
-  }
+export type Result = { type: "view"; view: View } | { type: "baba"; app: Baba; more: boolean }
+export type Group = { title: string; items: Result[]; rank: number }
+
+const wordStart = (text: string, word: string) => text.startsWith(word) || text.includes(" " + word)
+
+/** How well a name answers a search, best first. Undefined when neither the name nor its details match. */
+export function rank(query: string, title: string, ...details: unknown[]) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const name = title.toLowerCase()
+  const whole = words.join(" ")
+  if (name === whole) return 0
+  if (name.startsWith(whole)) return 1
+  if (words.every((word) => wordStart(name, word))) return 2
+  if (words.every((word) => name.includes(word))) return 3
+  const text = [title, ...details].join(" ").toLowerCase()
+  return words.every((word) => text.includes(word)) ? 4 : undefined
+}
+
+export const needsAttention = (view: View) => !!view.stale || view.signals.length > 0
+
+function hasMore(model: Library, app: Baba) {
+  return (
+    model.defaults(app).length > 1 ||
+    model.pinned.some((v) => v.app === app) ||
+    model.recent.some((v) => v.app === app)
+  )
+}
+
+export function choices(model: Library, query: string, scope?: Baba, near?: ReadonlySet<string>): Group[] {
+  const searching = !!query.trim()
+  const groups: Group[] = []
   const shown = new Set<string>()
+  function push(title: string, found: { item: Result; rank: number; far: boolean }[], limit = Infinity) {
+    if (!found.length) return
+    const sorted = searching ? found.sort((a, b) => a.rank - b.rank || Number(a.far) - Number(b.far)) : found
+    groups.push({ title, items: sorted.slice(0, limit).map((f) => f.item), rank: sorted[0]!.rank })
+  }
+  const far = (app?: Baba) => !!near && !!app && !near.has(app.id)
+  // The name of a baba finds the baba. Its views answer only to something of their own.
+  const own = (view: View) =>
+    !!view.pin || query.toLowerCase().split(/\s+/).some((word) => word && view.title.toLowerCase().includes(word))
   function add(title: string, views: View[], limit = Infinity) {
-    const items: Result[] = []
+    const found: Parameters<typeof push>[1] = []
     for (const view of views) {
       if (shown.has(view.url) || (scope && view.app?.id !== scope.id)) continue
-      if (
-        !matches(
-          view.title,
-          view.preset,
-          view.app?.title,
-          view.app?.worktree?.name,
-          view.app?.worktree?.branch,
-          view.url === "/" ? "home" : "",
-          view.url,
-          view.observation?.value.title,
-          ...view.signals.map((s) => s.reason)
-        )
+      const score = rank(
+        query,
+        view.title,
+        view.preset,
+        view.app?.title,
+        view.app?.worktree?.name,
+        view.app?.worktree?.branch,
+        view.url === "/" ? "home" : "",
+        view.url,
+        view.observation?.value.title,
+        ...view.signals.map((s) => s.reason)
       )
-        continue
+      if (searching && (score === undefined || !own(view))) continue
       shown.add(view.url)
-      items.push({ type: "view", view })
-      if (items.length === limit) break
+      found.push({ item: { type: "view", view }, rank: score ?? 0, far: far(view.app) })
+      if (!searching && found.length === limit) break
     }
-    if (items.length) groups.push({ title, items })
+    push(title, found, limit)
   }
-  if (scope || words.length) {
+  if (scope) {
     add("Pinned", model.pinned)
-    if (scope) add("Views", model.defaults(scope))
-    add("Recent", model.recent, words.length ? Infinity : 4)
-    if (scope) return groups
+    add("Views", model.defaults(scope))
+    add("Recent", model.recent, 6)
+    return groups
   }
   const installed = model.apps.filter((a) => a.id !== HOME_ID)
-  if (words.length) add("Views", installed.flatMap(model.defaults))
-  const pinned = new Set(model.pinned.map((v) => v.app?.id))
-  const additional = new Set(model.recent.filter((v) => v.url !== v.app?.path).map((v) => v.app?.id))
-  const babas: Result[] = []
-  for (const app of installed) {
-    if (!matches(app.title, app.detail, app.project, app.folder, app.worktree?.name, app.worktree?.branch)) continue
-    const direct =
-      model.defaults(app).length === 1 && !pinned.has(app.id) && !additional.has(app.id) ? address(app) : undefined
-    if (words.length && direct && shown.has(direct)) continue
-    babas.push({ type: "baba", app, direct, pinned: pinned.has(app.id) })
+  if (searching) {
+    add("Pinned", model.pinned)
+    add("Views", installed.flatMap(model.defaults).filter((v) => v.preset))
+    add("Recent", model.recent, 10)
+  } else {
+    add("Needs attention", model.pinned.filter(needsAttention))
+    add("Pinned", [...model.pinned].sort((a, b) => Number(b.changed) - Number(a.changed)))
+    add("Recent", model.recent, 6)
   }
-  if (babas.length) groups.push({ title: "Babas", items: babas })
-  return groups
+  const babas = installed.flatMap((app) => {
+    const score = rank(query, app.title, app.detail, app.project, app.folder, app.worktree?.name, app.worktree?.branch)
+    if (searching && score === undefined) return []
+    const item: Result = { type: "baba", app, more: hasMore(model, app) }
+    return [{ item, rank: score ?? 0, far: far(app) }]
+  })
+  push("Babas", babas)
+  if (!searching) return groups
+  // The best match leads. Between equal matches a baba comes before one of its views.
+  const order = ["Babas", "Pinned", "Views", "Recent"]
+  return groups.sort((a, b) => a.rank - b.rank || order.indexOf(a.title) - order.indexOf(b.title))
 }

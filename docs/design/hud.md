@@ -19,7 +19,18 @@ Home is the built-in baba with identity `voss/home`. It works with an empty regi
 
 The sidebar holds global search, personal and project locations, linked worktrees and Settings. Width and collapse state are preferences. A compact chooser replaces the sidebar on narrow screens. The selected project's path appears in the footer. The host resolves the path separately from public addresses.
 
-The content pane lists each available baba once. A baba with a single destination can open directly. Otherwise its row leads to pinned, named and recent views. Search spans locations, including other worktrees. Clearing the query restores the selection. Search text stays local.
+The content pane starts with open work and ends with what is installed.
+
+| Group | Contents |
+| --- | --- |
+| Needs attention | Pins whose condition still holds, with the reason |
+| Pinned | The remaining pins |
+| Recent | The latest six visits outside the pins, with their time |
+| Babas | Each available baba once |
+
+Selecting a baba opens it. A separate control on its row leads to its pinned, named and recent views. An empty group is absent.
+
+Search spans locations, including other worktrees. The group holding the closest match comes first, and the best match leads each group. The selected project wins between equal names. A named or recent view matches on its own title. Clearing the query restores the selection. Search text stays local.
 
 A project registration starts with a native directory choice. The host returns a preview and a temporary selection ID. Confirmation registers that directory under a unique name. Cancellation leaves the registry unchanged. Selecting an existing registration or known worktree reuses its address.
 
@@ -27,15 +38,18 @@ A project registration starts with a native directory choice. The host returns a
 
 | Event | Result |
 | --- | --- |
-| Open a baba | Its avatar becomes the floating control. The tab remembers the last URL per baba and checkout. |
+| Open a baba | Its avatar becomes the floating control. The tab remembers the URL. |
 | Click the avatar | Switch between Home and the last active baba. |
 | Hover, tap or press Ctrl+K or ⌘K | Reveal the stack with Home fixed first. Escape dismisses it. |
+| Move inside a baba | Its entry follows the URL and keeps its place. |
+| Open another view of an open baba | Add an entry. Both views share one document. |
+| Open the plain address of an open baba | Take over the entry used last. |
 | Select an entry | Open its last URL. A retained reader can resume in place. |
-| Close an entry | Release its document. Closing the active entry returns to the previous baba or Home. Home remains open. |
+| Close an entry | Release its document with the last view that uses it. Closing the active entry returns to the previous view or Home. Home remains open. |
 | Reload | Restore tab-local addresses and load the active document. Other entries load on demand. |
 | Lock | Revoke browser access and clear the open stack. |
 
-Dragging the avatar changes its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
+Entries keep the order in which they were opened. The avatar starts in the lower left corner. Dragging it changes its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
 
 ## Pins and attention
 
@@ -43,6 +57,6 @@ A named view comes from an application. A visit records a personal encounter. A 
 
 Reframing leaves the starting pin intact. The browser history entry remembers that pin so an adjusted framing can replace it or become a second pin. Moving a pin to an occupied address fails without changing either. An observation remains associated with the URL that produced it. Unpinning removes the pin and its observations.
 
-An active baba can describe an outstanding condition with a stable key, reason and destination URL. An optional read-only observer can refresh a pinned view while its document is closed. A failed refresh marks the previous observation stale. A late result for a superseded address cannot replace a newer answer.
+An active baba can describe an outstanding condition with a stable key, reason and destination URL. An optional read-only observer can refresh a pinned view while its document is closed. A failed refresh marks the previous observation stale. A cancelled refresh leaves it as it was. A late result for a superseded address cannot replace a newer answer.
 
 **Unseen** means the observation differs from the last one seen. **Needs attention** means a condition still holds. Reading a signal can clear unseen status while the underlying problem persists. An [audit record](diagnostics.md) describes a past event. An attention signal describes a condition supported by the latest available evidence.

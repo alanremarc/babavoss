@@ -73,7 +73,7 @@ if (!process.env.LIVE_GITHUB) {
     name: "Release",
     path: ".github/workflows/release.yml",
     display_title: "Release build " + i,
-    head_sha: "123456789ab",
+    head_sha: i === 1 ? "fedcba98765" : "123456789ab",
     head_branch: "main",
     event: "push",
     created_at: "2026-01-02T03:04:00Z",
@@ -131,7 +131,6 @@ case "$*" in
   */actions/runs*) echo '${JSON.stringify({ workflow_runs: runs })}' ;;
   */issues*) echo '${JSON.stringify(issues)}' ;;
   */commits*) echo '${JSON.stringify(commits)}' ;;
-  *babavoss) echo '{"stargazers_count":0,"forks_count":0}' ;;
   *) exit 1 ;;
 esac
 `
@@ -237,6 +236,12 @@ try {
     await baba.getByText("module", { exact: true }).waitFor()
     const switchView = page.locator("#switch")
     const stack = page.getByRole("navigation", {name:"Open babas"})
+    // A pointer that jumps between frames never reports leaving the avatar, so travel there.
+    const reveal = async () => {
+      await page.mouse.move(160, 300, { steps: 8 })
+      await switchView.hover()
+      await stack.waitFor()
+    }
     const menu = async (name: string | RegExp) => {
       await switchView.click({button:"right"})
       await page.getByRole("menuitem", {name}).click()
@@ -245,9 +250,8 @@ try {
     const mark = await bounds(switchView)
     const surface = page.locator("iframe:not([hidden])")
     assert.deepEqual((await bounds(surface)).slice(0, 4), [0, 0, 1280, 720])
-    assert.equal(mark[0]! + mark[2]! / 2, 640)
-    assert(mark[1]! > 640 && mark[3]! >= 44)
-    await page.mouse.move(640, mark[1]! + mark[3]! / 2)
+    assert(mark[0]! < 20 && mark[1]! > 640 && mark[3]! >= 44)
+    await page.mouse.move(mark[0]! + mark[2]! / 2, mark[1]! + mark[3]! / 2)
     await page.mouse.down()
     await page.mouse.move(1279, 1, { steps: 6 })
     await page.mouse.up()
@@ -306,7 +310,7 @@ try {
     const finder = baba.getByRole("searchbox", { name: "Find a view" })
     await finder.waitFor()
     const apps = baba.getByRole("region", { name: "Babas", exact: true })
-    const openBaba = async (name: string) => apps.getByRole("button", { name, exact: true }).click()
+    const openBaba = async (name: string) => apps.getByRole("button", { name: "Views of " + name, exact: true }).click()
     const openView = async (name: string) => baba.getByRole("link", { name, exact: true }).click()
     assert.equal(await page.locator(".rail, #guide, #about").count(), 0)
     const home = baba.getByRole("heading", { name: "All babas", exact: true })
@@ -376,7 +380,7 @@ try {
     }
     await finder.fill("Promptware")
     await baba.getByRole("heading",{name:"Search results"}).waitFor()
-    await apps.getByRole("button",{name:"Promptware",exact:true}).first().waitFor()
+    await apps.getByRole("link",{name:"Promptware",exact:true}).first().waitFor()
     await finder.press("Escape")
     await across.waitFor()
     await choose("All babas")
@@ -444,13 +448,13 @@ try {
     await projects.getByRole("link", { name: "Personal", exact: true }).press("Enter")
     await page.waitForURL("**/personal")
     await apps.getByRole("link", { name: "module" }).waitFor()
-    assert.equal(await apps.getByRole("button", { name: "Promptware" }).count(), 0)
+    assert.equal(await apps.getByRole("link", { name: "Promptware" }).count(), 0)
     await choose(basename(process.cwd()))
     await page.waitForURL((u) => u.pathname === "/" + basename(process.cwd()))
-    await apps.getByRole("button", { name: "Promptware" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware" }).waitFor()
     assert.equal(await apps.getByRole("link", { name: "module" }).count(), 0)
     await page.reload()
-    await apps.getByRole("button", { name: "Promptware" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware" }).waitFor()
     await page.goBack()
     await page.waitForURL("**/personal")
     await apps.getByRole("link", { name: "module" }).waitFor()
@@ -477,7 +481,7 @@ try {
     await baba.getByText("No updates available").waitFor()
     await page.setViewportSize({ width: 320, height: 640 })
     await noOverflow()
-    await switchView.hover()
+    await reveal()
     const hudHome = stack.getByRole("link").first()
     await hudHome.locator("[data-slot=voss-mark]").waitFor()
     await hudHome.click()
@@ -509,22 +513,22 @@ try {
     await page.unroute("**/_/api/run")
     await page.setViewportSize({ width: 1280, height: 720 })
     const searchBox = await bounds(finder)
-    await finder.fill("Failed releases")
-    const releaseView = baba.getByRole("link", { name: "Failed releases", exact: true })
+    await finder.fill("Failed runs")
+    const releaseView = baba.getByRole("link", { name: "Failed runs", exact: true })
     const avatar = (target: ReturnType<typeof page.locator>) =>
       target.locator('[data-slot="session-avatar"]').evaluate((svg) => [svg.style.getPropertyValue("--hue"), svg.innerHTML])
-    const deploymentAvatar = await avatar(releaseView)
-    assert.equal(await releaseView.getAttribute("href"), "/" + basename(process.cwd()) + "/deployment?result=failure")
+    const repositoryAvatar = await avatar(releaseView)
+    assert.equal(await releaseView.getAttribute("href"), "/" + basename(process.cwd()) + "/github?result=failure")
     assert.deepEqual(await bounds(finder), searchBox)
     await finder.press("Enter")
-    await page.waitForURL(/deployment[?]result=failure/)
-    await page.locator('#switch[aria-label*="Failed releases"]').waitFor()
-    assert.deepEqual(await avatar(switchView), deploymentAvatar)
-    await baba.locator("#result").waitFor()
+    await page.waitForURL(/github[?]result=failure/)
+    await page.locator('#switch[aria-label*="Failed runs"]').waitFor()
+    assert.deepEqual(await avatar(switchView), repositoryAvatar)
+    await baba.locator("#failed[aria-pressed=true]").waitFor()
     await page.setViewportSize({ width: 320, height: 740 })
     await noOverflow()
-    await switchView.hover()
-    await stack.getByRole("link",{name:/Deployment/}).waitFor()
+    await reveal()
+    await stack.getByRole("link",{name:/Repository pulse/}).waitFor()
     assert((await bounds(stack))[2]! < 320)
     await noOverflow()
     await page.keyboard.press("Escape")
@@ -546,18 +550,18 @@ try {
     const rail = baba.locator("#files")
     const skill = rail.getByRole("button", { name: "baba-ui", exact: true })
     const repositorySkill = rail.getByRole("button", { name: "repository", exact: true })
-    const deploymentMark = rail.getByRole("button", { name: "Open Deployment", exact: true })
-    await deploymentMark.waitFor()
+    const repositoryMark = rail.getByRole("button", { name: "Open Repository pulse", exact: true })
+    await repositoryMark.waitFor()
     const marks = (row: typeof skill) => row.locator("..").locator('[data-slot="session-avatar"]')
-    assert.equal(await marks(repositorySkill).count(), 3)
+    assert.equal(await marks(repositorySkill).count(), 2)
     assert.equal(await marks(rail.getByRole("button", { name: "asombro", exact: true })).count(), 1)
     assert.equal(await marks(skill).count(), 0)
-    await deploymentMark.hover()
-    await baba.getByRole("tooltip", { name: "Deployment" }).waitFor()
-    const markShape = await deploymentMark.locator("svg path").first().getAttribute("d")
-    await deploymentMark.click()
-    await page.waitForURL(origin + "/" + basename(process.cwd()) + "/deployment")
-    await page.locator('iframe:not([hidden])[title="Deployment"]').waitFor()
+    await repositoryMark.hover()
+    await baba.getByRole("tooltip", { name: "Repository pulse" }).waitFor()
+    const markShape = await repositoryMark.locator("svg path").first().getAttribute("d")
+    await repositoryMark.click()
+    await page.waitForURL(origin + "/" + basename(process.cwd()) + "/github")
+    await page.locator('iframe:not([hidden])[title="Repository pulse"]').waitFor()
     assert.equal(await switchView.locator('[data-slot="session-avatar"] path').first().getAttribute("d"), markShape)
     await page.goBack()
     await page.waitForURL(/promptware[?]type=SKILL.md/)
@@ -608,16 +612,17 @@ try {
       await page.waitForURL((u) => !u.searchParams.has("line"))
     }
     await page.setViewportSize({width:1280,height:720})
-    await switchView.hover()
-    await stack.waitFor()
+    await reveal()
     assert.equal(await stack.getByRole("button",{name:"Close Home"}).count(),0)
-    await stack.getByRole("button",{name:"Close Deployment"}).click()
+    // The plain address took over the entry that showed failed runs.
+    assert.equal(await stack.getByRole("link",{name:/Repository pulse/}).count(),1)
+    await stack.getByRole("button",{name:"Close Activity"}).click()
     await page.reload()
     await baba.locator("#files button").first().waitFor()
     assert.equal(await page.locator("iframe").count(),1)
     await switchView.press("Control+k")
     await stack.waitFor()
-    assert.equal(await stack.getByRole("link",{name:/Deployment/}).count(),0)
+    assert.equal(await stack.getByRole("link",{name:/Repository pulse/}).count(),0)
     await page.keyboard.press("Escape")
     await switchView.focus()
     await switchView.press("Shift+F10")
@@ -740,7 +745,7 @@ try {
     await pinAction("Pin view")
     await editor.waitFor({ state: "detached" })
     await page.locator("#switch").click()
-    await globalApps.getByRole("button", { name: "Promptware" }).click()
+    await globalApps.getByRole("button", { name: "Views of Promptware" }).click()
     const globalPins = baba.getByRole("region", { name: "Pinned", exact: true })
     assert.equal(
       await globalPins.getByRole("link", { name: "Rule under review" }).getAttribute("href"),
@@ -775,50 +780,68 @@ try {
     await pins.getByRole("link", { name: "Revised view" }).waitFor({ state: "detached" })
     await finder.press("Escape")
     {
+      const live = !!process.env.LIVE_GITHUB
       await openBaba("Repository pulse")
       await openView("Open issues")
-      if (!process.env.LIVE_GITHUB) {
-        await baba.locator("#list button").first().click()
+      await baba.locator("#list button").first().click()
+      await page.waitForURL(/issue=/)
+      if (!live) {
         await page.waitForURL(/issue=7/)
+        await baba.locator("strong", { hasText: "library" }).waitFor()
         await baba.locator("#labels button").first().click()
         await page.waitForURL(/label=design/)
-        await baba.locator("#filters button").first().click()
+        await baba.getByRole("button", { name: "Clear label" }).click()
         await page.waitForURL((url) => !url.searchParams.has("label"))
+        await baba.locator("#state").selectOption("closed")
+        await baba.locator("#title").getByText("Resolve layout shifts").waitFor()
       }
-      await baba
-        .locator("#categories")
-        .getByRole("radio", { name: /Commits/ })
-        .click()
-      await page.waitForURL(/tab=commits/)
+      await baba.getByRole("radio", { name: "Activity" }).click()
+      await page.waitForURL(origin + "/" + basename(process.cwd()) + "/github")
       await baba.locator("#chart .bar-value").first().waitFor()
-      if (!process.env.LIVE_GITHUB) {
-        await baba.locator("#chart button").last().click()
-        await page.waitForURL((url) => url.searchParams.has("day"))
-        await baba.locator("#filters button").first().click()
+      const commits = baba.locator("#list button")
+      await commits.first().waitFor()
+      if (!live) {
+        await baba.locator("#delivery").getByRole("button", { name: /Release/ }).click()
+        await page.waitForURL(/commit=123456789ab&run=100/)
+        await baba.locator("#title").getByText("Publish updated documentation").waitFor()
+        await baba.locator("#jobs summary").first().click()
+        await baba.locator("#stageFile").click()
+        await baba.locator('#workflow[data-state="open"]').waitFor()
+        await baba.locator("#close").click()
+        await baba.locator("#workflow").waitFor({ state: "detached" })
+        await page.reload()
+        await baba.locator("#jobs summary").first().waitFor()
+        await commits.filter({ hasText: "Adjust issue list" }).click()
+        await baba.locator("#by").click()
+        await page.waitForURL(/author=Sam/)
+        const split = await bounds(baba.locator("article"))
+        await baba.locator("#failed").click()
+        await baba.locator("#list .empty").waitFor()
+        assert.deepEqual(await bounds(baba.locator("article")), split)
+        await baba.locator("#failed").click()
+        await baba.getByRole("button", { name: "Clear author" }).click()
+        await baba.locator("#chart button:enabled").last().click()
+        await page.waitForURL(/day=/)
+        await baba.getByRole("button", { name: "Clear day" }).click()
         await page.waitForURL((url) => !url.searchParams.has("day"))
       }
-      if (!process.env.LIVE_GITHUB) {
-        await baba.locator("#author").selectOption("Sam")
-        await page.waitForURL(/author=Sam/)
-        await baba.locator("#title").getByText("Adjust issue list").waitFor()
-        await baba.locator("#author").selectOption("")
-        await page.waitForURL((url) => !url.searchParams.has("author"))
-      }
+      // On a phone the list and the object take turns.
       await page.setViewportSize({ width: 390, height: 844 })
       await noOverflow()
+      await commits.first().click()
+      await commits.first().waitFor({ state: "hidden" })
+      await baba.locator("#title").waitFor()
+      await noOverflow()
+      await baba.getByRole("button", { name: "Back" }).click()
+      await commits.first().waitFor()
       await page.setViewportSize({ width: 1280, height: 720 })
-      if (!process.env.LIVE_GITHUB) {
-        await baba.locator("#runs").click()
-        await page.waitForURL(/deployment[?]commit=123456789ab/)
-        await baba.locator("#commit").click()
-        await page.waitForURL(/tab=commits&commit=123456789ab/)
-        await baba.locator("#title").getByText("Publish updated documentation").waitFor()
-      }
-      const repoDocument = await baba.locator("html").elementHandle()
-      await baba.locator("#deploy").click()
-      await baba.locator("#jobs details").first().waitFor()
+
+      // Two views of one baba share a document and keep separate entries in a stable order.
+      const first = page.url()
+      const repoDocument = await page.locator('iframe[title="Repository pulse"]').elementHandle()
+      await switchView.click()
+      await finder.waitFor()
       const inactive = page.frameLocator("iframe[hidden][title='Repository pulse']")
-      await inactive.locator("body").waitFor({ state: "attached" })
       const inactiveResult = await inactive.locator("body").evaluate(async () => {
         const sdk = window.voss
         return Promise.all(
@@ -832,75 +855,28 @@ try {
       })
       assert.deepEqual(inactiveResult, ["Inactive baba", "Inactive baba"])
       assert(!page.url().includes("bad"))
-      await switchView.hover()
-      const previous = stack.getByRole("link", {name:/Repository pulse/})
-      assert.match((await previous.getAttribute("href"))!, /\/github\?/)
-      const repositoryAvatar = await avatar(previous)
-      assert.notDeepEqual(repositoryAvatar, deploymentAvatar)
-      await previous.click()
-      await page.waitForURL(/github[?]/)
+      await openBaba("Repository pulse")
+      await openView("All issues")
+      await page.waitForURL(/state=all/)
+      await reveal()
+      const pulses = stack.getByRole("link", { name: /Repository pulse/ })
+      assert.deepEqual(
+        await pulses.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href)),
+        [first, page.url()]
+      )
+      await pulses.first().click()
+      await page.waitForURL(first)
       await baba.locator("#chart .bar-value").first().waitFor()
-      assert.deepEqual(await avatar(switchView), repositoryAvatar)
-      assert(await repoDocument.evaluate((e) => e.isConnected))
-      await page.goBack()
-      await page.waitForURL(/deployment$/)
-      // A retained document already has rows before Chrome presents its surface again.
-      // Let the reactivated frame paint before sending input across the frame boundary.
-      await baba.locator("#jobs details").first().waitFor()
-      await baba.locator("#pin").evaluate(async (button) => {
-        await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
-        const box = button.getBoundingClientRect()
-        if (!button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
-          throw Error("Run controls are covered after returning to Deployment")
-      })
-      await page.locator('#switch[aria-label*="Latest release"]').waitFor()
-      assert.deepEqual(await avatar(switchView), deploymentAvatar)
-      await baba.locator("#pin").click()
-      await page.waitForURL((url) => url.searchParams.has("run"))
-      await page.getByRole("button", { name: /Switch view.*#\d+/ }).waitFor()
-      await editPin()
-      await page
-        .locator("#pin-dialog")
-        .getByText(/Release #\d+/)
-        .waitFor()
-      await page.locator("#cancel").click()
-      await editor.waitFor({ state: "detached" })
-      await page.locator("body:not([data-scroll-locked])").waitFor()
-      await baba.getByText("Follow latest", { exact: true }).click()
-      await page.waitForURL((url) => !url.searchParams.has("run"))
-      await baba.locator("#jobs details").first().waitFor()
-      const split = await bounds(baba.locator("#run"))
-      const list = await bounds(baba.locator("#runs"))
-      await baba.locator("#jobs summary").first().click()
-      assert.deepEqual(await bounds(baba.locator("#run")), split)
-      await baba.locator("#stageFile").click()
-      await baba.locator('#workflow[data-state="open"]').waitFor()
-      await baba.locator("#close").click()
-      await baba.locator("#workflow").waitFor({ state: "detached" })
-      assert.deepEqual(await bounds(baba.locator("#runs")), list)
-      await baba.locator("#result").selectOption("cancelled")
-      await page.waitForURL(/result=cancelled/)
-      if (!process.env.LIVE_GITHUB) await baba.locator("#runs .empty").waitFor()
-      assert.deepEqual(await bounds(baba.locator("#run")), split)
-      assert.deepEqual(await bounds(baba.locator("#runs")), list)
-      await page.setViewportSize({ width: 390, height: 844 })
-      await noOverflow()
-      const picker = baba.locator("#runPicker")
-      const beforeFilter = await bounds(picker)
-      const detailTop = (await bounds(baba.locator("#run")))[1]!
-      assert(detailTop - beforeFilter[1]! - beforeFilter[3]! <= 16, "Run detail should follow the picker")
-      await baba.locator("#result").selectOption("")
-      await page.waitForURL((url) => !url.searchParams.has("result"))
-      await baba.locator("#runPicker:enabled").waitFor()
-      assert.deepEqual(await bounds(picker), beforeFilter)
-      if (!process.env.LIVE_GITHUB) {
-        await picker.selectOption("101")
-        await page.waitForURL(/run=101/)
-        await baba.locator("#title").getByText("Release build 1", { exact: true }).waitFor()
-        assert.deepEqual(await bounds(picker), beforeFilter)
-      }
-      await page.setViewportSize({ width: 1280, height: 720 })
+      assert(await repoDocument!.evaluate((e) => e.isConnected))
+      await reveal()
+      assert.equal(await pulses.first().getAttribute("aria-current"), "page")
+      await stack.getByRole("button", { name: "Close All issues" }).click()
+      assert.equal(await pulses.count(), 1)
+      assert.equal(page.url(), first)
+      await page.keyboard.press("Escape")
+
       await page.goto(origin)
+      await finder.waitFor()
     }
     await apps.getByRole("link", { name: "Asombro" }).click()
     const secret = "temporary notebook phrase"
@@ -919,10 +895,11 @@ try {
     await stack.waitFor({state:"detached"})
     assert.equal(await baba.locator("#text").inputValue(), text)
     await page.setViewportSize({ width: 390, height: 844 })
+    await baba.locator("#text").waitFor()
     const beforeSave = await bounds(baba.locator("#text"))
     const savedRequest = page.waitForRequest(r => r.method() === "POST" && r.postDataJSON()?.name === "asombro.notebook.save")
     await baba.locator("#save").click()
-    await baba.getByText(/Local revision 1/).waitFor()
+    await baba.getByText(/revision 1$/).waitFor()
     assert.deepEqual(await bounds(baba.locator("#text")), beforeSave)
     await page.setViewportSize({ width: 1280, height: 720 })
     await baba
@@ -941,10 +918,16 @@ try {
     await baba.locator("#notes button").first().click({ button: "right" })
     await baba.getByRole("menuitem", { name: "Open idea" }).click()
     assert.equal(await baba.locator("#text").inputValue(), "replacement")
+    // Moving to a new idea saves the edit instead of asking for it.
     await baba.locator("#new").click()
+    const deadline = Date.now() + 5000
+    while (await baba.locator("#text").inputValue()) {
+      assert(Date.now() < deadline, "The new idea did not open")
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+    }
+    await baba.locator("#notes button").first().click()
     assert.equal(await baba.locator("#text").inputValue(), "replacement")
-    await baba.locator("#text").press("Control+s")
-    await baba.getByText(/Local revision 2/).waitFor()
+    await baba.getByText(/revision 2$/).waitFor()
     await baba.locator("#lock").click()
     await baba.locator("#pass").fill("wrong phrase")
     await baba.locator("#enter").click()
@@ -970,13 +953,20 @@ try {
     await baba.locator("#preview").click()
     await baba.locator("#restore").click()
     await baba.locator("#applyRestore").click()
-    await baba.getByText(/Local revision 3/).waitFor()
+    await baba.getByText(/revision 3$/).waitFor()
     assert.equal(new URL(page.url()).search, "")
-    const stale = await page.request.post(origin + "/_/api/run", {
-      headers: { "X-Voss": "1" }, data: (await savedRequest).postDataJSON(),
-    })
-    assert.equal(stale.status(), 400)
-    assert.match(await stale.text(), /revision_conflict/)
+    const stale = await page.evaluate(async (body) => {
+      const reply = await fetch("/_/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Voss": "1" },
+        body,
+      })
+      return { status: reply.status, text: await reply.text() }
+    }, (await savedRequest).postData())
+    assert.equal(stale.status, 400)
+    assert.match(stale.text, /revision_conflict/)
+    // The refusal is the one failed response this run provokes.
+    assert.deepEqual(errors.splice(0), ["400 " + origin + "/_/api/run"])
     const cli = (...args: string[]) => Bun.spawnSync(["./dist/voss", ...args], {
       env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
     })
@@ -998,13 +988,14 @@ try {
       await noOverflow()
     }
     const diagnostics = origin + "/" + basename(process.cwd()) + "/diagnostics"
-    await page.goto(diagnostics + "?status=failed&id=" + conflict.ID)
-    await baba.getByText("revision conflict", { exact: true }).waitFor()
+    await page.goto(diagnostics + "?id=" + conflict.ID)
+    await baba.locator("article").getByText("Revision conflict", { exact: true }).waitFor()
     await baba.getByText(conflict.ID, { exact: true }).waitFor()
-    await baba.getByRole("button", { name: /Same version and outcome/ }).click()
-    await page.waitForURL(u => u.searchParams.get("version") === conflict.Version)
+    await baba.getByRole("button", { name: "Open problem" }).click()
+    await page.waitForURL(u => u.searchParams.get("outcome") === "revision_conflict")
     await page.reload()
-    await baba.getByText(conflict.ID, { exact: true }).waitFor()
+    await baba.locator("article").getByText("asombro.notebook.save", { exact: true }).waitFor()
+    await baba.getByRole("cell", { name: conflict.Version.slice(0, 8) }).waitFor()
     await baba.getByRole("button", { name: "Retention" }).click()
     await baba.getByRole("spinbutton").fill("250")
     await baba.getByRole("button", { name: "Reduce history" }).click()
@@ -1020,7 +1011,7 @@ try {
     await tokenOption.click()
     await tokenInput.fill((await readFile(join(data, "voss.token"), "utf8")).trim())
     await page.getByRole("button", { name: "Connect with token" }).click()
-    await apps.getByRole("button", { name: "Promptware" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware" }).waitFor()
     assert.deepEqual(errors, [])
     console.log("Player browser checks passed")
   } catch (e) {

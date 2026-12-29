@@ -12,8 +12,7 @@ metadata:
 ## When opening a named view
 
 - **Instructions, skills or references** → [file views](babas/promptware/views.json)
-- **Issue filters or commit activity** → [issue views](babas/github/views.json)
-- **Latest release, failures, checks or Pages** → [workflow views](babas/deployment/views.json)
+- **Commits, failed runs, releases, Pages or issues** → [repository pulse views](babas/github/views.json)
 
 ## When looking into agent behavior
 
@@ -30,10 +29,9 @@ metadata:
 
 - **Inspecting the source sample** → [GitHub reads](tools/remote.ts). Use `./dist/voss repository github issues` or `github commits` under the same prefix. For Actions use `./dist/voss repository deployment runs`, then `./dist/voss repository deployment jobs --id <run-id>`. The run ID differs from the displayed run number.
 
-- **Attend — Scope and sample:** Use `/babavoss/github?state=all&issue=12` for an issue, or `q` for title, number or label. The issue sample excludes pull requests after fetching. Commit counts cover up to 100 commits over 28 UTC days.
-- **Attend — A shared revision:** `/babavoss/github?tab=commits` accepts commit, author and UTC day. The full commit hash also selects matching runs at `/babavoss/deployment?commit=<hash>`. Either sample can omit an older revision.
+- **Attend — Scope and sample:** Use `/babavoss/github?state=all&issue=12` for an issue, or `q` for title, number or label. The issue sample excludes pull requests after fetching. Commit counts cover up to 100 commits over 28 local days.
+- **Attend — One revision and its runs:** `/babavoss/github?commit=<hash>` selects a commit with the runs it started. Narrow the list with author, day or `result=failure`. Either sample can omit an older revision.
 - **Mute — A green build as deployment evidence:** Inspect the Pages job and the revision it actually deployed.
-- **Checking analytics or issue alerts** → [repository pulse](babas/github/index.html), [React source](babas/github/main.tsx) and [observation](babas/github/baba.js)
-- **Attend — The gate:** Open `/babavoss/deployment?stage=site`. Stage is all, ci, release or site. Add run for an Actions run ID and result for its status. Compare the selected revision with the checkout before attributing a problem to a workflow.
-- **Checking delivery and failed runs** → [deployment](babas/deployment/index.html), [React source](babas/deployment/main.tsx) and [observation](babas/deployment/baba.js)
+- **Checking activity, delivery or alerts** → [repository pulse](babas/github/index.html), [entry](babas/github/main.tsx), [commits and runs](babas/github/activity.tsx), [delivery rules](babas/github/delivery.ts), [issues](babas/github/issues.tsx) and [observation](babas/github/baba.js)
+- **Attend — The run behind a failure:** Add `run=<run-id>` to open one run with its jobs. Compare the selected revision with the checkout before attributing a problem to a workflow.
 - **Boundary:** These links inspect delivery. They issue no releases, retries or deployments.

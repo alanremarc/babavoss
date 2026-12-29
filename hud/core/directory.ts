@@ -1,7 +1,7 @@
 // Project navigation and checkout-specific views share a single URL-based selection.
 import { HOME_ID, type Baba, type Checkout, type Directory, type LibraryRecord } from "../contracts/library.ts"
 import type { Frame } from "../contracts/sdk.ts"
-import { choices, library, type Library, type View } from "./library.ts"
+import { choices, library, rank, type Library, type View } from "./library.ts"
 
 export type Environment = Directory & { apps: Baba[]; records: LibraryRecord[] }
 export type Place = {
@@ -131,21 +131,28 @@ type Navigation = {
 export function navigationChoices({ model, place, places, query, scope }: Navigation) {
   const searching = !!query.trim()
   const global = searching && !scope
-  const local = global || (scope && !place.filter) ? model : atPlace(model, place)
-  const groups = choices(local, query, scope)
+  const here = atPlace(model, place)
+  const local = global || (scope && !place.filter) ? model : here
+  const near = global && place.filter ? new Set(here.apps.map((a) => a.id)) : undefined
+  const groups = choices(local, query, scope, near)
   if (global) {
-    const words = query.toLowerCase().trim().split(/\s+/)
-    const matches = places.filter(
-      (p) => p.project && words.every((w) => [p.project, p.name, p.tree?.branch].join(" ").toLowerCase().includes(w))
-    )
-    if (matches.length)
-      groups.unshift({
+    const matches = places.flatMap((p) => {
+      const score = p.project ? rank(query, p.name, p.project, p.tree?.branch) : undefined
+      return score === undefined ? [] : [{ p, score }]
+    })
+    if (matches.length) {
+      matches.sort((a, b) => a.score - b.score)
+      const best = matches[0]!.score
+      const at = groups.findIndex((g) => g.rank >= best)
+      groups.splice(at < 0 ? groups.length : at, 0, {
         title: "Projects and worktrees",
-        items: matches.map((p) => ({
+        rank: best,
+        items: matches.map(({ p }) => ({
           type: "view",
           view: { ...model.view(p.path), title: p.tree?.key ? p.project + " / " + p.name : p.name },
         })),
       })
+    }
   } else if (!searching && !scope && place.tree?.key) {
     const group = groups.find((g) => g.title === "Babas")
     if (group) {
@@ -153,10 +160,11 @@ export function navigationChoices({ model, place, places, query, scope }: Naviga
       group.items = group.items.filter((i) => i.type === "baba" && i.app.checkout)
       group.title = "In this worktree"
       if (shared.length)
-        groups.splice(groups.indexOf(group) + 1, 0, { title: "Across " + place.project, items: shared })
+        groups.splice(groups.indexOf(group) + 1, 0, { title: "Across " + place.project, items: shared, rank: 0 })
     }
   }
-  const names = new Map<string, number>()
-  for (const app of local.apps) names.set(app.title, (names.get(app.title) ?? 0) + 1)
-  return { groups: groups.filter((g) => g.items.length), global, names }
+  // Babas that share both a name and a place need their package to be told apart.
+  const named = Map.groupBy(local.apps, (app) => [app.title, app.project, app.worktree?.key].join("\n"))
+  const twins = new Set([...named.values()].flatMap((apps) => (apps.length > 1 ? apps.map((app) => app.id) : [])))
+  return { groups: groups.filter((g) => g.items.length), global, twins }
 }

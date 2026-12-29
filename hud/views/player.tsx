@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client"
 import { Bell, LockKeyhole } from "lucide-react"
 import { HOME_ID, type Baba, type Directory, type LibraryRecord } from "../contracts/library.ts"
 import type { Description } from "../contracts/sdk.ts"
-import { activate, restoreOpen, type OpenBabas } from "../core/open-babas.ts"
+import { activate, close, lastOpen, restoreOpen, type OpenBabas } from "../core/open-babas.ts"
 import { withWorktrees } from "../core/directory.ts"
 import { applicationPath } from "../core/view-path.ts"
 import { address, library } from "../core/library.ts"
@@ -186,25 +186,23 @@ function Browser({
     if (app.retain) setReaders((old) => (old.has(app.id) ? old : new Set(old).add(app.id)))
   }, [app, url])
   useLayoutEffect(() => persist(stack), [stack])
-  const open = stack.urls.map(model.view).filter((v) => v.app && v.app.id !== HOME_ID)
+  const open = stack.views.map((v) => model.view(v.url)).filter((v) => v.app && v.app.id !== HOME_ID)
   const home = model.view(stack.home)
-  const last = open.at(-1) ?? home
+  const last = lastOpen({ ...stack, views: stack.views.filter((v) => model.view(v.url).app) })?.url ?? home.url
   function dismiss(target: View) {
     if (!target.app || target.app.id === HOME_ID) return
-    const active = target.app === app
+    const active = target.url === url
     if (active && dirty.current) {
       if (!confirm("Discard unsaved changes and close this baba?")) return
       dirty.current = false
     }
-    const next = { ...stack, urls: stack.urls.filter((item) => item !== target.url) }
+    const next = close(stack, target.url)
     persist(next)
     setStack(next)
-    setReaders((old) => {
-      const remaining = new Set(old)
-      remaining.delete(target.app!.id)
-      return remaining
-    })
-    if (active) navigate(open.at(-2)?.url ?? home.url)
+    // Views of one baba share its document. Closing the last of them releases it.
+    if (!next.views.some((v) => model.view(v.url).app === target.app))
+      setReaders((old) => new Set([...old].filter((id) => id !== target.app!.id)))
+    if (active) navigate(lastOpen(next)?.url ?? home.url)
   }
   // The starting pin follows browser history, never a shared URL or a different baba.
   useLayoutEffect(() => {
@@ -434,12 +432,13 @@ function Browser({
         <FloatingHUD
           current={app}
           title={title}
+          url={url}
           entries={[home, ...open]}
           attention={!!info.attention?.length}
           expanded={switcher}
           expand={showSwitcher}
           dismiss={dismiss}
-          toggle={() => navigate(app.id === HOME_ID && url.split("?")[0] !== "/settings" ? last.url : home.url)}
+          toggle={() => navigate(app.id === HOME_ID && url.split("?")[0] !== "/settings" ? last : home.url)}
           actions={(entry) => [
             ...viewActions(entry ?? view),
             ...(!entry

@@ -1,0 +1,32 @@
+// One way to write a moment in every list, with the exact time kept for a title.
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+
+export function day(value: string | number, now = Date.now()) {
+  const date = new Date(value)
+  const today = new Date(now)
+  if (sameDay(date, today)) return "Today"
+  today.setDate(today.getDate() - 1)
+  if (sameDay(date, today)) return "Yesterday"
+  const year = date.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric"
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year })
+}
+
+export function clock(value: string | number) {
+  return new Date(value).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+}
+
+/** The time for today, the date for anything older. */
+export function when(value: string | number, now = Date.now()) {
+  return sameDay(new Date(value), new Date(now)) ? clock(value) : day(value, now)
+}
+
+export function exactly(value: string | number) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })
+}
+
+export function lasting(ms: number) {
+  if (!Number.isFinite(ms) || ms < 0) return "–"
+  if (ms < 1000) return Math.round(ms) + " ms"
+  const seconds = Math.round(ms / 1000)
+  return seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + (seconds % 60) + "s"
+}

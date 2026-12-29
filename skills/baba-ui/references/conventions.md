@@ -27,8 +27,10 @@ Import from `@voss/baba` in this repository. The alias resolves to TypeScript so
 | Describe the captured view | `useDescription(frame, { title, attention })` |
 | Read a collection | `Reader` with `navigationLabel`, `navigation(close)`, `toolbar`, optional `outline(close)` and the main document as children |
 | Navigate inside a document | `JumpList` with `id`, `title`, `items`, `current` and `onSelect` |
-| Filter inside a rail | `SearchField` with `placeholder`, `search` and `onSearch`, above `Collection fill` |
+| Filter inside a rail | `SearchField` with `placeholder`, `search` and `onSearch`, above `Collection` |
 | Search and narrow | `Workspace` provides the search field, Radix navigation groups, mobile picker and actions |
+| Compose a page without a category rail | `Page` with `id`, `title`, `context`, `faces` and `controls`, holding a `Split` with `list`, `open` and `onBack` |
+| Write a moment | `when(value)` in a row, `exactly(value)` as its title, `lasting(ms)` for a duration |
 | Choose an object | `Collection` gives keyed rows, arrow keys, persistent selection and a stable scroll area |
 | Inspect and edit | `Detail`, `DetailHeader`, a `pane` body and `Footer` |
 | Explain an icon | `Button` accepts `hint` and an optional `shortcut`. Supply an accessible name independently. `Hint` wraps other focusable controls. |
@@ -43,6 +45,8 @@ Keep the primary action available directly. Right-click and Shift+F10 act on the
 
 - Use semantic Tailwind utilities such as `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border-subtle` and `bg-accent`. The shared theme supplies both palettes. Keep class names statically discoverable.
 - Use `text-sm` for 12px rows, `text-base` for 13px controls and short details, 14–16 px for sustained reading, `text-lg` for 17px titles and `text-xs` for metadata. Align figures with `tabular-nums`. Pair status colors with words.
+- Rows and controls are pills. Groups of rows use rounded corners and spacing in place of borders.
+- The floating avatar starts in the lower left corner. End a leading column with the `avatar-room` utility. `Workspace`, `Split` and `Reader` already do.
 - Start with a dominant object and its nearest relationships. Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
 - Use Radix dialogs for consequential changes. In the sandbox handle clicks and key events explicitly. Render external text as React text. Leave Ctrl+K and ⌘K to Voss.
 

@@ -11,10 +11,14 @@ export default {
       title: "Repository pulse",
       detail: "GitHub",
       retain: true,
-      observe: "github.issues",
-      observeWhen: [{ field: "tab", equals: "commits", tool: "github.commits" }],
+      observe: "deployment.runs",
+      observeWhen: [
+        { field: "issue", tool: "github.issues" },
+        { field: "state", tool: "github.issues" },
+        { field: "label", tool: "github.issues" },
+        { field: "tab", equals: "issues", tool: "github.issues" },
+      ],
     },
-    deployment: { title: "Deployment", detail: "GitHub Actions", retain: true, observe: "deployment.runs" },
     promptware: {
       title: "Promptware",
       detail: "Project files",
@@ -29,7 +33,7 @@ export default {
       {
         description: "Read the three local workflow definitions.",
         cli: true,
-        babas: ["deployment"],
+        babas: ["github"],
         input: {},
         output: { record: "string" },
         source: {

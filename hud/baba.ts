@@ -21,6 +21,7 @@ export function mount(view: ReactNode) {
   void voss.ready.then(() => root.render(createElement(Hints, null, view)))
 }
 
+export * from "./core/when.ts"
 export * from "./ui/mark.tsx"
 export * from "./ui/badge.tsx"
 export * from "./ui/reader.tsx"

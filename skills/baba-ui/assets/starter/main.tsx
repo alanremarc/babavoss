@@ -44,6 +44,8 @@ function Inspector() {
       ]}
       group={group}
       onGroup={(value) => update({ group: value || null, item: null })}
+      open={!!id}
+      onBack={() => update({ item: null })}
       list={
         <Collection
           title="Documents"

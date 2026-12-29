@@ -167,7 +167,7 @@ function Home() {
               <div className="flex min-h-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-0">
                 <div
                   className={cn(
-                    "flex min-w-0 shrink-0 items-center gap-1 sm:flex-col sm:items-stretch sm:gap-2 sm:rounded-2xl sm:p-2",
+                    "flex min-w-0 shrink-0 items-center gap-1 sm:avatar-room sm:flex-col sm:items-stretch sm:gap-2 sm:rounded-2xl sm:px-2 sm:pt-2",
                     collapsed ? "sm:w-12" : "sm:w-[min(48vw,var(--rail))] sm:bg-muted/50"
                   )}
                   style={{ "--rail": width + "px" } as React.CSSProperties}
@@ -226,7 +226,7 @@ function Home() {
                     <span className="h-10 w-1 rounded-full bg-border opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
                   </div>
                 )}
-                <div className="min-h-0 min-w-0 flex-1 px-1 pb-14 sm:p-2 sm:pb-14">
+                <div className="min-h-0 min-w-0 flex-1 px-1 pb-14 sm:p-2">
                   {settings && !searching ? (
                     <section className="pane h-full max-w-lg px-2.5">
                       <div className="flex h-8 items-center justify-between">

@@ -38,7 +38,7 @@ export function Segmented<T extends string>({
           onChange(next as T)
         }
       }}
-      className={cn("inline-flex w-fit items-center gap-0.5 rounded-md bg-well p-0.5", className)}
+      className={cn("inline-flex w-fit items-center gap-0.5 rounded-full bg-muted p-0.5", className)}
     >
       {options.map((option) => (
         <ToggleGroupPrimitive.Item
@@ -46,7 +46,7 @@ export function Segmented<T extends string>({
           data-slot="segmented-item"
           value={option.value}
           className={cn(
-            "group/seg inline-flex cursor-pointer items-center justify-center rounded-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-2xs [&_svg]:shrink-0",
+            "group/seg inline-flex cursor-pointer items-center justify-center rounded-full whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-accent data-[state=on]:text-foreground [&_svg]:shrink-0",
             size === "xs"
               ? "h-5.5 gap-1 px-2 text-2xs [&_svg]:size-2.5"
               : "h-6 gap-1.5 px-2.5 text-xs [&_svg]:size-3",

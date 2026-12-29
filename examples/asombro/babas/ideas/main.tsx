@@ -30,9 +30,10 @@ import {
   Picker,
   Workspace,
   mount,
-  shortDate,
+  exactly,
   useResource,
   voss,
+  when,
 } from "@voss/baba"
 import { decrypt, seal, unlock } from "./notebook.ts"
 import type { Idea, Notebook } from "./notebook.ts"
@@ -148,6 +149,7 @@ function Editor({ initial }: { initial: Notebook }) {
   const [filter, setFilter] = useState(""),
     [query, setQuery] = useState("")
   const [error, setError] = useState("")
+  const [editing, setEditing] = useState(!initial.items.length)
   const [dialog, setDialog] = useState<"history" | "restore">()
   const [choice, setChoice] = useState(0)
   const title = useRef<HTMLInputElement>(null)
@@ -177,31 +179,44 @@ function Editor({ initial }: { initial: Notebook }) {
     setDirty(true)
     setError("")
   }
-  function canLeave() {
-    if (dirty) setError("Save or discard this edit before switching.")
-    return !dirty && !busy
-  }
-  async function persist(next: Idea[], id?: string) {
-    if (busy) return
+  async function store(next: Idea[]) {
     setBusy(true)
     try {
       const data = await seal(book, next)
       const revision = await tools.notebook.save({ revision: book.revision, ...data })
       setBook({ ...book, revision, items: next })
       setPreview(undefined)
-      pick(next.find((i) => i.id === id) ?? next[0])
       if (filter.startsWith("tag:") && !next.some((i) => tagsOf(i).has(filter.slice(4)))) setFilter("")
+      return true
     } catch (e) {
-      setError(e instanceof Error && e.message.includes("revision_conflict") ? "Another tab saved first. Copy your changes before reopening." : String(e))
+      const conflict = e instanceof Error && e.message.includes("revision_conflict")
+      setError(conflict ? "Another tab saved first. Copy your changes before reopening." : String(e))
+      return false
     } finally {
       setBusy(false)
     }
   }
-  function save() {
-    if (readonly || !dirty) return
-    if (!draft.title.trim()) return setError("Give the idea a title.")
-    const item = { ...draft, id: draft.id || crypto.randomUUID(), updated: Date.now() }
-    void persist([item, ...items.filter((i) => i.id !== item.id)], item.id)
+  // Moving on keeps the edit. Only a failed save holds the person where they are.
+  async function keep(then?: (ideas: Idea[]) => void) {
+    if (busy) return
+    if (!dirty) return then?.(items)
+    const written = draft.title.trim() || draft.text.trim().split("\n")[0]!.slice(0, 80) || (draft.id && "Untitled idea")
+    if (!written) {
+      pick(selected)
+      return then?.(items)
+    }
+    const item = { ...draft, title: written, id: draft.id || crypto.randomUUID(), updated: Date.now() }
+    const next = [item, ...items.filter((i) => i.id !== item.id)]
+    if (!(await store(next))) return
+    pick(item)
+    then?.(next)
+  }
+  async function restore(ideas: Idea[]) {
+    if (!busy && (await store(ideas))) pick(ideas.find((i) => i.id === selected?.id) ?? ideas[0])
+  }
+  function choose(id: string) {
+    setEditing(true)
+    if (id !== selected?.id) void keep((ideas) => pick(ideas.find((i) => i.id === id)))
   }
   function show(revision: number, ideas: Idea[]) {
     setPreview(revision === book.revision ? undefined : { revision, items: ideas })
@@ -211,13 +226,13 @@ function Editor({ initial }: { initial: Notebook }) {
   }
   async function inspect() {
     setDialog(undefined)
-    if (!canLeave()) return
-    if (choice === book.revision) return show(choice, book.items)
+    const revision = choice || book.revision
+    if (revision === book.revision) return show(revision, book.items)
     setBusy(true)
     try {
-      const snapshot = await tools.notebook.load({ revision: choice })
+      const snapshot = await tools.notebook.load({ revision })
       if (!snapshot.data) throw Error("Missing revision")
-      show(choice, await decrypt(book.key, snapshot.data))
+      show(revision, await decrypt(book.key, snapshot.data))
     } catch {
       setError("Unable to read this revision.")
     } finally {
@@ -228,7 +243,7 @@ function Editor({ initial }: { initial: Notebook }) {
     function key(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault()
-        if (!dialog) save()
+        if (!dialog) void keep()
       }
     }
     document.addEventListener("keydown", key)
@@ -250,18 +265,22 @@ function Editor({ initial }: { initial: Notebook }) {
         { title: "Tags", items: [...tags].map(([label, count]) => ({ id: "tag:" + label, label, icon: Tag, count })) },
       ]}
       error={error}
+      open={editing}
+      onBack={() => void keep(() => setEditing(false))}
       actions={
         <>
           <Button
             id="new"
             variant="outline"
             disabled={readonly}
-            onClick={() => {
-              if (canLeave()) {
+            onClick={() =>
+              void keep(() => {
                 pick()
-                title.current?.focus()
-              }
-            }}
+                setEditing(true)
+                // The field is only shown on a phone once the editor is.
+                requestAnimationFrame(() => title.current?.focus())
+              })
+            }
           >
             <Plus />
             New idea
@@ -272,12 +291,12 @@ function Editor({ initial }: { initial: Notebook }) {
             aria-label="Notebook revisions"
             hint="Notebook revisions"
             disabled={busy || !book.revision}
-            onClick={() => {
-              if (canLeave()) {
-                setChoice(book.revision)
+            onClick={() =>
+              void keep(() => {
+                setChoice(0)
                 setDialog("history")
-              }
-            }}
+              })
+            }
           >
             <History />
             <span className="hidden sm:inline">Revisions</span>
@@ -288,9 +307,7 @@ function Editor({ initial }: { initial: Notebook }) {
             aria-label="Lock notebook"
             hint="Lock notebook"
             disabled={busy}
-            onClick={() => {
-              if (canLeave()) void voss.open("./ideas")
-            }}
+            onClick={() => void keep(() => void voss.open("./ideas"))}
           >
             <LockKeyhole />
             <span className="hidden sm:inline">Lock</span>
@@ -308,9 +325,7 @@ function Editor({ initial }: { initial: Notebook }) {
               {
                 label: "Open idea",
                 icon: Lightbulb,
-                run: () => {
-                  if (id !== selected?.id && canLeave()) pick(idea)
-                },
+                run: () => choose(id),
               },
               { label: "Show " + idea.stage + " ideas", icon: symbol(idea.stage), run: () => setFilter(idea.stage) },
             ]
@@ -318,12 +333,10 @@ function Editor({ initial }: { initial: Notebook }) {
           items={showing.map((i) => ({
             id: i.id,
             title: i.title,
-            meta: i.stage + " · " + shortDate(i.updated),
+            meta: i.stage + " · " + when(i.updated),
             icon: symbol(i.stage),
           }))}
-          onSelect={(id) => {
-            if (id !== selected?.id && canLeave()) pick(items.find((i) => i.id === id))
-          }}
+          onSelect={choose}
           empty={items.length ? "No matching ideas" : "No saved ideas"}
         />
       }
@@ -384,7 +397,7 @@ function Editor({ initial }: { initial: Notebook }) {
           </div>
         </DetailHeader>
         <textarea
-          className="pane min-h-40 flex-1 resize-none p-5 text-[14px] leading-6 outline-offset-[-2px] max-[681px]:h-[36dvh] max-[681px]:flex-none"
+          className="pane min-h-40 flex-1 resize-none p-5 text-[14px] leading-6 outline-offset-[-2px]"
           id="text"
           aria-label="Note"
           placeholder="Write an idea…"
@@ -396,22 +409,27 @@ function Editor({ initial }: { initial: Notebook }) {
           onChange={(e) => edit("text", e.target.value)}
         />
         <Footer>
-          <span className="min-w-0 flex-1" role="status">
-            {dirty ? "Unsaved changes" : book.revision ? "Local revision " + book.revision : "New idea"}
-            {selected && (
-              <span className="hidden truncate sm:block">{new Date(selected.updated).toLocaleString()}</span>
+          <span className="min-w-0 flex-1 truncate" role="status">
+            {dirty ? (
+              "Unsaved changes"
+            ) : selected ? (
+              <span title={exactly(selected.updated)}>
+                Saved {when(selected.updated)} · revision {book.revision}
+              </span>
+            ) : (
+              "New idea"
             )}
           </span>
           <Button
             id="discard"
             variant="ghost"
-            className={dirty ? "" : "invisible"}
+            className={dirty ? "" : "invisible max-[681px]:hidden"}
             disabled={!dirty || busy}
             onClick={() => pick(selected)}
           >
             Discard edits
           </Button>
-          <Button id="save" disabled={readonly || !dirty} onClick={save}>
+          <Button id="save" disabled={readonly || !dirty} onClick={() => void keep()}>
             <Check />
             Save idea
           </Button>
@@ -427,7 +445,7 @@ function Editor({ initial }: { initial: Notebook }) {
             <Picker
               id="versions"
               aria-label="Revision"
-              value={choice}
+              value={choice || book.revision}
               onChange={(e) => setChoice(Number(e.target.value))}
             >
               {Array.from({ length: book.revision }, (_, i) => book.revision - i).map((n) => (
@@ -461,7 +479,7 @@ function Editor({ initial }: { initial: Notebook }) {
                 id="applyRestore"
                 onClick={() => {
                   setDialog(undefined)
-                  if (preview) void persist(preview.items, selected?.id)
+                  if (preview) void restore(preview.items)
                 }}
               >
                 Restore notebook

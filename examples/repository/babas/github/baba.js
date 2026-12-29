@@ -1,40 +1,56 @@
-// Observe the selected issue or commit set from its corresponding GitHub sample.
-function observe(frame, items) {
+// Observe the framed issues, or whether the framed revisions and workflows were delivered.
+function observe(frame, source) {
   const q = String(frame.q || "").toLowerCase()
-  if (frame.tab === "commits") {
-    const matches = items.filter((c) => {
-      const by = c.author?.login || c.commit.author.name
-      return (
-        (!frame.commit || frame.commit === c.sha) &&
-        (!frame.author || frame.author === by) &&
-        (!frame.day || c.commit.committer.date.slice(0, 10) === frame.day) &&
-        [c.sha, by, c.commit.message].join(" ").toLowerCase().includes(q)
-      )
-    })
-    if (frame.commit && !matches.length) throw Error("Commit outside current sample")
+  const text = (...parts) => parts.join(" ").toLowerCase().includes(q)
+  if (Array.isArray(source)) {
+    const matches = source.filter(
+      (i) =>
+        !i.pull_request &&
+        (frame.state === "all" || !!frame.issue || i.state === (frame.state || "open")) &&
+        (!frame.issue || String(i.number) === frame.issue) &&
+        (!frame.label || i.labels.some((l) => l.name === frame.label)) &&
+        text(i.title, i.number, ...i.labels.map((l) => l.name))
+    )
+    if (frame.issue && !matches.length) throw Error("Issue outside current sample")
     return {
-      title: matches.length + " commits" + (matches.length ? " · " + matches[0].sha.slice(0, 7) : ""),
-      attention: [],
+      title: frame.issue ? "#" + matches[0].number + " " + matches[0].state : matches.length + " matching issues",
+      attention: matches
+        .filter((i) => i.state === "open")
+        .slice(0, 5)
+        .map((i) => ({
+          key: String(i.number),
+          reason: "#" + i.number + " · " + i.title,
+          url: "./github?issue=" + i.number,
+        })),
     }
   }
-  const matches = items.filter(
-    (i) =>
-      !i.pull_request &&
-      (frame.state === "all" || i.state === (frame.state || "open")) &&
-      (!frame.issue || String(i.number) === frame.issue) &&
-      (!frame.label || i.labels.some((l) => l.name === frame.label)) &&
-      [i.title, i.number, ...i.labels.map((l) => l.name)].join(" ").toLowerCase().includes(q)
-  )
-  if (frame.issue && !matches.length) throw Error("Issue outside current sample")
+  const labels = { ci: "Checks", release: "Release", site: "Pages" }
+  const outcome = (r) => r.conclusion || r.status
+  const latest = new Map()
+  for (const r of source.workflow_runs) {
+    if (
+      (!frame.run || String(r.id) === frame.run) &&
+      (!frame.commit || r.head_sha === frame.commit) &&
+      (!frame.result || outcome(r) === frame.result) &&
+      text(r.display_title, r.head_branch, r.head_sha, r.run_number, r.name) &&
+      !latest.has(r.path)
+    )
+      latest.set(r.path, r)
+  }
+  if (!latest.size) {
+    if (frame.run) throw Error("Run outside current sample")
+    return { title: "No matching runs", attention: [] }
+  }
+  const runs = [...latest.values()]
+  const name = (r) => labels[r.path.replace(/^.*\/|\.yml$/g, "")] || r.name
   return {
-    title: matches.length + " matching issues",
-    attention: matches
-      .filter((i) => i.state === "open")
-      .slice(0, 5)
-      .map((i) => ({
-        key: String(i.number),
-        reason: "#" + i.number + " · " + i.title,
-        url: "./github?issue=" + i.number,
+    title: runs.map((r) => name(r) + " #" + r.run_number + " " + outcome(r).replaceAll("_", " ")).join(" · "),
+    attention: runs
+      .filter((r) => ["failure", "timed_out", "startup_failure"].includes(outcome(r)))
+      .map((r) => ({
+        key: r.path,
+        reason: name(r) + " failed at " + r.head_sha.slice(0, 7),
+        url: "./github?commit=" + r.head_sha + "&run=" + r.id,
       })),
   }
 }

@@ -1,9 +1,9 @@
 // Fixed GitHub reads project only the data used by the repository views and observers.
 import { tool } from "@voss/tools"
 
-const read = (endpoint: string, baba = "github") => ({
+const read = (endpoint: string) => ({
   cli: true,
-  babas: [baba],
+  babas: ["github"],
   source: { kind: "github" as const, repo: "alanremarc/babavoss", endpoint },
 })
 type Row = Record<string, unknown>
@@ -17,18 +17,6 @@ const status = (r: Row) => ({ name: text(r.name), status: text(r.status), conclu
 const timing = (r: Row) => ({ ...status(r), started_at: text(r.started_at), completed_at: text(r.completed_at) })
 
 export const remote = {
-  "github.repo": tool(
-    {
-      ...read(""),
-      description: "Read star and fork counts.",
-      input: {},
-      output: { fields: { stargazers_count: "number", forks_count: "number" } },
-    },
-    (_, data) => ({
-      stargazers_count: number(row(data).stargazers_count),
-      forks_count: number(row(data).forks_count),
-    })
-  ),
   "github.issues": tool(
     {
       ...read("/issues?state=all&per_page=100"),
@@ -104,7 +92,7 @@ export const remote = {
   ),
   "deployment.runs": tool(
     {
-      ...read("/actions/runs?per_page=50", "deployment"),
+      ...read("/actions/runs?per_page=50"),
       description: "Read up to 50 GitHub Actions runs.",
       input: {},
       output: {
@@ -145,7 +133,7 @@ export const remote = {
   ),
   "deployment.jobs": tool(
     {
-      ...read("/actions/runs/{id}/jobs", "deployment"),
+      ...read("/actions/runs/{id}/jobs"),
       description: "Read jobs and steps for a workflow run.",
       input: { id: "number" },
       output: {

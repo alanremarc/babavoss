@@ -27,13 +27,12 @@ The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.invoke(name, input, 
 | Baba | Access and identity |
 | --- | --- |
 | Home | Registry and personal library, selected folder lookup, native folder choice and registration, release status and personal view actions |
-| Diagnostics | Project invocation history, version and outcome filters, and explicit retention changes. |
+| Diagnostics | Project invocation history as problems or single calls, and explicit retention changes. |
 | Promptware | Tracked Markdown in the selected checkout, plus links from skills to their babas. A linked worktree changes the source files while the registered code stays fixed. |
-| Repository pulse | Read-only issues, repository metadata and a sample of the latest 100 commits from `alanremarc/babavoss`. The activity chart spans 28 UTC days. |
-| Deployment | Local workflow definitions, the latest 50 workflow runs and jobs for a selected run. No dispatch or release operation. |
+| Repository pulse | Read-only issues, a sample of the latest 100 commits over 28 local days, the latest 50 workflow runs and the jobs of a selected run from `alanremarc/babavoss`. No dispatch or release operation. |
 | Asombro | An encrypted local notebook with revision checks and encrypted recovery history. The unlocked text and passphrase stay in the document. |
 
-The editor of a URL can change the selection within these limits. Promptware uses a relative file path and one-based source line. A removed worktree or missing line remains unavailable. Repository pulse and Deployment share a full commit revision for cross-navigation. A run outside the selected sample stays unresolved. Asombro exposes only the notebook address. Restoring a previous notebook creates a new revision against the expected current revision. Local history cannot recover a lost disk or passphrase.
+The editor of a URL can change the selection within these limits. Promptware uses a relative file path and one-based source line. A removed worktree or missing line remains unavailable. Repository pulse joins runs to commits by full revision. A run outside the selected sample stays unresolved. Asombro exposes only the notebook address. Restoring a previous notebook creates a new revision against the expected current revision. Local history cannot recover a lost disk or passphrase.
 
 An optional private `baba.js` defines a read-only observation for a framing. On explicit refresh the [observer](../../host/internal/adapters/outbound/local/observe.go) evaluates it in a fresh QuickJS context with a host-selected source snapshot. It has no persistent application runtime. Promptware binds its observer to `repository.promptware.files` with empty input. An invocation records the outcome independently of the resulting observation.
 
@@ -41,4 +40,4 @@ An optional private `baba.js` defines a read-only observation for a framing. On 
 
 A conventional baba has its own React 19 root with strict TypeScript, Tailwind CSS 4, Radix UI, Lucide React and [shared components](../../hud/baba.ts). The build bundles application code and styles into `assets/build/`. Voss serves ready files and `/_/sdk.js`. A single HTML file can use the SDK directly.
 
-Home, Promptware, Repository pulse and Deployment are eligible for document reuse. Inactive documents remain hidden and inert. The SDK rejects calls from inactive channels. A returning reader receives its current frame. The private notebook uses full navigation and requires a fresh unlock after leaving. The [open stack](hud.md#open-stack) remembers URLs separately from mounted documents.
+Home, Promptware and Repository pulse are eligible for document reuse. Inactive documents remain hidden and inert. The SDK rejects calls from inactive channels. A returning reader receives its current frame. The private notebook uses full navigation and requires a fresh unlock after leaving. The [open stack](hud.md#open-stack) remembers URLs separately from mounted documents.

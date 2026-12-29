@@ -21,13 +21,13 @@ Voss retains credentials, authorization, scope resolution and invocation evidenc
 | 3 · Generated interfaces | CLI help, flags, JSON results and typed browser calls derive from the same contract. No browser is required for CLI use. |
 | 4 · Promptware | The repository skill supplies Promptware's operations, presentation metadata and observer binding. The CLI, reader and pin refresh use the same tools across checkouts. |
 | 5 · Diagnostics | A Diagnostics baba and CLI investigate shared evidence by operation, version and outcome, with separate grants and retention controls. |
-| 6 · Remaining babas | Migrate Repository pulse and Deployment, then Asombro. Preserve read limits, encrypted revisions and stale-write checks. Remove each superseded host handler. |
+| 6 · Remaining babas | Migrate Repository pulse with its workflow runs, then Asombro. Preserve read limits, encrypted revisions and stale-write checks. Remove each superseded host handler. |
 | 7 · Optional supervision | Correlate invocations with managed processes, limits, lifecycle events and redacted diagnostics. Tools still own domain semantics and external jobs. |
 | 8 · Optional MCP | Selected operations can be offered to compatible harnesses through another adapter to the same runtime. |
 
 ## Current delivery · phases 1–6
 
-The [current player](docs/design/monorepo.md) serves five skill babas. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse and Deployment project bounded GitHub samples. Asombro keeps its existing sealed files and exposes only the current revision to the CLI.
+The [current player](docs/design/monorepo.md) serves four skill babas. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse projects bounded GitHub samples of commits, runs and issues. Asombro keeps its existing sealed files and exposes only the current revision to the CLI.
 
 [Diagnostics](examples/diagnostics/SKILL.md) correlates a failure ID with its caller, operation, version and scope. The inspector and CLI share project history. Separate grants protect reads and retention changes. History defaults to 1,000 calls per scope, with no request or response bodies.
 

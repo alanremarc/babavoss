@@ -6,7 +6,7 @@ Write one sentence with a real object and the next decision. “Find the instruc
 | --- | --- | --- |
 | Read, follow a reference, cite a passage | Reader | Document identity, section, source position |
 | Triage many records | Inspector | Active row and list scroll |
-| Monitor changing evidence | Inspector with status | Selected ID, last successful result |
+| Monitor changing evidence | One page, what needs action first | Selected ID, last successful result |
 | Write or revise one object | Reader with editing controls | Draft, selection, save state |
 | Compare two revisions | One shared comparison table | Left and right IDs, corresponding rows |
 
@@ -25,7 +25,7 @@ Replace the sample objects, title in index.html, named views and resource bindin
 
 Use the [reader starter](../assets/reader/main.tsx). The toolbar identifies the current document. Give its name the flexible space and reserve room for actions. In a narrow toolbar use a short unique name. Fifteen files might all be named SKILL.md.
 
-- Pass a function to `Reader.navigation` that renders a `Collection fill`. Add a `SearchField` above it in a flex row when the list is long. Keep search state outside the panel.
+- Pass a function to `Reader.navigation` that renders a `Collection`. Add a `SearchField` above it in a flex row when the list is long. Keep search state outside the panel.
 - Put a `JumpList` inside a `pane` in `outline`. Each item has an id, title and optional nested flag. Use separate lists for sections and related documents. Omit the outline when neither is useful.
 - Both panel functions receive `close`. Call it on a completed selection. It dismisses a compact dialog and leaves a desktop rail in place. Filtering inside a dialog keeps it open.
 - Make the child a `pane flex-1` with an article inside. Aim for 60–80 characters per line, 14–16 px text and generous leading. Give the last paragraph space to scroll above the floating HUD.
@@ -39,13 +39,17 @@ Under 1120 px Contents moves into the toolbar. Under 800 px the collection follo
 
 ## Inspect and monitor
 
-Use the [inspector starter](../assets/starter/main.tsx). Place filters in `Workspace.groups`, rows in `list`, and the selected object inside `Detail`. Let one identifier connect the list, URL and detail. Use a short title, one distinguishing attribute and an optional `Status`. Put the most frequent action in `DetailHeader`. Keep secondary actions in the row menu.
+Use the [inspector starter](../assets/starter/main.tsx). Place filters in `Workspace.groups`, rows in `list`, and the selected object inside `Detail`. Let one identifier connect the list, URL and detail. Use a short title, one distinguishing attribute and an optional `Status`. Give a row a `heading` when a day or a state separates the list better than a filter would. Put the most frequent action in `DetailHeader`. Keep secondary actions in the row menu.
 
-For a changing feed, give “Latest” and an explicit ID different meanings. Latest may advance. A selected run stays fixed even if it leaves the sample. Show the previous result while refreshing the same resource. Test a new run arriving during inspection of a failure.
+Pass `open` and `onBack` for a phone, where the list and the object take turns. Set `open` from an explicit selection. An object chosen by default leaves the list in front.
+
+When filters are few, replace `Workspace` with a `Page` that holds a `Split`. Name the baba once in `title` and its source in `context`. Put two or three alternative lists in `faces` as a `Segmented` control. Diagnostics and Repository pulse are built this way.
+
+For a changing feed, give “Latest” and an explicit ID different meanings. Latest may advance. A selected run stays fixed even if it leaves the sample. Show the previous result while refreshing the same resource. Test a new run arriving during inspection of a failure. When nothing is wrong, say so in one line and leave the space empty.
 
 ## Edit continuously
 
-Start with Reader when changing documents is occasional. Use the toolbar for Save and a fixed-width state label. Put the actual editor in the central pane and optional properties in the outline. Keep the draft and revision above the panels. Closing a panel or refreshing evidence must leave the caret and unsaved content intact. Report pending work through `voss.hud.dirty`. On conflict keep both versions available until the author chooses. Test a failed save followed by switching views.
+Start with Reader when changing documents is occasional. Use the toolbar for Save and a fixed-width state label. Put the actual editor in the central pane and optional properties in the outline. Keep the draft and revision above the panels. Closing a panel or refreshing evidence must leave the caret and unsaved content intact. Moving to another object saves the draft. A failed save keeps the person on it. Report pending work through `voss.hud.dirty`. On conflict keep both versions available until the author chooses. Test a failed save followed by switching views.
 
 ## Compare peers
 

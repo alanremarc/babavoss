@@ -10,7 +10,8 @@ import { useScrollFade } from "./scroll-fade.ts"
 import { Mark } from "./mark.tsx"
 
 const storageKey = "voss.hud.position"
-const initial = { x: 0.5, y: 1 }
+// The corner under a baba's leading column, which ends with room for it.
+const initial = { x: 0, y: 1 }
 type Position = typeof initial
 const fraction = (n: unknown): n is number => typeof n === "number" && n >= 0 && n <= 1
 
@@ -38,6 +39,7 @@ function move(button: HTMLElement, from: Position, dx: number, dy: number) {
 interface Props {
   current: Baba
   title: string
+  url: string
   entries: View[]
   attention: boolean
   expanded: "hover" | "focus" | false
@@ -47,7 +49,7 @@ interface Props {
   actions: (entry?: View) => MenuAction[]
 }
 
-function Stack({ current, title, entries, expanded, expand, dismiss, actions }: Props) {
+function Stack({ current, title, url, entries, expanded, expand, dismiss, actions }: Props) {
   const panel = useRef<HTMLElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useScrollFade(list)
@@ -55,20 +57,16 @@ function Stack({ current, title, entries, expanded, expand, dismiss, actions }: 
     const active = panel.current?.querySelector<HTMLAnchorElement>("[aria-current]")
     active?.scrollIntoView({ block: "nearest" })
     if (expanded === "focus") active?.focus({ preventScroll: true })
-  }, [expanded, current.id])
+  }, [expanded, url])
   function row(entry: View) {
     const app = entry.app!
     const home = app.id === HOME_ID
-    const active = app.id === current.id
-    const name = home ? "Home" : app.title
-    const view = active ? title : entry.title
-    const detail = home
-      ? entry.url === "/"
-        ? ""
-        : entry.url.slice(1)
-      : [app.project || "Personal", app.worktree?.name, view !== name && view].filter(Boolean).join(" · ")
+    const active = home ? current.id === HOME_ID : entry.url === url
+    const name = home ? "Home" : active ? title : entry.title
+    const place = app.worktree ? app.project + " / " + app.worktree.name : app.project || "Personal"
+    const detail = home ? entry.url.slice(1) : [name !== app.title && app.title, place].filter(Boolean).join(" · ")
     return (
-      <ActionMenu key={app.id} actions={() => actions(entry)}>
+      <ActionMenu key={home ? app.id : entry.url} actions={() => actions(entry)}>
         <div className={"group flex items-center rounded-full " + (active ? "bg-accent" : "hover:bg-muted")}>
           <a
             href={entry.url}
@@ -181,16 +179,16 @@ export function FloatingHUD(props: Props) {
             if (!document.querySelector('[role="menu"]')) expand(false)
           }, 180)
       }}
-      className="pointer-events-none fixed inset-2 bottom-[max(12px,env(safe-area-inset-bottom))] z-30"
+      className="pointer-events-none fixed inset-x-4 top-2 bottom-[max(12px,env(safe-area-inset-bottom))] z-30"
     >
       {/* Keep the isolated document from taking the pointer mid-drag. */}
       {holding && <div className="pointer-events-auto fixed inset-0 cursor-grabbing" />}
       {expanded && !holding && (
         <div
-          className="pointer-events-auto absolute flex w-64 max-w-full flex-col"
+          className="pointer-events-auto absolute flex w-72 max-w-full flex-col"
           style={{
-            // Center on the 44px handle, clamping the 16rem stack to its travel area.
-            left: `clamp(0px, ${position.x * 100}% + ${(0.5 - position.x) * 44}px - 8rem, max(0px, 100% - 16rem))`,
+            // Center on the 44px handle, clamping the 18rem stack to its travel area.
+            left: `clamp(0px, ${position.x * 100}% + ${(0.5 - position.x) * 44}px - 9rem, max(0px, 100% - 18rem))`,
             [position.y >= 0.5 ? "bottom" : "top"]: `calc(${(1 - space) * 100}% + ${space * 44 + 4}px)`,
             maxHeight: `calc(${space * 100}% - ${space * 44 + 4}px)`,
           }}
@@ -226,7 +224,6 @@ export function FloatingHUD(props: Props) {
           aria-keyshortcuts="Control+k Meta+k"
           aria-description="Drag or use arrow keys to move. Shift+F10 for view actions."
           aria-expanded={!!expanded}
-
           onKeyDown={(e) => {
             if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
             const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")
@@ -277,7 +274,7 @@ export function FloatingHUD(props: Props) {
           <span className="relative rounded-full bg-background shadow-[0_2px_10px_#0003,0_0_0_2px_var(--background)] motion-safe:transition-transform motion-safe:duration-150 group-hover/button:scale-110 group-active/button:scale-95">
             <Mark id={current.id} className="size-8" />
             {attention && (
-              <span className="absolute top-0 right-0 size-2 rounded-full bg-amber-500 ring-2 ring-background" />
+              <span className="absolute top-0 right-0 size-2 rounded-full bg-warning ring-2 ring-background" />
             )}
           </span>
         </Button>

@@ -50,14 +50,14 @@ export function Navigation({
   function row(doc: DocumentEntry, expanded = false) {
     const apps = doc.owner === doc.path ? babas[doc.path] : undefined
     return (
-      <div key={doc.path} className="flex items-center rounded-md hover:bg-muted has-[[aria-current=page]]:bg-accent">
+      <div key={doc.path} className="flex items-center rounded-full hover:bg-muted has-[[aria-current=page]]:bg-accent">
         <button
           data-object={doc.path}
           type="button"
           title={doc.path}
           aria-current={path === doc.path ? "page" : undefined}
           className={cn(
-            "flex min-h-8 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-left outline-offset-[-2px] aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:min-h-10",
+            "flex min-h-7.5 flex-1 items-center gap-1.5 rounded-full px-2.5 py-1 text-left outline-offset-[-2px] aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:min-h-10",
             expanded && "font-medium"
           )}
           onClick={() => choose(doc.path)}
@@ -103,7 +103,7 @@ export function Navigation({
       </div>
       {type && (
         <button
-          className="flex items-center justify-between rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted"
+          className="flex items-center justify-between rounded-full px-2 py-1 text-sm text-muted-foreground hover:bg-muted"
           aria-label="Show all promptware"
           onClick={() => update({ type: null })}
         >

@@ -205,7 +205,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			return
 		}
 		permissions := "allow-scripts"
-		if id == domain.HomeID || id == "project/repository/github" || id == "project/repository/deployment" {
+		if id == domain.HomeID || id == "project/repository/github" {
 			permissions += " allow-popups allow-popups-to-escape-sandbox"
 		}
 		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; img-src data: blob: "+origin+"; font-src "+origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")

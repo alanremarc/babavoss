@@ -1,5 +1,4 @@
 [
-  { "title": "Recent calls", "query": "" },
-  { "title": "Failures", "query": "status=failed" },
-  { "title": "Unconfirmed", "query": "status=started" }
+  { "title": "Problems", "query": "" },
+  { "title": "All calls", "query": "view=calls" }
 ]

@@ -63,7 +63,7 @@ export function Reader({
         <nav
           aria-label={navigationLabel}
           className={cn(
-            "flex shrink-0 flex-col border-r border-border-subtle px-3 pb-3",
+            "avatar-room flex shrink-0 flex-col border-r border-border-subtle px-3",
             compact ? "w-[212px] gap-2" : "w-[268px] gap-3 bg-muted/50"
           )}
         >
