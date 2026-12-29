@@ -1,42 +1,48 @@
-[System design](../DESIGN.md)
+[Baba Voss](../DESIGN.md) / Current player
 
 # Personal installation
 
-An installed Voss instance belongs to one desktop user. The installation skill selects a standalone Voss binary by operating system and CPU architecture. Its SHA-256 digest comes from the same GitHub release. The digest checks download integrity. Trust in the publisher still depends on the release channel.
+One desktop account owns the running Voss instance, its registry and personal data. The installed launcher selects that instance independently of the caller's working directory. Running a checkout directly selects the [monorepo profile](monorepo.md).
 
-The binary carries the HUD, SDK, installation skill, navigation skill and authoring skills including a browser-ready starter. A user-level launcher selects the installed instance independently of the caller’s working directory. Running a checkout directly keeps the [monorepo profile](monorepo.md).
-
-| Host | Personal directory | Process supervisor |
+| Platform | Personal data directory | Supervisor at login |
 | --- | --- | --- |
-| Linux | `$XDG_DATA_HOME/voss`, defaulting to `~/.local/share/voss` | systemd user service for the desktop session |
-| macOS | `~/Library/Application Support/Voss` | LaunchAgent in the user’s GUI session |
+| Linux | `$XDG_DATA_HOME/voss` or `~/.local/share/voss` | systemd user service |
+| macOS | `~/Library/Application Support/Voss` | LaunchAgent in the graphical session |
 
-The launcher, service definition and agent skill links refer to one installed version. The supervisor starts Voss at login and restarts it after a failure. The listener binds to loopback. A health check matches the responding process to the supervisor and checks the protected API without obtaining a browser grant. Only the person can approve browser access.
+The desktop supervisor manages Voss itself. The proposed [tool process supervision](execution.md#process-lifetime) is a separate facility.
 
 ## Registry
 
-The personal directory contains `skills/<package>/babas/<name>/` and `projects/<scope>` links to explicitly registered folders. Each folder supplies applications under `skills/` and `examples/`. The URL uses the registered scope. `personal`, `settings` and the checkout’s `project` scope are reserved. A missing folder leaves its URLs unresolved. Registration confers no checkout-specific resource grants.
+The instance discovers personal applications under `skills/<package>/babas/<name>/`. Links in `projects/<scope>` identify registered directories. Each contributes packages under `skills/` and `examples/`. The URL uses the registration name. A missing directory leaves its links unresolved.
 
-Home registration uses the same link format. A native folder chooser selects a directory, including one without any babas. The name consists of lowercase ASCII letters and digits separated by single hyphens. An existing name or link cannot be overwritten. Confirmation adds the link and its discovered babas to the running registry without restarting the service. Installed babas retain their asset handles.
+Registration names contain lowercase ASCII letters and digits separated by single hyphens. The names `personal`, `project` and `settings` are reserved. Registration never overwrites an existing name. Home can add a folder with no babas. Adding a project updates the running registry while preserving existing document handles.
 
-Git is optional. For a registered Git root the directory lists the branch or detached revision and its other available worktrees, including checkouts outside that folder. The registry lists names and keys. The authenticated HUD can request the resolved local path of one selected project or worktree separately. Worktree discovery does not install code or grant additional applications access. `voss list` includes the Home links for linked worktrees and the scoped addresses of checkout-specific babas.
+Git is optional. For a registered Git root, Home lists the current branch or detached revision and available linked worktrees. A worktree key identifies the checkout independently of branch changes. Code comes from the registered installation. Only checkout-aware operations resolve their inputs against a linked tree.
 
-## Lifecycle
+## Browser access
 
-Installation stages the verified binary and its matching skills before activation. Updating switches the runtime and checks the supervised process. A failed activation restores the prior installation. Reinstalling the same release leaves a healthy instance running.
+Opening a URL can display the access page. A deliberate request creates one pending comparison number for up to a minute. The native desktop dialog and page show the same six digits. The number correlates the request. The desktop supplies the decision.
 
-The managed runtime lives under `runtime/` in the personal directory. Removing the installation detaches the service, launcher and managed skill links. Personal babas, project registrations, browser grants, pins, preferences and resource data outlive the runtime. The legacy session installation has its own lifecycle.
+| Decision | Browser state | Host state |
+| --- | --- | --- |
+| Allow once | Session cookie shared by tabs | In-memory grant until lock or host restart |
+| Always allow | Persistent cookie for up to a year | Stored digest and expiry |
+| Denial, cancellation, timeout or dialog failure | No new cookie | No new grant |
 
-## Release status
-
-The bundled Baba Voss application reads the running binary's version independently of network availability. Checkout builds carry the package version with `+dev` metadata. Opening Settings or refreshing its status requests the latest public release of `alanremarc/babavoss` from GitHub through the host. The request contains no personal records or browser credentials.
-
-A newer stable version with a matching `voss-<os>-<arch>` binary and `checksums.txt` offers a link to the release. A legacy-only release cannot supply a player update. An offline or failed check leaves the version visible and the update status unknown. The check performs no download of binaries or installation.
+A successful request issues an HttpOnly, SameSite Strict cookie. A local recovery token can also establish temporary access. Lock revokes the presenting grant, expires its cookie and signals tabs on that origin. Other profiles retain their own grants. The browser grant leaves resource permissions and notebook encryption unchanged.
 
 ## Optional local HTTPS
 
-The default endpoint stays on IPv4 loopback at `http://127.0.0.1:7788`. An optional second listener serves the same HUD, registry, pins and resources from the same process. Its default address is `https://voss.localhost:8443`. One DNS label under `.localhost` and a distinct port identify the HTTPS endpoint. Port 443 has no explicit port in the URL. Both listeners bind to `127.0.0.1` regardless of name resolution. For port 443, an optional `https/listen-port` file selects an unprivileged loopback port behind a local TCP forwarder. The forwarder passes the encrypted stream unchanged. Voss still validates the original host and TLS name and advertises the portless URL.
+The default endpoint is `http://127.0.0.1:7788`. An optional second listener serves the same instance, normally at `https://voss.localhost:8443`. Both bind to IPv4 loopback. Port 443 permits a portless URL. A local TCP forwarder can carry the encrypted stream to the unprivileged port in `https/listen-port`.
 
-The personal directory’s `https/` folder holds an `address` file containing the host and port, a PEM server chain in `cert.pem` and a private leaf key in `key.pem`. The process checks the name, validity period and key pair at startup. The installer checks the certificate through the normal TLS client trust store and matches both endpoints to the supervisor PID. A failed switch restores the prior configuration. Expired certificates or unavailable ports leave the original HTTP service reachable and fail HTTPS diagnosis. Disabling HTTPS removes the managed copy. Certificate authority keys stay outside Voss.
+The private `https/` directory contains `address`, `cert.pem` and `key.pem`. Voss checks the requested name, validity and key pair. Certificate trust is external to Voss. A failed HTTPS startup leaves the HTTP endpoint available. The launcher, `voss origin` and `voss list` prefer a valid configured HTTPS address.
 
-When enabled, the launcher and installed skill advertise HTTPS. Framing URLs stored in the instance remain relative. An origin has its own browser grant, cookie and application asset handles. Each listener checks its exact host and origin and uses its own scheme in the iframe policy. HTTPS cookies are Secure, HttpOnly, SameSite Strict and host-only. Changing the host or port requires separate browser approval. A grant on one origin cannot be used on the other. The desktop admits one pending request across both listeners.
+Each origin checks its own host and origin headers and has separate grants, cookies and asset handles. HTTPS cookies are Secure and host-only. Changing origin requires separate browser authorization. Both endpoints share the desktop's pending request slot. Relative pins resolve against the active origin.
+
+## Release status
+
+A release pairs a platform-specific `voss-<os>-<arch>` binary with `checksums.txt`. The binary includes the HUD, SDK, Home and bundled skills. The installer stages the runtime and matching skills, activates them and checks the supervised process against its health response. Failed activation restores the prior installation.
+
+Settings reads the local version independently of the network. A host request checks GitHub for a newer stable release with the matching binary and checksums. A failed request leaves availability unknown. Checking performs no installation.
+
+The managed runtime lives under `runtime/`. Removing the service, launcher, runtime and managed skill links preserves personal applications, project registrations, persistent grants, pins, preferences and local data. The older session installation has an independent lifecycle.

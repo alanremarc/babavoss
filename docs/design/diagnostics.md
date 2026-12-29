@@ -1,0 +1,37 @@
+[Baba Voss](../DESIGN.md) / Target design
+
+# Audit and diagnostics
+
+Voss records the calls it mediates. Diagnostics gives the person a baba for investigation and the agent tools for examining the same evidence. The audit covers Voss activity. Direct use of Git, FFmpeg or a remote API outside Voss is visible only through evidence those systems expose.
+
+## What happened to preview p7?
+
+| Time | Evidence | Interpretation |
+| --- | --- | --- |
+| 10:02:01 | Agent CLI call `i1` returned `p7`, starting | The tool accepted the request |
+| 10:02:02 | Editor call `i2` returned the same `p7` | The editor reused the preview |
+| 10:02:04 | Supervised process `s3` for `p7` exited with code 1 | The process failed after both calls returned |
+| 10:02:05 | Status call `i3` returned `failed` with reason `unsupported_codec` | The tool identified a domain failure |
+
+There are three successful calls, one failed preview and one process exit. Counting the calls as three successful renders would hide the failure. A tool that delegates execution elsewhere can supply the last observation without exposing a process record.
+
+## Evidence model
+
+| Record | Identity and contents |
+| --- | --- |
+| Invocation | Attempt ID, time, caller, interface, scope, tool name and installed version, duration, disposition and safe reason |
+| Supervised process | Supervisor reference, originating invocation, lifecycle events, exit information and measured resource usage where available |
+| Correlation | A safe domain reference such as `p7` linking independent calls and optional process evidence |
+| Diagnostic detail | Bounded, redacted messages with source and time, subject to access and retention limits |
+
+An invocation ID identifies an attempt. A domain ID identifies ongoing work. A supervision reference identifies one managed execution. Each can outlive the caller's tab or conversation. Missing results, dropped detail and gaps in observation remain distinguishable from success.
+
+Raw arguments, results, environment variables, credentials, private drafts and unrestricted process output are outside the default record. Diagnostic access has its own grants. Permission to use a tool does not imply access to another caller's history. A link to an investigation carries a reference, never a credential or log dump.
+
+## Feedback into a skill
+
+The Diagnostics baba groups failures by operation, version and reason. A framing can narrow the list to a single invocation or related job. The agent can inspect that evidence without reading the UI.
+
+Repeated validation failures can expose an ambiguous parameter or a stale example in `SKILL.md`. Repeated exits on one codec can expose an implementation defect. A comparison across versions can reveal whether the failure rate changed, provided the sample and missing evidence are visible.
+
+Tool fixes and instruction changes live in the skill's source history. The audit preserves which version produced each result. An observation never modifies the skill or replays a failed write. Retention duration, storage format and alert delivery remain implementation choices.

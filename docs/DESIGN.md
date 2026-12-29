@@ -1,81 +1,71 @@
 # Baba Voss
 
-**A baba is a programmed, interactive view of the world for a human.** Its author defines what a person can see and do. A URL selects one perspective. A skill gives an agent the vocabulary to offer that perspective at the right moment.
+**A skill gives people and agents shared tools for working on the same resources.** The person gets a specialized web application called a *baba*. The agent gets a command line and a skill that explains the work. Voss connects both to one tool implementation and records what happened.
 
-**Voss is a personal browser for these views.** It serves babas and the browser SDK, keeps useful perspectives within reach and highlights changes that deserve attention.
+This is the **target design**. The [current player](design/monorepo.md) already hosts babas, resolves links and mediates selected operations. Skill-defined tools, generated interfaces, process supervision and shared diagnostics are proposals.
 
-> **Design status** — This document and the linked contracts describe the target system. The released software uses an earlier architecture. URLs, SDK calls and package layouts below are proposed interfaces.
+## 1. One piece of work
 
-## 1. A question worth keeping
-
-An editor asks an agent which articles in the *Atlas* library are losing readers. The agent knows the library's tools and the URL language of its explorer baba. Part of the answer is a link.
+An editor asks an agent in T3 Code for a preview of clip 42. The agent reads the media skill, requests a preview and sends a link.
 
 ```text
-https://voss.example/personal/explorer?library=atlas&trend=falling
+/atlas/editor?clip=42&at=12.5
 ```
 
-The editor opens a chart of declining readership across the whole library. She narrows it to education, selects two articles and asks the agent, *What changed for these two?* She copies the URL from the HUD and shares it with her question.
+The editor opens the clip at 12.5 seconds, plays it, adjusts the cut and saves a new revision. The editor can work for an hour without another agent turn. Later, the agent reads that revision through the same tools. Neither needs the other's running application.
 
-```text
-https://voss.example/personal/explorer?library=atlas&trend=falling&topic=education&selected=12&selected=47
-```
-
-The agent can read the source data with its own tools. The editor can open article 12 in a second baba, spend the afternoon rewriting it and save the draft directly to the library. Neither participant needs to wait for the other to take a turn.
-
-Next month the editor opens the first link again. The question is the same. The articles can be different.
+The clip and its edit history live in the media library. The URL says where to look. A preview process can come and go without changing either. If preview generation fails, the editor and agent can inspect the same invocation in Diagnostics.
 
 ## 2. System boundary
 
 ```text
-       Person ◄──── conversation and URLs ────► Agent ◄── Skill
-          │                                       │
-     Voss HUD ◄── SDK ──► Baba                Agent tools
-                           │                      │
-                       Voss host                  │
-                           └──── Resources ───────┘
+       Person  ←──── conversation and links ────→  Agent
+          │                  T3 Code                 │
+      Baba in Voss                              Skill knowledge
+          │                                          │
+      Browser SDK                             CLI · optional MCP
+          └───────────────────┬──────────────────────┘
+                              ▼
+                Voss resolves and authorizes
+                    a typed invocation ─────────→ Audit
+                              │                     │
+                              ▼                     ▼
+                       Tool implementation     Diagnostics
+                              │                 baba and CLI
+                              ▼
+                Files · services · local programs
 ```
 
-A person owns their Voss environment and their agents. The work can be shared. One piece of work can involve many resources and babas. Two unrelated concerns can involve the same article. Voss requires no common work record to connect them.
+T3 Code is one example of a harness. The harness owns the conversation and agent continuity. Voss belongs to the person. The work can be shared across people, tools and systems. A unit of work may span an entire library or a single edit. It needs no corresponding session record in Voss.
 
-| What persists | Where it lives |
-| --- | --- |
-| The articles, edits, decisions and their history | Resources in the systems that own the work |
-| A choice of scope, filters, comparison and focus | The URL |
-| The instrument and the vocabulary for addressing it | The baba and any accompanying skill |
-| Pins, visits, attention signals and preferences | The person's Voss instance |
-| Conversation, instructions and agent continuity | The agent harness |
+A skill can distribute knowledge, tools and babas together. One tool can serve several babas. One baba can compose tools from several skills. An agent can invoke a tool without opening a browser. A static baba needs no tool at all.
 
-Opening a URL requires no prior visit or saved session. Closing the last tab can discard the entire running application. The same URL, compatible code and access to the same sources are sufficient to ask the question again.
+The feedback loop runs through the skill. Diagnostics can reveal a repeated failure, the affected version and the operation that produced it. A person or agent can change the tool or its instructions and compare later outcomes.
 
 ## 3. Vocabulary
 
 | Term | Meaning |
 | --- | --- |
-| **Baba Voss** | Voss and the babas it serves. |
-| **Voss** | The personal environment that resolves URLs, hosts babas and supplies shared browser capabilities. A **Voss instance** serves one personal collection. |
-| **Baba** | A web application with an `index.html` entrypoint. It defines what a person can perceive and do in a domain. |
-| **Resource** | An addressable part of the world, such as a library, article, draft or saved query. Its source defines its identity and history. |
-| **Framing** | The choices encoded in a baba URL that determine how to encounter resources. The SDK calls these values the **frame**. |
-| **View** | What a baba presents for a framing. A **named view** is a framing the baba makes available directly in Home. |
-| **Reframing** | Changing the perspective, within one baba or by opening another. |
-| **Meta-framing** | Examining and organizing the perspectives themselves, such as deciding which questions to keep in the HUD. |
-| **Skill** | A directory rooted at `SKILL.md` that gives an agent domain knowledge, including the meaning of baba URLs. It can contain zero or more babas. |
-| **Project** | A registered directory, with or without Git. Its default checkout is the registered directory itself. |
-| **Worktree** | Another checkout of the project's Git repository. The registry identifies the checkout independently of its current branch. |
-| **Registry** | The mapping from a scope, package and baba name to an installed application. A **scope** identifies a personal or project collection. A **package** groups applications under a common name. |
-| **SDK** | The browser interface Voss serves to each baba. |
-| **Host** | The part of Voss that mediates access to the surrounding system and can run optional functions from `baba.js`. |
-| **HUD** | The personal interface for navigating, saving and comparing framings across work. |
-| **Browser grant** | Permission for one browser profile to use a Voss instance, approved on the host desktop. |
-| **Pin** | A framing URL kept in the HUD under a personal name. |
-| **Attention signal** | An observed condition, a reason it matters and a URL at which to examine it. |
+| **Skill** | A directory rooted at `SKILL.md`. It carries domain knowledge and can include tools and babas. |
+| **Tool** | A named operation with a typed contract and an implementation. The contract describes inputs, results and the meaning of success. |
+| **Invocation** | One attempt by a caller to use a tool in a scope. A longer operation may span many invocations. |
+| **Resource** | Something the work refers to or changes. Its owning system defines its identity, revisions and recovery. |
+| **Baba** | A human-facing web application with an `index.html` entrypoint. |
+| **Framing** | The choice of perspective encoded in a URL. The decoded fields form a **frame**. A **view** is what the baba presents for that frame. |
+| **Voss** | The personal environment that hosts babas, exposes tools and records invocations. The **host** mediates access. The **HUD** provides navigation. |
+| **Registry** | The mapping from names to installed code. A **scope** selects a personal collection or registered **project**, optionally a Git **worktree**. |
+| **Grant** | Authority for a caller to access a particular operation or resource within a boundary. A browser grant admits a browser profile to an instance. |
+| **Audit** | The record of observed invocations and their outcomes. **Diagnostics** makes that evidence available to authorized people and agents. |
 
 ## 4. Contracts
 
-- [Framing and URLs](design/framing.md) — identity, navigation, live questions and fixed evidence
-- [Babas and the SDK](design/babas-and-sdk.md) — packaging, browser lifecycle and the interface served by Voss
-- [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
-- [Object map](design/objects.md) — object identity, relationships, attributes and actions
-- [HUD](design/hud.md) — the open stack, navigation, personal attention and cross-device access
-- [Personal installation](design/installation.md) — release assets, desktop startup and registered projects
-- [Monorepo profile](design/monorepo.md) — browser grants, bundled examples and migration boundary
+| Question | Contract |
+| --- | --- |
+| What travels together? | [Skill structure and discovery](design/skills.md) |
+| What does each client call? | [Typed tools and generated interfaces](design/tools.md) |
+| What can run, and for how long? | [Execution and authority](design/execution.md) |
+| What can we learn from a failure? | [Audit and diagnostics](design/diagnostics.md) |
+| What can a link reconstruct? | [Babas, framing and the SDK](design/babas-and-sdk.md) |
+| What stays open or saved? | [Home and the HUD](design/hud.md) |
+| What exists in this checkout? | [Monorepo profile](design/monorepo.md) |
+| What lives on the machine? | [Personal installation](design/installation.md) |
