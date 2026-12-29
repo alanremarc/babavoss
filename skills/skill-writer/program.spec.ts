@@ -227,6 +227,17 @@ describe("which file leads to which", () => {
     ).toEqual(["freeform", [""]])
   })
 
+  it("follows a link to a folder to every file in it", () => {
+    const files = {
+      "SKILL.md": SKILL.replace("steps.md](references/steps.md)", "examples](references/)"),
+      "references/a.md": "",
+      "references/deep/b.md": "",
+    }
+    expect(reached(files)["references/a.md"]).toEqual(["freeform", ["Ready to run it"]])
+    expect(reached(files)["references/deep/b.md"]).toEqual(["freeform", ["Ready to run it"]])
+    expect(map(files).checks).toEqual([])
+  })
+
   it("says what is lost, gone, or outside", () => {
     const { checks } = map({ "SKILL.md": `${SKILL}\nSee [a](../a.md)\n`, "references/old.md": "" })
 

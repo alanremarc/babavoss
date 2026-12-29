@@ -150,7 +150,16 @@ function leadsIn(
   }
 
   for (const { target, line } of doc.links) {
-    add(resolveLink(file, target), line)
+    const path = resolveLink(file, target)
+    add(path, line)
+    // A link to a folder leads to every file in it.
+    if (path && target.endsWith("/")) {
+      for (const one of known) {
+        if (one.startsWith(`${path}/`)) {
+          add(one, line)
+        }
+      }
+    }
   }
   text.split("\n").forEach((one, i) => {
     for (const path of known) {
