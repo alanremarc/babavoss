@@ -125,7 +125,7 @@ function Browser({
   const [ready, setReady] = useState(false)
   const [url, setUrl] = useState(here)
   const [info, setInfo] = useState<Description>({ title: "" })
-  const [switcher, showSwitcher] = useState<"hover" | "focus" | false>(false)
+  const [switcher, showSwitcher] = useState(false)
   const [save, setSave] = useState<PinTarget>()
   const [notice, notify] = useState("")
   // Leaving a baba keeps its document, so unsaved edits only end with it.
@@ -141,7 +141,6 @@ function Browser({
   useLayoutEffect(() => persist(stack), [stack])
   const open = stack.views.map((v) => model.view(v.url)).filter((v) => v.app && v.app.id !== HOME_ID)
   const home = model.view(stack.home)
-  const last = lastOpen({ ...stack, views: stack.views.filter((v) => model.view(v.url).app) })?.url ?? home.url
   function dismiss(target: View) {
     if (!target.app || target.app.id === HOME_ID) return
     const { id } = target.app
@@ -223,7 +222,7 @@ function Browser({
     return () => clearTimeout(timer)
   }, [notice])
   function browse() {
-    if (!save) showSwitcher(switcher === "focus" ? false : "focus")
+    if (!save) showSwitcher(!switcher)
   }
   const changed = useEffectEvent(() => {
     setInfo({ title: "" })
@@ -387,7 +386,6 @@ function Browser({
           expanded={switcher}
           expand={showSwitcher}
           dismiss={dismiss}
-          toggle={() => navigate(app.id === HOME_ID && url.split("?")[0] !== "/settings" ? last : home.url)}
           actions={(entry) => [
             ...viewActions(entry ?? view),
             ...(!entry

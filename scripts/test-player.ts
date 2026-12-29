@@ -218,11 +218,23 @@ try {
     await baba.getByText("Module", { exact: true }).waitFor()
     const switchView = page.locator("#switch")
     const stack = page.getByRole("navigation", { name: "Open babas" })
-    // A pointer that jumps between frames never reports leaving the avatar, so travel there.
     const reveal = async () => {
-      await page.mouse.move(160, 300, { steps: 8 })
-      await switchView.hover()
+      await switchView.click()
       await stack.waitFor()
+    }
+    const middle = (box: number[]) => [box[0]! + box[2]! / 2, box[1]! + box[3]! / 2] as const
+    const hold = async () => {
+      await page.mouse.move(...middle(await bounds(switchView)))
+      await page.mouse.down()
+      await stack.waitFor()
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"))
+    }
+    /** Holds the avatar, drags to an entry and releases there. */
+    const pick = async (name: string | RegExp) => {
+      await hold()
+      await page.mouse.move(...middle(await bounds(stack.getByRole("link", { name }).last())), { steps: 4 })
+      await page.mouse.up()
+      await stack.waitFor({ state: "detached" })
     }
     const menu = async (name: string | RegExp) => {
       await switchView.click({ button: "right" })
@@ -233,11 +245,33 @@ try {
     const surface = page.locator("iframe:not([inert], [aria-busy])")
     assert.deepEqual((await bounds(surface)).slice(0, 4), [0, 0, 1280, 720])
     assert(mark[0]! <= 20 && mark[1]! > 640 && mark[3]! >= 36)
-    await page.mouse.move(mark[0]! + mark[2]! / 2, mark[1]! + mark[3]! / 2)
-    await page.mouse.down()
-    await page.mouse.move(1279, 1, { steps: 6 })
+    // Resting on the avatar shows nothing. Holding it opens the stack with the active entry under the pointer.
+    await switchView.hover()
+    await hold()
+    const active = await bounds(stack.locator("[aria-current]"))
+    assert.equal(middle(active)[1], middle(mark)[1])
+    assert(active[0]! < middle(mark)[0] && active[0]! + active[2]! > middle(mark)[0])
+    // Leaving the stack cancels the choice. A release in place keeps it open until the focus leaves.
+    await page.mouse.move(700, 300, { steps: 4 })
+    assert.equal(await stack.locator("[data-aimed]").count(), 0)
     await page.mouse.up()
-    assert.equal(await stack.count(), 0)
+    await stack.waitFor({ state: "detached" })
+    assert.equal(page.url(), origin + "/")
+    await hold()
+    await page.mouse.up()
+    assert.equal(await switchView.getAttribute("aria-expanded"), "true")
+    await page.mouse.click(1274, 714)
+    await stack.waitFor({ state: "detached" })
+    await reveal()
+    await page.keyboard.press("Escape")
+    await stack.waitFor({ state: "detached" })
+    await menu("Move")
+    await page.mouse.move(600, 300)
+    await page.keyboard.press("Escape")
+    assert.deepEqual(await bounds(switchView), mark)
+    await menu("Move")
+    await page.mouse.move(900, 200)
+    await page.mouse.click(1279, 1)
     const dragged = await bounds(switchView)
     assert(dragged[0]! > 1200 && dragged[1]! <= 20)
     await page.reload()
@@ -496,7 +530,7 @@ try {
     await page.setViewportSize({ width: 320, height: 640 })
     await noOverflow()
     await reveal()
-    const hudHome = stack.getByRole("link").first()
+    const hudHome = stack.getByRole("link", { name: /^Home/ })
     await hudHome.locator("[data-slot=voss-mark]").waitFor()
     await hudHome.click()
     await home.waitFor()
@@ -655,9 +689,9 @@ try {
     await page.getByRole("menu").waitFor({ state: "detached" })
     const globalApps = apps
     const globalSearch = finder
-    await switchView.click()
+    await pick(/^Home/)
     await finder.waitFor()
-    await switchView.click()
+    await pick(/Promptware/)
     await page.waitForURL((u) => u.searchParams.has("file"))
     const sameDocument = await page.frameLocator("iframe:not([inert], [aria-busy])").locator("html").elementHandle()
     const frameRequests: string[] = []
@@ -739,10 +773,12 @@ try {
       })
     })
     await switchView.press("Control+k")
-    await stack.getByRole("link").first().click({ button: "right" })
+    await stack.getByRole("link", { name: /^Home/ }).click({ button: "right" })
     await page.getByRole("menuitem", { name: "Copy link" }).click()
     assert.equal(await page.locator("body").getAttribute("data-copied"), origin + "/")
     assert.match(page.url(), /promptware.*line=2/)
+    await page.keyboard.press("Escape")
+    await stack.waitFor({ state: "detached" })
     await switchView.click({ button: "right" })
     await page.getByRole("menuitem", { name: "Copy link" }).click()
     await page.getByText("Link copied", { exact: true }).waitFor()
@@ -776,7 +812,7 @@ try {
     await editor.getByLabel("View name").fill("Separate view")
     await pinAction("Pin view")
     await editor.waitFor({ state: "detached" })
-    await page.locator("#switch").click()
+    await pick(/^Home/)
     await globalApps.getByRole("button", { name: "Views of Promptware" }).click()
     const globalPins = baba.getByRole("region", { name: "Pinned", exact: true })
     assert.equal(
@@ -790,7 +826,7 @@ try {
     await baba.getByRole("dialog", { name: "Pin options" }).waitFor({ state: "detached" })
     await globalSearch.press("Escape")
     await globalApps.waitFor()
-    await switchView.click()
+    await pick(/Separate view/)
     await page.waitForURL(/line=3/)
     const fourthLine = baba.locator("#source button").nth(3)
     await fourthLine.hover()
@@ -818,7 +854,7 @@ try {
     await rail.locator("button").first().waitFor()
     const first = page.url()
     const shared = await page.locator('iframe[title="Promptware"]').elementHandle()
-    await switchView.click()
+    await pick(/^Home/)
     await finder.waitFor()
     const inactive = page.frameLocator("iframe[inert][title='Promptware']")
     const refusals = await inactive.locator("body").evaluate(async () => {
@@ -880,9 +916,9 @@ try {
     }
     page.on("request", watch)
     for (let i = 0; i < 2; i++) {
-      await switchView.click()
+      await pick(/^Home/)
       await finder.waitFor()
-      await switchView.click()
+      await pick(/Diagnostics/)
       await baba.getByRole("heading", { name: "Diagnostics" }).waitFor()
     }
     assert.deepEqual(documents, [])
@@ -894,9 +930,9 @@ try {
       body.textContent = "Unsaved draft"
       await window.voss.hud.dirty(true)
     })
-    await switchView.click()
+    await pick(/^Home/)
     await finder.waitFor()
-    await switchView.click()
+    await pick(/module/i)
     await baba.getByText("Unsaved draft").waitFor()
     await reveal()
     const closeDraft = stack.getByRole("button", { name: "Close module" })

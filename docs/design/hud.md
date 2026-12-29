@@ -39,8 +39,8 @@ A project registration starts with a native directory choice. The host returns a
 | Event | Result |
 | --- | --- |
 | Open a baba | Its avatar becomes the floating control. The tab remembers the URL. |
-| Click the avatar | Switch between Home and the last active baba. |
-| Hover, tap or press Ctrl+K or ⌘K | Reveal the stack with Home fixed first. Escape dismisses it. |
+| Hold the avatar | After 80 ms it expands into the stack. Dragging highlights the entry under the pointer and releasing opens it. Releasing outside the stack or back on the active entry changes nothing. |
+| Click or tap the avatar, or press Ctrl+K or ⌘K | It expands and stays until an entry is chosen, focus leaves or Escape is pressed. |
 | Move inside a baba | Its entry follows the URL and keeps its place. |
 | Open another view of an open baba | Add an entry. Both views share one document. |
 | Open the plain address of an open baba | Take over the entry used last. |
@@ -49,7 +49,7 @@ A project registration starts with a native directory choice. The host returns a
 | Reload | Restore tab-local addresses and load the active document. The other open documents load once it is on screen. |
 | Lock | Revoke browser access and clear the open stack. |
 
-Entries keep the order in which they were opened. Each shows its baba’s avatar and its title, plus its project or worktree when that differs from the current one. The avatar starts in the lower left corner. Dragging it changes its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
+The avatar and the active entry are one object. The stack opens around the avatar, with the active entry in its place under the pointer. Home comes first and the other entries keep the order in which they were opened. Where an edge of the window leaves no room for that order, the active entry moves along it to the avatar and the rest keep theirs. In the right half of the window the rows are mirrored, so the marks stay in the avatar’s column. Each entry shows its baba’s avatar and its title, plus its project or worktree when that differs from the current one. The avatar starts in the lower left corner. **Move** in its menu, or the arrow keys while it has focus, change its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
 
 ## Switching
 
