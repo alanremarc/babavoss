@@ -7,7 +7,16 @@ import (
 )
 
 // ViewPath accepts Home, project indexes and babas. The host namespace is outside this grammar.
-var ViewPath = regexp.MustCompile(`^/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)?)?$`)
+const slug = `[a-z0-9]+(?:-[a-z0-9]+)*`
+
+var ViewPath = regexp.MustCompile(`^/(?:` + slug + `(?:@` + slug + `)?(?:/` + slug + `)?)?$`)
+
+type Checkout struct {
+	Project string `json:"project"`
+	Key     string `json:"key"`
+	Name    string `json:"name"`
+	Branch  string `json:"branch"`
+}
 
 // HomeID is outside the three-part namespace available to installed applications.
 const HomeID = "voss/home"
@@ -18,6 +27,7 @@ type NamedView struct {
 }
 
 type Baba struct {
+	Checkout bool        `json:"checkout,omitempty"`
 	Path     string      `json:"path"`
 	Retain   bool        `json:"retain,omitempty"`
 	Views    []NamedView `json:"views,omitempty"`

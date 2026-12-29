@@ -4,7 +4,7 @@
 
 Use React 19, strict TypeScript and Tailwind CSS 4. Import icons from `lucide-react`. The HUD and babas use the same local shadcn-style primitives, built on Radix UI. The host serves Inter and the SDK. No CDN, runtime package installation or server process belongs to a baba.
 
-The installed skill includes a browser-ready copy of `assets/starter` with its compiled assets. To try it without build tools, copy the folder to a new `skills/<package>/babas/<name>` under the personal directory reported by voss-install. Restart the managed player and use `~/.local/bin/voss list`. Leave the distributed copy untouched. A custom build of the React source requires the monorepo toolchain.
+The installed skill includes two browser-ready layouts, `assets/starter` for inspection and `assets/reader` for reading. To try either without build tools, copy the folder to a new `skills/<package>/babas/<name>` under the personal directory reported by voss-install. Restart the managed player and use `~/.local/bin/voss list`. Leave the distributed copy untouched. A custom build of the React source requires the monorepo toolchain.
 
 From the checkout root, choose a new directory and run
 
@@ -13,7 +13,7 @@ bun run new:baba examples/editorial/babas/explorer
 bun run check
 ```
 
-The command creates a working inspector. It refuses to overwrite an existing directory. Edit `main.tsx` and name the views in `views.json`. Keep the HTML shell. Rebuild just that baba with `bun run build:babas examples/editorial/babas/explorer`. Restart Voss once for a newly discovered folder. For ordinary changes, reload after building.
+The command creates a working inspector. Append `reader` to choose a reading layout. It refuses to overwrite an existing directory. Edit `main.tsx` and name the views in `views.json`. Keep the HTML shell. Rebuild just that baba with `bun run build:babas examples/editorial/babas/explorer`. Restart Voss once for a newly discovered folder. For ordinary changes, reload after building.
 
 ## Compose a view
 
@@ -25,6 +25,9 @@ Import from `@voss/baba` in this repository. The alias resolves to TypeScript so
 | Select and navigate | `useFrame()`, `field(frame, key)`, `update(patch, replace)` |
 | Observe a resource | `useResource(() => voss.host.read<Document[]>("items"))` returns data, busy, waiting, error and refresh. The host must grant the operation. |
 | Describe the captured view | `useDescription(frame, { title, attention })` |
+| Read a collection | `Reader` with `navigationLabel`, `navigation(close)`, `toolbar`, optional `outline(close)` and the main document as children |
+| Navigate inside a document | `JumpList` with `id`, `title`, `items`, `current` and `onSelect` |
+| Filter inside a rail | `SearchField` with `placeholder`, `search` and `onSearch`, above `Collection fill` |
 | Search and narrow | `Workspace` provides the search field, Radix navigation groups, mobile picker and actions |
 | Choose an object | `Collection` gives keyed rows, arrow keys, persistent selection and a stable scroll area |
 | Inspect and edit | `Detail`, `DetailHeader`, a `pane` body and `Footer` |
@@ -39,7 +42,7 @@ Keep the primary action available directly. Right-click and Shift+F10 act on the
 ## Presentation
 
 - Use semantic Tailwind utilities such as `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border-subtle` and `bg-accent`. The shared theme supplies both palettes. Keep class names statically discoverable.
-- Use `text-sm` for 12px rows, `text-base` for 13px reading, `text-lg` for 17px titles and `text-xs` for metadata. Align figures with `tabular-nums`. Pair status colors with words.
+- Use `text-sm` for 12px rows, `text-base` for 13px controls and short details, 14–16 px for sustained reading, `text-lg` for 17px titles and `text-xs` for metadata. Align figures with `tabular-nums`. Pair status colors with words.
 - Start with a dominant object and its nearest relationships. Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
 - Use Radix dialogs for consequential changes. In the sandbox handle clicks and key events explicitly. Render external text as React text. Leave Ctrl+K and ⌘K to Voss.
 

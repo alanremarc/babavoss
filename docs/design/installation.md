@@ -17,7 +17,9 @@ The launcher, service definition and agent skill links refer to one installed ve
 
 The personal directory contains `skills/<package>/babas/<name>/` and `projects/<scope>` links to explicitly registered folders. Each folder supplies applications under `skills/` and `examples/`. The URL uses the registered scope. `personal`, `settings` and the checkout’s `project` scope are reserved. A missing folder leaves its URLs unresolved. Registration confers no checkout-specific resource grants.
 
-Home registration uses the same link format. A native folder chooser selects a project with a `skills` or `examples` directory. The name consists of lowercase ASCII letters and digits separated by single hyphens. An existing name or link cannot be overwritten. Confirmation adds the link and its discovered babas to the running registry without restarting the service. Installed babas retain their asset handles.
+Home registration uses the same link format. A native folder chooser selects a directory, including one without any babas. The name consists of lowercase ASCII letters and digits separated by single hyphens. An existing name or link cannot be overwritten. Confirmation adds the link and its discovered babas to the running registry without restarting the service. Installed babas retain their asset handles.
+
+Git is optional. For a registered Git root the directory lists the branch or detached revision and its other available worktrees, including checkouts outside that folder. The registry lists names and keys. The authenticated HUD can request the resolved local path of one selected project or worktree separately. Worktree discovery does not install code or grant additional applications access. `voss list` includes the Home links for linked worktrees and the scoped addresses of checkout-specific babas.
 
 ## Lifecycle
 

@@ -56,10 +56,12 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 | **Baba** | A web application with an `index.html` entrypoint. It defines what a person can perceive and do in a domain. |
 | **Resource** | An addressable part of the world, such as a library, article, draft or saved query. Its source defines its identity and history. |
 | **Framing** | The choices encoded in a baba URL that determine how to encounter resources. The SDK calls these values the **frame**. |
-| **View** | What a baba presents for a framing. A **named view** is a framing the baba makes available directly in the picker. |
+| **View** | What a baba presents for a framing. A **named view** is a framing the baba makes available directly in Home. |
 | **Reframing** | Changing the perspective, within one baba or by opening another. |
 | **Meta-framing** | Examining and organizing the perspectives themselves, such as deciding which questions to keep in the HUD. |
 | **Skill** | A directory rooted at `SKILL.md` that gives an agent domain knowledge, including the meaning of baba URLs. It can contain zero or more babas. |
+| **Project** | A registered directory, with or without Git. Its default checkout is the registered directory itself. |
+| **Worktree** | Another checkout of the project's Git repository. The registry identifies the checkout independently of its current branch. |
 | **Registry** | The mapping from a scope, package and baba name to an installed application. A **scope** identifies a personal or project collection. A **package** groups applications under a common name. |
 | **SDK** | The browser interface Voss serves to each baba. |
 | **Host** | The part of Voss that mediates access to the surrounding system and can run optional functions from `baba.js`. |
@@ -74,6 +76,6 @@ Opening a URL requires no prior visit or saved session. Closing the last tab can
 - [Babas and the SDK](design/babas-and-sdk.md) — packaging, browser lifecycle and the interface served by Voss
 - [Resources and the host](design/resources-and-host.md) — persistence, competing edits, authority and optional headless execution
 - [Object map](design/objects.md) — object identity, relationships, attributes and actions
-- [HUD](design/hud.md) — the picker, navigation, personal attention and cross-device access
+- [HUD](design/hud.md) — the open stack, navigation, personal attention and cross-device access
 - [Personal installation](design/installation.md) — release assets, desktop startup and registered projects
 - [Monorepo profile](design/monorepo.md) — browser grants, bundled examples and migration boundary

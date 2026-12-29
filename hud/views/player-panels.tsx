@@ -184,7 +184,7 @@ export function PinPanel({
         if (!v && !busy) close()
       }}
     >
-      <DialogContent id="pin-dialog" aria-describedby={undefined} className="gap-3">
+      <DialogContent id="pin-dialog" aria-describedby={undefined} className="gap-2">
         <DialogTitle>{view.pin ? "Edit pin" : original && !newPin ? "Update pin" : "Pin view"}</DialogTitle>
         <div className="flex items-center gap-2 text-muted-foreground" title={view.url}>
           {view.app && (
@@ -197,7 +197,7 @@ export function PinPanel({
           <span className="truncate">{title}</span>
         </div>
         <form
-          className="grid gap-3"
+          className="grid gap-2.5"
           onSubmit={(e) => {
             e.preventDefault()
             void save("pin")

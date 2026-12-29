@@ -23,3 +23,5 @@ export function mount(view: ReactNode) {
 
 export * from "./ui/mark.tsx"
 export * from "./ui/badge.tsx"
+export * from "./ui/reader.tsx"
+export * from "./ui/popover.tsx"

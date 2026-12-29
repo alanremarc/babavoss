@@ -1,8 +1,12 @@
 // The current view’s floating avatar keeps navigation reachable without reserving any of the baba's viewport.
-import { useRef, useState } from "react"
-import { LocateFixed } from "lucide-react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { LocateFixed, X } from "lucide-react"
 import { ActionMenu, type MenuAction } from "./controls.tsx"
 import { Button } from "./button.tsx"
+import { HOME_ID, type Baba } from "../contracts/library.ts"
+import { isModifiedClick } from "../core/keys.ts"
+import type { View } from "../core/library.ts"
+import { useScrollFade } from "./scroll-fade.ts"
 import { Mark } from "./mark.tsx"
 
 const storageKey = "voss.hud.position"
@@ -32,20 +36,131 @@ function move(button: HTMLElement, from: Position, dx: number, dy: number) {
 }
 
 interface Props {
-  babaId: string
-  identity: string
-  shortcut: string
+  current: Baba
+  title: string
+  entries: View[]
   attention: boolean
-  expanded: boolean
-  browse: () => void
-  actions: () => MenuAction[]
+  expanded: "hover" | "focus" | false
+  expand: (mode: Props["expanded"]) => void
+  dismiss: (entry: View) => void
+  toggle: () => void
+  actions: (entry?: View) => MenuAction[]
 }
 
-export function FloatingHUD({ babaId, identity, shortcut, attention, expanded, browse, actions }: Props) {
+function Stack({ current, title, entries, expanded, expand, dismiss, actions }: Props) {
+  const panel = useRef<HTMLElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  useScrollFade(list)
+  useLayoutEffect(() => {
+    const active = panel.current?.querySelector<HTMLAnchorElement>("[aria-current]")
+    active?.scrollIntoView({ block: "nearest" })
+    if (expanded === "focus") active?.focus({ preventScroll: true })
+  }, [expanded, current.id])
+  function row(entry: View) {
+    const app = entry.app!
+    const home = app.id === HOME_ID
+    const active = app.id === current.id
+    const name = home ? "Home" : app.title
+    const view = active ? title : entry.title
+    const detail = home
+      ? entry.url === "/"
+        ? ""
+        : entry.url.slice(1)
+      : [app.project || "Personal", app.worktree?.name, view !== name && view].filter(Boolean).join(" · ")
+    return (
+      <ActionMenu key={app.id} actions={() => actions(entry)}>
+        <div className={"group flex items-center rounded-full " + (active ? "bg-accent" : "hover:bg-muted")}>
+          <a
+            href={entry.url}
+            aria-current={active ? "page" : undefined}
+            title={[name, detail].filter(Boolean).join(" · ")}
+            className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full px-2 text-sm focus-visible:ring-1 focus-visible:ring-inset"
+            onClick={(e) => {
+              if (entry.url === location.pathname + location.search && !isModifiedClick(e)) e.preventDefault()
+              expand(false)
+            }}
+          >
+            <Mark id={app.id} className="size-6" />
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{name}</span>
+              {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+            </span>
+          </a>
+          {!home && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="mr-1 size-8 shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:size-10"
+              aria-label={"Close " + name}
+              onClick={() => dismiss(entry)}
+            >
+              <X />
+            </Button>
+          )}
+        </div>
+      </ActionMenu>
+    )
+  }
+  return (
+    <nav
+      ref={panel}
+      aria-label="Open babas"
+      className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-popover p-1 text-popover-foreground shadow-popover ring-1 ring-border"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+        e.preventDefault()
+        const links = Array.from(e.currentTarget.querySelectorAll("a"))
+        const index = links.indexOf(document.activeElement as HTMLAnchorElement)
+        links[(index + (e.key === "ArrowDown" ? 1 : -1) + links.length) % links.length]?.focus()
+      }}
+    >
+      <div className="shrink-0">{row(entries[0]!)}</div>
+      <div className="scroll-fade min-h-0 overflow-y-auto overscroll-contain" ref={list}>
+        <div className="space-y-px">{entries.slice(1).map(row)}</div>
+      </div>
+    </nav>
+  )
+}
+
+export function FloatingHUD(props: Props) {
+  const { current, title, attention, expanded, expand, toggle, actions } = props
+  const root = useRef<HTMLDivElement>(null)
+  const timer = useRef<number>(undefined)
+  const cancel = () => window.clearTimeout(timer.current)
+  useEffect(() => () => cancel(), [])
+  useEffect(() => {
+    if (!expanded) return
+    const hide = () => expand(false)
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || document.querySelector('[role="menu"]')) return
+      hide()
+      document.getElementById("switch")?.focus({ preventScroll: true })
+    }
+    function outside(event: Event) {
+      if (
+        event.target instanceof Node &&
+        !root.current?.contains(event.target) &&
+        !document.querySelector('[role="menu"]')
+      )
+        hide()
+    }
+    window.addEventListener("keydown", escape)
+    window.addEventListener("blur", hide)
+    document.addEventListener("pointerdown", outside)
+    document.addEventListener("focusin", outside)
+    return () => {
+      window.removeEventListener("keydown", escape)
+      window.removeEventListener("blur", hide)
+      document.removeEventListener("pointerdown", outside)
+      document.removeEventListener("focusin", outside)
+    }
+  }, [expanded, expand])
+  const identity = [current.worktree?.name, current.title, title !== current.title && title].filter(Boolean).join(" · ")
   const [position, setPosition] = useState(restore)
   const [holding, setHolding] = useState(false)
   const drag = useRef<{ id: number; x: number; y: number; from: Position } | null>(null)
   const moved = useRef(false)
+  const space = Math.max(position.y, 1 - position.y)
   const label = "Switch view · " + identity + (attention ? " · Needs attention" : "")
   function save(next: Position) {
     setPosition(next)
@@ -56,29 +171,62 @@ export function FloatingHUD({ babaId, identity, shortcut, attention, expanded, b
     }
   }
   return (
-    <div className="pointer-events-none fixed inset-2 bottom-[max(12px,env(safe-area-inset-bottom))] z-30">
+    <div
+      ref={root}
+      onPointerEnter={cancel}
+      onPointerLeave={() => {
+        cancel()
+        if (expanded === "hover")
+          timer.current = window.setTimeout(() => {
+            if (!document.querySelector('[role="menu"]')) expand(false)
+          }, 180)
+      }}
+      className="pointer-events-none fixed inset-2 bottom-[max(12px,env(safe-area-inset-bottom))] z-30"
+    >
       {/* Keep the isolated document from taking the pointer mid-drag. */}
       {holding && <div className="pointer-events-auto fixed inset-0 cursor-grabbing" />}
-      <ActionMenu actions={() => [
-        ...actions(),
-        { label: "Reset position", icon: LocateFixed, divider: true, run: () => save(initial) },
-      ]}>
+      {expanded && !holding && (
+        <div
+          className="pointer-events-auto absolute flex w-64 max-w-full flex-col"
+          style={{
+            // Center on the 44px handle, clamping the 16rem stack to its travel area.
+            left: `clamp(0px, ${position.x * 100}% + ${(0.5 - position.x) * 44}px - 8rem, max(0px, 100% - 16rem))`,
+            [position.y >= 0.5 ? "bottom" : "top"]: `calc(${(1 - space) * 100}% + ${space * 44 + 4}px)`,
+            maxHeight: `calc(${space * 100}% - ${space * 44 + 4}px)`,
+          }}
+        >
+          <Stack {...props} />
+        </div>
+      )}
+      <ActionMenu
+        actions={() => [
+          ...actions(),
+          { label: "Reset position", icon: LocateFixed, divider: true, run: () => save(initial) },
+        ]}
+      >
         <Button
           id="switch"
           variant="ghost"
-          className="pointer-events-auto absolute size-11 touch-none rounded-full border-0 p-0 hover:bg-transparent active:cursor-grabbing aria-expanded:opacity-0 dark:hover:bg-transparent"
+          className="pointer-events-auto absolute size-11 touch-none rounded-full border-0 p-0 hover:bg-transparent active:cursor-grabbing dark:hover:bg-transparent"
           style={{
             left: position.x * 100 + "%",
             top: position.y * 100 + "%",
             transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`,
           }}
-          hint={label}
-          shortcut={shortcut}
+          onPointerEnter={(event) => {
+            cancel()
+            if (event.pointerType === "mouse" && !expanded && !drag.current)
+              timer.current = window.setTimeout(() => expand("hover"), 180)
+          }}
+          onContextMenu={() => {
+            cancel()
+            expand(false)
+          }}
           aria-label={label}
           aria-keyshortcuts="Control+k Meta+k"
           aria-description="Drag or use arrow keys to move. Shift+F10 for view actions."
-          aria-expanded={expanded}
-          aria-haspopup="dialog"
+          aria-expanded={!!expanded}
+
           onKeyDown={(e) => {
             if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
             const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")
@@ -89,6 +237,8 @@ export function FloatingHUD({ babaId, identity, shortcut, attention, expanded, b
           }}
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return
+            cancel()
+            expand(false)
             setHolding(true)
             moved.current = false
             drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: position }
@@ -117,12 +267,18 @@ export function FloatingHUD({ babaId, identity, shortcut, attention, expanded, b
             drag.current = null
           }}
           onClick={(e) => {
-            if (!e.detail || !moved.current) browse()
+            cancel()
+            if (e.detail && moved.current) return
+            if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === "touch") expand("focus")
+            else if (!e.detail && e.currentTarget.matches(":focus-visible")) expand("focus")
+            else toggle()
           }}
         >
           <span className="relative rounded-full bg-background shadow-[0_2px_10px_#0003,0_0_0_2px_var(--background)] motion-safe:transition-transform motion-safe:duration-150 group-hover/button:scale-110 group-active/button:scale-95">
-            <Mark id={babaId} className="size-8" />
-            {attention && <span className="absolute top-0 right-0 size-2 rounded-full bg-amber-500 ring-2 ring-background" />}
+            <Mark id={current.id} className="size-8" />
+            {attention && (
+              <span className="absolute top-0 right-0 size-2 rounded-full bg-amber-500 ring-2 ring-background" />
+            )}
           </span>
         </Button>
       </ActionMenu>

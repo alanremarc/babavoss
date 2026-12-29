@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
@@ -15,8 +16,9 @@ import (
 )
 
 func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (domain.Observation, error) {
-	app, ok := a.lookup(id)
-	if !ok || !app.Observer {
+	base, _, linked := strings.Cut(id, "@")
+	app, ok := a.lookup(base)
+	if !ok || !app.Observer || (linked && !app.Checkout) {
 		return domain.Observation{}, errors.New("no observer for this application")
 	}
 	code, e := readRoot(app.dir, "baba.js")
@@ -24,7 +26,7 @@ func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any) (do
 		return domain.Observation{}, e
 	}
 	var source any
-	name := map[string]string{github: "issues", deploy: "runs", prompt: "files"}[id]
+	name := map[string]string{github: "issues", deploy: "runs", prompt: "files"}[base]
 	if id == github && frame["tab"] == "commits" {
 		name = "commits"
 	}

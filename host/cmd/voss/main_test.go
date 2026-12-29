@@ -66,6 +66,17 @@ func TestPrivateBrowser(t *testing.T) {
 		}
 		return strings.TrimSpace(w.Body.String())
 	}
+	call(`{"op":"projectFolder","url":"/sample"}`, false, "", 401)
+	call(`{"op":"projectFolder","url":"/sample/list"}`, true, "", 400)
+	call(`{"op":"projectFolder","url":"/missing"}`, true, "", 400)
+	call(`{"op":"projectFolder","url":"/sample@missing"}`, true, "", 400)
+	call(`{"op":"resource","url":"/sample/list","name":"projectFolder"}`, true, "", 400)
+	var folder string
+	resolved, err := filepath.EvalSymlinks(root)
+	selected := call(`{"op":"projectFolder","url":"/sample"}`, true, "", 200)
+	if err != nil || json.Unmarshal([]byte(selected), &folder) != nil || folder != resolved {
+		t.Fatal(selected, err)
+	}
 	call(`{"op":"chooseProject","url":"/"}`, false, "", 401)
 	call(`{"op":"addProject","url":"/","value":{"name":"other","folder":"/tmp"}}`, true, "", 400)
 	call(`{"op":"addProject","url":"/personal/home","value":{"name":"other","selection":"x"}}`, true, "", 400)

@@ -18,7 +18,7 @@ export function VossMark({ className }: { className?: string }) {
 
 export function Mark({ id, className }: { id: string; className?: string }) {
   if (id === HOME_ID) return <VossMark className={className} />
-  return <GeneratedMark id={id} className={className} />
+  return <GeneratedMark id={id.split("@")[0]!} className={className} />
 }
 
 function GeneratedMark({ id, className }: { id: string; className?: string }) {

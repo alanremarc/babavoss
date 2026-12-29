@@ -13,6 +13,8 @@ https://voss.example/personal/explorer?library=atlas&trend=falling
 
 The root `/` shows Home. A single segment such as `/atlas` or `/personal` selects a project or personal babas. `/settings` opens Settings. A second segment identifies the baba, as in `/atlas/explorer`. The package remains part of its internal identity. Two babas in one scope cannot claim the same name. The host uses `/_/` for its SDK, assets and services.
 
+A project scope can include a worktree key after `@`. For example, `/babavoss@picker` opens Home in that worktree and `/babavoss@picker/promptware?file=AGENTS.md` opens its instructions. Omitting the key selects the registered checkout. The key comes from Git’s worktree identity, independent of the branch. Removed worktrees leave unresolved links. Project-wide babas keep their project address.
+
 Voss resolves the path through the [registry](babas-and-sdk.md#discovery). The query belongs to the baba. An address names the intended instance, application and perspective. Access to each referenced resource is checked independently.
 
 The SDK decodes a single occurrence of a query key as a string and repeated occurrences as an ordered list of strings. The baba interprets cardinality, units, defaults and valid combinations. Query keys use ordinary URL encoding. A missing key and an empty value are distinct.

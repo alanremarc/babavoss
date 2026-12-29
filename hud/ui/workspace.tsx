@@ -69,6 +69,46 @@ interface WorkspaceProps {
   list: ReactNode
   children: ReactNode
 }
+export function SearchField({
+  searchID = "search",
+  search,
+  onSearch,
+  placeholder,
+  className,
+}: Pick<WorkspaceProps, "searchID" | "search" | "onSearch" | "placeholder"> & { className?: string }) {
+  const [query, setQuery] = useState(search)
+  useEffect(() => setQuery(search), [search])
+  return (
+    <label className={cn(
+      "flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border bg-card px-3 text-subtle-foreground focus-within:border-input max-[681px]:basis-full",
+      className
+    )}>
+      <Search className="size-4 shrink-0" />
+      <input
+        type="search"
+        autoComplete="off"
+        spellCheck={false}
+        id={searchID}
+        value={query}
+        aria-label={placeholder}
+        placeholder={placeholder}
+        className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px]"
+        onChange={(e) => {
+          setQuery(e.target.value)
+          onSearch(e.target.value)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+          const items = e.currentTarget.closest("main, [role=dialog]")?.querySelectorAll<HTMLButtonElement>("[data-object]")
+          if (!items?.length) return
+          e.preventDefault()
+          items[e.key === "ArrowDown" ? 0 : items.length - 1]?.focus()
+        }}
+      />
+    </label>
+  )
+}
+
 export function Workspace({
   groups,
   group,
@@ -85,39 +125,12 @@ export function Workspace({
   list,
   children,
 }: WorkspaceProps) {
-  const [query, setQuery] = useState(search)
-  useEffect(() => setQuery(search), [search])
-  const root = useRef<HTMLElement>(null)
   return (
     <main
-      ref={root}
       className="mx-auto flex h-dvh min-h-0 max-w-[1392px] flex-col gap-3 px-5 py-4 max-[681px]:overflow-y-auto max-[681px]:[scrollbar-gutter:stable] max-[681px]:gap-2 max-[681px]:p-2 max-[681px]:pb-16"
     >
       <header className="flex shrink-0 items-center gap-2 max-[681px]:flex-wrap">
-        <label className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border bg-card px-3 text-subtle-foreground focus-within:border-input max-[681px]:basis-full">
-          <Search className="size-4 shrink-0" />
-          <input
-            type="search"
-            autoComplete="off"
-            spellCheck={false}
-            id={searchID}
-            value={query}
-            aria-label={placeholder}
-            placeholder={placeholder}
-            className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px]"
-            onChange={(e) => {
-              setQuery(e.target.value)
-              onSearch(e.target.value)
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
-              const items = root.current?.querySelectorAll<HTMLButtonElement>("[data-object]")
-              if (!items?.length) return
-              e.preventDefault()
-              items[e.key === "ArrowDown" ? 0 : items.length - 1]?.focus()
-            }}
-          />
-        </label>
+        <SearchField searchID={searchID} search={search} placeholder={placeholder} onSearch={onSearch} />
         <Picker
           id={pickerID}
           aria-label="View"
@@ -204,6 +217,7 @@ export function Collection({
   menu,
   empty = "No matches",
   action,
+  fill = false,
   mobile,
 }: {
   id: string
@@ -214,6 +228,7 @@ export function Collection({
   menu?: (id: string) => MenuAction[]
   empty?: string
   action?: ReactNode
+  fill?: boolean
   mobile?: ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -241,7 +256,8 @@ export function Collection({
       ref={root}
       id={id}
       className={cn(
-        "pane flex flex-1 flex-col gap-px max-[681px]:h-[clamp(108px,20dvh,176px)] max-[681px]:flex-none",
+        "pane flex flex-1 flex-col gap-px",
+        !fill && "max-[681px]:h-[clamp(108px,20dvh,176px)] max-[681px]:flex-none",
         mobile && "max-[681px]:hidden"
       )}
       onKeyDown={move}
@@ -269,7 +285,7 @@ export function Collection({
     </div>
   )
   return (
-    <section className="flex min-h-0 min-w-0 flex-col">
+    <section className={cn("flex min-h-0 min-w-0 flex-col", fill && "flex-1")}>
       <Caption>
         <span className="truncate">{title}</span>
         {action ?? <span className="tabular-nums">{items.length}</span>}

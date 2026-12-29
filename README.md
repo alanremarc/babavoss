@@ -70,7 +70,7 @@ bun run check
 
 Edit the generated `main.tsx` and `views.json`. Rebuild one app with `bun run build:babas examples/editorial/babas/explorer` or all project apps with `bun run build:babas`. Restart the player after adding a folder. Reload after rebuilding a view. Commit the sources. Bun generates the ignored browser files under `assets/build/`.
 
-See the [React starter](skills/baba-ui/assets/starter/main.tsx) and [authoring conventions](skills/baba-ui/references/conventions.md). Existing single-file HTML babas still work.
+The default [inspector](skills/baba-ui/assets/starter/main.tsx) pairs rows with details. For documents, run `bun run new:baba examples/editorial/babas/guide reader` to start with a [reader](skills/baba-ui/assets/reader/main.tsx) and a responsive outline. See the [layout guide](skills/baba-ui/references/patterns.md) and [authoring conventions](skills/baba-ui/references/conventions.md). Existing single-file HTML babas still work.
 
 ## Development
 

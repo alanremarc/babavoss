@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -154,8 +155,9 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					title, detail = meta[0], meta[1]
 				}
 				baba := domain.Baba{
-					Retain: id == prompt || id == github || id == deploy,
-					ID:     id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
+					Checkout: id == prompt,
+					Retain:   id == prompt || id == github || id == deploy,
+					ID:       id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
 				}
 				if loc.scope == "project" {
@@ -228,7 +230,16 @@ func (a *Apps) IncludeHome(files fs.FS) error {
 func (a *Apps) Resolve(path string) string {
 	a.registryMu.RLock()
 	defer a.registryMu.RUnlock()
-	return a.routes[path]
+	scope, name, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+	project, tree, linked := strings.Cut(scope, "@")
+	if !linked {
+		return a.routes[path]
+	}
+	id := a.routes["/"+project+"/"+name]
+	if !a.installed[id].Checkout || !slug.MatchString(tree) {
+		return ""
+	}
+	return id + "@" + tree
 }
 
 func (a *Apps) Projects() map[string]string {
@@ -281,13 +292,28 @@ func (a *Apps) Asset(id, path string) ([]byte, error) {
 }
 
 func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error) {
-	if _, ok := a.lookup(id); !ok {
+	base, tree, linked := strings.Cut(id, "@")
+	app, ok := a.lookup(base)
+	if !ok || (linked && !app.Checkout) {
 		return nil, fs.ErrNotExist
 	}
-	switch id {
+	switch base {
 	case prompt:
-		if name == "files" {
-			return a.files(ctx)
+		switch name {
+		case "files":
+			if !linked {
+				return files(ctx, a.Root)
+			}
+			if tree == "" {
+				return nil, fs.ErrNotExist
+			}
+			root, err := a.ProjectFolder(ctx, app.Project, tree)
+			if err != nil {
+				return nil, err
+			}
+			return files(ctx, root)
+		case "skillBabas":
+			return a.skillBabas(tree), nil
 		}
 	case github:
 		switch name {
@@ -324,17 +350,38 @@ func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMess
 	return nil, errors.New("operation unavailable for this application")
 }
 
-func (a *Apps) files(ctx context.Context) (any, error) {
-	names, e := command(ctx, a.Root, "git", "ls-files", "-z", "--", "AGENTS.md", "skills", "examples", ".agents/skills")
+type skillBaba struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Path  string `json:"path"`
+}
+
+func (a *Apps) skillBabas(tree string) map[string][]skillBaba {
+	bySkill := make(map[string][]skillBaba)
+	for _, app := range a.List() {
+		if !strings.HasPrefix(app.ID, "project/") {
+			continue
+		}
+		if app.Checkout && tree != "" {
+			app.Path = strings.Replace(app.Path, "/"+app.Project+"/", "/"+app.Project+"@"+tree+"/", 1)
+		}
+		skill := path.Join(path.Dir(path.Dir(app.Folder)), "SKILL.md")
+		bySkill[skill] = append(bySkill[skill], skillBaba{app.ID, app.Title, app.Path})
+	}
+	return bySkill
+}
+
+func files(ctx context.Context, root string) (any, error) {
+	names, e := command(ctx, root, "git", "ls-files", "-z", "--", "AGENTS.md", "skills", "examples", ".agents/skills")
 	if e != nil {
 		return nil, e
 	}
 	result := map[string]string{}
 	for _, name := range strings.Split(string(names), "\x00") {
-		if !strings.HasSuffix(name, ".md") || !regular(a.Root, name) {
+		if !strings.HasSuffix(name, ".md") || !regular(root, name) {
 			continue
 		}
-		b, e := readRoot(a.Root, name)
+		b, e := readRoot(root, name)
 		if e != nil {
 			return nil, e
 		}

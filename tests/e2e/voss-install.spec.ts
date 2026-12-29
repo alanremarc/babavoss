@@ -128,7 +128,10 @@ esac
       const demo = join(project, "skills/editor/babas/documents")
       mkdirSync(demo, { recursive: true })
       copyFileSync(join(skills, "baba-ui/assets/starter/index.html"), join(demo, "index.html"))
-      expect(existsSync(join(skills, "baba-ui/assets/starter/assets/build/app.js"))).toBe(true)
+      for (const layout of ["starter", "reader"]) {
+        for (const file of ["main.tsx", "index.html", "views.json", "assets/build/app.js", "assets/build/app.css"])
+          expect(existsSync(join(skills, "baba-ui/assets", layout, file))).toBe(true)
+      }
       manage("add", "atlas", project)
       expect(run([installed, "list"])).toContain("/atlas/documents")
       expect(run(["bash", driver, "add", "personal", project], false)).toContain("unique project scope")

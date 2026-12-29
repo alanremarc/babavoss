@@ -11,6 +11,8 @@ import (
 type Applications interface {
 	Resolve(path string) string
 	Projects() map[string]string
+	Checkouts(context.Context) []domain.Checkout
+	ProjectFolder(ctx context.Context, project, tree string) (string, error)
 	ChooseProject(context.Context) (*domain.ProjectChoice, error)
 	AddProject(selection, name string) error
 	List() []domain.Baba

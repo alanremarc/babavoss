@@ -1,6 +1,6 @@
 ---
 name: baba-ui
-description: Use when designing, reviewing or improving a Voss interface, especially comparison views, editors and responsive inspectors. For host APIs use baba-writer.
+description: Use when designing, reviewing or improving a Voss interface, especially choosing a layout, building navigation, or composing a reader, inspector, editor or comparison. For host APIs use baba-writer.
 ---
 
 # baba-ui
@@ -9,7 +9,10 @@ description: Use when designing, reviewing or improving a Voss interface, especi
 
 ## When starting a baba
 
-- **Attend — The shared stack:** Start with React 19, strict TypeScript, Tailwind CSS 4, Radix UI, the HUD’s shadcn-style components and Lucide React. Use `bun run new:baba examples/<package>/babas/<name>` in this checkout.
+- **Attend — The next decision:** Name one real object, what the person needs to see beside it, and what must stay in place as they act. Choose the smallest layout that keeps that evidence available.
+- **Choosing a reader, inspector, monitor, editor or comparison** → [layout patterns](references/patterns.md)
+- **Starting from a working reader with a responsive outline** → [React source](assets/reader/main.tsx), [HTML shell](assets/reader/index.html) and [named views](assets/reader/views.json)
+- **Attend — The shared stack:** Start with React 19, strict TypeScript, Tailwind CSS 4, Radix UI, the HUD’s shadcn-style components and Lucide React. Use `bun run new:baba examples/<package>/babas/<name> reader` for sustained reading or replace `reader` with `inspector` for repeated selection.
 - **Starting from a working inspector** → [React source](assets/starter/main.tsx), [HTML shell](assets/starter/index.html) and [named views](assets/starter/views.json)
 
 ## When the structure is unclear
@@ -19,7 +22,6 @@ description: Use when designing, reviewing or improving a Voss interface, especi
 
 ## When choosing the surface
 
-- **Attend — The dominant gesture:** For repeated inspection keep a stable list beside the detail. For spatial editing give the canvas the area and put properties at its edge.
 - **One focal object > Equal cards:** Reserve cards for peer choices. Put repeated data into aligned rows with a single selected item.
   - **Reject:** A dashboard of equal panels before the editable draft.
   - **Prefer:** A draft with a narrow source list and a persistent save state.

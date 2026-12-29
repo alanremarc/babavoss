@@ -8,7 +8,7 @@ The `project` scope resolves `skills` and `examples` in the selected checkout. T
 
 | Example | Resource boundary |
 | --- | --- |
-| Promptware | Markdown files tracked in the repository's instruction and skill directories |
+| Promptware | Markdown files tracked in the repository's instruction and skill directories, plus baba names, IDs and paths in this checkout |
 | GitHub | Bounded samples of issues, commits and repository metadata for alanremarc/babavoss |
 | Deployment | Workflow definitions and run history for that repository, without dispatch or release privileges |
 | Asombro | An encrypted document in the local private directory. The host checks the previous revision and retains encrypted revisions for recovery. The passphrase, note contents and search terms stay in the document's browser context. |
@@ -19,9 +19,21 @@ The prior `babavoss` command remains a separate migration tool for existing inst
 
 The checkout also reads explicit [project registrations](installation.md#registry) in its private directory. The checkout directory name (or `project` when the name is reserved or is not a valid slug) identifies the built-in project in Home and takes precedence over a registration with that name. Each other registered project keeps its own scope and has no access to the checkout’s resource operations.
 
-The authenticated registry lists the registration name or checkout folder name for project babas and each baba's directory relative to the project or personal data folder. The picker distinguishes babas with the same name by location. Neither a full machine path nor an asset URL is needed to address the view.
+The authenticated registry lists the registration name or checkout folder name for project babas and each baba's directory relative to the project or personal data folder. Home distinguishes babas with the same name by location. Neither a full machine path nor an asset URL is needed to address the view.
 
 The Deployment baba reads a sample of the latest 50 workflow runs on GitHub. Its default is the latest Release run in that sample. Stage and outcome narrow the sample. An explicit `run` selects one GitHub run by ID within those filters. A missing run leaves that selection unresolved until the person changes it.
+
+## Promptware
+
+Promptware is checkout-specific. Its trusted assets and observer come from the registered directory. The host resolves a worktree key through Git for tracked Markdown reads. A missing checkout fails the read. The other project babas remain project-wide.
+
+A single rail lists project instructions and skills by name. Only the current skill reveals its local instructions and references. The skill directory determines membership, including for a reference opened by URL. The toolbar opens the outline on demand.
+
+The `skillBabas` read groups the checkout’s registered babas by the relative path of their owning SKILL.md. Each entry supplies the ID used for the HUD mark, title and default view path. Personal babas, other projects and asset handles are absent. A skill name opens the document. Each mark beside it opens that baba’s default view.
+
+The default view reads the checkout’s AGENTS.md or the first matching file. `type` selects AGENTS.md, SKILL.md or ref. `q` matches a literal substring of the path or contents without regard to case. A requested `file` outside the result remains unresolved. Search and the HUD’s named views list matching documents with their skill names. Opening a result or following a reference clears the filters and reveals its place in the rail.
+
+The reader renders Markdown, with skill metadata separate from the body. The outline points to the original one-based heading lines. `line` alone opens the source at that line. `mode=read` opens the corresponding passage and `mode=source` opens the numbered text. A search defaults to source to expose literal matches. Missing lines stay marked as unavailable. Refresh reads the current working tree, so the text at a line can change.
 
 ## Browser grants
 

@@ -52,6 +52,9 @@ func parse(raw string) (string, map[string]any, error) {
 }
 
 func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
+	if r.Op == "directory" {
+		return map[string]any{"projects": p.Projects(), "checkouts": p.Checkouts(ctx)}, nil
+	}
 	if r.Op == "library" {
 		return p.Data.Library()
 	}
@@ -101,6 +104,12 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			return nil, errors.New("preference too large")
 		}
 		return true, p.Data.Save("storage/"+id, r.Name, r.Value)
+	case "projectFolder":
+		if id != domain.HomeID || strings.Contains(r.URL, "?") {
+			return nil, errors.New("invalid project address")
+		}
+		project, tree, _ := strings.Cut(strings.TrimPrefix(r.URL, "/"), "@")
+		return p.ProjectFolder(ctx, project, tree)
 	case "chooseProject", "addProject":
 		if id != domain.HomeID {
 			return nil, errors.New("Only Home can register a project")
@@ -121,7 +130,7 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"apps": p.List(), "projects": p.Projects(), "records": records}, nil
+				return map[string]any{"apps": p.List(), "projects": p.Projects(), "checkouts": p.Checkouts(ctx), "records": records}, nil
 			case "version":
 				return p.Version, nil
 			case "updates":

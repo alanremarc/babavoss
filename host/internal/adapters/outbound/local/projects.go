@@ -36,10 +36,38 @@ func (a *Apps) ChooseProject(ctx context.Context) (*domain.ProjectChoice, error)
 	if err != nil || folder == "" {
 		return nil, err
 	}
-	return a.previewProject(folder)
+	return a.previewProject(ctx, folder)
 }
 
-func (a *Apps) previewProject(folder string) (*domain.ProjectChoice, error) {
+// Resolve a public registration name, never a path supplied by a document.
+func (a *Apps) ProjectFolder(ctx context.Context, project, tree string) (string, error) {
+	scope, ok := a.Projects()[project]
+	if !ok {
+		return "", errors.New("Project unavailable")
+	}
+	root, err := filepath.Abs(a.projectRoot(scope))
+	if err != nil {
+		return "", err
+	}
+	if tree != "" {
+		for _, item := range gitCheckouts(ctx, project, root) {
+			if item.Key == tree {
+				return item.root, nil
+			}
+		}
+		return "", errors.New("Worktree unavailable")
+	}
+	return filepath.EvalSymlinks(root)
+}
+
+func (a *Apps) projectRoot(scope string) string {
+	if scope == "project" {
+		return a.Root
+	}
+	return filepath.Join(a.Data, "projects", scope)
+}
+
+func (a *Apps) previewProject(ctx context.Context, folder string) (*domain.ProjectChoice, error) {
 	root, err := filepath.EvalSymlinks(folder)
 	if err != nil || !filepath.IsAbs(root) {
 		return nil, errors.New("Project folder unavailable")
@@ -49,12 +77,16 @@ func (a *Apps) previewProject(folder string) (*domain.ProjectChoice, error) {
 		return nil, errors.New("Project folder unavailable")
 	}
 	for name, scope := range a.Projects() {
-		path := filepath.Join(a.Data, "projects", scope)
-		if scope == "project" {
-			path = a.Root
-		}
+		path := a.projectRoot(scope)
 		if existing, err := os.Stat(path); err == nil && os.SameFile(existing, info) {
 			return &domain.ProjectChoice{Folder: root, Name: name, Existing: true}, nil
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".git")); err == nil {
+		for _, tree := range a.registeredCheckouts(ctx) {
+			if tree.Key != "" && tree.root == root {
+				return &domain.ProjectChoice{Folder: root, Name: tree.Project + "@" + tree.Key, Existing: true}, nil
+			}
 		}
 	}
 	preview, err := scanProject("preview", root)
@@ -78,9 +110,6 @@ func scanProject(name, root string) (*Apps, error) {
 			return nil, errors.New("The project’s " + part + " path must be a readable directory")
 		}
 		folders = append(folders, location{name, path})
-	}
-	if len(folders) == 0 {
-		return nil, errors.New("Choose a folder containing a skills or examples directory")
 	}
 	apps, err := scan("", "", folders)
 	if err != nil {

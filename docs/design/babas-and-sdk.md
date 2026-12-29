@@ -26,7 +26,7 @@ editorial/
 | Browser | The selected `index.html`, its assets and the SDK served by Voss |
 | Host | An optional [`baba.js`](resources-and-host.md#optional-host-functions) for operations outside the browser |
 
-Personal babas are available across projects. A project can supply its own scope, such as `atlas-team`. The picker can prefer that scope inside the project. A resolved URL includes the scope, so a later lookup from another directory still addresses the same application. A missing registration leaves the link unresolved. A similarly named installation in another scope cannot take its place.
+Personal babas are available across projects. A project can supply its own scope, such as `atlas-team`. Home filters by scope when a project is selected. A resolved URL includes the scope, so a later lookup from another directory still addresses the same application. A missing registration leaves the link unresolved. A similarly named installation in another scope cannot take its place.
 
 A single page, a generated document and a compiled web application share the same entrypoint. Voss serves browser-ready files. It has no application build step or required client package. The host keeps private files, including its function entrypoint, out of the files served to the browser.
 
@@ -50,6 +50,8 @@ babas/explorer/
 Bun compiles each browser entrypoint and the Tailwind utilities used by its source graph before the player starts. The application HTML loads the stylesheet, the host's SDK and the application bundle. The Voss host serves those files without compiling code. The source and private observer stay outside the asset directory.
 
 The build-time import `@voss/baba` supplies typed SDK access, React hooks and shared UI components. A view subscribes to the current frame. The captured frame accompanies asynchronous descriptions so late results cannot describe a different navigation. A document can also use the SDK directly from a single HTML page.
+
+The shared UI has two navigation layouts. Workspace keeps repeated selection and inspection together. Reader gives the document a persistent toolbar and a scroll area independent of the collection and optional outline. At narrower widths the outline and then the collection move into dialogs. A change of width leaves the document mounted.
 
 ## Browser contract
 

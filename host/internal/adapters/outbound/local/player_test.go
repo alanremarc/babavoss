@@ -309,10 +309,10 @@ func TestConfirmSelectedProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := apps.previewProject(t.TempDir()); err == nil {
-		t.Fatal("folder without skills or examples accepted")
+	if blank, err := apps.previewProject(t.Context(), t.TempDir()); err != nil || blank.Count != 0 {
+		t.Fatal("empty directory unavailable", err)
 	}
-	choice, err := apps.previewProject(folder)
+	choice, err := apps.previewProject(t.Context(), folder)
 	if err != nil || choice.Name != "new-books" || choice.Count != 1 || choice.Selection == "" {
 		t.Fatal(choice, err)
 	}
@@ -337,7 +337,7 @@ func TestConfirmSelectedProject(t *testing.T) {
 	if apps.AddProject(choice.Selection, "again") == nil {
 		t.Fatal("selection reused")
 	}
-	if same, err := apps.previewProject(folder); err != nil || !same.Existing || same.Name != "books" {
+	if same, err := apps.previewProject(t.Context(), folder); err != nil || !same.Existing || same.Name != "books" {
 		t.Fatal(same, err)
 	}
 	fresh, err := DiscoverPersonal(data)
@@ -359,11 +359,11 @@ func TestProjectSelectionExpiresAndRejectsChangedFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := apps.previewProject(folder)
+	first, err := apps.previewProject(t.Context(), folder)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := apps.previewProject(folder)
+	second, err := apps.previewProject(t.Context(), folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestProjectSelectionExpiresAndRejectsChangedFolder(t *testing.T) {
 	if apps.AddProject(second.Selection, "books") == nil {
 		t.Fatal("changed folder accepted")
 	}
-	third, err := apps.previewProject(folder)
+	third, err := apps.previewProject(t.Context(), folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,5 +451,39 @@ func TestMigrateSavedViewPaths(t *testing.T) {
 		} else if len(value.Attention) != 1 || value.Attention[0].URL != target {
 			t.Fatal(kind, string(raw))
 		}
+	}
+}
+
+func TestPromptwareBabasStayInTheirCheckoutAndSkill(t *testing.T) {
+	root, data, other := t.TempDir(), t.TempDir(), t.TempDir()
+	install(t, root, "examples/repository/babas/promptware", "")
+	install(t, root, "examples/repository/babas/deployment", "")
+	install(t, root, "skills/repository/babas/other", "")
+	install(t, data, "skills/repository/babas/private", "")
+	install(t, other, "examples/repository/babas/foreign", "")
+	if err := os.Mkdir(filepath.Join(data, "projects"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, filepath.Join(data, "projects", "studio")); err != nil {
+		t.Fatal(err)
+	}
+	apps, err := Discover(root, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := apps.Resource(t.Context(), prompt, "skillBabas", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups := result.(map[string][]skillBaba)
+	examples := groups["examples/repository/SKILL.md"]
+	skills := groups["skills/repository/SKILL.md"]
+	if len(groups) != 2 || len(examples) != 2 || len(skills) != 1 ||
+		examples[0] != (skillBaba{deploy, "Deployment", "/" + projectName(root) + "/deployment"}) ||
+		examples[1].ID != prompt || skills[0].ID != "project/repository/other" {
+		t.Fatal(groups)
+	}
+	if _, err := apps.Resource(t.Context(), deploy, "skillBabas", nil); err == nil {
+		t.Fatal("unexpected access from a sibling baba")
 	}
 }

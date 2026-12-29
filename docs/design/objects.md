@@ -20,13 +20,13 @@ A pin adds a personal name to a view. A visit gives it a timestamp. An observati
 | Baba | Other babas in its scope | One default, zero or more additional named and personal views |
 | View | Exactly one owning baba. | Other views of the same owner |
 
-The picker indexes the relationships in both directions. A missing target retains its address. Removing a pin does not delete the resource or its visits.
+Home indexes the relationships in both directions. A missing target retains its address. Removing a pin does not delete the resource or its visits.
 
 ## Actions and representation
 
 | Object | Primary action | Other actions | Repeated representation |
 | --- | --- | --- | --- |
-| Baba | Browse views | Open the only view directly | Same mark in the floating HUD, picker results and current view footer |
+| Baba | Browse views | Open the only view directly | Same mark in the floating HUD, Home results and open stack |
 | View | Open | Refine, pin, copy link | Title nested under its baba or beside the parent mark. A filled star identifies the pinned framing. |
 | Pinned view | Reopen | Rename, update, refresh when supported, unpin | Same view with its personal title, observed state and available actions |
 
@@ -37,18 +37,18 @@ The picker indexes the relationships in both directions. A missing target retain
 | Baba Voss | Registered projects, personal and project babas → views | Select a project, open a baba or view, or open Settings |
 | Deployment | Workflow → run → job → step | The latest matching run follows the workflow. Selecting a run fixes its ID. Jobs reveal their steps. |
 | Repository pulse | Repository → issue or commit | State and search narrow the issue list. A selection leads to issue details and its GitHub address. |
-| Promptware | File → section → line | File and line identify the selection. The URL preserves the selection. |
+| Promptware | Project instructions and skills → references → sections → lines | A skill opens its instructions and reveals its references. Its baba marks open the corresponding views. The reader follows headings and linked files. Source view exposes individual lines. Both representations address the same file and line. |
 | Asombro | Private notebook → idea | A title, stage and tags identify an idea inside the unlocked notebook. Only the notebook is addressable outside it. |
 
 The browser handles the relationships between babas and views. Application controls operate on the selected domain object. A URL captures an addressable selection, while the source remains responsible for the contents.
 
 ## Selection inside the four babas
 
-The picker and babas both support search and selection. A group of related objects narrows a list. A selection in the list opens the object beside it. The list and the detail repeat the same identifying attributes. On narrow screens the group becomes a selector and the list sits above the detail. Searching, loading and switching objects preserve the positions of the controls.
+Home and babas both support search and selection. A group of related objects narrows a list. A selection in the list opens the object beside it. The list and the detail repeat the same identifying attributes. On narrow screens an inspector places the list above the detail. Promptware opens its navigation in a dialog. Searching, loading and switching objects preserve the positions of the controls.
 
 | Baba | Group and list | Selected object | Related objects and actions |
 | --- | --- | --- | --- |
-| Promptware | Kind → files by path | File name, folder, numbered source | Section → first line, line → file and section, reference → related file |
+| Promptware | Project instructions and skills by name | Selected document, path and optional numbered source | Section → first line, line → file and section, reference → related file |
 | Repository pulse | Issue state → issues, activity → commits | Issue number and title, or commit subject and hash | Label → matching issues, day or author → commits, commit → workflow runs |
 | Baba Voss | Project name and baba count | The selected project’s babas, pins and recent views | Open a view or browse the views of a baba |
 | Deployment | Workflow → runs | Run number, outcome, revision and subject | Definition → workflow, job → steps, commit → Repository pulse |

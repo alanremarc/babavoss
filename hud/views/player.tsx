@@ -2,12 +2,14 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { setNonce } from "get-nonce"
 import { createRoot } from "react-dom/client"
-import { Bell, Star, Copy, LockKeyhole } from "lucide-react"
-import { HOME_ID, type Baba, type LibraryRecord } from "../contracts/library.ts"
+import { Bell, LockKeyhole } from "lucide-react"
+import { HOME_ID, type Baba, type Directory, type LibraryRecord } from "../contracts/library.ts"
 import type { Description } from "../contracts/sdk.ts"
+import { activate, restoreOpen, type OpenBabas } from "../core/open-babas.ts"
+import { withWorktrees } from "../core/directory.ts"
 import { applicationPath } from "../core/view-path.ts"
 import { address, library } from "../core/library.ts"
-import { homeShortcut, isHomeKey, isModifiedClick } from "../core/keys.ts"
+import { isHomeKey, isModifiedClick } from "../core/keys.ts"
 import { connect, here, records, request, run } from "../adapters/player.ts"
 import type { BridgeMessage, Installed } from "../adapters/player.ts"
 import { followAppearance } from "../ui/appearance.ts"
@@ -16,23 +18,44 @@ import { Hints } from "../ui/controls.tsx"
 import type { MenuAction } from "../ui/controls.tsx"
 import type { View } from "../core/library.ts"
 import { Button } from "../ui/button.tsx"
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.tsx"
-import { Mark } from "../ui/mark.tsx"
-import { cn } from "../ui/cn.ts"
-import { ViewPicker, viewMenu, type ViewAction } from "../ui/view-picker.tsx"
+import { viewMenu, type ViewAction } from "../ui/view-picker.tsx"
 import { Access, PinPanel, message } from "./player-panels.tsx"
 import type { PinTarget } from "./player-panels.tsx"
 
-const shortcut = homeShortcut(/Mac|iPhone|iPad/.test(navigator.platform))
+const stackKey = "voss.open"
+function readStack() {
+  try {
+    return restoreOpen(sessionStorage.getItem(stackKey))
+  } catch {
+    return restoreOpen(null)
+  }
+}
+function persist(stack?: OpenBabas) {
+  try {
+    if (stack) sessionStorage.setItem(stackKey, JSON.stringify(stack))
+    else sessionStorage.removeItem(stackKey)
+  } catch {
+    // The in-memory stack still works when storage is disabled.
+  }
+}
 const locked = new BroadcastChannel("voss-lock")
-const control = "size-7 px-0 text-muted-foreground pointer-coarse:size-10"
-
 function Player() {
+  const [locations, setLocations] = useState<Directory>({ projects: {} })
+  function discover(next: Directory) {
+    const { projects, checkouts } = next
+    setLocations((old) =>
+      JSON.stringify(old) === JSON.stringify({ projects, checkouts }) ? old : { projects, checkouts }
+    )
+  }
   const [apps, setApps] = useState<Installed[] | null>()
   const [error, setError] = useState("")
   async function start() {
     try {
       const installed = await request<Installed[]>("/_/api/apps")
+      // Home supplies the directory itself. A direct worktree link needs it before routing.
+      if (applicationPath(location.pathname) !== "/" && location.pathname.includes("@")) {
+        discover(await run<Directory>("directory"))
+      }
       setApps(installed)
     } catch (e) {
       setApps(null)
@@ -41,7 +64,10 @@ function Player() {
   }
   useEffect(() => {
     void start()
-    const reset = () => setApps(null)
+    const reset = () => {
+      persist()
+      setApps(null)
+    }
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) location.reload()
     }
@@ -57,13 +83,18 @@ function Player() {
   if (apps === undefined) return null
   return apps ? (
     <Browser
-      apps={apps}
-      onDiscover={(installed) => setApps((current) => {
-        if (!current) return current
-        const known = new Set(current.map((app) => app.id))
-        return [...current, ...installed.filter((app) => !known.has(app.id))]
-      })}
+      installed={apps}
+      locations={locations}
+      discover={discover}
+      onDiscover={(installed) =>
+        setApps((current) => {
+          if (!current) return current
+          const known = new Set(current.map((app) => app.id))
+          return [...current, ...installed.filter((app) => !known.has(app.id))]
+        })
+      }
       onLock={() => {
+        persist()
         locked.postMessage("lock")
         setApps(null)
         history.replaceState(null, "", "/")
@@ -101,7 +132,7 @@ function Surface({
       connection.close()
       bridge.current = null
     }
-  }, [app])
+  }, [app.path])
   useLayoutEffect(() => {
     bridge.current?.sync()
   }, [url, active])
@@ -121,16 +152,25 @@ function Surface({
   )
 }
 
-function Browser({ apps, onLock, onDiscover }: {
-  apps: Installed[]
+function Browser({
+  installed,
+  locations,
+  discover,
+  onLock,
+  onDiscover,
+}: {
+  installed: Installed[]
+  locations: Directory
+  discover: (next: Directory) => void
   onLock: () => void
   onDiscover: (installed: Installed[]) => void
 }) {
+  const apps = useMemo(() => withWorktrees(installed, locations.checkouts), [installed, locations])
   const [rows, setRows] = useState<LibraryRecord[]>([])
   const [ready, setReady] = useState(false)
   const [url, setUrl] = useState(here)
   const [info, setInfo] = useState<Description>({ title: "" })
-  const [switcher, showSwitcher] = useState(false)
+  const [switcher, showSwitcher] = useState<"hover" | "focus" | false>(false)
   const [save, setSave] = useState<PinTarget>()
   const [notice, notify] = useState("")
   const dirty = useRef(false)
@@ -138,23 +178,34 @@ function Browser({ apps, onLock, onDiscover }: {
   const view = model.view(url)
   const app = apps.find((a) => a.id === view.app?.id)
   const title = view.name || info.title || view.visit?.value.title || app?.title || "Find a view"
-  // One entry per mounted reader, in activation order. Titles from pins resolve against the latest library.
-  const [readers, setReaders] = useState(new Map<Installed, { url: string; title: string }>())
+  const [stack, setStack] = useState(readStack)
+  const [readers, setReaders] = useState(new Set<string>())
   useLayoutEffect(() => {
-    if (!app?.retain) return
-    setReaders((previous) => {
-      const next = new Map(previous)
-      next.delete(app)
-      next.set(app, { url, title: info.title })
-      return next
+    if (!app) return
+    setStack((old) => activate(old, url))
+    if (app.retain) setReaders((old) => (old.has(app.id) ? old : new Set(old).add(app.id)))
+  }, [app, url])
+  useLayoutEffect(() => persist(stack), [stack])
+  const open = stack.urls.map(model.view).filter((v) => v.app && v.app.id !== HOME_ID)
+  const home = model.view(stack.home)
+  const last = open.at(-1) ?? home
+  function dismiss(target: View) {
+    if (!target.app || target.app.id === HOME_ID) return
+    const active = target.app === app
+    if (active && dirty.current) {
+      if (!confirm("Discard unsaved changes and close this baba?")) return
+      dirty.current = false
+    }
+    const next = { ...stack, urls: stack.urls.filter((item) => item !== target.url) }
+    persist(next)
+    setStack(next)
+    setReaders((old) => {
+      const remaining = new Set(old)
+      remaining.delete(target.app!.id)
+      return remaining
     })
-  }, [app, url, info.title])
-  const open = useMemo(() => Array.from(readers).reverse()
-    .filter(([reader]) => reader !== app)
-    .map(([, last]) => {
-      const saved = model.view(last.url)
-      return { ...saved, title: saved.name || last.title || saved.title }
-    }), [app, readers, model])
+    if (active) navigate(open.at(-2)?.url ?? home.url)
+  }
   // The starting pin follows browser history, never a shared URL or a different baba.
   useLayoutEffect(() => {
     if (!ready || here() !== url) return
@@ -188,7 +239,9 @@ function Browser({ apps, onLock, onDiscover }: {
   function viewActions(target: View): MenuAction[] {
     return viewMenu(target, url, (op) => {
       void perform(op, target).then(
-        () => { if (op === "observe") notify("View refreshed") },
+        () => {
+          if (op === "observe") notify("View refreshed")
+        },
         (e) => notify(message(e))
       )
     })
@@ -201,12 +254,19 @@ function Browser({ apps, onLock, onDiscover }: {
     setRows(await records())
   }
   useEffect(() => {
+    if (app && app.id !== HOME_ID && !app.worktree) {
+      void run<Directory>("directory")
+        .then(discover)
+        .catch((e) => notify(message(e)))
+    }
     refresh()
       .catch((e) => notify(message(e)))
       .finally(() => setReady(true))
   }, [])
   useEffect(() => {
-    document.title = Array.from(new Set([title, app?.title, "Baba Voss"].filter(Boolean))).join(" · ")
+    document.title = Array.from(new Set([title, app?.title, app?.worktree?.name, "Baba Voss"].filter(Boolean))).join(
+      " · "
+    )
   }, [app, title])
   useEffect(() => {
     if (!notice) return
@@ -214,9 +274,7 @@ function Browser({ apps, onLock, onDiscover }: {
     return () => clearTimeout(timer)
   }, [notice])
   function browse() {
-    if (save) return
-    showSwitcher(!switcher)
-    if (!switcher) void refresh().catch((e) => notify(message(e)))
+    if (!save) showSwitcher(switcher === "focus" ? false : "focus")
   }
   const changed = useEffectEvent(() => {
     setInfo({ title: "" })
@@ -236,11 +294,11 @@ function Browser({ apps, onLock, onDiscover }: {
     const target = apps.find((a) => a.path === applicationPath(next.pathname))
     const path = next.pathname + next.search
     if (next.origin !== location.origin || !target) throw Error("Unknown baba")
+    showSwitcher(false)
     if (dirty.current || !target.retain || (app && !app.retain)) {
       location.assign(path)
       return
     }
-    showSwitcher(false)
     if (path === here()) return
     history.pushState(null, "", path)
     setInfo({ title: "" })
@@ -272,15 +330,21 @@ function Browser({ apps, onLock, onDiscover }: {
         return run(m.op, { name: m.name, value: m.value })
       case "read":
       case "write":
+        if (caller === HOME_ID && m.op === "read" && m.name === "projectFolder") {
+          if (typeof m.value !== "string") throw Error("Invalid project address")
+          return run("projectFolder", { url: m.value })
+        }
         if (caller === HOME_ID && m.op === "read" && m.name === "environment") {
-          const env = await run<{ apps: Baba[] }>("resource", { name: m.name })
+          const env = await run<Directory & { apps: Baba[] }>("resource", { name: m.name })
           // Asset handles stay in the HUD. Existing readers keep their identity and channels.
-          if (env.apps.length > apps.length) onDiscover(await request<Installed[]>("/_/api/apps"))
+          discover(env)
+          if (env.apps.length > installed.length) onDiscover(await request<Installed[]>("/_/api/apps"))
           return env
         }
         if (caller === HOME_ID && m.op === "write") {
           if (m.name === "chooseProject" || m.name === "addProject") return run(m.name, { value: m.value })
-          if (typeof m.value !== "string" || !m.value.startsWith("/") || m.value.startsWith("//")) throw Error("Invalid view")
+          if (typeof m.value !== "string" || !m.value.startsWith("/") || m.value.startsWith("//"))
+            throw Error("Invalid view")
           switch (m.name) {
             case "observe":
             case "unpin":
@@ -346,10 +410,6 @@ function Browser({ apps, onLock, onDiscover }: {
       notify(message(e))
     }
   }
-  const close = () => {
-    showSwitcher(false)
-    document.getElementById("switch")?.focus({ preventScroll: true })
-  }
   return (
     <div
       className="flex h-dvh flex-col"
@@ -370,108 +430,45 @@ function Browser({ apps, onLock, onDiscover }: {
     >
       {app && (
         <FloatingHUD
-          babaId={app.id}
-          identity={title === app.title ? title : app.title + " · " + title}
-          shortcut={shortcut}
+          current={app}
+          title={title}
+          entries={[home, ...open]}
           attention={!!info.attention?.length}
-          expanded={switcher || !!save}
-          browse={browse}
-          actions={() => [
-            ...viewActions(view),
+          expanded={switcher}
+          expand={showSwitcher}
+          dismiss={dismiss}
+          toggle={() => navigate(app.id === HOME_ID && url.split("?")[0] !== "/settings" ? last.url : home.url)}
+          actions={(entry) => [
+            ...viewActions(entry ?? view),
+            ...(!entry
+              ? (info.attention ?? []).map((signal) => ({
+                  label: signal.reason,
+                  icon: Bell,
+                  run: () => navigate(signal.url),
+                }))
+              : []),
             { label: "Lock Voss", icon: LockKeyhole, divider: true, run: lock },
           ]}
         />
       )}
-      <main className="relative min-h-0 flex-1" inert={switcher || !!save}>
-        {apps.filter((a) => a === app || readers.has(a)).map((a) => (
-          <Surface key={a.id} app={a} url={url} active={a === app} rows={rows} handle={handle} changed={changed} />
-        ))}
+      <main className="relative min-h-0 flex-1" inert={!!save}>
+        {apps
+          .filter((a) => a === app || readers.has(a.id))
+          .map((a) => (
+            <Surface key={a.id} app={a} url={url} active={a === app} rows={rows} handle={handle} changed={changed} />
+          ))}
         {!app && (
           <div className="grid h-full place-content-center gap-3 text-center">
-            <p role="alert">View unavailable</p>
-            <Button onClick={browse}>Find a view</Button>
+            <p role="alert">{url.split("?")[0]?.includes("@") ? "Worktree view unavailable" : "View unavailable"}</p>
+            <Button onClick={() => navigate("/")}>Home</Button>
           </div>
         )}
       </main>
-      {switcher && (
-        <ViewPicker
-          viewActions={viewActions}
-          current={url}
-          model={model}
-          open={open}
-          action={action}
-          close={close}
-          footer={app && (
-            <footer className="flex shrink-0 items-center gap-0.5 border-t border-border-subtle bg-muted/30 px-2 py-1.5">
-              <Mark id={app.id} className="mx-1.5 size-4" />
-              <div className="min-w-0 flex-1 px-1 text-sm">
-                {title !== app.title && <div className="truncate text-xs text-muted-foreground">{app.title}</div>}
-                <div id="label" className="truncate font-medium">{title}</div>
-              </div>
-              <Button
-                id="pin"
-                variant="ghost"
-                className={control}
-                disabled={!ready}
-                hint={view.pin ? "Edit pin" : "Pin view"}
-                aria-label={view.pin ? "Edit pin" : "Pin view"}
-                aria-pressed={!!view.pin}
-                onClick={() => perform("editPin", view)}
-              >
-                <Star className={cn("size-3.5", view.pin && "fill-amber-400 text-amber-500")} />
-              </Button>
-              {!!info.attention?.length && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="ghost" className={control} aria-label="Needs attention" hint="Needs attention">
-                      <Bell className="text-selection" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="end"
-                    collisionPadding={8}
-                    aria-label="Needs attention"
-                    className="pane max-h-[70dvh] max-w-[calc(100vw-1rem)] gap-1"
-                  >
-                    <h2 className="px-2 py-1 font-semibold">Needs attention</h2>
-                    {info.attention.map((signal) => (
-                      <Button
-                        key={signal.key}
-                        variant="ghost"
-                        className="h-auto justify-start py-2 text-left whitespace-normal [overflow-wrap:anywhere]"
-                        onClick={() => navigate(signal.url)}
-                      >
-                        {signal.reason}
-                      </Button>
-                    ))}
-                  </PopoverContent>
-                </Popover>
-              )}
-              <Button
-                id="copy"
-                variant="ghost"
-                className={control}
-                hint="Copy link"
-                aria-label="Copy link"
-                onClick={() => {
-                  close()
-                  copy(url)
-                }}
-              >
-                <Copy />
-              </Button>
-              <Button variant="ghost" className={control} id="lock" aria-label="Lock Voss" hint="Lock Voss" onClick={lock}>
-                <LockKeyhole />
-              </Button>
-            </footer>
-          )}
-        />
-      )}
       {save && <PinPanel target={save} close={() => setSave(undefined)} refresh={refresh} />}
       {notice && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-18 left-1/2 z-[90] max-w-[90vw] -translate-x-1/2 rounded-lg bg-primary px-3 py-2 text-primary-foreground shadow-popover"
+          className="pointer-events-none fixed bottom-18 left-1/2 z-[90] max-w-[90vw] -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-primary-foreground shadow-popover"
         >
           {notice}
         </div>

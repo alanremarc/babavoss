@@ -1,15 +1,17 @@
 // Home owns the root and single-segment paths. Only its framing is encoded in the path.
 import type { Frame } from "../contracts/sdk.ts"
 
+const projectName = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:@[a-z0-9]+(?:-[a-z0-9]+)*)?$/
+
 export function applicationPath(path: string) {
-  return /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(path) ? "/" : path
+  return path.startsWith("/") && projectName.test(path.slice(1)) ? "/" : path
 }
 
 export function homeAddress(fields: URLSearchParams) {
   const params = new URLSearchParams(fields)
   const settings = params.get("view") === "settings"
   const project = params.get("project")
-  if (project && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(project)) throw Error("Invalid project")
+  if (project && !projectName.test(project)) throw Error("Invalid project")
   const path = settings ? "/settings" : params.has("scope") ? "/personal" : "/" + (project || "")
   if (settings) params.delete("view")
   else {
@@ -24,7 +26,7 @@ export function viewFrame(path: string, search: URLSearchParams): Frame {
   if (applicationPath(path) === "/") {
     if (path === "/settings") {
       const project = params.get("project")
-      if (project && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(project)) return { invalid: "project" }
+      if (project && !projectName.test(project)) return { invalid: "project" }
       params.append("view", "settings")
     } else {
       if (params.size) return { invalid: "query" }

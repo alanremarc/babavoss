@@ -64,7 +64,7 @@ export function AddProject({ projects, close, done }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) close() }}>
-      <DialogContent showCloseButton={false} className="gap-4 p-5 sm:max-w-[380px]">
+      <DialogContent showCloseButton={false} className="gap-3 p-4 sm:max-w-[380px]">
         <div className="space-y-1">
           <DialogTitle className="text-lg font-semibold tracking-tight">Add project</DialogTitle>
           <DialogDescription>
@@ -74,8 +74,8 @@ export function AddProject({ projects, close, done }: Props) {
           </DialogDescription>
         </div>
         {choice ? (
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className="flex items-center gap-2.5 rounded-lg bg-muted px-3 py-2.5">
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-center gap-2 rounded-2xl bg-muted px-3 py-2">
               <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium" title={choice.folder}>{choice.folder.split("/").pop()}</p>
@@ -109,7 +109,7 @@ export function AddProject({ projects, close, done }: Props) {
               </label>
             )}
             {(issue || error) && <p role="alert" className="text-destructive">{issue || error}</p>}
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-1">
               {!choice.existing && (
                 <span className="mr-auto text-xs text-muted-foreground">
                   {choice.count === 1 ? "1 baba" : choice.count + " babas"}
@@ -124,7 +124,7 @@ export function AddProject({ projects, close, done }: Props) {
         ) : (
           <>
             {error && <p role="alert" className="text-destructive">{error}</p>}
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-1">
               {!error && <LoaderCircle aria-label="Choosing folder" className="mr-auto size-4 animate-spin text-muted-foreground" />}
               <Button variant="ghost" onClick={close}>{error ? "Cancel" : "Close"}</Button>
               {error && <Button onClick={chooseAgain}>Choose folder</Button>}

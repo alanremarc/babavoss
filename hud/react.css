@@ -3,6 +3,25 @@
 @import "tw-animate-css";
 @import "./theme.css";
 
+/* The player and Home share these controls, including menus portaled to body. */
+@custom-variant hud (&:where([data-voss-hud] *));
+
+@utility hud-row {
+  @apply flex h-7.5 min-w-0 items-center gap-2 rounded-full px-2.5 text-base font-medium outline-offset-[-2px] pointer-coarse:h-11;
+}
+
+@utility scroll-fade {
+  scroll-padding-block: 1rem;
+
+  &[data-fade-top] { --fade-top: 1rem; }
+  &[data-fade-bottom] { --fade-bottom: 1rem; }
+
+  &[data-fade-top], &[data-fade-bottom] {
+    mask-image: linear-gradient(to bottom, transparent, black var(--fade-top, 0px),
+      black calc(100% - var(--fade-bottom, 0px)), transparent);
+  }
+}
+
 @font-face {
   font-family: "Inter Variable";
   src: url("/_/inter.woff2") format("woff2");

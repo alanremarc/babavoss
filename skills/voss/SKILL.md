@@ -16,7 +16,7 @@ description: Use when someone wants a human-facing view of work, a Voss link, or
 
 ## When opening Home
 
-- **Attend — The project:** Start from the advertised origin. `/` shows all work. Use `/babavoss` for this checkout, `/<project>` for a registered project, or `/personal` for personal babas. A baba lives at `/<project>/<baba>`. Use the link from `voss list`. An unknown project stays unavailable. Do not pass an absolute path.
+- **Attend — The project:** Start from the advertised origin. `/` shows all work. Use `/babavoss` for this checkout, `/<project>` for a registered project, or `/personal` for personal babas. A baba lives at `/<project>/<baba>`. For a linked worktree, use the `/<project>@<key>` link or scoped baba URL from `voss list`. The key stays with that checkout across branch switches. Project-wide babas keep their original URLs. An unknown project stays unavailable. Do not pass an absolute path.
 - **Attend — The installation:** `/settings` checks for compatible releases. A check leaves the installation unchanged.
 
 ## When a person returns a link

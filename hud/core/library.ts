@@ -74,8 +74,8 @@ export function library(apps: readonly Baba[], records: readonly LibraryRecord[]
 }
 export type Library = ReturnType<typeof library>
 export type View = ReturnType<Library["view"]>
-type Result = { type: "view"; view: View } | { type: "baba"; app: Baba; direct?: string }
-export function choices(model: Library, query: string, scope?: Baba, home = false, open: View[] = []) {
+type Result = { type: "view"; view: View } | { type: "baba"; app: Baba; direct?: string; pinned: boolean }
+export function choices(model: Library, query: string, scope?: Baba) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const groups: { title: string; items: Result[] }[] = []
   function matches(...parts: unknown[]) {
@@ -92,6 +92,8 @@ export function choices(model: Library, query: string, scope?: Baba, home = fals
           view.title,
           view.preset,
           view.app?.title,
+          view.app?.worktree?.name,
+          view.app?.worktree?.branch,
           view.url === "/" ? "home" : "",
           view.url,
           view.observation?.value.title,
@@ -105,24 +107,24 @@ export function choices(model: Library, query: string, scope?: Baba, home = fals
     }
     if (items.length) groups.push({ title, items })
   }
-  if (!scope && !home) add("Open", open)
-  add("Pinned", model.pinned)
-  if (scope) {
-    add("Views", model.defaults(scope))
-    return groups
+  if (scope || words.length) {
+    add("Pinned", model.pinned)
+    if (scope) add("Views", model.defaults(scope))
+    add("Recent", model.recent, words.length ? Infinity : 4)
+    if (scope) return groups
   }
-  add("Recent", model.recent, words.length ? Infinity : 4)
   const installed = model.apps.filter((a) => a.id !== HOME_ID)
   if (words.length) add("Views", installed.flatMap(model.defaults))
+  const pinned = new Set(model.pinned.map((v) => v.app?.id))
+  const additional = new Set(model.recent.filter((v) => v.url !== v.app?.path).map((v) => v.app?.id))
   const babas: Result[] = []
   for (const app of installed) {
-    if (!matches(app.title, app.detail, app.project, app.folder)) continue
-    const direct = model.defaults(app).length === 1 ? address(app) : undefined
+    if (!matches(app.title, app.detail, app.project, app.folder, app.worktree?.name, app.worktree?.branch)) continue
+    const direct =
+      model.defaults(app).length === 1 && !pinned.has(app.id) && !additional.has(app.id) ? address(app) : undefined
     if (words.length && direct && shown.has(direct)) continue
-    babas.push({ type: "baba", app, direct })
+    babas.push({ type: "baba", app, direct, pinned: pinned.has(app.id) })
   }
   if (babas.length) groups.push({ title: "Babas", items: babas })
-  const builtIn = model.apps.find((a) => a.id === HOME_ID)
-  if (builtIn && (!home || words.length)) add(builtIn.title, model.defaults(builtIn))
   return groups
 }

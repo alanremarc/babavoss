@@ -54,11 +54,16 @@ func run() error {
 		if err := os.CopyFS(os.Args[2], skills.Files); err != nil {
 			return err
 		}
-		assets, err := fs.Sub(hud.Files, "dist/starter")
-		if err != nil {
-			return err
+		for _, layout := range []string{"starter", "reader"} {
+			assets, err := fs.Sub(hud.Files, "dist/"+layout)
+			if err != nil {
+				return err
+			}
+			if err := os.CopyFS(filepath.Join(os.Args[2], "baba-ui", "assets", layout, "assets", "build"), assets); err != nil {
+				return err
+			}
 		}
-		return os.CopyFS(filepath.Join(os.Args[2], "baba-ui", "assets", "starter", "assets", "build"), assets)
+		return nil
 	case "check-https":
 		if len(os.Args) != 3 {
 			return fmt.Errorf("usage: voss check-https <directory>")
@@ -126,8 +131,21 @@ func run() error {
 			fmt.Println(origin)
 			return nil
 		}
-		for _, app := range apps.List() {
+		installed := apps.List()
+		for _, app := range installed {
 			fmt.Printf("%s%s\t%s\n", origin, app.Path, app.Title)
+		}
+		for _, tree := range apps.Checkouts(context.Background()) {
+			if tree.Key == "" {
+				continue
+			}
+			prefix := origin + "/" + tree.Project + "@" + tree.Key
+			fmt.Printf("%s\t%s / %s\n", prefix, tree.Project, tree.Name)
+			for _, app := range installed {
+				if app.Checkout && app.Project == tree.Project {
+					fmt.Printf("%s%s\t%s / %s\n", prefix, strings.TrimPrefix(app.Path, "/"+tree.Project), tree.Name, app.Title)
+				}
+			}
 		}
 		return nil
 	}
