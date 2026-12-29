@@ -1,16 +1,18 @@
 // Skill authoring contract. Literal declarations infer both handler and client types.
 type Scalar = "string" | "boolean" | "number"
 type Value<T> = T extends "string" ? string : T extends "boolean" ? boolean : T extends "number" ? number : never
-type Shape = Scalar | { record: Shape } | { array: Shape } | { fields: Record<string, Shape> }
+type Shape = { nullable: Shape } | Scalar | { record: Shape } | { array: Shape } | { fields: Record<string, Shape> }
 type Result<T> = Shape extends T
   ? unknown
-  : T extends { record: infer R }
-    ? Record<string, Result<R>>
-    : T extends { array: infer E }
-      ? Result<E>[]
-      : T extends { fields: infer F }
-        ? { [K in keyof F]: Result<F[K]> }
-        : Value<T>
+  : T extends { nullable: infer U }
+    ? Result<U> | null
+    : T extends { record: infer R }
+      ? Record<string, Result<R>>
+      : T extends { array: infer E }
+        ? Result<E>[]
+        : T extends { fields: infer F }
+          ? { [K in keyof F]: Result<F[K]> }
+          : Value<T>
 type Inputs = Record<string, Scalar | `${Scalar}?`>
 type Args<T extends Inputs> = {
   [K in keyof T as T[K] extends Scalar ? K : never]: Value<T[K]>
@@ -18,13 +20,37 @@ type Args<T extends Inputs> = {
   [K in keyof T as T[K] extends Scalar ? never : K]?: T[K] extends `${infer S}?` ? Value<S> : never
 }
 
-type Source = { kind: "tracked"; roots: string[]; suffix: string } | { kind: "directory" } | { kind: "none" }
+export type Invocation = {
+  ID: string
+  Interface: string
+  Caller: string
+  Scope: string
+  Operation: string
+  Version: string
+  Outcome: string
+  Started: string
+  DurationMS: number
+}
+type Source =
+  | { kind: "github"; repo: string; endpoint: string }
+  | { kind: "audit" | "retention" | "sealed" | "append" | "revision" }
+  | { kind: "tracked"; roots: string[]; suffix: string }
+  | { kind: "directory" }
+  | { kind: "none" }
 export type DirectoryItem = { id: string; path: string; title: string; folder: string }
-type Snapshot<S> = S extends { kind: "tracked" }
-  ? Record<string, string>
-  : S extends { kind: "directory" }
-    ? DirectoryItem[]
-    : null
+type Snapshot<S> = S extends { kind: "github" }
+  ? unknown
+  : S extends { kind: "audit" }
+    ? { limit: number; items: Invocation[] }
+    : S extends { kind: "sealed" }
+      ? { revision: number; data: { version: number; salt: string; nonce: string; body: string } | null }
+      : S extends { kind: "revision" }
+        ? number
+        : S extends { kind: "tracked" }
+          ? Record<string, string>
+          : S extends { kind: "directory" }
+            ? DirectoryItem[]
+            : null
 
 export interface Contract {
   description: string
@@ -44,6 +70,16 @@ export function tool<const I extends Inputs, const O extends Shape, const S exte
 }
 
 export interface Package {
-  babas?: Record<string, { title: string; detail?: string; checkout?: boolean; retain?: boolean; observe?: string }>
+  babas?: Record<
+    string,
+    {
+      title: string
+      detail?: string
+      checkout?: boolean
+      retain?: boolean
+      observe?: string
+      observeWhen?: { field: string; equals: string; tool: string }[]
+    }
+  >
   tools: Record<string, { spec: Contract; run: (input: never, snapshot: never) => unknown }>
 }

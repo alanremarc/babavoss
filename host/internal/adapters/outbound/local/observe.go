@@ -26,17 +26,15 @@ func (a *Apps) Observe(ctx context.Context, id string, frame map[string]any, rea
 		return domain.Observation{}, e
 	}
 	var source any
-	name := map[string]string{github: "issues", deploy: "runs"}[base]
-	if id == github && frame["tab"] == "commits" {
-		name = "commits"
-	}
-	if app.observe != "" {
-		source, e = read(app.observe, app.ToolVersion)
-		if e != nil {
-			return domain.Observation{}, e
+	name := app.binding.Observe
+	for _, rule := range app.binding.ObserveWhen {
+		if frame[rule.Field] == rule.Equals {
+			name = rule.Tool
+			break
 		}
-	} else if name != "" {
-		source, e = a.Resource(ctx, id, name, nil)
+	}
+	if name != "" {
+		source, e = read(name, app.ToolVersion)
 		if e != nil {
 			return domain.Observation{}, e
 		}

@@ -1,4 +1,5 @@
 // Asombro keeps drafts, selections and notebook keys inside the isolated React document.
+import { tools } from "../../dist/client.ts"
 import { useState, useRef, useEffect } from "react"
 import {
   Archive,
@@ -34,7 +35,7 @@ import {
   voss,
 } from "@voss/baba"
 import { decrypt, seal, unlock } from "./notebook.ts"
-import type { Idea, Notebook, Snapshot } from "./notebook.ts"
+import type { Idea, Notebook } from "./notebook.ts"
 
 const stages = [
   { id: "Seed", icon: Sprout },
@@ -61,7 +62,7 @@ const empty = (filter = ""): Idea => ({
 })
 
 function Asombro() {
-  const { data, error } = useResource(() => voss.host.read<Snapshot>("load"))
+  const { data, error } = useResource(() => tools.notebook.load())
   const [book, setBook] = useState<Notebook>()
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
@@ -185,13 +186,13 @@ function Editor({ initial }: { initial: Notebook }) {
     setBusy(true)
     try {
       const data = await seal(book, next)
-      const revision = await voss.host.write<number>("save", { revision: book.revision, data })
+      const revision = await tools.notebook.save({ revision: book.revision, ...data })
       setBook({ ...book, revision, items: next })
       setPreview(undefined)
       pick(next.find((i) => i.id === id) ?? next[0])
       if (filter.startsWith("tag:") && !next.some((i) => tagsOf(i).has(filter.slice(4)))) setFilter("")
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(e instanceof Error && e.message.includes("revision_conflict") ? "Another tab saved first. Copy your changes before reopening." : String(e))
     } finally {
       setBusy(false)
     }
@@ -214,7 +215,7 @@ function Editor({ initial }: { initial: Notebook }) {
     if (choice === book.revision) return show(choice, book.items)
     setBusy(true)
     try {
-      const snapshot = await voss.host.read<Snapshot>("load", { revision: choice })
+      const snapshot = await tools.notebook.load({ revision: choice })
       if (!snapshot.data) throw Error("Missing revision")
       show(choice, await decrypt(book.key, snapshot.data))
     } catch {

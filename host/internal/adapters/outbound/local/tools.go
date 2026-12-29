@@ -7,7 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"strconv"
+	"strings"
 	"time"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
 func command(ctx context.Context, root, exe string, args ...string) ([]byte, error) {
@@ -28,13 +32,33 @@ func command(ctx context.Context, root, exe string, args ...string) ([]byte, err
 	return b, nil
 }
 
-func (a *Apps) gh(ctx context.Context, suffix string) (any, error) {
-	b, e := command(ctx, a.Root, "gh", "api", "--hostname", "github.com", "--method", "GET", "repos/alanremarc/babavoss"+suffix)
-	if e != nil {
-		return nil, e
+func githubSnapshot(ctx context.Context, s domain.Source, input json.RawMessage) (json.RawMessage, error) {
+	path := s.Endpoint
+	if strings.Contains(path, "{id}") {
+		var arg struct{ ID uint64 }
+		if json.Unmarshal(input, &arg) != nil || arg.ID == 0 || arg.ID > 1<<53-1 {
+			return nil, domain.ErrInvalidInput
+		}
+		path = strings.ReplaceAll(path, "{id}", strconv.FormatUint(arg.ID, 10))
 	}
-	if !json.Valid(b) {
-		return nil, errors.New("invalid GitHub response")
+	cmd := exec.CommandContext(ctx, "gh", "api", "--hostname", "github.com", "--method", "GET", "repos/"+s.Repo+path)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
 	}
-	return json.RawMessage(b), nil
+	if err = cmd.Start(); err != nil {
+		return nil, err
+	}
+	data, err := bounded(stdout, 5<<20)
+	if err != nil {
+		stdout.Close()
+	}
+	wait := cmd.Wait()
+	if err != nil {
+		return nil, err
+	}
+	if wait != nil || !json.Valid(data) {
+		return nil, domain.ErrSourceUnavailable
+	}
+	return data, nil
 }

@@ -18,9 +18,8 @@ type Applications interface {
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
 	Tools(scope string) []domain.Tool
-	Execute(context.Context, domain.Tool, string, json.RawMessage) (json.RawMessage, error)
+	Execute(context.Context, domain.Tool, string, string, json.RawMessage) (json.RawMessage, error)
 	Observe(ctx context.Context, id string, frame map[string]any, read func(name, version string) (any, error)) (domain.Observation, error)
-	Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error)
 }
 
 // PlayerUpdates reports a newer installable version or an empty string.

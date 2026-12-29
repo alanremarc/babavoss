@@ -62,7 +62,7 @@ func TestWorktreeViews(t *testing.T) {
 				t.Fatal(name)
 			}
 			_, tree, _ := strings.Cut(id, "@")
-			return apps.Execute(ctx, tool, tree, json.RawMessage("{}"))
+			return apps.Execute(ctx, tool, tree, "test", json.RawMessage("{}"))
 		})
 		if err != nil || observed.Title != want {
 			t.Fatal(observed, err)
@@ -88,7 +88,7 @@ func TestWorktreeViews(t *testing.T) {
 	}
 	check(id, "changed")
 	git("worktree", "remove", "--force", moved)
-	if _, err := apps.Execute(ctx, apps.Tools("project")[0], "picker", json.RawMessage("{}")); err == nil || len(apps.Checkouts(ctx)) != 1 {
+	if _, err := apps.Execute(ctx, apps.Tools("project")[0], "picker", "test", json.RawMessage("{}")); err == nil || len(apps.Checkouts(ctx)) != 1 {
 		t.Fatal("removed checkout fell back to the registered project")
 	}
 }

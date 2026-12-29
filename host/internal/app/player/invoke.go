@@ -14,11 +14,7 @@ import (
 	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
-type evidence struct {
-	ID, Interface, Caller, Scope, Operation, Version, Outcome string
-	Started                                                   time.Time
-	DurationMS                                                int64
-}
+type evidence = domain.Invocation
 
 func (p *Player) InvokeCLI(ctx context.Context, scope, tree, name string, input json.RawMessage) (json.RawMessage, error) {
 	return p.invoke(ctx, evidence{Interface: "cli", Caller: "local", Scope: scope}, tree, name, "", input)
@@ -85,9 +81,17 @@ func (p *Player) invoke(ctx context.Context, e evidence, tree, name, version str
 	if !tool.Accepts(input) {
 		return fail("invalid_input")
 	}
-	result, err = p.Execute(ctx, tool, tree, input)
+	result, err = p.Execute(ctx, tool, tree, e.ID, input)
 	if err != nil {
 		switch {
+		case errors.Is(err, domain.ErrToolDenied):
+			return fail("access_denied")
+		case errors.Is(err, domain.ErrRevisionConflict):
+			return fail("revision_conflict")
+		case errors.Is(err, domain.ErrInvalidInput):
+			return fail("invalid_input")
+		case errors.Is(err, domain.ErrInvalidResult):
+			return fail("invalid_result")
 		case errors.Is(err, domain.ErrToolChanged):
 			return fail("tool_changed")
 		case errors.Is(err, domain.ErrSourceUnavailable):

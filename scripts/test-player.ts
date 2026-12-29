@@ -920,6 +920,7 @@ try {
     assert.equal(await baba.locator("#text").inputValue(), text)
     await page.setViewportSize({ width: 390, height: 844 })
     const beforeSave = await bounds(baba.locator("#text"))
+    const savedRequest = page.waitForRequest(r => r.method() === "POST" && r.postDataJSON()?.name === "asombro.notebook.save")
     await baba.locator("#save").click()
     await baba.getByText(/Local revision 1/).waitFor()
     assert.deepEqual(await bounds(baba.locator("#text")), beforeSave)
@@ -971,6 +972,21 @@ try {
     await baba.locator("#applyRestore").click()
     await baba.getByText(/Local revision 3/).waitFor()
     assert.equal(new URL(page.url()).search, "")
+    const stale = await page.request.post(origin + "/_/api/run", {
+      headers: { "X-Voss": "1" }, data: (await savedRequest).postDataJSON(),
+    })
+    assert.equal(stale.status(), 400)
+    assert.match(await stale.text(), /revision_conflict/)
+    const cli = (...args: string[]) => Bun.spawnSync(["./dist/voss", ...args], {
+      env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0" },
+    })
+    assert.equal(cli("asombro", "notebook", "revision").stdout.toString().trim(), "3")
+    assert.equal(cli("asombro", "notebook", "load").exitCode, 1)
+    const result = cli("diagnostics", "history", "list", "--outcome", "revision_conflict")
+    assert.equal(result.exitCode, 0)
+    const conflict = JSON.parse(result.stdout.toString()).items[0]
+    assert.equal(conflict.Operation, "asombro.notebook.save")
+    assert.equal(conflict.Interface, "browser")
     for (const file of await readdir(data, { recursive: true, withFileTypes: true })) {
       if (!file.isFile()) continue
       const bytes = await readFile(join(file.parentPath, file.name))
@@ -981,6 +997,24 @@ try {
       await page.setViewportSize({ width, height: 800 })
       await noOverflow()
     }
+    const diagnostics = origin + "/" + basename(process.cwd()) + "/diagnostics"
+    await page.goto(diagnostics + "?status=failed&id=" + conflict.ID)
+    await baba.getByText("revision conflict", { exact: true }).waitFor()
+    await baba.getByText(conflict.ID, { exact: true }).waitFor()
+    await baba.getByRole("button", { name: /Same version and outcome/ }).click()
+    await page.waitForURL(u => u.searchParams.get("version") === conflict.Version)
+    await page.reload()
+    await baba.getByText(conflict.ID, { exact: true }).waitFor()
+    await baba.getByRole("button", { name: "Retention" }).click()
+    await baba.getByRole("spinbutton").fill("250")
+    await baba.getByRole("button", { name: "Reduce history" }).click()
+    await baba.getByRole("dialog").waitFor({ state: "hidden" })
+    assert.equal(JSON.parse(cli("diagnostics", "history", "list").stdout.toString()).limit, 250)
+    await page.setViewportSize({width:390,height:844})
+    await noOverflow()
+    await page.setViewportSize({width:1280,height:720})
+    await page.goto(origin)
+    await finder.waitFor()
     await menu("Lock Voss")
     await access.waitFor()
     await tokenOption.click()

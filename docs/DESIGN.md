@@ -2,7 +2,7 @@
 
 **A skill gives people and agents shared tools for working on the same resources.** The person gets a specialized web application called a *baba*. The agent gets a command line and a skill that explains the work. Voss connects both to one tool implementation and records what happened.
 
-This is the **target design**. The [current player](design/monorepo.md) hosts babas and runs read-only skill tools through generated interfaces. Process supervision, a Diagnostics baba and optional MCP access remain proposals.
+This is the **target design**. The [current player](design/monorepo.md) hosts babas, runs typed tools and exposes scoped invocation history through Diagnostics. Process supervision and optional MCP access remain proposals.
 
 ## 1. One piece of work
 

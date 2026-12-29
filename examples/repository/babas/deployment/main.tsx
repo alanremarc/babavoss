@@ -1,4 +1,5 @@
 // Browse the checkout's workflows and their sampled GitHub runs, jobs and steps.
+import { tools } from "../../dist/client.ts"
 import { useState } from "react"
 import {
   CircleCheck,
@@ -36,30 +37,9 @@ import {
   voss,
 } from "@voss/baba"
 
-interface Outcome {
-  name: string
-  conclusion?: string | null
-  status: string
-}
-interface Run extends Outcome {
-  id: number
-  run_number: number
-  path: string
-  head_sha: string
-  head_branch: string
-  display_title: string
-  created_at: string
-  event: string
-  html_url?: string
-}
-interface Step extends Outcome {
-  started_at?: string
-  completed_at?: string
-}
-interface Job extends Step {
-  id: number
-  steps?: Step[]
-}
+type Run = Awaited<ReturnType<typeof tools.deployment.runs>>["workflow_runs"][number]
+type Step = Awaited<ReturnType<typeof tools.deployment.jobs>>["jobs"][number]["steps"][number]
+type Outcome = Pick<Run, "status" | "conclusion">
 const workflows = [
   { id: "all", label: "All workflows", icon: Layers },
   { id: "release", label: "Release", icon: Rocket },
@@ -91,7 +71,7 @@ function StepLine({ step }: { step: Step }) {
 }
 function Jobs({ id, revision }: { id: number; revision: number }) {
   const { data, busy, waiting, error } = useResource(
-    () => voss.host.read<{ jobs: Job[] }>("jobs", id),
+    () => tools.deployment.jobs({ id }),
     id + "/" + revision
   )
   return (
@@ -130,8 +110,8 @@ function Deployment() {
   const frame = useFrame()
   const [showFile, setShowFile] = useState(false)
   const [revision, setRevision] = useState(0)
-  const source = useResource(() => voss.host.read<Record<string, string>>("workflows"))
-  const history = useResource(() => voss.host.read<{ workflow_runs: Run[] }>("runs"))
+  const source = useResource(() => tools.deployment.workflows())
+  const history = useResource(() => tools.deployment.runs())
   const runs = history.data?.workflow_runs ?? []
   const commit = field(frame, "commit"),
     filter = field(frame, "result"),

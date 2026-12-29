@@ -357,7 +357,7 @@ function Browser({
               throw Error("Unknown view action")
           }
         }
-        if ((m.name === "save") !== (m.op === "write")) throw Error("Invalid resource operation")
+        if (caller !== HOME_ID) throw Error("Invalid resource operation")
         return run("resource", { name: m.name, value: m.value })
       default:
         throw Error("Unknown SDK operation")

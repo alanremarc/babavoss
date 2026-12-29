@@ -24,7 +24,7 @@ mount(<Topics />)
 
 ## Skill tools in this checkout
 
-Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Sources are `none`, `directory`, or `tracked` with literal roots and a suffix. The package can name an observer operation that accepts empty input.
+Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, or `github` with a fixed repository and GET endpoint. An observer can name an empty-input read and select another with `observeWhen`. Audit history, retention and sealed data need separate grants. Keep writes out of observers.
 
 Only build reviewed skill code. The build imports the authoring module with local privileges. For a trusted development package, run `bun run build:tools --checkout examples/<package>` to generate and approve that version. Use `bun run build:tools examples/<package>` to generate without approval. Rebuild the baba and restart the player after updating tools. Registered projects require independent grants in private storage.
 
@@ -50,6 +50,6 @@ An optional `views.json` next to the page gives Home named entry points. Each en
 - `voss.frame.update({ topic: "art", selected: ["12", "47"], focus: null })` changes the address. Null removes a key. Use a second argument of `{ replace: true }` during continuous gestures.
 - `voss.open(url)` requests a new baba. The HUD can copy the current URL.
 - `voss.storage.get(key)` and `voss.storage.set(key, value)` hold private preferences. Keys consist of letters, digits, dot, underscore and hyphen.
-- `voss.host.read(name, input)` and `voss.host.write(name, input)` use explicitly granted resource operations. Surface denials and conflicts inline.
+- Use generated bindings for skill operations. The embedded Home document alone uses `voss.host` to access private player controls. Surface denials and conflicts inline.
 
 A private sibling `baba.js` can define a synchronous `function observe(frame, source)` returning `{title, attention: []}`. Each attention entry carries a stable key, reason and root-relative baba URL. The host supplies a read-only snapshot for registered sources. With no source the input is null. A refresh starts from scratch. Only `index.html` and public `assets/` are served.

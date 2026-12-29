@@ -27,7 +27,7 @@ func (a *operations) Tools(scope string) []domain.Tool {
 func (a *operations) List() []domain.Baba {
 	return []domain.Baba{{ID: "project/repository/github", ToolVersion: "v1"}}
 }
-func (a *operations) Execute(_ context.Context, _ domain.Tool, _ string, _ json.RawMessage) (json.RawMessage, error) {
+func (a *operations) Execute(_ context.Context, _ domain.Tool, _ string, _ string, _ json.RawMessage) (json.RawMessage, error) {
 	a.runs++
 	if a.result == "" {
 		return nil, errors.New("sensitive exception")

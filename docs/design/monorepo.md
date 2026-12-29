@@ -2,7 +2,7 @@
 
 # Monorepo profile
 
-The repository skill supplies the first [typed operations](tools.md#first-implementation-profile). The other babas still use named host resources.
+Repository, Diagnostics and Asombro provide [typed operations](tools.md#extended-sources-and-effects). Home retains private player controls.
 
 | Component | Current implementation |
 | --- | --- |
@@ -22,11 +22,12 @@ The [registry](../../host/internal/adapters/outbound/local/apps.go) discovers `<
 
 ## Current operation boundary
 
-The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.invoke(name, input, version)` alongside `voss.host.read(name, input)` and `voss.host.write(name, input)`. The [player](../../hud/views/player.tsx) identifies the active caller, and the [host](../../host/internal/app/player/player.go) dispatches recognized operations. The checkout binds its example handlers to specific installations. Another registered project with a similarly named baba receives none of those grants.
+The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.invoke(name, input, version)` alongside `voss.host.read(name, input)` and `voss.host.write(name, input)`. The [player](../../hud/views/player.tsx) identifies the active caller, and the [host](../../host/internal/app/player/player.go) dispatches recognized operations. The checkout grants capabilities to specific package versions. Another registered project with a similarly named baba receives none of those grants.
 
 | Baba | Access and identity |
 | --- | --- |
 | Home | Registry and personal library, selected folder lookup, native folder choice and registration, release status and personal view actions |
+| Diagnostics | Project invocation history, version and outcome filters, and explicit retention changes. |
 | Promptware | Tracked Markdown in the selected checkout, plus links from skills to their babas. A linked worktree changes the source files while the registered code stays fixed. |
 | Repository pulse | Read-only issues, repository metadata and a sample of the latest 100 commits from `alanremarc/babavoss`. The activity chart spans 28 UTC days. |
 | Deployment | Local workflow definitions, the latest 50 workflow runs and jobs for a selected run. No dispatch or release operation. |

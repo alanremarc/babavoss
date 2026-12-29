@@ -155,6 +155,7 @@ func run() error {
 			return err
 		}
 		defer db.Close()
+		apps.Audit = db
 		return web.Command(context.Background(), &player.Player{Applications: apps, Data: db}, os.Args[1:], os.Stdout)
 	}
 	file := filepath.Join(data, "voss.token")
@@ -195,6 +196,7 @@ func run() error {
 		return err
 	}
 	defer db.Close()
+	apps.Audit = db
 	if err := db.MigrateLinks(apps); err != nil {
 		return err
 	}

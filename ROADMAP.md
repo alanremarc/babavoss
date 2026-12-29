@@ -25,8 +25,10 @@ Voss retains credentials, authorization, scope resolution and invocation evidenc
 | 7 · Optional supervision | Correlate invocations with managed processes, limits, lifecycle events and redacted diagnostics. Tools still own domain semantics and external jobs. |
 | 8 · Optional MCP | Selected operations can be offered to compatible harnesses through another adapter to the same runtime. |
 
-## Current delivery · phases 1–4
+## Current delivery · phases 1–6
 
-The [current player](docs/design/monorepo.md) implements synchronous, read-only tools. Phase 5 is next. The repository skill is the first consumer. One proof is a CLI lookup of a changed instruction in a linked worktree, followed by opening the same source in the reader and refreshing a pin. The worktree supplies data. The registered skill supplies code.
+The [current player](docs/design/monorepo.md) serves five skill babas. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse and Deployment project bounded GitHub samples. Asombro keeps its existing sealed files and exposes only the current revision to the CLI.
 
-A second skill can supply a tool without a baba or a change to the Go binary. Invalid inputs, changed code, unauthorized callers and unavailable checkouts fail explicitly. The audit excludes document contents. No universal workflow, Surface protocol, process manager or harness integration is required for this milestone.
+[Diagnostics](examples/diagnostics/SKILL.md) correlates a failure ID with its caller, operation, version and scope. The inspector and CLI share project history. Separate grants protect reads and retention changes. History defaults to 1,000 calls per scope, with no request or response bodies.
+
+The next decision is whether a real workload warrants optional process supervision. A tool can still own an external job independently.

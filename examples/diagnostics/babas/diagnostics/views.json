@@ -1,0 +1,5 @@
+[
+  { "title": "Recent calls", "query": "" },
+  { "title": "Failures", "query": "status=failed" },
+  { "title": "Unconfirmed", "query": "status=started" }
+]

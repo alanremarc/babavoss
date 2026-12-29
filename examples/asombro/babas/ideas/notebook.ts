@@ -8,7 +8,7 @@ export interface Idea {
   updated: number
 }
 export interface Envelope {
-  version: 1
+  version: number
   salt: string
   nonce: string
   body: string

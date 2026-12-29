@@ -9,6 +9,7 @@ const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 function typeOf(shape: Contract["output"]): string {
   if (typeof shape === "string") return shape
+  if ("nullable" in shape) return typeOf(shape.nullable) + " | null"
   if ("record" in shape) return "Record<string, " + typeOf(shape.record) + ">"
   if ("array" in shape) return "Array<" + typeOf(shape.array) + ">"
   return (
@@ -47,7 +48,11 @@ ${Array.from(groups, ([group, lines]) => '  "' + group + '": {\n' + lines.join("
 `
 }
 
-export async function buildTools(folder: string, checkout = false) {
+export async function buildTools(
+  folder: string,
+  checkout = false,
+  capabilities: ("audit" | "retention" | "sealed")[] = []
+) {
   const dir = resolve(folder)
   const pkg = basename(dir)
   if (!slug.test(pkg)) throw Error("Invalid package name")
@@ -87,7 +92,8 @@ export async function buildTools(folder: string, checkout = false) {
   if (checkout) {
     const grants = resolve("dist/grants/project", area)
     await mkdir(grants, { recursive: true })
-    await writeFile(join(grants, pkg + ".sha256"), digest + "\n")
+    for (const suffix of ["", ...capabilities.map((c) => "." + c)])
+      await writeFile(join(grants, pkg + suffix + ".sha256"), digest + "\n")
   }
   console.log("Built tools", pkg, digest)
 }

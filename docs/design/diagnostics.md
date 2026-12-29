@@ -35,3 +35,9 @@ The Diagnostics baba groups failures by operation, version and reason. A framing
 Repeated validation failures can expose an ambiguous parameter or a stale example in `SKILL.md`. Repeated exits on one codec can expose an implementation defect. A comparison across versions can reveal whether the failure rate changed, provided the sample and missing evidence are visible.
 
 Tool fixes and instruction changes live in the skill's source history. The audit preserves which version produced each result. An observation never modifies the skill or replays a failed write. Retention duration, storage format and alert delivery remain implementation choices.
+
+## Local implementation
+
+Diagnostics is a separately approved skill. Its history includes the selected project and its worktrees. A personal installation has its own scope. The read and retention capabilities require distinct digest grants in addition to the package grant. Refresh reads a bounded snapshot and never replays an invocation. Inspection calls are audited too. The snapshot excludes the call currently reading it.
+
+The default window holds the latest 1,000 records per scope. The retention tool accepts an integer from 100 through 2,000. Reducing the limit prunes older audit records immediately and leaves bookmarks, observations and sealed history intact. A started record with no final outcome is unconfirmed. The history contains no raw exception, request or response body.

@@ -32,6 +32,11 @@ func Open(path string) (*Store, error) {
 }
 
 func (s *Store) Save(kind, key string, v any) error {
+	if kind == "invocation" {
+		if attempt, ok := v.(domain.Invocation); ok {
+			return s.record(attempt)
+		}
+	}
 	data, e := json.Marshal(v)
 	if e != nil {
 		return e

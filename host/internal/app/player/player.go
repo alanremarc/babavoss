@@ -143,7 +143,7 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 			}
 			return nil, errors.New("unknown Home resource")
 		}
-		return p.Resource(ctx, id, r.Name, r.Value)
+		return nil, errors.New("only Home can read player resources")
 	case "observe":
 		p.mu.Lock()
 		defer p.mu.Unlock()

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
 type envelope struct {
@@ -24,10 +26,10 @@ func validSize(s string, min, max int) bool {
 	return e == nil && len(b) >= min && len(b) <= max
 }
 
-func (a *Apps) vault(name string, raw json.RawMessage) (any, error) {
+func (a *Apps) vault(owner, name string, raw json.RawMessage) (any, error) {
 	a.vaultMu.Lock()
 	defer a.vaultMu.Unlock()
-	dir := filepath.Join(a.Data, "asombro")
+	dir := filepath.Join(a.Data, owner)
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return nil, e
 	}
@@ -54,29 +56,31 @@ func (a *Apps) vault(name string, raw json.RawMessage) (any, error) {
 		return nil, errors.New("invalid notebook request")
 	}
 	switch name {
-	case "load":
+	case "revision":
+		return rev, nil
+	case "sealed":
 		n := in.Revision
 		if n == 0 {
 			n = rev
 		}
 		if n < 0 || n > rev {
-			return nil, errors.New("unknown revision")
+			return nil, domain.ErrInvalidInput
 		}
 		var data json.RawMessage
 		if n > 0 {
-			data, e = os.ReadFile(path(n))
+			data, e = limitedFile(path(n), 4<<20)
 			if e != nil || !json.Valid(data) {
 				return nil, errors.New("unreadable revision")
 			}
 		}
 		return map[string]any{"revision": rev, "data": data}, nil
-	case "save":
+	case "append":
 		if in.Revision != rev {
-			return nil, errors.New("another tab saved first. Copy your changes before reopening")
+			return nil, domain.ErrRevisionConflict
 		}
 		v := in.Data
 		if v.Version != 1 || !validSize(v.Salt, 16, 16) || !validSize(v.Nonce, 12, 12) || !validSize(v.Body, 16, 2<<20) {
-			return nil, errors.New("invalid encrypted envelope")
+			return nil, domain.ErrInvalidInput
 		}
 		f, e := os.CreateTemp(dir, ".saving-*")
 		if e != nil {
@@ -94,6 +98,9 @@ func (a *Apps) vault(name string, raw json.RawMessage) (any, error) {
 			return nil, e
 		}
 		if e = os.Link(f.Name(), path(rev+1)); e != nil {
+			if errors.Is(e, os.ErrExist) {
+				return nil, domain.ErrRevisionConflict
+			}
 			return nil, e
 		}
 		d, e := os.Open(dir)

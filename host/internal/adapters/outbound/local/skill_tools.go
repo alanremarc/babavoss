@@ -19,7 +19,9 @@ import (
 	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
+type observerCase struct{ Field, Equals, Tool string }
 type binding struct {
+	ObserveWhen            []observerCase
 	Title, Detail, Observe string
 	Checkout, Retain       bool
 	version                string
@@ -66,6 +68,18 @@ func (o operation) approved() ([]byte, error) {
 	return b, nil
 }
 
+func (o operation) granted() bool {
+	capability := o.tool.Source.Capability()
+	if capability == "" {
+		return true
+	}
+	if capability == "sealed" && o.tool.Scope != "project" {
+		return false
+	}
+	pin, err := limitedFile(strings.TrimSuffix(o.grant, ".sha256")+"."+capability+".sha256", 128)
+	return err == nil && strings.TrimSpace(string(pin)) == o.tool.Version
+}
+
 func (a *Apps) discoverTools(loc location, pkg string) (map[string]binding, error) {
 	if a.Data == "" {
 		return nil, nil
@@ -109,18 +123,29 @@ func (a *Apps) discoverTools(loc location, pkg string) (map[string]binding, erro
 			}
 		}
 		op.tool = t
-		a.tools[key] = op
+		if op.granted() {
+			a.tools[key] = op
+		}
 	}
 	for name, meta := range manifest.Babas {
 		if !slug.MatchString(name) || meta.Title == "" {
 			return nil, fmt.Errorf("invalid baba binding for %s", pkg)
 		}
+		validate := func(tool string) bool {
+			spec, ok := manifest.Tools[tool]
+			return ok && !spec.Source.Writes() && spec.Source.Capability() == "" && slices.Contains(spec.Babas, name) && spec.Accepts(json.RawMessage("{}"))
+		}
 		if meta.Observe != "" {
-			spec, ok := manifest.Tools[meta.Observe]
-			if !ok || !slices.Contains(spec.Babas, name) || !spec.Accepts(json.RawMessage("{}")) {
+			if !validate(meta.Observe) {
 				return nil, fmt.Errorf("invalid observer for %s", name)
 			}
 			meta.Observe = pkg + "." + meta.Observe
+		}
+		for i, r := range meta.ObserveWhen {
+			if r.Field == "" || !validate(r.Tool) {
+				return nil, fmt.Errorf("invalid conditional observer for %s", name)
+			}
+			meta.ObserveWhen[i].Tool = pkg + "." + r.Tool
 		}
 		meta.version = version
 		manifest.Babas[name] = meta
@@ -160,7 +185,7 @@ func (a *Apps) directory(scope, tree string) []directoryItem {
 	return items
 }
 
-func (a *Apps) Execute(parent context.Context, t domain.Tool, tree string, input json.RawMessage) (json.RawMessage, error) {
+func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt string, input json.RawMessage) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	op, ok := a.tools[t.Scope+"/"+t.Name]
@@ -171,6 +196,10 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree string, input
 	if err != nil || fmt.Sprintf("%x", sha256.Sum256(b)) != t.Version {
 		return nil, domain.ErrToolChanged
 	}
+	if !op.granted() {
+		return nil, domain.ErrToolDenied
+	}
+	t = op.tool
 	var root string
 	if tree != "" || t.Source.Kind == "tracked" {
 		project := t.Scope
@@ -186,14 +215,23 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree string, input
 	switch t.Source.Kind {
 	case "directory":
 		source = a.directory(t.Scope, tree)
-	case "tracked":
-		source, err = tracked(ctx, root, t.Source)
-		if errors.Is(err, domain.ErrSnapshotLimit) {
-			return nil, err
-		}
-		if err != nil {
+	case "github":
+		source, err = githubSnapshot(ctx, t.Source, input)
+	case "audit":
+		if a.Audit == nil {
 			return nil, domain.ErrSourceUnavailable
 		}
+		source, err = a.Audit.history(t.Scope, attempt)
+	case "sealed", "revision":
+		source, err = a.vault(t.Owner, t.Source.Kind, input)
+	case "tracked":
+		source, err = tracked(ctx, root, t.Source)
+	}
+	if errors.Is(err, domain.ErrInvalidInput) || errors.Is(err, domain.ErrSnapshotLimit) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, domain.ErrSourceUnavailable
 	}
 	args, err := json.Marshal([]any{input, source})
 	if err != nil || len(args) > 6<<20 {
@@ -205,6 +243,35 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree string, input
 	value, err := runScript(ctx, script, 6<<20)
 	if err != nil {
 		return nil, err
+	}
+	if t.Source.Writes() {
+		var proposed int
+		if json.Unmarshal([]byte(value), &proposed) != nil || !t.Output.Matches(float64(proposed)) {
+			return nil, domain.ErrInvalidResult
+		}
+		switch t.Source.Kind {
+		case "retention":
+			var in struct{ Limit int }
+			if json.Unmarshal(input, &in) != nil || in.Limit != proposed || a.Audit == nil {
+				return nil, domain.ErrInvalidInput
+			}
+			if err = a.Audit.retain(t.Scope, in.Limit); err != nil {
+				return nil, err
+			}
+		case "append":
+			var in struct {
+				Revision          int
+				Version           int
+				Salt, Nonce, Body string
+			}
+			if json.Unmarshal(input, &in) != nil || in.Revision < 0 || proposed != in.Revision+1 {
+				return nil, domain.ErrInvalidInput
+			}
+			req, _ := json.Marshal(map[string]any{"revision": in.Revision, "data": envelope{in.Version, in.Salt, in.Nonce, in.Body}})
+			if _, err = a.vault(t.Owner, "append", req); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return json.RawMessage(value), nil
 }

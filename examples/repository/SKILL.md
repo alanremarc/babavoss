@@ -28,6 +28,8 @@ metadata:
 
 ## When looking at GitHub
 
+- **Inspecting the source sample** → [GitHub reads](tools/remote.ts). Use `./dist/voss repository github issues` or `github commits` under the same prefix. For Actions use `./dist/voss repository deployment runs`, then `./dist/voss repository deployment jobs --id <run-id>`. The run ID differs from the displayed run number.
+
 - **Attend — Scope and sample:** Use `/babavoss/github?state=all&issue=12` for an issue, or `q` for title, number or label. The issue sample excludes pull requests after fetching. Commit counts cover up to 100 commits over 28 UTC days.
 - **Attend — A shared revision:** `/babavoss/github?tab=commits` accepts commit, author and UTC day. The full commit hash also selects matching runs at `/babavoss/deployment?commit=<hash>`. Either sample can omit an older revision.
 - **Mute — A green build as deployment evidence:** Inspect the Pages job and the revision it actually deployed.

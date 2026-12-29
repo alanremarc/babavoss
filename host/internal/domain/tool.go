@@ -7,19 +7,31 @@ import (
 	"io/fs"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Shared failure classes keep host paths, JavaScript exceptions and tool data private.
 var (
+	ErrRevisionConflict  = errors.New("revision conflict")
+	ErrInvalidInput      = errors.New("invalid input")
+	ErrToolDenied        = errors.New("access denied")
+	ErrInvalidResult     = errors.New("invalid result")
 	ErrToolChanged       = errors.New("tool version changed")
 	ErrSourceUnavailable = errors.New("source unavailable")
 	ErrSnapshotLimit     = errors.New("snapshot too large")
 )
 
+type Invocation struct {
+	ID, Interface, Caller, Scope, Operation, Version, Outcome string
+	Started                                                   time.Time
+	DurationMS                                                int64
+}
+
 type Source struct {
-	Kind   string
-	Roots  []string
-	Suffix string
+	Repo, Endpoint string
+	Kind           string
+	Roots          []string
+	Suffix         string
 }
 
 type Tool struct {
@@ -33,6 +45,21 @@ type Tool struct {
 }
 
 var toolPart = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
+
+func (s Source) Capability() string {
+	switch s.Kind {
+	case "audit", "retention":
+		return s.Kind
+	case "sealed", "revision", "append":
+		return "sealed"
+	}
+	return ""
+}
+
+func (s Source) Writes() bool { return s.Kind == "append" || s.Kind == "retention" }
+
+var repositoryName = regexp.MustCompile("^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$")
+var endpoint = regexp.MustCompile(`^(/[a-zA-Z0-9_-]+|/\{id\})*(\?[a-zA-Z0-9_-]+=[a-zA-Z0-9_-]+(&[a-zA-Z0-9_-]+=[a-zA-Z0-9_-]+)*)?$`)
 
 func (t Tool) Valid() bool {
 	parts := strings.Split(t.Name, ".")
@@ -50,6 +77,12 @@ func (t Tool) Valid() bool {
 		}
 	}
 	switch t.Source.Kind {
+	case "github":
+		return repositoryName.MatchString(t.Source.Repo) && !strings.Contains(t.Source.Repo, "/.") && endpoint.MatchString(t.Source.Endpoint) && (!strings.Contains(t.Source.Endpoint, "{id}") || t.Input["id"] == "number")
+	case "audit", "retention", "revision":
+		return !t.Checkout
+	case "sealed", "append":
+		return !t.CLI && !t.Checkout
 	case "directory", "none":
 		return true
 	case "tracked":
@@ -65,7 +98,11 @@ func (t Tool) Valid() bool {
 
 func (t Tool) Accepts(raw json.RawMessage) bool {
 	var input map[string]any
-	if len(raw) > 65536 || json.Unmarshal(raw, &input) != nil || input == nil {
+	limit := 65536
+	if t.Source.Kind == "append" {
+		limit = 4 << 20
+	}
+	if len(raw) > limit || json.Unmarshal(raw, &input) != nil || input == nil {
 		return false
 	}
 	for k := range input {
@@ -105,7 +142,7 @@ func (s *Shape) UnmarshalJSON(data []byte) error {
 	for k, v := range obj {
 		s.kind = k
 		switch k {
-		case "array", "record":
+		case "array", "record", "nullable":
 			s.item = new(Shape)
 			return json.Unmarshal(v, s.item)
 		case "fields":
@@ -121,6 +158,8 @@ var errShape = errors.New("invalid result shape")
 
 func (s Shape) Matches(v any) bool {
 	switch s.kind {
+	case "nullable":
+		return v == nil || s.item.Matches(v)
 	case "boolean":
 		_, ok := v.(bool)
 		return ok

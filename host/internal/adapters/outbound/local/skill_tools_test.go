@@ -49,7 +49,7 @@ func TestIndependentToolGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixture(t, filepath.Join(root, "examples/repository/dist/tools.json"), fixture+" ")
-	if _, err := apps.Execute(t.Context(), tool, "", json.RawMessage("{}")); err == nil || err.Error() != "tool version changed" {
+	if _, err := apps.Execute(t.Context(), tool, "", "test", json.RawMessage("{}")); err == nil || err.Error() != "tool version changed" {
 		t.Fatal(err)
 	}
 	changed, err := Discover(root, data)

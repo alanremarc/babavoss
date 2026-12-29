@@ -1,4 +1,5 @@
 // Repository issues, commit activity and the workflow runs linked to each revision.
+import { tools } from "../../dist/client.ts"
 import {
   CircleCheck,
   CircleDot,
@@ -31,22 +32,7 @@ import {
 } from "@voss/baba"
 import type { Frame } from "@voss/baba"
 
-type Issue = {
-  number: number
-  title: string
-  body: string | null
-  user: { login: string }
-  labels: { name: string }[]
-  state: string
-  comments: number
-  created_at: string
-  pull_request?: unknown
-}
-type Commit = {
-  sha: string
-  author?: { login: string } | null
-  commit: { author: { name: string }; committer: { date: string }; message: string }
-}
+type Commit = Awaited<ReturnType<typeof tools.github.commits>>[number]
 const base = "https://github.com/alanremarc/babavoss/"
 const by = (c: Commit) => c.author?.login || c.commit.author.name
 const subject = (c: Commit) => c.commit.message.split("\n")[0] ?? ""
@@ -181,9 +167,9 @@ function Repository() {
     sha = field(frame, "commit")
   const { data, busy, waiting, error, refresh } = useResource(async () => {
     const [repo, commits, sample] = await Promise.all([
-      voss.host.read<{ stargazers_count: number; forks_count: number }>("repo"),
-      voss.host.read<Commit[]>("commits"),
-      voss.host.read<Issue[]>("issues"),
+      tools.github.repo(),
+      tools.github.commits(),
+      tools.github.issues(),
     ])
     return { repo, commits, issues: sample.filter((i) => !i.pull_request), size: sample.length }
   })

@@ -61,7 +61,7 @@ func TestDiscoveryAndObservation(t *testing.T) {
 				t.Fatal(name)
 			}
 		}
-		if _, e := a.Resource(t.Context(), id, "load", nil); e == nil {
+		if len(a.Tools(scope)) != 0 {
 			t.Fatal("unexpected access")
 		}
 	}
@@ -74,7 +74,7 @@ func TestDiscoveryAndObservation(t *testing.T) {
 	}
 }
 
-func TestRetentionIsLimitedToReadOnlyRepositoryBabas(t *testing.T) {
+func TestRetentionRequiresApprovedBinding(t *testing.T) {
 	root := t.TempDir()
 	for _, dir := range []string{"repository/babas/promptware", "repository/babas/deployment", "repository/babas/github", "asombro/babas/ideas", "other/babas/summary"} {
 		install(t, root, filepath.Join("examples", dir), "fixture")
@@ -88,7 +88,7 @@ func TestRetentionIsLimitedToReadOnlyRepositoryBabas(t *testing.T) {
 		t.Fatal("missing fixtures")
 	}
 	for _, app := range apps.List() {
-		if app.Retain != strings.HasPrefix(app.ID, "project/repository/") {
+		if app.Retain != (app.ID == prompt) {
 			t.Fatal(app.ID)
 		}
 	}
@@ -96,13 +96,13 @@ func TestRetentionIsLimitedToReadOnlyRepositoryBabas(t *testing.T) {
 
 func TestNotebookHistory(t *testing.T) {
 	a := Apps{Data: t.TempDir()}
-	if _, e := a.vault("save", []byte(`{"data":{"body":"plaintext"}}`)); e == nil {
+	if _, e := a.vault("fixture", "append", []byte(`{"data":{"body":"plaintext"}}`)); e == nil {
 		t.Fatal("accepted plaintext")
 	}
 	enc := func(n int) string { return base64.StdEncoding.EncodeToString(make([]byte, n)) }
 	send := func(rev int) error {
 		req, _ := json.Marshal(map[string]any{"revision": rev, "data": envelope{1, enc(16), enc(12), enc(50 + rev)}})
-		_, e := a.vault("save", req)
+		_, e := a.vault("fixture", "append", req)
 		return e
 	}
 	if e := send(0); e != nil {
@@ -114,7 +114,7 @@ func TestNotebookHistory(t *testing.T) {
 	if e := send(1); e != nil {
 		t.Fatal(e)
 	}
-	v, e := a.vault("load", []byte(`{"revision":1}`))
+	v, e := a.vault("fixture", "sealed", []byte(`{"revision":1}`))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -212,7 +212,7 @@ func TestPersonalRegistryIsIndependentOfCheckoutGrants(t *testing.T) {
 		}
 	}
 	for _, scope := range []string{"east", "west"} {
-		if _, err := apps.Resource(t.Context(), scope+"/repository/github", "issues", nil); err == nil || err.Error() != "operation unavailable for this application" {
+		if len(apps.Tools(scope)) != 0 {
 			t.Fatal("unexpected resource access", err)
 		}
 	}
@@ -297,7 +297,7 @@ func TestCheckoutIncludesRegisteredProjects(t *testing.T) {
 	if list := apps.List(); len(list) != 2 || list[0].Project != "primary" || list[1].Project != "studio" {
 		t.Fatal(list)
 	}
-	if _, err := apps.Resource(t.Context(), "studio/repository/github", "issues", nil); err == nil {
+	if len(apps.Tools("studio")) != 0 {
 		t.Fatal("registered project inherited checkout resources")
 	}
 }
@@ -473,7 +473,7 @@ func TestDirectoryStaysInItsProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := apps.directory("project", "")
-	if len(items) != 3 || items[0].ID != deploy || items[0].Path != "/"+projectName(root)+"/deployment" || items[2].ID != prompt || items[1].Folder != "skills/repository/babas/other" {
+	if len(items) != 3 || items[0].ID != "project/repository/deployment" || items[0].Path != "/"+projectName(root)+"/deployment" || items[2].ID != prompt || items[1].Folder != "skills/repository/babas/other" {
 		t.Fatal(items)
 	}
 }

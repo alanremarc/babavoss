@@ -2,7 +2,6 @@
 package local
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,11 +21,12 @@ import (
 type installation struct {
 	domain.Baba
 	dir     string
-	observe string
+	binding binding
 }
 
 type Apps struct {
 	Root, Data  string
+	Audit       *Store
 	tools       map[string]operation
 	installed   map[string]installation
 	routes      map[string]string
@@ -39,18 +39,6 @@ type Apps struct {
 }
 
 var slug = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
-
-const (
-	github = "project/repository/github"
-	deploy = "project/repository/deployment"
-	ideas  = "project/asombro/ideas"
-)
-
-var catalogue = map[string][2]string{
-	github: {"Repository pulse", "GitHub"},
-	deploy: {"Deployment", "GitHub Actions"},
-	ideas:  {"Asombro", "Private notebook"},
-}
 
 type location struct{ scope, dir string }
 
@@ -151,12 +139,6 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					return nil, fmt.Errorf("duplicate application %s", id)
 				}
 				title, detail := entry.Name(), pkg.Name()
-				if meta, ok := catalogue[id]; ok {
-					if loc.dir != filepath.Join(root, "examples") {
-						return nil, errors.New("reserved example identity")
-					}
-					title, detail = meta[0], meta[1]
-				}
 				binding := bindings[entry.Name()]
 				if binding.Title != "" {
 					title, detail = binding.Title, binding.Detail
@@ -164,7 +146,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 				baba := domain.Baba{
 					ToolVersion: binding.version,
 					Checkout:    binding.Checkout,
-					Retain:      binding.Retain || id == github || id == deploy,
+					Retain:      binding.Retain,
 					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
 				}
@@ -182,7 +164,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					return nil, fmt.Errorf("duplicate baba name at %s (%s and %s)", baba.Path, other, id)
 				}
 				a.routes[baba.Path] = id
-				a.installed[id] = installation{Baba: baba, dir: dir, observe: binding.Observe}
+				a.installed[id] = installation{Baba: baba, dir: dir, binding: binding}
 			}
 		}
 	}
@@ -297,48 +279,6 @@ func (a *Apps) Asset(id, path string) ([]byte, error) {
 		path = strings.TrimPrefix(path, "assets/")
 	}
 	return readRoot(dir, path)
-}
-
-func (a *Apps) Resource(ctx context.Context, id, name string, value json.RawMessage) (any, error) {
-	base, _, linked := strings.Cut(id, "@")
-	app, ok := a.lookup(base)
-	if !ok || (linked && !app.Checkout) {
-		return nil, fs.ErrNotExist
-	}
-	switch base {
-	case github:
-		switch name {
-		case "issues":
-			return a.gh(ctx, "/issues?state=all&per_page=100")
-		case "commits":
-			return a.gh(ctx, "/commits?per_page=100")
-		case "repo":
-			return a.gh(ctx, "")
-		}
-	case deploy:
-		switch name {
-		case "workflows":
-			out := map[string]string{}
-			for _, k := range []string{"ci", "release", "site"} {
-				b, e := readRoot(a.Root, ".github/workflows/"+k+".yml")
-				if e != nil {
-					return nil, e
-				}
-				out[k] = string(b)
-			}
-			return out, nil
-		case "runs":
-			return a.gh(ctx, "/actions/runs?per_page=50")
-		case "jobs":
-			var run uint64
-			if json.Unmarshal(value, &run) == nil && run > 0 {
-				return a.gh(ctx, fmt.Sprintf("/actions/runs/%d/jobs", run))
-			}
-		}
-	case ideas:
-		return a.vault(name, value)
-	}
-	return nil, errors.New("operation unavailable for this application")
 }
 
 func readRoot(root, name string) ([]byte, error) {
