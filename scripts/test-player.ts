@@ -97,19 +97,29 @@ export default {
 )
 await writeFile(
   join(filmsPackage, "babas", "films", "main.tsx"),
-  `// Lists films, tries to cut one and leads to another site.
+  `// Lists films, tries to cut one, edits its title against another person and leads to another site.
 import { useState } from "react"
-import { Button, client, mount, useResource, voss } from "voss"
+import { Button, Form, client, mount, useResource, voss } from "voss"
 import type skill from "../../tools/index.ts"
 const tools = client<typeof skill>()
 function Films() {
   const films = useResource(() => tools.films.list())
   const [said, say] = useState("")
+  const [editing, edit] = useState(false)
+  const [title, setTitle] = useState("Harbor lights")
   return <>
     <p>{films.data?.join(", ")}</p>
     <Button onClick={() => tools.films.cut().catch((e) => say(e.message))}>Cut</Button>
     <Button onClick={() => voss.open("http://127.0.0.1:9/film")}>Site</Button>
+    <Button onClick={() => edit(true)}>Rename</Button>
+    <p>{"Titled " + title}</p>
     <p role="alert">{said}</p>
+    {editing && <Form id="film" title="Film" fields={{ title: { label: "Title", value: title } }} onClose={() => edit(false)}
+      save={async (now, was) => {
+        if (!now.title) throw Error("A film needs a title")
+        if (was.title === "Harbor lights") return { changed: { title: "Harbor at night" } }
+        setTitle(now.title)
+      }} />}
   </>
 }
 mount(<Films />)
@@ -383,6 +393,22 @@ try {
     await baba.getByText("Harbor, North Ridge", { exact: true }).waitFor()
     await baba.getByRole("button", { name: "Cut" }).click()
     await baba.getByText("The baba cannot cut a locked film", { exact: true }).waitFor()
+    // A form shows a refusal, keeps what was typed when it closes, and shows another person's text before replacing it.
+    await baba.getByRole("button", { name: "Rename" }).click()
+    const form = baba.getByRole("dialog", { name: "Film" })
+    const text = form.getByRole("textbox", { name: "Title" })
+    await text.fill("")
+    await text.press("Enter")
+    await form.getByRole("alert").getByText("A film needs a title").waitFor()
+    await text.fill("Harbor dawn")
+    await text.press("Escape")
+    await form.waitFor({ state: "detached" })
+    await baba.getByRole("button", { name: "Rename" }).click()
+    assert.equal(await text.inputValue(), "Harbor dawn")
+    await form.getByRole("button", { name: "Save" }).click()
+    await form.getByText("Harbor at night").waitFor()
+    await form.getByRole("button", { name: "Replace" }).click()
+    await baba.getByText("Titled Harbor dawn", { exact: true }).waitFor()
     // Another site opens beside Voss.
     const site = page.waitForEvent("popup")
     await baba.getByRole("button", { name: "Site" }).click()

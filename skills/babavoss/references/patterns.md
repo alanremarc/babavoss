@@ -24,11 +24,11 @@ Replace the sample objects, named views and resource binding. Keep the existing 
 
 ## Open one level at a time
 
-Use the [levels starter](../assets/levels/main.tsx). `Screen` shows one object in one column of at most 576 px, at every width.
+Use the [levels starter](../assets/levels/main.tsx). `Levels` shows one object in one column of at most 576 px, at every width. It takes one entry per object, from the first screen down.
 
-- Give each object a field in the address and render the innermost one. Take only that field out on Back, so the level above returns with its own state. Fields that belong to that level, such as a search, leave with it. A link can name an object alone. Back then leads to its list or to the first screen.
+- Give each object a field in the address. `Levels` renders the innermost one, and Back takes only its field out, so the level above returns with its own state and its scroll position. Name other fields that belong to a level, such as a search, in `leave`. A link can name an object alone. `list` then says where Back leads.
 - When two objects open each other, such as a guest and an episode, fix one order in the address. Opening against that order starts a new path: set the outer object and clear the inner one. The browser's own Back still returns.
-- Pass a `place` that differs for every object. `Screen` uses it to keep the scroll position and to focus the row that was opened.
+- Give every `Row` the ID of its object, so that Back focuses the row that was opened. Use `Screen` alone only where the way is not in the address.
 - Write the object's identity in `title` and one line of `detail` below it. Put the actions on the object in `actions`, on the right of the bar.
 - Give each kind of related object its own `Rows` with a noun as `title`. Leave a group out when it is empty, or say so in `empty` when the absence is the answer.
 - Show six to eight rows. Pass the rest as `more` and keep the expanded state in the address, so that Back finds the row again. A collection past twenty objects gets its own screen with groups by day or state, and one past fifty a `SearchField` in a `Section` above them.

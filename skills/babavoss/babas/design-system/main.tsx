@@ -1,5 +1,6 @@
 // The design system of babas: a list of its parts, then one part running, its code and its props.
-import { Card, Code, Row, Rows, Screen, Section, field, mount, update, useDescription, useFrame } from "voss"
+import { Card, Code, Levels, Row, Rows, Section, field, mount, update, useFrame } from "voss"
+import type { Shown } from "voss"
 import types from "../../references/voss.d.ts?raw"
 import { groups } from "./parts.ts"
 import type { Part } from "./parts.ts"
@@ -25,57 +26,53 @@ function told(name: string): { purpose: string; code: string } {
 }
 const purpose = (part: Part) => part.purpose ?? told(part.names[0]!).purpose
 
-function DesignSystem() {
-  const frame = useFrame()
-  const id = field(frame, "part")
+function all(): Shown {
+  return {
+    title: "Design system",
+    body: Object.entries(groups).map(([title, parts]) => (
+      <Rows key={title} title={title}>
+        {parts.map((p) => (
+          <Row key={p.id} id={p.id} title={p.title} detail={purpose(p)} onOpen={() => update({ part: p.id })} />
+        ))}
+      </Rows>
+    )),
+  }
+}
+function one(id: string): Shown {
   const part = Object.values(groups)
     .flat()
     .find((p) => p.id === id)
-  useDescription(frame, { title: part?.title ?? "Design system" })
-  if (id)
-    return (
-      <Screen
-        id="project/babavoss/design-system"
-        place={id}
-        title={part?.title ?? "Part"}
-        detail={part ? purpose(part) : "No longer here"}
-        back={{ label: "Design system", onClick: () => update({ part: null }) }}
-      >
-        {part && (
-          <>
-            <Section>
-              <Card
-                style={
-                  part.height
-                    ? { height: part.height, padding: 0, overflow: "hidden", background: "var(--background)" }
-                    : undefined
-                }
-              >
-                <part.Example />
-              </Card>
-            </Section>
-            <Section title="Code">
-              <Code>{part.code.replace(/^\/\/.*\n/, "").trim()}</Code>
-            </Section>
-            {!!part.names.length && (
-              <Section title="Props">
-                <Code>{part.names.map((name) => told(name).code).join("\n\n")}</Code>
-              </Section>
-            )}
-          </>
+  if (!part) return { title: "Part", detail: "No longer here" }
+  const place = { height: part.height, padding: 0, overflow: "hidden", background: "var(--background)" }
+  return {
+    title: part.title,
+    detail: purpose(part),
+    body: (
+      <>
+        <Section>
+          <Card style={part.height ? place : undefined}>
+            <part.Example />
+          </Card>
+        </Section>
+        <Section title="Code">
+          <Code>{part.code.replace(/^\/\/.*\n/, "").trim()}</Code>
+        </Section>
+        {!!part.names.length && (
+          <Section title="Props">
+            <Code>{part.names.map((name) => told(name).code).join("\n\n")}</Code>
+          </Section>
         )}
-      </Screen>
-    )
+      </>
+    ),
+  }
+}
+function DesignSystem() {
+  const id = field(useFrame(), "part")
   return (
-    <Screen id="project/babavoss/design-system" place="parts" title="Design system">
-      {Object.entries(groups).map(([title, parts]) => (
-        <Rows key={title} title={title}>
-          {parts.map((p) => (
-            <Row key={p.id} id={p.id} title={p.title} detail={purpose(p)} onOpen={() => update({ part: p.id })} />
-          ))}
-        </Rows>
-      ))}
-    </Screen>
+    <Levels
+      id="project/babavoss/design-system"
+      levels={[{ show: all }, { fields: ["part"], leave: { film: null }, show: () => one(id) }]}
+    />
   )
 }
 mount(<DesignSystem />)

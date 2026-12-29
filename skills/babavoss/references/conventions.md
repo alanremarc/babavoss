@@ -7,11 +7,11 @@ bun run new:baba examples/editorial/babas/explorer
 bun run check
 ```
 
-The command copies a working example with one screen per object. Append `reader` for documents. Outside this checkout, copy `assets/levels` or `assets/reader` from this skill to a new `skills/<package>/babas/<name>` and set the `id` of its screens. Then restart Voss once.
+The command copies a working example with one screen per object. Append `reader` for documents. In another repository, copy `assets/levels` or `assets/reader` from this skill to a new `skills/<package>/babas/<name>` and set the `id` of its screens. Then restart Voss once.
 
 ## Compose
 
-Everything comes from `voss`: hooks, layouts, parts and controls. [voss.d.ts](voss.d.ts) lists every export with its purpose and its props. The folder `babas/design-system/examples` of this skill holds one short example for each.
+Everything comes from `voss`: hooks, layouts, parts and controls. `Levels`, `Form` and `Markdown` carry the way between screens, unsaved input and text from outside, so look there first. [voss.d.ts](voss.d.ts) lists every export with its purpose and its props. The folder `babas/design-system/examples` of this skill holds one short example for each.
 
 | Between the parts | How |
 | --- | --- |
@@ -30,7 +30,7 @@ A failing part shows its message and the rest of the screen stays. Wrap a risky 
 
 ## Check types
 
-Voss removes types without checking them. In this checkout run `bun run check`. Elsewhere add `typescript`, `@types/react` and `lucide-react` as development packages and a `tsconfig.json` that includes the type file of this skill, then run `tsc`.
+Voss removes types without checking them. In the repository of Voss run `bun run check`. Elsewhere add `typescript`, `@types/react` and `lucide-react` as development packages and a `tsconfig.json` that includes the type file of this skill, then run `tsc`.
 
 ```json
 {
@@ -41,7 +41,9 @@ Voss removes types without checking them. In this checkout run `bun run check`. 
 
 ## State and data
 
-Navigate with `useFrame()`, `field()` and `update()`. Read with `useResource(() => tools.films.list())`. Keep data shapes, validation, selection rules and resource writes inside the baba. Use the same ID for the row, the selected detail and its URL field. Pass a resource identity as the second argument of `useResource` when the selected object determines what to read. A changed identity invalidates the previous result. Keep private drafts in React state. Report pending edits through `voss.hud.dirty`.
+Navigate with `useFrame()`, `field()` and `update()`. Read with `useResource(() => tools.films.list())`. Keep data shapes, validation, selection rules and resource writes inside the baba. Use the same ID for the row, the selected detail and its URL field. Pass a resource identity as the second argument of `useResource` when the selected object determines what to read. A changed identity invalidates the previous result. Keep what the person types in a `Form`, or in `useDraft` when it stands on the screen. Both keep it when the view changes and tell Voss about it.
+
+Pass what a screen reads as `reads`. The screen then refreshes it, says when it waits and shows what went wrong. A tool that refuses in a sentence needs no wording in the baba.
 
 Keep the primary action available directly. Right-click and Shift+F10 act on the targeted row. Preserve normal text editing menus. Use `busy` to prevent duplicate work and `waiting` to show progress after a short delay. Keep the existing view visible while refreshing the same resource.
 
@@ -53,10 +55,10 @@ Keep the primary action available directly. Right-click and Shift+F10 act on the
 - The floating avatar starts in the lower left corner. `Screen` and `Reader` leave room for it.
 - Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
-- Use Radix dialogs for consequential changes. In the sandbox handle clicks and key events explicitly. Render external text as React text. Leave Ctrl+K and ⌘K to Voss.
+- Use Radix dialogs for consequential changes. In the sandbox handle clicks and key events explicitly. Render external text as React text or with `Markdown`. Leave Ctrl+K and ⌘K to Voss.
 
 ## Verification
 
 To look at a baba, start a private Voss beside the managed one with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0 ./dist/voss serve`. It prints its address. Choose **Use an access token** and enter the content of `voss.token` in that data directory. Without real data, make up objects with dates relative to today, including a late one, an empty one and one with a long name.
 
-Run `bun run build:player`, `bun run check` and `bun run test:player`. Verify direct links, Back, an unavailable selection, keyboard navigation, loading and interrupted edits. Look at every screen at 400 px beside a chat, then at desktop, 320px and 390px widths in both palettes with scrollbars visible.
+Run `bun run build:player`, `bun run check` and `bun run test:player`. Verify direct links, Back, an unavailable selection, keyboard navigation, loading and interrupted edits. Take screenshots with a `deviceScaleFactor` of 1 and wait for a frame after a change, because the frame of a baba paints later than the page. Look at every screen at 400 px beside a chat, then at desktop, 320px and 390px widths in both palettes with scrollbars visible.

@@ -22,7 +22,12 @@ export function when(value: string | number, now = Date.now()) {
   return sameDay(new Date(value), new Date(now)) ? clock(value) : day(value, now)
 }
 
-/** Date and time to the second, for a title or a fact. */
+/** The day and the time, such as `Yesterday, 10:36 PM`. For a fact. */
+export function moment(value: string | number, now = Date.now()) {
+  return day(value, now) + ", " + clock(value)
+}
+
+/** Date and time to the second, for a title. */
 export function exactly(value: string | number) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })
 }

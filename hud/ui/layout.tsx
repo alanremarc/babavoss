@@ -2,6 +2,7 @@
 import { Component } from "react"
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react"
 import { cn } from "./cn.ts"
+import { Heading } from "./heading.tsx"
 
 export type Gap = "none" | "xs" | "sm" | "md" | "lg" | "xl"
 const gaps: Record<Gap, string> = {
@@ -70,10 +71,19 @@ export function Grid({ gap = "sm", min = 160, className, style, ...rest }: Box &
 }
 
 /** A titled part of a screen. Its content lines up with the text of the rows around it. */
-export function Section({ title, className, children, ...rest }: ComponentProps<"section">) {
+export function Section({
+  title,
+  action,
+  className,
+  children,
+  ...rest
+}: ComponentProps<"section"> & {
+  /** A control for this part, such as a small icon button, at the end of its title. */
+  action?: ReactNode
+}) {
   return (
     <section aria-label={title} className={cn("min-w-0 px-2.5", className)} {...rest}>
-      {title && <h2 className="pb-1.5 text-xs font-medium tracking-normal text-subtle-foreground">{title}</h2>}
+      {title && <Heading title={title} action={action} className="pb-1.5" />}
       {children}
     </section>
   )

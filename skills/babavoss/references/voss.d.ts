@@ -15,6 +15,11 @@ declare module "voss" {
   export function client<T extends Package>(): Client<T>
   /** Names the current view for the HUD and its pins. */
   export function useDescription(frame: Frame, value: Description): void
+  /**
+   * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, and a function that drops the
+   * draft. While any draft is left, Voss asks before it closes the baba.
+   */
+  export function useDraft<T>(id: string, initial: T): [value: T, keep: (next: T) => void, drop: () => void]
   export interface Resource<T> {
     key: string
     data?: T
@@ -40,11 +45,21 @@ declare module "voss" {
   export function clock(value: string | number): string
   /** The time for today, the date for anything older. For the value of a row. */
   export function when(value: string | number, now?: number): string
-  /** Date and time to the second, for a title or a fact. */
+  /** The day and the time, such as `Yesterday, 10:36 PM`. For a fact. */
+  export function moment(value: string | number, now?: number): string
+  /** Date and time to the second, for a title. */
   export function exactly(value: string | number): string
   /** A duration, such as `2m 5s`. */
   export function lasting(ms: number): string
 
+  /** What `useResource` returns, as far as a screen shows it. */
+  export interface Read {
+    data?: unknown
+    error?: string
+    busy: boolean
+    waiting: boolean
+    refresh: () => void
+  }
   /** Shows one object in one column at every width. `place` tells one screen from another. */
   export function Screen(props: {
     /** The baba as `project/<package>/<name>`, for its mark on the first screen. */
@@ -58,29 +73,60 @@ declare module "voss" {
       onClick: () => void
     }
     actions?: ReactNode
-    error?: string
+    /** What the screen reads. It gets the refresh button, the progress and the errors. */
+    reads?: Read | readonly Read[]
     children?: ReactNode
   }): JSX.Element
   /** Related objects of one kind. `more` counts those not shown yet and opens them in place. */
   export function Rows(props: {
     title?: string
+    /** A control for the group, such as a small button that adds to it. */
+    action?: ReactNode
     /** Said in place of the rows when there are none. */
     empty?: string
     more?: number
     onMore?: () => void
     children?: ReactNode
   }): JSX.Element | null
-  /** One object by its name and the fact that decides whether to open it. */
+  /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
   export function Row(props: {
     id: string
     title: string
     /** Tells apart objects with similar names. */
     detail?: string
     value?: ReactNode
-    onOpen: () => void
+    onOpen?: () => void
   }): JSX.Element
-  /** The attributes of the object on the screen. */
+  /** The attributes of the object on the screen. A quiet `Select` among them reads like the other values. */
   export function Facts(props: { rows: Readonly<Record<string, ReactNode>> }): JSX.Element
+
+  export interface Level {
+    /** The fields of the address that name this object. The first level has none. */
+    fields?: readonly string[]
+    /** Whether it is on the way. By default it is when all its fields are filled. */
+    open?: boolean
+    /** Other fields that end with it, such as a search. */
+    leave?: Patch
+    /** The list it belongs to. Back leads there when the object was opened by its address alone. */
+    list?: {
+      title: string
+      at: Patch
+    }
+    /** Called for the screen, and for the title that Back names. */
+    show: () => Shown
+  }
+  export interface Shown {
+    title: string
+    /** A fuller name for the HUD and pins, where nothing around it says what it belongs to. */
+    name?: string
+    detail?: ReactNode
+    actions?: ReactNode
+    /** What this screen reads. It gets the refresh button, the progress and the errors. */
+    reads?: Read | readonly Read[]
+    body?: ReactNode
+  }
+  /** One screen per object. The last open level is on the screen, Back names the one above and takes this one out of the address. */
+  export function Levels(props: { id: string; levels: readonly Level[] }): JSX.Element
 
   /** Draws a panel. `close` dismisses it on a narrow screen and does nothing beside the document. */
   type Panel = (close: () => void) => ReactNode
@@ -136,7 +182,12 @@ declare module "voss" {
     }
   ): JSX.Element
   /** A titled part of a screen. Its content lines up with the text of the rows around it. */
-  export function Section(props: ComponentProps<"section">): JSX.Element
+  export function Section(
+    props: ComponentProps<"section"> & {
+      /** A control for this part, such as a small icon button, at the end of its title. */
+      action?: ReactNode
+    }
+  ): JSX.Element
   /** A raised surface for one thing that stands apart, such as a preview. Lists need none. */
   export function Card(props: Box): JSX.Element
   /** The part of a view that scrolls, filling the height that is left. */
@@ -177,6 +228,19 @@ declare module "voss" {
     }
     render(): ReactNode
   }
+
+  export interface MarkdownProps {
+    children: string
+    /** Draws a picture of the text by its address. Without it only its description shows, because a baba reaches no network. */
+    picture?: (address: string, description: string) => ReactNode
+    /** Draws a code block, or leaves it to the usual form by returning nothing. `info` is what follows the three backticks. */
+    block?: (code: string, info: string) => ReactNode
+  }
+  /** Text written in Markdown, sized to stand in a `Section`. It runs no HTML, so it can come from anybody. */
+  export function Markdown(props: MarkdownProps): JSX.Element | null
+
+  /** Leads to another site in a new tab, or to another baba by its address in Voss. */
+  export function Link(props: { href: string; children?: ReactNode; className?: string }): JSX.Element
 
   export interface BarChartProps {
     /** What the values are, for the tooltip and for a screen reader. */
@@ -311,6 +375,40 @@ declare module "voss" {
   export function DialogHeader(props: ComponentProps<"div">): JSX.Element
   export function DialogTitle(props: ComponentProps<"h2">): JSX.Element
   export function DialogDescription(props: ComponentProps<"p">): JSX.Element
+
+  export interface FormField {
+    label: string
+    /** What it says when the form opens. */
+    value?: string
+    /** `line` by default. `short` has room for two lines, `long` for a text. */
+    kind?: "line" | "short" | "long"
+    /** A fixed choice in place of typing. */
+    options?: readonly {
+      value: string
+      label: string
+    }[]
+    /** Earlier values to pick from while typing. */
+    suggest?: readonly string[]
+  }
+  /** Asks for a few texts in a dialog and saves them. Open it by rendering it. */
+  export function Form<K extends string>(props: {
+    /** Names its draft, such as `ticket 12`. */
+    id: string
+    title: string
+    fields: Readonly<Record<K, FormField>>
+    action?: string
+    /**
+     * An error keeps the form open and shows its message. `was` holds what the fields said when the person began. When
+     * somebody else changed one since, return what it says now, and the person decides which text stays.
+     */
+    save: (
+      values: Record<K, string>,
+      was: Record<K, string>
+    ) => Promise<{
+      changed?: Partial<Record<K, string>>
+    } | void>
+    onClose: (saved: boolean) => void
+  }): JSX.Element
 
   /** A small panel beside its trigger. */
   export function Popover(props: {

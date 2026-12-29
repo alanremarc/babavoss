@@ -1,8 +1,7 @@
 // Show how the work went, one object at a time: a problem, a thread where it happened, a note or a Voss call.
 import { useRef } from "react"
-import type { ReactNode } from "react"
-import { Refresh, Screen, Text, field, mount, update, useDescription, useFrame, useResource, when } from "voss"
-import type { Patch } from "voss"
+import { Levels, Text, field, mount, update, useFrame, useResource, when } from "voss"
+import type { Shown } from "voss"
 import { tools } from "./tools.ts"
 import { problems } from "./calls.ts"
 import { CallFacts, Retention, VossCalls } from "./history.tsx"
@@ -13,8 +12,7 @@ import { Thread } from "./thread.tsx"
 import { recentDays, rowsOf, threadsOf } from "./timeline.ts"
 import { count, operation, outcome, reason } from "./wording.ts"
 
-type View = { title: string; name?: string; detail?: ReactNode; actions?: ReactNode; body: ReactNode }
-const levels = { "": "Diagnostics", problems: "All problems", notes: "Notes", calls: "Voss calls" }
+const views = { "": "Diagnostics", problems: "All problems", notes: "Notes", calls: "Voss calls" }
 
 function Diagnostics() {
   const frame = useFrame()
@@ -25,6 +23,11 @@ function Diagnostics() {
   const last = useRef(agents.data)
   if (agents.data) last.current = agents.data
   const found = agents.data ?? last.current
+  const failures = {
+    ...agents,
+    data: found,
+    error: agents.error && "Couldn’t read agent threads from T3 Code",
+  }
   // One moment per reading keeps every verdict consistent.
   const history = useResource(async () => ({ ...(await tools.history.list()), now: Date.now() }))
   const notes = useResource(() => tools.notes.list({}))
@@ -39,24 +42,25 @@ function Diagnostics() {
   const busy = agents.busy || history.busy || notes.busy
   const nothing = busy ? "" : "Nothing in the last " + range + " days"
 
-  const view = at("view") in levels ? (at("view") as keyof typeof levels) : ""
+  const view = at("view") in views ? (at("view") as keyof typeof views) : ""
   const all = at("show") === "all"
   const [problem, thread, note, call] = ["problem", "thread", "note", "id"].map(at) as [string, string, string, string]
   const showAll = () => update({ show: "all" }, true)
   const openThread = (id: string) => update({ thread: id })
 
-  function ofThread(): View {
+  function ofThread(): Shown {
     const failed = threads.get(thread)
     const left = (notes.data ?? []).filter((n) => n.thread === thread)
     return {
       title: failed?.title || left[0]?.title || (busy ? "" : "Untitled thread"),
       detail: failed && failed.harness + " · last failure " + when(failed.last),
+      reads: [failures, notes],
       body: <Thread problems={failed?.problems ?? []} notes={left} empty={nothing} />,
     }
   }
-  function ofCall(): View {
+  function ofCall(): Shown {
     const one = calls.find((c) => c.ID === call)
-    if (!one) return { title: "Voss call", detail: busy ? "" : "No longer in the history", body: null }
+    if (!one) return { title: "Voss call", detail: busy ? "" : "No longer in the history", reads: history }
     const label = outcome(one, now)
     const like = voss.find((p) => p.calls.includes(one))
     return {
@@ -67,110 +71,78 @@ function Diagnostics() {
           {label}
         </Text>
       ),
+      reads: history,
       body: <CallFacts call={one} like={at("operation") ? undefined : like} />,
     }
   }
-  function ofVossProblem(): View {
+  function ofVossProblem(): Shown {
     const one = voss.find((p) => p.operation === at("operation") && p.outcome === at("outcome"))
     const name = operation(at("operation"))
     return {
       title: reason(at("outcome")),
       name: reason(at("outcome")) + " · " + name,
       detail: one ? name + " · " + count(one.calls.length, "call") : name,
+      reads: history,
       body: one ? <ProblemCalls problem={one} days={days} all={all} onMore={showAll} /> : <p>{nothing}</p>,
     }
   }
-  function ofProblem(): View {
+  function ofProblem(): Shown {
     const one = found?.problems.find((p) => p.id === problem)
     return {
       title: one?.title ?? (busy ? "" : "Problem"),
       detail: one ? count(one.calls, "call") + " in " + count(one.spread, "thread") : nothing,
+      reads: failures,
       body: one && <ProblemThreads problem={one} days={days} all={all} onMore={showAll} onThread={openThread} />,
     }
   }
-  function ofNote(): View {
+  function ofNote(): Shown {
     const one = notes.data?.find((n) => n.id === note)
     return {
       title: "Note",
       detail: one ? when(one.at) : busy ? "" : "Closed",
       actions: one && <CloseNote id={one.id} onClosed={notes.refresh} />,
+      reads: notes,
       body: one && <NoteText note={one} onThread={openThread} />,
     }
   }
-  function ofView(): View {
+  function ofView(): Shown {
     if (view === "problems")
       return {
-        title: levels.problems,
+        title: views.problems,
         detail: "Last " + range + " days",
+        reads: [failures, history],
         body: <AllProblems rows={rows} empty={nothing} />,
       }
     if (view === "notes")
-      return { title: levels.notes, body: <Notes notes={notes.data ?? []} empty={busy ? "" : "None"} /> }
+      return { title: views.notes, reads: notes, body: <Notes notes={notes.data ?? []} empty={busy ? "" : "None"} /> }
     if (view === "calls")
       return {
-        title: levels.calls,
+        title: views.calls,
         actions: history.data && <Retention limit={history.data.limit} refresh={history.refresh} />,
+        reads: history,
         body: <VossCalls calls={calls} now={now} q={at("q")} all={all} onMore={showAll} empty={busy ? "" : "None"} />,
       }
     return {
-      title: levels[""],
+      title: views[""],
       detail: <Range value={range} />,
+      reads: [failures, history, notes],
       body: <Home rows={rows} notes={notes.data?.length} empty={nothing} />,
     }
   }
 
-  // The innermost object in the address is on the screen. Back takes it out, and the one around it returns.
-  const inside: [boolean, () => View, Patch][] = [
-    [true, ofView, { view: null, show: null, q: null }],
-    [!!problem, ofProblem, { problem: null, show: null }],
-    [!!at("operation"), ofVossProblem, { operation: null, outcome: null, show: null }],
-    [!!note, ofNote, { note: null }],
-    [!!call, ofCall, { id: null }],
-    [!!thread, ofThread, { thread: null }],
-  ]
-  const path = inside.filter(([open]) => open)
-  const [, current, out] = path.at(-1)!
-  const shown = current()
-  const above = path.at(-2)
-  // A note or a call can be opened by its address alone. Its list is still the level above.
-  const list = !view && above?.[1] === ofView ? (note ? "notes" : call ? "calls" : "") : ""
-  const back = above
-    ? {
-        label: list ? levels[list] : above[1]().title || levels[""],
-        onClick: () => update({ ...out, ...(list && { view: list }) }),
-      }
-    : view
-      ? { label: levels[""], onClick: () => update(out) }
-      : undefined
-  useDescription(frame, { title: shown.name ?? (shown.title || levels[""]) })
   return (
-    <Screen
+    <Levels
       id="project/diagnostics/diagnostics"
-      place={[view, problem, at("operation"), at("outcome"), note, call, thread].join(" ")}
-      title={shown.title}
-      detail={shown.detail}
-      back={back}
-      error={
-        agents.error && !view && !call && !at("operation")
-          ? "Couldn’t read agent threads from T3 Code"
-          : (history.error ?? notes.error)
-      }
-      actions={
-        <>
-          {shown.actions}
-          <Refresh
-            busy={busy}
-            onClick={() => {
-              agents.refresh()
-              history.refresh()
-              notes.refresh()
-            }}
-          />
-        </>
-      }
-    >
-      {shown.body}
-    </Screen>
+      levels={[
+        { show: ofView },
+        { fields: ["view"], open: !!view, leave: { show: null, q: null }, show: ofView },
+        { fields: ["problem"], leave: { show: null }, show: ofProblem },
+        { fields: ["operation", "outcome"], leave: { show: null }, show: ofVossProblem },
+        { fields: ["note"], list: { title: views.notes, at: { view: "notes" } }, show: ofNote },
+        { fields: ["id"], list: { title: views.calls, at: { view: "calls" } }, show: ofCall },
+        { fields: ["thread"], show: ofThread },
+      ]}
+    />
   )
 }
 mount(<Diagnostics />)

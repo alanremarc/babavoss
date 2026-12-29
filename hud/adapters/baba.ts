@@ -51,6 +51,32 @@ export function useDescription(frame: Frame, value: Description) {
   }, [frame, serialized])
 }
 
+/** Texts that are typed and not saved yet. They outlive the part that shows them. */
+const drafts = new Map<string, unknown>()
+/**
+ * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, and a function that drops the
+ * draft. While any draft is left, Voss asks before it closes the baba.
+ */
+export function useDraft<T>(id: string, initial: T): [value: T, keep: (next: T) => void, drop: () => void] {
+  const [, redraw] = useState(0)
+  function told() {
+    void voss.hud.dirty(drafts.size > 0)
+    redraw((n) => n + 1)
+  }
+  return [
+    drafts.has(id) ? (drafts.get(id) as T) : initial,
+    (next) => {
+      if (JSON.stringify(next) === JSON.stringify(initial)) drafts.delete(id)
+      else drafts.set(id, next)
+      told()
+    },
+    () => {
+      drafts.delete(id)
+      told()
+    },
+  ]
+}
+
 export interface Resource<T> {
   key: string
   data?: T

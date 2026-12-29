@@ -10,6 +10,8 @@ import OwnPart from "./examples/own-part.tsx"
 import ownPartCode from "./examples/own-part.tsx?raw"
 import Screen from "./examples/screen.tsx"
 import screenCode from "./examples/screen.tsx?raw"
+import Levels from "./examples/levels.tsx"
+import levelsCode from "./examples/levels.tsx?raw"
 import Reader from "./examples/reader.tsx"
 import readerCode from "./examples/reader.tsx?raw"
 import Stack from "./examples/stack.tsx"
@@ -26,6 +28,8 @@ import Scroll from "./examples/scroll.tsx"
 import scrollCode from "./examples/scroll.tsx?raw"
 import Prose from "./examples/prose.tsx"
 import proseCode from "./examples/prose.tsx?raw"
+import Markdown from "./examples/markdown.tsx"
+import markdownCode from "./examples/markdown.tsx?raw"
 import Code from "./examples/code.tsx"
 import codeCode from "./examples/code.tsx?raw"
 import Safe from "./examples/safe.tsx"
@@ -60,10 +64,14 @@ import Field from "./examples/field.tsx"
 import fieldCode from "./examples/field.tsx?raw"
 import SearchField from "./examples/search-field.tsx"
 import searchFieldCode from "./examples/search-field.tsx?raw"
+import Link from "./examples/link.tsx"
+import linkCode from "./examples/link.tsx?raw"
 import Refresh from "./examples/refresh.tsx"
 import refreshCode from "./examples/refresh.tsx?raw"
 import Dialog from "./examples/dialog.tsx"
 import dialogCode from "./examples/dialog.tsx?raw"
+import Form from "./examples/form.tsx"
+import formCode from "./examples/form.tsx?raw"
 import Popover from "./examples/popover.tsx"
 import popoverCode from "./examples/popover.tsx?raw"
 import Hint from "./examples/hint.tsx"
@@ -112,7 +120,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     },
   ],
   Layouts: [
-    { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen"], height: 380 },
+    {
+      id: "levels",
+      title: "Levels",
+      Example: Levels,
+      code: levelsCode,
+      names: ["Levels", "Level", "Shown"],
+      height: 380,
+    },
+    { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen", "Read"], height: 380 },
     { id: "reader", title: "Reader", Example: Reader, code: readerCode, names: ["Reader"], height: 380 },
   ],
   Arrangement: [
@@ -123,6 +139,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "card", title: "Card", Example: Card, code: cardCode, names: ["Card"] },
     { id: "scroll", title: "Scroll", Example: Scroll, code: scrollCode, names: ["Scroll"] },
     { id: "prose", title: "Prose", Example: Prose, code: proseCode, names: ["Prose"] },
+    { id: "markdown", title: "Markdown", Example: Markdown, code: markdownCode, names: ["Markdown"] },
     { id: "code", title: "Code", Example: Code, code: codeCode, names: ["Code"] },
     { id: "safe", title: "Safe", Example: Safe, code: safeCode, names: ["Safe"] },
   ],
@@ -157,9 +174,11 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       purpose: "Names the one control inside it. Input takes one line, Textarea several.",
     },
     { id: "search-field", title: "SearchField", Example: SearchField, code: searchFieldCode, names: ["SearchField"] },
+    { id: "link", title: "Link", Example: Link, code: linkCode, names: ["Link"] },
     { id: "refresh", title: "Refresh", Example: Refresh, code: refreshCode, names: ["Refresh"] },
   ],
   "On demand": [
+    { id: "form", title: "Form", Example: Form, code: formCode, names: ["Form", "FormField"] },
     {
       id: "dialog",
       title: "Dialog",

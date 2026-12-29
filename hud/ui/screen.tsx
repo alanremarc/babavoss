@@ -4,8 +4,19 @@ import type { KeyboardEvent, ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
+import { Refresh } from "./collection.tsx"
+import { Heading } from "./heading.tsx"
 import { Safe } from "./layout.tsx"
 import { Mark } from "./mark.tsx"
+
+/** What `useResource` returns, as far as a screen shows it. */
+export interface Read {
+  data?: unknown
+  error?: string
+  busy: boolean
+  waiting: boolean
+  refresh: () => void
+}
 
 type Place = { top: number; row: string }
 /** Where the person left each screen, so that coming back finds the same rows. */
@@ -20,7 +31,7 @@ export function Screen({
   detail,
   back,
   actions,
-  error,
+  reads,
   children,
 }: {
   /** The baba as `project/<package>/<name>`, for its mark on the first screen. */
@@ -31,9 +42,13 @@ export function Screen({
   /** The level above, by its name. The first screen has none. */
   back?: { label: string; onClick: () => void }
   actions?: ReactNode
-  error?: string
+  /** What the screen reads. It gets the refresh button, the progress and the errors. */
+  reads?: Read | readonly Read[]
   children?: ReactNode
 }) {
+  const all = reads ? ([reads].flat() as readonly Read[]) : []
+  // Two reads that fail for one reason say it once.
+  const errors = [...new Set(all.map((r) => r.error).filter(Boolean))]
   const pane = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const shown = useRef<string>(undefined)
@@ -80,7 +95,12 @@ export function Screen({
           ) : (
             <Mark id={id} className="ml-2.5 size-5" />
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {actions}
+            {!!all.length && (
+              <Refresh busy={all.some((r) => r.busy)} onClick={() => all.forEach((r) => !r.busy && r.refresh())} />
+            )}
+          </div>
         </div>
         <header className="px-2.5 pt-1 pb-3">
           <h1
@@ -92,9 +112,14 @@ export function Screen({
           </h1>
           {detail && <div className="text-base text-muted-foreground tabular-nums">{detail}</div>}
         </header>
-        {error && (
-          <p role="alert" className="px-2.5 pb-3 text-base text-destructive">
+        {errors.map((error) => (
+          <p key={error} role="alert" className="px-2.5 pb-3 text-base text-destructive">
             {error}
+          </p>
+        ))}
+        {all.some((r) => r.waiting) && all.every((r) => r.data === undefined) && (
+          <p role="status" className="px-2.5 pb-3 text-base text-muted-foreground">
+            Reading…
           </p>
         )}
         <Leave value={(row) => left.set(place, { top: pane.current!.scrollTop, row })}>
@@ -110,12 +135,15 @@ export function Screen({
 /** Related objects of one kind. `more` counts those not shown yet and opens them in place. */
 export function Rows({
   title,
+  action,
   empty,
   more = 0,
   onMore,
   children,
 }: {
   title?: string
+  /** A control for the group, such as a small button that adds to it. */
+  action?: ReactNode
   /** Said in place of the rows when there are none. */
   empty?: string
   more?: number
@@ -134,10 +162,10 @@ export function Rows({
     next.current = undefined
     row.focus({ preventScroll: true })
   })
-  if (none && !empty) return null
+  if (none && !empty && !action) return null
   return (
     <section ref={section} aria-label={title} className="min-w-0">
-      {title && <h2 className="px-2.5 pb-1 text-xs font-medium tracking-normal text-subtle-foreground">{title}</h2>}
+      {title && <Heading title={title} action={action} className="px-2.5 pb-1" />}
       {none ? <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p> : children}
       {more > 0 && (
         <Button
@@ -156,7 +184,7 @@ export function Rows({
   )
 }
 
-/** One object by its name and the fact that decides whether to open it. */
+/** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
 export function Row({
   id,
   title,
@@ -169,9 +197,28 @@ export function Row({
   /** Tells apart objects with similar names. */
   detail?: string
   value?: ReactNode
-  onOpen: () => void
+  onOpen?: () => void
 }) {
   const leave = useContext(Leave)
+  const text = (
+    <span className="grid min-w-0 flex-1">
+      {/* A name is often a sentence, and its end tells it from the next one. */}
+      <span className={cn("[overflow-wrap:anywhere]", onOpen && "line-clamp-2 font-medium")} title={title}>
+        {title}
+      </span>
+      {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
+    </span>
+  )
+  const fact = value !== undefined && (
+    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{value}</span>
+  )
+  if (!onOpen)
+    return (
+      <div className="flex min-h-7 items-baseline gap-4 px-2.5 py-1 text-base select-text">
+        {text}
+        {fact}
+      </div>
+    )
   return (
     <button
       type="button"
@@ -182,29 +229,26 @@ export function Row({
       }}
       className={cn(
         "flex w-full items-center gap-2 rounded-2xl pr-1.5 pl-2.5 text-left text-base outline-offset-[-2px] hover:bg-muted pointer-coarse:min-h-11",
-        detail ? "min-h-11 py-1" : "min-h-8.5"
+        detail ? "min-h-11 py-1" : "min-h-8.5 py-1.5"
       )}
     >
-      <span className="grid min-w-0 flex-1">
-        <span className="truncate font-medium" title={title}>
-          {title}
-        </span>
-        {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
-      </span>
-      {value !== undefined && <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{value}</span>}
+      {text}
+      {fact}
       <ChevronRight aria-hidden className="size-3.5 shrink-0 text-subtle-foreground" />
     </button>
   )
 }
 
-/** The attributes of the object on the screen. */
+/** The attributes of the object on the screen. A quiet `Select` among them reads like the other values. */
 export function Facts({ rows }: { rows: Readonly<Record<string, ReactNode>> }) {
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5 px-2.5 text-base">
       {Object.entries(rows).map(([name, value]) => (
         <div key={name} className="contents">
           <dt className="text-muted-foreground">{name}</dt>
-          <dd className="tabular-nums select-text [overflow-wrap:anywhere]">{value}</dd>
+          <dd className="tabular-nums select-text [overflow-wrap:anywhere] [&_[data-slot=select-trigger]]:h-5 [&_[data-slot=select-trigger]]:text-foreground pointer-coarse:[&_[data-slot=select-trigger]]:h-10">
+            {value}
+          </dd>
         </div>
       ))}
     </dl>
