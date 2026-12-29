@@ -49,7 +49,7 @@ A project registration starts with a native directory choice. The host returns a
 | Reload | Restore tab-local addresses and load the active document. The other open documents load once it is on screen. |
 | Lock | Revoke browser access and clear the open stack. |
 
-Entries keep the order in which they were opened. The avatar starts in the lower left corner. Dragging it changes its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
+Entries keep the order in which they were opened. Each shows its baba’s avatar and its title, plus its project or worktree when that differs from the current one. The avatar starts in the lower left corner. Dragging it changes its remembered position. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
 
 ## Switching
 

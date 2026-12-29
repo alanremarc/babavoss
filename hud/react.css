@@ -9,7 +9,7 @@
 
 /* The floating avatar rests in the lower left corner, so a leading column ends above it. */
 @utility avatar-room {
-  padding-bottom: 3.75rem;
+  @apply pb-15 pointer-coarse:pb-17;
 }
 
 @utility scroll-fade {

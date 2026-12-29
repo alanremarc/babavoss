@@ -186,7 +186,7 @@ function Home() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="hidden size-8 shrink-0 text-muted-foreground sm:flex"
+                      className="ml-0.5 hidden size-8 shrink-0 text-muted-foreground sm:flex"
                       aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                       aria-expanded={!collapsed}
                       hint={collapsed ? "Expand sidebar" : "Collapse sidebar"}

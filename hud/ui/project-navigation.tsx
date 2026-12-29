@@ -33,7 +33,7 @@ export function ProjectPath({ path, readFolder }: { path: string; readFolder: (p
     }
   }, [path])
   return (
-    <div className="flex h-7 min-w-0 items-center px-2.5 text-xs text-subtle-foreground">
+    <div className="flex h-9 min-w-0 items-center px-2.5 text-xs text-subtle-foreground">
       {folder && (
         <Popover>
           <PopoverTrigger asChild>

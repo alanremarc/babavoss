@@ -79,11 +79,11 @@ export function ActionMenu({
         <ContextMenu.Portal>
           <ContextMenu.Content
             collisionPadding={8}
-            className="z-[80] min-w-44 max-w-[90vw] overflow-auto rounded-2xl space-y-px border bg-popover p-1 text-sm text-popover-foreground shadow-popover max-h-(--radix-context-menu-content-available-height)"
+            className="z-[80] min-w-44 max-w-[90vw] overflow-auto rounded-[1.125rem] border bg-popover p-1 text-sm text-popover-foreground shadow-popover max-h-(--radix-context-menu-content-available-height)"
           >
             {menu.map(({ label, icon: Icon, run, divider }) => (
               <div key={label} role="presentation">
-                {divider && <ContextMenu.Separator className="h-0.5" />}
+                {divider && <ContextMenu.Separator className="mx-2.5 my-1 h-px bg-border-subtle" />}
                 <ContextMenu.Item
                   className="flex min-h-7 cursor-default items-center gap-2 rounded-full px-2.5 outline-none select-none data-highlighted:bg-accent pointer-coarse:min-h-10"
                   onSelect={run}
