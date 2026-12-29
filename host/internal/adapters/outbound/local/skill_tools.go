@@ -186,7 +186,11 @@ func (a *Apps) directory(scope, tree string) []directoryItem {
 }
 
 func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt string, input json.RawMessage) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
+	limit := 10 * time.Second
+	if t.Source.Kind == "command" {
+		limit = 35 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	op, ok := a.tools[t.Scope+"/"+t.Name]
 	if !ok || op.tool.Version != t.Version {
@@ -201,7 +205,7 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 	}
 	t = op.tool
 	var root string
-	if tree != "" || t.Source.Kind == "tracked" || t.Source.Kind == "threads" {
+	if tree != "" || t.Source.Kind == "tracked" || t.Source.Kind == "threads" || t.Source.Kind == "command" {
 		project := t.Scope
 		if project == "project" {
 			project = projectName(a.Root)
@@ -217,6 +221,8 @@ func (a *Apps) Execute(parent context.Context, t domain.Tool, tree, attempt stri
 		source = a.directory(t.Scope, tree)
 	case "github":
 		source, err = githubSnapshot(ctx, t.Source, input)
+	case "command":
+		source, err = commandResult(ctx, root, t.Source.Run, input)
 	case "audit":
 		if a.Audit == nil {
 			return nil, domain.ErrSourceUnavailable

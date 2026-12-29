@@ -43,14 +43,25 @@ type Apps struct {
 
 var slug = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
-type location struct{ scope, dir string }
+type location struct{ scope, dir, project string }
+
+// The folders of a project that hold packages.
+var packageFolders = []string{"examples", "skills", ".agents/skills"}
 
 // The code of a baba can come from its whole project. Personal skills are a project of their own.
 func (l location) root() string {
 	if l.scope == "personal" {
 		return l.dir
 	}
-	return filepath.Dir(l.dir)
+	return l.project
+}
+
+// folder names the place of the packages, as a person sees it in the project.
+func (l location) folder() string {
+	if l.scope == "personal" {
+		return "skills"
+	}
+	return strings.TrimPrefix(l.dir, l.project+string(filepath.Separator))
 }
 
 // titled reads a folder name as words, for a baba that has no title of its own.
@@ -76,10 +87,10 @@ func DiscoverPersonal(data string) (*Apps, error) {
 }
 
 func discover(root, data string) (*Apps, error) {
-	locations := []location{{"personal", filepath.Join(data, "skills")}}
+	locations := []location{{"personal", filepath.Join(data, "skills"), ""}}
 	addProject := func(scope, folder string) {
-		for _, name := range []string{"examples", "skills"} {
-			locations = append(locations, location{scope, filepath.Join(folder, name)})
+		for _, name := range packageFolders {
+			locations = append(locations, location{scope, filepath.Join(folder, name), folder})
 		}
 	}
 	if root != "" {
@@ -163,7 +174,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					ToolVersion: binding.version,
 					Checkout:    binding.Checkout,
 					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Views: namedViews(dir),
-					Folder: filepath.ToSlash(filepath.Join(filepath.Base(loc.dir), pkg.Name(), "babas", entry.Name())),
+					Folder: filepath.ToSlash(filepath.Join(loc.folder(), pkg.Name(), "babas", entry.Name())),
 				}
 				if loc.scope == "project" {
 					baba.Project = projectName(root)

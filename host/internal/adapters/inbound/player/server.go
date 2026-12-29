@@ -214,7 +214,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		if id == domain.HomeID {
 			permissions += " allow-popups allow-popups-to-escape-sandbox"
 		}
-		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; img-src data: blob: "+origin+"; font-src "+origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; img-src data: blob: "+origin+"; media-src data: blob:; font-src "+origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
 		w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
 		w.Write(b)
 	})

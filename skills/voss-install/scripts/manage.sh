@@ -201,7 +201,7 @@ project() {
   if [[ "$1" == add ]]; then
     [[ ${3:-} == /* && -d "$3" ]] || fail "Expected an absolute project directory"
     dir=$(cd -P "$3" && pwd)
-    [[ -d "$dir/skills" || -d "$dir/examples" ]] || fail "Missing skills or examples directory"
+    [[ -d "$dir/skills" || -d "$dir/.agents/skills" || -d "$dir/examples" ]] || fail "Missing skills, .agents/skills or examples directory"
     mkdir -p "$data/projects"
     ! exists "$link" || fail "Scope already registered"
     ln -s "$dir" "$link"

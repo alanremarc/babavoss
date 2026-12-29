@@ -63,10 +63,11 @@ type Source =
   | { kind: "notes" | "note" | "close" }
   | { kind: "threads"; output: Record<string, string>; command: Record<string, string> }
   | { kind: "tracked"; roots: string[]; suffix: string }
+  | { kind: "command"; run: string[]; write?: boolean }
   | { kind: "directory" }
   | { kind: "none" }
 export type DirectoryItem = { id: string; path: string; title: string; folder: string }
-type Snapshot<S> = S extends { kind: "github" }
+type Snapshot<S> = S extends { kind: "github" | "command" }
   ? unknown
   : S extends { kind: "audit" }
     ? { limit: number; items: Invocation[] }

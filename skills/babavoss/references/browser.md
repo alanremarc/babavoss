@@ -10,7 +10,7 @@ Before handing over, check a fresh opening and both directions of browser histor
 
 | Installation | Folder | Address |
 | --- | --- | --- |
-| Checkout of Voss, or a registered project | `skills/<package>/babas/<name>/` or `examples/<package>/babas/<name>/` | `/<project>/<name>` |
+| Checkout of Voss, or a registered project | `<package>/babas/<name>/` under `skills/`, `.agents/skills/` or `examples/` | `/<project>/<name>` |
 | Personal | `skills/<package>/babas/<name>/` in the user data directory | `/personal/<name>` |
 
 A baba is a `main.tsx` in that folder. Voss compiles it each time it opens, so reload after an edit and restart Voss only for a new folder. `views.json` is optional. Baba names are unique within a project. Open a sibling with `./<name>`. For the installed player, `~/.local/bin/voss list` shows the scopes and URLs. Register trusted projects through voss-install.
@@ -33,9 +33,9 @@ A folder with an `index.html` is served as it is, together with public files und
 
 ## Skill tools in this checkout
 
-Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, or `github` with a fixed repository and GET endpoint. An observer can name an empty-input read and select another with `observeWhen`. Audit history, retention, sealed data, agent threads and notes need separate grants. Keep writes out of observers.
+Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, `github` with a fixed repository and GET endpoint, or `command` with `run: ["bun", "<path from the project>"]`, a program that gets the input as JSON on its standard input and prints JSON. Set `write: true` when it changes something. Let it print a refusal as a result, because a failed run only says that the source is unavailable. An observer can name an empty-input read and select another with `observeWhen`. Commands, audit history, retention, sealed data, agent threads and notes need separate grants. Keep writes out of observers.
 
-Only build reviewed skill code. The build imports the authoring module with local privileges. For a trusted development package, run `bun run build:tools --checkout examples/<package>` to generate and approve that version. Use `bun run build:tools examples/<package>` to generate without approval. Restart the player after updating tools. Registered projects require independent grants in private storage.
+Only build reviewed skill code. The build imports the authoring module with local privileges. For a trusted development package, run `bun run build:tools --checkout examples/<package>` to generate and approve that version. Use `bun run build:tools examples/<package>` to generate without approval. Restart the player after updating tools. Registered projects require independent grants in private storage. From this checkout `bun run build:tools --grant <data directory> <project> <package folder> [command]` builds such a package and grants it there.
 
 Import `{ tools }` from `../../dist/client.ts` in the baba. For example, `await tools.promptware.files({ file: "AGENTS.md" })` invokes the same contract as `voss repository promptware files --file AGENTS.md`. Keep tool implementations out of the web bundle.
 

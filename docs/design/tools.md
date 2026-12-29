@@ -86,6 +86,8 @@ Each authorized or rejected call records an attempt in the private store. The en
 
 ## Extended sources and effects
 
+A `command` source runs a program of the project and hands its JSON result to the handler. The declaration fixes the whole argument list. The host starts it without a shell in the project folder, or in the selected worktree, and writes the validated input to its standard input as JSON. A run ends after 30 seconds or 5 MB of output. A program that fails, or prints something other than JSON, leaves the source unavailable. `write: true` declares an effect outside Voss. The program has the privileges of the desktop user, and it can change after the grant, because the package digest covers the declaration alone. Its grant `<package>.command.sha256` therefore expresses trust in the project folder. No observer can use this source.
+
 A fixed GitHub GET endpoint belongs to the reviewed skill. The host fixes the service origin and read method and interpolates only a validated positive numeric ID. The skill projects the response into its output contract. Observers select an approved read by the presence or exact value of a framing field, with an explicit default. No observer can request a write.
 
 An audit snapshot is scoped by installation. Access to audit reads, retention changes, sealed revisions, agent threads and notes uses additional sibling grant files named `<package>.<capability>.sha256` for `audit`, `retention`, `sealed`, `threads` and `notes`. The development build explicitly selects these grants per package. Registered projects cannot inherit them.

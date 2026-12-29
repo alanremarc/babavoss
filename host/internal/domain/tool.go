@@ -34,6 +34,9 @@ type Source struct {
 	Suffix         string
 	// Named patterns for the output and the command of a failed agent call.
 	Output, Command map[string]string
+	// The program of a command source with its arguments.
+	Run   []string
+	Write bool
 }
 
 type Tool struct {
@@ -50,7 +53,7 @@ var toolPart = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
 func (s Source) Capability() string {
 	switch s.Kind {
-	case "audit", "retention", "threads":
+	case "audit", "retention", "threads", "command":
 		return s.Kind
 	case "notes", "note", "close":
 		return "notes"
@@ -61,7 +64,7 @@ func (s Source) Capability() string {
 }
 
 func (s Source) Writes() bool {
-	return s.Kind == "append" || s.Kind == "retention" || s.Kind == "note" || s.Kind == "close"
+	return s.Kind == "command" && s.Write || s.Kind == "append" || s.Kind == "retention" || s.Kind == "note" || s.Kind == "close"
 }
 
 // Patterns ignore case and treat every line as one. They run in linear time, whatever the text.
@@ -111,6 +114,13 @@ func (t Tool) Valid() bool {
 		return !t.CLI && !t.Checkout
 	case "directory", "none":
 		return true
+	case "command":
+		for _, arg := range t.Source.Run {
+			if arg == "" || strings.IndexByte(arg, 0) >= 0 {
+				return false
+			}
+		}
+		return len(t.Source.Run) > 0
 	case "tracked":
 		for _, root := range t.Source.Roots {
 			if !fs.ValidPath(root) || root == "." || strings.IndexByte(root, 0) >= 0 {

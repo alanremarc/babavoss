@@ -1,7 +1,8 @@
-// Bounded read commands for Git and GitHub.
+// Bounded commands for Git, GitHub and the programs of a project.
 package local
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -52,6 +53,36 @@ func githubSnapshot(ctx context.Context, s domain.Source, input json.RawMessage)
 	data, err := bounded(stdout, 5<<20)
 	if err != nil {
 		stdout.Close()
+	}
+	wait := cmd.Wait()
+	if err != nil {
+		return nil, err
+	}
+	if wait != nil || !json.Valid(data) {
+		return nil, domain.ErrSourceUnavailable
+	}
+	return data, nil
+}
+
+// commandResult runs a declared program in the project. Its input arrives on standard input, never as an argument.
+func commandResult(ctx context.Context, root string, run []string, input json.RawMessage) (json.RawMessage, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, run[0], run[1:]...)
+	cmd.Dir = root
+	cmd.Stdin = bytes.NewReader(input)
+	// A program that leaves a child behind must not hold the call open.
+	cmd.WaitDelay = time.Second
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err = cmd.Start(); err != nil {
+		return nil, err
+	}
+	data, err := bounded(stdout, 5<<20)
+	if err != nil {
+		cancel()
 	}
 	wait := cmd.Wait()
 	if err != nil {

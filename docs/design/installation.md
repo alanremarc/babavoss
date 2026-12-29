@@ -13,7 +13,7 @@ The desktop supervisor manages Voss itself. The proposed [tool process supervisi
 
 ## Registry
 
-The instance discovers personal applications under `skills/<package>/babas/<name>/`. Links in `projects/<scope>` identify registered directories. Each contributes packages under `skills/` and `examples/`. The URL uses the registration name. A missing directory leaves its links unresolved.
+The instance discovers personal applications under `skills/<package>/babas/<name>/`. Links in `projects/<scope>` identify registered directories. Each contributes packages under `skills/`, `.agents/skills/` and `examples/`. The URL uses the registration name. A missing directory leaves its links unresolved.
 
 Registration names contain lowercase ASCII letters and digits separated by single hyphens. The names `personal`, `project` and `settings` are reserved. Registration never overwrites an existing name. Home can add a folder with no babas. Adding a project updates the running registry while preserving existing document handles.
 

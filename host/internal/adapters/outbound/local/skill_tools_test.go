@@ -57,3 +57,40 @@ func TestIndependentToolGrant(t *testing.T) {
 		t.Fatal("grant survived code change", err)
 	}
 }
+
+func TestCommandNeedsItsOwnGrant(t *testing.T) {
+	root, data := t.TempDir(), t.TempDir()
+	const declared = `{"format":1,"code":"globalThis.__skill={tools:{'deck.save':{run:(input,s)=>s.said+input.name}}}","tools":{"deck.save":{"description":"save","input":{"name":"string"},"output":"string","source":{"kind":"command","run":["sh","save.sh"],"write":true},"babas":["deck"],"cli":true}},"babas":{"deck":{"title":"Deck"}}}`
+	pin := fmt.Sprintf("%x", sha256.Sum256([]byte(declared)))
+	writeFixture(t, filepath.Join(root, ".agents/skills/cards/dist/tools.json"), declared)
+	writeFixture(t, filepath.Join(root, ".agents/skills/cards/babas/deck/main.tsx"), "")
+	writeFixture(t, filepath.Join(root, "save.sh"), `read -r input; echo "$input" > saved; echo '{"said":"kept "}'`)
+	if os.Mkdir(filepath.Join(data, "projects"), 0700) != nil || os.Symlink(root, filepath.Join(data, "projects", "studio")) != nil {
+		t.Fatal("registration")
+	}
+	grant := filepath.Join(data, "grants/studio/skills/cards")
+	writeFixture(t, grant+".sha256", pin)
+	apps, err := DiscoverPersonal(data)
+	if err != nil || len(apps.List()) != 1 || apps.List()[0].Folder != ".agents/skills/cards/babas/deck" {
+		t.Fatal(err, apps.List())
+	}
+	if len(apps.Tools("studio")) != 0 {
+		t.Fatal("a package grant alone allowed a command")
+	}
+	writeFixture(t, grant+".command.sha256", pin)
+	if apps, err = DiscoverPersonal(data); err != nil || len(apps.Tools("studio")) != 1 {
+		t.Fatal(err)
+	}
+	tool := apps.Tools("studio")[0]
+	result, err := apps.Execute(t.Context(), tool, "", "test", json.RawMessage(`{"name":"$(id)"}`))
+	saved, _ := os.ReadFile(filepath.Join(root, "saved"))
+	if err != nil || string(result) != `"kept $(id)"` || string(saved) != `{"name":"$(id)"}`+"\n" {
+		t.Fatal(err, string(result), string(saved))
+	}
+	for _, script := range []string{"exit 1", "echo no", "head -c 6000000 /dev/zero"} {
+		writeFixture(t, filepath.Join(root, "save.sh"), script)
+		if _, err := apps.Execute(t.Context(), tool, "", "test", json.RawMessage(`{"name":"a"}`)); err == nil {
+			t.Fatal("accepted", script)
+		}
+	}
+}

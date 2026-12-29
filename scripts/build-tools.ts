@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 import type { Contract, Package } from "../hud/contracts/tools.ts"
 
 /** A source that needs a grant beyond the one for its package. */
-export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes"
+export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes" | "command"
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 function typeOf(shape: Contract["output"]): string {
@@ -50,12 +50,16 @@ ${Array.from(groups, ([group, lines]) => '  "' + group + '": {\n' + lines.join("
 `
 }
 
-export async function buildTools(folder: string, checkout = false, capabilities: Capability[] = []) {
+/** Where an approval is written. Without one the package is only generated. */
+type Grant = { grants: string; scope: string }
+const checkoutGrant: Grant = { grants: resolve("dist/grants"), scope: "project" }
+
+export async function buildTools(folder: string, grant?: Grant, capabilities: Capability[] = []) {
   const dir = resolve(folder)
   const pkg = basename(dir)
   if (!slug.test(pkg)) throw Error("Invalid package name")
   const area = basename(dirname(dir))
-  if (checkout && (!["examples", "skills"].includes(area) || dirname(dirname(dir)) !== process.cwd()))
+  if (grant === checkoutGrant && (!["examples", "skills"].includes(area) || dirname(dirname(dir)) !== process.cwd()))
     throw Error("Expected a checkout skill")
   const entry = join(dir, "tools/index.ts")
   const definition: Package = (await import(pathToFileURL(entry).href)).default
@@ -87,8 +91,8 @@ export async function buildTools(folder: string, checkout = false, capabilities:
   await mkdir(out, { recursive: true })
   await writeFile(join(out, "tools.json"), manifest)
   await writeFile(join(out, "client.ts"), binding)
-  if (checkout) {
-    const grants = resolve("dist/grants/project", area)
+  if (grant) {
+    const grants = join(grant.grants, grant.scope, area)
     await mkdir(grants, { recursive: true })
     for (const suffix of ["", ...capabilities.map((c) => "." + c)])
       await writeFile(join(grants, pkg + suffix + ".sha256"), digest + "\n")
@@ -103,9 +107,17 @@ const approved: Record<string, Capability[]> = {
 }
 if (import.meta.main) {
   const args = process.argv.slice(2)
-  const checkout = args[0] === "--checkout"
-  if (checkout) args.shift()
-  if (!args.length)
-    for (const [folder, capabilities] of Object.entries(approved)) await buildTools(folder, true, capabilities)
-  for (const folder of args) await buildTools(folder, checkout)
+  if (args[0] === "--grant") {
+    const [, data, scope, folder, ...capabilities] = args
+    if (!data || !scope || !slug.test(scope) || !folder || capabilities.some((c) => c !== "command"))
+      throw Error("Expected --grant <data directory> <project> <package folder> [command]")
+    await buildTools(folder, { grants: join(resolve(data), "grants"), scope }, capabilities as Capability[])
+  } else {
+    const grant = args[0] === "--checkout" ? checkoutGrant : undefined
+    if (grant) args.shift()
+    if (!args.length)
+      for (const [folder, capabilities] of Object.entries(approved))
+        await buildTools(folder, checkoutGrant, capabilities)
+    for (const folder of args) await buildTools(folder, grant)
+  }
 }

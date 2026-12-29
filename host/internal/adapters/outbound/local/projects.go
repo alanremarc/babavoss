@@ -100,7 +100,7 @@ func (a *Apps) previewProject(ctx context.Context, folder string) (*domain.Proje
 
 func scanProject(name, root string) (*Apps, error) {
 	var folders []location
-	for _, part := range []string{"examples", "skills"} {
+	for _, part := range packageFolders {
 		path := filepath.Join(root, part)
 		info, err := os.Stat(path)
 		if errors.Is(err, os.ErrNotExist) {
@@ -109,7 +109,7 @@ func scanProject(name, root string) (*Apps, error) {
 		if err != nil || !info.IsDir() {
 			return nil, errors.New("The project’s " + part + " path must be a readable directory")
 		}
-		folders = append(folders, location{name, path})
+		folders = append(folders, location{name, path, root})
 	}
 	apps, err := scan("", "", folders)
 	if err != nil {
