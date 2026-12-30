@@ -1,6 +1,7 @@
 // Mount a React baba against the host-injected SDK, keeping navigation and reads scoped to its document.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { move } from "../core/moves.ts"
+import { isPage } from "../core/view-path.ts"
 import type { BrowserSDK, Description, Frame, Patch } from "../contracts/sdk.ts"
 import type { Client, Package } from "../contracts/tools.ts"
 
@@ -63,6 +64,36 @@ const drafts = new Map<string, unknown>()
 const settled = new Map<string, string>()
 /** What the source of each draft said last. A save takes a while, and the source can speak meanwhile. */
 const sources = new Map<string, string>()
+/** The last answers of the reads, for a baba that is the page itself. */
+const answers = new Map<string, unknown>()
+// Such a baba leaves the screen as a whole. Its drafts and answers wait in the tab, so the next opening draws at once.
+const isWhole = isPage(location.pathname)
+if (isWhole) {
+  const keep = (name: string, map: Map<string, unknown>) => {
+    const place = name + " " + location.pathname
+    for (const [id, value] of Object.entries(JSON.parse(sessionStorage.getItem(place) ?? "{}"))) map.set(id, value)
+    return (left: [string, unknown][]) => {
+      try {
+        if (left.length) sessionStorage.setItem(place, JSON.stringify(Object.fromEntries(left)))
+        else sessionStorage.removeItem(place)
+      } catch {
+        // Too much for the tab. The next opening reads again.
+        sessionStorage.removeItem(place)
+      }
+    }
+  }
+  const [keepDrafts, keepAnswers] = [keep("voss.drafts", drafts), keep("voss.answers", answers)]
+  if (drafts.size) void voss.hud.dirty(true)
+  // Locking leaves nothing behind.
+  window.addEventListener("voss:forget", () => {
+    drafts.clear()
+    answers.clear()
+  })
+  window.addEventListener("pagehide", () => {
+    keepAnswers([...answers].slice(-40))
+    keepDrafts([...drafts].filter(([id]) => !settled.has(id)))
+  })
+}
 /** Counts the saves, because a read that began before one brings what was there before it. */
 let saves = 0
 export interface DraftState<T> {
@@ -135,7 +166,13 @@ export interface Resource<T> {
 export function useResource<T>(load: (() => Promise<T>) | "" | false | null | undefined, key = "default") {
   const [reload, setReload] = useState(0)
   const wanted = !!load
-  const [result, setResult] = useState<Resource<T>>({ key, busy: wanted, waiting: false })
+  // Two reads can share a key, so the text of the read tells them apart.
+  const name = isWhole && load ? key + " " + load : ""
+  const known = () => answers.get(name) as T | undefined
+  const [result, setResult] = useState<Resource<T>>(() => ({ key, data: known(), busy: wanted, waiting: false }))
+  useEffect(() => {
+    if (isWhole && answers.has(name)) window.dispatchEvent(new Event("voss:drawn"))
+  }, [])
   const read = useEffectEvent(async () => (load as () => Promise<T>)())
   const staleAt = useRef(Infinity)
   const again = useRef(false)
@@ -158,7 +195,7 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
     setResult((old) =>
       old.key === key && old.busy
         ? old
-        : { key, data: old.key === key ? old.data : undefined, busy: true, waiting: false }
+        : { key, data: old.key === key ? old.data : known(), busy: true, waiting: false }
     )
     // Controls reflect busy immediately. Only slower reads need a visible progress label.
     const timer = setTimeout(() => setResult((old) => ({ ...old, waiting: true })), 180)
@@ -171,6 +208,10 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
         again.current = before !== saves && !again.current
         if (again.current) return setReload((n) => n + 1)
         staleAt.current = Date.now() + 30000
+        if (name) {
+          answers.delete(name)
+          answers.set(name, data)
+        }
         setResult({ key, data, busy: false, waiting: false })
       } catch (err) {
         if (!current) return
@@ -187,7 +228,7 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
       clearTimeout(timer)
     }
   }, [key, reload, wanted])
-  const state: Resource<T> = result.key === key ? result : { key, busy: wanted, waiting: false }
+  const state: Resource<T> = result.key === key ? result : { key, data: known(), busy: wanted, waiting: false }
   return {
     data: state.data,
     error: state.error,

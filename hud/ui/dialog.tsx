@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react"
 import { Bias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Button } from "./button.tsx"
+import { overlay } from "./layer.ts"
 
 /** A question or a small form over the page. */
 function Dialog({ ...props }: { open?: boolean; onOpenChange?: (open: boolean) => void; children?: React.ReactNode }) {
@@ -37,7 +38,7 @@ function DialogContent({
   onCloseAutoFocus?: (event: Event) => void
 }) {
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={overlay()}>
       <DialogOverlay className={cn(FADE, "bg-black/40 dark:bg-black/60")} />
       <DialogPrimitive.Content
         data-slot="dialog-content"

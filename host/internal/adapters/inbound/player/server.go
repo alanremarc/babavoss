@@ -4,9 +4,12 @@ package player
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	htmltext "html"
 	"io"
 	"io/fs"
 	"mime"
@@ -14,9 +17,11 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/host/internal/ports"
@@ -111,7 +116,11 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		h := w.Header()
 		h.Set("Content-Security-Policy", h.Get("Content-Security-Policy")+"; style-src 'self' 'nonce-"+nonce+"'")
 		h.Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, strings.Replace(string(html), "__STYLE_NONCE__", nonce, 1))
+		place := ""
+		if access.Valid(credential(r)) {
+			place = string(position(r.Context(), p))
+		}
+		io.WriteString(w, strings.NewReplacer("__STYLE_NONCE__", nonce, "__POSITION__", htmltext.EscapeString(place)).Replace(string(html)))
 	}
 	mux.HandleFunc("GET /{$}", shell)
 	view := func(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +138,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 	mux.HandleFunc("GET /_/ui.css", serve("ui/voss.css"))
 	mux.HandleFunc("GET /_/player.js", serve("dist/player.js"))
 	mux.HandleFunc("GET /_/inter.woff2", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		serve("dist/inter.woff2")(w, r)
 	})
@@ -174,7 +184,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(entries())
 	})
-	mux.HandleFunc("POST /_/api/run", func(w http.ResponseWriter, r *http.Request) {
+	run := func(w http.ResponseWriter, r *http.Request, allowed func(op string) bool) {
 		var req domain.Request
 		// The largest input of a tool, with room for the request around it.
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 5<<20)).Decode(&req); err != nil {
@@ -185,6 +195,10 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			http.Error(w, "invalid request", 400)
 			return
 		}
+		if !allowed(req.Op) {
+			http.Error(w, "HUD only", 403)
+			return
+		}
 		v, e := p.Run(r.Context(), req)
 		if e != nil {
 			http.Error(w, e.Error(), 400)
@@ -192,6 +206,52 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(v)
+	}
+	mux.HandleFunc("POST /_/api/run", func(w http.ResponseWriter, r *http.Request) {
+		run(w, r, func(string) bool { return true })
+	})
+	mux.HandleFunc("POST /_/page/run", func(w http.ResponseWriter, r *http.Request) {
+		run(w, r, func(op string) bool { return pageOps[op] })
+	})
+	script, _ := fs.ReadFile(files, "dist/page.js")
+	sum := sha256.Sum256(script)
+	scriptPath := "/_/page-" + hex.EncodeToString(sum[:8]) + ".js"
+	mux.HandleFunc("GET "+scriptPath, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write(script)
+	})
+	mux.HandleFunc("GET /_/page-wait.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css")
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	})
+	mux.HandleFunc("GET /~/{scope}/{baba}", func(w http.ResponseWriter, r *http.Request) {
+		if !access.Valid(credential(r)) {
+			shell(w, r)
+			return
+		}
+		list := entries()
+		at := slices.IndexFunc(list, func(e entry) bool { return e.Path == strings.TrimPrefix(r.URL.Path, "/~") })
+		if at < 0 {
+			http.NotFound(w, r)
+			return
+		}
+		app := list[at]
+		document, err := p.Asset(app.ID, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		shown := strings.Join(append([]string{""}, p.Origins(app.ID)...), " ")
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; connect-src "+origin+"/_/page/run "+origin+"/_/logout; img-src data: blob: "+origin+shown+"; media-src data: blob: "+origin+shown+"; frame-src data: blob:"+shown+"; font-src "+origin+"; frame-ancestors 'none'; base-uri 'self'; form-action 'none'")
+		// The browser may keep the page for Back and Forward.
+		h.Set("Cache-Control", "private, no-cache")
+		h.Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(asPage(document, app.Source, scriptPath, map[string]any{"id": app.ID, "apps": list, "position": position(r.Context(), p)}))
 	})
 	mux.HandleFunc("GET /_/app/{handle}/{file...}", func(w http.ResponseWriter, r *http.Request) {
 		handlesMu.RLock()
@@ -249,7 +309,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 				return
 			}
 		}
-		if strings.HasPrefix(r.URL.Path, "/_/api/") {
+		if strings.HasPrefix(r.URL.Path, "/_/api/") || strings.HasPrefix(r.URL.Path, "/_/page/") {
 			bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !equal(bearer, token) && !access.Valid(credential(r)) {
 				http.Error(w, "Request access to Voss", 401)

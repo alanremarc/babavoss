@@ -11,20 +11,15 @@ import { useScrollFade } from "./scroll-fade.ts"
 import { Mark } from "./mark.tsx"
 import { cn } from "./cn.ts"
 
-const storageKey = "voss.hud.position"
 // The corner under a baba's leading column, which ends with room for it.
 const initial = { x: 0, y: 1 }
-type Position = typeof initial
+export type Position = typeof initial
 const fraction = (n: unknown): n is number => typeof n === "number" && n >= 0 && n <= 1
 
-function restore(): Position {
-  try {
-    const point: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null")
-    if (point && typeof point === "object" && "x" in point && "y" in point && fraction(point.x) && fraction(point.y))
-      return { x: point.x, y: point.y }
-  } catch {
-    // Storage can be disabled or contain an obsolete preference.
-  }
+/** Where the avatar was left. Voss keeps it, so that every page draws it there at once. */
+export function positionOf(point: unknown): Position {
+  if (point && typeof point === "object" && "x" in point && "y" in point && fraction(point.x) && fraction(point.y))
+    return { x: point.x, y: point.y }
   return initial
 }
 
@@ -69,6 +64,8 @@ interface Props {
   expand: (open: boolean) => void
   dismiss: (entry: View) => void
   actions: (entry?: View) => MenuAction[]
+  place: Position
+  onPlace: (position: Position) => void
 }
 
 function placeOf(app: Baba, url: string) {
@@ -238,11 +235,11 @@ function aim(root: HTMLElement, x: number, y: number) {
 }
 
 export function FloatingHUD(props: Props) {
-  const { current, title, url, attention, expanded, expand, actions } = props
+  const { current, title, url, attention, expanded, expand, actions, place, onPlace } = props
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const avatar = useRef<HTMLSpanElement>(null)
-  const [position, setPosition] = useState(restore)
+  const [position, setPosition] = useState(place)
   const [size, setSize] = useState<Size>()
   const [dragging, setDragging] = useState(false)
   // The stack stays on screen while it collapses.
@@ -345,25 +342,23 @@ export function FloatingHUD(props: Props) {
   useEffect(() => {
     if (!expanded) return
     const hide = () => expand(false)
+    // The HUD may have a root of its own, which hides from the document what was touched in it.
+    const menu = () => (root.current!.getRootNode() as ParentNode).querySelector('[role="menu"]')
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || document.querySelector('[role="menu"]')) return
+      if (event.key !== "Escape" || menu()) return
       hide()
       button.current?.focus({ preventScroll: true })
     }
     function outside(event: Event) {
-      if (
-        event.target instanceof Node &&
-        !root.current?.contains(event.target) &&
-        !document.querySelector('[role="menu"]')
-      )
-        hide()
+      const [target] = event.composedPath()
+      if (target instanceof Node && !root.current?.contains(target) && !menu()) hide()
     }
-    window.addEventListener("keydown", escape)
+    window.addEventListener("keydown", escape, true)
     window.addEventListener("blur", hide)
     document.addEventListener("pointerdown", outside)
     document.addEventListener("focusin", outside)
     return () => {
-      window.removeEventListener("keydown", escape)
+      window.removeEventListener("keydown", escape, true)
       window.removeEventListener("blur", hide)
       document.removeEventListener("pointerdown", outside)
       document.removeEventListener("focusin", outside)
@@ -404,11 +399,7 @@ export function FloatingHUD(props: Props) {
 
   function save(next: Position) {
     setPosition(next)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-    } catch {
-      // The position still works for the lifetime of this tab.
-    }
+    onPlace(next)
   }
   const nudge = (dx: number, dy: number, from = position) => ({
     x: clamp(from.x + dx / Math.max(1, size!.width - size!.handle)),
@@ -418,11 +409,12 @@ export function FloatingHUD(props: Props) {
     if (!dragging) return
     function cancel(event: KeyboardEvent) {
       if (event.key !== "Escape") return
+      const from = hold.current?.drag?.position
       release()
-      setPosition(restore())
+      if (from) setPosition(from)
     }
-    window.addEventListener("keydown", cancel)
-    return () => window.removeEventListener("keydown", cancel)
+    window.addEventListener("keydown", cancel, true)
+    return () => window.removeEventListener("keydown", cancel, true)
   }, [dragging])
 
   const own = (): MenuAction[] => [

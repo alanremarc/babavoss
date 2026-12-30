@@ -2,6 +2,7 @@
 import type { ReactElement, ReactNode } from "react"
 import { Tooltip } from "radix-ui"
 import { Key } from "./key.tsx"
+import { overlay } from "./layer.ts"
 
 export function Hints({ children }: { children?: ReactNode }) {
   return (
@@ -26,7 +27,7 @@ export function Hint({
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Portal>
+      <Tooltip.Portal container={overlay()}>
         <Tooltip.Content
           sideOffset={6}
           collisionPadding={8}

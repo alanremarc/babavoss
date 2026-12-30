@@ -5,6 +5,7 @@ import { Popover as PopoverPrimitive } from "radix-ui"
 import { Bias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { surface } from "./surface.ts"
+import { overlay } from "./layer.ts"
 
 /** A small panel beside its trigger. */
 function Popover({ ...props }: { open?: boolean; onOpenChange?: (open: boolean) => void; children?: React.ReactNode }) {
@@ -29,7 +30,7 @@ function PopoverContent({
   onCloseAutoFocus?: (event: Event) => void
 }) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={overlay()}>
       <Bias value={{}}>
         <PopoverPrimitive.Content
           data-slot="popover-content"

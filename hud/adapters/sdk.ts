@@ -1,6 +1,7 @@
 // Each isolated document receives one browser SDK and one private reply channel.
 import { failure } from "../core/failures.ts"
 import { isHomeKey } from "../core/keys.ts"
+import { isPage } from "../core/view-path.ts"
 import type { BrowserSDK, Frame } from "../contracts/sdk.ts"
 
 const { port1: port, port2 } = new MessageChannel()
@@ -19,8 +20,12 @@ const parsed = new Promise<void>((done) => {
   else window.addEventListener("DOMContentLoaded", () => done(), { once: true })
 })
 // Idle time comes after the rendering that a new frame or an answered read has queued.
+// A page that is held back until then gets no frames, so it counts the time of one.
 const calm = () =>
-  new Promise<void>((done) => requestAnimationFrame(() => requestIdleCallback(() => done(), { timeout: 100 })))
+  new Promise<unknown>((done) => {
+    if (isPage(location.pathname)) setTimeout(done, 16)
+    else requestAnimationFrame(() => requestIdleCallback(done, { timeout: 100 }))
+  })
 
 /** Report an opened view once its reads have answered and what they brought is on screen. */
 async function settle(turn: number, first: boolean) {

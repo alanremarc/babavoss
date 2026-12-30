@@ -7,13 +7,13 @@ import { HOME_ID, type Baba, type Directory, type LibraryRecord } from "../contr
 import type { Description } from "../contracts/sdk.ts"
 import { activate, close, lastOpen, restoreOpen, type OpenBabas } from "../core/open-babas.ts"
 import { withWorktrees } from "../core/directory.ts"
-import { applicationPath } from "../core/view-path.ts"
+import { applicationPath, isPage } from "../core/view-path.ts"
 import { library } from "../core/library.ts"
 import { isHomeKey, isModifiedClick } from "../core/keys.ts"
 import { here, records, request, run } from "../adapters/player.ts"
 import type { BridgeMessage, Installed } from "../adapters/player.ts"
 import { followAppearance } from "../ui/appearance.ts"
-import { FloatingHUD } from "../ui/floating-hud.tsx"
+import { FloatingHUD, positionOf, type Position } from "../ui/floating-hud.tsx"
 import { Hints } from "../ui/controls.tsx"
 import type { MenuAction } from "../ui/menu.tsx"
 import type { View } from "../core/library.ts"
@@ -34,12 +34,16 @@ function readStack() {
 function persist(stack?: OpenBabas) {
   try {
     if (stack) sessionStorage.setItem(stackKey, JSON.stringify(stack))
-    else sessionStorage.removeItem(stackKey)
+    // Drafts and answers of babas wait in the tab too.
+    else sessionStorage.clear()
   } catch {
     // The in-memory stack still works when storage is disabled.
   }
 }
 const locked = new BroadcastChannel("voss-lock")
+/** Empty until the person has access. */
+const granted = document.querySelector<HTMLMetaElement>('meta[name="voss-position"]')!.content
+let avatar: Position = positionOf(JSON.parse(granted || "null"))
 function Player() {
   const [locations, setLocations] = useState<Directory>({ projects: {} })
   function discover(next: Directory) {
@@ -53,6 +57,9 @@ function Player() {
   async function start() {
     try {
       const installed = await request<Installed[]>("/_/api/apps")
+      // The way in was asked for by a baba that is the page itself.
+      if (isPage(location.pathname)) return location.reload()
+      if (!granted) avatar = positionOf(await run("storage.get", { url: "/", name: "hud.position" }))
       // Home supplies the directory itself. A direct worktree link needs it before routing.
       if (applicationPath(location.pathname) !== "/" && location.pathname.includes("@")) {
         discover(await run<Directory>("directory"))
@@ -393,6 +400,11 @@ function Browser({
           expanded={switcher}
           expand={showSwitcher}
           dismiss={dismiss}
+          place={avatar}
+          onPlace={(value) => {
+            avatar = value
+            run("storage.set", { url: "/", name: "hud.position", value }).catch((e) => notify(message(e)))
+          }}
           actions={(entry) => [
             ...viewActions(entry ?? view),
             ...(!entry

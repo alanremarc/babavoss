@@ -107,7 +107,7 @@ The **action search** lists every action that is declared on the page at that mo
 
 ## Browser connection
 
-Voss serves the selected document in a sandboxed iframe. Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).
+Voss serves the selected document in a sandboxed iframe, or as [the page itself](hud.md#a-baba-as-the-page). Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).
 
 | Existing interface | Contract |
 | --- | --- |

@@ -1,7 +1,6 @@
 // Keep each isolated React root in sync with the desktop palette.
-export function followAppearance() {
+export function followAppearance(root: HTMLElement = document.documentElement) {
   const dark = matchMedia("(prefers-color-scheme: dark)")
-  const root = document.documentElement
   function apply() {
     root.setAttribute("data-changing-theme", "")
     root.classList.toggle("dark", dark.matches)

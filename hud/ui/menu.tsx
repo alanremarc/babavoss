@@ -10,6 +10,7 @@ import type { Question } from "./confirm.tsx"
 import { Key } from "./key.tsx"
 import { perform } from "./perform.tsx"
 import { chosenMark, firstRow, lastRow, panel, panelRow } from "./surface.ts"
+import { overlay } from "./layer.ts"
 
 export type Icon = ComponentType<{ className?: string }>
 export interface MenuAction {
@@ -70,7 +71,7 @@ function Items({ actions }: { actions: readonly MenuAction[] }) {
               {text}
               <ChevronRight className="size-3.5 shrink-0 text-subtle-foreground" />
             </DropdownMenu.SubTrigger>
-            <DropdownMenu.Portal>
+            <DropdownMenu.Portal container={overlay()}>
               <DropdownMenu.SubContent collisionPadding={8} className={cn(panel, "z-[80]")}>
                 <Items actions={items} />
               </DropdownMenu.SubContent>
@@ -125,7 +126,7 @@ export function Menu({
           </Button>
         )}
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={overlay()}>
         <DropdownMenu.Content
           aria-label={label}
           align={align}
@@ -227,7 +228,7 @@ export function ActionMenu({
           <DropdownMenu.Trigger asChild>
             <span aria-hidden className="fixed size-0" style={{ left: menu.x, top: menu.y }} />
           </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
+          <DropdownMenu.Portal container={overlay()}>
             <DropdownMenu.Content
               align="start"
               sideOffset={2}
@@ -236,7 +237,9 @@ export function ActionMenu({
               onInteractOutside={() => (outside.current = true)}
               onCloseAutoFocus={(e) => {
                 e.preventDefault()
-                if (!outside.current && before.current instanceof HTMLElement)
+                // A dialog that the action opened may have it already.
+                const free = !document.activeElement || document.activeElement === document.body
+                if (free && !outside.current && before.current instanceof HTMLElement)
                   before.current.focus({ preventScroll: true })
               }}
               className={cn(panel, "z-[80] max-h-(--radix-dropdown-menu-content-available-height)")}

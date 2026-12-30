@@ -1378,8 +1378,38 @@ try {
       await noOverflow()
     }
     await page.setViewportSize({ width: 1280, height: 720 })
+    // A baba as the page itself: its elements are in the document, and the switcher keeps to a root of its own.
+    const whole = new URL(diagnostics)
+    whole.pathname = "/~" + whole.pathname
+    await page.goto(whole.href)
+    const openStack = page.getByRole("navigation", { name: "Open babas" })
+    await page.locator("#root [data-layout]").first().waitFor()
+    assert.equal(await page.locator("iframe").count(), 0)
+    assert.equal(
+      await page.evaluate(async () => {
+        const headers = { "X-Voss": "1", "Content-Type": "application/json" }
+        const body = JSON.stringify({ op: "resource", url: "/", name: "environment" })
+        return (await fetch("/_/page/run", { method: "POST", headers, body })).status
+      }),
+      403
+    )
+    errors.length = 0
+    const pill = page.locator("#switch")
+    await pill.focus()
+    const stored = page.waitForResponse((r) => r.request().postDataJSON()?.name === "hud.position" && r.ok())
+    await page.keyboard.press("ArrowUp")
+    await stored
+    const spot = await pill.boundingBox()
+    await page.reload()
+    assert.deepEqual(await pill.boundingBox(), spot)
+    await page.goto(whole.href.replace("diagnostics", "promptware"))
+    await page.keyboard.press("Control+k")
+    await openStack.getByRole("link", { name: "Diagnostics" }).first().click()
+    await page.waitForURL("**/~/*/diagnostics*")
+    await pill.waitFor()
     await page.goto(origin)
     await finder.waitFor()
+    assert.deepEqual(await pill.boundingBox(), spot)
     await menu("Lock Voss")
     await access.waitFor()
     await tokenOption.click()

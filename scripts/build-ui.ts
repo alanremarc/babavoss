@@ -16,14 +16,14 @@ export async function styles(inputs: readonly string[]) {
   const css = await compile(await readFile(resolve(hud, "react.css"), "utf8"), { base: hud, onDependency: () => {} })
   return optimize(css.build(classes), { minify: true }).code
 }
-export async function buildUI(entry: string, out: string, name: string) {
+export async function buildUI(entry: string, out: string, name: string, define: Record<string, string> = {}) {
   const result = await Bun.build({
     entrypoints: [entry],
     target: "browser",
     format: "iife",
     minify: true,
     metafile: true,
-    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    define: { "process.env.NODE_ENV": JSON.stringify("production"), ...define },
   })
   if (!result.success) throw new AggregateError(result.logs, entry)
   const [script, ...rest] = result.outputs

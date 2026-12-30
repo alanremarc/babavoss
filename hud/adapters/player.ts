@@ -1,5 +1,5 @@
 // Authenticated player transport and document-scoped message channel.
-import { applicationPath, homeAddress, viewFrame } from "../core/view-path.ts"
+import { applicationPath, homeAddress, isPage, plainPath, viewFrame } from "../core/view-path.ts"
 import type { Baba, LibraryRecord } from "../contracts/library.ts"
 import type { Description, Frame, Patch } from "../contracts/sdk.ts"
 
@@ -14,7 +14,9 @@ export type BridgeMessage =
   | { op: "settled"; opening: number }
   | { op: "storage.get" | "storage.set" | "read" | "write"; name: string; value: unknown }
 
-export const here = () => location.pathname + location.search
+// What the page of a baba may ask for is a part of what the HUD may.
+const endpoint = isPage(location.pathname) ? "/_/page/run" : "/_/api/run"
+export const here = () => plainPath(location.pathname) + location.search
 export async function request<T>(
   path: string,
   data?: unknown,
@@ -28,13 +30,13 @@ export async function request<T>(
     signal,
   })
   if (!res.ok) {
-    if (res.status === 401 && path === "/_/api/run") window.dispatchEvent(new Event("voss:locked"))
+    if (res.status === 401 && path === endpoint) window.dispatchEvent(new Event("voss:locked"))
     throw new Error((await res.text()).trim())
   }
   return res.status === 204 ? (true as T) : res.json()
 }
 export function run<T = unknown>(op: string, params: Record<string, unknown> = {}, signal?: AbortSignal) {
-  return request<T>("/_/api/run", { op, url: here(), ...params }, {}, signal)
+  return request<T>(endpoint, { op, url: here(), ...params }, {}, signal)
 }
 export const records = () => run<LibraryRecord[]>("library")
 
@@ -66,7 +68,8 @@ export function changeFrame(patch: Patch, replace: boolean) {
 }
 
 export function connect(
-  doc: HTMLIFrameElement,
+  /** The frame of the baba, or its channel when it is the page itself. */
+  doc: HTMLIFrameElement | MessagePort,
   pathname: string,
   handle: (m: BridgeMessage) => Promise<unknown>,
   onChange: () => void,
@@ -76,7 +79,8 @@ export function connect(
   let generation = 0
   let opening = 0
   let published = ""
-  const active = () => doc.isConnected && applicationPath(location.pathname) === pathname
+  const active = () =>
+    (doc instanceof MessagePort || doc.isConnected) && applicationPath(plainPath(location.pathname)) === pathname
   function sync() {
     if (!active()) {
       published = ""
@@ -88,15 +92,14 @@ export function connect(
     published = here()
     port.postMessage({
       frame: frame(),
-      url: location.href,
+      url: location.origin + here(),
       generation: ++generation,
       opening: opened ? ++opening : undefined,
       resumed,
     })
   }
-  function accept(e: MessageEvent) {
-    if (port || e.source !== doc.contentWindow || e.data !== "voss:connect" || !e.ports[0]) return
-    const channel = (port = e.ports[0])
+  function open(channel: MessagePort) {
+    port = channel
     channel.onmessage = async ({ data }: MessageEvent<BridgeMessage & { id: number }>) => {
       if (data.op === "settled") {
         if (active() && data.opening === opening) onSettled()
@@ -122,7 +125,12 @@ export function connect(
     }
     sync()
   }
-  window.addEventListener("message", accept)
+  function accept(e: MessageEvent) {
+    if (port || doc instanceof MessagePort || e.source !== doc.contentWindow) return
+    if (e.data === "voss:connect" && e.ports[0]) open(e.ports[0])
+  }
+  if (doc instanceof MessagePort) open(doc)
+  else window.addEventListener("message", accept)
   return {
     sync,
     connected: () => !!port,
