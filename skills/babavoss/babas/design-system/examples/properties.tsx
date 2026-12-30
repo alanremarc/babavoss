@@ -1,6 +1,6 @@
 // Properties in use
 import { useState } from "react"
-import { Trash2, WandSparkles } from "lucide-react"
+import { Eye, Trash2, WandSparkles } from "lucide-react"
 import { Button, Field, Input, Menu, Properties, Row, Rows, Section, Select, Slider, Switch, Textarea } from "voss"
 import { picture, shots } from "./studio-film.ts"
 
@@ -23,7 +23,7 @@ export default function Shot() {
             ]}
           />
         </Field>
-        <Field label="Text">
+        <Field label="Text" action={<Button icon={Eye}>Show the line</Button>}>
           <Textarea defaultValue="Hold on to the rope, and do not let go before I say so." />
         </Field>
         <Field label="Place">

@@ -19,6 +19,8 @@ export function useWindow(ref: RefObject<HTMLElement | null>, count: number, hei
     measure()
     const sizes = new ResizeObserver(measure)
     sizes.observe(pane)
+    // What stands above the list can become shorter, and the rows then come into view without a scroll.
+    for (const part of pane.children) sizes.observe(part)
     pane.addEventListener("scroll", measure, { passive: true })
     return () => {
       sizes.disconnect()

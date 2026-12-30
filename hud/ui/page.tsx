@@ -7,6 +7,8 @@ import { Text } from "./layout.tsx"
 export interface PageHandle {
   /** Sends a message to the page. */
   send: (message: unknown) => void
+  /** Whether the person can see it. A browser draws nothing of a page out of sight, so an app in it may not answer. */
+  inView: () => boolean
 }
 
 /**
@@ -41,7 +43,14 @@ export function Page({
   const [loaded, setLoaded] = useState("")
   const [slow, setSlow] = useState(false)
   const key = url + "#" + reload
-  useImperativeHandle(ref, () => ({ send: (message) => frame.current?.contentWindow?.postMessage(message, "*") }), [])
+  useImperativeHandle(
+    ref,
+    () => ({
+      send: (message) => frame.current?.contentWindow?.postMessage(message, "*"),
+      inView: () => !document.hidden && !!frame.current?.checkVisibility(),
+    }),
+    []
+  )
   const hear = useEffectEvent((e: MessageEvent) => {
     if (e.source === frame.current?.contentWindow) onMessage?.(e.data)
   })
@@ -96,7 +105,8 @@ export function Page({
     >
       {size ? (
         <div
-          className="overflow-hidden"
+          // A light page on a light sheet would have no end at its sides.
+          className="overflow-hidden outline -outline-offset-1 outline-border"
           style={{
             width: Math.round(size.width * (scale ?? 0)),
             height: Math.floor(size.height * (scale ?? 0)),

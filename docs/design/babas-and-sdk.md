@@ -76,7 +76,7 @@ The work lies on a raised sheet. The other slots lie on the darker ground around
 
 `Split` shows both slots from 720 px and one of them below.
 
-The work stays loaded while the slots around it change. A level of a `Studio` can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot.
+The work stays loaded while the slots around it change. A level of a `Studio` can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot. A level with `keep` has one work for all its objects: a page that runs in it, such as an app, stays loaded from one object to the next.
 
 A level of a `Studio` can be `beside`: an object chosen in the work of the level above. That work stays on the screen, and the inspector shows the chosen object at every width. Closing the inspector leaves the level.
 

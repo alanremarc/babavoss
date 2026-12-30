@@ -117,12 +117,12 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
 
   // What was chosen beside the work keeps the focus. Otherwise the title of the new work, or the way that is back, gets it.
   // The row that opened an inspector gets the focus back.
-  const before = useRef({ here, at: place(seen), chosen })
+  const before = useRef({ here, at: place(seen), work: place(seen, true), chosen })
   const opener = useRef<HTMLElement>(undefined)
   useLayoutEffect(() => {
     const was = before.current
     if (was.here === here) return
-    before.current = { here, at: place(seen), chosen }
+    before.current = { here, at: place(seen), work: place(seen, true), chosen }
     const active = document.activeElement
     if (chosen && active?.matches("main [data-object]")) opener.current = active as HTMLElement
     if (was.at === before.current.at && (chosen || was.chosen)) {
@@ -134,10 +134,14 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
         ?.focus({ preventScroll: true })
     // A list that is back has already given it to the row that was opened.
     else if (active?.matches("main [data-object]")) return
+    // A page that runs on may itself have gone to the next object, and goes on being used.
+    else if (was.work === before.current.work && active?.closest("main")) return
     else if (!active?.closest("aside, [data-layout=Strip]") || narrow) heading.current?.focus({ preventScroll: true })
   }, [here, narrow, sided])
 
   const at = place(seen)
+  /** The same, but a level that keeps its work has one place for all its objects. */
+  const work = place(seen, true)
   const reads = [main.reads, chosen && now.reads].flatMap((r) => r || [])
   const columns = [
     sided && !narrow && { area: "side", size: side.width + "px" },
@@ -291,7 +295,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
       >
         {main.stage && (
           <div hidden={!!main.work} className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <Slot page={page} name="work" place={at}>
+            <Slot page={page} name="work" place={work}>
               {main.stage}
             </Slot>
           </div>
@@ -300,7 +304,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
           <Slot
             page={page}
             name="work"
-            place={at}
+            place={work}
             heading={
               column && (
                 <header className="px-2.5">

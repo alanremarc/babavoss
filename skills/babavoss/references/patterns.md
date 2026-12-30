@@ -94,6 +94,7 @@ The design system is built this way.
 - Below 720 px the side leads to the work, and a button in the bar swaps the work for its inspector. The work stays loaded.
 - `show` is a plain function and takes no hooks. Give each level one hook that holds its reads and state, call them all above `Studio`, and let a hook do nothing while its object is closed.
 - Something chosen in the work itself, such as an asset in a `List`, is a level with `beside: true` that brings only an `inspector`. The list stays, and Back closes the inspector on a narrow screen.
+- One page that runs on from object to object, such as an app in a phone, needs `keep: true` on the level. Its `fields` may then be alternatives, such as `turn` and `video`, with `open` saying that one of them is set.
 - What must not start again, such as a playing page, goes into `stage`. Put the other views of the object into `work`, and leave `work` out to show the stage.
 - For what is chosen by its look, such as versions or people, give `Rows` its `pictures`. A picture on a `Stage` takes `zoom`, and `onStep` for the next one.
 

@@ -12,6 +12,11 @@ export interface Step<View> {
    * narrow place the person opens it like any other object, so it needs a field and a row in the side.
    */
   home?: boolean
+  /**
+   * Keeps its work loaded from one object to the next, for a page that runs, such as an app or a player. Without it each
+   * object starts fresh.
+   */
+  keep?: boolean
   /** Other fields that end with it, such as a search. */
   leave?: Patch
   /** The list it belongs to. Back leads there when the object was opened by its address alone. */
@@ -63,7 +68,11 @@ export function usePath<View extends Named>(levels: readonly Step<View>[], roomy
     }
   }
   /** Tells one object from another, down to a level. */
-  const place = (at: number) =>
-    JSON.stringify(path.slice(0, at + 1).flatMap(({ fields = [] }) => fields.map((field) => [field, frame[field]])))
+  const place = (at: number, kept = false) =>
+    JSON.stringify(
+      path
+        .slice(0, at + 1)
+        .flatMap(({ fields = [], keep }) => fields.map((field) => [field, kept && keep ? "" : frame[field]]))
+    )
   return { shown, now, last, leave, backFrom, place }
 }

@@ -84,7 +84,7 @@ babas: { films: { title: "Films", files: ["shots", ".out/cuts"], origins: ["http
 
 - `files` names folders of the project. Their pictures, sounds and videos are at `files/` and their path, as in `<img src="files/shots/harbor.png">`. Use it for many small pictures and for anything large.
 - `origins` names other addresses whose pages, pictures, sounds and videos may appear. The person grants them by adding `origins` to `build:tools --grant`. The baba still sends no requests of its own.
-- `Page` shows a page of such an address, for example a preview that runs on this computer, and exchanges messages with it. The page has no origin of its own there, so its server answers its scripts and data with `Access-Control-Allow-Origin: *`, and its storage throws.
+- `Page` shows a page of such an address, for example a preview that runs on this computer, and exchanges messages with it. The page has no origin of its own there, so its server answers its scripts and data with `Access-Control-Allow-Origin: *`, and its storage throws. It may not use a service worker either. Any site could ask that server the same, so what costs money or is private needs a key that only this baba reads, through a tool without `cli`. The `ref` of `Page` sends messages and tells with `inView()` whether an app in it can answer.
 
 ## Without the framework
 

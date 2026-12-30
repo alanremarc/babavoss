@@ -610,6 +610,8 @@ declare module "voss" {
   export interface PageHandle {
     /** Sends a message to the page. */
     send: (message: unknown) => void
+    /** Whether the person can see it. A browser draws nothing of a page out of sight, so an app in it may not answer. */
+    inView: () => boolean
   }
   /**
    * Shows a page from an address that the package declares in `origins`. It stays loaded while the parts around it change.
@@ -771,8 +773,13 @@ declare module "voss" {
   export function Input(props: ComponentProps<"input">): JSX.Element
 
   /** Names the one control inside it. Among `Properties` the name stands before it. */
-  export function Field(props: { label: string; children: ReactNode }): JSX.Element
-  /** Several lines of text. */
+  export function Field(props: {
+    label: string
+    /** A small button at the end of the line, such as one that shows the value in the work. */
+    action?: ReactNode
+    children: ReactNode
+  }): JSX.Element
+  /** Several lines of text. Beside the work it is as high as its text, and plain until it is used. */
   export function Textarea(props: ComponentProps<"textarea">): JSX.Element
 
   /** The state of work as a colored dot and its word. */
@@ -1079,6 +1086,11 @@ declare module "voss" {
      * narrow place the person opens it like any other object, so it needs a field and a row in the side.
      */
     home?: boolean
+    /**
+     * Keeps its work loaded from one object to the next, for a page that runs, such as an app or a player. Without it each
+     * object starts fresh.
+     */
+    keep?: boolean
     /** Other fields that end with it, such as a search. */
     leave?: Patch
     /** The list it belongs to. Back leads there when the object was opened by its address alone. */
