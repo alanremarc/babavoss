@@ -7,7 +7,6 @@ import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
 import { Refresh } from "./collection.tsx"
 import { Safe } from "./layout.tsx"
-import { Mark } from "./mark.tsx"
 import { Leave, useReturn } from "./return.ts"
 import { moveRows } from "./rows.tsx"
 
@@ -22,7 +21,6 @@ export interface Read {
 
 /** Shows one object. `place` tells one screen from another. */
 export function Screen({
-  id,
   place,
   title,
   detail,
@@ -34,8 +32,6 @@ export function Screen({
   reads,
   children,
 }: {
-  /** The baba as `project/<package>/<name>`, for its mark on the first screen. */
-  id: string
   place: string
   title: string
   detail?: ReactNode
@@ -62,7 +58,7 @@ export function Screen({
     if (!document.activeElement?.closest("aside")) heading.current!.focus({ preventScroll: true })
   }, [place])
   const remember = useReturn(pane, place)
-  const first = lead ?? (back ? <Back {...back} /> : <Mark id={id} className="ml-2.5 size-5 shrink-0" />)
+  const first = lead ?? (back && <Back {...back} />)
   const notes = <ReadNotes reads={reads} className="px-2.5 pb-3" />
   const end = (
     <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -99,26 +95,36 @@ export function Screen({
         </Leave>
       </main>
     )
+  /** The first screen has nothing above it, so its title takes the place of Back. */
+  const name = (
+    <h1
+      ref={heading}
+      tabIndex={-1}
+      title={first ? undefined : title}
+      className={cn(
+        "text-lg font-semibold tracking-normal outline-none",
+        first ? "[overflow-wrap:anywhere]" : "min-w-0 truncate pl-2.5"
+      )}
+    >
+      {title}
+    </h1>
+  )
   return (
     <main ref={pane} className="pane h-full [scrollbar-gutter:stable_both-edges]" onKeyDown={moveRows}>
       <div className="avatar-room mx-auto max-w-xl px-1">
         <div className="sticky top-0 z-10 bg-background">
           <div className="flex h-11 items-center gap-1">
-            {first}
+            {first ?? name}
             {end}
           </div>
           {toolbar}
         </div>
-        <header className="px-2.5 pt-1 pb-3">
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className="text-lg font-semibold tracking-normal outline-none [overflow-wrap:anywhere]"
-          >
-            {title}
-          </h1>
-          {detail && <div className="text-base text-muted-foreground tabular-nums">{detail}</div>}
-        </header>
+        {(first || detail) && (
+          <header className="px-2.5 pt-1 pb-3">
+            {first && name}
+            {detail && <div className="text-base text-muted-foreground tabular-nums">{detail}</div>}
+          </header>
+        )}
         {notes}
         <Leave value={remember}>
           <div className="grid gap-4">
@@ -183,7 +189,6 @@ function Back({ label, onClick }: { label: string; onClick: () => void }) {
 
 /** Stands beside a screen and leads to what it shows. */
 export function Side({
-  id,
   title,
   back,
   onTitle,
@@ -191,7 +196,6 @@ export function Side({
   top,
   children,
 }: {
-  id: string
   title: string
   back?: { label: string; onClick: () => void }
   /** Leads to the object that the side belongs to. */
@@ -200,21 +204,27 @@ export function Side({
   top?: ReactNode
   children?: ReactNode
 }) {
+  const name = (
+    <button
+      type="button"
+      aria-current={onTitle ? undefined : "page"}
+      onClick={onTitle}
+      title={title}
+      className={cn(
+        "flex h-7.5 items-center rounded-full px-2.5 text-left text-base font-semibold outline-offset-[-2px] enabled:hover:bg-muted",
+        back ? "mb-1 shrink-0" : "min-w-0"
+      )}
+    >
+      <span className="truncate">{title}</span>
+    </button>
+  )
   return (
     <aside aria-label={title} className="flex h-full min-h-0 min-w-0 flex-col px-1" onKeyDown={moveRows}>
       <div className="flex h-11 shrink-0 items-center gap-1">
-        {back ? <Back {...back} /> : <Mark id={id} className="ml-2.5 size-5 shrink-0" />}
+        {back ? <Back {...back} /> : name}
         <div className="ml-auto flex shrink-0 items-center gap-1">{end}</div>
       </div>
-      <button
-        type="button"
-        aria-current={onTitle ? undefined : "page"}
-        onClick={onTitle}
-        title={title}
-        className="mb-1 flex h-7.5 shrink-0 items-center rounded-full px-2.5 text-left text-base font-semibold outline-offset-[-2px] enabled:hover:bg-muted"
-      >
-        <span className="truncate">{title}</span>
-      </button>
+      {back && name}
       {top && <div className="shrink-0 pb-2">{top}</div>}
       <div className="pane avatar-room flex-1">
         <Bias value={{ dense: true }}>

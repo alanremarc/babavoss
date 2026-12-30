@@ -165,7 +165,7 @@ function Stage() {
   const shot = field(useFrame(), "shot")
   const page = useRef<PageHandle>(null)
   const [heard, hear] = useState("")
-  return <Levels id="project/stage/stage" levels={[
+  return <Levels levels={[
     { show: () => ({ title: "Shots", side: <Tree id="shots" label="Shots" items={items} selected={shot} onSelect={(shot) => update({ shot })}
       menu={(id) => [{ label: "Show " + id, run: () => update({ shot: id }) }]} /> }) },
     { fields: ["shot"], show: () => ({ title: shot, fill: true,
@@ -188,7 +188,7 @@ function Cut() {
   const [draft, keep, , { changed, saved }] = useDraft("place", place)
   const [loads, setLoads] = useState(0)
   const rows = <Rows>{["dawn", "noon"].map((id) => <Row key={id} id={id} title={id} selected={id === field(frame, "shot")} onOpen={() => update({ shot: id })} />)}</Rows>
-  return <Studio id="project/stage/cut" levels={[
+  return <Studio levels={[
     { show: () => ({ title: "Harbor", side: <Outline top={<Input aria-label="Find" value={find} onChange={(e) => setFind(e.target.value)} />}><Tree id="cut" label="Scenes" empty="Nothing found" items={[{ id: "rope", title: "The rope" }].filter((s) => s.title.includes(find))} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
     { fields: ["scene"], leave: { shot: null }, show: () => ({ title: "The rope", detail: "loaded " + loads,
       actions: <Button onClick={() => update({ view: field(frame, "view") ? null : "takes", take: null })}>Takes</Button>,

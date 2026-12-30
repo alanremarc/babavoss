@@ -21,7 +21,7 @@ export function VossMark({ className }: { className?: string }) {
   )
 }
 
-/** The two-tone mark of a baba by its id. */
+/** The avatar of another baba by its id, such as in a row that opens it. The HUD shows the one of the open baba. */
 export function Mark({ id, className }: { id: string; className?: string }) {
   if (id === HOME_ID) return <VossMark className={className} />
   return <GeneratedMark id={id.split("@")[0]!} className={className} />

@@ -79,7 +79,6 @@ function Projects() {
   }
   return (
     <Column
-      id="project/example/projects"
       levels={[{ show: ofAll }, { fields: ["project"], show: ofProject }, { fields: ["document"], show: ofDocument }]}
     />
   )

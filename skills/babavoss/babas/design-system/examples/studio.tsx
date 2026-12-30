@@ -75,7 +75,6 @@ export default function Cut() {
   )
   return (
     <Studio
-      id="project/studio/cut"
       levels={[
         {
           show: () => ({

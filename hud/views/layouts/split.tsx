@@ -24,6 +24,6 @@ export interface SplitView extends Named {
  * Many objects at the side and the open one on a sheet, such as files, tickets or notes. In a narrow place it shows one
  * of both. For work that has properties or parts of its own take `Studio`.
  */
-export function Split(props: { id: string; levels: readonly SplitLevel[] }) {
+export function Split(props: { levels: readonly SplitLevel[] }) {
   return <Slots page="Split" {...props} />
 }

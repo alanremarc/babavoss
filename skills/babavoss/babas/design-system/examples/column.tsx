@@ -10,7 +10,6 @@ export default function Films() {
   const film = films.find((f) => f.id === field(useFrame(), "film"))
   return (
     <Column
-      id="project/studio/films"
       levels={[
         {
           show: () => ({

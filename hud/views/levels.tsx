@@ -49,7 +49,7 @@ function useRoomy(ref: RefObject<HTMLElement | null>) {
  * One screen per object. The last open level is on the screen, Back names the one above and takes this one out of the
  * address. A level with a `side` keeps it beside the levels below where the screen is wide enough.
  */
-export function Levels({ id, levels }: { id: string; levels: readonly Level[] }) {
+export function Levels({ levels }: { levels: readonly Level[] }) {
   const root = useRef<HTMLDivElement>(null)
   const roomy = useRoomy(root)
   const [side, setSide] = useState(panelState("side"))
@@ -87,7 +87,6 @@ export function Levels({ id, levels }: { id: string; levels: readonly Level[] })
   const open = beside && !side.hidden
   const screen = (
     <Screen
-      id={id}
       place={place(last)}
       title={now.title}
       detail={now.detail}
@@ -128,7 +127,6 @@ export function Levels({ id, levels }: { id: string; levels: readonly Level[] })
       {open && of && (
         <div className="relative min-w-0 bg-well">
           <Side
-            id={id}
             title={of.title}
             back={backFrom(host)}
             onTitle={last > host ? () => update(leave(host + 1)) : undefined}

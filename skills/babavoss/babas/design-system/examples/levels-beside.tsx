@@ -10,7 +10,6 @@ export default function Film() {
   const [playing, setPlaying] = useState(false)
   return (
     <Levels
-      id="project/studio/films"
       levels={[
         {
           show: () => ({

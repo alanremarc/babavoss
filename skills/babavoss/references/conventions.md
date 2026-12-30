@@ -4,7 +4,7 @@
 
 | | In the repository of Voss | In another repository |
 | --- | --- | --- |
-| New baba | `bun run new:baba examples/<package>/babas/<name>`, with `reader` at the end for documents | Copy `assets/column` or `assets/reader` of this skill to `skills/<package>/babas/<name>` and set the `id` of its screens |
+| New baba | `bun run new:baba examples/<package>/babas/<name>`, with `reader` at the end for documents | Copy `assets/column` or `assets/reader` of this skill to `skills/<package>/babas/<name>` |
 | Its tools | `bun run build:tools --checkout examples/<package>` | From the repository of Voss, `bun run build:tools --grant …`, as [the browser contract](browser.md) says |
 | Types | `bun run check` | `tsc` with the configuration below |
 | Tests | `bun run build:player`, `bun run test:player` | A script with Playwright against a private Voss |
@@ -54,7 +54,7 @@ What the person can do to an object is declared once, as [actions](actions.md) s
 - `Text` is 13 px by default. Use `read` for sustained reading, `title` for a heading inside a screen and `note` for metadata. Pair a tone with words: `danger` for what went wrong or is late, `success` for what works again.
 - `BarChart` covers a count per day or per name. For another form install Recharts, use `var(--chart-1)` for a single series and turn animation off.
 - Rows and controls are pills. A group of rows is set apart by its title and spacing. It needs no card and no border. Menus, selects and popovers bring their own surface.
-- The floating avatar starts in the lower left corner. `Screen` and `Reader` leave room for it.
+- The floating avatar says which baba is open, so a baba never shows its own. `Mark` stands for another baba, such as in a list that opens it. The avatar starts in the lower left corner and the layouts leave room for it.
 - Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
 - Every view follows the light or dark desktop. Take colors from the theme, or write both as `light-dark(#fff, #111)`. A canvas or a package that takes a theme by name asks `usePalette`. Never hardcode a white or black surface.

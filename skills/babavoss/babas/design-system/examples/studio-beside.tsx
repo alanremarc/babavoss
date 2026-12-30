@@ -24,7 +24,6 @@ export default function Film() {
   const shot = shots.find((s) => s.id === field(frame, "still"))
   return (
     <Studio
-      id="project/studio/film"
       levels={[
         {
           show: () => ({

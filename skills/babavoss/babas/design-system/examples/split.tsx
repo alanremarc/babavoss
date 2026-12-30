@@ -32,7 +32,6 @@ export default function Files() {
   const found = Object.keys(files).filter((path) => path.includes(find))
   return (
     <Split
-      id="project/studio/files"
       levels={[
         {
           show: () => ({

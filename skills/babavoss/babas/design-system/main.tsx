@@ -125,7 +125,6 @@ function DesignSystem() {
   const id = field(useFrame(), "part")
   return (
     <Split
-      id="project/babavoss/design-system"
       levels={[
         { show: () => all(id) },
         {

@@ -19,6 +19,6 @@ export interface ColumnView extends Named {
 }
 
 /** One object at a time in a column, with the way back over it. Each level is one object, and the innermost one is shown. */
-export function Column(props: { id: string; levels: readonly ColumnLevel[] }) {
+export function Column(props: { levels: readonly ColumnLevel[] }) {
   return <Slots page="Column" {...props} />
 }

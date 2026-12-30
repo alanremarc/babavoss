@@ -35,6 +35,6 @@ export interface StudioView extends Named {
  * The work on a sheet, with the ways to it, its properties and its parts around it. Each level fills the slots for one
  * object, and the innermost one is the work. In a narrow place the slots take turns.
  */
-export function Studio(props: { id: string; levels: readonly StudioLevel[] }) {
+export function Studio(props: { levels: readonly StudioLevel[] }) {
   return <Slots page="Studio" {...props} />
 }

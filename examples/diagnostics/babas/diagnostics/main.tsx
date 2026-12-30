@@ -168,7 +168,6 @@ function Diagnostics() {
 
   return (
     <Column
-      id="project/diagnostics/diagnostics"
       levels={[
         { show: () => ofView("") },
         { fields: ["view"], open: !!view, leave: { show: null, q: null }, show: () => ofView(view) },

@@ -10,7 +10,6 @@ import { Button } from "../../ui/button.tsx"
 import { cn } from "../../ui/cn.ts"
 import { Slot } from "../../ui/layouts/slot.tsx"
 import { Document } from "../../ui/layouts/work.tsx"
-import { Mark } from "../../ui/mark.tsx"
 import { Corner } from "../../ui/notices.tsx"
 import { moveRows } from "../../ui/rows.tsx"
 import { ReadAgain, ReadNotes } from "../../ui/screen.tsx"
@@ -55,7 +54,7 @@ function sideComes(view: SlotsView) {
 }
 
 /** Fills the slots of a page layout from the open levels. */
-export function Slots({ page, id, levels }: { page: PageLayout; id: string; levels: readonly Step<SlotsView>[] }) {
+export function Slots({ page, levels }: { page: PageLayout; levels: readonly Step<SlotsView>[] }) {
   const root = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [width, setWidth] = useState(() => widthOf(innerWidth))
@@ -162,16 +161,18 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
   const sideToggle = <Action size="icon" {...sideAction} />
   /** The side already says whose work this is, as long as nothing was chosen in it. */
   const named = sided && !narrow && host === last
-  /** A column has one object at a time, so its title has room over the content and its bar only leads up. */
   const column = page === "Column"
+  /** A column has one object at a time. Its bar leads up, and then its title has room over the content. */
+  const over = column && !!up
   const title = (
     <h1
       ref={heading}
       tabIndex={-1}
-      title={column ? undefined : main.title}
+      title={over ? undefined : main.title}
       className={cn(
         "font-semibold tracking-normal outline-none",
-        column ? "text-lg [overflow-wrap:anywhere]" : "min-w-0 shrink truncate px-1.5 text-base",
+        over ? "text-lg [overflow-wrap:anywhere]" : "min-w-0 shrink truncate px-1.5 text-base",
+        !over && !up && (!of || sided || narrow) && "ml-1.5",
         named && "sr-only"
       )}
     >
@@ -202,14 +203,18 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
           onKeyDown={moveRows}
         >
           <div className={cn("flex h-10 shrink-0 items-center gap-0.5 pl-0.5", icons)}>
-            {host > 0 ? <Up {...backFrom(host)!} /> : <Mark id={id} className="mx-1.5 size-4.5 shrink-0" />}
+            {host > 0 && <Up {...backFrom(host)!} />}
             <button
               type="button"
               aria-current={host === last ? "page" : undefined}
               disabled={host === last}
               onClick={() => update(leave(host + 1))}
               title={of.title}
-              className="flex h-7 min-w-0 items-center rounded-lg px-1.5 text-base font-semibold enabled:hover:bg-muted"
+              // Without a way back it starts where the rows do.
+              className={cn(
+                "flex h-7 min-w-0 items-center rounded-lg px-1.5 text-base font-semibold enabled:hover:bg-muted",
+                !host && "ml-1.5"
+              )}
             >
               <span className="truncate">{of.title}</span>
             </button>
@@ -219,7 +224,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
               {!narrow && sideToggle}
             </div>
           </div>
-          {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-2.5 pb-2" />}
+          {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-3.5 pb-2" />}
           <Slot page={page} name="side" place={place(host)}>
             {of.side}
           </Slot>
@@ -251,9 +256,8 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
             ) : (
               up && <Up {...up} />
             )}
-            {!of && !seen && !up && <Mark id={id} className="mx-1.5 size-4.5 shrink-0" />}
-            {!nothing && !column && title}
-            {main.detail && !nothing && !column && (
+            {!nothing && !over && title}
+            {main.detail && !nothing && !over && (
               <div className="min-w-0 flex-1 shrink-[9999] truncate text-sm text-muted-foreground tabular-nums">
                 {main.detail}
               </div>
@@ -272,7 +276,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
             </div>
           </Bias>
         </div>
-        {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-3.5 pb-2" />}
+        {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-4.5 pb-2" />}
       </header>
       <main
         // Out of sight it stays loaded, such as a page that plays.
@@ -294,7 +298,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
             name="work"
             place={work}
             heading={
-              column && (
+              over && (
                 <header className="px-2.5">
                   {title}
                   {main.detail && <div className="text-base text-muted-foreground tabular-nums">{main.detail}</div>}

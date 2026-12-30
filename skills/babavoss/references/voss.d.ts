@@ -88,8 +88,6 @@ declare module "voss" {
   }
   /** Shows one object. `place` tells one screen from another. */
   export function Screen(props: {
-    /** The baba as `project/<package>/<name>`, for its mark on the first screen. */
-    id: string
     place: string
     title: string
     detail?: ReactNode
@@ -250,7 +248,7 @@ declare module "voss" {
    * One screen per object. The last open level is on the screen, Back names the one above and takes this one out of the
    * address. A level with a `side` keeps it beside the levels below where the screen is wide enough.
    */
-  export function Levels(props: { id: string; levels: readonly Level[] }): JSX.Element
+  export function Levels(props: { levels: readonly Level[] }): JSX.Element
 
   export type ColumnLevel = Step<ColumnView>
   /** What one object puts on the sheet. */
@@ -266,7 +264,7 @@ declare module "voss" {
     work?: ReactNode
   }
   /** One object at a time in a column, with the way back over it. Each level is one object, and the innermost one is shown. */
-  export function Column(props: { id: string; levels: readonly ColumnLevel[] }): JSX.Element
+  export function Column(props: { levels: readonly ColumnLevel[] }): JSX.Element
 
   export type SplitLevel = Step<SplitView>
   /** What one object puts into the slots. */
@@ -287,7 +285,7 @@ declare module "voss" {
    * Many objects at the side and the open one on a sheet, such as files, tickets or notes. In a narrow place it shows one
    * of both. For work that has properties or parts of its own take `Studio`.
    */
-  export function Split(props: { id: string; levels: readonly SplitLevel[] }): JSX.Element
+  export function Split(props: { levels: readonly SplitLevel[] }): JSX.Element
 
   export type StudioLevel = Step<StudioView>
   /** What one object puts into the slots. */
@@ -319,7 +317,7 @@ declare module "voss" {
    * The work on a sheet, with the ways to it, its properties and its parts around it. Each level fills the slots for one
    * object, and the innermost one is the work. In a narrow place the slots take turns.
    */
-  export function Studio(props: { id: string; levels: readonly StudioLevel[] }): JSX.Element
+  export function Studio(props: { levels: readonly StudioLevel[] }): JSX.Element
 
   /** For things inside things, such as chapters or files. Lead with a `Tree`. */
   export function Outline(props: {
@@ -1092,7 +1090,7 @@ declare module "voss" {
     }
   ): JSX.Element
 
-  /** The two-tone mark of a baba by its id. */
+  /** The avatar of another baba by its id, such as in a row that opens it. The HUD shows the one of the open baba. */
   export function Mark(props: { id: string; className?: string }): JSX.Element
 
   /**
