@@ -1,80 +1,107 @@
 // Secondary actions: behind a button, or on right click and Shift+F10.
 import { useRef, useState } from "react"
-import type { ComponentType, ReactElement } from "react"
+import type { ComponentType, KeyboardEvent, MouseEvent, PointerEvent, ReactElement, ReactNode } from "react"
 import { Check, ChevronRight, Ellipsis } from "lucide-react"
-import { ContextMenu, DropdownMenu } from "radix-ui"
+import { DropdownMenu, Slot } from "radix-ui"
 import { Button } from "./button.tsx"
+import { presses } from "../core/presses.ts"
 import { cn } from "./cn.ts"
+import type { Question } from "./confirm.tsx"
+import { Key } from "./key.tsx"
+import { perform } from "./perform.tsx"
+import { chosenMark, firstRow, lastRow, panel, panelRow } from "./surface.ts"
 
 export type Icon = ComponentType<{ className?: string }>
 export interface MenuAction {
   label: string
   icon?: Icon
-  run?: () => void
+  /** When it returns the promise of a tool, a refusal is shown in the corner of the work. */
+  run?: () => unknown
+  /** Asks first. For what costs money, cannot be undone or reaches other people. */
+  confirm?: Question
   /** Starts a new group. */
   divider?: boolean
   /** Makes it a choice that is on or off. */
   checked?: boolean
-  disabled?: boolean
+  /** Turns it off. A text says why. */
+  disabled?: boolean | string
   /** Marks what cannot be taken back. */
   danger?: boolean
+  /** The key that does the same, such as `o` or `mod+enter`. It also works while the menu is open, on what the menu is about. */
   shortcut?: string
   /** Opens another menu in place of `run`. */
   items?: readonly MenuAction[]
 }
 
-const panel =
-  "z-[80] min-w-44 max-w-[90vw] overflow-auto rounded-[1.125rem] border bg-popover p-1 text-sm text-popover-foreground shadow-popover"
-
-/** Both menus have the same parts, so one of them stands for the kind. */
-function Items({ kit: Kit, actions }: { kit: typeof DropdownMenu; actions: readonly MenuAction[] }) {
+function Items({ actions }: { actions: readonly MenuAction[] }) {
   // Names line up when any of them has something before it.
-  const lead = actions.some((a) => a.icon || a.checked !== undefined)
-  return actions.map(({ label, icon: Icon, run, divider, checked, disabled, danger, shortcut, items }, i) => {
+  const lead = actions.some((a) => a.icon)
+  return actions.map((action, i) => {
+    const { label, icon: Icon, divider, checked, disabled, danger, shortcut, items } = action
     const row = cn(
-      "flex min-h-7 cursor-default items-center gap-2 rounded-md px-2.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-accent data-[state=open]:bg-accent pointer-coarse:min-h-10",
-      i === 0 && "rounded-t-[0.875rem]",
-      i === actions.length - 1 && "rounded-b-[0.875rem]",
-      danger && "text-destructive"
+      panelRow,
+      i === 0 && firstRow,
+      i === actions.length - 1 && lastRow,
+      danger && "text-destructive data-disabled:text-destructive/60"
     )
     const text = (
       <>
         {lead && (
           <span className={cn("grid size-3.5 shrink-0 place-items-center", !danger && "text-muted-foreground")}>
-            {checked !== undefined ? checked && <Check className="size-3.5" /> : Icon && <Icon className="size-3.5" />}
+            {Icon && <Icon className="size-3.5" />}
           </span>
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {shortcut && <kbd className="shrink-0 pl-4 font-sans text-xs text-subtle-foreground">{shortcut}</kbd>}
+        {typeof disabled === "string" ? (
+          <span className="shrink-0 pl-4 text-xs">{disabled}</span>
+        ) : (
+          shortcut && <Key of={shortcut} className="shrink-0 pl-4 font-sans text-xs text-subtle-foreground" />
+        )}
+        {checked !== undefined && <Check className={cn(chosenMark, !checked && "invisible")} />}
       </>
     )
+    const start = () => void perform(action)
     return (
       <div key={label} role="presentation">
-        {divider && <Kit.Separator className="mx-2.5 my-1 h-px bg-border-subtle" />}
+        {divider && <DropdownMenu.Separator className="mx-2.5 my-1 h-px bg-border-subtle" />}
         {items ? (
-          <Kit.Sub>
-            <Kit.SubTrigger disabled={disabled} className={row}>
+          <DropdownMenu.Sub>
+            <DropdownMenu.SubTrigger disabled={!!disabled} className={row}>
               {text}
               <ChevronRight className="size-3.5 shrink-0 text-subtle-foreground" />
-            </Kit.SubTrigger>
-            <Kit.Portal>
-              <Kit.SubContent collisionPadding={8} className={panel}>
-                <Items kit={Kit} actions={items} />
-              </Kit.SubContent>
-            </Kit.Portal>
-          </Kit.Sub>
+            </DropdownMenu.SubTrigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.SubContent collisionPadding={8} className={cn(panel, "z-[80]")}>
+                <Items actions={items} />
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Sub>
         ) : checked !== undefined ? (
-          <Kit.CheckboxItem checked={checked} disabled={disabled} className={row} onSelect={run}>
+          <DropdownMenu.CheckboxItem
+            checked={checked}
+            disabled={!!disabled}
+            data-key={shortcut}
+            className={row}
+            onSelect={start}
+          >
             {text}
-          </Kit.CheckboxItem>
+          </DropdownMenu.CheckboxItem>
         ) : (
-          <Kit.Item disabled={disabled} className={row} onSelect={run}>
+          <DropdownMenu.Item disabled={!!disabled} data-key={shortcut} className={row} onSelect={start}>
             {text}
-          </Kit.Item>
+          </DropdownMenu.Item>
         )}
       </div>
     )
   })
+}
+/** A key that stands in the menu chooses its row. */
+function chooseByKey(e: KeyboardEvent<HTMLElement>) {
+  const rows = e.currentTarget.querySelectorAll<HTMLElement>("[data-key]:not([data-disabled])")
+  const row = [...rows].find((row) => presses(row.dataset.key!, e))
+  if (!row) return
+  e.preventDefault()
+  row.click()
 }
 
 /** Secondary actions behind a button. It shows three dots unless `children` is another one. */
@@ -104,65 +131,202 @@ export function Menu({
           align={align}
           sideOffset={4}
           collisionPadding={8}
-          className={cn(panel, "max-h-(--radix-dropdown-menu-content-available-height)")}
+          onKeyDown={chooseByKey}
+          className={cn(panel, "z-[80] max-h-(--radix-dropdown-menu-content-available-height)")}
         >
-          <Items kit={DropdownMenu} actions={actions} />
+          <Items actions={actions} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   )
 }
 
-/** Opens the menu of an element from the keyboard, at its lower left. */
-export function askMenu(on: Element) {
-  const box = on.getBoundingClientRect()
+/** Opens the menu of an element at its lower left, or under another one. */
+export function askMenu(on: Element, under?: Element) {
+  const box = (under ?? on).getBoundingClientRect()
   on.dispatchEvent(
-    new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + 12, clientY: box.bottom })
+    new window.MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: box.left + (under ? 0 : 12),
+      clientY: box.bottom,
+    })
   )
 }
 export const asksMenu = (e: { key: string; shiftKey: boolean }) =>
   e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)
 
+/** The pointer or an open menu is on this object. The row draws it. */
+const over = "data-over"
+
 /** Secondary actions on right click and Shift+F10. `actions` gets the element they were asked on. */
 export function ActionMenu({
   children,
   actions,
+  onOpen,
 }: {
   children: ReactElement
   actions: (target: Element) => readonly MenuAction[]
+  /** Called when it opens and closes. */
+  onOpen?: (open: boolean) => void
 }) {
-  const [menu, setMenu] = useState<readonly MenuAction[]>([])
-  const target = useRef<Element | null>(null)
-  function remember(e: { target: EventTarget }) {
-    target.current = e.target instanceof Element ? e.target : null
+  const [menu, setMenu] = useState<{ actions: readonly MenuAction[]; x: number; y: number }>()
+  const object = useRef<Element | null>(null)
+  /** What had the focus gets it back, unless the person went on somewhere else. */
+  const before = useRef<Element | null>(null)
+  const outside = useRef(false)
+  const press = useRef<ReturnType<typeof setTimeout>>(undefined)
+  function open(target: Element, x: number, y: number) {
+    const next = actions(target)
+    if (!next.length) return false
+    if (!menu) before.current = document.activeElement
+    outside.current = false
+    object.current?.removeAttribute(over)
+    object.current = target.closest("[data-object]")
+    object.current?.setAttribute(over, "")
+    setMenu({ actions: next, x, y })
+    onOpen?.(true)
+    return true
   }
+  function close() {
+    object.current?.removeAttribute(over)
+    object.current = null
+    setMenu(undefined)
+    onOpen?.(false)
+  }
+  const rest = () => clearTimeout(press.current)
   return (
-    <ContextMenu.Root
-      onOpenChange={(open) => setMenu(open && target.current ? actions(target.current) : [])}
-      modal={false}
-    >
-      <ContextMenu.Trigger
-        asChild
-        onContextMenuCapture={remember}
-        onPointerDownCapture={remember}
-        onKeyDown={(e) => {
+    <>
+      <Slot.Root
+        onContextMenu={(e: MouseEvent) => {
+          rest()
+          // A field keeps the menu of the browser, for its words.
+          if (e.defaultPrevented || (e.target as Element).closest("input, textarea")) return
+          if (open(e.target as Element, e.clientX, e.clientY)) e.preventDefault()
+        }}
+        // Safari on a phone tells of no long press.
+        onPointerDown={(e: PointerEvent) => {
+          rest()
+          if (e.pointerType === "mouse") return
+          const { target, clientX, clientY } = e
+          press.current = setTimeout(() => open(target as Element, clientX, clientY), 700)
+        }}
+        onPointerMove={(e: PointerEvent) => e.pointerType !== "mouse" && rest()}
+        onPointerUp={rest}
+        onPointerCancel={rest}
+        onKeyDown={(e: KeyboardEvent) => {
           if (e.defaultPrevented || !asksMenu(e)) return
           e.preventDefault()
           askMenu(e.target instanceof HTMLElement ? e.target : e.currentTarget)
         }}
       >
         {children}
-      </ContextMenu.Trigger>
-      {menu.length > 0 && (
-        <ContextMenu.Portal>
-          <ContextMenu.Content
-            collisionPadding={8}
-            className={cn(panel, "max-h-(--radix-context-menu-content-available-height)")}
-          >
-            <Items kit={ContextMenu as unknown as typeof DropdownMenu} actions={menu} />
-          </ContextMenu.Content>
-        </ContextMenu.Portal>
+      </Slot.Root>
+      {menu && (
+        <DropdownMenu.Root key={menu.x + " " + menu.y} open onOpenChange={(open) => !open && close()} modal={false}>
+          <DropdownMenu.Trigger asChild>
+            <span aria-hidden className="fixed size-0" style={{ left: menu.x, top: menu.y }} />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="start"
+              sideOffset={2}
+              collisionPadding={8}
+              onKeyDown={chooseByKey}
+              onInteractOutside={() => (outside.current = true)}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault()
+                if (!outside.current && before.current instanceof HTMLElement)
+                  before.current.focus({ preventScroll: true })
+              }}
+              className={cn(panel, "z-[80] max-h-(--radix-dropdown-menu-content-available-height)")}
+            >
+              <Items actions={menu.actions} />
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       )}
-    </ContextMenu.Root>
+    </>
+  )
+}
+
+/** The menu of rows, by the `id` of each. Under the pointer a row also shows a button for it, in place of its value. */
+export function RowsMenu({
+  menu,
+  button = true,
+  children,
+}: {
+  menu: (id: string) => readonly MenuAction[]
+  button?: boolean
+  children: ReactNode
+}) {
+  const place = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLElement>(null)
+  const open = useRef(false)
+  /** A press on the button closes an open menu, and the click after it must not open it again. */
+  const wasOpen = useRef(false)
+  const [at, setAt] = useState<{ left: number; top: number; pictured: boolean }>()
+  function leave() {
+    if (open.current) return
+    row.current?.removeAttribute(over)
+    row.current = null
+    setAt(undefined)
+  }
+  function enter(e: PointerEvent) {
+    const target = e.target as Element
+    if (!button || e.pointerType !== "mouse" || open.current || target.closest("[data-more]")) return
+    const next = target.closest<HTMLElement>("[data-object]")
+    if (next === row.current) return
+    leave()
+    if (!next || !menu(next.dataset.object!).length) return
+    row.current = next
+    next.setAttribute(over, "")
+    const [box, own] = [next.getBoundingClientRect(), place.current!.getBoundingClientRect()]
+    const pictured = !!next.querySelector("[data-picture]")
+    setAt({
+      left: box.right - own.left - 26,
+      top: box.top - own.top + (pictured ? 4 : (box.height - 22) / 2),
+      pictured,
+    })
+  }
+  return (
+    <ActionMenu
+      actions={(target) => {
+        const id = target.closest<HTMLElement>("[data-object]")?.dataset.object
+        return id === undefined ? [] : menu(id)
+      }}
+      onOpen={(now) => {
+        open.current = now
+        if (now) return
+        // The pointer may have moved on meanwhile.
+        if (!row.current?.matches(":hover") && !place.current?.querySelector("[data-more]:hover")) leave()
+        else row.current?.setAttribute(over, "")
+      }}
+    >
+      <div ref={place} className="relative min-w-0" onPointerMove={enter} onPointerLeave={leave} onClick={leave}>
+        {children}
+        {at && (
+          <button
+            type="button"
+            // The keyboard has Shift+F10 on the row itself.
+            tabIndex={-1}
+            aria-label="Actions"
+            data-more=""
+            onPointerDown={() => (wasOpen.current = open.current)}
+            onClick={(e) => {
+              e.stopPropagation()
+              if (!wasOpen.current && row.current) askMenu(row.current, e.currentTarget)
+            }}
+            className={cn(
+              "absolute grid size-5.5 place-items-center rounded-md text-muted-foreground hover:text-foreground",
+              at.pictured ? "border bg-popover" : "hover:bg-accent"
+            )}
+            style={{ left: at.left, top: at.top }}
+          >
+            <Ellipsis className="size-3.5" />
+          </button>
+        )}
+      </div>
+    </ActionMenu>
   )
 }

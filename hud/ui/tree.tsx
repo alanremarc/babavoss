@@ -11,7 +11,7 @@ import type { DotMark } from "./dot.tsx"
 import { fileIcon } from "./file-icon.tsx"
 import { foldsOf, keepFolds } from "./folds.ts"
 import { Heading } from "./heading.tsx"
-import { ActionMenu, askMenu, asksMenu } from "./menu.tsx"
+import { RowsMenu, askMenu, asksMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { finding } from "./find.ts"
 import { useWindow } from "./window.ts"
@@ -280,7 +280,7 @@ export function Tree({
             title={[item.title, item.hint].filter(Boolean).join("\n")}
             onClick={() => choose(line)}
             className={cn(
-              "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-lg pr-2.5 text-base hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",
+              "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-lg pr-2.5 text-base not-aria-selected:data-over:bg-muted hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",
               (item.quiet || line.note) && "text-muted-foreground",
               line.note && "cursor-default hover:bg-transparent",
               item.id === active &&
@@ -297,10 +297,14 @@ export function Tree({
               className={cn("size-3 shrink-0 text-subtle-foreground", open && "rotate-90", !item.items && "invisible")}
             />
             {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
-            <span className="min-w-0 flex-1 truncate">{item.title}</span>
+            <span className={cn("min-w-0 flex-1 truncate", item.value === undefined && "in-data-over:pr-5")}>
+              {item.title}
+            </span>
             {item.mark && <Dot {...item.mark} />}
             {item.value !== undefined && (
-              <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{item.value}</span>
+              <span className="in-data-over:invisible shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                {item.value}
+              </span>
             )}
           </div>
         )
@@ -308,16 +312,7 @@ export function Tree({
     </div>
   )
   if (!menu) return titled(rows)
-  return titled(
-    <ActionMenu
-      actions={(target) => {
-        const key = target.closest<HTMLElement>("[data-object]")?.dataset.object
-        return key === undefined ? [] : menu(key)
-      }}
-    >
-      {rows}
-    </ActionMenu>
-  )
+  return titled(<RowsMenu menu={menu}>{rows}</RowsMenu>)
 }
 
 /** The folders around one thing, from the outside in. */

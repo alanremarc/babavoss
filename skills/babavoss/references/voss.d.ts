@@ -22,6 +22,8 @@ declare module "voss" {
   export function field(frame: Frame, key: string): string
   /** Changes fields of the address. `null` removes one. `replace` keeps a gesture such as typing out of the history. */
   export function update(patch: Patch, replace?: boolean): void
+  /** The address of this view with fields changed, for `copy`, such as a link to a row that is not open. */
+  export const linkTo: (patch: Patch) => string
   /** The tools of this package, typed by their declaration: `client<typeof skill>()` with `import type skill from "../../tools/index.ts"`. */
   export function client<T extends Package>(): Client<T>
   /** Names the current view for the HUD and its pins. */
@@ -349,6 +351,8 @@ declare module "voss" {
     actions?: ReactNode
     /** What stays above it, such as a `Segmented` between two inspectors. */
     top?: ReactNode
+    /** What is typed and not saved. A bar over its end saves or discards it. */
+    unsaved?: UnsavedOf
     children?: ReactNode
   }
   /** For what the person sets on the work. Lead with `Section` and `Field`. Their controls look like text until they are used. */
@@ -600,9 +604,57 @@ declare module "voss" {
   /**
    * Answers keys of the whole view, such as `{ j: next, "mod+p": find, "alt+z": wrap }`. A key without `mod` is silent while
    * the person types, and all are while a menu or a dialog is open. A key whose function is missing does nothing. Name it
-   * in the `shortcut` of the button that does the same.
+   * in the `shortcut` of the button that does the same. What is an action on an object goes through `useActions`.
    */
   export function useKeys(keys: Readonly<Record<string, (() => void) | false | undefined>>): void
+
+  /**
+   * Gives the actions on the open object their keys. It returns them, so that the same list stands in a `Menu`, and each
+   * of them in an `Action`: `<Action {...replay} />`.
+   */
+  export function useActions<const T extends readonly MenuAction[]>(actions: T): T
+
+  export interface Told {
+    text: string
+    /** `danger` stays until the person closes it. */
+    tone?: "danger"
+    /** Takes it back. Give it to everything that is done at once and can be undone. */
+    undo?: () => unknown
+  }
+  /** Says once what cannot be seen otherwise. With `undo` the person can take it back for some seconds, also with Ctrl+Z. */
+  export function notify(told: Told): void
+  /** Stands in the corner as long as it is rendered. For a job that takes a while and a problem that lasts. */
+  export function Notice(props: {
+    text: string
+    /** One quiet fact after it, such as how long it runs. */
+    note?: string
+    /** `busy` turns. The others can be closed, and come back when their text changes. */
+    tone?: DotMark["tone"]
+    /** How much of it is done, between 0 and 1. */
+    share?: number
+    /** One or two things to do about it. */
+    actions?: readonly MenuAction[]
+    /** Called when the person closes it, such as to forget the job. */
+    onClose?: () => void
+    /** More of it, such as the last lines of a program that failed. */
+    children?: ReactNode
+  }): ReactPortal | null
+
+  export interface UnsavedOf {
+    /** How many changes wait. At 0 there is no bar. */
+    count: number
+    /** Ctrl+Enter and Ctrl+S save too. */
+    save: () => unknown
+    /** Drops them at once. Return what brings them back, and the person can undo it. */
+    discard: () => (() => void) | void
+    /** Why they cannot be saved now, such as "Task needs text". A click on Save then goes to the first wrong field. */
+    blocked?: string | false
+    /** What the button says. "Save" by default, "Replace" when somebody else changed the same meanwhile. */
+    action?: string
+  }
+
+  /** A button that opens settings and keeps them open while they are changed. Put `Field` and `Section` in it, as in `Properties`. */
+  export function Settings(props: { label: string; icon?: Icon; children?: ReactNode }): JSX.Element
 
   /** Copies a text on a click or a key. Returns whether the browser allowed it. */
   export function copy(text: string): boolean
@@ -634,12 +686,11 @@ declare module "voss" {
     ref?: Ref<PageHandle>
   }): JSX.Element
 
-  export type ActionProps = Omit<ButtonProps, "onClick" | "asChild"> & {
-    /** Asks first. For what costs money, cannot be undone or reaches other people. */
-    confirm?: Question
-  } & (
+  export type ActionProps = Omit<ButtonProps, "onClick" | "asChild"> &
+    Partial<Omit<MenuAction, "run">> &
+    (
       | {
-          run: () => Promise<unknown>
+          run?: () => unknown
           accept?: undefined
         }
       /** With `accept`, such as `video/*`, the person chooses a file of this computer first, and `run` gets it. */
@@ -648,7 +699,10 @@ declare module "voss" {
           accept: string
         }
     )
-  /** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
+  /**
+   * Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error
+   * beside itself. It also takes one of the actions of `useActions` as it is: `<Action {...replay} />`.
+   */
   export function Action(props: ActionProps): JSX.Element
 
   export interface MarkdownProps {
@@ -684,17 +738,20 @@ declare module "voss" {
   /** One bar per day, week or name. The space for it is there before it is. */
   export function BarChart(props: BarChartProps): JSX.Element
 
-  export interface ButtonProps extends ComponentProps<"button"> {
+  export interface ButtonProps extends Omit<ComponentProps<"button">, "disabled"> {
     /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. As the only thing in a `Field` of properties it looks like the value it changes. */
     variant?: "default" | "outline" | "ghost"
     size?: "default" | "sm" | "icon" | "icon-sm"
-    /** Stands before the words. In a bar and a dock it stands alone, and the words move into the tooltip. */
+    /** Stands before the words. In a bar and a dock, and with an `icon` size, it stands alone, and the words move into the tooltip. */
     icon?: Icon
     /** Gives the look to the child, such as a link. */
     asChild?: boolean
     /** A tooltip. It names a button that shows only an icon. */
     hint?: string
+    /** The key that does the same, such as `mod+enter`. The tooltip shows it, and `useActions` or `useKeys` answers it. */
     shortcut?: string
+    /** Turns it off. A text says why, in the tooltip, such as "Task needs text". */
+    disabled?: boolean | string
     /** Makes it a switch that stays down while it is on. */
     pressed?: boolean
   }
@@ -775,6 +832,8 @@ declare module "voss" {
   /** Names the one control inside it. Among `Properties` the name stands before it. */
   export function Field(props: {
     label: string
+    /** What is wrong with the value, such as "Needs text". It stands in an empty control, and under one that says something. */
+    error?: string | false
     /** A small button at the end of the line, such as one that shows the value in the work. */
     action?: ReactNode
     children: ReactNode
@@ -896,8 +955,8 @@ declare module "voss" {
     }
   ): JSX.Element
 
-  /** Says what a control does when the pointer or the focus rests on it. */
-  export function Hint(props: { label: string; shortcut?: string; children: ReactElement }): JSX.Element
+  /** Says what a control does when the pointer or the focus rests on it. `note` says why it cannot now, in place of the key. */
+  export function Hint(props: { label: string; shortcut?: string; note?: string; children: ReactElement }): JSX.Element
 
   export type Icon = ComponentType<{
     className?: string
@@ -905,14 +964,19 @@ declare module "voss" {
   export interface MenuAction {
     label: string
     icon?: Icon
-    run?: () => void
+    /** When it returns the promise of a tool, a refusal is shown in the corner of the work. */
+    run?: () => unknown
+    /** Asks first. For what costs money, cannot be undone or reaches other people. */
+    confirm?: Question
     /** Starts a new group. */
     divider?: boolean
     /** Makes it a choice that is on or off. */
     checked?: boolean
-    disabled?: boolean
+    /** Turns it off. A text says why. */
+    disabled?: boolean | string
     /** Marks what cannot be taken back. */
     danger?: boolean
+    /** The key that does the same, such as `o` or `mod+enter`. It also works while the menu is open, on what the menu is about. */
     shortcut?: string
     /** Opens another menu in place of `run`. */
     items?: readonly MenuAction[]
@@ -928,6 +992,8 @@ declare module "voss" {
   export function ActionMenu(props: {
     children: ReactElement
     actions: (target: Element) => readonly MenuAction[]
+    /** Called when it opens and closes. */
+    onOpen?: (open: boolean) => void
   }): JSX.Element
 
   /** Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. */
@@ -992,6 +1058,7 @@ declare module "voss" {
     | number
     | bigint
     | boolean
+    | JSX.Element
     | Iterable<ReactNode>
     | Promise<
         | string
@@ -1004,7 +1071,6 @@ declare module "voss" {
         | null
         | undefined
       >
-    | JSX.Element
     | null
     | undefined
 
@@ -1046,6 +1112,8 @@ declare module "voss" {
           replace?: boolean
         }
       ): Promise<void>
+      /** The complete address of this view with fields changed, to give to somebody. It opens nothing. */
+      url(patch?: Patch): string
     }
     hud: {
       describe(value: Description, frame?: Frame): Promise<boolean>

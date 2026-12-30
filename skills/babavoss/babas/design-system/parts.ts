@@ -128,6 +128,12 @@ import FileTabs from "./examples/file-tabs.tsx"
 import fileTabsCode from "./examples/file-tabs.tsx?raw"
 import UseKeys from "./examples/use-keys.tsx"
 import useKeysCode from "./examples/use-keys.tsx?raw"
+import UseActions from "./examples/use-actions.tsx"
+import useActionsCode from "./examples/use-actions.tsx?raw"
+import Notice from "./examples/notice.tsx"
+import noticeCode from "./examples/notice.tsx?raw"
+import Settings from "./examples/settings.tsx"
+import settingsCode from "./examples/settings.tsx?raw"
 import Source from "./examples/source.tsx"
 import sourceCode from "./examples/source.tsx?raw"
 import Page from "./examples/page.tsx"
@@ -306,6 +312,13 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
   Controls: [
     { id: "button", title: "Button", Example: Button, code: buttonCode, names: ["Button"] },
     { id: "action", title: "Action", Example: Action, code: actionCode, names: ["Action", "ActionProps"] },
+    {
+      id: "use-actions",
+      title: "Actions",
+      Example: UseActions,
+      code: useActionsCode,
+      names: ["useActions", "MenuAction"],
+    },
     { id: "toolbar", title: "Toolbar", Example: Toolbar, code: toolbarCode, names: ["Toolbar", "Divider"] },
     { id: "use-keys", title: "Keys", Example: UseKeys, code: useKeysCode, names: ["useKeys"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
@@ -340,6 +353,8 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       code: popoverCode,
       names: ["Popover", "PopoverTrigger", "PopoverContent"],
     },
+    { id: "settings", title: "Settings", Example: Settings, code: settingsCode, names: ["Settings"] },
+    { id: "notice", title: "Notice", Example: Notice, code: noticeCode, names: ["Notice", "notify", "Told"] },
     { id: "hint", title: "Hint", Example: Hint, code: hintCode, names: ["Hint"] },
     { id: "menu", title: "Menu", Example: Menu, code: menuCode, names: ["Menu", "MenuAction"] },
     { id: "action-menu", title: "ActionMenu", Example: ActionMenu, code: actionMenuCode, names: ["ActionMenu"] },

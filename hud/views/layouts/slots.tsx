@@ -1,14 +1,17 @@
 // What the page layouts share: the way down the levels, the slots, and which of them stand beside each other at a width.
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
 import { update } from "../../adapters/baba.ts"
+import { Action } from "../../ui/action.tsx"
+import { useActions } from "../../ui/actions.ts"
 import { Bias } from "../../ui/bias.ts"
 import { Button } from "../../ui/button.tsx"
 import { cn } from "../../ui/cn.ts"
 import { Slot } from "../../ui/layouts/slot.tsx"
 import { Document } from "../../ui/layouts/work.tsx"
 import { Mark } from "../../ui/mark.tsx"
+import { Corner } from "../../ui/notices.tsx"
 import { moveRows } from "../../ui/rows.tsx"
 import { ReadAgain, ReadNotes } from "../../ui/screen.tsx"
 import type { Read } from "../../ui/screen.tsx"
@@ -104,16 +107,22 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
     else if (wide) keep("inspector", !inspector.hidden)
     else setAsked(inspecting ? undefined : here)
   }
-  useEffect(() => {
-    function press(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.key.toLowerCase() !== "b" || !(e.ctrlKey || e.metaKey) || e.shiftKey) return
-      if (e.altKey ? !now.inspector : !of || narrow) return
-      e.preventDefault()
-      e.altKey ? toggleInspector() : toggleSide()
-    }
-    window.addEventListener("keydown", press)
-    return () => window.removeEventListener("keydown", press)
-  })
+  const [sideAction, inspectorAction] = useActions([
+    {
+      label: sided ? "Hide the side" : "Show the side",
+      icon: PanelLeft,
+      shortcut: "mod+b",
+      disabled: !of || narrow,
+      run: toggleSide,
+    },
+    {
+      label: inspecting ? "Hide the inspector" : "Show the inspector",
+      icon: PanelRight,
+      shortcut: "mod+alt+b",
+      disabled: !now.inspector,
+      run: toggleInspector,
+    },
+  ])
 
   // What was chosen beside the work keeps the focus. Otherwise the title of the new work, or the way that is back, gets it.
   // The row that opened an inspector gets the focus back.
@@ -150,17 +159,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
   ].filter((column) => !!column)
   const line = (main: string) => `"${columns.map((c) => (c.area === "main" ? main : c.area)).join(" ")}"`
   const up = narrow ? backFrom(last) : !sided || seen > host + 1 ? backFrom(seen) : undefined
-  const sideToggle = (
-    <Button
-      variant="ghost"
-      size="icon"
-      hint={sided ? "Hide the side" : "Show the side"}
-      shortcut="Ctrl B"
-      onClick={toggleSide}
-    >
-      <PanelLeft />
-    </Button>
-  )
+  const sideToggle = <Action size="icon" {...sideAction} />
   /** The side already says whose work this is, as long as nothing was chosen in it. */
   const named = sided && !narrow && host === last
   /** A column has one object at a time, so its title has room over the content and its bar only leads up. */
@@ -269,18 +268,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
             <div className="flex shrink-0 items-center">
               {main.actions}
               {!nothing && <ReadAgain reads={reads} />}
-              {now.inspector && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  hint={inspecting ? "Hide the inspector" : "Show the inspector"}
-                  shortcut="Ctrl Alt B"
-                  pressed={inspecting}
-                  onClick={toggleInspector}
-                >
-                  <PanelRight />
-                </Button>
-              )}
+              {now.inspector && <Action size="icon" {...inspectorAction} pressed={inspecting} />}
             </div>
           </Bias>
         </div>
@@ -341,6 +329,16 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
           )}
         </section>
       )}
+      <Corner
+        // In a narrow place it leaves the avatar of the HUD free where no dock does.
+        className={cn(
+          "self-end justify-self-stretch p-2.5",
+          narrow && (sided || !main.dock) && "pl-14",
+          // There the bar of unsaved work stands in the same place.
+          narrow && inspecting && "[[data-page-layout]:has([data-slot=unsaved])>&]:pb-14"
+        )}
+        area={narrow && sided ? "side" : "work"}
+      />
       {main.dock && (
         <div
           hidden={!working}

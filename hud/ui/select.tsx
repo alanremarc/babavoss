@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
 import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
+import { chosenMark, firstRow, lastRow, panel, panelRow } from "./surface.ts"
 
 export interface SelectProps<T extends string> {
   label: string
@@ -57,15 +58,18 @@ export function Select<T extends string>({
           position="popper"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-popover"
+          className={cn(
+            panel,
+            "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden"
+          )}
         >
           <SelectPrimitive.Viewport>
-            {options.map((option) => (
+            {options.map((option, i) => (
               <SelectPrimitive.Item
                 key={option.value}
                 value={option.value}
                 data-slot="select-item"
-                className="flex h-7.5 cursor-default items-center gap-2 rounded-md px-2.5 text-base outline-none select-none first:rounded-t-lg last:rounded-b-lg data-highlighted:bg-accent pointer-coarse:h-11"
+                className={cn(panelRow, i === 0 && firstRow, i === options.length - 1 && lastRow)}
               >
                 <SelectPrimitive.ItemText>
                   <span className="flex min-w-0 items-center gap-1.5">
@@ -88,7 +92,7 @@ export function Select<T extends string>({
                   </span>
                 </SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator className="ml-auto pl-3">
-                  <CheckIcon className="size-3.5" />
+                  <CheckIcon className={chosenMark} />
                 </SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>
             ))}

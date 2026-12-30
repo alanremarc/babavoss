@@ -2,6 +2,8 @@
 import { useRef } from "react"
 import type { ReactNode } from "react"
 import { Bias } from "../bias.ts"
+import { cn } from "../cn.ts"
+import type { UnsavedOf } from "../unsaved.tsx"
 import { Layout, Pane } from "./slot.tsx"
 
 interface InspectorProps {
@@ -10,9 +12,11 @@ interface InspectorProps {
   actions?: ReactNode
   /** What stays above it, such as a `Segmented` between two inspectors. */
   top?: ReactNode
+  /** What is typed and not saved. A bar over its end saves or discards it. */
+  unsaved?: UnsavedOf
   children?: ReactNode
 }
-function Head({ title, actions, top }: Omit<InspectorProps, "children">) {
+function Head({ title, actions, top }: Omit<InspectorProps, "children" | "unsaved">) {
   return (
     <>
       <div className="flex h-10 shrink-0 items-center gap-1 pr-1.5 pl-3.5">
@@ -29,11 +33,11 @@ function Head({ title, actions, top }: Omit<InspectorProps, "children">) {
 }
 
 /** For what the person sets on the work. Lead with `Section` and `Field`. Their controls look like text until they are used. */
-export function Properties({ children, ...head }: InspectorProps) {
+export function Properties({ unsaved, children, ...head }: InspectorProps) {
   return (
-    <Layout name="Properties" bias={{ dense: true }}>
+    <Layout name="Properties" bias={{ dense: true }} unsaved={unsaved}>
       <Head {...head} />
-      <Pane className="px-1 pb-6">
+      <Pane className={cn("px-1", unsaved?.count ? "pb-16" : "pb-6")}>
         <div className="grid gap-4">{children}</div>
       </Pane>
     </Layout>
@@ -41,7 +45,7 @@ export function Properties({ children, ...head }: InspectorProps) {
 }
 
 /** For what is said in the work, line by line. Lead with `Rows`. The `selected` one stays in view until the person scrolls away. */
-export function Transcript({ children, ...head }: InspectorProps) {
+export function Transcript({ unsaved, children, ...head }: InspectorProps) {
   const follow = useRef(true)
   const box = useRef<HTMLDivElement>(null)
   const leave = () => (follow.current = false)
@@ -52,7 +56,7 @@ export function Transcript({ children, ...head }: InspectorProps) {
     if (line && line.bottom > pane.top && line.top < pane.bottom) follow.current = true
   }
   return (
-    <Layout name="Transcript" bias={{ dense: true, follow }}>
+    <Layout name="Transcript" bias={{ dense: true, follow }} unsaved={unsaved}>
       <Head {...head} />
       <div
         ref={box}
@@ -64,7 +68,7 @@ export function Transcript({ children, ...head }: InspectorProps) {
           if ((e.target as Element).closest("[data-object]")) follow.current = true
         }}
       >
-        <Pane className="px-1 pb-6">{children}</Pane>
+        <Pane className={cn("px-1", unsaved?.count ? "pb-16" : "pb-6")}>{children}</Pane>
       </div>
     </Layout>
   )

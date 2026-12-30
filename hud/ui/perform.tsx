@@ -1,0 +1,52 @@
+// Runs an action that has no button of its own on the screen, because a menu, a key or the search started it.
+import { useState, useSyncExternalStore } from "react"
+import { Confirm, useWork } from "./confirm.tsx"
+import type { Question } from "./confirm.tsx"
+import type { MenuAction } from "./menu.tsx"
+import { notify } from "./notices.tsx"
+
+interface Asked {
+  question: Question
+  go: string
+  run: () => unknown
+}
+let asked: Asked | undefined
+let tell = () => {}
+const subscribe = (draw: () => void) => {
+  tell = draw
+  return () => void (tell = () => {})
+}
+
+/** Asks first where the action says so. A refusal stands in the corner, since what started it is gone. */
+export async function perform({ label, run, confirm, disabled }: MenuAction) {
+  if (disabled || !run) return
+  if (confirm) {
+    asked = { question: confirm, go: label, run }
+    return tell()
+  }
+  try {
+    await run()
+  } catch (error) {
+    notify({ text: error instanceof Error ? error.message : String(error), tone: "danger" })
+  }
+}
+
+/** The question of such an action. One stands in every page. */
+export function Asking() {
+  const now = useSyncExternalStore(subscribe, () => asked)
+  const [closed, setClosed] = useState<Asked>()
+  const work = useWork()
+  // The question stays while its dialog leaves.
+  return (
+    now && (
+      <Confirm
+        open={now !== closed}
+        onOpen={(open) => !open && setClosed(now)}
+        question={now.question}
+        go={now.go}
+        work={work}
+        run={now.run}
+      />
+    )
+  )
+}

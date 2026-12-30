@@ -86,7 +86,13 @@ export function connect(
     const opened = !published
     const resumed = opened && generation > 0
     published = here()
-    port.postMessage({ frame: frame(), generation: ++generation, opening: opened ? ++opening : undefined, resumed })
+    port.postMessage({
+      frame: frame(),
+      url: location.href,
+      generation: ++generation,
+      opening: opened ? ++opening : undefined,
+      resumed,
+    })
   }
   function accept(e: MessageEvent) {
     if (port || e.source !== doc.contentWindow || e.data !== "voss:connect" || !e.ports[0]) return

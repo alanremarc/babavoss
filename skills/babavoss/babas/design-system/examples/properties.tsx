@@ -9,8 +9,22 @@ export default function Shot() {
   const [after, setAfter] = useState("Nothing")
   const [take, setTake] = useState("rope")
   const [volume, setVolume] = useState(80)
+  const [saved, setSaved] = useState("Hold on to the rope, and do not let go before I say so.")
+  const [line, setLine] = useState(saved)
   return (
-    <Properties title="Hands on the rope" actions={<Button icon={Trash2}>Remove</Button>}>
+    <Properties
+      title="Hands on the rope"
+      actions={<Button icon={Trash2}>Remove</Button>}
+      unsaved={{
+        count: line === saved ? 0 : 1,
+        blocked: !line.trim() && "Text needs words",
+        save: async () => setSaved(line),
+        discard() {
+          setLine(saved)
+          return () => setLine(line)
+        },
+      }}
+    >
       <Section title="Line">
         <Field label="Speaker">
           <Select
@@ -23,8 +37,8 @@ export default function Shot() {
             ]}
           />
         </Field>
-        <Field label="Text" action={<Button icon={Eye}>Show the line</Button>}>
-          <Textarea defaultValue="Hold on to the rope, and do not let go before I say so." />
+        <Field label="Text" action={<Button icon={Eye}>Show the line</Button>} error={!line.trim() && "Needs words"}>
+          <Textarea value={line} onChange={(e) => setLine(e.target.value)} />
         </Field>
         <Field label="Place">
           <Input defaultValue="Harbor" />

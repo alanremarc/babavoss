@@ -80,6 +80,29 @@ The work stays loaded while the slots around it change. A level of a `Studio` ca
 
 A level of a `Studio` can be `beside`: an object chosen in the work of the level above. That work stays on the screen, and the inspector shows the chosen object at every width. Closing the inspector leaves the level.
 
+## Interaction
+
+An **action** is one thing the person can do to an object: its name, icon, key, whether it can run now and why not, and the question it asks first. A baba declares it once. The menu on right click, the menu button, the toolbar, the key and the action search all read that declaration.
+
+| What happens | Where it stands | How it ends |
+| --- | --- | --- |
+| One action out of several | Menu | Closes with the choice |
+| Settings that are tried out while the work changes | Popover | Stays until the person leaves it |
+| Something that costs money, cannot be undone or reaches other people | Dialog | An answer |
+| One value is wrong | In its field | The value is right |
+| A button was refused | Beside that button | The next click or a dismissal |
+| Unsaved work | A bar over the end of its slot | Save or discard |
+| A long job, a lasting problem, a way back | Notice | The job ends, the person closes it, or some seconds pass |
+| It worked and shows | Nowhere | |
+
+Menus, selects and popovers share one surface, one height of a row and one side for the mark of the choice. They open and close without motion.
+
+A **notice** floats in the lower right corner of the work and moves nothing. In a narrow place it takes the width. A notice that offers a way back leaves by itself, but not while the pointer or the focus is on it.
+
+A menu that was opened on an object marks its row. The keys it shows act on that object while it is open. Otherwise the keys act on the object that is open in the work.
+
+A control that is off can say why. It then keeps its place in the order of the keyboard.
+
 ## Browser connection
 
 Voss serves the selected document in a sandboxed iframe. Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).
@@ -88,6 +111,7 @@ Voss serves the selected document in a sandboxed iframe. Each document has a ded
 | --- | --- |
 | `voss.frame.current()` | Snapshot of decoded query fields. One value is a string, repeated values form an ordered list. |
 | `voss.frame.update(patch, options)` | Merge fields, remove keys set to `null` and preserve omitted keys. `replace: true` replaces the current entry. |
+| `voss.frame.url(patch)` | The complete address of the view with fields changed, to copy. Opens nothing. |
 | `voss.frame.subscribe(listener)` | Notify after effective navigation, including Back and Forward. Returns an unsubscribe function. |
 | `voss.open(url)` | Navigate to an addressed view, including another baba. An address of another site opens in a new tab while a click is in effect. |
 | `voss.hud.describe(description, frame)` | Associate a title and optional attention signals with the visit that produced them. Stale descriptions are ignored. |

@@ -8,6 +8,9 @@ import { restorePanels } from "./views/panels.ts"
 import { followAppearance } from "./ui/appearance.ts"
 import { Hints } from "./ui/controls.tsx"
 import { Safe } from "./ui/layout.tsx"
+import { leavePanels } from "./ui/leave.ts"
+import { Corner } from "./ui/notices.tsx"
+import { Asking } from "./ui/perform.tsx"
 
 export * from "./adapters/baba.ts"
 export * from "./core/when.ts"
@@ -36,6 +39,11 @@ export * from "./ui/diff.tsx"
 export * from "./ui/source.tsx"
 export * from "./ui/file-tabs.tsx"
 export * from "./ui/keys.ts"
+export * from "./ui/actions.ts"
+export { notify, Notice } from "./ui/notices.tsx"
+export type { Told } from "./ui/notices.tsx"
+export type { UnsavedOf } from "./ui/unsaved.tsx"
+export * from "./ui/settings.tsx"
 export * from "./ui/copy.ts"
 export * from "./ui/page.tsx"
 export * from "./ui/action.tsx"
@@ -64,11 +72,16 @@ export { Mark } from "./ui/mark.tsx"
 export * from "./ui/cn.ts"
 export type { BrowserSDK, Description, Frame, Patch } from "./contracts/sdk.ts"
 
+const page = [
+  createElement(Asking, { key: "asking" }),
+  createElement(Corner, { key: "corner", className: "fixed inset-x-0 bottom-0 p-2.5 max-[720px]:pl-14" }),
+]
 /** Shows the baba once Voss is ready, in the palette of the desktop. */
 export function mount(view: ReactNode) {
   followAppearance()
+  leavePanels()
   const root = createRoot(document.getElementById("root")!)
   void voss.ready
     .then(() => Promise.all([restorePanels(), restoreTrees()]))
-    .then(() => root.render(createElement(Hints, null, createElement(Safe, null, view))))
+    .then(() => root.render(createElement(Hints, null, createElement(Safe, null, view), page)))
 }

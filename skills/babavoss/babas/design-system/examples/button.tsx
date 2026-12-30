@@ -13,7 +13,7 @@ export default function Actions() {
       <Button variant="ghost" size="icon" hint="Delete">
         <Trash2 />
       </Button>
-      <Button disabled>Exporting</Button>
+      <Button disabled="The film is locked">Cut</Button>
     </Inline>
   )
 }

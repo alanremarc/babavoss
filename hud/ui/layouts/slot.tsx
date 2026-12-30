@@ -8,6 +8,8 @@ import type { BiasOf } from "../bias.ts"
 import { cn } from "../cn.ts"
 import { Safe } from "../layout.tsx"
 import { useReturn, Leave } from "../return.ts"
+import { Unsaved } from "../unsaved.tsx"
+import type { UnsavedOf } from "../unsaved.tsx"
 
 /** The slot around a layout, the object it shows, and the heading that scrolls with it. */
 export const SlotPlace = createContext<{ name?: SlotName; place: string; heading?: ReactNode }>({ place: "" })
@@ -73,17 +75,20 @@ function Fitting({ page, name, children }: { page: PageLayout; name: SlotName; c
 export function Layout({
   name,
   bias,
+  unsaved,
   className,
   children,
 }: {
   name: SlotLayout
+  unsaved?: UnsavedOf
   bias?: Omit<BiasOf, "layout">
   className?: string
   children?: ReactNode
 }) {
   return (
-    <div data-layout={name} className={cn("flex min-h-0 min-w-0 flex-1 flex-col", className)}>
+    <div data-layout={name} className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col", className)}>
       <Bias value={{ ...bias, layout: name }}>{children}</Bias>
+      {unsaved && <Unsaved {...unsaved} />}
     </div>
   )
 }

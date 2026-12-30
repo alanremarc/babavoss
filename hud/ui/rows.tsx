@@ -10,7 +10,7 @@ import { cn } from "./cn.ts"
 import { Dot } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
 import { Heading } from "./heading.tsx"
-import { ActionMenu } from "./menu.tsx"
+import { RowsMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { Leave } from "./return.ts"
 
@@ -111,14 +111,9 @@ export function Rows({
       {none ? (
         <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p>
       ) : menu ? (
-        <ActionMenu
-          actions={(target) => {
-            const id = target.closest<HTMLElement>("[data-object]")?.dataset.object
-            return id === undefined ? [] : menu(id)
-          }}
-        >
-          <div>{shown}</div>
-        </ActionMenu>
+        <RowsMenu menu={menu} button={!strip}>
+          {shown}
+        </RowsMenu>
       ) : (
         shown
       )}
@@ -264,7 +259,8 @@ export function Row(props: RowProps) {
       className={cn(
         look,
         "pointer-coarse:min-h-11",
-        !pictures && "outline-offset-[-2px] hover:bg-muted aria-current:bg-accent aria-pressed:bg-accent"
+        !pictures &&
+          "outline-offset-[-2px] not-aria-[current=true]:not-aria-pressed:data-over:bg-muted hover:bg-muted aria-current:bg-accent aria-pressed:bg-accent"
       )}
     >
       {content}
@@ -319,7 +315,8 @@ function LineRow({
             dense && !long ? "truncate" : "[overflow-wrap:anywhere]",
             onOpen && dense === long && "line-clamp-2",
             onOpen && !dense && "font-medium",
-            selected && "font-medium"
+            selected && "font-medium",
+            value === undefined && dense && "in-data-over:pr-5"
           )}
           title={title}
         >
@@ -331,7 +328,7 @@ function LineRow({
       {value !== undefined && (
         <span
           className={cn(
-            "shrink-0 text-muted-foreground tabular-nums",
+            "shrink-0 text-muted-foreground tabular-nums in-data-over:invisible",
             dense ? "text-xs" : "text-sm",
             long && !dense && "self-baseline"
           )}
@@ -354,7 +351,10 @@ function LineRow({
         </span>
       )}
       {onOpen && !dense && !columns && (
-        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-subtle-foreground", open && "rotate-90")} />
+        <ChevronRight
+          aria-hidden
+          className={cn("size-3.5 shrink-0 text-subtle-foreground in-data-over:invisible", open && "rotate-90")}
+        />
       )}
     </>
   )
@@ -364,6 +364,7 @@ function PictureRow({ title, icon: Icon, picture, mark, value, named }: RowProps
   return (
     <>
       <span
+        data-picture=""
         className={cn(
           "relative grid place-items-center overflow-hidden rounded-lg bg-muted outline-offset-1 outline-foreground group-aria-current/picture:outline-2 group-aria-pressed/picture:outline-2",
           named ? "h-28 w-[calc(7rem*var(--ratio))]" : "h-16 w-[calc(4rem*var(--ratio))]"
@@ -406,7 +407,9 @@ function PassageRow({ title, mark, detail, value }: RowProps) {
         {detail && <span className="text-sm text-subtle-foreground [overflow-wrap:anywhere]">{detail}</span>}
       </span>
       {mark && <Dot {...mark} className="self-center" />}
-      {value !== undefined && <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">{value}</span>}
+      {value !== undefined && (
+        <span className="shrink-0 text-xs text-subtle-foreground tabular-nums in-data-over:invisible">{value}</span>
+      )}
     </>
   )
 }

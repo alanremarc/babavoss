@@ -1,15 +1,14 @@
 // Segmented control primitive: one choice out of a few, all in view
 
 import { useState } from "react"
-import { Popover as PopoverPrimitive, ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
+import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import { cn } from "./cn.ts"
-import { Confirm, Refusal, useWork } from "./confirm.tsx"
+import { Confirm, Refused, useWork } from "./confirm.tsx"
 import type { Question } from "./confirm.tsx"
 import { Hint } from "./controls.tsx"
 import { dotTones } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
 import type { Icon } from "./menu.tsx"
-import { PopoverContent } from "./popover.tsx"
 
 export interface SegmentedOption<T extends string> {
   readonly value: T
@@ -77,7 +76,8 @@ export function Segmented<T extends string>({
             key={value}
             data-slot="segmented-item"
             value={value}
-            aria-label={icons || note ? said : undefined}
+            // A `Field` around it would name the first one.
+            aria-label={said}
             className={cn(
               "group/seg relative inline-flex cursor-pointer items-center justify-center rounded-full whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-checked:bg-accent aria-checked:text-foreground [&_svg]:shrink-0",
               size === "xs"
@@ -113,15 +113,10 @@ export function Segmented<T extends string>({
     </ToggleGroupPrimitive.Root>
   )
   return (
-    <PopoverPrimitive.Root open={!!work.refused && !asking} onOpenChange={work.clear}>
-      <PopoverPrimitive.Anchor asChild>{choice}</PopoverPrimitive.Anchor>
-      <PopoverContent
-        className="w-fit max-w-72 px-3 py-2"
-        collisionPadding={8}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <Refusal work={work} />
-      </PopoverContent>
+    <>
+      <Refused work={work} quiet={asking}>
+        {choice}
+      </Refused>
       {asked && (
         <Confirm
           open={asking}
@@ -132,6 +127,6 @@ export function Segmented<T extends string>({
           run={() => onChange(asked.next)}
         />
       )}
-    </PopoverPrimitive.Root>
+    </>
   )
 }

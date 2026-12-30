@@ -10,7 +10,7 @@ export default function Scene() {
       label="Scene"
       align="start"
       actions={[
-        { label: "Duplicate", icon: Copy, shortcut: "D" },
+        { label: "Duplicate", icon: Copy, shortcut: "d" },
         {
           label: "Subtitles",
           icon: Languages,

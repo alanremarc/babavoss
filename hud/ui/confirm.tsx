@@ -1,9 +1,11 @@
 // The question before something that costs, cannot be undone or reaches other people, and the work that it starts.
 import { useRef, useState } from "react"
 import type { ReactNode } from "react"
+import { Popover as PopoverPrimitive } from "radix-ui"
 import { Button } from "./button.tsx"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.tsx"
 import { Text } from "./layout.tsx"
+import { PopoverContent } from "./popover.tsx"
 
 export interface Question {
   title: string
@@ -92,5 +94,28 @@ export function Refusal({ work: { refused } }: { work: ReturnType<typeof useWork
         {refused}
       </Text>
     )
+  )
+}
+/** Shows a refusal beside the control that was refused. */
+export function Refused({
+  work,
+  quiet,
+  children,
+}: {
+  work: ReturnType<typeof useWork>
+  quiet?: boolean
+  children: ReactNode
+}) {
+  return (
+    <PopoverPrimitive.Root open={!!work.refused && !quiet} onOpenChange={work.clear}>
+      <PopoverPrimitive.Anchor asChild>{children}</PopoverPrimitive.Anchor>
+      <PopoverContent
+        className="w-fit max-w-72 px-3 py-2"
+        collisionPadding={8}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        <Refusal work={work} />
+      </PopoverContent>
+    </PopoverPrimitive.Root>
   )
 }

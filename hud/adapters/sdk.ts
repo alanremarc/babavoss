@@ -10,7 +10,8 @@ const snapshots = new WeakMap<Frame, number>()
 let sequence = 0,
   generation = 0,
   opening = 0,
-  current: Frame = {}
+  current: Frame = {},
+  place = ""
 const { promise: ready, resolve } = Promise.withResolvers<void>()
 
 const parsed = new Promise<void>((done) => {
@@ -47,6 +48,7 @@ port.onmessage = ({
   data,
 }: MessageEvent<{
   frame?: Frame
+  url?: string
   opening?: number
   resumed?: boolean
   libraryChanged?: boolean
@@ -66,6 +68,7 @@ port.onmessage = ({
   }
   if (data.frame) {
     current = data.frame
+    place = data.url ?? place
     generation = data.generation
     resolve()
     for (const listener of listeners) listener()
@@ -94,6 +97,14 @@ const sdk: BrowserSDK = {
       }
     },
     update: (patch, options) => call("update", { patch, replace: !!options?.replace }),
+    url(patch = {}) {
+      const url = new URL(place)
+      for (const [key, value] of Object.entries(patch)) {
+        url.searchParams.delete(key)
+        for (const one of [value ?? []].flat()) url.searchParams.append(key, one)
+      }
+      return url.href
+    },
   },
   hud: {
     dirty: (value) => call("dirty", { value }),

@@ -77,7 +77,7 @@ export function Levels({ id, levels }: { id: string; levels: readonly Level[] })
       variant="ghost"
       size="icon"
       hint={side.hidden ? "Show the side" : "Hide the side"}
-      shortcut="Ctrl B"
+      shortcut="mod+b"
       onClick={() => hide(!side.hidden)}
     >
       <PanelLeft />

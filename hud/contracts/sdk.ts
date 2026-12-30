@@ -11,6 +11,8 @@ export interface BrowserSDK {
     current(): Frame
     subscribe(listener: () => void): () => void
     update(patch: Patch, options?: { replace?: boolean }): Promise<void>
+    /** The complete address of this view with fields changed, to give to somebody. It opens nothing. */
+    url(patch?: Patch): string
   }
   hud: { describe(value: Description, frame?: Frame): Promise<boolean>; dirty(value: boolean): Promise<void> }
   /** Opens another baba, or a page of another site in a new tab after a click. */

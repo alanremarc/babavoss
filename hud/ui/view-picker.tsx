@@ -284,7 +284,7 @@ export function ViewPicker({
           className="text-muted-foreground"
           aria-label="Clear search"
           hint="Clear search"
-          shortcut="Esc"
+          shortcut="escape"
           onClick={back}
         >
           <X className="size-3.5" />

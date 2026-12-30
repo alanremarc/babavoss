@@ -26,6 +26,9 @@ export function update(patch: Patch, replace = false) {
   move(voss.frame.update(patch, { replace }), drawn)
 }
 
+/** The address of this view with fields changed, for `copy`, such as a link to a row that is not open. */
+export const linkTo = (patch: Patch) => voss.frame.url(patch)
+
 /** The tools of this package, typed by their declaration: `client<typeof skill>()` with `import type skill from "../../tools/index.ts"`. */
 export function client<T extends Package>() {
   const methods = (group: string) =>

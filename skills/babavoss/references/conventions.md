@@ -47,17 +47,17 @@ Navigate with `useFrame()`, `field()` and `update()`. Read with `useResource(() 
 
 Pass what a screen reads as `reads`. The screen then refreshes it, says when it waits and shows what went wrong. A tool that refuses in a sentence needs no wording in the baba. A button that calls a tool is an `Action`, which shows a refusal beside itself and can ask first.
 
-Keep the primary action available directly. Right-click and Shift+F10 act on the targeted row. Preserve normal text editing menus. Use `busy` to prevent duplicate work and `waiting` to show progress after a short delay. Keep the existing view visible while refreshing the same resource.
+What the person can do to an object is declared once, as [actions](actions.md) say. Use `busy` to prevent duplicate work and `waiting` to show progress after a short delay. Keep the existing view visible while refreshing the same resource.
 
 ## Presentation
 
 - `Text` is 13 px by default. Use `read` for sustained reading, `title` for a heading inside a screen and `note` for metadata. Pair a tone with words: `danger` for what went wrong or is late, `success` for what works again.
 - `BarChart` covers a count per day or per name. For another form install Recharts, use `var(--chart-1)` for a single series and turn animation off.
-- Rows and controls are pills. A group of rows is set apart by its title and spacing. It needs no card and no border. Inside a popover or a menu, rows have slightly rounded corners, and only the first and the last follow the corners of the panel.
+- Rows and controls are pills. A group of rows is set apart by its title and spacing. It needs no card and no border. Menus, selects and popovers bring their own surface.
 - The floating avatar starts in the lower left corner. `Screen` and `Reader` leave room for it.
 - Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
-- Use Radix dialogs for consequential changes. In the sandbox handle clicks and key events explicitly. Render external text as React text or with `Markdown`. Leave Ctrl+K and ⌘K to Voss.
+- In the sandbox handle clicks and key events explicitly. Render external text as React text or with `Markdown`. Leave Ctrl+K and ⌘K to Voss.
 
 ## Verification
 

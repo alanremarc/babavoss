@@ -57,16 +57,16 @@ export function FindBar({
         variant="ghost"
         size="icon"
         hint="Previous"
-        shortcut="Shift Enter"
+        shortcut="shift+enter"
         disabled={!count}
         onClick={() => onStep(-1)}
       >
         <ChevronUp />
       </Button>
-      <Button variant="ghost" size="icon" hint="Next" shortcut="Enter" disabled={!count} onClick={() => onStep(1)}>
+      <Button variant="ghost" size="icon" hint="Next" shortcut="enter" disabled={!count} onClick={() => onStep(1)}>
         <ChevronDown />
       </Button>
-      <Button variant="ghost" size="icon" hint="Close" shortcut="Esc" onClick={onClose}>
+      <Button variant="ghost" size="icon" hint="Close" shortcut="escape" onClick={onClose}>
         <X />
       </Button>
     </div>

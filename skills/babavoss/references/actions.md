@@ -1,0 +1,47 @@
+# Actions, settings and messages
+
+The person works in a baba for hours. The same thing is therefore done in the same place in all of them.
+
+| What happens | Use | Never |
+| --- | --- | --- |
+| Something is done to an object | `useActions`, `menu` of its rows, `Action` for the frequent ones | A button in every row |
+| Settings are tried out while the work changes | `Settings` | A menu that closes after each |
+| It costs money, cannot be undone or reaches other people | `confirm` of the action | A question before something that can be undone |
+| It is done at once and can be undone | `notify` with `undo` | A question |
+| One value is wrong | `error` of its `Field` | A sentence over the form |
+| Something is typed and not saved | `unsaved` of `Properties` or `Transcript` | Save as an icon in the title |
+| A button is refused | Nothing, `Action` shows the words of the tool | An own message |
+| A job runs, or a problem lasts | `Notice` in the `work` | A line that pushes the work down |
+| It worked, and the person sees it | Nothing | "Saved" |
+
+## Declare the actions of an object once
+
+Write one function that gives the actions of an object by its ID. The open object gets its keys from it, and every row its menu:
+
+```tsx
+const actionsOf = (id: string): MenuAction[] => [
+  { label: "Play from here", icon: Play, shortcut: "space", disabled: !ready && "The phone is not ready", run: () => play(id) },
+  { label: "Copy link for the agent", icon: Copy, shortcut: "c", divider: true, run: () => void copy(linkTo({ scene: id })) },
+]
+const actions = useActions(actionsOf(open))
+// <Tree menu={actionsOf} />, <Menu label="More" actions={actions} />, <Action {...actions[0]} />
+```
+
+- Order them by use. What takes away comes last, after a `divider`, with `danger`.
+- Name the action by what it does to the object: "Play from here", "Remove". A row that turns something on or off has `checked`.
+- `disabled` as a text says why, in three or four words. The action keeps its place, so that the hand finds it again. Leave out what never applies to this kind of object.
+- A key is one letter without `mod`, on the object that is open. Inside a menu it acts on the object of the menu. `mod+b`, `mod+alt+b` and `mod+k` are taken, and so are `mod+enter` and `mod+s` where something can be saved.
+- Two or three frequent actions also stand in the toolbar. The rest is behind "More".
+- `useKeys` is for keys that are no action on an object, such as Escape.
+
+## Unsaved work
+
+Give `count`, `save` and `discard`, and `blocked` with the first thing that is wrong, such as "Task needs text". Discard drops everything at once. Let it return what brings the draft back, and the person can undo it. Read the draft of that moment then, because others may have been typed since.
+
+When a line changed on disk meanwhile, say in its field what the file says now, and call the button "Replace". Lines that the person did not touch follow the file.
+
+## Messages in the corner
+
+`Notice` stands there while it is rendered, so render it under a condition. `busy` is for work that runs and has a "Stop". The others can be closed. Give the one thing that helps as an action, such as "Start again". `notify` is for one moment. Without `undo` it is only right for something nobody can see, such as a copied link.
+
+While a new version of the work is made, keep the old one in view and say it in the corner.

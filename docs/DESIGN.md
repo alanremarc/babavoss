@@ -54,6 +54,8 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | **Framework** | The components, hooks and theme that Voss serves to every compiled baba under the name `voss`. |
 | **Page layout** | The arrangement of a whole baba into named **slots**, such as `Studio`. It owns their widths and how they take turns in a narrow place. |
 | **Slot layout** | What fills one slot, such as `Outline` in the side. It sets the size and the look of the parts inside it. |
+| **Action** | One thing the person can do to an object in a baba, declared once for its menu, button and key. |
+| **Notice** | A short message in the corner of the work, for a long job, a lasting problem or a way back. |
 | **Framing** | The choice of perspective encoded in a URL. The decoded fields form a **frame**. A **view** is what the baba presents for that frame. |
 | **Voss** | The personal environment that hosts babas, exposes tools and records invocations. The **host** mediates access. The **HUD** provides navigation. |
 | **Registry** | The mapping from names to installed code. A **scope** selects a personal collection or registered **project**, optionally a Git **worktree**. |

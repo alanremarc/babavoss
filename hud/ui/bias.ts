@@ -19,6 +19,9 @@ export interface BiasOf {
   columns?: readonly RowColumn[]
   /** Whether it is the value of a `Field`. */
   field?: boolean
+  /** What is wrong with that value, and the element that says it. */
+  error?: string
+  errorId?: string
 }
 /** Dialogs, popovers and menus give their content an empty one. */
 export const Bias = createContext<BiasOf>({})
@@ -27,3 +30,5 @@ export const useBias = () => useContext(Bias)
 /** A field among properties is plain text until the pointer or the caret is on it. */
 export const flatField =
   "-mx-2 w-[calc(100%+1rem)] rounded-lg border-transparent bg-transparent px-2 hover:border-transparent hover:bg-muted focus-visible:border-transparent focus-visible:bg-muted focus-visible:ring-0"
+/** A value that cannot stay as it is. */
+export const wrongField = "aria-invalid:border-warning! aria-invalid:placeholder:text-warning"

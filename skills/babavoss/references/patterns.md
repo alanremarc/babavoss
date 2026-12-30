@@ -65,11 +65,10 @@ Diagnostics is built this way.
 ```
 
 - Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object. A choice that makes later work real or paid asks first with `confirm`.
-- Actions on a row are in `menu` of `Tree` or `Rows`. What is needed often has a button too.
+- Actions on a row are in `menu` of `Tree` or `Rows`. [One list](actions.md) feeds it, the buttons and the keys.
 - What acts on the side, such as a search or a switch for hidden files, goes into `top` of its `Outline` or `List`. `actions` of that level only show while nothing below it is open.
 - Files that stay open side by side are `FileTabs` in `top` of the `Stage` or the `Document`. Keep their paths in one repeated field of the address, and let a file that is not kept give way to the next one.
 - `Source` reads a file. Give it `find`, `notes` for what is known of its lines, and the chosen lines as `mark`. `Diff` shows a change of it, and its `ref` steps from change to change.
-- Give what is done many times in a row a key with `useKeys`, a button with the same `shortcut`, and nothing else that explains it.
 - An icon stands before a name when it tells kinds apart, and in a button when everybody knows it.
 
 The design system is built this way.
@@ -110,7 +109,7 @@ const checks = useResource(checked && (() => tools.films.check()), checked)
 
 Read it above the levels, so that every level has the result. A watched file that changes runs it again. An `Action` is for work with an effect, which must run once. With `accept` it takes a file of the person first. A tool takes 4 MB at once, so send a larger file in parts and let the first answer name it.
 
-Work of minutes, such as an import, outlives the page: a tool starts it, writes its state to a watched file, and answers at once. `Jobs` tells the running and the failed ones where the person started them.
+Work of minutes, such as an import, outlives the page: a tool starts it, writes its state to a watched file, and answers at once. `Jobs` tells the running and the failed ones where the person started them, and a `Notice` tells the one that the open work waits for.
 
 ## Share a file with an agent
 

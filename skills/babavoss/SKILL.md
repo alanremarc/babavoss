@@ -29,6 +29,7 @@ description: >-
   - **Reject:** Failures as diamonds on lanes, one lane per problem.
   - **Prefer:** A list of problems. The days of one problem are a plain bar chart on its screen.
 - **Choosing parts, before writing a control or a style of your own** → [every part with its props](references/voss.d.ts), [examples to copy](babas/design-system/examples/) and the [design system](babas/design-system/) that shows them running at `/babavoss/design-system`
+- **Something can be done, set, saved or refused** → [actions, settings and messages](references/actions.md)
 - **Mute — Copy that explains the interface:** When a screen needs a sentence about itself, its names or its order are wrong.
 - **Mute — Duplicate global controls:** The HUD already owns pins, link sharing and navigation. Keep domain actions near their target.
 - **Styling, own packages, type checking, and verifying the result** → [conventions](references/conventions.md)

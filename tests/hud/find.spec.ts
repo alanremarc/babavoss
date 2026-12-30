@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { cutParts } from "../../hud/core/colors.ts"
 import { MOST_HITS, findIn } from "../../hud/core/find.ts"
-import { presses } from "../../hud/core/presses.ts"
+import { keyName, presses } from "../../hud/core/presses.ts"
 
 test("words are found as they are written, in any case unless asked", () => {
   const lines = ["const a = (b)", "Const c = İ(b)"]
@@ -25,15 +25,16 @@ test("a line is cut without losing its colors", () => {
   expect(cutParts(parts, 3, 7)).toEqual([{ text: "st ", color: "keyword" }, { text: "a" }])
 })
 
+const press = (key: string, more: object = {}) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  ...more,
+})
+
 test("a key is the one that is written", () => {
-  const press = (key: string, more: object = {}) => ({
-    key,
-    ctrlKey: false,
-    metaKey: false,
-    altKey: false,
-    shiftKey: false,
-    ...more,
-  })
   expect(presses("mod+f", press("f", { ctrlKey: true }))).toBe(true)
   expect(presses("mod+f", press("f", { metaKey: true }))).toBe(true)
   expect(presses("mod+f", press("f"))).toBe(false)
@@ -45,4 +46,15 @@ test("a key is the one that is written", () => {
   expect(presses("[", press("["))).toBe(true)
   expect(presses("mod++", press("+", { ctrlKey: true }))).toBe(true)
   expect(presses("alt+z", press("ż", { altKey: true, code: "KeyZ" }))).toBe(true)
+})
+
+test("the space bar has a name", () => {
+  expect(presses("space", press(" "))).toBe(true)
+  expect(presses("space", press(" ", { ctrlKey: true }))).toBe(false)
+})
+test("a combination is told as it is written on the keyboard", () => {
+  expect(
+    ["mod+shift+p", "k", "space", "mod+enter", "mod++", "+", "escape", "arrowleft"].map((key) => keyName(key))
+  ).toEqual(["Ctrl Shift P", "K", "Space", "Ctrl ↵", "Ctrl +", "+", "Esc", "←"])
+  expect(keyName("mod+alt+b", true)).toBe("⌘⌥B")
 })

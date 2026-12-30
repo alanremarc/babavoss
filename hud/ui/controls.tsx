@@ -1,6 +1,7 @@
 // The tooltip shared by the HUD and isolated React roots.
 import type { ReactElement, ReactNode } from "react"
 import { Tooltip } from "radix-ui"
+import { Key } from "./key.tsx"
 
 export function Hints({ children }: { children?: ReactNode }) {
   return (
@@ -10,8 +11,18 @@ export function Hints({ children }: { children?: ReactNode }) {
   )
 }
 
-/** Says what a control does when the pointer or the focus rests on it. */
-export function Hint({ label, shortcut, children }: { label: string; shortcut?: string; children: ReactElement }) {
+/** Says what a control does when the pointer or the focus rests on it. `note` says why it cannot now, in place of the key. */
+export function Hint({
+  label,
+  shortcut,
+  note,
+  children,
+}: {
+  label: string
+  shortcut?: string
+  note?: string
+  children: ReactElement
+}) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
@@ -19,10 +30,19 @@ export function Hint({ label, shortcut, children }: { label: string; shortcut?: 
         <Tooltip.Content
           sideOffset={6}
           collisionPadding={8}
-          className="z-[100] flex max-w-[90vw] items-center gap-2 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-popover"
+          className="z-[100] flex max-w-[90vw] items-center gap-2 rounded-lg border bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-popover"
         >
           <span className="truncate">{label}</span>
-          {shortcut && <kbd className="shrink-0 whitespace-nowrap font-sans text-2xs opacity-70">{shortcut}</kbd>}
+          {note ? (
+            <span className="shrink-0 whitespace-nowrap text-muted-foreground">{note}</span>
+          ) : (
+            shortcut && (
+              <Key
+                of={shortcut}
+                className="-mr-1 shrink-0 rounded-md bg-accent px-1.5 font-sans text-2xs whitespace-nowrap text-muted-foreground"
+              />
+            )
+          )}
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>

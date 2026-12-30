@@ -19,7 +19,7 @@ export default function Playback() {
         ]}
       />
       <Divider />
-      <Button variant="ghost" size="icon" hint="Sound" shortcut="M" pressed={sound} onClick={() => setSound(!sound)}>
+      <Button variant="ghost" size="icon" hint="Sound" shortcut="m" pressed={sound} onClick={() => setSound(!sound)}>
         <Volume2 />
       </Button>
       <Button variant="ghost" size="icon" hint="Start again">
