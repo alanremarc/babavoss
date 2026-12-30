@@ -3,6 +3,8 @@
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import { cn } from "./cn.ts"
 import { Hint } from "./controls.tsx"
+import { dotTones } from "./dot.tsx"
+import type { DotMark } from "./dot.tsx"
 import type { Icon } from "./menu.tsx"
 
 export interface SegmentedOption<T extends string> {
@@ -10,7 +12,7 @@ export interface SegmentedOption<T extends string> {
   readonly label: string
   readonly icon?: Icon
   /** A dot that says how things stand there. */
-  readonly tone?: "success" | "warning" | "danger" | "muted"
+  readonly tone?: DotMark["tone"]
   /** What the dot means, in the tooltip. */
   readonly note?: string
 }
@@ -24,13 +26,6 @@ export interface SegmentedProps<T extends string> {
   /** Shows only the icons, with the labels in tooltips, for a bar with many parts. */
   readonly icons?: boolean
   readonly className?: string
-}
-
-const dots = {
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-destructive",
-  muted: "bg-subtle-foreground",
 }
 
 /** One choice out of a few, all in view. It also serves as the tabs of a screen. */
@@ -83,7 +78,7 @@ export function Segmented<T extends string>({
             {tone && (
               <span
                 aria-hidden
-                className={cn("size-1.5 rounded-full", dots[tone], icons && "absolute top-0.5 right-1")}
+                className={cn("size-1.5 rounded-full", dotTones[tone], icons && "absolute top-0.5 right-1")}
               />
             )}
           </ToggleGroupPrimitive.Item>

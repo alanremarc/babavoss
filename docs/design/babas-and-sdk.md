@@ -40,6 +40,37 @@ The imports `voss`, `react`, `react/jsx-runtime`, `react-dom` and `react-dom/cli
 
 Compilation reads the files on each opening and keeps no result. It removes types without checking them. It reads only files inside the project, or inside the personal skills folder. A mistake in the code appears in the baba's place, with its file and line when the compiler found it. A component that fails while running is replaced by its message, and the rest of the screen stays.
 
+## Layouts
+
+The framework arranges a baba in three levels.
+
+| Level | Decides | Chosen |
+| --- | --- | --- |
+| Page layout | Which slots there are, how wide they are, and which of them share the screen at a width | Once per baba |
+| Slot layout | How its slot scrolls, and the density and look of what is inside | Once per slot and object |
+| Part | What one thing says and does | Freely |
+
+| Page layout | Slot | Takes |
+| --- | --- | --- |
+| `Studio` | `side` | `Outline`, `List` |
+| | `work` | `Stage`, `Document`, `List` |
+| | `inspector` | `Properties`, `Transcript` |
+| | `dock` | `Strip`, `Transport` |
+
+Every slot also takes `Custom`, which holds what the baba draws itself. A slot shows anything else as an error that names what it takes.
+
+A part reads the slot layout around it for its defaults. A `Row` is one dense line in an `Outline`, a picture in a `Strip` and a passage in a `Transcript`. A `Button` with an icon shows only the icon in a bar and also its words in a `Document`. A property that the baba sets wins over the default. Dialogs, popovers and menus stand outside the layout that opened them.
+
+The work lies on a raised sheet. The other slots lie on the darker ground around it.
+
+| Width of the place | `Studio` shows |
+| --- | --- |
+| From 1080 px | Side, work with dock, inspector |
+| From 720 px | Side and work with dock. The inspector takes the place of the side while it is open. |
+| Below | One of side, work and inspector. The dock stays under the last two. |
+
+The work stays loaded while the slots around it change.
+
 ## Browser connection
 
 Voss serves the selected document in a sandboxed iframe. Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).

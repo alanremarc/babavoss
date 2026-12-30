@@ -4,7 +4,10 @@ import type { KeyboardEvent, ReactNode } from "react"
 import { ChevronRight, Folder, FolderOpen } from "lucide-react"
 import { nestPaths } from "../core/file-tree.ts"
 import type { PathNode } from "../core/file-tree.ts"
+import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
+import { Dot } from "./dot.tsx"
+import type { DotMark } from "./dot.tsx"
 import { fileIcon } from "./file-icon.tsx"
 import { ActionMenu, askMenu, asksMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
@@ -16,6 +19,8 @@ export interface TreeItem {
   icon?: Icon
   /** The fact at the end of the row, such as a count or a `Status`. */
   value?: ReactNode
+  /** A dot that says how things stand with it. */
+  mark?: DotMark
   /** Steps back, such as a hidden file or a finished ticket. */
   quiet?: boolean
   /** What it holds. Give an empty list for a folder whose content is not read yet. */
@@ -79,7 +84,8 @@ export function Tree({
   const typed = useRef({ text: "", at: 0 })
   const name = useId()
   const coarse = matchMedia("(pointer: coarse)").matches
-  const height = coarse ? 40 : 28
+  const { layout } = useBias()
+  const height = coarse ? 40 : layout === "Outline" ? 26 : 28
 
   const lines = useMemo(() => {
     const flat: Line[] = []
@@ -219,7 +225,7 @@ export function Tree({
             title={item.title}
             onClick={() => choose(line)}
             className={cn(
-              "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-full pr-2.5 text-base hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",
+              "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-lg pr-2.5 text-base hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",
               (item.quiet || line.note) && "text-muted-foreground",
               line.note && "cursor-default hover:bg-transparent",
               item.id === active &&
@@ -237,6 +243,7 @@ export function Tree({
             />
             {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
             <span className="min-w-0 flex-1 truncate">{item.title}</span>
+            {item.mark && <Dot {...item.mark} />}
             {item.value !== undefined && (
               <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{item.value}</span>
             )}

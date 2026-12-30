@@ -10,6 +10,26 @@ import OwnPart from "./examples/own-part.tsx"
 import ownPartCode from "./examples/own-part.tsx?raw"
 import Screen from "./examples/screen.tsx"
 import screenCode from "./examples/screen.tsx?raw"
+import Studio from "./examples/studio.tsx"
+import studioCode from "./examples/studio.tsx?raw"
+import Outline from "./examples/outline.tsx"
+import outlineCode from "./examples/outline.tsx?raw"
+import List from "./examples/list.tsx"
+import listCode from "./examples/list.tsx?raw"
+import Stage from "./examples/stage.tsx"
+import stageCode from "./examples/stage.tsx?raw"
+import Document from "./examples/document.tsx"
+import documentCode from "./examples/document.tsx?raw"
+import Properties from "./examples/properties.tsx"
+import propertiesCode from "./examples/properties.tsx?raw"
+import Transcript from "./examples/transcript.tsx"
+import transcriptCode from "./examples/transcript.tsx?raw"
+import Strip from "./examples/strip.tsx"
+import stripCode from "./examples/strip.tsx?raw"
+import Transport from "./examples/transport.tsx"
+import transportCode from "./examples/transport.tsx?raw"
+import Custom from "./examples/custom.tsx"
+import customCode from "./examples/custom.tsx?raw"
 import Levels from "./examples/levels.tsx"
 import levelsCode from "./examples/levels.tsx?raw"
 import Reader from "./examples/reader.tsx"
@@ -137,7 +157,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       purpose: "Plain React and CSS go between any two parts. The theme is there as variables.",
     },
   ],
-  Layouts: [
+  "Page layouts": [
+    {
+      id: "studio",
+      title: "Studio",
+      Example: Studio,
+      code: studioCode,
+      names: ["Studio", "StudioLevel", "StudioView"],
+      height: 460,
+    },
     {
       id: "levels",
       title: "Levels",
@@ -157,6 +185,31 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     },
     { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen", "Read"], height: 380 },
     { id: "reader", title: "Reader", Example: Reader, code: readerCode, names: ["Reader"], height: 380 },
+  ],
+  "Slot layouts": [
+    { id: "outline", title: "Outline", Example: Outline, code: outlineCode, names: ["Outline"], height: 190 },
+    { id: "list", title: "List", Example: List, code: listCode, names: ["List"], height: 230 },
+    { id: "stage", title: "Stage", Example: Stage, code: stageCode, names: ["Stage"], height: 260 },
+    { id: "document", title: "Document", Example: Document, code: documentCode, names: ["Document"], height: 200 },
+    {
+      id: "properties",
+      title: "Properties",
+      Example: Properties,
+      code: propertiesCode,
+      names: ["Properties"],
+      height: 300,
+    },
+    {
+      id: "transcript",
+      title: "Transcript",
+      Example: Transcript,
+      code: transcriptCode,
+      names: ["Transcript"],
+      height: 240,
+    },
+    { id: "strip", title: "Strip", Example: Strip, code: stripCode, names: ["Strip"] },
+    { id: "transport", title: "Transport", Example: Transport, code: transportCode, names: ["Transport", "Timeline"] },
+    { id: "custom", title: "Custom", Example: Custom, code: customCode, names: ["Custom"], height: 160 },
   ],
   Arrangement: [
     { id: "stack", title: "Stack", Example: Stack, code: stackCode, names: ["Stack"] },

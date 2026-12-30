@@ -7,7 +7,7 @@ Settle the [objects](objects.md) first. Then write one sentence with a real obje
 | Look something up, decide, leave | Levels | The row that was opened, scroll of every level |
 | Read, follow a reference, cite a passage | Reader | Document identity, section, source position |
 | Go through many records, files or cards | Levels with a `side` | Active row, folds and list scroll |
-| Watch, play or check one work | Levels with a `side`, the work with `fill` | What plays, its position |
+| Watch, play, make or check one work | `Studio` | What plays, its position, the chosen part |
 | Monitor changing evidence | Levels, what needs action first | Opened ID, last successful result |
 | Write or revise one object | Reader with editing controls | Draft, selection, save state |
 | Compare two revisions | One shared comparison table | Left and right IDs, corresponding rows |
@@ -51,6 +51,34 @@ Give the level that holds a list its rows or its tree as `side` instead of `body
 - Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object.
 - Actions on a row are in `menu` of `Tree` or `Rows`. What is needed often has a button too.
 - An icon stands before a name when it tells kinds apart, and in a button when everybody knows it.
+
+## Make or check one work
+
+`Studio` is for one work with parts: a film with its shots, a card with its texts. It takes the same levels, and each level fills slots instead of a `body`.
+
+| Slot | Holds | Choose |
+| --- | --- | --- |
+| `side` | The way to the work | `Outline` for things inside things, `List` for one kind |
+| `work` | The work | `Stage` when it is seen whole, `Document` when it is read, `List` on the first screen |
+| `inspector` | What belongs to the work | `Properties` to set, `Transcript` to follow what is said |
+| `dock` | Its parts in order | `Strip` as pictures, `Transport` as time |
+
+```tsx
+{ fields: ["scene"], leave: { shot: null }, show: () => ({
+    title: scene.title,
+    toolbar: <Toolbar label="Playback"><Button icon={Volume2} pressed={sound} onClick={…}>Sound</Button></Toolbar>,
+    work: <Stage><Page url={scene.preview} title={scene.title} size={{ width: 390, height: 844 }} /></Stage>,
+    inspector: <Properties title={shot.title}><Section title="Line"><Field label="Text"><Textarea … /></Field></Section></Properties>,
+    dock: <Strip><Rows>{shots.map((s) => <Row picture={s.picture} value={s.number} … />)}</Rows></Strip>,
+}) }
+```
+
+- Write the same `Row`, `Button`, `Field` and `Facts` everywhere. The layout around them sets their size and look. Give a `Button` its `icon` and its words, and a bar shows the icon alone.
+- A slot refuses a layout that does not fit and names those that do. When none fits, use `Custom` and draw it yourself.
+- The chosen part, such as a shot, is a field in `leave` and not in `fields`. It changes the inspector and the dock, not the work.
+- Several inspectors are a `Segmented` in `top`. Leave `inspector` out when nothing belongs to the work.
+- Below 720 px the side leads to the work, and a button in the bar swaps the work for its inspector. The work stays loaded.
+- Whatever stands in `work` beside an open side has a row in that side too, because a narrow screen shows the side first.
 
 ## Run something slow
 

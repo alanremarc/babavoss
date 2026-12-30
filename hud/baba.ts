@@ -3,15 +3,26 @@ import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 import type { ReactNode } from "react"
 import { voss } from "./adapters/baba.ts"
-import { restoreSide } from "./views/side.ts"
+import { restorePanels } from "./views/panels.ts"
 import { followAppearance } from "./ui/appearance.ts"
 import { Hints } from "./ui/controls.tsx"
 import { Safe } from "./ui/layout.tsx"
 
 export * from "./adapters/baba.ts"
 export * from "./core/when.ts"
-export * from "./ui/screen.tsx"
+export { Screen } from "./ui/screen.tsx"
+export type { Read } from "./ui/screen.tsx"
+export { Facts, Row, Rows } from "./ui/rows.tsx"
+export type { RowProps } from "./ui/rows.tsx"
 export * from "./views/levels.tsx"
+export * from "./views/layouts/studio.tsx"
+export * from "./ui/layouts/side.tsx"
+export * from "./ui/layouts/work.tsx"
+export * from "./ui/layouts/inspector.tsx"
+export * from "./ui/layouts/dock.tsx"
+export * from "./ui/layouts/custom.tsx"
+export * from "./ui/timeline.tsx"
+export type { DotMark } from "./ui/dot.tsx"
 export * from "./ui/reader.tsx"
 export * from "./ui/layout.tsx"
 export * from "./ui/preview.tsx"
@@ -48,5 +59,7 @@ export type { BrowserSDK, Description, Frame, Patch } from "./contracts/sdk.ts"
 export function mount(view: ReactNode) {
   followAppearance()
   const root = createRoot(document.getElementById("root")!)
-  void voss.ready.then(restoreSide).then(() => root.render(createElement(Hints, null, createElement(Safe, null, view))))
+  void voss.ready
+    .then(restorePanels)
+    .then(() => root.render(createElement(Hints, null, createElement(Safe, null, view))))
 }

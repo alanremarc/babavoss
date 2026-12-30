@@ -2,6 +2,7 @@
 
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
+import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 
 export interface SelectProps<T extends string> {
@@ -25,6 +26,7 @@ export function Select<T extends string>({
   disabled,
   className,
 }: SelectProps<T>) {
+  const { layout } = useBias()
   return (
     <SelectPrimitive.Root value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled}>
       <SelectPrimitive.Trigger
@@ -33,6 +35,7 @@ export function Select<T extends string>({
         className={cn(
           "inline-flex h-7 w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full border border-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 pointer-coarse:h-10",
           quiet ? "-mx-2.5 text-muted-foreground hover:bg-muted" : "bg-muted hover:bg-accent",
+          layout === "Properties" && "-mx-2 rounded-lg bg-transparent px-2 text-sm text-foreground hover:bg-muted",
           className
         )}
       >

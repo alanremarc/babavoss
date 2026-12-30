@@ -1,5 +1,6 @@
 // A picture or a sound that a tool delivers, in a place that has its size before the content arrives.
 import { useState } from "react"
+import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Text } from "./layout.tsx"
 import type { Read } from "./screen.tsx"
@@ -25,16 +26,18 @@ export function Preview({
   className?: string
 }) {
   const [broken, setBroken] = useState("")
+  // On a stage the place is given, and the picture is as large as fits.
+  const staged = useBias().layout === "Stage" && kind === "picture"
   const words = read?.error ?? (url ? broken === url && "It could not be shown" : read?.waiting && "Loading…")
   return (
     <div
       className={cn(
         "relative grid w-full place-items-center overflow-hidden rounded-2xl",
-        kind === "sound" ? "h-14" : "max-h-[60dvh]",
+        staged ? "min-h-0 flex-1" : kind === "sound" ? "h-14" : "max-h-[60dvh]",
         !url && "bg-muted",
         className
       )}
-      style={kind === "sound" ? undefined : { aspectRatio: ratio }}
+      style={staged || kind === "sound" ? undefined : { aspectRatio: ratio }}
     >
       {words ? (
         <Text tone="muted">{words}</Text>
@@ -44,7 +47,7 @@ export function Preview({
         <img
           alt={label}
           src={url}
-          className="absolute inset-0 size-full rounded-2xl object-contain"
+          className={cn("rounded-2xl object-contain", staged ? "max-h-full max-w-full" : "absolute inset-0 size-full")}
           onError={() => setBroken(url)}
         />
       )}

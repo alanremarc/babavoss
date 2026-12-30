@@ -12,6 +12,13 @@
   @apply pb-15 pointer-coarse:pb-17;
 }
 
+/* The raised ground under the work. What stands on it takes it for the background. */
+@utility sheet {
+  --background: var(--sheet);
+  --card: var(--sheet-card);
+  background-color: var(--sheet);
+}
+
 @utility scroll-fade {
   scroll-padding-block: 1rem;
 

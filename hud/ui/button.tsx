@@ -3,8 +3,10 @@
 import * as React from "react"
 import { cva } from "class-variance-authority"
 import { Slot } from "radix-ui"
+import { useBias } from "./bias.ts"
 import { Hint } from "./controls.tsx"
 import { cn } from "./cn.ts"
+import type { Icon } from "./menu.tsx"
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm/relaxed font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -30,9 +32,11 @@ const buttonVariants = cva(
 )
 
 export interface ButtonProps extends React.ComponentProps<"button"> {
-  /** One `default` per screen at most, for the main action. */
+  /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. */
   variant?: "default" | "outline" | "ghost"
   size?: "default" | "sm" | "icon" | "icon-sm"
+  /** Stands before the words. In a bar and a dock it stands alone, and the words move into the tooltip. */
+  icon?: Icon
   /** Gives the look to the child, such as a link. */
   asChild?: boolean
   /** A tooltip. It names a button that shows only an icon. */
@@ -45,15 +49,24 @@ export interface ButtonProps extends React.ComponentProps<"button"> {
 /** Does one thing on a click. */
 function Button({
   className,
-  variant = "default",
-  size = "default",
+  variant: chosen,
+  size: sized,
+  icon: Icon,
   asChild = false,
-  hint,
+  hint: said,
   shortcut,
   pressed,
+  children,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button"
+  const { layout } = useBias()
+  const bar = layout === "Bar" || layout === "Strip" || layout === "Transport"
+  const alone = !!Icon && bar && !sized
+  const variant =
+    chosen ?? (bar || sized?.startsWith("icon") ? "ghost" : layout === "Properties" ? "outline" : "default")
+  const size = sized ?? (alone ? "icon" : layout === "Properties" ? "sm" : "default")
+  const hint = said ?? (alone && typeof children === "string" ? children : undefined)
 
   const button = (
     <Comp
@@ -65,7 +78,17 @@ function Button({
       aria-pressed={pressed}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {/* A child that gets the look has to stay the only one. */}
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {Icon && <Icon />}
+          {!alone && children}
+        </>
+      )}
+    </Comp>
   )
   return hint ? (
     <Hint label={hint} shortcut={shortcut}>

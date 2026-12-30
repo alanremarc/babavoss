@@ -93,20 +93,7 @@ declare module "voss" {
     reads?: Read | readonly Read[]
     children?: ReactNode
   }): JSX.Element
-  /** Stands beside a screen and leads to what it shows. */
-  export function Side(props: {
-    id: string
-    title: string
-    back?: {
-      label: string
-      onClick: () => void
-    }
-    /** Leads to the object that the side belongs to. */
-    onTitle?: () => void
-    end?: ReactNode
-    top?: ReactNode
-    children?: ReactNode
-  }): JSX.Element
+
   /** Related objects of one kind. `more` counts those not shown yet and opens them in place. */
   export function Rows(props: {
     title?: string
@@ -120,42 +107,28 @@ declare module "voss" {
     menu?: (id: string) => readonly MenuAction[]
     children?: ReactNode
   }): JSX.Element | null
-  /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
-  export function Row(props: {
+  export interface RowProps {
     id: string
     title: string
     icon?: Icon
-    /** Tells apart objects with similar names. */
+    /** What it looks like. A `Strip` shows it, the other layouts leave it out. */
+    picture?: string
+    /** A dot that says how things stand with it. */
+    mark?: DotMark
+    /** Tells apart objects with similar names. In a `Transcript` it is a second text, such as a translation. */
     detail?: string
     value?: ReactNode
     /** Whether it is the one that stands beside the list. */
     selected?: boolean
     onOpen?: () => void
-  }): JSX.Element
+  }
+  /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
+  export function Row(props: RowProps): JSX.Element
   /** The attributes of the object on the screen. A quiet `Select` among them reads like the other values. */
   export function Facts(props: { rows: Readonly<Record<string, ReactNode>> }): JSX.Element
 
-  export interface Level {
-    /** The fields of the address that name this object. The first level has none. */
-    fields?: readonly string[]
-    /** Whether it is on the way. By default it is when all its fields are filled. */
-    open?: boolean
-    /** Other fields that end with it, such as a search. */
-    leave?: Patch
-    /** The list it belongs to. Back leads there when the object was opened by its address alone. */
-    list?: {
-      title: string
-      at: Patch
-    }
-    /** Called for the screen, and for the title that Back names. */
-    show: () => Shown
-  }
-  export interface Shown {
-    title: string
-    /** A fuller name for the HUD and pins, where nothing around it says what it belongs to. */
-    name?: string
-    /** A shorter name for Back, such as `#16`, when the title is a sentence. */
-    short?: string
+  export type Level = Step<Shown>
+  export interface Shown extends Named {
     detail?: ReactNode
     actions?: ReactNode
     /** A `Toolbar` for the content. It stays above it. */
@@ -178,6 +151,98 @@ declare module "voss" {
    * address. A level with a `side` keeps it beside the levels below where the screen is wide enough.
    */
   export function Levels(props: { id: string; levels: readonly Level[] }): JSX.Element
+
+  export type StudioLevel = Step<StudioView>
+  /** What one object puts into the slots. */
+  export interface StudioView extends Named {
+    /** One quiet fact after the title. */
+    detail?: ReactNode
+    actions?: ReactNode
+    /** A `Toolbar` for the work, such as the choice between its views. */
+    toolbar?: ReactNode
+    /** What this object reads. It gets the refresh button, the progress and the errors. */
+    reads?: Read | readonly Read[]
+    /** `Outline` or `List`: what leads to the levels below. It stays while they are open. */
+    side?: ReactNode
+    /** `Stage`, `Document` or `List`. Beside a `side` that is the way in, it is what stands there before anything is chosen. */
+    work?: ReactNode
+    /** `Properties` or `Transcript`: what belongs to the work. The person can hide it. */
+    inspector?: ReactNode
+    /** `Strip` or `Transport`: what stays under the work. */
+    dock?: ReactNode
+  }
+  /**
+   * The work on a sheet, with the ways to it, its properties and its parts around it. Each level fills the slots for one
+   * object, and the innermost one is the work. In a narrow place the slots take turns.
+   */
+  export function Studio(props: { id: string; levels: readonly StudioLevel[] }): JSX.Element
+
+  /** For things inside things, such as chapters or files. Lead with a `Tree`. */
+  export function Outline(props: {
+    /** What stays above it, such as a `SearchField` or a `Segmented`. */
+    top?: ReactNode
+    children?: ReactNode
+  }): JSX.Element
+  /** For objects of one kind. Lead with `Rows`. In the side its rows are dense, as the work they have room for a second line. */
+  export function List(props: { top?: ReactNode; children?: ReactNode }): JSX.Element
+
+  /** For work that is seen whole and does not scroll, such as a player, a picture or a canvas. Lead with a `Page` or a `Preview`. */
+  export function Stage(props: {
+    /** Lets the work reach the edges, such as for a diff or an editor. */
+    flush?: boolean
+    children?: ReactNode
+  }): JSX.Element
+  /** For what is read from top to bottom. Lead with `Section`, `Facts`, `Markdown` and `Rows`. */
+  export function Document(props: { children?: ReactNode }): JSX.Element
+
+  interface InspectorProps {
+    title: string
+    /** Buttons at the end of the title. */
+    actions?: ReactNode
+    /** What stays above it, such as a `Segmented` between two inspectors. */
+    top?: ReactNode
+    children?: ReactNode
+  }
+  /** For what the person sets on the work. Lead with `Section` and `Field`. Their controls look like text until they are used. */
+  export function Properties(props: InspectorProps): JSX.Element
+  /** For what is said in the work, line by line. Lead with `Rows`. The `selected` one stays in view until the person scrolls away. */
+  export function Transcript(props: InspectorProps): JSX.Element
+
+  /** For the parts of the work as pictures in their order. Lead with `Rows` whose rows have a `picture`. */
+  export function Strip(props: {
+    /** The width of a picture divided by its height. */
+    ratio?: number
+    /** Controls before the pictures, such as a play button. */
+    start?: ReactNode
+    end?: ReactNode
+    children?: ReactNode
+  }): JSX.Element
+  /** For the time of the work. Lead with a play button, a `Timeline` and the time in words. */
+  export function Transport(props: { children?: ReactNode }): JSX.Element
+
+  /** For what no other layout does. It gives the whole slot, and the parts inside have their usual look. */
+  export function Custom(props: { children?: ReactNode }): JSX.Element
+
+  /** Shows the parts of something that plays. A click goes to a moment. */
+  export function Timeline(props: {
+    label: string
+    parts: readonly {
+      id: string
+      title: string
+      length: number
+      mark?: DotMark
+    }[]
+    /** The moment it is at, counted like the lengths. */
+    at: number
+    /** Called with the part and the moment in the whole. */
+    onSeek: (id: string, at: number) => void
+  }): JSX.Element
+
+  export interface DotMark {
+    tone: "success" | "warning" | "danger" | "muted"
+    /** What it means. A tooltip shows it. */
+    label: string
+  }
 
   /** Draws a panel. `close` dismisses it on a narrow screen and does nothing beside the document. */
   type Panel = (close: () => void) => ReactNode
@@ -389,9 +454,11 @@ declare module "voss" {
   export function BarChart(props: BarChartProps): JSX.Element
 
   export interface ButtonProps extends ComponentProps<"button"> {
-    /** One `default` per screen at most, for the main action. */
+    /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. */
     variant?: "default" | "outline" | "ghost"
     size?: "default" | "sm" | "icon" | "icon-sm"
+    /** Stands before the words. In a bar and a dock it stands alone, and the words move into the tooltip. */
+    icon?: Icon
     /** Gives the look to the child, such as a link. */
     asChild?: boolean
     /** A tooltip. It names a button that shows only an icon. */
@@ -424,7 +491,7 @@ declare module "voss" {
     readonly label: string
     readonly icon?: Icon
     /** A dot that says how things stand there. */
-    readonly tone?: "success" | "warning" | "danger" | "muted"
+    readonly tone?: DotMark["tone"]
     /** What the dot means, in the tooltip. */
     readonly note?: string
   }
@@ -452,7 +519,7 @@ declare module "voss" {
   /** One line of text. */
   export function Input(props: ComponentProps<"input">): JSX.Element
 
-  /** Names the one control inside it. */
+  /** Names the one control inside it. Among `Properties` the name stands before it. */
   export function Field(props: { label: string; children: ReactNode }): JSX.Element
   /** Several lines of text. */
   export function Textarea(props: ComponentProps<"textarea">): JSX.Element
@@ -620,6 +687,8 @@ declare module "voss" {
     icon?: Icon
     /** The fact at the end of the row, such as a count or a `Status`. */
     value?: ReactNode
+    /** A dot that says how things stand with it. */
+    mark?: DotMark
     /** Steps back, such as a hidden file or a finished ticket. */
     quiet?: boolean
     /** What it holds. Give an empty list for a folder whose content is not read yet. */
@@ -719,6 +788,29 @@ declare module "voss" {
       get<T>(name: string): Promise<T | null>
       set(name: string, value: unknown): Promise<void>
     }
+  }
+
+  interface Step<View> {
+    /** The fields of the address that name this object. The first level has none. */
+    fields?: readonly string[]
+    /** Whether it is on the way. By default it is when all its fields are filled. */
+    open?: boolean
+    /** Other fields that end with it, such as a search. */
+    leave?: Patch
+    /** The list it belongs to. Back leads there when the object was opened by its address alone. */
+    list?: {
+      title: string
+      at: Patch
+    }
+    /** Called for the screen, and for the title that Back names. */
+    show: () => View
+  }
+  interface Named {
+    title: string
+    /** A fuller name for the HUD and pins, where nothing around it says what it belongs to. */
+    name?: string
+    /** A shorter name for Back, such as `#16`, when the title is a sentence. */
+    short?: string
   }
 
   /** Shows the baba once Voss is ready, in the palette of the desktop. */

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { XIcon } from "lucide-react"
+import { Bias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Button } from "./button.tsx"
 
@@ -48,7 +49,7 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        <Bias value={{}}>{children}</Bias>
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button variant="ghost" className="absolute top-2 right-2" size="icon-sm">

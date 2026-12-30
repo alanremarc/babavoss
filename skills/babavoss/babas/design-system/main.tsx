@@ -1,5 +1,6 @@
 // The design system of babas: a list of its parts, then one part running, its code and its props.
-import { Card, Code, Levels, Row, Rows, Section, field, mount, update, useFrame } from "voss"
+import { Button, Card, Code, Levels, Row, Rows, Section, field, mount, update, useFrame } from "voss"
+import { Maximize2 } from "lucide-react"
 import type { CSSProperties } from "react"
 import type { Shown } from "voss"
 import types from "../../references/voss.d.ts?raw"
@@ -53,13 +54,19 @@ function one(id: string): Shown {
     display: "flex",
     flexDirection: "column",
     height: part.height,
-    padding: 0,
+    // The bar over a slot is missing here.
+    padding: groups["Slot layouts"]!.includes(part) ? "8px 0 0" : 0,
     overflow: "hidden",
     background: "var(--background)",
   }
   return {
     title: part.title,
     detail: purpose(part),
+    actions: part.height && (
+      <Button variant="ghost" size="icon" hint="Give it the whole place" onClick={() => update({ alone: "yes" })}>
+        <Maximize2 />
+      </Button>
+    ),
     body: (
       <>
         <Section>
@@ -79,12 +86,23 @@ function one(id: string): Shown {
     ),
   }
 }
+/** A layout shows what it does with room only when it has some. */
+function alone(id: string): Shown {
+  const part = Object.values(groups)
+    .flat()
+    .find((p) => p.id === id)
+  return { title: part?.title ?? "Part", fill: true, body: part && <part.Example /> }
+}
 function DesignSystem() {
   const id = field(useFrame(), "part")
   return (
     <Levels
       id="project/babavoss/design-system"
-      levels={[{ show: () => all(id) }, { fields: ["part"], leave: { film: null }, show: () => one(id) }]}
+      levels={[
+        { show: () => all(id) },
+        { fields: ["part"], leave: { film: null, scene: null, shot: null }, show: () => one(id) },
+        { fields: ["alone"], show: () => alone(id) },
+      ]}
     />
   )
 }

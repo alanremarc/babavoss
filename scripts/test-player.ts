@@ -138,6 +138,7 @@ const preview = Bun.serve({
 const stagePackage = join(films, "skills", "stage")
 await mkdir(join(stagePackage, "tools"), { recursive: true })
 await mkdir(join(stagePackage, "babas", "stage"), { recursive: true })
+await mkdir(join(stagePackage, "babas", "cut"), { recursive: true })
 await mkdir(join(films, "shots", "harbor"), { recursive: true })
 await writeFile(
   join(films, "shots", "harbor", "dawn.svg"),
@@ -148,7 +149,7 @@ await writeFile(
   `// What the stage of the fixture may show.
 import { tool, type Package } from "@voss/tools"
 export default {
-  babas: { stage: { title: "Stage", files: ["shots"], origins: ["http://127.0.0.1:*"] } },
+  babas: { stage: { title: "Stage", files: ["shots"], origins: ["http://127.0.0.1:*"] }, cut: { title: "Cut", origins: ["http://127.0.0.1:*"] } },
   tools: { "stage.read": tool({ description: "Read", babas: ["stage"], input: {}, output: "number", source: { kind: "none" } }, () => 1) },
 } satisfies Package
 `
@@ -173,6 +174,26 @@ function Stage() {
   ]} />
 }
 mount(<Stage />)
+`
+)
+await writeFile(
+  join(stagePackage, "babas", "cut", "main.tsx"),
+  `// A page of another server as the work of a Studio, with something wrong in the dock on request.
+import { useState } from "react"
+import { Field, Input, List, Outline, Page, Properties, Row, Rows, Stage, Strip, Studio, Tree, field, mount, update, useFrame } from "voss"
+function Cut() {
+  const frame = useFrame()
+  const [loads, setLoads] = useState(0)
+  const rows = <Rows>{["dawn", "noon"].map((id) => <Row key={id} id={id} title={id} selected={id === field(frame, "shot")} onOpen={() => update({ shot: id })} />)}</Rows>
+  return <Studio id="project/stage/cut" levels={[
+    { show: () => ({ title: "Harbor", side: <Outline><Tree id="cut" label="Scenes" items={[{ id: "rope", title: "The rope" }]} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
+    { fields: ["scene"], leave: { shot: null }, show: () => ({ title: "The rope", detail: "loaded " + loads,
+      work: <Stage><Page title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onLoad={() => setLoads((n) => n + 1)} /></Stage>,
+      inspector: <Properties title="Shot"><Field label="Place"><Input defaultValue="Harbor" /></Field></Properties>,
+      dock: field(frame, "wrong") ? <List>{rows}</List> : <Strip>{rows}</Strip> }) },
+  ]} />
+}
+mount(<Cut />)
 `
 )
 await buildTools(stagePackage, { grants: join(data, "grants"), scope: "studio-18" }, ["origins"])
@@ -504,6 +525,35 @@ try {
     await baba.getByRole("button", { name: "Back to Shots" }).click()
     await shots.waitFor()
     assert.equal(await shots.getByRole("treeitem", { name: "noon.svg" }).count(), 1)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // A Studio shows its slots beside each other, and the work stays loaded while they take turns.
+    await page.goto(origin + "/studio-18/cut")
+    await baba.getByRole("treeitem", { name: "The rope" }).click()
+    const place = baba.getByLabel("Place")
+    await place.waitFor()
+    await baba.getByText("loaded 1").waitFor()
+    await place.fill("Lake")
+    await baba.getByRole("button", { name: "Hide the inspector" }).click()
+    await place.waitFor({ state: "hidden" })
+    await page.setViewportSize({ width: 400, height: 800 })
+    await baba.getByRole("tree", { name: "Scenes" }).waitFor({ state: "hidden" })
+    await baba.getByRole("button", { name: "Show the inspector" }).click()
+    assert.equal(await place.inputValue(), "Lake")
+    await baba.locator("iframe").waitFor({ state: "hidden" })
+    await baba.getByRole("button", { name: "noon" }).click()
+    await page.waitForURL("**/studio-18/cut?scene=rope&shot=noon")
+    await baba.getByRole("button", { name: "Hide the inspector" }).click()
+    await baba.frameLocator("iframe").getByText("Playing").waitFor()
+    await baba.getByText("loaded 1").waitFor()
+    await baba.getByRole("button", { name: "Back to Harbor" }).click()
+    await page.waitForURL("**/studio-18/cut")
+    assert.equal(await baba.getByRole("tree").evaluate((tree) => tree === document.activeElement), true)
+    // A layout in the wrong slot says which ones fit.
+    await page.goto(origin + "/studio-18/cut?scene=rope&wrong=yes")
+    await baba
+      .getByRole("alert")
+      .getByText("List does not fit into the dock of Studio. It takes Strip, Transport or Custom.")
+      .waitFor()
     await page.setViewportSize({ width: 1280, height: 720 })
     errors.length = 0
     // Every example of the design system runs.

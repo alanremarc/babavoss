@@ -1,9 +1,10 @@
 // A bar of controls that act on what stands below it.
 import type { ComponentProps, KeyboardEvent } from "react"
+import { Bias } from "./bias.ts"
 import { cn } from "./cn.ts"
 
 /** Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. */
-export function Toolbar({ label, className, ...rest }: ComponentProps<"div"> & { label: string }) {
+export function Toolbar({ label, className, children, ...rest }: ComponentProps<"div"> & { label: string }) {
   function move(e: KeyboardEvent<HTMLDivElement>) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!step || e.defaultPrevented || (e.target as Element).matches("input, textarea, [role=radio]")) return
@@ -23,9 +24,12 @@ export function Toolbar({ label, className, ...rest }: ComponentProps<"div"> & {
         className
       )}
       {...rest}
-    />
+    >
+      <Bias value={bar}>{children}</Bias>
+    </div>
   )
 }
+const bar = { layout: "Bar" } as const
 
 /** Sets the controls after it apart. With `grow` it pushes them to the end. */
 export function Divider({ grow = false }: { grow?: boolean }) {
