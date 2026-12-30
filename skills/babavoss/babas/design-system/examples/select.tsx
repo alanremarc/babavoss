@@ -29,6 +29,7 @@ export default function Format() {
         label="Track"
         value={track}
         options={[
+          { value: "", label: "None" },
           { value: "voice", label: "Voice", color: "oklch(0.72 0.15 60)" },
           { value: "music", label: "Music", color: "oklch(0.7 0.14 250)" },
         ]}

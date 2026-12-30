@@ -139,13 +139,7 @@ function Control({
 }) {
   const list = useId()
   if (options) {
-    // The controls take no empty value, and "none" is often one of the choices.
-    const choice = {
-      label,
-      value: "=" + value,
-      options: options.map((o) => ({ value: "=" + o.value, label: o.label })),
-      onChange: (next: string) => onChange(next.slice(1)),
-    }
+    const choice = { label, value, options, onChange }
     return (
       <div className="grid justify-items-start gap-1.5 text-sm">
         <span className="text-muted-foreground">{label}</span>

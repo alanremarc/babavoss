@@ -61,21 +61,21 @@ export function Segmented<T extends string>({
       type="single"
       aria-label={label}
       data-slot="segmented"
-      value={value}
-      onValueChange={(next) => {
-        if (next && next !== value) {
-          choose(next as T)
-        }
+      // Radix tells "nothing chosen" as an empty string, which may be the value of an option, so it gets positions.
+      value={String(options.findIndex((option) => option.value === value))}
+      onValueChange={(at) => {
+        const next = options[Number(at || -1)]
+        if (next && next.value !== value) choose(next.value)
       }}
       className={cn("inline-flex w-fit items-center gap-0.5 rounded-full bg-muted p-0.5", className)}
     >
-      {options.map(({ value, label, icon: Icon, tone, note }) => {
+      {options.map(({ value, label, icon: Icon, tone, note }, i) => {
         const said = note ? `${label}: ${note}` : label
         const item = (
           <ToggleGroupPrimitive.Item
             key={value}
             data-slot="segmented-item"
-            value={value}
+            value={String(i)}
             // A `Field` around it would name the first one.
             aria-label={said}
             className={cn(

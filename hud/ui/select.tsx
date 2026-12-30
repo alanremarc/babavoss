@@ -35,8 +35,17 @@ export function Select<T extends string>({
   className,
 }: SelectProps<T>) {
   const { layout } = useBias()
+  const at = options.findIndex((option) => option.value === value)
   return (
-    <SelectPrimitive.Root value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled}>
+    <SelectPrimitive.Root
+      // Radix keeps the empty string for itself, so it gets positions.
+      value={at < 0 ? "" : String(at)}
+      onValueChange={(next) => {
+        const option = options[Number(next || -1)]
+        if (option) onChange(option.value)
+      }}
+      disabled={disabled}
+    >
       <SelectPrimitive.Trigger
         data-slot="select-trigger"
         aria-label={label}
@@ -67,7 +76,7 @@ export function Select<T extends string>({
             {options.map((option, i) => (
               <SelectPrimitive.Item
                 key={option.value}
-                value={option.value}
+                value={String(i)}
                 data-slot="select-item"
                 className={cn(panelRow, i === 0 && firstRow, i === options.length - 1 && lastRow)}
               >

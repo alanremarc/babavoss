@@ -653,6 +653,16 @@ try {
     await part("markdown")
     await baba.getByRole("button", { name: "notes on light" }).click()
     await baba.getByText("Opened light.md").waitFor()
+    // The empty string is a value like any other.
+    await part("segmented")
+    await baba.getByRole("radio", { name: "Kept" }).click()
+    await baba.getByRole("radio", { name: "Kept", checked: true }).waitFor()
+    await baba.getByRole("radio", { name: "All" }).click()
+    await baba.getByRole("radio", { name: "All", checked: true }).waitFor()
+    await part("select")
+    await baba.getByRole("combobox", { name: "Track" }).click()
+    await baba.getByRole("option", { name: "None" }).click()
+    await baba.getByRole("combobox", { name: "Track" }).getByText("None").waitFor()
     // A tree is as open as it was left, also after a reload.
     await part("tree")
     const lake = baba.getByRole("treeitem", { name: "lake" })

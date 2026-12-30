@@ -5,18 +5,18 @@ import { Inline, Segmented } from "voss"
 
 export default function Scene() {
   const [part, setPart] = useState("play")
-  const [view, setView] = useState("read")
+  const [only, setOnly] = useState("")
   const [where, setWhere] = useState("staging")
   return (
     <Inline gap="md">
       <Segmented
-        label="Display"
-        value={view}
+        label="Takes"
+        value={only}
         options={[
-          { value: "read", label: "Read" },
-          { value: "source", label: "Source" },
+          { value: "", label: "All" },
+          { value: "kept", label: "Kept" },
         ]}
-        onChange={setView}
+        onChange={setOnly}
       />
       <Segmented
         label="Scene"
