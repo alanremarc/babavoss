@@ -57,6 +57,8 @@ What the person can do to an object is declared once, as [actions](actions.md) s
 - The floating avatar starts in the lower left corner. `Screen` and `Reader` leave room for it.
 - Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
+- Every view follows the light or dark desktop. Take colors from the theme, or write both as `light-dark(#fff, #111)`. A canvas or a package that takes a theme by name asks `usePalette`. Never hardcode a white or black surface.
+- Embed a page with `Page`, which hides it until it has loaded. A frame of your own starts white in a dark desktop unless its document has `<meta name="color-scheme" content="light dark">`.
 - Give an `iframe` its `srcDoc` once the content is known, never an empty one first. Chrome can leave it blank.
 - Handle clicks and key events explicitly, because forms cannot submit. Render external text as React text or with `Markdown`. Leave Ctrl+K and ⌘K to Voss.
 

@@ -1087,6 +1087,12 @@ declare module "voss" {
   /** The two-tone mark of a baba by its id. */
   export function Mark(props: { id: string; className?: string }): JSX.Element
 
+  /**
+   * The palette of the desktop, for what CSS cannot reach: a canvas, a map, a package that takes a theme by name.
+   * It changes after the variables of the theme did, so an effect that depends on it reads the new colors.
+   */
+  export function usePalette(): "light" | "dark"
+
   /** Joins the class names that are there. */
   export function cn(...classes: readonly (string | false | null | undefined)[]): string
 

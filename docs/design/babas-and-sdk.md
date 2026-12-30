@@ -36,6 +36,8 @@ Only shareable framing belongs in the URL. A private notebook can expose the who
 
 `index.html` wins when both exist. A baba composes the framework freely. Its parts are React components, so own components and packages stand between them. The theme is available as CSS variables.
 
+Every page follows the light or dark palette of the desktop, from its first frame on and when the desktop changes. The variables of the theme and `light-dark()` do so in CSS, and `usePalette` tells the palette to code. An `index.html` that does not mention `color-scheme` is drawn in the palette of the desktop as well. With `<meta name="color-scheme" content="light">` it keeps to one. A page embedded in a baba chooses for itself, and `Page` shows it once it has loaded.
+
 The imports `voss`, `react`, `react/jsx-runtime`, `react-dom` and `react-dom/client` resolve to modules that Voss serves. Every baba on an instance therefore runs the same version of the framework and one copy of React, including for packages that bring their own. The other imports are compiled into the document. Icons arrive one by one.
 
 Compilation reads the files on each opening and keeps no result. It removes types without checking them. It reads only files inside the project, or inside the personal skills folder. A mistake in the code appears in the baba's place, with its file and line when the compiler found it. A component that fails while running is replaced by its message, and the rest of the screen stays.

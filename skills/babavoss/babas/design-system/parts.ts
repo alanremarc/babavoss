@@ -8,6 +8,8 @@ import Icons from "./examples/icons.tsx"
 import iconsCode from "./examples/icons.tsx?raw"
 import OwnPart from "./examples/own-part.tsx"
 import ownPartCode from "./examples/own-part.tsx?raw"
+import UsePalette from "./examples/use-palette.tsx"
+import usePaletteCode from "./examples/use-palette.tsx?raw"
 import Screen from "./examples/screen.tsx"
 import screenCode from "./examples/screen.tsx?raw"
 import Column from "./examples/column.tsx"
@@ -177,6 +179,13 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       code: ownPartCode,
       names: [],
       purpose: "Plain React and CSS go between any two parts. The theme is there as variables.",
+    },
+    {
+      id: "use-palette",
+      title: "Palette in code",
+      Example: UsePalette,
+      code: usePaletteCode,
+      names: ["usePalette"],
     },
   ],
   "Page layouts": [

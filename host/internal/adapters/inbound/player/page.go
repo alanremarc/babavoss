@@ -71,13 +71,18 @@ func asPage(document []byte, source, script string, about map[string]any) []byte
 vossPage.port = new Promise((done) => addEventListener("message", (e) => e.source === window && e.data === "voss:connect" && done(e.ports[0])))
 const wait = document.createElement("link")
 Object.assign(wait, { rel: "stylesheet", blocking: "render", href: "/_/page-wait.css" })
-document.head.append(wait)
+// Without a page of Voss before it there is nothing to hold but the white of an empty tab.
+if (window.navigation?.activation ? navigation.activation.from : history.length > 1) document.head.append(wait)
 vossPage.show = () => document.fonts.load('1em "Inter Variable"').finally(() => wait.remove())
 // What the last visit left was drawn, or it takes too long.
 addEventListener("voss:drawn", vossPage.show, { once: true })
 setTimeout(vossPage.show, 450)</script>
 <script defer src="` + script + `"></script>
 `
+	// Without a word about it a browser draws a page on white, in a dark desktop too.
+	if !bytes.Contains(document, []byte("color-scheme")) {
+		head = "<meta name=\"color-scheme\" content=\"light dark\">\n" + head
+	}
 	at := bytes.Index(document, []byte("<head>"))
 	if at < 0 {
 		return append([]byte("<!doctype html>\n"+head), document...)

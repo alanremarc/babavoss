@@ -58,7 +58,7 @@ Every address is a page of its own: the document of the baba, with the HUD in a 
 
 | Moment | On screen |
 | --- | --- |
-| The next page is getting ready | The page before. The browser holds it. |
+| The next page is getting ready | The page before. The browser holds it. A new tab has none and takes the background of the palette at once. |
 | Its first reads have answered and the result is drawn | The next baba |
 | Still not ready after about half a second | The next baba with its own progress |
 

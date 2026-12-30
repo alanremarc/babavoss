@@ -70,6 +70,7 @@ export * from "./ui/tree.tsx"
 export * from "./ui/file-icon.tsx"
 export * from "./ui/badge.tsx"
 export { Mark } from "./ui/mark.tsx"
+export { usePalette } from "./ui/appearance.ts"
 export * from "./ui/cn.ts"
 export type { BrowserSDK, Description, Frame, Patch } from "./contracts/sdk.ts"
 

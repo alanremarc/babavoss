@@ -1252,6 +1252,14 @@ try {
     // A baba that keeps no drafts for itself asks before its page goes, and closing it asks as well.
     await page.goto(origin + "/personal/module")
     await baba.getByText("Loaded module").waitFor()
+    // A page that says nothing about its palette takes the one of the desktop.
+    for (const [colorScheme, text] of [
+      ["dark", "rgb(255, 255, 255)"],
+      ["light", "rgb(0, 0, 0)"],
+    ] as const) {
+      await page.emulateMedia({ colorScheme })
+      assert.equal(await baba.evaluate((e) => getComputedStyle(e).color), text)
+    }
     await baba.evaluate(() => window.voss.hud.dirty(true))
     const questions: string[] = []
     page.once("dialog", (dialog) => {
