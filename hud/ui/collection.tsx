@@ -83,7 +83,7 @@ export function SearchField({
         value={query}
         aria-label={placeholder}
         placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px]"
+        className="hint-fade h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px]"
         onChange={(e) => {
           setQuery(e.target.value)
           if (e.target.value !== search) sent.current.push(e.target.value)

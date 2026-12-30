@@ -80,6 +80,10 @@ The work lies on a raised sheet. The other slots lie on the darker ground around
 
 Side and inspector are one kind of sidebar. The bar over each is as high as the bar over the work. Its edge drags between 200 and 520 px, and a double click brings back 288 px. Dragged below half of the smallest width it is hidden. The edge then waits at the border of the page, where a click or a drag brings it back. The button that hides a sidebar keeps its place on the screen: the upper left corner for the side, the upper right corner for the inspector. While a sidebar is hidden, the button stands in the bar over the work. Width and visibility are kept for each baba.
 
+The bar over the side holds its title, which is no link, or a `Select` given as `scope`: what the side leads through, such as one of several courses.
+
+A side fits its content into its width and scrolls only down. A name that is too long fades out at its end. The fact beside a name, such as a count, is left out where the name would keep less than 5rem. A `Segmented` without room for all its words keeps those of the chosen option and shows the icons of the others.
+
 The work stays loaded while the slots around it change. A level of a `Studio` can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot. A level with `keep` has one work for all its objects: a page that runs in it, such as an app, stays loaded from one object to the next.
 
 A level of a `Studio` can be `beside`: an object chosen in the work of the level above. That work stays on the screen, and the inspector shows the chosen object at every width. Closing the inspector leaves the level.

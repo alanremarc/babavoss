@@ -15,9 +15,9 @@ export function Outline({
 }) {
   return (
     <Layout name="Outline" bias={{ dense: true }}>
-      {top && <div className="grid shrink-0 gap-1.5 px-1.5 pb-2">{top}</div>}
+      {top && <div className="grid shrink-0 grid-cols-1 gap-1.5 px-1.5 pb-2">{top}</div>}
       <Pane className="avatar-room pl-1">
-        <div className="grid gap-3">{children}</div>
+        <div className="grid grid-cols-1 gap-3">{children}</div>
       </Pane>
     </Layout>
   )
@@ -33,14 +33,14 @@ export function List({ top, children }: { top?: ReactNode; children?: ReactNode 
     <Layout name="List" bias={{ dense }} className="group/list">
       {top && (
         <div className={cn("shrink-0 pb-2", dense ? "px-1.5" : "overflow-hidden px-2 pt-1 [scrollbar-gutter:stable]")}>
-          <div className={cn("grid", heading ? "gap-3" : "gap-1.5", column)}>
+          <div className={cn("grid grid-cols-1", heading ? "gap-3" : "gap-1.5", column)}>
             {heading}
-            <div className={cn("grid gap-1.5", !dense && "px-2.5")}>{top}</div>
+            <div className={cn("grid grid-cols-1 gap-1.5", !dense && "px-2.5")}>{top}</div>
           </div>
         </div>
       )}
       <Pane className={cn("avatar-room", dense ? "pl-1" : "px-2")}>
-        <div className={cn("grid", dense ? "gap-3" : "gap-5 pt-1", column)}>
+        <div className={cn("grid grid-cols-1", dense ? "gap-3" : "gap-5 pt-1", column)}>
           {!top && heading}
           {children}
         </div>

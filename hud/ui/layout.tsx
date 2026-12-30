@@ -143,7 +143,7 @@ export function Text({
   tone?: Tone
   strong?: boolean
   mono?: boolean
-  /** Keeps it on one line and cuts what does not fit. */
+  /** Keeps it on one line and fades out what does not fit. */
   truncate?: boolean
   selectable?: boolean
 }) {

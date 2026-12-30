@@ -13,6 +13,7 @@ import { Heading } from "./heading.tsx"
 import { RowsMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { Leave } from "./return.ts"
+import { besideName, nameFirst } from "./surface.ts"
 
 /** The arrows walk through the rows of the part around them. */
 export function moveRows(e: KeyboardEvent<HTMLElement>) {
@@ -294,6 +295,23 @@ function LineRow({
   long,
   columns,
 }: RowProps & { dense: boolean; long: boolean; columns?: readonly RowColumn[] }) {
+  const facts = (
+    <>
+      {(picture || Icon) && mark && <Dot {...mark} />}
+      {value !== undefined && (
+        <span
+          className={cn(
+            "shrink-0 text-muted-foreground tabular-nums in-data-over:invisible",
+            dense ? "text-xs" : "text-sm",
+            long && !dense && "self-baseline"
+          )}
+        >
+          {value}
+        </span>
+      )}
+    </>
+  )
+  const single = dense && !long && !detail
   return (
     <>
       {picture ? (
@@ -308,34 +326,35 @@ function LineRow({
       ) : (
         mark && <Dot {...mark} className={long && !dense ? "mt-[7px]" : undefined} />
       )}
-      <span className={cn("grid min-w-0 flex-1", long && !dense && "self-baseline")}>
-        {/* A name is often a sentence, and its end tells it from the next one. */}
-        <span
-          className={cn(
-            dense && !long ? "truncate" : "[overflow-wrap:anywhere]",
-            onOpen && dense === long && "line-clamp-2",
-            onOpen && !dense && "font-medium",
-            selected && "font-medium",
-            value === undefined && dense && "in-data-over:pr-5"
-          )}
-          title={title}
-        >
-          {title}
+      {single ? (
+        <span className={besideName}>
+          <span
+            className={cn(nameFirst, selected && "font-medium", value === undefined && "in-data-over:pr-5")}
+            title={title}
+          >
+            {title}
+          </span>
+          {facts}
         </span>
-        {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
-      </span>
-      {(picture || Icon) && mark && <Dot {...mark} />}
-      {value !== undefined && (
-        <span
-          className={cn(
-            "shrink-0 text-muted-foreground tabular-nums in-data-over:invisible",
-            dense ? "text-xs" : "text-sm",
-            long && !dense && "self-baseline"
-          )}
-        >
-          {value}
+      ) : (
+        <span className={cn("grid min-w-0 flex-1", long && !dense && "self-baseline")}>
+          {/* A name is often a sentence, and its end tells it from the next one. */}
+          <span
+            className={cn(
+              dense && !long ? "truncate" : "[overflow-wrap:anywhere]",
+              onOpen && dense === long && "truncate-2",
+              onOpen && !dense && "font-medium",
+              selected && "font-medium",
+              value === undefined && dense && "in-data-over:pr-5"
+            )}
+            title={title}
+          >
+            {title}
+          </span>
+          {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
         </span>
       )}
+      {!single && facts}
       {columns && (
         <span
           className={cn(

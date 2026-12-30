@@ -27,6 +27,39 @@
   }
 }
 
+/* Words that do not fit fade out at their end. The scroll range says whether they fit, so whole words stay sharp. */
+@utility truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  /* Tailwind brings its own `truncate`, whose dots would stand in the fade. */
+  text-overflow: clip !important;
+  animation: cut-line 1ms both;
+  animation-timeline: scroll(self inline);
+
+  &:dir(rtl) { --cut: to right; }
+}
+@utility truncate-2 {
+  max-height: 2lh;
+  overflow: hidden;
+  animation: cut-lines 1ms both;
+  animation-timeline: scroll(self block);
+}
+/* A field has no scroll range to ask, but its hint stands still. */
+@utility hint-fade {
+  &:placeholder-shown { mask-image: linear-gradient(to left, transparent, black 1rem); }
+  /* The cross of an empty search field takes room though nobody sees it. */
+  &:placeholder-shown::-webkit-search-cancel-button { display: none; }
+}
+@keyframes cut-line {
+  from, to { mask-image: linear-gradient(var(--cut, to left), transparent, black min(1.75rem, 60%)); }
+}
+@keyframes cut-lines {
+  from, to {
+    mask: linear-gradient(black, black) top / 100% calc(100% - 1lh) no-repeat,
+      linear-gradient(to left, transparent, black min(6rem, 60%)) bottom / 100% 1lh no-repeat;
+  }
+}
+
 @font-face {
   font-family: "Inter Variable";
   src: url("/_/inter.woff2") format("woff2");

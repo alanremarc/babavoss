@@ -59,6 +59,7 @@ export default function Cut() {
   const scene = field(frame, "scene")
   const shot = shots.find((s) => s.id === field(frame, "shot")) ?? shots[1]!
   const [find, setFind] = useState("")
+  const [film, setFilm] = useState("harbor")
   const [panel, setPanel] = useState("shot")
   const [said, setSaid] = useState("Hold on to the rope.")
   const [who, setWho] = useState("mira")
@@ -79,6 +80,17 @@ export default function Cut() {
         {
           show: () => ({
             title: "Harbor",
+            scope: (
+              <Select
+                label="Film"
+                value={film}
+                onChange={setFilm}
+                options={[
+                  { value: "harbor", label: "Harbor" },
+                  { value: "lake", label: "The lake at noon" },
+                ]}
+              />
+            ),
             side: (
               <Outline top={<SearchField search={find} onSearch={setFind} placeholder="Find a scene" />}>
                 <Tree

@@ -14,6 +14,7 @@ import { Heading } from "./heading.tsx"
 import { RowsMenu, askMenu, asksMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { finding } from "./find.ts"
+import { besideName, nameFirst } from "./surface.ts"
 import { useWindow } from "./window.ts"
 
 export interface TreeItem {
@@ -297,15 +298,15 @@ export function Tree({
               className={cn("size-3 shrink-0 text-subtle-foreground", open && "rotate-90", !item.items && "invisible")}
             />
             {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
-            <span className={cn("min-w-0 flex-1 truncate", item.value === undefined && "in-data-over:pr-5")}>
-              {item.title}
+            <span className={besideName}>
+              <span className={cn(nameFirst, item.value === undefined && "in-data-over:pr-5")}>{item.title}</span>
+              {item.mark && <Dot {...item.mark} />}
+              {item.value !== undefined && (
+                <span className="in-data-over:invisible shrink-0 text-xs leading-5 font-normal text-muted-foreground tabular-nums">
+                  {item.value}
+                </span>
+              )}
             </span>
-            {item.mark && <Dot {...item.mark} />}
-            {item.value !== undefined && (
-              <span className="in-data-over:invisible shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
-                {item.value}
-              </span>
-            )}
           </div>
         )
       })}

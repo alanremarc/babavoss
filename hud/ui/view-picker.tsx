@@ -137,7 +137,7 @@ function PinMenu({ view, action, focus }: { view: View; action: Action; focus: (
         {(view.stale || error) && (
           <div role="alert" className="px-2 py-0.5">
             <p className="text-destructive">Couldn’t refresh</p>
-            <p className="line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]">{error || view.stale}</p>
+            <p className="truncate-2 text-muted-foreground [overflow-wrap:anywhere]">{error || view.stale}</p>
           </div>
         )}
         {view.app?.observer && (
@@ -242,7 +242,7 @@ export function useViewPicker({ viewActions, model, current, visit, action, show
         placeholder="Search…"
         ref={input}
         value={query}
-        className="h-full min-w-0 flex-1 bg-transparent px-1 text-[14px] text-ellipsis outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px] [&::-webkit-search-cancel-button]:hidden"
+        className="h-full min-w-0 flex-1 bg-transparent px-1 hint-fade text-[14px] outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px] [&::-webkit-search-cancel-button]:hidden"
         onChange={(e) => {
           type(e.target.value)
           select(-1)

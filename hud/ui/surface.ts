@@ -10,3 +10,9 @@ export const firstRow = "rounded-t-[0.875rem]"
 export const lastRow = "rounded-b-[0.875rem]"
 /** The mark of what is chosen stands at the end of its row. */
 export const chosenMark = "size-3.5 shrink-0 text-muted-foreground"
+/**
+ * A name and the fact beside it, in one line of 1.25rem. While the name would keep less than 5rem, the fact goes to a
+ * second line, which is out of sight.
+ */
+export const besideName = "flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 overflow-hidden"
+export const nameFirst = "min-w-0 flex-[1_1_5rem] truncate"

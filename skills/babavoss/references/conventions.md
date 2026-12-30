@@ -55,6 +55,7 @@ What the person can do to an object is declared once, as [actions](actions.md) s
 - `BarChart` covers a count per day or per name. For another form install Recharts, use `var(--chart-1)` for a single series and turn animation off.
 - Rows and controls are pills. A group of rows is set apart by its title and spacing. It needs no card and no border. Menus, selects and popovers bring their own surface.
 - The floating avatar says which baba is open, so a baba never shows its own. `Mark` stands for another baba, such as in a list that opens it. The avatar starts in the lower left corner and the layouts leave room for it.
+- Text that must stay on one line is a `Text` with `truncate`. It fades out where it does not fit, as in every part. Write no `text-overflow: ellipsis`.
 - Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
 - Every view follows the light or dark desktop. Take colors from the theme, or write both as `light-dark(#fff, #111)`. A canvas or a package that takes a theme by name asks `usePalette`. Never hardcode a white or black surface.

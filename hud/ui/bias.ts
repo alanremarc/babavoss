@@ -5,8 +5,8 @@ import type { RowColumn } from "../core/columns.ts"
 import type { SlotLayout } from "../core/layouts.ts"
 
 export interface BiasOf {
-  /** The slot layout, or the bar over one. Outside of both a part has its usual look. */
-  layout?: SlotLayout | "Bar"
+  /** The slot layout, the bar over one, or the head of a side. Outside of them a part has its usual look. */
+  layout?: SlotLayout | "Bar" | "Head"
   /** Whether it stands beside the work, where every line counts. */
   dense?: boolean
   /** Whether the chosen row stays in view while it changes. */

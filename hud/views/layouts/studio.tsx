@@ -16,6 +16,8 @@ export interface StudioView extends Named {
   reads?: Read | readonly Read[]
   /** `Outline` or `List`: what leads to the levels below. It stays while they are open. Give nothing while `reads` wait for the first answer: its place is kept. */
   side?: ReactNode
+  /** A `Select` of what the side leads through, such as one of several courses. It stands over the side in place of the title. */
+  scope?: ReactNode
   /** `Stage`, `Document` or `List`. Beside a `side` that is the way in, it is what stands there before anything is chosen. */
   work?: ReactNode
   /** A `Stage` that stays loaded while `work` shows something else of the object. Without `work` it is what is seen. */

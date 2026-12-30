@@ -180,7 +180,8 @@ await writeFile(
   join(stagePackage, "babas", "cut", "main.tsx"),
   `// A page of another server as the work of a Studio, with something wrong in the dock on request.
 import { useState } from "react"
-import { Button, Field, Input, List, Outline, Page, Properties, Row, Rows, Stage, Strip, Studio, Tree, field, mount, update, useDraft, useFrame } from "voss"
+import { Captions, Film, Volume2 } from "lucide-react"
+import { Button, Field, Input, List, Outline, Page, Properties, Row, Rows, Segmented, Select, Stage, Strip, Studio, Tree, field, mount, update, useDraft, useFrame } from "voss"
 function Cut() {
   const frame = useFrame()
   const [find, setFind] = useState("")
@@ -189,7 +190,8 @@ function Cut() {
   const [loads, setLoads] = useState(0)
   const rows = <Rows>{["dawn", "noon"].map((id) => <Row key={id} id={id} title={id} selected={id === field(frame, "shot")} onOpen={() => update({ shot: id })} />)}</Rows>
   return <Studio levels={[
-    { show: () => ({ title: "Harbor", side: <Outline top={<Input aria-label="Find" value={find} onChange={(e) => setFind(e.target.value)} />}><Tree id="cut" label="Scenes" empty="Nothing found" items={[{ id: "rope", title: "The rope" }].filter((s) => s.title.includes(find))} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
+    { show: () => ({ title: "Harbor", scope: <Select label="Film" value="harbor" onChange={() => {}} options={[{ value: "harbor", label: "Harbor" }]} />,
+      side: <Outline top={<><Input aria-label="Find" value={find} onChange={(e) => setFind(e.target.value)} /><Segmented label="Show" value="scenes" onChange={() => {}} options={[{ value: "scenes", label: "Scenes", icon: Film }, { value: "subtitles", label: "Subtitles", icon: Captions }, { value: "recordings", label: "Recordings", icon: Volume2 }]} /></>}><Tree id="cut" label="Scenes" empty="Nothing found" items={[{ id: "rope", title: "The rope" }, { id: "wall", title: "The long walk along the harbor wall", value: "16 shots of it" }].filter((s) => s.title.includes(find))} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
     { fields: ["scene"], leave: { shot: null }, show: () => ({ title: "The rope", detail: "loaded " + loads,
       actions: <Button onClick={() => update({ view: field(frame, "view") ? null : "takes", take: null })}>Takes</Button>,
       work: field(frame, "view") && <List><Rows>{["one", "two"].map((id) => <Row key={id} id={id} title={"Take " + id} selected={id === field(frame, "take")} onOpen={() => update({ take: id })} />)}</Rows></List>,
@@ -368,7 +370,8 @@ try {
         document
           .querySelector("voss-switcher")!
           .shadowRoot!.getAnimations()
-          .every((a) => a.playState !== "running")
+          // The fade of a long name follows its scroll range and never ends.
+          .every((a) => a.playState !== "running" || !(a.timeline instanceof DocumentTimeline))
       )
     }
     /** Holds the avatar, drags to an entry and releases there. */
@@ -603,6 +606,39 @@ try {
       await hide.waitFor()
       assert.equal(Number(await edge.getAttribute("aria-valuenow")), width)
     }
+    // The narrowest side cuts nothing off: long names fade out, facts give way, and a choice keeps one of its words.
+    const side = studio.locator("> aside")
+    const sideEdge = baba.getByRole("separator", { name: "Width of the side" })
+    const inSide = async (width: number) => {
+      const [x, y] = await bounds(sideEdge)
+      await page.mouse.move(x! + 4, y! + 90)
+      await page.mouse.down()
+      await page.mouse.move(x! + 4 + width - Number(await sideEdge.getAttribute("aria-valuenow")), y! + 90, {
+        steps: 3,
+      })
+      await page.mouse.up()
+      assert.equal(Number(await sideEdge.getAttribute("aria-valuenow")), width)
+      return await side.evaluate(async (aside) => {
+        // What measures itself does so after the layout.
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        const [title, fact] = aside.querySelectorAll<HTMLElement>("[data-object=wall] > span > span")
+        const words = [...aside.querySelectorAll<HTMLElement>("[data-slot=segmented-item]")]
+        return {
+          overflows: [...aside.querySelectorAll(".pane, [data-slot=segmented]")].some(
+            (e) => e.scrollWidth > e.clientWidth
+          ),
+          faded: ["rope", "wall"].map(
+            (id) => getComputedStyle(aside.querySelector(`[data-object=${id}] .truncate`)!).maskImage !== "none"
+          ),
+          fact: fact!.offsetTop === title!.offsetTop,
+          words: words.filter((e) => e.innerText.trim()).length,
+        }
+      })
+    }
+    assert.equal(await side.locator("> :first-child").getByLabel("Film").count(), 1)
+    assert.deepEqual(await inSide(480), { overflows: false, faded: [false, false], fact: true, words: 3 })
+    assert.deepEqual(await inSide(200), { overflows: false, faded: [false, true], fact: false, words: 1 })
+    await sideEdge.dblclick()
     await place.fill("Lake")
     await baba.getByRole("button", { name: "Hide the inspector" }).click()
     await place.waitFor({ state: "hidden" })

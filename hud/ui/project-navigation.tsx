@@ -125,12 +125,20 @@ export function ProjectList({
         }}
       >
         {props.icon}
-        <span className="min-w-0 flex-1 truncate">{props.label}</span>
-        {props.value !== undefined && (
-          <span className="max-w-[40%] truncate text-xs font-normal text-muted-foreground tabular-nums">
-            {props.value}
-          </span>
-        )}
+        {/* What has no room beside the whole name goes to a second line, which is out of sight. */}
+        <span className="flex h-5 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden">
+          <span className="max-w-full truncate">{props.label}</span>
+          {props.value !== undefined && (
+            <span
+              className={cn(
+                "h-5 min-w-0 grow truncate text-right text-xs leading-5 font-normal text-muted-foreground tabular-nums",
+                typeof props.value === "string" && "basis-14"
+              )}
+            >
+              {props.value}
+            </span>
+          )}
+        </span>
       </a>
     )
   }
@@ -148,7 +156,7 @@ export function ProjectList({
     })
   }
   return (
-    <nav ref={list} aria-label="Project navigation" className="grid gap-3">
+    <nav ref={list} aria-label="Project navigation" className="grid grid-cols-1 gap-3">
       <div>
         {places.slice(0, 2).map(link)}
         {row({ href: settings, label: "Settings", active: selected, icon: <Settings /> })}

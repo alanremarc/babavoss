@@ -27,6 +27,7 @@ export interface SlotsView extends Named {
   toolbar?: ReactNode
   reads?: Read | readonly Read[]
   side?: ReactNode
+  scope?: ReactNode
   work?: ReactNode
   stage?: ReactNode
   beside?: boolean
@@ -46,10 +47,10 @@ function Up({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
-/** Whether a level leaves its side out only because the first answer is not there yet. The place stays then. */
-function sideComes(view: SlotsView) {
+/** Whether a level leaves something out only because the first answer is not there yet. The place stays then. */
+function comes(what: "side" | "scope", view: SlotsView) {
   const reads = [view.reads].flatMap((r) => r || [])
-  return "side" in view && !view.side && reads.some((r) => r.busy && r.data === undefined && !r.error)
+  return what in view && !view[what] && reads.some((r) => r.busy && r.data === undefined && !r.error)
 }
 
 /** Fills the slots of a page layout from the open levels. */
@@ -63,7 +64,7 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
   const [asked, setAsked] = useState<string>()
   const { shown, now, last, end, backFrom, place } = usePath(levels, width !== "narrow")
   const here = place(last)
-  const host = shown.findLastIndex((view) => view.side || sideComes(view))
+  const host = shown.findLastIndex((view) => view.side || comes("side", view))
   const of = shown[host]
   /** The level whose work is seen. What was chosen beside it only brings an inspector. */
   const seen = Math.max(
@@ -211,20 +212,18 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
           <div className={cn("flex h-10 shrink-0 items-center gap-0.5", narrow ? "pl-0.5" : "pl-1.5", icons)}>
             {sideButton && room}
             {host > 0 && <Up {...backFrom(host)!} />}
-            <button
-              type="button"
-              aria-current={host === last ? "page" : undefined}
-              disabled={host === last}
-              onClick={() => end(host + 1)}
-              title={of.title}
-              // Without a button before it, it starts where the rows do.
-              className={cn(
-                "flex h-7 min-w-0 items-center rounded-lg px-1.5 text-base font-semibold enabled:hover:bg-muted",
-                !host && narrow && "ml-1.5"
+            {/* Without a button before it, it starts where the rows do. */}
+            <div className={cn("flex min-w-0", !host && narrow && "ml-1.5")}>
+              {of.scope ? (
+                <Bias value={{ layout: "Head" }}>{of.scope}</Bias>
+              ) : (
+                !comes("scope", of) && (
+                  <span title={of.title} className="truncate px-1.5 text-base font-semibold">
+                    {of.title}
+                  </span>
+                )
               )}
-            >
-              <span className="truncate">{of.title}</span>
-            </button>
+            </div>
             <div className="ml-auto flex shrink-0 items-center">
               {narrow && <Bias value={{ layout: "Bar" }}>{of.actions}</Bias>}
               {alone && <ReadAgain reads={of.reads} />}
