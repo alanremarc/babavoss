@@ -14,7 +14,7 @@ export interface StudioView extends Named {
   toolbar?: ReactNode
   /** What this object reads. It gets the refresh button, the progress and the errors. */
   reads?: Read | readonly Read[]
-  /** `Outline` or `List`: what leads to the levels below. It stays while they are open. */
+  /** `Outline` or `List`: what leads to the levels below. It stays while they are open. Give nothing while `reads` wait for the first answer: its place is kept. */
   side?: ReactNode
   /** `Stage`, `Document` or `List`. Beside a `side` that is the way in, it is what stands there before anything is chosen. */
   work?: ReactNode

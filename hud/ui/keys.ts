@@ -1,5 +1,6 @@
 // Keys of a view, from anywhere in it.
 import { useEffect, useRef } from "react"
+import { moving, still } from "../core/moves.ts"
 import { hasMod, presses } from "../core/presses.ts"
 
 const fields = "input:not([type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]"
@@ -12,6 +13,16 @@ export function useKeys(keys: Readonly<Record<string, (() => void) | false | und
   const latest = useRef(keys)
   latest.current = keys
   useEffect(() => {
+    // A second press counts from what the first one opened, so it waits until that is there.
+    let queue: Promise<void> | undefined
+    function go(combination: string) {
+      if (!queue && !moving()) return void (latest.current[combination] || undefined)?.()
+      const own = (queue ?? Promise.resolve()).then(still).then(() => {
+        if (queue === own) queue = undefined
+        ;(latest.current[combination] || undefined)?.()
+      })
+      queue = own
+    }
     function press(e: KeyboardEvent) {
       if (e.isComposing) return
       const target = e.target instanceof Element ? e.target : undefined
@@ -22,7 +33,7 @@ export function useKeys(keys: Readonly<Record<string, (() => void) | false | und
         e.preventDefault()
         // A tree would also jump to the name that starts with the letter.
         e.stopPropagation()
-        run()
+        go(combination)
         return
       }
     }

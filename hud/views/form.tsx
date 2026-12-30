@@ -124,8 +124,9 @@ export function Form<K extends string>({
   )
 }
 
-/** A choice of up to this many stays in view. */
-const FEW = 3
+/** A choice stays in view when there are few options and all of them fit beside each other on a phone. */
+const inView = (options: readonly { label: string }[]) =>
+  options.length <= 3 && options.reduce((n, o) => n + o.label.length, 0) <= 36
 
 function Control({
   field: { label, kind = "line", options, suggest },
@@ -148,7 +149,7 @@ function Control({
     return (
       <div className="grid justify-items-start gap-1.5 text-sm">
         <span className="text-muted-foreground">{label}</span>
-        {options.length > FEW ? <Select {...choice} /> : <Segmented {...choice} />}
+        {inView(options) ? <Segmented {...choice} /> : <Select {...choice} />}
       </div>
     )
   }

@@ -45,6 +45,12 @@ function Up({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
+/** Whether a level leaves its side out only because the first answer is not there yet. The place stays then. */
+function sideComes(view: SlotsView) {
+  const reads = [view.reads].flatMap((r) => r || [])
+  return "side" in view && !view.side && reads.some((r) => r.busy && r.data === undefined && !r.error)
+}
+
 /** Fills the slots of a page layout from the open levels. */
 export function Slots({ page, id, levels }: { page: PageLayout; id: string; levels: readonly Step<SlotsView>[] }) {
   const root = useRef<HTMLDivElement>(null)
@@ -56,7 +62,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
   const [asked, setAsked] = useState<string>()
   const { shown, now, last, leave, backFrom, place } = usePath(levels, width !== "narrow")
   const here = place(last)
-  const host = shown.findLastIndex((view) => view.side)
+  const host = shown.findLastIndex((view) => view.side || sideComes(view))
   const of = shown[host]
   /** The level whose work is seen. What was chosen beside it only brings an inspector. */
   const seen = Math.max(

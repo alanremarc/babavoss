@@ -1,5 +1,6 @@
 // Mount a React baba against the host-injected SDK, keeping navigation and reads scoped to its document.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
+import { move } from "../core/moves.ts"
 import type { BrowserSDK, Description, Frame, Patch } from "../contracts/sdk.ts"
 import type { Client, Package } from "../contracts/tools.ts"
 
@@ -18,9 +19,11 @@ export function field(frame: Frame, key: string) {
   const v = frame[key]
   return typeof v === "string" ? v : ""
 }
+// React draws a new frame in a task of its own, which is over after the next picture of the screen.
+const drawn = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
 /** Changes fields of the address. `null` removes one. `replace` keeps a gesture such as typing out of the history. */
 export function update(patch: Patch, replace = false) {
-  void voss.frame.update(patch, { replace })
+  move(voss.frame.update(patch, { replace }), drawn)
 }
 
 /** The tools of this package, typed by their declaration: `client<typeof skill>()` with `import type skill from "../../tools/index.ts"`. */
@@ -55,6 +58,10 @@ export function useDescription(frame: Frame, value: Description) {
 const drafts = new Map<string, unknown>()
 /** What the source said when a draft was saved. The draft stands in for it until the source says something else. */
 const settled = new Map<string, string>()
+/** What the source of each draft said last. A save takes a while, and the source can speak meanwhile. */
+const sources = new Map<string, string>()
+/** Counts the saves, because a read that began before one brings what was there before it. */
+let saves = 0
 export interface DraftState<T> {
   /** Whether there is something to save. */
   changed: boolean
@@ -74,6 +81,7 @@ export function useDraft<T>(
 ): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState<T>] {
   const [, redraw] = useState(0)
   const source = JSON.stringify(initial)
+  sources.set(id, source)
   const waits = settled.get(id)
   // The source was read again, so it speaks for itself.
   const over = waits !== undefined && waits !== source
@@ -104,7 +112,8 @@ export function useDraft<T>(
       changed: drafts.has(id) && waits === undefined,
       saved(value) {
         // The draft of now, because the save took a while.
-        if (JSON.stringify(drafts.get(id)) === JSON.stringify(value)) settled.set(id, source)
+        if (JSON.stringify(drafts.get(id)) === JSON.stringify(value)) settled.set(id, sources.get(id) ?? source)
+        saves++
         told()
       },
     },
@@ -126,6 +135,7 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
   const [result, setResult] = useState<Resource<T>>({ key, busy: wanted, waiting: false })
   const read = useEffectEvent(async () => (load as () => Promise<T>)())
   const staleAt = useRef(Infinity)
+  const again = useRef(false)
   useEffect(() => {
     function resume() {
       if (Date.now() >= staleAt.current) setReload((n) => n + 1)
@@ -150,9 +160,13 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
     // Controls reflect busy immediately. Only slower reads need a visible progress label.
     const timer = setTimeout(() => setResult((old) => ({ ...old, waiting: true })), 180)
     async function fetchResource() {
+      const before = saves
       try {
         const data = await read()
         if (!current) return
+        // Once only, or a slow read beside somebody who types would never arrive.
+        again.current = before !== saves && !again.current
+        if (again.current) return setReload((n) => n + 1)
         staleAt.current = Date.now() + 30000
         setResult({ key, data, busy: false, waiting: false })
       } catch (err) {
