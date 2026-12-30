@@ -18,6 +18,7 @@ export default function Files() {
     <Tree
       id="film-files"
       label="Files"
+      title="5 files"
       items={items}
       selected={file}
       onSelect={setFile}

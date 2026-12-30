@@ -64,7 +64,7 @@ Diagnostics is built this way.
 { fields: ["view"], home: true, show: () => ({ title: "Overview", detail: "27/30 done", work: <Document>…</Document> }) },
 ```
 
-- Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object.
+- Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object. A choice that makes later work real or paid asks first with `confirm`.
 - Actions on a row are in `menu` of `Tree` or `Rows`. What is needed often has a button too.
 - What acts on the side, such as a search or a switch for hidden files, goes into `top` of its `Outline` or `List`. `actions` of that level only show while nothing below it is open.
 - Files that stay open side by side are `FileTabs` in `top` of the `Stage` or the `Document`. Keep their paths in one repeated field of the address, and let a file that is not kept give way to the next one.

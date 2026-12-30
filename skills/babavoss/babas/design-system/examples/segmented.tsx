@@ -6,6 +6,7 @@ import { Inline, Segmented } from "voss"
 export default function Scene() {
   const [part, setPart] = useState("play")
   const [view, setView] = useState("read")
+  const [where, setWhere] = useState("staging")
   return (
     <Inline gap="md">
       <Segmented
@@ -27,6 +28,18 @@ export default function Scene() {
           { value: "captions", label: "Captions", icon: Captions },
         ]}
         onChange={setPart}
+      />
+      <Segmented
+        label="Where jobs run"
+        value={where}
+        options={[
+          { value: "staging", label: "Staging" },
+          { value: "production", label: "Production" },
+        ]}
+        onChange={setWhere}
+        confirm={(next) =>
+          next === "production" ? { title: "Use Production?", detail: "Every job is then real." } : undefined
+        }
       />
     </Inline>
   )

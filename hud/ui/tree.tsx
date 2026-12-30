@@ -10,8 +10,10 @@ import { Dot } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
 import { fileIcon } from "./file-icon.tsx"
 import { foldsOf, keepFolds } from "./folds.ts"
+import { Heading } from "./heading.tsx"
 import { ActionMenu, askMenu, asksMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
+import { finding } from "./find.ts"
 import { useWindow } from "./window.ts"
 
 export interface TreeItem {
@@ -61,6 +63,7 @@ type Line = { item: TreeItem; depth: number; open: boolean; above?: string; note
 export function Tree({
   id,
   label,
+  title,
   items,
   selected: chosen,
   onSelect,
@@ -72,6 +75,8 @@ export function Tree({
   /** Names the tree, so that it stays unfolded as it was. */
   id: string
   label: string
+  /** Stands over it, as over `Rows`. */
+  title?: string
   items: readonly TreeItem[]
   selected?: string
   /** Called for a thing that holds nothing, and for a folder that is a `place`. */
@@ -148,13 +153,16 @@ export function Tree({
     if (top < 0) pane.scrollTop += top
     else if (top + height > pane.clientHeight) pane.scrollTop += top + height - pane.clientHeight
   }
+  const seen = useRef<string>(undefined)
   // A thing that was chosen elsewhere comes into view, with the folders around it open.
   useEffect(() => {
     if (selected === undefined) return
     setActive(selected)
     const closed = wayTo(items, selected).filter((key) => folds.get(key) === false)
     if (closed.length) fold(closed, true)
-    else reveal(lines.findIndex((l) => l.item.id === selected))
+    // What a find leaves is read from its start.
+    else if (selected !== seen.current || !finding(list.current)) reveal(lines.findIndex((l) => l.item.id === selected))
+    seen.current = selected
   }, [selected, items.length])
 
   function go(index: number) {
@@ -233,7 +241,17 @@ export function Tree({
     e.preventDefault()
   }
 
-  if (!items.length) return empty ? <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p> : null
+  const titled = (shown: ReactNode) =>
+    title ? (
+      <section className="min-w-0">
+        <Heading title={title} className="px-2.5 pb-1" />
+        {shown}
+      </section>
+    ) : (
+      shown
+    )
+  if (!items.length)
+    return empty ? titled(<p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p>) : null
   const rows = (
     <div
       ref={list}
@@ -241,7 +259,8 @@ export function Tree({
       aria-label={label}
       tabIndex={0}
       aria-activedescendant={active === undefined ? undefined : name + active}
-      onFocus={() => active === undefined && go(0)}
+      // A press gives it the focus too, and the rows must stay under the pointer then.
+      onFocus={(e) => active === undefined && e.currentTarget.matches(":focus-visible") && go(0)}
       onKeyDown={press}
       className="group/tree relative min-w-0 outline-none select-none"
       style={{ height: lines.length * height }}
@@ -288,8 +307,8 @@ export function Tree({
       })}
     </div>
   )
-  if (!menu) return rows
-  return (
+  if (!menu) return titled(rows)
+  return titled(
     <ActionMenu
       actions={(target) => {
         const key = target.closest<HTMLElement>("[data-object]")?.dataset.object

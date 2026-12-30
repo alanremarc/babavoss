@@ -5,19 +5,27 @@ import { ChevronLeft, ChevronRight, Minus, Plus, Scan } from "lucide-react"
 import { Bias } from "./bias.ts"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
+import { working } from "./confirm.tsx"
 import { useKeys } from "./keys.ts"
+import { Text } from "./layout.tsx"
 
 const whole = { scale: 1, x: 0, y: 0 }
 type View = typeof whole
 const most = 8
 
 export function Zoom({
-  url,
+  url: next,
+  words,
+  waiting,
   label,
   onStep,
   onError,
 }: {
-  url: string
+  url?: string
+  /** Said in place of the picture. */
+  words?: string
+  /** The next picture is being read. The one before stays until then. */
+  waiting: boolean
   label: string
   onStep?: (by: 1 | -1) => void
   onError: () => void
@@ -25,7 +33,13 @@ export function Zoom({
   const place = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number }>(undefined)
   const [view, setView] = useState(whole)
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState("")
+  const [url, setURL] = useState(next)
+  if (next && next !== url) {
+    setURL(next)
+    setView(whole)
+  }
+  const shown = waiting ? url : words ? undefined : next
   /** Some of the picture always stays in the place. */
   function within({ scale, x, y }: View): View {
     if (scale === 1) return whole
@@ -61,14 +75,14 @@ export function Zoom({
     "-": () => zoom(1 / 1.5),
     "0": () => setView(whole),
   })
-  const zoomed = view.scale > 1
+  const zoomed = view.scale > 1 && !!shown
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
       <div
         ref={place}
         className={cn(
           "grid min-h-0 flex-1 touch-none place-items-center overflow-hidden rounded-2xl select-none",
-          zoomed ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"
+          zoomed ? "cursor-grab active:cursor-grabbing" : shown && "cursor-zoom-in"
         )}
         onPointerDown={(e) => {
           if (e.button || !zoomed) return
@@ -82,22 +96,38 @@ export function Zoom({
         onLostPointerCapture={() => (drag.current = undefined)}
         onDoubleClick={(e) => zoom(zoomed ? 0 : 2.5, ...middle(e))}
       >
-        <img
-          alt={label}
-          src={url}
-          draggable={false}
-          className={cn("max-h-full min-h-0 max-w-full rounded-2xl object-contain", loaded && "checkered")}
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-          onLoad={() => setLoaded(true)}
-          onError={onError}
-        />
+        {shown ? (
+          <img
+            key={shown}
+            alt={label}
+            src={shown}
+            draggable={false}
+            aria-busy={waiting || undefined}
+            className={cn(
+              "max-h-full min-h-0 max-w-full rounded-2xl object-contain",
+              working,
+              loaded === shown && "checkered"
+            )}
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+            onLoad={() => setLoaded(shown)}
+            onError={onError}
+          />
+        ) : (
+          words && <Text tone="muted">{words}</Text>
+        )}
       </div>
       <Bias value={bar}>
         <div className="flex h-10 shrink-0 items-center justify-center text-sm text-muted-foreground tabular-nums [&_[data-size=icon]]:size-7 [&_[data-size=icon]_svg]:size-3.5">
           {onStep && <Button icon={ChevronLeft} hint="Previous picture" shortcut="←" onClick={() => onStep(-1)} />}
           <Button icon={Minus} hint="Zoom out" shortcut="-" disabled={!zoomed} onClick={() => zoom(1 / 1.5)} />
           <span className="w-12 text-center">{Math.round(view.scale * 100)}%</span>
-          <Button icon={Plus} hint="Zoom in" shortcut="+" disabled={view.scale === most} onClick={() => zoom(1.5)} />
+          <Button
+            icon={Plus}
+            hint="Zoom in"
+            shortcut="+"
+            disabled={!shown || view.scale === most}
+            onClick={() => zoom(1.5)}
+          />
           <Button icon={Scan} hint="Whole picture" shortcut="0" disabled={!zoomed} onClick={() => setView(whole)} />
           {onStep && <Button icon={ChevronRight} hint="Next picture" shortcut="→" onClick={() => onStep(1)} />}
         </div>

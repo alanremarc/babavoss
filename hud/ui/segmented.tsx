@@ -1,11 +1,15 @@
 // Segmented control primitive: one choice out of a few, all in view
 
-import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
+import { useState } from "react"
+import { Popover as PopoverPrimitive, ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import { cn } from "./cn.ts"
+import { Confirm, Refusal, useWork } from "./confirm.tsx"
+import type { Question } from "./confirm.tsx"
 import { Hint } from "./controls.tsx"
 import { dotTones } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
 import type { Icon } from "./menu.tsx"
+import { PopoverContent } from "./popover.tsx"
 
 export interface SegmentedOption<T extends string> {
   readonly value: T
@@ -21,7 +25,10 @@ export interface SegmentedProps<T extends string> {
   readonly label: string
   readonly value: T
   readonly options: readonly SegmentedOption<T>[]
-  readonly onChange: (next: T) => void
+  /** When it returns the promise of a tool, a refusal is shown beside it. */
+  readonly onChange: (next: T) => unknown
+  /** Asks before a choice that costs money, cannot be undone or reaches other people. Return nothing for the others. */
+  readonly confirm?: (next: T) => Question | undefined
   readonly size?: "sm" | "xs"
   /** Shows only the icons, with the labels in tooltips, for a bar with many parts. */
   readonly icons?: boolean
@@ -34,11 +41,23 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  confirm,
   size = "sm",
   icons = false,
   className,
 }: SegmentedProps<T>) {
-  return (
+  // The question stays while its dialog leaves.
+  const [asked, setAsked] = useState<{ next: T; question: Question }>()
+  const [asking, setAsking] = useState(false)
+  const work = useWork()
+  function choose(next: T) {
+    const question = confirm?.(next)
+    if (question) {
+      setAsked({ next, question })
+      setAsking(true)
+    } else void work.start(() => onChange(next))
+  }
+  const choice = (
     <ToggleGroupPrimitive.Root
       type="single"
       aria-label={label}
@@ -46,7 +65,7 @@ export function Segmented<T extends string>({
       value={value}
       onValueChange={(next) => {
         if (next && next !== value) {
-          onChange(next as T)
+          choose(next as T)
         }
       }}
       className={cn("inline-flex w-fit items-center gap-0.5 rounded-full bg-muted p-0.5", className)}
@@ -92,5 +111,27 @@ export function Segmented<T extends string>({
         )
       })}
     </ToggleGroupPrimitive.Root>
+  )
+  return (
+    <PopoverPrimitive.Root open={!!work.refused && !asking} onOpenChange={work.clear}>
+      <PopoverPrimitive.Anchor asChild>{choice}</PopoverPrimitive.Anchor>
+      <PopoverContent
+        className="w-fit max-w-72 px-3 py-2"
+        collisionPadding={8}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        <Refusal work={work} />
+      </PopoverContent>
+      {asked && (
+        <Confirm
+          open={asking}
+          onOpen={setAsking}
+          question={asked.question}
+          go={options.find((o) => o.value === asked.next)?.label}
+          work={work}
+          run={() => onChange(asked.next)}
+        />
+      )}
+    </PopoverPrimitive.Root>
   )
 }

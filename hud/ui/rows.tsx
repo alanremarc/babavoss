@@ -102,7 +102,8 @@ export function Rows({
       ref={section}
       data-slot="rows"
       aria-label={title}
-      data-wide={(!!pictures || !!columns) && !bias.dense ? "" : undefined}
+      // Two facts far from their name are hard to follow.
+      data-wide={(!!pictures || (columns?.length ?? 0) > 3) && !bias.dense ? "" : undefined}
       className={cn("min-w-0", strip && "shrink-0", columns && "@container")}
     >
       {title && !strip && <Heading title={title} action={action} className="px-2.5 pb-1" />}
@@ -311,7 +312,7 @@ function LineRow({
       ) : (
         mark && <Dot {...mark} className={long && !dense ? "mt-[7px]" : undefined} />
       )}
-      <span className="grid min-w-0 flex-1">
+      <span className={cn("grid min-w-0 flex-1", long && !dense && "self-baseline")}>
         {/* A name is often a sentence, and its end tells it from the next one. */}
         <span
           className={cn(
@@ -328,12 +329,23 @@ function LineRow({
       </span>
       {(picture || Icon) && mark && <Dot {...mark} />}
       {value !== undefined && (
-        <span className={cn("shrink-0 text-muted-foreground tabular-nums", dense ? "text-xs" : "text-sm")}>
+        <span
+          className={cn(
+            "shrink-0 text-muted-foreground tabular-nums",
+            dense ? "text-xs" : "text-sm",
+            long && !dense && "self-baseline"
+          )}
+        >
           {value}
         </span>
       )}
       {columns && (
-        <span className="flex shrink-0 gap-4 pl-2 text-sm text-muted-foreground tabular-nums">
+        <span
+          className={cn(
+            "flex shrink-0 gap-4 pl-2 text-sm text-muted-foreground tabular-nums",
+            long && !dense && "self-baseline"
+          )}
+        >
           {columns.slice(1).map((column) => (
             <span key={column.id} {...cellPlace(column)}>
               {cells?.[column.id]}

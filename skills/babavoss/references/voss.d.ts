@@ -6,8 +6,10 @@ declare module "voss" {
     ComponentType,
     HTMLAttributes,
     JSX,
+    JSXElementConstructor,
     ReactElement,
     ReactNode,
+    ReactPortal,
     Ref,
   } from "react"
   import type { Client, Package } from "@voss/tools"
@@ -632,10 +634,7 @@ declare module "voss" {
 
   export type ActionProps = Omit<ButtonProps, "onClick" | "asChild"> & {
     /** Asks first. For what costs money, cannot be undone or reaches other people. */
-    confirm?: {
-      title: string
-      detail?: ReactNode
-    }
+    confirm?: Question
   } & (
       | {
           run: () => Promise<unknown>
@@ -733,7 +732,10 @@ declare module "voss" {
     readonly label: string
     readonly value: T
     readonly options: readonly SegmentedOption<T>[]
-    readonly onChange: (next: T) => void
+    /** When it returns the promise of a tool, a refusal is shown beside it. */
+    readonly onChange: (next: T) => unknown
+    /** Asks before a choice that costs money, cannot be undone or reaches other people. Return nothing for the others. */
+    readonly confirm?: (next: T) => Question | undefined
     readonly size?: "sm" | "xs"
     /** Shows only the icons, with the labels in tooltips, for a bar with many parts. */
     readonly icons?: boolean
@@ -966,6 +968,8 @@ declare module "voss" {
     /** Names the tree, so that it stays unfolded as it was. */
     id: string
     label: string
+    /** Stands over it, as over `Rows`. */
+    title?: string
     items: readonly TreeItem[]
     selected?: string
     /** Called for a thing that holds nothing, and for a folder that is a `place`. */
@@ -976,7 +980,26 @@ declare module "voss" {
     open?: number | true
     menu?: (id: string) => readonly MenuAction[]
     empty?: string
-  }): JSX.Element | null
+  }):
+    | string
+    | number
+    | bigint
+    | boolean
+    | Iterable<ReactNode>
+    | Promise<
+        | string
+        | number
+        | bigint
+        | boolean
+        | ReactPortal
+        | ReactElement<unknown, string | JSXElementConstructor<any>>
+        | Iterable<ReactNode>
+        | null
+        | undefined
+      >
+    | JSX.Element
+    | null
+    | undefined
 
   /** Finds the icon of a file by its name. */
   export function fileIcon(name: string): Icon
@@ -1040,6 +1063,11 @@ declare module "voss" {
   }
 
   let save: ((all: Record<string, [string, boolean][]>) => void) | undefined
+
+  interface Question {
+    title: string
+    detail?: ReactNode
+  }
 
   interface Step<View> {
     /** The fields of the address that name this object. The first level has none. */

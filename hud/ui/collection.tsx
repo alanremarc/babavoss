@@ -6,6 +6,7 @@ import { Button } from "./button.tsx"
 import { ActionMenu } from "./menu.tsx"
 import type { MenuAction } from "./menu.tsx"
 import { cn } from "./cn.ts"
+import { toStart } from "./find.ts"
 
 /** The state of work as a colored dot and its word. */
 export function Status({ value, compact = false }: { value: string; compact?: boolean }) {
@@ -50,6 +51,8 @@ export function SearchField({
   className,
 }: SearchProps & { className?: string }) {
   const [query, setQuery] = useState(search)
+  const box = useRef<HTMLLabelElement>(null)
+  const last = useRef(search)
   // What was typed comes back from the address a letter or two late, and is no news then.
   const sent = useRef<string[]>([])
   useEffect(() => {
@@ -59,8 +62,13 @@ export function SearchField({
       setQuery(search)
     } else sent.current.splice(0, at + 1)
   }, [search])
+  useEffect(() => {
+    if (last.current !== search) toStart(box.current)
+    last.current = search
+  }, [search])
   return (
     <label
+      ref={box}
       className={cn(
         "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-muted px-3 text-subtle-foreground focus-within:border-input pointer-coarse:h-10",
         className

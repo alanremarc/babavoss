@@ -39,8 +39,18 @@ export function Preview({
   // On a stage the place is given, and the picture is as large as fits.
   const staged = useBias().layout === "Stage" && kind === "picture"
   const words = read?.error ?? (url ? broken === url && "It could not be shown" : read?.waiting && "Loading…")
-  if (staged && zoom && url && !words)
-    return <Zoom key={url} url={url} label={label} onStep={onStep} onError={() => setBroken(url)} />
+  // It stays while the next picture is read, so its keys and its buttons do too.
+  if (staged && zoom && (url || read || onStep))
+    return (
+      <Zoom
+        url={url}
+        words={words || undefined}
+        waiting={!url && !!read?.busy && !read.error}
+        label={label}
+        onStep={onStep}
+        onError={() => setBroken(url!)}
+      />
+    )
   return (
     <div
       className={cn(
