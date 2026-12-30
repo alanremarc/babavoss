@@ -45,14 +45,13 @@ export function usePath<View extends Named>(levels: readonly Step<View>[], roomy
   // Before the object is read, its screen goes by the name of the baba.
   useDescription(frame, { title: now.name || now.title || top.title })
 
-  /** Takes a level and all below it out of the address. */
+  /** Takes a level and all below it out of the address, also one that is not open yet because its object is still read. */
   function leave(at: number): Patch {
+    const above = new Set(path.slice(0, at).flatMap(({ fields = [] }) => fields))
+    const below = levels.slice(levels.indexOf(path[at]!)).flatMap(({ fields = [] }) => fields)
     return Object.assign(
-      {},
-      ...path.slice(at).map(({ fields = [], leave }) => ({
-        ...Object.fromEntries(fields.map((field) => [field, null])),
-        ...leave,
-      }))
+      Object.fromEntries(below.filter((field) => !above.has(field)).map((field) => [field, null])),
+      ...path.slice(at).map(({ leave }) => leave)
     )
   }
   /** The way from one level to the one above. */

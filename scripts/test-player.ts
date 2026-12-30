@@ -197,6 +197,7 @@ function Cut() {
       inspector: <Properties title="Shot" actions={changed && <Button onClick={() => { saved(draft); setTimeout(() => setPlace(draft), 50) }}>Save</Button>}><Field label="Place"><Input value={draft} onChange={(e) => keep(e.target.value)} /></Field></Properties>,
       dock: field(frame, "wrong") ? <List>{rows}</List> : <Strip>{rows}</Strip> }) },
     { fields: ["take"], show: () => ({ title: "Take", beside: true, inspector: <Properties title={"About " + field(frame, "take")} /> }) },
+    { fields: ["note"], open: false, show: () => ({ title: "Note" }) },
   ]} />
 }
 mount(<Cut />)
@@ -577,6 +578,9 @@ try {
     await baba.getByRole("button", { name: "Hide the inspector" }).click()
     await baba.frameLocator("iframe").getByText("Playing").waitFor()
     await baba.getByText("loaded 1").waitFor()
+    // What is below ends with it, also when it is not open yet.
+    await baba.evaluate(() => void window.voss.frame.update({ note: "one" }))
+    await page.waitForURL((url) => url.searchParams.get("note") === "one")
     await baba.getByRole("button", { name: "Back to Harbor" }).click()
     await page.waitForURL("**/studio-18/cut")
     assert.equal(await baba.getByRole("tree").evaluate((tree) => tree === document.activeElement), true)
