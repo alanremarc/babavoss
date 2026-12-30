@@ -53,7 +53,7 @@ function Items({ actions }: { actions: readonly MenuAction[] }) {
           </span>
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {typeof disabled === "string" ? (
+        {disabled && typeof disabled === "string" ? (
           <span className="shrink-0 pl-4 text-xs">{disabled}</span>
         ) : (
           shortcut && <Key of={shortcut} className="shrink-0 pl-4 font-sans text-xs text-subtle-foreground" />
