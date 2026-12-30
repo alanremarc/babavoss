@@ -28,6 +28,7 @@ export function Settings({
   children?: ReactNode
 }) {
   const { layout } = useBias()
+  const bar = layout === "Bar" || layout === "Strip" || layout === "Transport"
   const [open, setOpen] = useState(false)
   useDeclared([{ label, icon, run: () => setOpen(true) }])
   return (
@@ -35,7 +36,7 @@ export function Settings({
       <PopoverTrigger asChild>
         <Button
           icon={icon}
-          variant={layout || size ? undefined : "outline"}
+          variant={bar || size ? undefined : "outline"}
           size={size}
           hint={size?.startsWith("icon") ? label : undefined}
           pressed={pressed}
@@ -43,7 +44,13 @@ export function Settings({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={8} aria-label={label} className="w-80 gap-3 px-1 py-2.5">
+      <PopoverContent
+        align="end"
+        collisionPadding={8}
+        aria-label={label}
+        // A field without a section lines up with those in one.
+        className="w-80 gap-3 px-1 py-2.5 [&>:not(section,[data-slot=rows])]:px-2.5"
+      >
         <Bias value={look}>{children}</Bias>
       </PopoverContent>
     </Popover>
