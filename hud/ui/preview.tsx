@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Text } from "./layout.tsx"
-import type { Read } from "./screen.tsx"
+import type { Read } from "./reads.tsx"
 import { Zoom } from "./zoom.tsx"
 
 /** Shows a picture or a sound. Its place keeps its height while it loads and when it is missing, so nothing below moves. */

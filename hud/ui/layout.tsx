@@ -199,7 +199,7 @@ export function Code({ children, className }: { children: string; className?: st
   )
 }
 
-/** Keeps a failure in the part that caused it. `Screen` and `mount` already have one around their content. */
+/** Keeps a failure in the part that caused it. Every slot of a page layout and `mount` already have one around their content. */
 export class Safe extends Component<{ children?: ReactNode }, { failure: string }> {
   state = { failure: "" }
   static getDerivedStateFromError(error: unknown) {

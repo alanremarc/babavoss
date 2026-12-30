@@ -1,6 +1,6 @@
 // The page layout for making and checking one work: what leads to it, the work, what belongs to it, and its parts.
 import type { ReactNode } from "react"
-import type { Read } from "../../ui/screen.tsx"
+import type { Read } from "../../ui/reads.tsx"
 import type { Named, Step } from "../path.ts"
 import { Slots } from "./slots.tsx"
 

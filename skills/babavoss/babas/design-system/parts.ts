@@ -10,8 +10,6 @@ import OwnPart from "./examples/own-part.tsx"
 import ownPartCode from "./examples/own-part.tsx?raw"
 import UsePalette from "./examples/use-palette.tsx"
 import usePaletteCode from "./examples/use-palette.tsx?raw"
-import Screen from "./examples/screen.tsx"
-import screenCode from "./examples/screen.tsx?raw"
 import Column from "./examples/column.tsx"
 import columnCode from "./examples/column.tsx?raw"
 import Split from "./examples/split.tsx"
@@ -38,8 +36,6 @@ import Transport from "./examples/transport.tsx"
 import transportCode from "./examples/transport.tsx?raw"
 import Custom from "./examples/custom.tsx"
 import customCode from "./examples/custom.tsx?raw"
-import Levels from "./examples/levels.tsx"
-import levelsCode from "./examples/levels.tsx?raw"
 import Stack from "./examples/stack.tsx"
 import stackCode from "./examples/stack.tsx?raw"
 import Inline from "./examples/inline.tsx"
@@ -116,8 +112,6 @@ import Hint from "./examples/hint.tsx"
 import hintCode from "./examples/hint.tsx?raw"
 import ActionMenu from "./examples/action-menu.tsx"
 import actionMenuCode from "./examples/action-menu.tsx?raw"
-import LevelsBeside from "./examples/levels-beside.tsx"
-import levelsBesideCode from "./examples/levels-beside.tsx?raw"
 import Toolbar from "./examples/toolbar.tsx"
 import toolbarCode from "./examples/toolbar.tsx?raw"
 import Tree from "./examples/tree.tsx"
@@ -192,7 +186,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       title: "Column",
       Example: Column,
       code: columnCode,
-      names: ["Column", "ColumnLevel", "ColumnView"],
+      names: ["Column", "ColumnLevel", "ColumnView", "Read"],
       height: 320,
     },
     {
@@ -220,24 +214,6 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       purpose: "A row of the work opens its inspector at every width, and the work stays.",
       height: 460,
     },
-    {
-      id: "levels",
-      title: "Levels",
-      Example: Levels,
-      code: levelsCode,
-      names: ["Levels", "Level", "Shown"],
-      height: 380,
-    },
-    {
-      id: "levels-beside",
-      title: "Levels with a side",
-      Example: LevelsBeside,
-      code: levelsBesideCode,
-      names: [],
-      purpose: "What leads to the levels below stays beside them where there is room.",
-      height: 380,
-    },
-    { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen", "Read"], height: 380 },
   ],
   "Slot layouts": [
     { id: "outline", title: "Outline", Example: Outline, code: outlineCode, names: ["Outline"], height: 190 },

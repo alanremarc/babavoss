@@ -1,6 +1,6 @@
 // The page layout for going through many objects: what leads to them, and the one that is open.
 import type { ReactNode } from "react"
-import type { Read } from "../../ui/screen.tsx"
+import type { Read } from "../../ui/reads.tsx"
 import type { Named, Step } from "../path.ts"
 import { Slots } from "./slots.tsx"
 

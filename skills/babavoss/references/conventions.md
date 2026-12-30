@@ -13,7 +13,7 @@ Restart Voss for a new folder or a new grant. A changed baba only needs a reload
 
 ## Compose
 
-Everything comes from `voss`: hooks, layouts, parts and controls. `Levels`, `Form` and `Markdown` carry the way between screens, unsaved input and text from outside, so look there first. [voss.d.ts](voss.d.ts) lists every export with its purpose and its props. The folder `babas/design-system/examples` of this skill holds one short example for each.
+Everything comes from `voss`: hooks, layouts, parts and controls. The page layouts, `Form` and `Markdown` carry the way between screens, unsaved input and text from outside, so look there first. [voss.d.ts](voss.d.ts) lists every export with its purpose and its props. The folder `babas/design-system/examples` of this skill holds one short example for each.
 
 | Between the parts | How |
 | --- | --- |

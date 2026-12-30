@@ -158,19 +158,19 @@ await writeFile(
   join(stagePackage, "babas", "stage", "main.tsx"),
   `// A tree of shots beside a page of another server.
 import { useRef, useState } from "react"
-import { Button, Levels, Page, Toolbar, Tree, field, fileTree, mount, update, useFrame } from "voss"
+import { Button, Custom, Outline, Page, Split, Toolbar, Tree, field, fileTree, mount, update, useFrame } from "voss"
 import type { PageHandle } from "voss"
 const items = fileTree([{ path: "harbor/dawn.svg" }, { path: "harbor/night.svg" }, { path: "lake/noon.svg" }])
 function Stage() {
   const shot = field(useFrame(), "shot")
   const page = useRef<PageHandle>(null)
   const [heard, hear] = useState("")
-  return <Levels levels={[
-    { show: () => ({ title: "Shots", side: <Tree id="shots" label="Shots" items={items} selected={shot} onSelect={(shot) => update({ shot })}
-      menu={(id) => [{ label: "Show " + id, run: () => update({ shot: id }) }]} /> }) },
-    { fields: ["shot"], show: () => ({ title: shot, fill: true,
+  return <Split levels={[
+    { show: () => ({ title: "Shots", side: <Outline><Tree id="shots" label="Shots" items={items} selected={shot} onSelect={(shot) => update({ shot })}
+      menu={(id) => [{ label: "Show " + id, run: () => update({ shot: id }) }]} /></Outline> }) },
+    { fields: ["shot"], show: () => ({ title: shot,
       toolbar: <Toolbar label="Playback"><Button onClick={() => page.current!.send(shot)}>Tell</Button><span>{heard}</span></Toolbar>,
-      body: <><img alt="Shot" src={"files/shots/" + shot} /><Page ref={page} title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onMessage={(m) => hear(String(m))} /></> }) },
+      work: <Custom><img alt="Shot" src={"files/shots/" + shot} /><Page ref={page} title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onMessage={(m) => hear(String(m))} /></Custom> }) },
   ]} />
 }
 mount(<Stage />)
@@ -555,11 +555,11 @@ try {
     await baba.getByRole("heading", { level: 1, name: "lake/noon.svg" }).waitFor()
     // The side hides and comes back. Beside a chat it takes turns with the stage.
     await page.keyboard.press("Control+b")
-    await shots.waitFor({ state: "detached" })
+    await shots.waitFor({ state: "hidden" })
     await baba.getByRole("button", { name: "Show the side" }).click()
     await shots.waitFor()
     await page.setViewportSize({ width: 400, height: 800 })
-    await shots.waitFor({ state: "detached" })
+    await shots.waitFor({ state: "hidden" })
     await baba.getByRole("button", { name: "Back to Shots" }).click()
     await shots.waitFor()
     assert.equal(await shots.getByRole("treeitem", { name: "noon.svg" }).count(), 1)

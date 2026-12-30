@@ -35,7 +35,7 @@ export interface Named {
 }
 
 /** `roomy` says that there is place for the side and something beside it. */
-export function usePath<View extends Named>(levels: readonly Step<View>[], roomy = false) {
+export function usePath<View extends Named>(levels: readonly Step<View>[], roomy: boolean) {
   const frame = useFrame()
   const path = levels.filter(({ open, fields = [] }) => open ?? fields.every((field) => !!frame[field]?.length))
   const next = levels[levels.indexOf(path.at(-1)!) + 1]

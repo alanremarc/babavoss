@@ -78,7 +78,7 @@ declare module "voss" {
   /** A duration, such as `2m 5s`. */
   export function lasting(ms: number): string
 
-  /** What `useResource` returns, as far as a screen shows it. */
+  /** What `useResource` returns, as far as a layout shows it. */
   export interface Read {
     data?: unknown
     error?: string
@@ -86,27 +86,6 @@ declare module "voss" {
     waiting: boolean
     refresh: () => void
   }
-  /** Shows one object. `place` tells one screen from another. */
-  export function Screen(props: {
-    place: string
-    title: string
-    detail?: ReactNode
-    /** The level above, by its name. The first screen has none. */
-    back?: {
-      label: string
-      onClick: () => void
-    }
-    /** What stands in place of Back when another part already leads up. */
-    lead?: ReactNode
-    actions?: ReactNode
-    /** Controls for the content, in a line that stays above it. */
-    toolbar?: ReactNode
-    /** Gives the content the whole width and height below the bar, such as for a player, a diff or an editor. */
-    fill?: boolean
-    /** What the screen reads. It gets the refresh button, the progress and the errors. */
-    reads?: Read | readonly Read[]
-    children?: ReactNode
-  }): JSX.Element
 
   /** Related objects of one kind. `more` counts those not shown yet and opens them in place. */
   export function Rows(props: {
@@ -224,31 +203,6 @@ declare module "voss" {
     confirm?: (id: string) => ActionProps["confirm"]
     onForget: (id: string) => Promise<unknown>
   }): JSX.Element | null
-
-  export type Level = Step<Shown>
-  export interface Shown extends Named {
-    detail?: ReactNode
-    actions?: ReactNode
-    /** A `Toolbar` for the content. It stays above it. */
-    toolbar?: ReactNode
-    /** What this screen reads. It gets the refresh button, the progress and the errors. */
-    reads?: Read | readonly Read[]
-    /** Gives the body the whole place below the bar, for the work itself: a player, a diff, a picture, an editor. */
-    fill?: boolean
-    body?: ReactNode
-    /**
-     * What leads to the levels below, such as a `Tree` or `Rows`. On a wide screen it stays beside them. On a narrow one it
-     * follows the body.
-     */
-    side?: ReactNode
-    /** What stays above the side while it scrolls, such as a `SearchField` or a `Segmented`. */
-    sideTop?: ReactNode
-  }
-  /**
-   * One screen per object. The last open level is on the screen, Back names the one above and takes this one out of the
-   * address. A level with a `side` keeps it beside the levels below where the screen is wide enough.
-   */
-  export function Levels(props: { levels: readonly Level[] }): JSX.Element
 
   export type ColumnLevel = Step<ColumnView>
   /** What one object puts on the sheet. */
@@ -476,7 +430,7 @@ declare module "voss" {
   export function Prose(props: ComponentProps<"article">): JSX.Element
   /** Source text or a command. A click selects all of it. */
   export function Code(props: { children: string; className?: string }): JSX.Element
-  /** Keeps a failure in the part that caused it. `Screen` and `mount` already have one around their content. */
+  /** Keeps a failure in the part that caused it. Every slot of a page layout and `mount` already have one around their content. */
   export class Safe extends Component<
     {
       children?: ReactNode

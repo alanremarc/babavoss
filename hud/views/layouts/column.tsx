@@ -1,6 +1,6 @@
 // The page layout for looking something up: one object at a time, from what needs a decision down to its evidence.
 import type { ReactNode } from "react"
-import type { Read } from "../../ui/screen.tsx"
+import type { Read } from "../../ui/reads.tsx"
 import type { Named, Step } from "../path.ts"
 import { Slots } from "./slots.tsx"
 
