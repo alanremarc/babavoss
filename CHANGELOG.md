@@ -1,8 +1,17 @@
 # Changelog
 
-Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
+Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
-## Unreleased
+## 0.99.0
+
+**Voss, a personal browser for views of your work.** It is a new program beside `babavoss`, with its own binary, port and data. Your sessions stay where they are and keep working.
+
+- **A baba is a web page an agent can link to:** its URL says what you look at, such as a file and a line. The agent sends the exact link, and you go on from there by hand.
+- **One place for all of them:** Home shows open work, pins and projects. The floating avatar and `Ctrl+K` / `⌘K` switch between open babas without reloading them. `Ctrl+Shift+P` searches everything the open baba can do.
+- **A baba is one React file:** Voss compiles its `main.tsx` when it opens, and serves the framework: page layouts, lists, trees, forms, diffs, charts, actions. There is nothing to install or build. Your own components, CSS and npm packages fit in between. The Design system baba in the `babavoss` skill shows every part.
+- **Tools for people and agents alike:** a skill declares a typed tool once. The page calls it, and the agent runs it as `voss <package> <tool> …`.
+- **Consequences are said out loud:** a tool that costs money, can't be undone or reaches other people declares it. The page asks before it runs, and an agent has to say so with `voss --costs`, `--destroys` or `--reaches`.
+- **Diagnostics and Promptware** come with the repository: what keeps failing across agent threads, and the instructions agents read.
 
 **A skill that writes skills: `skill-writer`.** It is the way to make a new skill and to keep one good. The skill for working in sessions is now called `babavoss-sessions`.
 
@@ -12,6 +21,7 @@ Release notes for `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitH
 
 **Upgrading from `0.98.0`.**
 
+- **To get Voss:** `npx skills add alanremarc/babavoss -g --skill voss-install`, then ask your agent to install Baba Voss. It answers on `http://127.0.0.1:7788`. `babavoss update` does not install it.
 - **Install both skills:** `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. What `babavoss` said about working in sessions is now in `babavoss-sessions`, and what it said about writing programs and screens is in `skill-writer`. The name `babavoss` now belongs to the skill for making babas in Voss, so remove the copy you have before you install.
 - **The session needs its program built:** the release does not carry it yet. In a checkout, `bun scripts/build-skills.ts --out ~/.babavoss/dist` builds and installs it. Without it the skill works on the files alone.
 
