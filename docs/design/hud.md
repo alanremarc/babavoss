@@ -40,7 +40,7 @@ A project registration starts with a native directory choice. The host returns a
 | --- | --- |
 | Open a baba | Its avatar becomes the floating control. The tab remembers the URL. |
 | Drag the avatar at once | It follows the pointer and stays where it is released. Escape puts it back. |
-| Hold the avatar | After 80 ms it expands into the stack. Dragging highlights the entry under the pointer and releasing opens it. Releasing outside the stack or back on the active entry changes nothing. |
+| Hold the avatar | After 400 ms it expands into the stack. Dragging highlights the entry under the pointer and releasing opens it. Releasing outside the stack or back on the active entry changes nothing. |
 | Click or tap the avatar, or press Ctrl+K or ⌘K | It expands and stays until an entry is chosen, focus leaves or Escape is pressed. |
 | Move inside a baba | Its entry follows the URL and keeps its place. |
 | Open another view of an open baba | Add an entry. Moving between the two keeps the page. |

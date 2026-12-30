@@ -25,7 +25,8 @@ export function positionOf(point: unknown): Position {
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
-const holdDelay = 80
+/** As long as a long press takes on Android. A shorter one leaves no time to start a drag. */
+const holdDelay = 400
 /** A pointer that travels this far before the hold drags the avatar. A finger trembles more. */
 const dragStart = { mouse: 3, touch: 8 }
 const padding = 4

@@ -385,7 +385,9 @@ try {
     assert(mark[0]! <= 20 && mark[1]! > 640 && mark[3]! >= 36)
     // Resting on the avatar shows nothing. Holding it opens the stack with the active entry under the pointer.
     await switchView.hover()
+    const pressed = performance.now()
     await hold()
+    assert(performance.now() - pressed >= 400, "The stack left no time to start a drag")
     const active = await bounds(stack.locator("[aria-current]"))
     assert.equal(middle(active)[1], middle(mark)[1])
     assert(active[0]! < middle(mark)[0] && active[0]! + active[2]! > middle(mark)[0])
