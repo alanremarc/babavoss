@@ -17,7 +17,7 @@ Home is the built-in baba with identity `voss/home`. It works with an empty regi
 | `/settings?project=atlas` | Settings with a return path to Atlas |
 | `/atlas/editor?clip=42` | The editor itself |
 
-The sidebar holds global search, personal and project locations, linked worktrees and Settings. Width and collapse state are preferences. A compact chooser replaces the sidebar on narrow screens. The selected project's path appears in the footer. The host resolves the path separately from public addresses.
+Home is a [`Split`](babas-and-sdk.md#layouts). Its side holds global search, personal and project locations, Settings and linked worktrees. On narrow screens a chooser beside the search replaces the side. The bar over the content names the selected place, its branch and its path. The host resolves the path separately from public addresses.
 
 The content pane starts with open work and ends with what is installed.
 

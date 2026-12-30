@@ -40,8 +40,6 @@ import Custom from "./examples/custom.tsx"
 import customCode from "./examples/custom.tsx?raw"
 import Levels from "./examples/levels.tsx"
 import levelsCode from "./examples/levels.tsx?raw"
-import Reader from "./examples/reader.tsx"
-import readerCode from "./examples/reader.tsx?raw"
 import Stack from "./examples/stack.tsx"
 import stackCode from "./examples/stack.tsx?raw"
 import Inline from "./examples/inline.tsx"
@@ -240,7 +238,6 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       height: 380,
     },
     { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen", "Read"], height: 380 },
-    { id: "reader", title: "Reader", Example: Reader, code: readerCode, names: ["Reader"], height: 380 },
   ],
   "Slot layouts": [
     { id: "outline", title: "Outline", Example: Outline, code: outlineCode, names: ["Outline"], height: 190 },

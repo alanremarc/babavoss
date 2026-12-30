@@ -6,10 +6,10 @@ export interface PanelState {
   hidden: boolean
 }
 export type PanelName = "side" | "inspector"
-export const [PANEL_MIN, PANEL_MAX] = [200, 520]
+export const [PANEL_MIN, PANEL_USUAL, PANEL_MAX] = [200, 288, 520]
 const panels: Record<PanelName, PanelState> = {
-  side: { width: 288, hidden: false },
-  inspector: { width: 288, hidden: false },
+  side: { width: PANEL_USUAL, hidden: false },
+  inspector: { width: PANEL_USUAL, hidden: false },
 }
 const names: readonly PanelName[] = ["side", "inspector"]
 

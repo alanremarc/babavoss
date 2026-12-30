@@ -7,7 +7,7 @@ Settle the [objects](objects.md) first. Then write one sentence with a real obje
 | Look something up, decide, leave | `Column` | The row that was opened, scroll of every level |
 | Go through many records, files or cards | `Split` | Active row, folds and list scroll |
 | Watch, play, make or check one work | `Studio` | What plays, its position, the chosen part |
-| Read, follow a reference, cite a passage | `Reader` | Document identity, section, source position |
+| Read, follow a reference, cite a passage | `Split` | Document identity, section, source position |
 | Monitor changing evidence | `Column`, what needs action first | Opened ID, last successful result |
 | Write or revise one object | `Split` with the editor in `work` | Draft, selection, save state |
 | Compare by a few facts | `List` with `columns` on its `Rows` | Sort, active row |
@@ -41,7 +41,9 @@ Diagnostics is built this way.
 
 ## Keep the way beside the work
 
-`Split` takes the same levels. The level that holds the way gives it as `side`. From 720 px on it stays at the left while the work changes, and the person drags its edge or hides it with Ctrl+B. Below that width the same code shows one of the two at a time.
+`Split` takes the same levels. The level that holds the way gives it as `side`. From 720 px on it stays at the left while the work changes. Below that width the same code shows one of the two at a time.
+
+**Every sidebar behaves the same.** It is as high as the page, its bar is as high as the bar over the work, and its edge drags. Past the smallest width it is hidden. The button that hides it (Ctrl+B) stands at the same place of the screen while the side is there and while it is not. The page layouts do all this for the `side` and the `inspector`. Take one of them, and never draw a sidebar into a `Custom` or beside a layout.
 
 ```tsx
 { show: () => ({
@@ -125,8 +127,8 @@ Return the `changed` part from `save` of a `Form`, which then shows both texts. 
 
 Use the [reader starter](../assets/reader/main.tsx) when the person needs the text around a passage. Promptware is built this way.
 
-- `Reader.navigation` renders a `Collection`, and `outline` a `JumpList` inside a `Scroll`. Both get `close`. Call it when a selection is complete. Omit the outline when it does not help.
-- The child is a `Scroll` with a `Prose` inside. Below 1120 px the contents move into the toolbar, below 800 px the collection follows.
+- The documents are the `side` of a `Split`. The parts of a document stand under it in the `Tree`. When there are too many, put a `JumpList` into a `Popover` in the bar.
+- The work is a `Custom` with a `Scroll` and a `Prose` inside, so that the baba can bring a passage into view.
 - Point at a passage by a stable ID from the source, and by a line only when the file itself is the reference. When the ID is gone, say so.
 - Scrolling changes the outline highlight. Only an explicit choice changes the address.
 

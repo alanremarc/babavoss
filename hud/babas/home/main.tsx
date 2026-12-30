@@ -1,11 +1,25 @@
 // The bundled Baba Voss application browses the personal registry through its SDK grants.
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import type { MouseEvent } from "react"
-import { ArrowLeft, ArrowUpRight, RefreshCw, PanelLeft } from "lucide-react"
-import { Button, cn, mount, update, useDescription, useFrame, useResource, voss } from "voss"
+import { ArrowUpRight, GitBranch, RefreshCw } from "lucide-react"
+import {
+  Button,
+  Column,
+  Document,
+  List,
+  mount,
+  notify,
+  Outline,
+  Split,
+  update,
+  useFrame,
+  useResource,
+  voss,
+} from "voss"
+import type { SplitLevel } from "voss"
 import { homeAddress } from "../../core/view-path.ts"
-import { ViewPicker, viewMenu } from "../../ui/view-picker.tsx"
-import { ProjectNavigation } from "../../ui/project-navigation.tsx"
+import { useViewPicker, viewMenu } from "../../ui/view-picker.tsx"
+import { ProjectChooser, ProjectList, ProjectPath } from "../../ui/project-navigation.tsx"
 import { AddProject } from "./add-project.tsx"
 import { directory, selection, type Environment } from "../../core/directory.ts"
 
@@ -13,7 +27,7 @@ function ReleaseStatus() {
   const version = useResource(() => voss.host.read<string>("version"))
   const latest = useResource(() => voss.host.read<string>("updates"))
   return (
-    <dl className="grid gap-px text-base">
+    <dl className="grid gap-px px-2.5 text-base">
       <div className="flex items-center justify-between gap-4 py-2">
         <dt className="text-muted-foreground">Host</dt>
         <dd className="min-w-0 truncate">{location.host}</dd>
@@ -64,25 +78,6 @@ function Home() {
   const frame = useFrame()
   const env = useResource(() => voss.host.read<Environment>("environment"))
   const selected = useMemo(() => env.data && selection(frame, env.data), [frame, env.data])
-  const [width, setWidth] = useState(252)
-  const [collapsed, setCollapsed] = useState(false)
-  const limit = (value: number) => Math.max(200, Math.min(440, value, window.innerWidth * 0.48))
-  useEffect(() => {
-    void voss.storage
-      .get<{ width: number; collapsed: boolean }>("sidebar")
-      .then((value) => {
-        if (value && Number.isFinite(value.width)) {
-          setWidth(Math.min(440, Math.max(200, value.width)))
-          setCollapsed(value.collapsed === true)
-        }
-      })
-      .catch(() => {})
-  }, [])
-  function remember(size: number, hidden: boolean) {
-    setWidth(size)
-    setCollapsed(hidden)
-    void voss.storage.set("sidebar", { width: size, collapsed: hidden }).catch(() => {})
-  }
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState("")
   useEffect(() => {
@@ -92,9 +87,7 @@ function Home() {
     }
   }, [added, env.data])
   const [visit, setVisit] = useState(0)
-  const [failure, setFailure] = useState("")
   const settings = frame.view === "settings"
-  useDescription(frame, { title: selected?.title || "Home" })
   useEffect(() => {
     function resume() {
       setVisit((v) => v + 1)
@@ -107,7 +100,6 @@ function Home() {
       window.removeEventListener("voss:resume", resume)
     }
   }, [env.refresh])
-  useEffect(() => setFailure(""), [frame])
 
   const query = new URLSearchParams()
   if (typeof frame.project === "string") query.set("project", frame.project)
@@ -115,7 +107,7 @@ function Home() {
   const home = homeAddress(query)
   query.set("view", "settings")
   function open(url: string) {
-    void voss.open(url).catch(() => setFailure("View unavailable"))
+    void voss.open(url).catch(() => notify({ text: "View unavailable", tone: "danger" }))
   }
   function follow(e: MouseEvent) {
     if (e.defaultPrevented || !(e.target instanceof Element)) return
@@ -127,141 +119,170 @@ function Home() {
     else if (e.button === 0) open(link.pathname + link.search)
   }
   return (
-    <main className="flex h-full flex-col p-2 sm:p-3" onClick={follow} onAuxClick={follow}>
-      {env.error && (
-        <p role="alert" className="flex items-center justify-between text-muted-foreground">
-          Couldn’t load Home{" "}
-          <Button variant="outline" onClick={env.refresh}>
-            Retry
-          </Button>
-        </p>
+    <div className="h-full bg-well" onClick={follow} onAuxClick={follow}>
+      {adding && env.data && (
+        <AddProject
+          projects={env.data.projects}
+          close={() => setAdding(false)}
+          done={(name) => {
+            setAdding(false)
+            setAdded(name)
+            env.refresh()
+          }}
+        />
       )}
-      {failure && (
-        <p role="alert" className="mb-3 text-destructive">
-          {failure}
-        </p>
-      )}
-      {selected?.error ? (
-        <p role="alert" className="flex items-center justify-between text-muted-foreground">
-          {selected.error}{" "}
-          <Button asChild variant="outline">
-            <a href="/">Show all</a>
-          </Button>
-        </p>
-      ) : selected && env.data ? (
-        <>
-          {adding && (
-            <AddProject
-              projects={env.data.projects}
-              close={() => setAdding(false)}
-              done={(name) => {
-                setAdding(false)
-                setAdded(name)
-                env.refresh()
-              }}
-            />
-          )}
-          <ViewPicker
-            key={visit + ":" + selected.filter + ":" + settings}
-            layout={(search, list, searching, clear) => (
-              <div className="flex min-h-0 flex-1 flex-col gap-2 sm:flex-row sm:gap-0">
-                <div
-                  className={cn(
-                    "flex min-w-0 shrink-0 items-center gap-1 sm:avatar-room sm:flex-col sm:items-stretch sm:gap-2 sm:rounded-2xl sm:px-2 sm:pt-2",
-                    collapsed ? "sm:w-12" : "sm:w-[min(48vw,var(--rail))] sm:bg-muted/50"
-                  )}
-                  style={{ "--rail": width + "px" } as React.CSSProperties}
-                >
-                  <div className={cn("contents", collapsed && "sm:hidden")}>
-                    <ProjectNavigation
-                      places={selected.places}
-                      filter={selected.filter}
-                      add={() => setAdding(true)}
-                      selected={settings && !searching}
-                      settings={homeAddress(query)}
-                      clear={clear}
-                    />
-                  </div>
-                  <div className="flex min-w-0 flex-1 items-center gap-1 sm:order-first sm:flex-none">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="ml-0.5 hidden size-8 shrink-0 text-muted-foreground sm:flex"
-                      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                      aria-expanded={!collapsed}
-                      hint={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                      onClick={() => remember(width, !collapsed)}
-                    >
-                      <PanelLeft className="size-4" />
-                    </Button>
-                    <div className={cn("flex min-w-0 flex-1", collapsed && "sm:hidden")}>{search}</div>
-                  </div>
-                </div>
-                {!collapsed && (
-                  <div
-                    role="separator"
-                    aria-label="Resize sidebar"
-                    aria-orientation="vertical"
-                    tabIndex={0}
-                    aria-valuemin={200}
-                    aria-valuemax={440}
-                    aria-valuenow={width}
-                    className="group hidden w-3 shrink-0 touch-none cursor-col-resize items-center justify-center sm:flex"
-                    onDoubleClick={() => remember(252, false)}
-                    onPointerDown={(e) => {
-                      if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId)
-                    }}
-                    onPointerMove={(e) => {
-                      if (e.currentTarget.hasPointerCapture(e.pointerId))
-                        setWidth(limit(e.clientX - e.currentTarget.parentElement!.getBoundingClientRect().left))
-                    }}
-                    onLostPointerCapture={() => remember(width, false)}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                        e.preventDefault()
-                        remember(limit(width + (e.key === "ArrowLeft" ? -12 : 12)), false)
-                      }
-                    }}
-                  >
-                    <span className="h-10 w-1 rounded-full bg-border opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
-                  </div>
-                )}
-                <div className="min-h-0 min-w-0 flex-1 px-1 pb-14 sm:p-2">
-                  {settings && !searching ? (
-                    <section className="pane h-full max-w-lg px-2.5">
-                      <div className="flex h-8 items-center justify-between">
-                        <h1 className="text-base font-semibold">Settings</h1>
-                        <Button asChild variant="ghost" className="text-muted-foreground">
-                          <a href={home}>
-                            <ArrowLeft /> Home
-                          </a>
+      {selected && !selected.error ? (
+        <Places
+          at={selected}
+          visit={visit}
+          home={home}
+          settings={homeAddress(query)}
+          inSettings={settings}
+          add={() => setAdding(true)}
+          open={open}
+        />
+      ) : (
+        (selected || env.error) && (
+          <Column
+            levels={[
+              {
+                show: () => ({
+                  title: "Home",
+                  reads: env,
+                  work: selected && (
+                    <Document>
+                      <div role="alert" className="flex items-center justify-between px-2.5 text-muted-foreground">
+                        {selected.error}
+                        <Button asChild variant="outline">
+                          <a href="/">Show all</a>
                         </Button>
                       </div>
-                      <ReleaseStatus />
-                    </section>
-                  ) : (
-                    list
-                  )}
-                </div>
-              </div>
-            )}
-            model={selected.global}
-            readFolder={(path) => voss.host.read<string>("projectFolder", path)}
-            places={selected.places}
-            showProjects={!selected.filter}
-            current={home}
-            action={(op, url) => voss.host.write<void>(op, url)}
-            viewActions={(target) =>
-              viewMenu(target, home, (op) => {
-                if (op === "open") open(target.url)
-                else void voss.host.write(op, target.url).catch(() => setFailure("View action failed"))
-              })
-            }
+                    </Document>
+                  ),
+                }),
+              },
+            ]}
           />
-        </>
-      ) : null}
-    </main>
+        )
+      )}
+    </div>
   )
+}
+
+type Place = Exclude<ReturnType<typeof selection>, { error: string }>
+/** Where the page has room for a side. Below that the projects are behind a button beside the search. */
+const room = matchMedia("(min-width: 720px)")
+const useRoom = () =>
+  useSyncExternalStore(
+    (draw) => (room.addEventListener("change", draw), () => room.removeEventListener("change", draw)),
+    () => room.matches
+  )
+
+/** The projects at the side and the babas of the chosen one on the sheet. */
+function Places({
+  at,
+  visit,
+  home,
+  settings,
+  inSettings,
+  add,
+  open,
+}: {
+  at: Place
+  visit: number
+  home: string
+  settings: string
+  inSettings: boolean
+  add: () => void
+  open: (url: string) => void
+}) {
+  const roomy = useRoom()
+  const picker = useViewPicker({
+    model: at.global,
+    places: at.places,
+    showProjects: !at.filter,
+    current: home,
+    visit: [visit, at.filter, inSettings].join(":"),
+    action: (op, url) => voss.host.write<void>(op, url),
+    viewActions: (target) =>
+      viewMenu(target, home, (op) => {
+        if (op === "open") open(target.url)
+        else void voss.host.write(op, target.url).catch(() => notify({ text: "View action failed", tone: "danger" }))
+      }),
+  })
+  const place = at.places.find((p) => p.filter === at.filter)!
+  const projects = {
+    places: at.places,
+    filter: at.filter,
+    add,
+    selected: inSettings && !picker.searching,
+    settings,
+    clear: picker.clear,
+  }
+  const top = !roomy && (
+    <div className="-mx-2.5 flex items-center gap-1">
+      <ProjectChooser {...projects} />
+      {picker.search}
+    </div>
+  )
+  const work = <List top={top}>{picker.list}</List>
+  const branch = place.tree?.branch
+  const levels: SplitLevel[] = [
+    {
+      fields: ["project", "scope"],
+      // The settings are a row of the side like the places. Without one they lead back.
+      open: !(roomy && projects.selected),
+      show: () => ({
+        title: picker.searching ? "Search results" : place.tree?.key ? place.project + " / " + place.name : place.name,
+        name: at.filter ? place.name : "Home",
+        detail: place.project && !picker.searching && (
+          <div className="flex min-w-0 items-center gap-3">
+            {branch && (
+              <span className="flex max-w-1/2 shrink-0 items-center gap-1.5" title={branch}>
+                <GitBranch className="size-3.5 shrink-0" />
+                <span className="truncate">{branch}</span>
+              </span>
+            )}
+            <ProjectPath
+              key={place.path}
+              path={place.path}
+              readFolder={(path) => voss.host.read<string>("projectFolder", path)}
+            />
+          </div>
+        ),
+        work,
+      }),
+    },
+    {
+      open: !!picker.scope,
+      close: picker.clear,
+      show: () => ({ title: picker.scope!.title, name: at.filter ? place.name : "Home", work }),
+    },
+    {
+      fields: ["view"],
+      open: projects.selected,
+      show: () => ({
+        title: "Settings",
+        work: (
+          <Document>
+            <ReleaseStatus />
+          </Document>
+        ),
+      }),
+    },
+  ]
+  if (roomy)
+    levels.unshift({
+      show: () => ({
+        title: "Home",
+        side: (
+          <Outline top={picker.search}>
+            <ProjectList {...projects} />
+          </Outline>
+        ),
+      }),
+    })
+  return <Split levels={levels} />
 }
 
 mount(<Home />)

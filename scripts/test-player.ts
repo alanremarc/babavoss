@@ -286,6 +286,8 @@ try {
         if (frame !== page.mainFrame() && !(await (await frame.frameElement()).isVisible())) continue
         const size = await frame.evaluate(async () => {
           await document.fonts.ready
+          // A layout measures its place in the frame after a new size, and has drawn itself in the next one.
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
           const main = document.querySelector("main")
           return [
             document.documentElement.scrollWidth,
@@ -565,6 +567,42 @@ try {
     const place = baba.getByLabel("Place")
     await place.waitFor()
     await baba.getByText("loaded 1").waitFor()
+    // Every sidebar has a bar as high as the one over the work, and its button stays where it is.
+    const studio = baba.locator("[data-page-layout=Studio]")
+    const high = async (selector: string) => (await bounds(studio.locator(selector)))[3]
+    assert.equal(await high("> aside > :first-child"), await high("> header"))
+    assert.equal(await high("> section [data-layout=Properties] > :first-child"), await high("> header"))
+    for (const panel of ["side", "inspector"]) {
+      const hide = baba.getByRole("button", { name: "Hide the " + panel })
+      const show = baba.getByRole("button", { name: "Show the " + panel })
+      const edge = baba.getByRole("separator", { name: "Width of the " + panel })
+      const at = await bounds(hide)
+      await hide.click()
+      assert.deepEqual(await bounds(show), at)
+      await show.click()
+      assert.deepEqual(await bounds(hide), at)
+      // Its edge drags it wider, past the smallest width away, and in the same drag back.
+      const out = panel === "side" ? 1 : -1
+      const width = Number(await edge.getAttribute("aria-valuenow"))
+      const [x, y, , height] = await bounds(edge)
+      const from = x! + 4
+      await page.mouse.move(from, y! + height! / 2)
+      await page.mouse.down()
+      await page.mouse.move(from + 40 * out, y! + height! / 2, { steps: 3 })
+      assert.equal(Number(await edge.getAttribute("aria-valuenow")), width + 40)
+      await page.mouse.move(from - (width - 40) * out, y! + height! / 2, { steps: 3 })
+      await show.waitFor()
+      assert.deepEqual(await bounds(show), at)
+      await page.mouse.move(from - 20 * out, y! + height! / 2, { steps: 3 })
+      await hide.waitFor()
+      await page.mouse.move(from - (width - 40) * out, y! + height! / 2, { steps: 3 })
+      await page.mouse.up()
+      await show.waitFor()
+      // The edge that is left at the border brings it back as wide as it was.
+      await edge.click()
+      await hide.waitFor()
+      assert.equal(Number(await edge.getAttribute("aria-valuenow")), width)
+    }
     await place.fill("Lake")
     await baba.getByRole("button", { name: "Hide the inspector" }).click()
     await place.waitFor({ state: "hidden" })
@@ -730,7 +768,7 @@ try {
     await baba.getByRole("button", { name: /Outline/ }).waitFor()
     await page.goto(origin + "/personal/reader?walk=ridge&section=pack")
     await baba.locator("article [aria-current]").getByText("Packing list").waitFor()
-    await baba.getByRole("button", { name: /Lake circuit/ }).click()
+    await baba.getByRole("treeitem", { name: "Lake circuit" }).click()
     await page.waitForURL("**/personal/reader?walk=lake")
     await page.goBack()
     await baba.locator("article [aria-current]").getByText("Packing list").waitFor()
@@ -747,21 +785,20 @@ try {
     const projects = baba.getByRole("navigation", { name: "Project navigation" })
     const choose = (name: string) => projects.getByRole("link", { name, exact: true }).click()
     const findProject = finder
-    const list = projects.locator(".scroll-fade")
-    await projects.locator("[data-fade-bottom]:not([data-fade-top])").waitFor()
-    assert.notEqual(await list.evaluate((pane) => getComputedStyle(pane).maskImage), "none")
-    await list.evaluate((pane) => {
-      pane.scrollTop = pane.scrollHeight
-    })
-    await projects.locator("[data-fade-top]:not([data-fade-bottom])").waitFor()
-    const resize = baba.getByRole("separator", { name: "Resize sidebar" })
+    const resize = baba.getByRole("separator", { name: "Width of the side" })
     const initialWidth = (await bounds(projects))[2]!
     await resize.press("ArrowRight")
-    assert.equal((await bounds(projects))[2], initialWidth + 12)
-    await baba.getByRole("button", { name: "Collapse sidebar" }).click()
+    assert.equal((await bounds(projects))[2], initialWidth + 16)
+    const kept = page.waitForResponse((r) => !!r.request().postData()?.includes('"hidden":true'))
+    await baba.getByRole("button", { name: "Hide the side" }).click()
     await projects.waitFor({ state: "hidden" })
-    await baba.getByRole("button", { name: "Expand sidebar" }).click()
-    assert.equal((await bounds(projects))[2], initialWidth + 12)
+    await kept
+    await page.reload()
+    await home.waitFor()
+    // Nothing is chosen, so nothing leads back.
+    assert.equal(await baba.getByRole("button", { name: /^Back to/ }).count(), 0)
+    await baba.getByRole("button", { name: "Show the side" }).click()
+    assert.equal((await bounds(projects))[2], initialWidth + 16)
     const folder = join(data, "Brand Studio")
     const brief = join(folder, "skills", "editorial", "babas", "brief")
     await mkdir(brief, { recursive: true })
@@ -776,7 +813,7 @@ try {
     await finder.press("Enter")
     await page.waitForURL("**/studio-1@proofs")
     const worktreePath = await realpath(linkedFolder)
-    await baba.locator("footer").getByRole("button", { name: worktreePath, exact: true }).click()
+    await baba.locator("header").getByRole("button", { name: worktreePath, exact: true }).click()
     await baba.getByRole("dialog", { name: "Directory path" }).getByText(worktreePath, { exact: true }).waitFor()
     await page.keyboard.press("Escape")
     const across = baba.getByRole("region", { name: "Across studio-1" })
@@ -787,31 +824,16 @@ try {
     )
     await baba.getByRole("link", { name: "Settings" }).click()
     await page.waitForURL("**/settings?project=studio-1%40proofs")
-    await baba.getByRole("link", { name: "Home", exact: true }).click()
+    await page.setViewportSize({ width: 390, height: 720 })
+    await baba.getByRole("button", { name: "Back to studio-1 / proofs" }).click()
     await page.waitForURL("**/studio-1@proofs")
+    await page.setViewportSize({ width: 1280, height: 720 })
     await choose("All babas")
     await writeFile(chooser, linkedFolder)
     await addProject.click()
     await registration.getByRole("button", { name: "Open project" }).click()
     await page.waitForURL("**/studio-1@proofs")
     await across.waitFor()
-    {
-      const nav = projects
-      const proof = nav.getByRole("link", { name: "proofs", exact: true })
-      const geometry = await proof.evaluate((item) => {
-        const style = getComputedStyle(item)
-        const box = item.getBoundingClientRect()
-        return {
-          pill: parseFloat(style.borderRadius) >= box.height / 2,
-          height: box.height,
-          edge: style.borderLeftWidth,
-          gap: box.top - item.previousElementSibling!.getBoundingClientRect().bottom,
-        }
-      })
-      assert(geometry.pill && geometry.edge === "0px")
-      assert.equal(geometry.height, 30)
-      assert.equal(geometry.gap, 1)
-    }
     await finder.fill("Promptware")
     await baba.getByRole("heading", { name: "Search results" }).waitFor()
     await apps.getByRole("link", { name: "Promptware", exact: true }).first().waitFor()
@@ -867,7 +889,7 @@ try {
       const end = performance.now() + 3000
       while (true) {
         const { top, bottom } = row.getBoundingClientRect()
-        const pane = row.closest(".scroll-fade")!.getBoundingClientRect()
+        const pane = row.closest(".pane")!.getBoundingClientRect()
         if (top >= pane.top - 1 && bottom <= pane.bottom + 1) return
         if (performance.now() > end) throw Error("The current project is outside the visible list")
         await new Promise(requestAnimationFrame)
@@ -940,14 +962,15 @@ try {
     await switchView.click({ button: "right" })
     await page.getByRole("menuitem", { name: "Edit pin" }).waitFor()
     await page.keyboard.press("Escape")
-    await openView("Home")
+    await choose("All babas")
     await home.waitFor()
     await finder.fill("My settings")
     await baba.getByRole("link", { name: "My settings" }).locator("[data-slot=voss-mark]").waitFor()
     await baba.getByRole("button", { name: "Options for My settings" }).click()
     await baba.getByRole("button", { name: "Unpin", exact: true }).click()
     await baba.getByRole("link", { name: "My settings" }).waitFor({ state: "detached" })
-    assert.equal(updateChecks, 5)
+    // Each opening of the settings asks once, and so does the change to a narrow window.
+    assert.equal(updateChecks, 6)
     await page.unroute("**/_/api/run")
     await page.setViewportSize({ width: 1280, height: 720 })
     const searchBox = await bounds(finder)
@@ -980,6 +1003,9 @@ try {
         response.request().method() === "POST" &&
         response.request().postDataJSON()?.name === "repository.promptware.files"
     )
+    await baba.getByRole("button", { name: "Back to All babas" }).click()
+    await home.waitFor()
+    await openBaba("Promptware")
     await openView("Skills")
     const cliFiles = Bun.spawnSync(
       ["./dist/voss", "--project", basename(process.cwd()), "repository", "promptware", "files"],
@@ -1014,7 +1040,7 @@ try {
     await page.waitForURL((u) => u.searchParams.get("file") === "examples/repository/SKILL.md")
     await page.goBack()
     await page.waitForURL(/promptware[?]type=SKILL.md/)
-    assert.equal(await baba.locator("#type, aside").count(), 0)
+    assert.equal(await baba.locator("#type").count(), 0)
     await baba.getByRole("button", { name: "Show all promptware" }).waitFor()
     await contents.click()
     await baba.locator("#outline button").nth(1).click()
@@ -1046,9 +1072,8 @@ try {
     await page.waitForURL((url) => url.searchParams.get("file") === "skills/babavoss/SKILL.md")
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 720 })
-      await baba.getByRole("button", { name: "Promptware", exact: true }).click()
-      await rail.locator("button[aria-current=page]").waitFor()
-      await page.keyboard.press("Escape")
+      await baba.getByRole("button", { name: "Back to Promptware" }).click()
+      await skill.click()
       await contents.click()
       await baba.locator("#outline button").nth(1).click()
       await baba.locator("article .passage").waitFor()
@@ -1113,18 +1138,20 @@ try {
     await page.waitForURL((u) => u.searchParams.get("file") === "skills/babavoss/SKILL.md")
     await page.goBack()
     await page.waitForURL(origin + "/" + basename(process.cwd()) + "/promptware")
-    const filesBox = await bounds(baba.locator("#files"))
-    const inspectorBox = await bounds(baba.locator("#source"))
+    // The rows get fewer, and neither they nor the work move.
+    const filesAt = async () => (await bounds(baba.locator("#files"))).slice(0, 3)
+    const filesBox = await filesAt()
+    const inspectorBox = await bounds(baba.locator("main"))
     const filter = baba.locator("#search")
     await filter.fill("Session Partner")
     await baba.locator("#path").getByText("skills/babavoss-sessions/SKILL.md").waitFor()
     assert.equal(await filter.inputValue(), "Session Partner")
-    assert.deepEqual(await bounds(baba.locator("#files")), filesBox)
-    assert.deepEqual(await bounds(baba.locator("#source")), inspectorBox)
+    assert.deepEqual(await filesAt(), filesBox)
+    assert.deepEqual(await bounds(baba.locator("main")), inspectorBox)
     await filter.fill("Missing phrase 127412")
     await baba.getByText("No match", { exact: true }).waitFor()
-    assert.deepEqual(await bounds(baba.locator("#files")), filesBox)
-    assert.deepEqual(await bounds(baba.locator("#source")), inspectorBox)
+    assert.deepEqual(await filesAt(), filesBox)
+    assert.deepEqual(await bounds(baba.locator("main")), inspectorBox)
     await filter.fill("")
     await page.waitForURL((url) => !url.searchParams.has("q"))
     await rail.getByRole("button", { name: "Project instructions", exact: true }).click()
@@ -1145,7 +1172,7 @@ try {
     await switchView.click({ button: "right" })
     await page.getByRole("menuitem", { name: "Edit pin" }).waitFor()
     await page.keyboard.press("Escape")
-    assert.deepEqual(await bounds(baba.locator("#source")), inspectorBox)
+    assert.deepEqual(await bounds(baba.locator("main")), inspectorBox)
     assert.equal(await baba.getByRole("button", { name: /Ask about/ }).count(), 0)
     // Keep the system clipboard untouched and check exactly what the HUD shares.
     await page.evaluate(() => {

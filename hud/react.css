@@ -3,10 +3,6 @@
 @import "tw-animate-css";
 @import "./theme.css";
 
-@utility hud-row {
-  @apply flex h-7.5 min-w-0 items-center gap-2 rounded-full px-2.5 text-base font-medium outline-offset-[-2px] pointer-coarse:h-11;
-}
-
 /* The floating avatar rests in the lower left corner, so a leading column ends above it. */
 @utility avatar-room {
   @apply pb-15 pointer-coarse:pb-17;

@@ -20,7 +20,7 @@ description: >-
 - ~~Open on totals and charts~~ → **Open on what needs a decision:** The first screen lists the few objects worth opening now. Rows under them lead to the complete lists.
 - **Writing the first version** → [React source](assets/column/main.tsx) and [named views](assets/column/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies
 - **The work is sustained reading, triage on a wide screen, editing or comparison** → [layout patterns](references/patterns.md)
-- **Starting from a reader with a responsive outline** → [React source](assets/reader/main.tsx) and [named views](assets/reader/views.json)
+- **Starting from documents with their parts beside them** → [React source](assets/reader/main.tsx) and [named views](assets/reader/views.json)
 
 ## When drawing a screen
 

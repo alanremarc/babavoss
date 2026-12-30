@@ -192,7 +192,6 @@ export function Side({
   title,
   back,
   onTitle,
-  end,
   top,
   children,
 }: {
@@ -200,7 +199,6 @@ export function Side({
   back?: { label: string; onClick: () => void }
   /** Leads to the object that the side belongs to. */
   onTitle?: () => void
-  end?: ReactNode
   top?: ReactNode
   children?: ReactNode
 }) {
@@ -221,8 +219,9 @@ export function Side({
   return (
     <aside aria-label={title} className="flex h-full min-h-0 min-w-0 flex-col px-1" onKeyDown={moveRows}>
       <div className="flex h-11 shrink-0 items-center gap-1">
+        {/* The button that hides it stands here. */}
+        <span aria-hidden className="size-8 shrink-0" />
         {back ? <Back {...back} /> : name}
-        <div className="ml-auto flex shrink-0 items-center gap-1">{end}</div>
       </div>
       {back && name}
       {top && <div className="shrink-0 pb-2">{top}</div>}

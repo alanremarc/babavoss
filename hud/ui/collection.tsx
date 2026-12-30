@@ -120,7 +120,7 @@ export type CollectionItem = {
   /** Rows that share a heading stand together under it. */
   heading?: string
 }
-/** Rows that stay beside what they open, such as in the navigation of a `Reader`. */
+/** Rows that stay beside what they open. In the side of a page layout take `Rows` or a `Tree`. */
 export function Collection({
   id,
   title,

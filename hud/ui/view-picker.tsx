@@ -1,14 +1,12 @@
-// Home search and content list, with status and actions on each pin.
-import { type ReactNode, useMemo, useLayoutEffect, useRef, useState } from "react"
+// The search of Home and the list it fills, with status and actions on each pin.
+import { useMemo, useLayoutEffect, useRef, useState } from "react"
 import {
   Copy,
   ExternalLink,
   Star,
-  ArrowLeft,
   ArrowUpRight,
   Check,
   ChevronRight,
-  GitBranch,
   Ellipsis,
   RefreshCw,
   Search,
@@ -17,13 +15,13 @@ import {
 } from "lucide-react"
 import { HOME_ID, type Baba } from "../contracts/library.ts"
 import { navigationChoices, placeFor, type Place } from "../core/directory.ts"
-import { placeIcon, ProjectPath } from "./project-navigation.tsx"
+import { placeIcon } from "./project-navigation.tsx"
 import { address, needsAttention } from "../core/library.ts"
 import { exactly, when } from "../core/when.ts"
 import type { Library, View } from "../core/library.ts"
 import { ActionMenu } from "./menu.tsx"
 import type { MenuAction } from "./menu.tsx"
-import { useScrollFade } from "./scroll-fade.ts"
+import { Heading } from "./heading.tsx"
 import { Mark } from "./mark.tsx"
 import { Button } from "./button.tsx"
 import { Popover, PopoverTrigger, PopoverContent } from "./popover.tsx"
@@ -170,31 +168,29 @@ function PinMenu({ view, action, focus }: { view: View; action: Action; focus: (
 interface Props {
   viewActions: (view: View) => MenuAction[]
   model: Library
-  current?: string
+  current: string
+  /** Starts the search and the list afresh when it changes. */
+  visit: string
   action: Action
-  layout: (search: ReactNode, list: ReactNode, searching: boolean, clear: () => void) => ReactNode
   showProjects?: boolean
   places: Place[]
-  readFolder: (path: string) => Promise<string>
 }
-export function ViewPicker({
-  viewActions,
-  model,
-  current = "/",
-  action,
-  layout,
-  showProjects,
-  places,
-  readFolder,
-}: Props) {
+/** `scope` is the baba whose views are listed, and `clear` leads back from it and from a search. */
+export function useViewPicker({ viewActions, model, current, visit, action, showProjects, places }: Props) {
   const [scope, setScope] = useState<Baba>()
   const place = placeFor(current, places)
   const [query, type] = useState("")
   // Nothing is marked until the person searches or reaches for the arrows.
   const [index, select] = useState(-1)
+  const [was, setWas] = useState(visit)
+  if (was !== visit) {
+    setWas(visit)
+    setScope(undefined)
+    type("")
+    select(-1)
+  }
   const input = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
-  useScrollFade(results)
   const announce = useRef<HTMLSpanElement>(null)
   const { groups, global, twins } = useMemo(
     () => navigationChoices({ model, place, places, query, scope: query.trim() ? undefined : scope }),
@@ -207,7 +203,7 @@ export function ViewPicker({
     if (!matchMedia("(pointer:coarse)").matches) input.current?.focus({ preventScroll: true })
   }
   useLayoutEffect(() => {
-    results.current?.scrollTo(0, 0)
+    results.current?.closest(".pane")?.scrollTo(0, 0)
   }, [scope, query, place.path])
   function browse(app?: Baba) {
     setScope(app)
@@ -295,9 +291,9 @@ export function ViewPicker({
     </div>
   )
   const list = (
-    <section
-      aria-label="View picker"
-      className="flex h-full min-h-0 min-w-0 flex-col"
+    <div
+      ref={results}
+      className="grid grid-cols-1 gap-4"
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.defaultPrevented) {
           e.preventDefault()
@@ -306,126 +302,95 @@ export function ViewPicker({
       }}
     >
       <span className="sr-only" role="status" ref={announce} />
-      <div className="flex h-8 shrink-0 items-center gap-2 px-2.5">
-        {scope && !global && (
-          <Button aria-label="Back to babas" variant="ghost" size="icon-sm" onClick={() => browse()}>
-            <ArrowLeft />
-          </Button>
-        )}
-        <h1 className="truncate text-base font-semibold">
-          {global
-            ? "Search results"
-            : (scope?.title ?? (place.tree?.key ? place.project + " / " + place.name : place.name))}
-        </h1>
-        {!global && place.tree?.branch && (
-          <span
-            className="ml-auto flex max-w-[48%] items-center gap-1.5 font-normal text-muted-foreground"
-            title={place.tree.branch}
-          >
-            <GitBranch className="size-3.5 shrink-0" />
-            <span className="truncate">{place.tree.branch}</span>
-          </span>
-        )}
-      </div>
-      <div ref={results} className="pane scroll-fade mt-1 flex-1">
-        <div>
-          {groups.map((group) => (
-            <section key={group.title} aria-label={group.title} className="mb-1 flex flex-col gap-px last:mb-0">
-              <h2 className="flex h-5 items-center gap-2 px-2.5 text-xs font-medium text-subtle-foreground">
-                {group.title}
-              </h2>
-              {group.items.map((item) => {
-                const i = next++
-                const view = item.type === "view" ? item.view : undefined
-                const app = view ? view.app : item.type === "baba" ? item.app : undefined
-                const title = view ? view.title : (app?.title ?? "")
-                const href = view ? view.url : address(app!)
-                const destination = app?.id === HOME_ID ? places.find((p) => p.project && p.path === href) : undefined
-                const PlaceIcon = destination && placeIcon(destination, current === href)
-                const alert = view && attention(view)
-                const recent = group.title === "Recent" && view?.visit
-                return (
-                  <ActionMenu key={app && !view ? app.id : href} actions={() => viewActions(view ?? model.view(href))}>
-                    <div
-                      onPointerMove={() => query && select(i)}
-                      className={cn("flex items-center rounded-full hover:bg-muted", active === i && "bg-accent")}
-                    >
-                      <a
-                        data-choice={i}
-                        aria-label={title}
-                        className="hud-row flex-1"
-                        onFocus={() => select(i)}
-                        href={href}
-                        aria-current={current === href ? "page" : undefined}
-                        onClick={(e) => {
-                          if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
-                          if (current === href) {
-                            e.preventDefault()
-                            browse()
-                          }
-                        }}
+      {groups.map((group) => (
+        <section key={group.title} aria-label={group.title}>
+          <Heading title={group.title} className="px-2.5 pb-1" />
+          {group.items.map((item) => {
+            const i = next++
+            const view = item.type === "view" ? item.view : undefined
+            const app = view ? view.app : item.type === "baba" ? item.app : undefined
+            const title = view ? view.title : (app?.title ?? "")
+            const href = view ? view.url : address(app!)
+            const destination = app?.id === HOME_ID ? places.find((p) => p.project && p.path === href) : undefined
+            const PlaceIcon = destination && placeIcon(destination, current === href)
+            const alert = view && attention(view)
+            const recent = group.title === "Recent" && view?.visit
+            return (
+              <ActionMenu key={app && !view ? app.id : href} actions={() => viewActions(view ?? model.view(href))}>
+                <div
+                  onPointerMove={() => query && select(i)}
+                  className={cn("flex items-center rounded-2xl hover:bg-muted", active === i && "bg-accent")}
+                >
+                  <a
+                    data-choice={i}
+                    data-object={href}
+                    aria-label={title}
+                    className="flex min-h-8.5 min-w-0 flex-1 items-center gap-2 rounded-2xl px-2.5 text-base font-medium outline-offset-[-2px] pointer-coarse:min-h-11"
+                    onFocus={() => select(i)}
+                    href={href}
+                    aria-current={current === href ? "page" : undefined}
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+                      if (current === href) {
+                        e.preventDefault()
+                        browse()
+                      }
+                    }}
+                  >
+                    {PlaceIcon ? (
+                      <PlaceIcon className="size-4 shrink-0" />
+                    ) : (
+                      <Mark id={app?.id ?? title} className="size-4" />
+                    )}
+                    <span className="min-w-0 truncate">{title}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-normal text-subtle-foreground">
+                      {context(view, app)}
+                    </span>
+                    {alert && (
+                      <span
+                        className={cn(
+                          "max-w-[50%] shrink-0 truncate text-sm font-normal",
+                          view.stale ? "text-destructive" : "text-warning"
+                        )}
                       >
-                        {PlaceIcon ? (
-                          <PlaceIcon className="size-4 shrink-0" />
-                        ) : (
-                          <Mark id={app?.id ?? title} className="size-4" />
-                        )}
-                        <span className="min-w-0 truncate">{title}</span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-normal text-subtle-foreground">
-                          {context(view, app)}
-                        </span>
-                        {alert && (
-                          <span
-                            className={cn(
-                              "max-w-[50%] shrink-0 truncate text-sm font-normal",
-                              view.stale ? "text-destructive" : "text-warning"
-                            )}
-                          >
-                            {alert}
-                          </span>
-                        )}
-                        {recent && (
-                          <time
-                            title={exactly(recent.stamp)}
-                            className="shrink-0 text-sm font-normal text-subtle-foreground tabular-nums"
-                          >
-                            {when(recent.stamp)}
-                          </time>
-                        )}
-                        {current === href && <Check aria-label="Current view" className="size-3.5 text-selection" />}
-                      </a>
-                      {view?.pin && <PinMenu view={view} action={action} focus={focus} />}
-                      {item.type === "baba" && item.more && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="mr-0.5 size-6 text-subtle-foreground pointer-coarse:size-10"
-                          aria-label={"Views of " + title}
-                          hint="Views"
-                          onClick={() => browse(item.app)}
-                        >
-                          <ChevronRight className="size-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </ActionMenu>
-                )
-              })}
-            </section>
-          ))}
-          {!count && (
-            <p className="p-6 text-center text-muted-foreground">
-              {query ? "No matching views" : "No babas installed"}
-            </p>
-          )}
-        </div>
-      </div>
-      {place.project && !global && (
-        <footer>
-          <ProjectPath key={place.path} path={place.path} readFolder={readFolder} />
-        </footer>
+                        {alert}
+                      </span>
+                    )}
+                    {recent && (
+                      <time
+                        title={exactly(recent.stamp)}
+                        className="shrink-0 text-sm font-normal text-subtle-foreground tabular-nums"
+                      >
+                        {when(recent.stamp)}
+                      </time>
+                    )}
+                    {current === href && <Check aria-label="Current view" className="size-3.5 text-selection" />}
+                  </a>
+                  {view?.pin && <PinMenu view={view} action={action} focus={focus} />}
+                  {item.type === "baba" && item.more && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="mr-0.5 size-6 text-subtle-foreground pointer-coarse:size-10"
+                      aria-label={"Views of " + title}
+                      hint="Views"
+                      onClick={() => browse(item.app)}
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </ActionMenu>
+            )
+          })}
+        </section>
+      ))}
+      {!count && (
+        <p className="px-2.5 py-1.5 text-base text-muted-foreground">
+          {query ? "No matching views" : "No babas installed"}
+        </p>
       )}
-    </section>
+    </div>
   )
-  return layout(search, list, global, () => browse())
+  return { search, list, scope: global ? undefined : scope, searching: global, clear: () => browse() }
 }

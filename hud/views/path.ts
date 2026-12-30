@@ -19,6 +19,8 @@ export interface Step<View> {
   keep?: boolean
   /** Other fields that end with it, such as a search. */
   leave?: Patch
+  /** Ends an object that the baba keeps to itself and not in the address. */
+  close?: () => void
   /** The list it belongs to. Back leads there when the object was opened by its address alone. */
   list?: { title: string; at: Patch }
   /** Called for the screen, and for the title that Back names. */
@@ -54,16 +56,24 @@ export function usePath<View extends Named>(levels: readonly Step<View>[], roomy
       ...path.slice(at).map(({ leave }) => leave)
     )
   }
+  /** Goes up, so that a level and all below it end. */
+  function end(at: number, to?: Patch) {
+    path.slice(at).forEach(({ close }) => close?.())
+    update({ ...leave(at), ...to })
+  }
   /** The way from one level to the one above. */
   function backFrom(at: number) {
     if (at <= 0) return undefined
     const level = path[at]!
     // An object that was opened by its address alone still has a list around it.
     const list = path[at - 1] === levels[0] ? level.list : undefined
+    // What stands there before anything is chosen has nothing to leave.
+    const chosen = Object.keys(leave(at)).some((field) => frame[field]?.length)
+    if (!list && !chosen && !path.slice(at).some(({ close }) => close)) return undefined
     const up = shown[at - 1]!
     return {
       label: list?.title || up.short || up.title || top.title,
-      onClick: () => update({ ...leave(at), ...list?.at }),
+      onClick: () => end(at, list?.at),
     }
   }
   /** Tells one object from another, down to a level. */
@@ -73,5 +83,5 @@ export function usePath<View extends Named>(levels: readonly Step<View>[], roomy
         .slice(0, at + 1)
         .flatMap(({ fields = [], keep }) => fields.map((field) => [field, kept && keep ? "" : frame[field]]))
     )
-  return { shown, now, last, leave, backFrom, place }
+  return { shown, now, last, end, backFrom, place }
 }

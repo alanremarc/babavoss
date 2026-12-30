@@ -2,7 +2,6 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
-import { update } from "../../adapters/baba.ts"
 import { Action } from "../../ui/action.tsx"
 import { useActions } from "../../ui/actions.ts"
 import { Bias } from "../../ui/bias.ts"
@@ -17,7 +16,7 @@ import type { Read } from "../../ui/screen.tsx"
 import type { PageLayout } from "../../core/layouts.ts"
 import { Edge } from "../edge.tsx"
 import { keepPanel, panelState } from "../panels.ts"
-import type { PanelName } from "../panels.ts"
+import type { PanelName, PanelState } from "../panels.ts"
 import { usePath } from "../path.ts"
 import type { Named, Step } from "../path.ts"
 
@@ -62,7 +61,7 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
   const [inspector, setInspector] = useState(panelState("inspector"))
   /** Where the inspector was asked for in a place too narrow to keep it. */
   const [asked, setAsked] = useState<string>()
-  const { shown, now, last, leave, backFrom, place } = usePath(levels, width !== "narrow")
+  const { shown, now, last, end, backFrom, place } = usePath(levels, width !== "narrow")
   const here = place(last)
   const host = shown.findLastIndex((view) => view.side || sideComes(view))
   const of = shown[host]
@@ -90,20 +89,19 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
   const working = !narrow || !sided
   const inspectorBeside = inspecting && !narrow
 
-  function keep(name: PanelName, hidden: boolean) {
-    const next = { ...(name === "side" ? side : inspector), hidden }
+  function keep(name: PanelName, next: PanelState) {
     keepPanel(name, next)
     ;(name === "side" ? setSide : setInspector)(next)
   }
   function toggleSide() {
     if (!wide && inspecting) {
       toggleInspector()
-      if (side.hidden) keep("side", false)
-    } else keep("side", !side.hidden)
+      if (side.hidden) keep("side", { ...side, hidden: false })
+    } else keep("side", { ...side, hidden: !side.hidden })
   }
   function toggleInspector() {
-    if (chosen) update(leave(seen + 1))
-    else if (wide) keep("inspector", !inspector.hidden)
+    if (chosen) end(seen + 1)
+    else if (wide) keep("inspector", { ...inspector, hidden: !inspector.hidden })
     else setAsked(inspecting ? undefined : here)
   }
   const [sideAction, inspectorAction] = useActions([
@@ -158,7 +156,10 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
   ].filter((column) => !!column)
   const line = (main: string) => `"${columns.map((c) => (c.area === "main" ? main : c.area)).join(" ")}"`
   const up = narrow ? backFrom(last) : !sided || seen > host + 1 ? backFrom(seen) : undefined
-  const sideToggle = <Action size="icon" {...sideAction} />
+  // The buttons that hide a panel stay where they are while it comes and goes. The bars leave room for them.
+  const room = <span aria-hidden className="size-7 shrink-0" />
+  const sideButton = !!of && !narrow
+  const inspectorButton = !!now.inspector && working
   /** The side already says whose work this is, as long as nothing was chosen in it. */
   const named = sided && !narrow && host === last
   const column = page === "Column"
@@ -186,7 +187,7 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
     <div
       ref={root}
       data-page-layout={page}
-      className="grid h-full min-h-0 min-w-0 gap-x-1.5 bg-well p-1.5"
+      className="relative grid h-full min-h-0 min-w-0 gap-x-1.5 bg-well p-1.5"
       style={{
         gridTemplateColumns: columns.map((c) => c.size).join(" "),
         gridTemplateRows: "auto minmax(0, 1fr) auto",
@@ -194,6 +195,11 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
           narrow && sided ? '"side" "side" "side"' : [line("bar"), line("work"), line("dock")].join(" "),
       }}
     >
+      {sideButton && (
+        <div className={cn("absolute top-3 left-3 z-10 flex", icons)}>
+          <Action size="icon" {...sideAction} />
+        </div>
+      )}
       {of && (
         <aside
           aria-label={of.title}
@@ -202,18 +208,19 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
           style={{ gridArea: "side" }}
           onKeyDown={moveRows}
         >
-          <div className={cn("flex h-10 shrink-0 items-center gap-0.5 pl-0.5", icons)}>
+          <div className={cn("flex h-10 shrink-0 items-center gap-0.5", narrow ? "pl-0.5" : "pl-1.5", icons)}>
+            {sideButton && room}
             {host > 0 && <Up {...backFrom(host)!} />}
             <button
               type="button"
               aria-current={host === last ? "page" : undefined}
               disabled={host === last}
-              onClick={() => update(leave(host + 1))}
+              onClick={() => end(host + 1)}
               title={of.title}
-              // Without a way back it starts where the rows do.
+              // Without a button before it, it starts where the rows do.
               className={cn(
                 "flex h-7 min-w-0 items-center rounded-lg px-1.5 text-base font-semibold enabled:hover:bg-muted",
-                !host && "ml-1.5"
+                !host && narrow && "ml-1.5"
               )}
             >
               <span className="truncate">{of.title}</span>
@@ -221,28 +228,18 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
             <div className="ml-auto flex shrink-0 items-center">
               {narrow && <Bias value={{ layout: "Bar" }}>{of.actions}</Bias>}
               {alone && <ReadAgain reads={of.reads} />}
-              {!narrow && sideToggle}
             </div>
           </div>
           {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-3.5 pb-2" />}
           <Slot page={page} name="side" place={place(host)}>
             {of.side}
           </Slot>
-          {!narrow && (
-            <Edge
-              label="Width of the side"
-              at="right"
-              width={side.width}
-              onWidth={(width) => setSide({ ...side, width })}
-              onEnd={(width) => keepPanel("side", { ...side, width })}
-            />
-          )}
         </aside>
       )}
       <header hidden={!working} className="sheet @container min-w-0 rounded-t-xl" style={{ gridArea: "bar" }}>
         <div className={cn("flex min-h-10 flex-wrap items-center gap-x-1 pr-1.5", icons)}>
           <div className="flex h-10 min-w-32 flex-1 items-center gap-0.5 pl-1.5">
-            {of && !sided && !narrow && sideToggle}
+            {sideButton && !sided && room}
             {up && column ? (
               <Button
                 variant="ghost"
@@ -272,12 +269,17 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
             <div className="flex shrink-0 items-center">
               {main.actions}
               {!nothing && <ReadAgain reads={reads} />}
-              {now.inspector && <Action size="icon" {...inspectorAction} pressed={inspecting} />}
+              {inspectorButton && !inspectorBeside && room}
             </div>
           </Bias>
         </div>
         {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-4.5 pb-2" />}
       </header>
+      {inspectorButton && (
+        <div className={cn("absolute top-3 right-3 z-10 flex", icons)}>
+          <Action size="icon" {...inspectorAction} pressed={inspecting} />
+        </div>
+      )}
       <main
         // Out of sight it stays loaded, such as a page that plays.
         hidden={!working || (narrow && inspecting)}
@@ -315,23 +317,38 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
         <section
           aria-label="Inspector"
           hidden={!inspecting}
-          className={cn("relative flex min-h-0 min-w-0 flex-col", narrow && "sheet rounded-b-xl")}
+          className={cn("flex min-h-0 min-w-0 flex-col", narrow ? "sheet rounded-b-xl" : "[--head-end:2.25rem]")}
           style={{ gridArea: narrow ? "work" : "inspector" }}
           onKeyDown={moveRows}
         >
           <Slot page={page} name="inspector" place={here}>
             {now.inspector}
           </Slot>
-          {!narrow && (
-            <Edge
-              label="Width of the inspector"
-              at="left"
-              width={inspector.width}
-              onWidth={(width) => setInspector({ ...inspector, width })}
-              onEnd={(width) => keepPanel("inspector", { ...inspector, width })}
-            />
-          )}
         </section>
+      )}
+      {sideButton && (sided || !inspecting || wide) && (
+        <Edge
+          label="Width of the side"
+          at="right"
+          className="inset-y-1.5"
+          style={{ left: sided ? side.width + 5 : -1 }}
+          state={side}
+          onMove={setSide}
+          onEnd={(next) => keep("side", next)}
+        />
+      )}
+      {(inspectorBeside || (wide && now.inspector)) && (
+        <Edge
+          label="Width of the inspector"
+          at="left"
+          className="inset-y-1.5"
+          style={{ right: inspectorBeside ? inspector.width + 5 : -1 }}
+          // Something chosen is let go by its own button, and in a middle width the side waits for its place.
+          fixed={chosen || !wide}
+          state={{ ...inspector, hidden: !inspectorBeside }}
+          onMove={setInspector}
+          onEnd={(next) => keep("inspector", next)}
+        />
       )}
       <Corner
         // In a narrow place it leaves the avatar of the HUD free where no dock does.

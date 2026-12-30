@@ -2,12 +2,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 import { PanelLeft } from "lucide-react"
-import { update } from "../adapters/baba.ts"
 import { Button } from "../ui/button.tsx"
 import { Screen, Side } from "../ui/screen.tsx"
 import type { Read } from "../ui/screen.tsx"
 import { Edge } from "./edge.tsx"
 import { keepPanel, panelState } from "./panels.ts"
+import type { PanelState } from "./panels.ts"
 import { usePath } from "./path.ts"
 import type { Named, Step } from "./path.ts"
 
@@ -53,11 +53,10 @@ export function Levels({ levels }: { levels: readonly Level[] }) {
   const root = useRef<HTMLDivElement>(null)
   const roomy = useRoomy(root)
   const [side, setSide] = useState(panelState("side"))
-  const { shown, now, last, leave, backFrom, place } = usePath(levels)
+  const { shown, now, last, end, backFrom, place } = usePath(levels)
   const host = roomy ? shown.findLastIndex((s) => s.side) : -1
   const beside = host >= 0
-  function hide(hidden: boolean) {
-    const next = { ...side, hidden }
+  function keep(next: PanelState) {
     keepPanel("side", next)
     setSide(next)
   }
@@ -66,7 +65,7 @@ export function Levels({ levels }: { levels: readonly Level[] }) {
     function press(e: KeyboardEvent) {
       if (e.defaultPrevented || e.key !== "b" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return
       e.preventDefault()
-      hide(!side.hidden)
+      keep({ ...side, hidden: !side.hidden })
     }
     window.addEventListener("keydown", press)
     return () => window.removeEventListener("keydown", press)
@@ -76,9 +75,11 @@ export function Levels({ levels }: { levels: readonly Level[] }) {
     <Button
       variant="ghost"
       size="icon"
+      // It stays here while the side comes and goes.
+      className="absolute top-1.5 left-1.5 z-20"
       hint={side.hidden ? "Show the side" : "Hide the side"}
       shortcut="mod+b"
-      onClick={() => hide(!side.hidden)}
+      onClick={() => keep({ ...side, hidden: !side.hidden })}
     >
       <PanelLeft />
     </Button>
@@ -94,7 +95,7 @@ export function Levels({ levels }: { levels: readonly Level[] }) {
       lead={
         beside ? (
           <>
-            {side.hidden && toggle}
+            {side.hidden && now.fill && <span className="size-8 shrink-0" />}
             {up && (
               <Button variant="ghost" className="min-w-0 shrink text-muted-foreground" onClick={up.onClick}>
                 <span className="truncate">{up.label}</span>
@@ -121,28 +122,32 @@ export function Levels({ levels }: { levels: readonly Level[] }) {
   return (
     <div
       ref={root}
-      className="grid h-full min-h-0 min-w-0 grid-rows-1"
+      className="relative grid h-full min-h-0 min-w-0 grid-rows-1"
       style={{ gridTemplateColumns: open ? `${side.width}px minmax(0, 1fr)` : "minmax(0, 1fr)" }}
     >
+      {beside && toggle}
       {open && of && (
-        <div className="relative min-w-0 bg-well">
+        <div className="min-w-0 bg-well">
           <Side
             title={of.title}
             back={backFrom(host)}
-            onTitle={last > host ? () => update(leave(host + 1)) : undefined}
-            end={toggle}
+            onTitle={last > host ? () => end(host + 1) : undefined}
             top={of.sideTop}
           >
             {of.side}
           </Side>
-          <Edge
-            label="Width of the side"
-            at="right"
-            width={side.width}
-            onWidth={(width) => setSide({ ...side, width })}
-            onEnd={(width) => keepPanel("side", { ...side, width })}
-          />
         </div>
+      )}
+      {beside && (
+        <Edge
+          label="Width of the side"
+          at="right"
+          className="inset-y-0"
+          style={{ left: open ? side.width - 4 : -2 }}
+          state={side}
+          onMove={setSide}
+          onEnd={keep}
+        />
       )}
       {/* A side with nothing open beside it leaves the place empty. */}
       <div className="min-h-0 min-w-0">{(!open || last > host || now.body) && screen}</div>

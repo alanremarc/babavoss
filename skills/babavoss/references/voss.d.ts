@@ -345,7 +345,7 @@ declare module "voss" {
 
   interface InspectorProps {
     title: string
-    /** Buttons at the end of the title. */
+    /** Buttons at the end of the title, before the one that hides the inspector. */
     actions?: ReactNode
     /** What stays above it, such as a `Segmented` between two inspectors. */
     top?: ReactNode
@@ -399,18 +399,6 @@ declare module "voss" {
     label: string
   }
 
-  /** Draws a panel. `close` dismisses it on a narrow screen and does nothing beside the document. */
-  type Panel = (close: () => void) => ReactNode
-  /** A document in the middle, a library beside it and an outline. On a narrow screen both move behind buttons. */
-  export function Reader(props: {
-    navigation: Panel
-    navigationLabel: string
-    compact?: boolean
-    outline?: Panel
-    outlineLabel?: string
-    toolbar: ReactNode
-    children: ReactNode
-  }): JSX.Element
   /** Links to the parts of a document. */
   export function JumpList(props: {
     id: string
@@ -874,7 +862,7 @@ declare module "voss" {
     /** Rows that share a heading stand together under it. */
     heading?: string
   }
-  /** Rows that stay beside what they open, such as in the navigation of a `Reader`. */
+  /** Rows that stay beside what they open. In the side of a page layout take `Rows` or a `Tree`. */
   export function Collection(props: {
     id: string
     title?: string
@@ -1172,6 +1160,8 @@ declare module "voss" {
     keep?: boolean
     /** Other fields that end with it, such as a search. */
     leave?: Patch
+    /** Ends an object that the baba keeps to itself and not in the address. */
+    close?: () => void
     /** The list it belongs to. Back leads there when the object was opened by its address alone. */
     list?: {
       title: string

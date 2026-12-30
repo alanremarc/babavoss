@@ -61,7 +61,7 @@ bun run new:baba examples/editorial/babas/explorer
 bun run check
 ```
 
-Edit the generated `main.tsx` and `views.json`, then reload. Restart the player once for a new folder. The default [levels](skills/babavoss/assets/levels/main.tsx) layout shows one object per screen, in one column that fits beside a chat. Append `reader` for a [document reader](skills/babavoss/assets/reader/main.tsx).
+Edit the generated `main.tsx` and `views.json`, then reload. Restart the player once for a new folder. The default [column](skills/babavoss/assets/column/main.tsx) layout shows one object at a time and fits beside a chat. Append `reader` for a [document reader](skills/babavoss/assets/reader/main.tsx).
 
 [Design system](http://127.0.0.1:7788/babavoss/design-system) shows every part running, with its code and its props. All of them are in one [type file](skills/babavoss/references/voss.d.ts). Own components, CSS and npm packages fit between the parts. A folder with an `index.html` is served as it is. See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md).
 
