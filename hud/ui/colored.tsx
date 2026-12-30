@@ -49,7 +49,7 @@ const looks: Record<Color, string> = {
   type: "text-code-type",
 }
 export function Colored({ parts }: { parts?: readonly Part[] }) {
-  if (!parts?.length) return " "
+  if (!parts?.length) return null
   return parts.map(({ text, color }, i) =>
     color ? (
       <span key={i} className={looks[color]}>

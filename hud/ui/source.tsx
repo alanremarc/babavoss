@@ -79,7 +79,7 @@ export function Source({
                   wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre"
                 )}
               >
-                <Colored parts={parts} />
+                {parts.length ? <Colored parts={parts} /> : " "}
               </span>
             </div>
           )

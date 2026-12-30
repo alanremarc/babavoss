@@ -295,7 +295,13 @@ declare module "voss" {
   }): JSX.Element
 
   /** Shows the unified diff of one file, as Git and GitHub write it. With `path` the code has its colors. */
-  export function Diff(props: { children: string; path?: string; className?: string }): JSX.Element
+  export function Diff(props: {
+    children: string
+    path?: string
+    /** The whole file as it is now. With it the lines between the changes open on a click. */
+    text?: string
+    className?: string
+  }): JSX.Element
 
   /** Shows a file in color. It fills the place it gets and scrolls in it. */
   export function Source(props: {
