@@ -1,5 +1,5 @@
 // What changed in a file, line by line, wrapped to the width it has.
-import { Fragment, memo, useImperativeHandle, useMemo, useRef, useState } from "react"
+import { Fragment, memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { Ref } from "react"
 import { UnfoldVertical } from "lucide-react"
 import { diffLines } from "../core/diff.ts"
@@ -32,6 +32,7 @@ export function Diff({
   children,
   path,
   text,
+  mark,
   className,
   ref,
 }: {
@@ -39,6 +40,8 @@ export function Diff({
   path?: string
   /** The whole file as it is now. With it the lines between the changes open on a click. */
   text?: string
+  /** A line of the file as it is now. It comes into view, and the lines around it open when they are folded. */
+  mark?: number
   className?: string
   /** Steps from change to change, such as from keys or a toolbar. */
   ref?: Ref<DiffHandle>
@@ -65,6 +68,19 @@ export function Diff({
     text !== undefined && lines.length > 0 && whole.length > last ? ([last + 1, whole.length] as const) : undefined
   // Both sides move by the same amount until the next change.
   const shift = (line?: DiffLine) => (line?.before ?? 0) - (line?.after ?? 0)
+
+  // A line between the changes is only there when its gap is open.
+  const hidden = lines.findIndex((l) => l.gap && mark !== undefined && mark >= l.gap[0] && mark <= l.gap[1])
+  const holds = hidden >= 0 ? hidden : rest && mark !== undefined && mark >= rest[0] ? -1 : undefined
+  useLayoutEffect(() => {
+    if (mark === undefined) return
+    if (holds !== undefined && text !== undefined && !gaps.includes(holds))
+      setOpened({ of: children, gaps: [...gaps, holds] })
+    root.current!.querySelector(`[data-now-line]`)?.scrollIntoView({ block: "center" })
+  }, [mark, children, text, gaps.length])
+  /** A file that is new or gone is all one color, which says nothing about a line. */
+  const plain =
+    !lines.some((l) => l.kind === "same") && new Set(lines.map((l) => l.kind).filter((k) => k !== "hunk")).size < 2
 
   // Lines that changed without one between them are one change.
   const changes = useMemo(() => {
@@ -102,7 +118,16 @@ export function Diff({
     if (gaps.includes(key))
       return whole
         .slice(gap[0] - 1, gap[1])
-        .map((parts, i) => <Line key={i} kind="same" before={gap[0] + i + by} after={gap[0] + i} parts={parts} />)
+        .map((parts, i) => (
+          <Line
+            key={i}
+            kind="same"
+            before={gap[0] + i + by}
+            after={gap[0] + i}
+            parts={parts}
+            marked={gap[0] + i === mark}
+          />
+        ))
     const count = gap[1] - gap[0] + 1
     const words = `${count.toLocaleString()} ${count === 1 ? "line" : "lines"}`
     const look = "flex w-full items-center gap-2 bg-accent px-3 py-0.5 text-left text-xs/5 text-muted-foreground"
@@ -153,6 +178,8 @@ export function Diff({
               parts={(line.kind === "removed" ? before : current)[i]}
               first={changes[i] !== undefined && changes[i] !== changes[i - 1]}
               now={now !== undefined && changes[i] === now}
+              marked={mark !== undefined && line.after === mark}
+              plain={plain}
             />
           ) : (
             line.gap && skipped(line.gap, i, shift(lines.slice(i).find((l) => l.kind === "same")), line.text)
@@ -173,6 +200,8 @@ const Line = memo(function Line({
   parts,
   first,
   now,
+  marked,
+  plain,
 }: Omit<DiffLine, "text" | "changed"> & {
   /** The characters that changed. */
   from?: number
@@ -182,6 +211,9 @@ const Line = memo(function Line({
   first?: boolean
   /** Whether it belongs to the change that a step led to. */
   now?: boolean
+  marked?: boolean
+  /** Leaves the color to the sign. */
+  plain?: boolean
 }) {
   const number = cn("text-right select-none", now ? "font-semibold text-foreground" : "text-subtle-foreground")
   return (
@@ -189,9 +221,11 @@ const Line = memo(function Line({
       data-line={after ?? before}
       data-change={first || undefined}
       data-now={now || undefined}
+      data-now-line={marked || undefined}
       className={cn(
         "grid grid-cols-[4.5ch_2.5ch_minmax(0,1fr)] pr-3 [contain-intrinsic-height:1.25rem] [content-visibility:auto] @xl:grid-cols-[5ch_5ch_2.5ch_minmax(0,1fr)]",
-        looks[kind]
+        !plain && looks[kind],
+        marked && "bg-warning/20"
       )}
     >
       <span aria-hidden className={cn(number, "hidden @xl:block")}>
@@ -201,7 +235,14 @@ const Line = memo(function Line({
         <span className="@xl:hidden">{after ?? before}</span>
         <span className="hidden @xl:inline">{after}</span>
       </span>
-      <span className="text-center text-muted-foreground select-none">{signs[kind]}</span>
+      <span
+        className={cn(
+          "text-center select-none",
+          !plain ? "text-muted-foreground" : kind === "added" ? "text-success" : "text-destructive"
+        )}
+      >
+        {signs[kind]}
+      </span>
       <span className="[overflow-wrap:anywhere] whitespace-pre-wrap">
         {to > from ? (
           <>

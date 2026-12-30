@@ -6,6 +6,11 @@ export interface MarkdownProps {
   children: string
   /** Draws a picture of the text by its address. Without it only its description shows, because a baba reaches no network. */
   picture?: (address: string, description: string) => ReactNode
+  /**
+   * What a link that is no web address does, such as opening a file by its path from the text. It stays plain text when
+   * this returns nothing.
+   */
+  link?: (address: string) => (() => void) | undefined
   /** Draws a code block, or leaves it to the usual form by returning nothing. `info` is what follows the three backticks. */
   block?: (code: string, info: string) => ReactNode
 }

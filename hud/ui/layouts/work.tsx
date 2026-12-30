@@ -25,9 +25,17 @@ export function Stage({
 }
 
 /** For what is read from top to bottom. Lead with `Section`, `Facts`, `Markdown` and `Rows`. */
-export function Document({ children }: { children?: ReactNode }) {
+export function Document({
+  top,
+  children,
+}: {
+  /** What stays above it, such as `FileTabs`. */
+  top?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <Layout name="Document">
+      {top && <div className="grid shrink-0 gap-1.5 px-1.5 pb-1">{top}</div>}
       <Pane className="avatar-room px-2">
         <div className="mx-auto grid w-full max-w-2xl gap-5 pt-1">
           {useContext(SlotPlace).heading}

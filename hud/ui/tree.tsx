@@ -9,6 +9,7 @@ import { cn } from "./cn.ts"
 import { Dot } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
 import { fileIcon } from "./file-icon.tsx"
+import { foldsOf, keepFolds } from "./folds.ts"
 import { ActionMenu, askMenu, asksMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { useWindow } from "./window.ts"
@@ -41,12 +42,14 @@ export function fileTree<T extends { path: string }>(
   return nestPaths(files, (file) => file.path).map(item)
 }
 
-/** What the person opened and closed, by tree, so that it is the same after its part left the screen. */
-const remembered = new Map<string, ReadonlyMap<string, boolean>>()
 const folded = new EventTarget()
 /** Closes every folder of a tree, such as from a button above it. */
 export function foldTree(id: string) {
   folded.dispatchEvent(new Event(id))
+}
+/** Opens folders of a tree, given from the outside in, and brings the last one into view once it is read. */
+export function openTree(id: string, folders: readonly string[]) {
+  folded.dispatchEvent(new CustomEvent(id, { detail: folders }))
 }
 type Line = { item: TreeItem; depth: number; open: boolean; above?: string; note?: string }
 
@@ -69,7 +72,7 @@ export function Tree({
   selected?: string
   /** Called for a thing that holds nothing, and for a folder that is a `place`. */
   onSelect: (id: string, item: TreeItem) => void
-  /** Called when a folder opens. Read its content here when `items` was empty. */
+  /** Called when a folder opens, and for one that is open from the start without content. Read its content here. */
   onOpen?: (id: string) => void
   /** How many levels are open at first. `true` opens all. */
   open?: number | true
@@ -78,7 +81,7 @@ export function Tree({
 }) {
   // An empty field of the address is nothing chosen.
   const selected = chosen || undefined
-  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(() => remembered.get(id) ?? new Map())
+  const [folds, setFolds] = useState(() => foldsOf(id))
   const [active, setActive] = useState(selected)
   const list = useRef<HTMLDivElement>(null)
   const typed = useRef({ text: "", at: 0 })
@@ -115,10 +118,23 @@ export function Tree({
   function fold(ids: readonly string[], open: boolean) {
     const next = new Map(folds)
     for (const key of ids) next.set(key, open)
-    remembered.set(id, next)
+    keepFolds(id, next)
     setFolds(next)
-    if (open) ids.forEach((key) => onOpen?.(key))
+    if (!open) return
+    for (const key of ids) {
+      asked.current.add(key)
+      onOpen?.(key)
+    }
   }
+  // A folder can also be open because it was when the person left, or because the chosen thing is in it.
+  const asked = useRef(new Set<string>())
+  useEffect(() => {
+    for (const { item, open } of lines) {
+      if (!open || item.items!.length || asked.current.has(item.id)) continue
+      asked.current.add(item.id)
+      onOpen?.(item.id)
+    }
+  }, [lines])
   function reveal(index: number) {
     // A search can leave no rows, and then there is no list.
     const pane = list.current?.closest<HTMLElement>(".pane")
@@ -142,18 +158,32 @@ export function Tree({
     setActive(line.item.id)
     reveal(lines.indexOf(line))
   }
+  const sought = useRef<string>(undefined)
   useEffect(() => {
-    const close = () => {
+    const at = lines.findIndex((l) => l.item.id === sought.current)
+    if (at < 0) return
+    sought.current = undefined
+    setActive(lines[at]!.item.id)
+    reveal(at)
+  }, [lines])
+  useEffect(() => {
+    const close = (e: Event) => {
+      if (e instanceof CustomEvent) {
+        const folders = e.detail as readonly string[]
+        sought.current = folders.at(-1)
+        fold(folders, true)
+        return
+      }
       const all = new Map<string, boolean>()
       const add = (items: readonly TreeItem[]) =>
         items.forEach((item) => item.items && (all.set(item.id, false), add(item.items)))
       add(items)
-      remembered.set(id, all)
+      keepFolds(id, all)
       setFolds(all)
     }
     folded.addEventListener(id, close)
     return () => folded.removeEventListener(id, close)
-  }, [id, items])
+  }, [id, items, folds])
   function choose({ item, open, note }: Line, arrow = false) {
     if (note) return
     setActive(item.id)

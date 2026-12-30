@@ -103,7 +103,7 @@ export function FileTabs({
                 className="flex h-full min-w-0 items-center gap-1.5 rounded-lg pl-2 text-sm outline-offset-[-2px]"
               >
                 <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className={cn("truncate", !kept && onKeep && "italic")}>{title}</span>
+                <span className={cn("truncate", !kept && onKeep && "pr-0.5 italic")}>{title}</span>
                 {detail && <span className="truncate text-xs text-subtle-foreground">{detail}</span>}
                 {mark && <Dot {...mark} />}
               </button>

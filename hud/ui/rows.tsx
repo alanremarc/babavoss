@@ -35,6 +35,7 @@ export function Rows({
   more = 0,
   onMore,
   menu,
+  long,
   pictures,
   children,
 }: {
@@ -47,6 +48,8 @@ export function Rows({
   onMore?: () => void
   /** Secondary actions on a row, by its `id`. */
   menu?: (id: string) => readonly MenuAction[]
+  /** Gives names two lines where they would have one, for names that are sentences, such as commits. */
+  long?: boolean
   /**
    * Stands the rows beside each other as pictures, for what is chosen by its look. It is the width of a picture divided
    * by its height. A `Strip` does it by itself.
@@ -72,7 +75,7 @@ export function Rows({
   const line = strip
     ? "flex gap-1.5"
     : pictures && cn("flex flex-wrap px-2.5 py-0.5", bias.dense ? "gap-1.5" : "gap-x-3 gap-y-3.5")
-  let shown = children
+  let shown = long ? <Bias value={{ ...bias, long }}>{children}</Bias> : children
   if (line)
     shown = (
       <div
@@ -136,7 +139,7 @@ export interface RowProps {
 }
 /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
 export function Row(props: RowProps) {
-  const { layout, dense, follow, pictures = layout === "Strip" } = useBias()
+  const { layout, dense, long, follow, pictures = layout === "Strip" } = useBias()
   const leave = useContext(Leave)
   const place = useRef<HTMLElement>(null)
   const { id, selected, pressed, onOpen } = props
@@ -148,7 +151,7 @@ export function Row(props: RowProps) {
   ) : layout === "Transcript" ? (
     <PassageRow {...props} />
   ) : (
-    <LineRow {...props} dense={!!dense} />
+    <LineRow {...props} dense={!!dense} long={!!long} />
   )
   const look = pictures
     ? "group/picture grid shrink-0 gap-1 rounded-lg text-left"
@@ -203,7 +206,8 @@ function LineRow({
   selected,
   onOpen,
   dense,
-}: RowProps & { dense: boolean }) {
+  long,
+}: RowProps & { dense: boolean; long: boolean }) {
   return (
     <>
       {picture ? (
@@ -222,8 +226,9 @@ function LineRow({
         {/* A name is often a sentence, and its end tells it from the next one. */}
         <span
           className={cn(
-            dense ? "truncate" : "[overflow-wrap:anywhere]",
-            onOpen && !dense && "line-clamp-2 font-medium",
+            dense && !long ? "truncate" : "[overflow-wrap:anywhere]",
+            onOpen && (!dense || long) && "line-clamp-2",
+            onOpen && !dense && "font-medium",
             selected && "font-medium"
           )}
           title={title}

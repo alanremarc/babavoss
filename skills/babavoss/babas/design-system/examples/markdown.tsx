@@ -1,10 +1,12 @@
 // Markdown in use
+import { useState } from "react"
 import { Markdown } from "voss"
 
 const notes = `
 ## Harbor, day 3
 
-The **pier** shots work. See the [call sheet](https://example.com/sheet).
+The **pier** shots work. See the [call sheet](https://example.com/sheet)
+and the [notes on light](light.md).
 
 - [x] Wide at dawn
 - [ ] Close-up of the rope
@@ -19,5 +21,6 @@ The **pier** shots work. See the [call sheet](https://example.com/sheet).
 `
 
 export default function Notes() {
-  return <Markdown>{notes}</Markdown>
+  const [opened, open] = useState("")
+  return <Markdown link={(path) => () => open(path)}>{opened ? `Opened \`${opened}\`` : notes}</Markdown>
 }

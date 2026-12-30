@@ -1,7 +1,7 @@
 // Tree in use
 import { Copy, FileSearch } from "lucide-react"
 import { useState } from "react"
-import { Tree, fileTree } from "voss"
+import { Tree, copy, fileTree } from "voss"
 
 const files = [
   { path: "scenes/harbor/dawn.md", lines: 12 },
@@ -22,7 +22,7 @@ export default function Files() {
       selected={file}
       onSelect={setFile}
       menu={(path) => [
-        { label: "Copy the path", icon: Copy, run: () => navigator.clipboard.writeText(path) },
+        { label: "Copy the path", icon: Copy, run: () => void copy(path) },
         { label: "Who uses it", icon: FileSearch },
       ]}
     />

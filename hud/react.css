@@ -62,6 +62,10 @@
     scrollbar-gutter: stable;
   }
 }
+/* The ground of a picture, seen where it is transparent. Black and white drawings both show on it. */
+@utility checkered {
+  background: repeating-conic-gradient(oklch(0.62 0 0) 0 25%, oklch(0.68 0 0) 0 50%) 0 0 / 1rem 1rem;
+}
 @utility pane {
   min-height: 0;
   min-width: 0;

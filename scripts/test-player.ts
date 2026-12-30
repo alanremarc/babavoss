@@ -629,6 +629,18 @@ try {
     await part("diff")
     await page.keyboard.press("n")
     await baba.locator("[data-change][data-now]").waitFor()
+    await part("markdown")
+    await baba.getByRole("button", { name: "notes on light" }).click()
+    await baba.getByText("Opened light.md").waitFor()
+    // A tree is as open as it was left, also after a reload.
+    await part("tree")
+    const lake = baba.getByRole("treeitem", { name: "lake" })
+    await lake.click()
+    await baba.getByRole("treeitem", { name: "night.md" }).waitFor()
+    await page.reload()
+    await baba.getByRole("treeitem", { name: "night.md" }).waitFor()
+    await lake.click()
+    await baba.getByRole("treeitem", { name: "night.md" }).waitFor({ state: "detached" })
     // A Split keeps the way beside the work, and shows one of them in a narrow place.
     const parted = baba.locator("[data-page-layout=Split]").first()
     await parted.locator("> aside").waitFor()

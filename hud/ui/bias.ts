@@ -12,6 +12,8 @@ export interface BiasOf {
   follow?: RefObject<boolean>
   /** Whether rows stand beside each other as pictures. */
   pictures?: boolean
+  /** Whether the names of rows are sentences, so that they take two lines beside the work too. */
+  long?: boolean
   /** Whether it is the value of a `Field`. */
   field?: boolean
 }

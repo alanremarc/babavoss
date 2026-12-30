@@ -273,7 +273,13 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
   ],
   Objects: [
     { id: "rows", title: "Rows", Example: Rows, code: rowsCode, names: ["Rows", "Row"] },
-    { id: "tree", title: "Tree", Example: Tree, code: treeCode, names: ["Tree", "TreeItem", "fileTree"] },
+    {
+      id: "tree",
+      title: "Tree",
+      Example: Tree,
+      code: treeCode,
+      names: ["Tree", "TreeItem", "fileTree", "foldTree", "openTree", "copy"],
+    },
     { id: "facts", title: "Facts", Example: Facts, code: factsCode, names: ["Facts"] },
     { id: "collection", title: "Collection", Example: Collection, code: collectionCode, names: ["Collection"] },
     { id: "jump-list", title: "JumpList", Example: JumpList, code: jumpListCode, names: ["JumpList"] },

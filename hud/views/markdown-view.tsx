@@ -37,7 +37,22 @@ function Quote({ children }: { children?: ReactNode }) {
 }
 
 /** The renderers read these from here, so what they draw keeps its state while the text around it changes. */
-const Own = createContext<Pick<MarkdownProps, "picture" | "block">>({})
+const Own = createContext<Pick<MarkdownProps, "picture" | "link" | "block">>({})
+function Anchor({ href, children }: { href: string; children?: ReactNode }) {
+  const open = useContext(Own).link?.(href)
+  return open ? (
+    <button
+      type="button"
+      title={href}
+      onClick={open}
+      className="inline text-left underline underline-offset-2 select-text"
+    >
+      {children}
+    </button>
+  ) : (
+    <span title={href}>{children}</span>
+  )
+}
 function Picture({ src, alt = "" }: { src: string; alt?: string }) {
   return (
     useContext(Own).picture?.(src, alt) ?? (
@@ -63,9 +78,8 @@ function Block({ node, children }: { node?: Node; children?: ReactNode }) {
 }
 
 const components: Components = {
-  // An address inside a repository leads nowhere from here.
   a: ({ href = "", children }) =>
-    /^https?:/.test(href) ? <Link href={href}>{children}</Link> : <span title={href}>{children}</span>,
+    /^https?:/.test(href) ? <Link href={href}>{children}</Link> : <Anchor href={href}>{children}</Anchor>,
   img: ({ src, alt }) => <Picture src={String(src)} alt={alt} />,
   // A drawn picture is a block, which a paragraph cannot hold.
   p: ({ node, children }) =>
@@ -80,7 +94,7 @@ const components: Components = {
 }
 const plugins = [gfm]
 
-export default function MarkdownView({ children, picture, block }: MarkdownProps) {
+export default function MarkdownView({ children, picture, link, block }: MarkdownProps) {
   return (
     <article
       className={`text-[0.875rem]/[1.65] select-text [overflow-wrap:anywhere]
@@ -95,7 +109,7 @@ export default function MarkdownView({ children, picture, block }: MarkdownProps
         [&_code]:font-mono [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-accent [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-[0.9em]
         [&_table]:w-full [&_table]:text-base [&_:is(td,th)]:min-w-24 [&_:is(td,th)]:border-b [&_:is(td,th)]:border-border-subtle [&_:is(td,th)]:py-1.5 [&_:is(td,th)]:pr-4 [&_:is(td,th)]:text-left [&_:is(td,th)]:align-top [&_:is(td,th)]:[overflow-wrap:break-word]`}
     >
-      <Own value={{ picture, block }}>
+      <Own value={{ picture, link, block }}>
         <ReactMarkdown skipHtml remarkPlugins={plugins} components={components}>
           {children}
         </ReactMarkdown>

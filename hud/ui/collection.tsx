@@ -50,7 +50,15 @@ export function SearchField({
   className,
 }: SearchProps & { className?: string }) {
   const [query, setQuery] = useState(search)
-  useEffect(() => setQuery(search), [search])
+  // What was typed comes back from the address a letter or two late, and is no news then.
+  const sent = useRef<string[]>([])
+  useEffect(() => {
+    const at = sent.current.indexOf(search)
+    if (at < 0) {
+      sent.current = []
+      setQuery(search)
+    } else sent.current.splice(0, at + 1)
+  }, [search])
   return (
     <label
       className={cn(
@@ -70,13 +78,14 @@ export function SearchField({
         className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-subtle-foreground pointer-coarse:text-[16px]"
         onChange={(e) => {
           setQuery(e.target.value)
+          if (e.target.value !== search) sent.current.push(e.target.value)
           onSearch(e.target.value)
         }}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
           const items = e.currentTarget
-            .closest("main, [role=dialog]")
-            ?.querySelectorAll<HTMLButtonElement>("[data-object]")
+            .closest("aside, main, [role=dialog]")
+            ?.querySelectorAll<HTMLElement>("[role=tree], [data-object]:not([role=treeitem])")
           if (!items?.length) return
           e.preventDefault()
           items[e.key === "ArrowDown" ? 0 : items.length - 1]?.focus()

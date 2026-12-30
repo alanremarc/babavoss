@@ -3,6 +3,7 @@ import { createElement } from "react"
 import { createRoot } from "react-dom/client"
 import type { ReactNode } from "react"
 import { voss } from "./adapters/baba.ts"
+import { restoreTrees } from "./views/folds.ts"
 import { restorePanels } from "./views/panels.ts"
 import { followAppearance } from "./ui/appearance.ts"
 import { Hints } from "./ui/controls.tsx"
@@ -32,6 +33,7 @@ export * from "./ui/diff.tsx"
 export * from "./ui/source.tsx"
 export * from "./ui/file-tabs.tsx"
 export * from "./ui/keys.ts"
+export * from "./ui/copy.ts"
 export * from "./ui/page.tsx"
 export * from "./ui/action.tsx"
 export * from "./views/markdown.tsx"
@@ -65,6 +67,6 @@ export function mount(view: ReactNode) {
   followAppearance()
   const root = createRoot(document.getElementById("root")!)
   void voss.ready
-    .then(restorePanels)
+    .then(() => Promise.all([restorePanels(), restoreTrees()]))
     .then(() => root.render(createElement(Hints, null, createElement(Safe, null, view))))
 }

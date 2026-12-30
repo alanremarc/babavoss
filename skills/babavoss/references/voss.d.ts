@@ -117,6 +117,8 @@ declare module "voss" {
     onMore?: () => void
     /** Secondary actions on a row, by its `id`. */
     menu?: (id: string) => readonly MenuAction[]
+    /** Gives names two lines where they would have one, for names that are sentences, such as commits. */
+    long?: boolean
     /**
      * Stands the rows beside each other as pictures, for what is chosen by its look. It is the width of a picture divided
      * by its height. A `Strip` does it by itself.
@@ -258,7 +260,11 @@ declare module "voss" {
     children?: ReactNode
   }): JSX.Element
   /** For what is read from top to bottom. Lead with `Section`, `Facts`, `Markdown` and `Rows`. */
-  export function Document(props: { children?: ReactNode }): JSX.Element
+  export function Document(props: {
+    /** What stays above it, such as `FileTabs`. */
+    top?: ReactNode
+    children?: ReactNode
+  }): JSX.Element
 
   interface InspectorProps {
     title: string
@@ -445,6 +451,8 @@ declare module "voss" {
     path?: string
     /** The whole file as it is now. With it the lines between the changes open on a click. */
     text?: string
+    /** A line of the file as it is now. It comes into view, and the lines around it open when they are folded. */
+    mark?: number
     className?: string
     /** Steps from change to change, such as from keys or a toolbar. */
     ref?: Ref<DiffHandle>
@@ -515,6 +523,9 @@ declare module "voss" {
    */
   export function useKeys(keys: Readonly<Record<string, (() => void) | false | undefined>>): void
 
+  /** Copies a text on a click or a key. Returns whether the browser allowed it. */
+  export function copy(text: string): boolean
+
   export interface PageHandle {
     /** Sends a message to the page. */
     send: (message: unknown) => void
@@ -556,6 +567,11 @@ declare module "voss" {
     children: string
     /** Draws a picture of the text by its address. Without it only its description shows, because a baba reaches no network. */
     picture?: (address: string, description: string) => ReactNode
+    /**
+     * What a link that is no web address does, such as opening a file by its path from the text. It stays plain text when
+     * this returns nothing.
+     */
+    link?: (address: string) => (() => void) | undefined
     /** Draws a code block, or leaves it to the usual form by returning nothing. `info` is what follows the three backticks. */
     block?: (code: string, info: string) => ReactNode
   }
@@ -852,6 +868,8 @@ declare module "voss" {
   >(files: readonly T[], more?: (file: T) => Partial<TreeItem>): TreeItem[]
   /** Closes every folder of a tree, such as from a button above it. */
   export function foldTree(id: string): void
+  /** Opens folders of a tree, given from the outside in, and brings the last one into view once it is read. */
+  export function openTree(id: string, folders: readonly string[]): void
   /** Shows nested things and opens them in place. It draws only what is in view, so it takes thousands. */
   export function Tree(props: {
     /** Names the tree, so that it stays unfolded as it was. */
@@ -861,7 +879,7 @@ declare module "voss" {
     selected?: string
     /** Called for a thing that holds nothing, and for a folder that is a `place`. */
     onSelect: (id: string, item: TreeItem) => void
-    /** Called when a folder opens. Read its content here when `items` was empty. */
+    /** Called when a folder opens, and for one that is open from the start without content. Read its content here. */
     onOpen?: (id: string) => void
     /** How many levels are open at first. `true` opens all. */
     open?: number | true
@@ -935,6 +953,8 @@ declare module "voss" {
       set(name: string, value: unknown): Promise<void>
     }
   }
+
+  let save: ((all: Record<string, [string, boolean][]>) => void) | undefined
 
   interface Step<View> {
     /** The fields of the address that name this object. The first level has none. */
