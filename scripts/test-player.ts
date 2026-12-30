@@ -475,6 +475,25 @@ try {
     await baba.getByText("Harbor", { exact: true }).waitFor()
     await writeFile(join(films, "films.json"), '["Harbor","North Ridge"]')
     await baba.getByText("Harbor, North Ridge", { exact: true }).waitFor()
+    // An answer shows although a newer read is still out, or changes in a row would hold the view back.
+    const overtaken = Promise.withResolvers<void>()
+    const newest = Promise.withResolvers<void>()
+    let reads = 0
+    await page.route("**/_/page/run", async (route) => {
+      if (route.request().postDataJSON().op === "invoke") {
+        if (++reads > 1) overtaken.resolve()
+        await (reads > 1 ? newest : overtaken).promise
+      }
+      await route.continue()
+    })
+    await writeFile(join(films, "films.json"), '["Harbor","North Ridge","Tide"]')
+    await page.waitForRequest((r) => r.url().endsWith("/_/page/run") && r.postDataJSON().op === "invoke")
+    await baba.evaluate(() => window.dispatchEvent(new Event("voss:changed")))
+    await baba.getByText("Harbor, North Ridge, Tide", { exact: true }).waitFor()
+    newest.resolve()
+    await page.unrouteAll({ behavior: "wait" })
+    await writeFile(join(films, "films.json"), '["Harbor","North Ridge"]')
+    await baba.getByText("Harbor, North Ridge", { exact: true }).waitFor()
     await baba.getByRole("button", { name: "Cut" }).click()
     const question = baba.getByRole("dialog", { name: "Cut it?" })
     await question.getByRole("button", { name: "Cut" }).click()

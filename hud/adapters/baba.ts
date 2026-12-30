@@ -179,6 +179,8 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
   const read = useEffectEvent(async () => (load as () => Promise<T>)())
   const staleAt = useRef(Infinity)
   const again = useRef(false)
+  const asked = useRef(0)
+  const shown = useRef(0)
   const changed = useEffectEvent(() => {
     outdated.add(name)
     setReload((n) => n + 1)
@@ -207,9 +209,16 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
     const timer = setTimeout(() => setResult((old) => ({ ...old, waiting: true })), 180)
     async function fetchResource() {
       const before = saves
+      const turn = ++asked.current
       try {
         const data = await read()
-        if (!current) return
+        // Changes that follow each other closely would otherwise hold the view back until they end.
+        if (!current) {
+          if (turn < shown.current || before !== saves) return
+          shown.current = turn
+          return setResult((old) => (old.key === key && old.busy ? { ...old, data, error: undefined } : old))
+        }
+        shown.current = turn
         // Once only, or a slow read beside somebody who types would never arrive.
         again.current = before !== saves && !again.current
         if (again.current) return setReload((n) => n + 1)
