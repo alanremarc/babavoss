@@ -27,9 +27,10 @@ declare module "voss" {
     busy: boolean
     waiting: boolean
   }
-  /** Reads data and reads it again when `key` changes or a watched file does. `busy` is every read, `waiting` one slow enough to show. */
+  /** Reads data and reads it again when `key` changes or a watched file does. `busy` is every read, `waiting` one slow enough to show.
+   * Nothing is read while `load` is missing, as in `useResource(id && (() => tools.films.read({ id })), id)`. */
   export function useResource<T>(
-    load: () => Promise<T>,
+    load: (() => Promise<T>) | "" | false | null | undefined,
     key?: string
   ): {
     data: T | undefined
@@ -244,6 +245,9 @@ declare module "voss" {
     ratio?: number
     className?: string
   }): JSX.Element
+
+  /** Shows the unified diff of one file, as Git and GitHub write it. */
+  export function Diff(props: { children: string; className?: string }): JSX.Element
 
   /** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
   export function Action(

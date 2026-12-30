@@ -84,11 +84,13 @@ export interface Resource<T> {
   busy: boolean
   waiting: boolean
 }
-/** Reads data and reads it again when `key` changes or a watched file does. `busy` is every read, `waiting` one slow enough to show. */
-export function useResource<T>(load: () => Promise<T>, key = "default") {
+/** Reads data and reads it again when `key` changes or a watched file does. `busy` is every read, `waiting` one slow enough to show.
+ * Nothing is read while `load` is missing, as in `useResource(id && (() => tools.films.read({ id })), id)`. */
+export function useResource<T>(load: (() => Promise<T>) | "" | false | null | undefined, key = "default") {
   const [reload, setReload] = useState(0)
-  const [result, setResult] = useState<Resource<T>>({ key, busy: true, waiting: false })
-  const read = useEffectEvent(load)
+  const wanted = !!load
+  const [result, setResult] = useState<Resource<T>>({ key, busy: wanted, waiting: false })
+  const read = useEffectEvent(async () => (load as () => Promise<T>)())
   const staleAt = useRef(Infinity)
   useEffect(() => {
     function resume() {
@@ -105,6 +107,7 @@ export function useResource<T>(load: () => Promise<T>, key = "default") {
   useEffect(() => {
     let current = true
     staleAt.current = Infinity
+    if (!wanted) return setResult({ key, busy: false, waiting: false })
     setResult((old) =>
       old.key === key && old.busy
         ? old
@@ -132,8 +135,8 @@ export function useResource<T>(load: () => Promise<T>, key = "default") {
       current = false
       clearTimeout(timer)
     }
-  }, [key, reload])
-  const state: Resource<T> = result.key === key ? result : { key, busy: true, waiting: false }
+  }, [key, reload, wanted])
+  const state: Resource<T> = result.key === key ? result : { key, busy: wanted, waiting: false }
   return {
     data: state.data,
     error: state.error,

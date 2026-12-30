@@ -2,12 +2,14 @@
 
 ## Start
 
-```sh
-bun run new:baba examples/editorial/babas/explorer
-bun run check
-```
+| | In the repository of Voss | In another repository |
+| --- | --- | --- |
+| New baba | `bun run new:baba examples/<package>/babas/<name>`, with `reader` at the end for documents | Copy `assets/levels` or `assets/reader` of this skill to `skills/<package>/babas/<name>` and set the `id` of its screens |
+| Its tools | `bun run build:tools --checkout examples/<package>` | From the repository of Voss, `bun run build:tools --grant …`, as [the browser contract](browser.md) says |
+| Types | `bun run check` | `tsc` with the configuration below |
+| Tests | `bun run build:player`, `bun run test:player` | A script with Playwright against a private Voss |
 
-The command copies a working example with one screen per object. Append `reader` for documents. In another repository, copy `assets/levels` or `assets/reader` from this skill to a new `skills/<package>/babas/<name>` and set the `id` of its screens. Then restart Voss once.
+Restart Voss for a new folder or a new grant. A changed baba only needs a reload.
 
 ## Compose
 
@@ -30,7 +32,7 @@ A failing part shows its message and the rest of the screen stays. Wrap a risky 
 
 ## Check types
 
-Voss removes types without checking them. In the repository of Voss run `bun run check`. Elsewhere add `typescript`, `@types/react` and `lucide-react` as development packages and a `tsconfig.json` that includes the type file of this skill, then run `tsc`.
+Voss removes types without checking them. In another repository add `typescript`, `@types/react` and `lucide-react` as development packages and a `tsconfig.json` that includes the type file of this skill, then run `tsc`.
 
 ```json
 {
@@ -61,4 +63,4 @@ Keep the primary action available directly. Right-click and Shift+F10 act on the
 
 To look at a baba, start a private Voss beside the managed one with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0 ./dist/voss serve`. It prints its address. Choose **Use an access token** and enter the content of `voss.token` in that data directory. Without real data, make up objects with dates relative to today, including a late one, an empty one and one with a long name.
 
-Run `bun run build:player`, `bun run check` and `bun run test:player`. Verify direct links, Back, an unavailable selection, keyboard navigation, loading and interrupted edits. Take screenshots with a `deviceScaleFactor` of 1 and wait for a frame after a change, because the frame of a baba paints later than the page. Look at every screen at 400 px beside a chat, then at desktop, 320px and 390px widths in both palettes with scrollbars visible.
+Verify direct links, Back, an unavailable selection, keyboard navigation, loading and interrupted edits. Take screenshots with a `deviceScaleFactor` of 1 and wait for a frame after a change, because the frame of a baba paints later than the page. Look at every screen at 400 px beside a chat, then at desktop, 320px and 390px widths in both palettes with scrollbars visible.

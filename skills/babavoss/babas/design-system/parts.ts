@@ -32,6 +32,8 @@ import Markdown from "./examples/markdown.tsx"
 import markdownCode from "./examples/markdown.tsx?raw"
 import Code from "./examples/code.tsx"
 import codeCode from "./examples/code.tsx?raw"
+import Diff from "./examples/diff.tsx"
+import diffCode from "./examples/diff.tsx?raw"
 import Safe from "./examples/safe.tsx"
 import safeCode from "./examples/safe.tsx?raw"
 import Rows from "./examples/rows.tsx"
@@ -145,6 +147,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "prose", title: "Prose", Example: Prose, code: proseCode, names: ["Prose"] },
     { id: "markdown", title: "Markdown", Example: Markdown, code: markdownCode, names: ["Markdown"] },
     { id: "code", title: "Code", Example: Code, code: codeCode, names: ["Code"] },
+    { id: "diff", title: "Diff", Example: Diff, code: diffCode, names: ["Diff"] },
     { id: "safe", title: "Safe", Example: Safe, code: safeCode, names: ["Safe"] },
   ],
   Objects: [

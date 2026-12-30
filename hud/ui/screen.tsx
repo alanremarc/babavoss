@@ -214,7 +214,12 @@ export function Row({
   )
   if (!onOpen)
     return (
-      <div className="flex min-h-7 items-baseline gap-4 px-2.5 py-1 text-base select-text">
+      <div
+        className={cn(
+          "flex items-center gap-4 px-2.5 text-base select-text",
+          detail ? "min-h-11 py-1" : "min-h-8.5 py-1.5"
+        )}
+      >
         {text}
         {fact}
       </div>

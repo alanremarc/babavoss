@@ -33,7 +33,7 @@ A folder with an `index.html` is served as it is, together with public files und
 
 ## Tools
 
-Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. A handler receives the validated input and a read-only snapshot. Use `none`, `directory`, `tracked` with literal roots and a suffix, `github` with a fixed repository and GET endpoint, or `command`.  An observer can name an empty-input read and select another with `observeWhen`. Commands, audit history, retention, sealed data, agent threads and notes need separate grants. Keep writes out of observers.
+Declare operations in `tools/index.ts` at the skill root using `tool` and `Package` from `@voss/tools`. Each `group.method` declares input, output, source and permitted callers. The source is almost always a `command`, a program of the project. `tracked` reads files that Git knows, `github` one fixed GET endpoint and `directory` the installed babas. Their handler receives the input and a read-only snapshot. A `command` needs a grant of its own.
 
 Only build reviewed skill code. The build imports the authoring module with local privileges. Run these in the checkout of Voss, then restart Voss:
 
@@ -74,30 +74,14 @@ A `command` source is the way to data that only code of the project can reach.
 - A picture or a sound travels as a `data:` address in the result, for `Preview`. A run gives at most 5 MB, so the file has at most 3.5 MB.
 - `VOSS_CALLER` is `baba` or `cli`, which tells a person from an agent.
 - Set `write: true` when it changes something. A run has 30 seconds and 5 MB.
-- `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh. Name the narrowest folders, 50,000 files at most.
+- `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh. Name the narrowest folders, 50,000 files at most. It sees neither `.git` nor files outside the checkout.
 
-## Direct SDK access
+## Without the framework
 
-```js
-await voss.ready
-function render() {
-  const frame = voss.frame.current()
-  const topic = frame.topic ?? "all"
-  document.querySelector("output").textContent = String(topic)
-  voss.hud.describe({ title: "Topic · " + topic }, frame)
-}
-voss.frame.subscribe(render)
-render()
-```
+A page with its own `index.html` loads `/_/sdk.js` and calls `voss` directly, as [voss.d.ts](voss.d.ts) declares it. It renders after `await voss.ready` and on every `voss.frame.subscribe`, because one document serves every open view. It names each view with `voss.hud.describe({ title }, frame)`.
 
-The document stays loaded while its baba is open, and one document serves every open view of it. Subscribe to the frame and render what it says each time. Voss shows a view once the calls made on arrival have answered, so request what the first screen needs right away and leave slower extras for later. Refresh older data on the window event `voss:resume`.
+These work in every baba:
 
-An optional `views.json` next to the page gives Home named entry points. Each entry has a title and query fields for this baba. For example, `[{"title":"All articles","query":""},{"title":"Art","query":"topic=art"}]`.
-
-- Give a view a short, recognizable name with `voss.hud.describe({title}, frame)`. Prefer the selected object or the query that leads to it. Keep private text and credentials out of descriptions.
-- `voss.frame.update({ topic: "art", selected: ["12", "47"], focus: null })` changes the address. Null removes a key. Use a second argument of `{ replace: true }` during continuous gestures.
-- `voss.open(url)` opens another baba. An address of another site opens in a new tab, on a click. The HUD can copy the current URL.
-- `voss.storage.get(key)` and `voss.storage.set(key, value)` hold private preferences. Keys consist of letters, digits, dot, underscore and hyphen.
-- Use the typed client for the tools of a package. The embedded Home document alone uses `voss.host` to access private player controls. Surface denials and conflicts inline.
-
-A private sibling `baba.js` can define a synchronous `function observe(frame, source)` returning `{title, attention: []}`. Each attention entry carries a stable key, reason and root-relative baba URL. The host supplies a read-only snapshot for registered sources. With no source the input is null. A refresh starts from scratch. It is never served.
+- `voss.storage.get(key)` and `voss.storage.set(key, value)` hold private preferences.
+- `views.json` gives Home named entry points: `[{ "title": "Art", "query": "topic=art" }]`.
+- `baba.js` with a synchronous `function observe(frame, source)` returns `{ title, attention: [{ key, reason, url }] }` for pins that report a change. Its `source` is an empty-input read that names it as observer. It is never served.

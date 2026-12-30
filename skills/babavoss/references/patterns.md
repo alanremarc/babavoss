@@ -11,17 +11,6 @@ Settle the [objects](objects.md) first. Then write one sentence with a real obje
 | Write or revise one object | Reader with editing controls | Draft, selection, save state |
 | Compare two revisions | One shared comparison table | Left and right IDs, corresponding rows |
 
-## Choose a starting point
-
-From the repository root, run **one** command with a fresh destination. Each creates a complete example.
-
-```sh
-bun run new:baba examples/editorial/babas/projects
-bun run new:baba examples/editorial/babas/guide reader
-```
-
-Replace the sample objects, named views and resource binding. Keep the existing layout until the working path shows a reason to change it. Outside this checkout, see [conventions](conventions.md).
-
 ## Open one level at a time
 
 Use the [levels starter](../assets/levels/main.tsx). `Levels` shows one object in one column of at most 576 px, at every width. It takes one entry per object, from the first screen down.
@@ -37,36 +26,44 @@ Use the [levels starter](../assets/levels/main.tsx). `Levels` shows one object i
 
 Diagnostics is built this way.
 
+## Run something slow
+
+A check of everything takes seconds, and its result should survive Back, a copied link and a reload. Put the request in the address and read from it:
+
+```tsx
+const checked = field(frame, "checked")
+const checks = useResource(checked && (() => tools.films.check()), checked)
+// <Button onClick={() => update({ checked: "all" })}>Check all</Button>
+```
+
+Read it above the levels, so that every level has the result. A watched file that changes runs it again. An `Action` is for work with an effect, which must run once.
+
+## Share a file with an agent
+
+An agent can write while the person types. Send what the text said when the person began, compare it in the program, and write nothing when it differs:
+
+```ts
+if (input.wasTitle !== undefined && input.wasTitle !== film.title) return { saved: false, changed: { title: film.title } }
+```
+
+Return the `changed` part from `save` of a `Form`, which then shows both texts. Write the file whole to a temporary name and rename it, so that nobody reads half of it. Name it in `watch`.
+
 ## Read and cite
 
-Use the [reader starter](../assets/reader/main.tsx). The toolbar identifies the current document. Give its name the flexible space and reserve room for actions. In a narrow toolbar use a short unique name. Fifteen files might all be named SKILL.md.
+Use the [reader starter](../assets/reader/main.tsx) when the person needs the text around a passage. Promptware is built this way.
 
-- Pass a function to `Reader.navigation` that renders a `Collection`. Add a `SearchField` above it when the list is long. Keep search state outside the panel.
-- Put a `JumpList` inside a `Scroll` in `outline`. Each item has an id, title and optional nested flag. Use separate lists for sections and related documents. Omit the outline when neither is useful.
-- Both panel functions receive `close`. Call it on a completed selection. It dismisses a compact dialog and leaves a desktop rail in place. Filtering inside a dialog keeps it open.
-- Make the child a `Scroll` with a `Prose` inside. It sets the measure, the size and the leading.
-- When Read and Source show the same work, use one `Segmented` control and the same selection. In Promptware, an outline click and a numbered line share a source coordinate. Scroll changes the outline highlight locally. Only an explicit choice adds a history entry.
+- `Reader.navigation` renders a `Collection`, and `outline` a `JumpList` inside a `Scroll`. Both get `close`. Call it when a selection is complete. Omit the outline when it does not help.
+- The child is a `Scroll` with a `Prose` inside. Below 1120 px the contents move into the toolbar, below 800 px the collection follows.
+- Point at a passage by a stable ID from the source, and by a line only when the file itself is the reference. When the ID is gone, say so.
+- Scrolling changes the outline highlight. Only an explicit choice changes the address.
 
-For a passage below a heading, prefer a stable paragraph ID from the source. Provide a keyboard-accessible action beside the paragraph to select it. Keep the text selectable. Use a one-based line only when the file itself is the reference. Reopen the link against a changed document and show an unavailable target if the ID is gone.
+## Less common work
 
-Choose search scope from the question. “Which report?” can use titles and identifiers. “Where does it say that?” needs full text with visible matches. A public filter can replace the current URL entry while typing. Keep sensitive queries local. Clear the old passage when selecting another document.
-
-When the reader is narrower than 1120 px, Contents moves into the toolbar. Below 800 px the collection follows. The document stays mounted. Try resizing with a paragraph selected, then returning through Back.
-
-## Triage and monitor
-
-When going through many records, let one identifier connect the row, the URL and the detail. Beside a chat the list and the object take turns, as in levels. On a wide screen a `Reader` keeps the `Collection` in view. Use a short title, one distinguishing attribute and an optional `Status`. Give a row a `heading` when a day or a state separates the list better than a filter would. Put the most frequent action in the toolbar and secondary actions in the `menu` of the row.
-
-For a changing feed, give “Latest” and an explicit ID different meanings. Latest may advance. A selected run stays fixed even if it leaves the sample. Show the previous result while refreshing the same resource. Test a new run arriving during inspection of a failure. When nothing is wrong, say so in one line and leave the space empty.
-
-## Edit continuously
-
-Start with Reader when changing documents is occasional. Use the toolbar for Save and a fixed-width state label. Put the actual editor in the central pane and optional properties in the outline. Keep the draft and revision above the panels. Closing a panel or refreshing evidence must leave the caret and unsaved content intact. Moving to another object saves the draft. A failed save keeps the person on it. Report pending work through `voss.hud.dirty`. On conflict keep both versions available until the author chooses. Test a failed save followed by switching views.
-
-## Compare peers
-
-When the decision depends on differences, put both values on the same row. Use two labelled `Select` controls above a single scrolling table. Prefer one shared scroll position to independent panes that drift apart. In narrow widths stack each pair under its attribute. Keep the order and names of both objects visible. For a single pair omit library navigation entirely. Frame both IDs, and verify that swapping them twice restores the comparison.
+- **Going through many records:** Beside a chat the list and the object take turns, as in levels. On a wide screen a `Reader` keeps the `Collection` in view, with the most frequent action in the toolbar.
+- **Changing evidence:** “Latest” may advance. An opened ID stays, even when it leaves the list.
+- **Editing one long text:** The editor stands in the middle of a `Reader`, its draft in `useDraft`. Moving to another object saves it. A failed save keeps the person there.
+- **Comparing two:** Both values stand on the same row of one `Table`, under two labelled `Select` controls. On a narrow screen each pair stacks under its attribute.
 
 ## Before handoff
 
-Open a direct link with an empty history. Identify the selected object, its parent and the next action without reading explanatory copy. Repeat by keyboard, with a missing target, and on a phone. Compare the geometry before and after a filter returns zero results. Where a user needs to reread, preserve position. Where the object changes, reset to the new target.
+Open a direct link with an empty history. Identify the object, its parent and the next action without explanatory copy. Repeat by keyboard and with a missing object.
