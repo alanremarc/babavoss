@@ -8,7 +8,7 @@
 
 Give your agent the [voss-install skill](skills/voss-install/SKILL.md) and ask **“Install Baba Voss.”** The agent downloads the matching release, verifies its checksum, installs the player and user skills, registers login startup and returns a working HUD link. Approve your own browser on the desktop. Installation requires no Go, Bun or project checkout. Linux uses systemd and Zenity. macOS uses a per-user LaunchAgent.
 
-The installer needs a release containing `voss-<os>-<arch>` and `checksums.txt`. The release also ships `voss-install.tar.gz` for agents without the skill. Before the first release, developers can run `bash scripts/package-voss.sh` after installing build dependencies and point `VOSS_RELEASE_DIR` at the resulting `dist/voss-release` directory. The existing website installer targets the legacy session software.
+The installer needs a release containing `voss-<os>-<arch>` and `checksums.txt`. The release also ships `voss-install.tar.gz` for agents without the skill. To install an unreleased build, developers can run `bash scripts/package-voss.sh` after installing build dependencies and point `VOSS_RELEASE_DIR` at the resulting `dist/voss-release` directory. The existing website installer targets the legacy session software.
 
 A fresh instance can be empty. Ask the agent to register a trusted project under a short scope like `atlas`, or to add a personal baba. `~/.local/bin/voss list` shows URLs from any directory. Each project supplies browser-ready applications. Registering a project does not grant the checkout-specific resource access used by the examples below.
 
