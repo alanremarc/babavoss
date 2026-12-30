@@ -21,7 +21,7 @@ echo "backup: $backup"
 
 "$bin" update
 version=$("$bin" version | awk '{print $2}')
-published=$(gh release download "v$version" -p checksums.txt -O - | awk '/linux-amd64$/ {print $1}')
+published=$(gh release download "v$version" -p checksums.txt -O - | awk '$2 == "babavoss-linux-amd64" {print $1}')
 [[ $(sha256sum "$bin" | cut -d' ' -f1) == "$published" ]] || { echo "the binary is not the published one"; exit 1; }
 
 for _ in $(seq 100); do
