@@ -2,6 +2,7 @@
 import { Component } from "react"
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react"
 import { cn } from "./cn.ts"
+import type { DotMark } from "./dot.tsx"
 import { Heading } from "./heading.tsx"
 
 export type Gap = "none" | "xs" | "sm" | "md" | "lg" | "xl"
@@ -73,17 +74,20 @@ export function Grid({ gap = "sm", min = 160, className, style, ...rest }: Box &
 /** A titled part of a screen. Its content lines up with the text of the rows around it. */
 export function Section({
   title,
+  mark,
   action,
   className,
   children,
   ...rest
 }: ComponentProps<"section"> & {
+  /** A dot after the title that says how things stand with this part. */
+  mark?: DotMark
   /** A control for this part, such as a small icon button, at the end of its title. */
   action?: ReactNode
 }) {
   return (
-    <section aria-label={title} className={cn("min-w-0 px-2.5", className)} {...rest}>
-      {title && <Heading title={title} action={action} className="pb-1.5" />}
+    <section aria-label={title} className={cn("min-w-0 px-2.5 [&_[data-slot=facts]]:px-0", className)} {...rest}>
+      {title && <Heading title={title} mark={mark} action={action} className="pb-1.5" />}
       {children}
     </section>
   )

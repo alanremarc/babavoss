@@ -1,4 +1,5 @@
 // Time as a line of parts, each as long as it takes.
+import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { dotTones } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
@@ -17,9 +18,15 @@ export function Timeline({
   /** Called with the part and the moment in the whole. */
   onSeek: (id: string, at: number) => void
 }) {
+  // Over the pictures of a strip it is a thin line.
+  const thin = useBias().layout === "Strip"
   const starts = parts.map((_, i) => parts.slice(0, i).reduce((sum, part) => sum + part.length, 0))
   return (
-    <div role="group" aria-label={label} className="flex h-7 min-w-0 flex-1 items-center gap-0.5">
+    <div
+      role="group"
+      aria-label={label}
+      className={cn("flex min-w-0 flex-1 items-center gap-0.5", thin ? "h-4" : "h-7")}
+    >
       {parts.map(({ id, title, length, mark }, i) => {
         const from = starts[i]!
         const done = Math.min(Math.max((at - from) / length, 0), 1)
@@ -40,7 +47,12 @@ export function Timeline({
               onSeek(id, from + share * length)
             }}
           >
-            <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-accent group-hover/part:bg-input">
+            <span
+              className={cn(
+                "absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-accent group-hover/part:bg-input",
+                thin ? "h-1" : "h-1.5"
+              )}
+            >
               <span className="block h-full bg-foreground" style={{ width: done * 100 + "%" }} />
             </span>
             {mark && (

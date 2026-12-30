@@ -120,7 +120,8 @@ export function Tree({
     if (open) ids.forEach((key) => onOpen?.(key))
   }
   function reveal(index: number) {
-    const pane = list.current!.closest<HTMLElement>(".pane")
+    // A search can leave no rows, and then there is no list.
+    const pane = list.current?.closest<HTMLElement>(".pane")
     if (!pane || index < 0) return
     const top = list.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top + index * height
     if (top < 0) pane.scrollTop += top

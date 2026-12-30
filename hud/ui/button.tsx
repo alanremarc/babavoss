@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cva } from "class-variance-authority"
+import { ChevronDown } from "lucide-react"
 import { Slot } from "radix-ui"
 import { useBias } from "./bias.ts"
 import { Hint } from "./controls.tsx"
@@ -15,7 +16,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/80",
         outline:
-          "border-border hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-input/30",
+          "border-border hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:text-foreground dark:not-aria-pressed:bg-input/30",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground dark:not-aria-pressed:hover:bg-muted/50",
       },
@@ -32,7 +33,7 @@ const buttonVariants = cva(
 )
 
 export interface ButtonProps extends React.ComponentProps<"button"> {
-  /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. */
+  /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. As the only thing in a `Field` of properties it looks like the value it changes. */
   variant?: "default" | "outline" | "ghost"
   size?: "default" | "sm" | "icon" | "icon-sm"
   /** Stands before the words. In a bar and a dock it stands alone, and the words move into the tooltip. */
@@ -60,11 +61,12 @@ function Button({
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button"
-  const { layout } = useBias()
+  const { layout, field } = useBias()
+  const value = layout === "Properties" && !!field && !chosen && !sized && !Icon && !asChild
   const bar = layout === "Bar" || layout === "Strip" || layout === "Transport"
   const alone = !!Icon && bar && !sized
   const variant =
-    chosen ?? (bar || sized?.startsWith("icon") ? "ghost" : layout === "Properties" ? "outline" : "default")
+    chosen ?? (value || bar || sized?.startsWith("icon") ? "ghost" : layout === "Properties" ? "outline" : "default")
   const size = sized ?? (alone ? "icon" : layout === "Properties" ? "sm" : "default")
   const hint = said ?? (alone && typeof children === "string" ? children : undefined)
 
@@ -76,7 +78,11 @@ function Button({
       // An icon says nothing by itself, so its hint is its name.
       aria-label={size?.startsWith("icon") ? hint : undefined}
       aria-pressed={pressed}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(
+        buttonVariants({ variant, size }),
+        value && "-mx-2 h-7 w-fit max-w-[calc(100%+1rem)] justify-start gap-1.5 rounded-lg px-2 text-sm/5 font-normal",
+        className
+      )}
       {...props}
     >
       {/* A child that gets the look has to stay the only one. */}
@@ -85,7 +91,8 @@ function Button({
       ) : (
         <>
           {Icon && <Icon />}
-          {!alone && children}
+          {value ? <span className="truncate">{children}</span> : !alone && children}
+          {value && !!props["aria-haspopup"] && <ChevronDown aria-hidden className="text-subtle-foreground" />}
         </>
       )}
     </Comp>

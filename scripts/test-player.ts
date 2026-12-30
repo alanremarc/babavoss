@@ -180,17 +180,23 @@ await writeFile(
   join(stagePackage, "babas", "cut", "main.tsx"),
   `// A page of another server as the work of a Studio, with something wrong in the dock on request.
 import { useState } from "react"
-import { Field, Input, List, Outline, Page, Properties, Row, Rows, Stage, Strip, Studio, Tree, field, mount, update, useFrame } from "voss"
+import { Button, Field, Input, List, Outline, Page, Properties, Row, Rows, Stage, Strip, Studio, Tree, field, mount, update, useDraft, useFrame } from "voss"
 function Cut() {
   const frame = useFrame()
+  const [find, setFind] = useState("")
+  const [place, setPlace] = useState("Harbor")
+  const [draft, keep, , { changed, saved }] = useDraft("place", place)
   const [loads, setLoads] = useState(0)
   const rows = <Rows>{["dawn", "noon"].map((id) => <Row key={id} id={id} title={id} selected={id === field(frame, "shot")} onOpen={() => update({ shot: id })} />)}</Rows>
   return <Studio id="project/stage/cut" levels={[
-    { show: () => ({ title: "Harbor", side: <Outline><Tree id="cut" label="Scenes" items={[{ id: "rope", title: "The rope" }]} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
+    { show: () => ({ title: "Harbor", side: <Outline top={<Input aria-label="Find" value={find} onChange={(e) => setFind(e.target.value)} />}><Tree id="cut" label="Scenes" empty="Nothing found" items={[{ id: "rope", title: "The rope" }].filter((s) => s.title.includes(find))} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
     { fields: ["scene"], leave: { shot: null }, show: () => ({ title: "The rope", detail: "loaded " + loads,
-      work: <Stage><Page title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onLoad={() => setLoads((n) => n + 1)} /></Stage>,
-      inspector: <Properties title="Shot"><Field label="Place"><Input defaultValue="Harbor" /></Field></Properties>,
+      actions: <Button onClick={() => update({ view: field(frame, "view") ? null : "takes", take: null })}>Takes</Button>,
+      work: field(frame, "view") && <List><Rows>{["one", "two"].map((id) => <Row key={id} id={id} title={"Take " + id} selected={id === field(frame, "take")} onOpen={() => update({ take: id })} />)}</Rows></List>,
+      stage: <Stage><Page title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onLoad={() => setLoads((n) => n + 1)} /></Stage>,
+      inspector: <Properties title="Shot" actions={changed && <Button onClick={() => { saved(); setTimeout(() => setPlace(draft), 50) }}>Save</Button>}><Field label="Place"><Input value={draft} onChange={(e) => keep(e.target.value)} /></Field></Properties>,
       dock: field(frame, "wrong") ? <List>{rows}</List> : <Strip>{rows}</Strip> }) },
+    { fields: ["take"], show: () => ({ title: "Take", beside: true, inspector: <Properties title={"About " + field(frame, "take")} /> }) },
   ]} />
 }
 mount(<Cut />)
@@ -548,6 +554,36 @@ try {
     await baba.getByRole("button", { name: "Back to Harbor" }).click()
     await page.waitForURL("**/studio-18/cut")
     assert.equal(await baba.getByRole("tree").evaluate((tree) => tree === document.activeElement), true)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // A search that leaves nothing keeps the tree, and a saved draft stays until the source has it.
+    await baba.getByRole("treeitem", { name: "The rope" }).click()
+    await baba.getByLabel("Find").fill("night")
+    await baba.getByText("Nothing found").waitFor()
+    await baba.getByLabel("Find").fill("")
+    await baba.getByRole("treeitem", { name: "The rope" }).waitFor()
+    await baba.getByRole("button", { name: "Show the inspector" }).click()
+    await place.fill("Lake Garda")
+    await baba.getByRole("button", { name: "Save" }).click()
+    await baba.getByRole("button", { name: "Save" }).waitFor({ state: "detached" })
+    assert.equal(await place.inputValue(), "Lake Garda")
+    // A choice in the work brings its inspector at every width. The stage behind the work stays loaded.
+    await baba.getByText("loaded 2").waitFor()
+    await baba.getByRole("button", { name: "Takes" }).click()
+    await baba.locator("iframe").waitFor({ state: "hidden" })
+    await baba.getByRole("button", { name: "Take one" }).click()
+    await baba.getByRole("heading", { name: "About one" }).waitFor()
+    assert.equal(await baba.getByRole("button", { name: "Take one" }).getAttribute("aria-current"), "true")
+    await page.setViewportSize({ width: 400, height: 800 })
+    await baba.getByRole("button", { name: "Take one" }).waitFor({ state: "hidden" })
+    await baba.getByRole("button", { name: "Back to The rope" }).click()
+    await page.waitForURL("**/studio-18/cut?scene=rope&view=takes")
+    assert.equal(
+      await baba.getByRole("button", { name: "Take one" }).evaluate((e) => e === document.activeElement),
+      true
+    )
+    await baba.getByRole("button", { name: "Takes" }).click()
+    await baba.frameLocator("iframe").getByText("Playing").waitFor()
+    await baba.getByText("loaded 2").waitFor()
     // A layout in the wrong slot says which ones fit.
     await page.goto(origin + "/studio-18/cut?scene=rope&wrong=yes")
     await baba

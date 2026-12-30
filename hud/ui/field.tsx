@@ -1,11 +1,12 @@
 // A labelled control and longer text input
 import type { ComponentProps, ReactNode } from "react"
-import { flatField, useBias } from "./bias.ts"
+import { Bias, flatField, useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 
 /** Names the one control inside it. Among `Properties` the name stands before it. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
-  const { layout } = useBias()
+  const bias = useBias()
+  const { layout } = bias
   return (
     <label
       className={
@@ -15,7 +16,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       }
     >
       <span className="text-muted-foreground">{label}</span>
-      {children}
+      <Bias value={{ ...bias, field: true }}>{children}</Bias>
     </label>
   )
 }

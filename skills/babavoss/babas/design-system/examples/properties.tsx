@@ -1,10 +1,14 @@
 // Properties in use
 import { useState } from "react"
 import { Trash2, WandSparkles } from "lucide-react"
-import { Button, Field, Input, Properties, Section, Select, Switch, Textarea } from "voss"
+import { Button, Field, Input, Menu, Properties, Row, Rows, Section, Select, Slider, Switch, Textarea } from "voss"
+import { picture, shots } from "./studio-film.ts"
 
 export default function Shot() {
   const [who, setWho] = useState("mira")
+  const [after, setAfter] = useState("Nothing")
+  const [take, setTake] = useState("rope")
+  const [volume, setVolume] = useState(80)
   return (
     <Properties title="Hands on the rope" actions={<Button icon={Trash2}>Remove</Button>}>
       <Section title="Line">
@@ -14,8 +18,8 @@ export default function Shot() {
             value={who}
             onChange={setWho}
             options={[
-              { value: "mira", label: "Mira" },
-              { value: "jon", label: "Jon" },
+              { value: "mira", label: "Mira", color: "oklch(0.72 0.15 60)" },
+              { value: "jon", label: "Jon", color: "oklch(0.7 0.14 250)" },
             ]}
           />
         </Field>
@@ -29,7 +33,36 @@ export default function Shot() {
           <Switch defaultChecked />
         </Field>
       </Section>
+      <Section title="Picture" mark={{ tone: "busy", label: "Is being drawn" }}>
+        <Field label="Drawn after">
+          <Menu
+            label="Drawn after"
+            actions={["Nothing", "Mira", "The harbor"].map((label) => ({
+              label,
+              checked: label === after,
+              run: () => setAfter(label),
+            }))}
+          >
+            <Button>{after}</Button>
+          </Menu>
+        </Field>
+      </Section>
+      <Rows title="Versions" pictures={16 / 9}>
+        {shots.slice(1, 4).map((s, i) => (
+          <Row
+            key={s.id}
+            id={s.id}
+            title={"Version " + (i + 1)}
+            picture={picture(s)}
+            selected={s.id === take}
+            onOpen={() => setTake(s.id)}
+          />
+        ))}
+      </Rows>
       <Section title="Sound">
+        <Field label="Volume">
+          <Slider label="Volume" value={volume} onChange={setVolume} />
+        </Field>
         <Button icon={WandSparkles}>Clean the take</Button>
       </Section>
     </Properties>

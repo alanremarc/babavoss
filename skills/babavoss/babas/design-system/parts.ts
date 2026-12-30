@@ -12,6 +12,8 @@ import Screen from "./examples/screen.tsx"
 import screenCode from "./examples/screen.tsx?raw"
 import Studio from "./examples/studio.tsx"
 import studioCode from "./examples/studio.tsx?raw"
+import StudioBeside from "./examples/studio-beside.tsx"
+import studioBesideCode from "./examples/studio-beside.tsx?raw"
 import Outline from "./examples/outline.tsx"
 import outlineCode from "./examples/outline.tsx?raw"
 import List from "./examples/list.tsx"
@@ -86,6 +88,8 @@ import Segmented from "./examples/segmented.tsx"
 import segmentedCode from "./examples/segmented.tsx?raw"
 import Switch from "./examples/switch.tsx"
 import switchCode from "./examples/switch.tsx?raw"
+import Slider from "./examples/slider.tsx"
+import sliderCode from "./examples/slider.tsx?raw"
 import Field from "./examples/field.tsx"
 import fieldCode from "./examples/field.tsx?raw"
 import SearchField from "./examples/search-field.tsx"
@@ -167,6 +171,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       height: 460,
     },
     {
+      id: "studio-beside",
+      title: "Choice in the work",
+      Example: StudioBeside,
+      code: studioBesideCode,
+      names: [],
+      purpose: "A row of the work opens its inspector at every width, and the work stays.",
+      height: 460,
+    },
+    {
       id: "levels",
       title: "Levels",
       Example: Levels,
@@ -197,7 +210,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       Example: Properties,
       code: propertiesCode,
       names: ["Properties"],
-      height: 300,
+      height: 520,
     },
     {
       id: "transcript",
@@ -252,6 +265,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
     { id: "segmented", title: "Segmented", Example: Segmented, code: segmentedCode, names: ["Segmented"] },
     { id: "switch", title: "Switch", Example: Switch, code: switchCode, names: ["Switch"] },
+    { id: "slider", title: "Slider", Example: Slider, code: sliderCode, names: ["Slider"] },
     {
       id: "field",
       title: "Field",

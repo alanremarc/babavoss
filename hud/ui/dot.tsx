@@ -2,7 +2,8 @@
 import { cn } from "./cn.ts"
 
 export interface DotMark {
-  tone: "success" | "warning" | "danger" | "muted"
+  /** `busy` turns, for something that is being made. */
+  tone: "success" | "warning" | "danger" | "muted" | "busy"
   /** What it means. A tooltip shows it. */
   label: string
 }
@@ -11,6 +12,7 @@ export const dotTones: Record<DotMark["tone"], string> = {
   warning: "bg-warning",
   danger: "bg-destructive",
   muted: "bg-subtle-foreground",
+  busy: "size-2 animate-spin border border-muted-foreground border-t-transparent",
 }
 export function Dot({ tone, label, className }: DotMark & { className?: string }) {
   return (

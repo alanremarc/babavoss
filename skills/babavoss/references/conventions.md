@@ -43,7 +43,7 @@ Voss removes types without checking them. In another repository add `typescript`
 
 ## State and data
 
-Navigate with `useFrame()`, `field()` and `update()`. Read with `useResource(() => tools.films.list())`. Keep data shapes, validation, selection rules and resource writes inside the baba. Use the same ID for the row, the selected detail and its URL field. Pass a resource identity as the second argument of `useResource` when the selected object determines what to read. A changed identity invalidates the previous result. Keep what the person types in a `Form`, or in `useDraft` when it stands on the screen. Both keep it when the view changes and tell Voss about it.
+Navigate with `useFrame()`, `field()` and `update()`. Read with `useResource(() => tools.films.list())`. Keep data shapes, validation, selection rules and resource writes inside the baba. Use the same ID for the row, the selected detail and its URL field. Pass a resource identity as the second argument of `useResource` when the selected object determines what to read. A changed identity invalidates the previous result. Keep what the person types in a `Form`, or in `useDraft` when it stands on the screen. Offer Save while its `changed` is true, and call its `saved()` afterwards. Both keep it when the view changes and tell Voss about it.
 
 Pass what a screen reads as `reads`. The screen then refreshes it, says when it waits and shows what went wrong. A tool that refuses in a sentence needs no wording in the baba. A button that calls a tool is an `Action`, which shows a refusal beside itself and can ask first.
 

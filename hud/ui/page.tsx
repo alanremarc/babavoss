@@ -52,7 +52,14 @@ export function Page({
   useLayoutEffect(() => {
     if (!size) return
     const box = place.current!
-    const fit = () => setScale(Math.min(1, box.clientWidth / size.width, box.clientHeight / size.height))
+    function fit() {
+      // Out of sight it keeps its size.
+      if (!box.clientWidth || !box.clientHeight) return
+      const scale = Math.min(1, box.clientWidth / size!.width, box.clientHeight / size!.height)
+      // Whole pixels at both sides, because an edge between two of them shows as a line.
+      const width = Math.floor(size!.width * scale)
+      setScale((width - ((box.clientWidth - width) % 2)) / size!.width)
+    }
     fit()
     const sizes = new ResizeObserver(fit)
     sizes.observe(box)
@@ -87,11 +94,15 @@ export function Page({
       className={cn("relative grid min-h-0 min-w-0 flex-1 place-items-center overflow-hidden", className)}
     >
       {size ? (
-        <div style={{ width: size.width * (scale ?? 0), height: size.height * (scale ?? 0) }}>
-          <div
-            className="origin-top-left overflow-hidden rounded-3xl bg-well"
-            style={{ width: size.width, height: size.height, scale }}
-          >
+        <div
+          className="overflow-hidden"
+          style={{
+            width: Math.round(size.width * (scale ?? 0)),
+            height: Math.floor(size.height * (scale ?? 0)),
+            borderRadius: 24 * (scale ?? 0),
+          }}
+        >
+          <div className="origin-top-left" style={{ width: size.width, height: size.height, scale }}>
             {page}
           </div>
         </div>

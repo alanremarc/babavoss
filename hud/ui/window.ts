@@ -7,10 +7,11 @@ const SPARE = 12
 export function useWindow(ref: RefObject<HTMLElement | null>, count: number, height: number) {
   const [range, setRange] = useState<readonly [number, number]>([0, 60])
   useLayoutEffect(() => {
-    const list = ref.current!
+    const list = ref.current
+    if (!list) return
     const pane = list.closest<HTMLElement>(".pane") ?? document.documentElement
     function measure() {
-      const top = pane.getBoundingClientRect().top - list.getBoundingClientRect().top
+      const top = pane.getBoundingClientRect().top - list!.getBoundingClientRect().top
       const from = Math.max(0, Math.floor(top / height) - SPARE)
       const to = Math.max(from, Math.ceil((top + pane.clientHeight) / height) + SPARE)
       setRange((was) => (was[0] === from && was[1] === to ? was : [from, to]))

@@ -8,7 +8,14 @@ import { cn } from "./cn.ts"
 export interface SelectProps<T extends string> {
   label: string
   value: T
-  options: readonly { readonly value: T; readonly label: string }[]
+  options: readonly {
+    readonly value: T
+    readonly label: string
+    /** Stands before the label, for people and other things known by their look. */
+    readonly picture?: string
+    /** Any CSS color, as a dot before the label, where the thing has its own color elsewhere. */
+    readonly color?: string
+  }[]
   onChange: (next: T) => void
   /** Without a surface until hovered, for a choice inside a line of text. */
   quiet?: boolean
@@ -39,7 +46,7 @@ export function Select<T extends string>({
           className
         )}
       >
-        <span className="truncate">
+        <span className="truncate [&>span]:flex [&>span]:items-center [&>span]:gap-1.5">
           <SelectPrimitive.Value />
         </span>
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-subtle-foreground" />
@@ -60,7 +67,26 @@ export function Select<T extends string>({
                 data-slot="select-item"
                 className="flex h-7.5 cursor-default items-center gap-2 rounded-md px-2.5 text-base outline-none select-none first:rounded-t-lg last:rounded-b-lg data-highlighted:bg-accent pointer-coarse:h-11"
               >
-                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemText>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {option.picture ? (
+                      <img
+                        alt=""
+                        src={option.picture}
+                        className="size-4.5 shrink-0 rounded-full object-cover object-top"
+                      />
+                    ) : (
+                      option.color && (
+                        <span
+                          aria-hidden
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ background: option.color }}
+                        />
+                      )
+                    )}
+                    <span className="truncate">{option.label}</span>
+                  </span>
+                </SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator className="ml-auto pl-3">
                   <CheckIcon className="size-3.5" />
                 </SelectPrimitive.ItemIndicator>

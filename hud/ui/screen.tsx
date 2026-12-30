@@ -132,7 +132,16 @@ export function Screen({
 
 const listed = (reads?: Read | readonly Read[]) => (reads ? ([reads].flat() as readonly Read[]) : [])
 /** Says what the reads of a screen are at, when there is something to say. */
-export function ReadNotes({ reads, className }: { reads?: Read | readonly Read[]; className?: string }) {
+export function ReadNotes({
+  reads,
+  shown = false,
+  className,
+}: {
+  reads?: Read | readonly Read[]
+  /** Whether something is there already. Then only a failure is said, and nothing moves. */
+  shown?: boolean
+  className?: string
+}) {
   const all = listed(reads)
   // Two reads that fail for one reason say it once.
   const errors = [...new Set(all.map((r) => r.error).filter(Boolean))]
@@ -143,7 +152,7 @@ export function ReadNotes({ reads, className }: { reads?: Read | readonly Read[]
           {error}
         </p>
       ))}
-      {all.some((r) => r.waiting) && all.every((r) => r.data === undefined) && (
+      {!shown && all.some((r) => r.waiting) && all.every((r) => r.data === undefined) && (
         <p role="status" className={cn("text-base text-muted-foreground", className)}>
           Reading…
         </p>

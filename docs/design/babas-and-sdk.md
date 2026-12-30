@@ -69,7 +69,9 @@ The work lies on a raised sheet. The other slots lie on the darker ground around
 | From 720 px | Side and work with dock. The inspector takes the place of the side while it is open. |
 | Below | One of side, work and inspector. The dock stays under the last two. |
 
-The work stays loaded while the slots around it change.
+The work stays loaded while the slots around it change. A level can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot.
+
+A level can be `beside`: an object chosen in the work of the level above. That work stays on the screen, and the inspector shows the chosen object at every width. Closing the inspector leaves the level.
 
 ## Browser connection
 

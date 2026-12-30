@@ -1,13 +1,18 @@
 // Strip in use
 import { useState } from "react"
 import { Play } from "lucide-react"
-import { Button, Row, Rows, Strip } from "voss"
+import { Button, Row, Rows, Strip, Timeline } from "voss"
 import { picture, shots } from "./studio-film.ts"
 
 export default function Shots() {
   const [now, setNow] = useState("rope")
   return (
-    <Strip ratio={16 / 9} start={<Button icon={Play}>Play</Button>} end="0:42">
+    <Strip
+      ratio={16 / 9}
+      time={<Timeline label="Time" parts={shots.map((s) => ({ ...s, length: s.sun }))} at={95} onSeek={setNow} />}
+      start={<Button icon={Play}>Play</Button>}
+      end="0:42"
+    >
       <Rows>
         {shots.map((s, i) => (
           <Row

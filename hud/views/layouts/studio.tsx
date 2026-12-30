@@ -31,6 +31,13 @@ export interface StudioView extends Named {
   side?: ReactNode
   /** `Stage`, `Document` or `List`. Beside a `side` that is the way in, it is what stands there before anything is chosen. */
   work?: ReactNode
+  /** A `Stage` that stays loaded while `work` shows something else of the object. Without `work` it is what is seen. */
+  stage?: ReactNode
+  /**
+   * Says that it was chosen in the work of the level above, such as a row of a `List`. That work stays, and the
+   * `inspector` of this level opens at every width. Hiding it goes back.
+   */
+  beside?: boolean
   /** `Properties` or `Transcript`: what belongs to the work. The person can hide it. */
   inspector?: ReactNode
   /** `Strip` or `Transport`: what stays under the work. */
@@ -65,6 +72,13 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
   const here = place(last)
   const host = shown.findLastIndex((view) => view.side)
   const of = shown[host]
+  /** The level whose work is seen. What was chosen beside it only brings an inspector. */
+  const seen = Math.max(
+    0,
+    shown.findLastIndex((view) => !view.beside)
+  )
+  const main = shown[seen]!
+  const chosen = seen < last
 
   // Follows the place and not the window, because a view can stand inside another one.
   useLayoutEffect(() => {
@@ -77,7 +91,7 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
 
   const wide = width === "wide"
   const narrow = width === "narrow"
-  const inspecting = !!now.inspector && (wide ? !inspector.hidden : asked === here)
+  const inspecting = chosen || (!!now.inspector && (wide ? !inspector.hidden : asked === here))
   const sided = !!of && (narrow ? host === last && !inspecting : !side.hidden && (wide || !inspecting))
   const working = !narrow || !sided
   const inspectorBeside = inspecting && !narrow
@@ -89,12 +103,13 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
   }
   function toggleSide() {
     if (!wide && inspecting) {
-      setAsked(undefined)
+      toggleInspector()
       if (side.hidden) keep("side", false)
     } else keep("side", !side.hidden)
   }
   function toggleInspector() {
-    if (wide) keep("inspector", !inspector.hidden)
+    if (chosen) update(leave(seen + 1))
+    else if (wide) keep("inspector", !inspector.hidden)
     else setAsked(inspecting ? undefined : here)
   }
   useEffect(() => {
@@ -109,25 +124,34 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
   })
 
   // What was chosen beside the work keeps the focus. Otherwise the title of the new work, or the way that is back, gets it.
-  const before = useRef(here)
+  // The row that opened an inspector gets the focus back.
+  const before = useRef({ here, at: place(seen), chosen })
+  const opener = useRef<HTMLElement>(undefined)
   useLayoutEffect(() => {
-    if (before.current === here) return
-    before.current = here
-    if (narrow && sided)
+    const was = before.current
+    if (was.here === here) return
+    before.current = { here, at: place(seen), chosen }
+    const active = document.activeElement
+    if (chosen && active?.matches("main [data-object]")) opener.current = active as HTMLElement
+    if (was.at === before.current.at && (chosen || was.chosen)) {
+      if (!chosen) opener.current?.focus({ preventScroll: true })
+      else if (narrow) heading.current?.focus({ preventScroll: true })
+    } else if (narrow && sided)
       root
         .current!.querySelector<HTMLElement>("aside [role=tree], aside [aria-current=true]")
         ?.focus({ preventScroll: true })
-    else if (!document.activeElement?.closest("aside, [data-layout=Strip]") || narrow)
-      heading.current?.focus({ preventScroll: true })
+    else if (!active?.closest("aside, [data-layout=Strip]") || narrow) heading.current?.focus({ preventScroll: true })
   }, [here, narrow, sided])
 
+  const at = place(seen)
+  const reads = [main.reads, chosen && now.reads].flatMap((r) => r || [])
   const columns = [
     sided && !narrow && { area: "side", size: side.width + "px" },
     { area: "main", size: "minmax(0, 1fr)" },
     inspectorBeside && { area: "inspector", size: inspector.width + "px" },
   ].filter((column) => !!column)
   const line = (main: string) => `"${columns.map((c) => (c.area === "main" ? main : c.area)).join(" ")}"`
-  const up = narrow || !sided || last > host + 1 ? backFrom(last) : undefined
+  const up = narrow ? backFrom(last) : !sided || seen > host + 1 ? backFrom(seen) : undefined
   const sideToggle = (
     <Button
       variant="ghost"
@@ -139,9 +163,11 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
       <PanelLeft />
     </Button>
   )
-  const nothing = !now.work && !now.dock && host === last
+  const nothing = !main.work && !main.stage && !main.dock && host === last
+  /** The side already says whose work this is, as long as nothing was chosen in it. */
+  const named = sided && !narrow && host === last
   /** Whether the side tells about its reads itself, because the bar belongs to another object or is out of sight. */
-  const alone = narrow || host < last || nothing
+  const alone = narrow || host < seen || nothing
   return (
     <div
       ref={root}
@@ -180,7 +206,7 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
               {!narrow && sideToggle}
             </div>
           </div>
-          {alone && <ReadNotes reads={of.reads} className="px-2.5 pb-2" />}
+          {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-2.5 pb-2" />}
           <Slot page="Studio" name="side" place={place(host)}>
             {of.side}
           </Slot>
@@ -200,32 +226,35 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
           <div className="flex h-10 min-w-32 flex-1 items-center gap-0.5 pl-1.5">
             {of && !sided && !narrow && sideToggle}
             {up && <Up {...up} />}
-            {!of && !last && <Mark id={id} className="mx-1.5 size-4.5 shrink-0" />}
+            {!of && !seen && !up && <Mark id={id} className="mx-1.5 size-4.5 shrink-0" />}
             {!nothing && (
               <h1
                 ref={heading}
                 tabIndex={-1}
-                title={now.title}
-                className="min-w-0 shrink truncate px-1.5 text-base font-semibold tracking-normal outline-none"
+                title={main.title}
+                className={cn(
+                  "min-w-0 shrink truncate px-1.5 text-base font-semibold tracking-normal outline-none",
+                  named && "sr-only"
+                )}
               >
-                {now.title}
+                {main.title}
               </h1>
             )}
-            {now.detail && !nothing && (
+            {main.detail && !nothing && (
               <div className="min-w-0 flex-1 shrink-[9999] truncate text-sm text-muted-foreground tabular-nums">
-                {now.detail}
+                {main.detail}
               </div>
             )}
           </div>
-          {now.toolbar && (
+          {main.toolbar && (
             <div className="order-last min-w-0 basis-full @lg:order-none @lg:basis-auto [&_[role=toolbar]]:px-1">
-              {now.toolbar}
+              {main.toolbar}
             </div>
           )}
           <Bias value={{ layout: "Bar" }}>
             <div className="flex shrink-0 items-center">
-              {now.actions}
-              {!nothing && <ReadAgain reads={now.reads} />}
+              {main.actions}
+              {!nothing && <ReadAgain reads={reads} />}
               {now.inspector && (
                 <Button
                   variant="ghost"
@@ -241,7 +270,7 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
             </div>
           </Bias>
         </div>
-        {!nothing && <ReadNotes reads={now.reads} className="px-3.5 pb-2" />}
+        {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-3.5 pb-2" />}
       </header>
       <main
         // Out of sight it stays loaded, such as a page that plays.
@@ -250,9 +279,18 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
         style={{ gridArea: "work" }}
         onKeyDown={moveRows}
       >
-        <Slot page="Studio" name="work" place={here}>
-          {now.work}
-        </Slot>
+        {main.stage && (
+          <div hidden={!!main.work} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <Slot page="Studio" name="work" place={at}>
+              {main.stage}
+            </Slot>
+          </div>
+        )}
+        {(main.work || !main.stage) && (
+          <Slot page="Studio" name="work" place={at}>
+            {main.work}
+          </Slot>
+        )}
       </main>
       {now.inspector && (
         <section
@@ -276,15 +314,15 @@ export function Studio({ id, levels }: { id: string; levels: readonly StudioLeve
           )}
         </section>
       )}
-      {now.dock && (
+      {main.dock && (
         <div
           hidden={!working}
           // The avatar of the HUD rests in the lower left corner.
           className={cn("flex min-w-0 pt-1.5", !(sided && !narrow) && "pl-12 pointer-coarse:pl-14")}
           style={{ gridArea: "dock" }}
         >
-          <Slot page="Studio" name="dock" place={here}>
-            {now.dock}
+          <Slot page="Studio" name="dock" place={at}>
+            {main.dock}
           </Slot>
         </div>
       )}

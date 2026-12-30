@@ -10,6 +10,10 @@ export interface BiasOf {
   dense?: boolean
   /** Whether the chosen row stays in view while it changes. */
   follow?: RefObject<boolean>
+  /** Whether rows stand beside each other as pictures. */
+  pictures?: boolean
+  /** Whether it is the value of a `Field`. */
+  field?: boolean
 }
 /** Dialogs, popovers and menus give their content an empty one. */
 export const Bias = createContext<BiasOf>({})

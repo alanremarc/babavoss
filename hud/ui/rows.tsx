@@ -1,8 +1,8 @@
 // Objects as rows, and the facts of one object. Both take their look from the layout around them.
 import { Children, useContext, useLayoutEffect, useRef } from "react"
-import type { KeyboardEvent, ReactNode, RefObject } from "react"
+import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react"
 import { ChevronRight } from "lucide-react"
-import { useBias } from "./bias.ts"
+import { Bias, useBias } from "./bias.ts"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
 import { Dot } from "./dot.tsx"
@@ -14,7 +14,13 @@ import { Leave } from "./return.ts"
 
 /** The arrows walk through the rows of the part around them. */
 export function moveRows(e: KeyboardEvent<HTMLElement>) {
-  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+  walk(e, { ArrowDown: 1, ArrowUp: -1 }[e.key])
+}
+/** The same for rows that stand beside each other. */
+export function moveAcross(e: KeyboardEvent<HTMLElement>) {
+  walk(e, { ArrowRight: 1, ArrowLeft: -1 }[e.key])
+}
+function walk(e: KeyboardEvent<HTMLElement>, step?: number) {
   if (!step || e.defaultPrevented || !(e.target instanceof HTMLElement) || !e.target.matches("[data-object]")) return
   const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-object]")]
   e.preventDefault()
@@ -29,6 +35,7 @@ export function Rows({
   more = 0,
   onMore,
   menu,
+  pictures,
   children,
 }: {
   title?: string
@@ -40,10 +47,16 @@ export function Rows({
   onMore?: () => void
   /** Secondary actions on a row, by its `id`. */
   menu?: (id: string) => readonly MenuAction[]
+  /**
+   * Stands the rows beside each other as pictures, for what is chosen by its look. It is the width of a picture divided
+   * by its height. A `Strip` does it by itself.
+   */
+  pictures?: number
   children?: ReactNode
 }) {
   const none = !Children.toArray(children).length
-  const { layout } = useBias()
+  const bias = useBias()
+  const strip = bias.layout === "Strip"
   const section = useRef<HTMLElement>(null)
   const next = useRef<number>(undefined)
   const rows = () => [...section.current!.closest("main, aside")!.querySelectorAll<HTMLElement>("[data-object]")]
@@ -56,10 +69,23 @@ export function Rows({
     row.focus({ preventScroll: true })
   })
   if (none && !empty && !action) return null
-  const line = layout === "Strip" ? "flex gap-1.5" : undefined
+  const line = strip
+    ? "flex gap-1.5"
+    : pictures && cn("flex flex-wrap px-2.5 py-0.5", bias.dense ? "gap-1.5" : "gap-x-3 gap-y-3.5")
+  let shown = children
+  if (line)
+    shown = (
+      <div
+        className={line}
+        style={strip ? undefined : ({ "--ratio": pictures } as CSSProperties)}
+        onKeyDown={strip ? undefined : moveAcross}
+      >
+        <Bias value={{ ...bias, pictures: true }}>{children}</Bias>
+      </div>
+    )
   return (
-    <section ref={section} aria-label={title} className={cn("min-w-0", line && "shrink-0")}>
-      {title && !line && <Heading title={title} action={action} className="px-2.5 pb-1" />}
+    <section ref={section} aria-label={title} className={cn("min-w-0", strip && "shrink-0")}>
+      {title && !strip && <Heading title={title} action={action} className="px-2.5 pb-1" />}
       {none ? (
         <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p>
       ) : menu ? (
@@ -69,12 +95,10 @@ export function Rows({
             return id === undefined ? [] : menu(id)
           }}
         >
-          <div className={line}>{children}</div>
+          <div>{shown}</div>
         </ActionMenu>
-      ) : line ? (
-        <div className={line}>{children}</div>
       ) : (
-        children
+        shown
       )}
       {more > 0 && (
         <Button
@@ -97,7 +121,7 @@ export interface RowProps {
   id: string
   title: string
   icon?: Icon
-  /** What it looks like. A `Strip` shows it, the other layouts leave it out. */
+  /** What it looks like. It is small in place of the icon, and large in a `Strip` and in `Rows` with `pictures`. A `Transcript` leaves it out. */
   picture?: string
   /** A dot that says how things stand with it. */
   mark?: DotMark
@@ -110,32 +134,30 @@ export interface RowProps {
 }
 /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
 export function Row(props: RowProps) {
-  const { layout, dense, follow } = useBias()
+  const { layout, dense, follow, pictures = layout === "Strip" } = useBias()
   const leave = useContext(Leave)
   const place = useRef<HTMLElement>(null)
   const { id, selected, onOpen } = props
   useLayoutEffect(() => {
     if (selected && follow?.current) bringIntoView(place.current!, layout === "Transcript")
   }, [selected, follow, layout])
-  const content =
-    layout === "Strip" ? (
-      <PictureRow {...props} />
-    ) : layout === "Transcript" ? (
-      <PassageRow {...props} />
-    ) : (
-      <LineRow {...props} dense={!!dense} />
-    )
-  const look =
-    layout === "Strip"
-      ? "relative grid h-16 w-[calc(4rem*var(--ratio))] shrink-0 place-items-center overflow-hidden rounded-lg bg-muted aria-current:outline-2 aria-current:outline-offset-1 aria-current:outline-foreground"
-      : layout === "Transcript"
-        ? "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left text-base text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
-        : cn(
-            "flex w-full items-center gap-2 px-2.5 text-left text-base",
-            onOpen && !dense && "pr-1.5",
-            dense ? "rounded-lg" : "rounded-2xl",
-            props.detail ? "min-h-11 py-1" : dense ? "min-h-7 py-1" : "min-h-8.5 py-1.5"
-          )
+  const content = pictures ? (
+    <PictureRow {...props} named={!dense && layout !== "Strip"} />
+  ) : layout === "Transcript" ? (
+    <PassageRow {...props} />
+  ) : (
+    <LineRow {...props} dense={!!dense} />
+  )
+  const look = pictures
+    ? "group/picture grid shrink-0 gap-1 rounded-lg text-left"
+    : layout === "Transcript"
+      ? "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left text-base text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
+      : cn(
+          "flex w-full items-center gap-2 px-2.5 text-left text-base",
+          onOpen && !dense && "pr-1.5",
+          dense ? "rounded-lg" : "rounded-2xl",
+          props.detail ? "min-h-11 py-1" : dense ? "min-h-7 py-1" : "min-h-8.5 py-1.5"
+        )
   if (!onOpen)
     return (
       <div
@@ -151,7 +173,7 @@ export function Row(props: RowProps) {
       ref={place as RefObject<HTMLButtonElement>}
       type="button"
       data-object={id}
-      title={layout === "Strip" ? props.title : undefined}
+      title={pictures ? [props.title, props.detail].filter(Boolean).join("\n") : undefined}
       aria-current={selected || undefined}
       onClick={() => {
         leave(id)
@@ -159,8 +181,8 @@ export function Row(props: RowProps) {
       }}
       className={cn(
         look,
-        "outline-offset-[-2px] pointer-coarse:min-h-11",
-        layout !== "Strip" && "hover:bg-muted aria-current:bg-accent"
+        "pointer-coarse:min-h-11",
+        !pictures && "outline-offset-[-2px] hover:bg-muted aria-current:bg-accent"
       )}
     >
       {content}
@@ -168,10 +190,31 @@ export function Row(props: RowProps) {
   )
 }
 
-function LineRow({ title, icon: Icon, mark, detail, value, selected, onOpen, dense }: RowProps & { dense: boolean }) {
+function LineRow({
+  title,
+  icon: Icon,
+  picture,
+  mark,
+  detail,
+  value,
+  selected,
+  onOpen,
+  dense,
+}: RowProps & { dense: boolean }) {
   return (
     <>
-      {Icon ? <Icon className="size-3.5 shrink-0 text-muted-foreground" /> : mark && <Dot {...mark} />}
+      {picture ? (
+        <img
+          alt=""
+          src={picture}
+          loading="lazy"
+          className={cn("shrink-0 rounded-md bg-muted object-cover", dense ? "size-5" : "size-7")}
+        />
+      ) : Icon ? (
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+      ) : (
+        mark && <Dot {...mark} />
+      )}
       <span className="grid min-w-0 flex-1">
         {/* A name is often a sentence, and its end tells it from the next one. */}
         <span
@@ -186,7 +229,7 @@ function LineRow({ title, icon: Icon, mark, detail, value, selected, onOpen, den
         </span>
         {detail && <span className="truncate text-xs text-muted-foreground">{detail}</span>}
       </span>
-      {Icon && mark && <Dot {...mark} />}
+      {(picture || Icon) && mark && <Dot {...mark} />}
       {value !== undefined && (
         <span className={cn("shrink-0 text-muted-foreground tabular-nums", dense ? "text-xs" : "text-sm")}>
           {value}
@@ -196,26 +239,42 @@ function LineRow({ title, icon: Icon, mark, detail, value, selected, onOpen, den
     </>
   )
 }
-function PictureRow({ title, icon: Icon, picture, mark, value }: RowProps) {
+/** `named` puts the name under the picture, where there is room for it. */
+function PictureRow({ title, icon: Icon, picture, mark, value, named }: RowProps & { named: boolean }) {
   return (
     <>
-      {picture ? (
-        <img alt="" src={picture} loading="lazy" className="absolute inset-0 size-full object-cover" />
-      ) : (
-        Icon && <Icon className="size-4 text-muted-foreground" />
-      )}
-      <span className="sr-only">{title}</span>
-      {value !== undefined && (
-        <span
-          className={cn(
-            "absolute bottom-0.5 left-1 text-2xs tabular-nums",
-            picture ? "text-white [text-shadow:0_0_3px_#000,0_0_1px_#000]" : "text-muted-foreground"
-          )}
-        >
-          {value}
-        </span>
-      )}
-      {mark && <Dot {...mark} className="absolute top-1 right-1" />}
+      <span
+        className={cn(
+          "relative grid place-items-center overflow-hidden rounded-lg bg-muted group-aria-current/picture:outline-2 group-aria-current/picture:outline-offset-1 group-aria-current/picture:outline-foreground",
+          named ? "h-28 w-[calc(7rem*var(--ratio))]" : "h-16 w-[calc(4rem*var(--ratio))]"
+        )}
+      >
+        {picture ? (
+          <img alt="" src={picture} loading="lazy" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          Icon && <Icon className="size-4 text-muted-foreground" />
+        )}
+        {value !== undefined && (
+          <span
+            className={cn(
+              "absolute inset-x-1 bottom-0.5 truncate text-2xs tabular-nums",
+              picture ? "text-white [text-shadow:0_0_3px_#000,0_0_1px_#000]" : "text-muted-foreground"
+            )}
+          >
+            {value}
+          </span>
+        )}
+        {mark && (
+          <Dot
+            {...mark}
+            className={cn(
+              "absolute top-1 right-1",
+              picture && mark.tone === "busy" && "border-white border-t-transparent drop-shadow-[0_0_2px_#000]"
+            )}
+          />
+        )}
+      </span>
+      <span className={named ? "w-0 min-w-full truncate text-xs text-muted-foreground" : "sr-only"}>{title}</span>
     </>
   )
 }
@@ -248,6 +307,7 @@ export function Facts({ rows }: { rows: Readonly<Record<string, ReactNode>> }) {
   const { layout } = useBias()
   return (
     <dl
+      data-slot="facts"
       className={cn(
         "grid gap-y-1.5 px-2.5",
         layout === "Properties"

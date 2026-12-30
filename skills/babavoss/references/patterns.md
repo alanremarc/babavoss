@@ -78,6 +78,10 @@ Give the level that holds a list its rows or its tree as `side` instead of `body
 - The chosen part, such as a shot, is a field in `leave` and not in `fields`. It changes the inspector and the dock, not the work.
 - Several inspectors are a `Segmented` in `top`. Leave `inspector` out when nothing belongs to the work.
 - Below 720 px the side leads to the work, and a button in the bar swaps the work for its inspector. The work stays loaded.
+- `show` is a plain function and takes no hooks. Give each level one hook that holds its reads and state, call them all above `Studio`, and let a hook do nothing while its object is closed.
+- Something chosen in the work itself, such as an asset in a `List`, is a level with `beside: true` that brings only an `inspector`. The list stays, and Back closes the inspector on a narrow screen.
+- What must not start again, such as a playing page, goes into `stage`. Put the other views of the object into `work`, and leave `work` out to show the stage.
+- For what is chosen by its look, such as versions or people, give `Rows` its `pictures`.
 - Whatever stands in `work` beside an open side has a row in that side too, because a narrow screen shows the side first.
 
 ## Run something slow
@@ -115,7 +119,7 @@ Use the [reader starter](../assets/reader/main.tsx) when the person needs the te
 
 - **Going through many records:** Levels with a `side`, with the most frequent action in the toolbar.
 - **Changing evidence:** “Latest” may advance. An opened ID stays, even when it leaves the list.
-- **Editing one long text:** The editor stands in the middle of a `Reader`, its draft in `useDraft`. Moving to another object saves it. A failed save keeps the person there.
+- **Editing one long text:** The editor stands in the middle of a `Reader`, its draft in `useDraft`. Moving to another object saves it. After a save call `saved()` of the draft, not its drop: the new text stays until the read brings it back. A failed save keeps the person there.
 - **Comparing two:** Both values stand on the same row of one `Table`, under two labelled `Select` controls. On a narrow screen each pair stacks under its attribute.
 
 ## Before handoff

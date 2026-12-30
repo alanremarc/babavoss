@@ -1,19 +1,39 @@
-// Select in use
+// Select in use, for words and for things with a look of their own
 import { useState } from "react"
-import { Select } from "voss"
+import { Inline, Select } from "voss"
+import { picture, shots } from "./studio-film.ts"
 
 export default function Format() {
   const [format, setFormat] = useState("prores")
+  const [shot, setShot] = useState("rope")
+  const [track, setTrack] = useState("voice")
   return (
-    <Select
-      label="Format"
-      value={format}
-      options={[
-        { value: "prores", label: "ProRes 422" },
-        { value: "h265", label: "H.265" },
-        { value: "dnx", label: "DNxHR" },
-      ]}
-      onChange={setFormat}
-    />
+    <Inline>
+      <Select
+        label="Format"
+        value={format}
+        options={[
+          { value: "prores", label: "ProRes 422" },
+          { value: "h265", label: "H.265" },
+          { value: "dnx", label: "DNxHR" },
+        ]}
+        onChange={setFormat}
+      />
+      <Select
+        label="Shot"
+        value={shot}
+        options={shots.map((s) => ({ value: s.id, label: s.title, picture: picture(s) }))}
+        onChange={setShot}
+      />
+      <Select
+        label="Track"
+        value={track}
+        options={[
+          { value: "voice", label: "Voice", color: "oklch(0.72 0.15 60)" },
+          { value: "music", label: "Music", color: "oklch(0.7 0.14 250)" },
+        ]}
+        onChange={setTrack}
+      />
+    </Inline>
   )
 }

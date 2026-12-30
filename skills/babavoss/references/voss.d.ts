@@ -24,11 +24,20 @@ declare module "voss" {
   export function client<T extends Package>(): Client<T>
   /** Names the current view for the HUD and its pins. */
   export function useDescription(frame: Frame, value: Description): void
+  export interface DraftState {
+    /** Whether there is something to save. */
+    changed: boolean
+    /** Call it after a save. The text stays until `initial` brings it back, so the old one never shows in between. */
+    saved: () => void
+  }
   /**
-   * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, and a function that drops the
-   * draft. While any draft is left, Voss asks before it closes the baba.
+   * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, a function that drops the
+   * draft, and its state. While any draft is unsaved, Voss asks before it closes the baba.
    */
-  export function useDraft<T>(id: string, initial: T): [value: T, keep: (next: T) => void, drop: () => void]
+  export function useDraft<T>(
+    id: string,
+    initial: T
+  ): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState]
   export interface Resource<T> {
     key: string
     data?: T
@@ -105,13 +114,18 @@ declare module "voss" {
     onMore?: () => void
     /** Secondary actions on a row, by its `id`. */
     menu?: (id: string) => readonly MenuAction[]
+    /**
+     * Stands the rows beside each other as pictures, for what is chosen by its look. It is the width of a picture divided
+     * by its height. A `Strip` does it by itself.
+     */
+    pictures?: number
     children?: ReactNode
   }): JSX.Element | null
   export interface RowProps {
     id: string
     title: string
     icon?: Icon
-    /** What it looks like. A `Strip` shows it, the other layouts leave it out. */
+    /** What it looks like. It is small in place of the icon, and large in a `Strip` and in `Rows` with `pictures`. A `Transcript` leaves it out. */
     picture?: string
     /** A dot that says how things stand with it. */
     mark?: DotMark
@@ -166,6 +180,13 @@ declare module "voss" {
     side?: ReactNode
     /** `Stage`, `Document` or `List`. Beside a `side` that is the way in, it is what stands there before anything is chosen. */
     work?: ReactNode
+    /** A `Stage` that stays loaded while `work` shows something else of the object. Without `work` it is what is seen. */
+    stage?: ReactNode
+    /**
+     * Says that it was chosen in the work of the level above, such as a row of a `List`. That work stays, and the
+     * `inspector` of this level opens at every width. Hiding it goes back.
+     */
+    beside?: boolean
     /** `Properties` or `Transcript`: what belongs to the work. The person can hide it. */
     inspector?: ReactNode
     /** `Strip` or `Transport`: what stays under the work. */
@@ -212,6 +233,8 @@ declare module "voss" {
   export function Strip(props: {
     /** The width of a picture divided by its height. */
     ratio?: number
+    /** A `Timeline` over the pictures, for parts that take time. */
+    time?: ReactNode
     /** Controls before the pictures, such as a play button. */
     start?: ReactNode
     end?: ReactNode
@@ -239,7 +262,8 @@ declare module "voss" {
   }): JSX.Element
 
   export interface DotMark {
-    tone: "success" | "warning" | "danger" | "muted"
+    /** `busy` turns, for something that is being made. */
+    tone: "success" | "warning" | "danger" | "muted" | "busy"
     /** What it means. A tooltip shows it. */
     label: string
   }
@@ -300,6 +324,8 @@ declare module "voss" {
   /** A titled part of a screen. Its content lines up with the text of the rows around it. */
   export function Section(
     props: ComponentProps<"section"> & {
+      /** A dot after the title that says how things stand with this part. */
+      mark?: DotMark
       /** A control for this part, such as a small icon button, at the end of its title. */
       action?: ReactNode
     }
@@ -454,7 +480,7 @@ declare module "voss" {
   export function BarChart(props: BarChartProps): JSX.Element
 
   export interface ButtonProps extends ComponentProps<"button"> {
-    /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. */
+    /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. As the only thing in a `Field` of properties it looks like the value it changes. */
     variant?: "default" | "outline" | "ghost"
     size?: "default" | "sm" | "icon" | "icon-sm"
     /** Stands before the words. In a bar and a dock it stands alone, and the words move into the tooltip. */
@@ -476,6 +502,10 @@ declare module "voss" {
     options: readonly {
       readonly value: T
       readonly label: string
+      /** Stands before the label, for people and other things known by their look. */
+      readonly picture?: string
+      /** Any CSS color, as a dot before the label, where the thing has its own color elsewhere. */
+      readonly color?: string
     }[]
     onChange: (next: T) => void
     /** Without a surface until hovered, for a choice inside a line of text. */
@@ -515,6 +545,21 @@ declare module "voss" {
       onCheckedChange?: (checked: boolean) => void
     }
   ): JSX.Element
+
+  /** A number between two ends. `onEnd` comes once, when the person lets go. */
+  export function Slider(props: {
+    label: string
+    value: number
+    onChange: (next: number) => void
+    onEnd?: (next: number) => void
+    min?: number
+    max?: number
+    step?: number
+    /** The value in words, such as with its unit. */
+    format?: (value: number) => string
+    disabled?: boolean
+    className?: string
+  }): JSX.Element
 
   /** One line of text. */
   export function Input(props: ComponentProps<"input">): JSX.Element

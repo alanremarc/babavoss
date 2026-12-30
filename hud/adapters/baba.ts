@@ -53,26 +53,56 @@ export function useDescription(frame: Frame, value: Description) {
 
 /** Texts that are typed and not saved yet. They outlive the part that shows them. */
 const drafts = new Map<string, unknown>()
+/** What the source said when a draft was saved. The draft stands in for it until the source says something else. */
+const settled = new Map<string, string>()
+export interface DraftState {
+  /** Whether there is something to save. */
+  changed: boolean
+  /** Call it after a save. The text stays until `initial` brings it back, so the old one never shows in between. */
+  saved: () => void
+}
 /**
- * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, and a function that drops the
- * draft. While any draft is left, Voss asks before it closes the baba.
+ * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, a function that drops the
+ * draft, and its state. While any draft is unsaved, Voss asks before it closes the baba.
  */
-export function useDraft<T>(id: string, initial: T): [value: T, keep: (next: T) => void, drop: () => void] {
+export function useDraft<T>(
+  id: string,
+  initial: T
+): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState] {
   const [, redraw] = useState(0)
+  const source = JSON.stringify(initial)
+  const waits = settled.get(id)
+  // The source was read again, so it speaks for itself.
+  const over = waits !== undefined && waits !== source
+  useEffect(() => {
+    if (!over || settled.get(id) !== waits) return
+    settled.delete(id)
+    drafts.delete(id)
+  }, [id, over, waits])
   function told() {
-    void voss.hud.dirty(drafts.size > 0)
+    void voss.hud.dirty(drafts.size > settled.size)
     redraw((n) => n + 1)
   }
+  function drop() {
+    settled.delete(id)
+    drafts.delete(id)
+    told()
+  }
   return [
-    drafts.has(id) ? (drafts.get(id) as T) : initial,
+    drafts.has(id) && !over ? (drafts.get(id) as T) : initial,
     (next) => {
-      if (JSON.stringify(next) === JSON.stringify(initial)) drafts.delete(id)
+      settled.delete(id)
+      if (JSON.stringify(next) === source) drafts.delete(id)
       else drafts.set(id, next)
       told()
     },
-    () => {
-      drafts.delete(id)
-      told()
+    drop,
+    {
+      changed: drafts.has(id) && waits === undefined,
+      saved() {
+        if (drafts.has(id)) settled.set(id, source)
+        told()
+      },
     },
   ]
 }

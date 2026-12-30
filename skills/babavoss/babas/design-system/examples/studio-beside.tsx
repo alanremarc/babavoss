@@ -1,0 +1,90 @@
+// A choice in the work that opens its inspector, and a stage that stays loaded behind a list
+import { List as ListIcon, MonitorPlay } from "lucide-react"
+import {
+  Facts,
+  List,
+  Preview,
+  Properties,
+  Row,
+  Rows,
+  Section,
+  Segmented,
+  Stage,
+  Studio,
+  Toolbar,
+  field,
+  update,
+  useFrame,
+} from "voss"
+import { lines, picture, shots } from "./studio-film.ts"
+
+export default function Film() {
+  const frame = useFrame()
+  const listed = field(frame, "view") === "shots"
+  const shot = shots.find((s) => s.id === field(frame, "still"))
+  return (
+    <Studio
+      id="project/studio/film"
+      levels={[
+        {
+          show: () => ({
+            title: "Harbor",
+            toolbar: (
+              <Toolbar label="The film">
+                <Segmented
+                  label="View"
+                  icons
+                  value={listed ? "shots" : "film"}
+                  onChange={(next) => update({ view: next === "shots" ? next : null, still: null })}
+                  options={[
+                    { value: "film", label: "Film", icon: MonitorPlay },
+                    { value: "shots", label: "Shots", icon: ListIcon },
+                  ]}
+                />
+              </Toolbar>
+            ),
+            stage: (
+              <Stage>
+                <Preview label="Harbor" url={picture(shots[0]!)} />
+              </Stage>
+            ),
+            work: listed && (
+              <List>
+                <Rows title="Shots">
+                  {shots.map((s) => (
+                    <Row
+                      key={s.id}
+                      id={s.id}
+                      title={s.title}
+                      picture={picture(s)}
+                      mark={s.missing ? { tone: "warning", label: s.missing } : undefined}
+                      selected={s === shot}
+                      onOpen={() => update({ still: s.id })}
+                    />
+                  ))}
+                </Rows>
+              </List>
+            ),
+          }),
+        },
+        {
+          fields: ["still"],
+          show: () => ({
+            title: shot?.title ?? "Shot",
+            beside: true,
+            inspector: shot && (
+              <Properties title={shot.title}>
+                <Section>
+                  <Preview label={shot.title} url={picture(shot)} ratio={16 / 9} />
+                </Section>
+                <Section title="Sound" mark={shot.missing ? { tone: "warning", label: shot.missing } : undefined}>
+                  <Facts rows={{ Line: lines.find((l) => l.shot === shot.id)?.text ?? "Nobody speaks" }} />
+                </Section>
+              </Properties>
+            ),
+          }),
+        },
+      ]}
+    />
+  )
+}
