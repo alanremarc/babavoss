@@ -96,3 +96,8 @@
 [data-slot="popover-content"] {
   animation: none !important;
 }
+
+/* A tooltip never stands between the pointer and the control under it. Radix puts a box of its own around it. */
+[data-radix-popper-content-wrapper]:has(> [data-slot="hint"]) {
+  pointer-events: none;
+}

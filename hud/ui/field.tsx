@@ -44,6 +44,8 @@ export function Field({
       {error && (
         <span
           id={errorId}
+          // It describes the control and is no part of its name.
+          aria-hidden
           className={cn(
             "text-xs text-warning [overflow-wrap:anywhere] group-has-[[aria-invalid]:placeholder-shown]/field:sr-only",
             layout === "Properties" && "col-start-2 pb-1"

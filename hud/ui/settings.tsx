@@ -5,6 +5,7 @@ import { SlidersHorizontal } from "lucide-react"
 import { useDeclared } from "./actions.ts"
 import { Bias, useBias } from "./bias.ts"
 import { Button } from "./button.tsx"
+import type { ButtonProps } from "./button.tsx"
 import type { Icon } from "./menu.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 
@@ -14,10 +15,16 @@ const look = { layout: "Properties", dense: true } as const
 export function Settings({
   label,
   icon = SlidersHorizontal,
+  size,
+  pressed,
   children,
 }: {
   label: string
   icon?: Icon
+  /** `icon-sm` for the title of a `Section`, `icon` beside a `SearchField`. */
+  size?: ButtonProps["size"]
+  /** Keeps the button down while the settings are not the usual ones, such as a filter that is on. */
+  pressed?: boolean
   children?: ReactNode
 }) {
   const { layout } = useBias()
@@ -26,7 +33,13 @@ export function Settings({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button icon={icon} variant={layout ? undefined : "outline"}>
+        <Button
+          icon={icon}
+          variant={layout || size ? undefined : "outline"}
+          size={size}
+          hint={size?.startsWith("icon") ? label : undefined}
+          pressed={pressed}
+        >
           {label}
         </Button>
       </PopoverTrigger>

@@ -35,6 +35,10 @@ const actions = useActions(actionsOf(open))
 - Ctrl+Shift+P searches everything that `useActions` was given, the settings and the unsaved work. Name an action so that it is understood there, without its object in view: "Play from here", not "Play" beside a picture. Put what is worth finding into `useActions` even when it has no key.
 - `useKeys` is for keys that are no action on an object, such as Escape.
 
+## Settings
+
+`Settings` stays open while its values change. The filter of a list is one too: put it beside the `SearchField` with `size="icon"`, and `pressed` while it hides something. In the title of a `Section` it has `size="icon-sm"`.
+
 ## Unsaved work
 
 Give `count`, `save` and `discard`, and `blocked` with the first thing that is wrong, such as "Task needs text". Discard drops everything at once. Let it return what brings the draft back, and the person can undo it. Read the draft of that moment then, because others may have been typed since.

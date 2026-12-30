@@ -10,7 +10,7 @@ import { cn } from "./cn.ts"
 import type { Icon } from "./menu.tsx"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm/relaxed font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:translate-y-0! aria-disabled:cursor-default aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex max-w-full shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm/relaxed font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:translate-y-0! aria-disabled:cursor-default aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -102,7 +102,12 @@ function Button({
       ) : (
         <>
           {Icon && <Icon />}
-          {value ? <span className="truncate">{children}</span> : !alone && children}
+          {/* A name that is wider than its place ends in dots. */}
+          {value || (!alone && typeof children === "string") ? (
+            <span className="truncate">{children}</span>
+          ) : (
+            !alone && children
+          )}
           {value && !!props["aria-haspopup"] && <ChevronDown aria-hidden className="text-subtle-foreground" />}
         </>
       )}

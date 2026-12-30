@@ -654,7 +654,15 @@ declare module "voss" {
   }
 
   /** A button that opens settings and keeps them open while they are changed. Put `Field` and `Section` in it, as in `Properties`. */
-  export function Settings(props: { label: string; icon?: Icon; children?: ReactNode }): JSX.Element
+  export function Settings(props: {
+    label: string
+    icon?: Icon
+    /** `icon-sm` for the title of a `Section`, `icon` beside a `SearchField`. */
+    size?: ButtonProps["size"]
+    /** Keeps the button down while the settings are not the usual ones, such as a filter that is on. */
+    pressed?: boolean
+    children?: ReactNode
+  }): JSX.Element
 
   /** Copies a text on a click or a key. Returns whether the browser allowed it. */
   export function copy(text: string): boolean

@@ -6,7 +6,7 @@ import { overlay } from "./layer.ts"
 
 export function Hints({ children }: { children?: ReactNode }) {
   return (
-    <Tooltip.Provider delayDuration={340} skipDelayDuration={180}>
+    <Tooltip.Provider delayDuration={340} skipDelayDuration={180} disableHoverableContent>
       {children}
     </Tooltip.Provider>
   )
@@ -31,6 +31,7 @@ export function Hint({
         <Tooltip.Content
           sideOffset={6}
           collisionPadding={8}
+          data-slot="hint"
           className="z-[100] flex max-w-[90vw] items-center gap-2 rounded-lg border bg-popover px-2.5 py-1 text-xs text-popover-foreground shadow-popover"
         >
           <span className="truncate">{label}</span>
