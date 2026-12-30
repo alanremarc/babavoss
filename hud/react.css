@@ -67,6 +67,8 @@
   background: repeating-conic-gradient(oklch(0.62 0 0) 0 25%, oklch(0.68 0 0) 0 50%) 0 0 / 1rem 1rem;
 }
 @utility pane {
+  /* Words that only a screen reader sees are placed, and would make the page itself longer. */
+  position: relative;
   min-height: 0;
   min-width: 0;
   overflow: auto;
