@@ -1,5 +1,6 @@
 // Keys of a view, from anywhere in it.
 import { useEffect, useRef } from "react"
+import { flushSync } from "react-dom"
 import { moving, still } from "../core/moves.ts"
 import { hasMod, presses } from "../core/presses.ts"
 
@@ -24,7 +25,8 @@ export function useKeys(keys: Readonly<Record<string, (() => void) | false | und
       if (!queue && !moving()) return void (latest.current[combination] || undefined)?.()
       const own = (queue ?? Promise.resolve()).then(still).then(() => {
         if (queue === own) queue = undefined
-        ;(latest.current[combination] || undefined)?.()
+        // The key that waits behind this one sees what it changed.
+        flushSync(() => (latest.current[combination] || undefined)?.())
       })
       queue = own
     }

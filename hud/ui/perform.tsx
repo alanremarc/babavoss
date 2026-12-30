@@ -17,17 +17,25 @@ const subscribe = (draw: () => void) => {
   return () => void (tell = () => {})
 }
 
-/** Asks first where the action says so. A refusal stands in the corner, since what started it is gone. */
-export async function perform({ label, run, confirm, disabled }: MenuAction) {
+const refuse = (error: unknown) =>
+  notify({ text: error instanceof Error ? error.message : String(error), tone: "danger" })
+
+/**
+ * Asks first where the action says so. A refusal stands in the corner, since what started it is gone. Work that takes a
+ * while is given back.
+ */
+export function perform({ label, run, confirm, disabled }: MenuAction): Promise<unknown> | undefined {
   if (disabled || !run) return
   if (confirm) {
     asked = { question: confirm, go: label, run }
-    return tell()
+    tell()
+    return
   }
   try {
-    await run()
+    const work = run()
+    if (work instanceof Promise) return work.catch(refuse)
   } catch (error) {
-    notify({ text: error instanceof Error ? error.message : String(error), tone: "danger" })
+    refuse(error)
   }
 }
 

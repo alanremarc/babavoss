@@ -268,7 +268,7 @@ try {
     page.on("response", (response) => {
       if (response.url().endsWith("/_/access") && response.status() === 403) return
       if (response.status() >= 400 && !(response.url().endsWith("/_/api/apps") && response.status() === 401))
-        errors.push(String(response.status()) + " " + response.url())
+        errors.push([response.status(), response.url(), response.request().postData()].join(" "))
     })
     const baba = page.frameLocator("iframe:not([inert], [aria-busy])")
     const bounds = async (target: ReturnType<typeof page.locator>) => {
@@ -568,8 +568,16 @@ try {
     assert.equal(await place.inputValue(), "Lake Garda")
     // A choice in the work brings its inspector at every width. The stage behind the work stays loaded.
     await baba.getByText("loaded 2").waitFor()
-    await baba.getByRole("button", { name: "Takes" }).click()
+    // Keys that come while the place changes wait for it, and each counts from what the one before did.
+    await baba.getByRole("button", { name: "Takes" }).evaluate((takes: HTMLElement) => {
+      takes.click()
+      for (const altKey of [true, true, false])
+        dispatchEvent(new KeyboardEvent("keydown", { key: "b", ctrlKey: true, altKey, cancelable: true }))
+    })
     await baba.locator("iframe").waitFor({ state: "hidden" })
+    await baba.getByRole("tree", { name: "Scenes" }).waitFor({ state: "hidden" })
+    assert.equal(await baba.getByRole("button", { name: "Hide the inspector" }).count(), 1)
+    await baba.getByRole("button", { name: "Show the side" }).click()
     await baba.getByRole("button", { name: "Take one" }).click()
     await baba.getByRole("heading", { name: "About one" }).waitFor()
     assert.equal(await baba.getByRole("button", { name: "Take one" }).getAttribute("aria-current"), "true")
@@ -727,6 +735,10 @@ try {
     await page.keyboard.press("Escape")
     const across = baba.getByRole("region", { name: "Across studio-1" })
     assert.equal(await across.getByRole("link", { name: "Notes" }).getAttribute("href"), "/studio-1/notes")
+    // The real answer comes from GitHub, which refuses after some runs.
+    await page.route("**/_/api/run", (route) =>
+      route.request().postDataJSON().name === "updates" ? route.fulfill({ json: "" }) : route.continue()
+    )
     await baba.getByRole("link", { name: "Settings" }).click()
     await page.waitForURL("**/settings?project=studio-1%40proofs")
     await baba.getByRole("link", { name: "Home", exact: true }).click()

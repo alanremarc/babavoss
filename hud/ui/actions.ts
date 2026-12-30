@@ -11,17 +11,18 @@ const flat = (actions: readonly MenuAction[]): MenuAction[] => actions.flatMap((
  * of them in an `Action`: `<Action {...replay} />`.
  */
 export function useActions<const T extends readonly MenuAction[]>(actions: T): T {
-  /** A key that is held or pressed twice starts the work once. */
+  /** A key that is held or pressed twice starts work that takes a while once. */
   const running = useRef(new Set<string>())
-  async function start(action: MenuAction) {
+  function start(action: MenuAction) {
     if (running.current.has(action.label)) return
+    const work = perform(action)
+    if (!work) return
     running.current.add(action.label)
-    await perform(action)
-    running.current.delete(action.label)
+    void work.finally(() => running.current.delete(action.label))
   }
   const keys: Record<string, (() => void) | undefined> = {}
   for (const action of flat(actions))
-    if (action.shortcut) keys[action.shortcut] = action.disabled ? undefined : () => void start(action)
+    if (action.shortcut) keys[action.shortcut] = action.disabled ? undefined : () => start(action)
   useKeys(keys)
   return actions
 }
