@@ -24,11 +24,14 @@ declare module "voss" {
   export function client<T extends Package>(): Client<T>
   /** Names the current view for the HUD and its pins. */
   export function useDescription(frame: Frame, value: Description): void
-  export interface DraftState {
+  export interface DraftState<T> {
     /** Whether there is something to save. */
     changed: boolean
-    /** Call it after a save. The text stays until `initial` brings it back, so the old one never shows in between. */
-    saved: () => void
+    /**
+     * Call it after a save with what was saved. The draft stays until `initial` brings it back, so the old text never shows
+     * in between. What was typed during the save is kept as a draft.
+     */
+    saved: (value: T) => void
   }
   /**
    * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, a function that drops the
@@ -37,7 +40,7 @@ declare module "voss" {
   export function useDraft<T>(
     id: string,
     initial: T
-  ): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState]
+  ): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState<T>]
   export interface Resource<T> {
     key: string
     data?: T
@@ -134,6 +137,8 @@ declare module "voss" {
     value?: ReactNode
     /** Whether it is the one that stands beside the list. */
     selected?: boolean
+    /** Makes it one of several that are on or off, such as the people in a picture. `onOpen` turns it. */
+    pressed?: boolean
     onOpen?: () => void
   }
   /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
@@ -165,6 +170,43 @@ declare module "voss" {
    * address. A level with a `side` keeps it beside the levels below where the screen is wide enough.
    */
   export function Levels(props: { id: string; levels: readonly Level[] }): JSX.Element
+
+  export type ColumnLevel = Step<ColumnView>
+  /** What one object puts on the sheet. */
+  export interface ColumnView extends Named {
+    /** One line under the title. */
+    detail?: ReactNode
+    actions?: ReactNode
+    /** A `Toolbar` for the work, such as the choice between its views. */
+    toolbar?: ReactNode
+    /** What this object reads. It gets the refresh button, the progress and the errors. */
+    reads?: Read | readonly Read[]
+    /** `Document` or `List`. */
+    work?: ReactNode
+  }
+  /** One object at a time in a column, with the way back over it. Each level is one object, and the innermost one is shown. */
+  export function Column(props: { id: string; levels: readonly ColumnLevel[] }): JSX.Element
+
+  export type SplitLevel = Step<SplitView>
+  /** What one object puts into the slots. */
+  export interface SplitView extends Named {
+    /** One quiet fact after the title. */
+    detail?: ReactNode
+    actions?: ReactNode
+    /** A `Toolbar` for the work, such as the choice between its views. */
+    toolbar?: ReactNode
+    /** What this object reads. It gets the refresh button, the progress and the errors. */
+    reads?: Read | readonly Read[]
+    /** `Outline` or `List`: what leads to the levels below. It stays while they are open. */
+    side?: ReactNode
+    /** `Document`, `List` or `Stage`. Beside a `side` that is the way in, it is what stands there before anything is chosen. */
+    work?: ReactNode
+  }
+  /**
+   * Many objects at the side and the open one on a sheet, such as files, tickets or notes. In a narrow place it shows one
+   * of both. For work that has properties or parts of its own take `Studio`.
+   */
+  export function Split(props: { id: string; levels: readonly SplitLevel[] }): JSX.Element
 
   export type StudioLevel = Step<StudioView>
   /** What one object puts into the slots. */
@@ -257,6 +299,8 @@ declare module "voss" {
     }[]
     /** The moment it is at, counted like the lengths. */
     at: number
+    /** The part that is open beside it. It stands out from those that are over. */
+    selected?: string
     /** Called with the part and the moment in the whole. */
     onSeek: (id: string, at: number) => void
   }): JSX.Element

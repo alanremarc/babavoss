@@ -1,0 +1,348 @@
+// What the page layouts share: the way down the levels, the slots, and which of them stand beside each other at a width.
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import type { ReactNode } from "react"
+import { ChevronLeft, PanelLeft, PanelRight } from "lucide-react"
+import { update } from "../../adapters/baba.ts"
+import { Bias } from "../../ui/bias.ts"
+import { Button } from "../../ui/button.tsx"
+import { cn } from "../../ui/cn.ts"
+import { Slot } from "../../ui/layouts/slot.tsx"
+import { Document } from "../../ui/layouts/work.tsx"
+import { Mark } from "../../ui/mark.tsx"
+import { moveRows } from "../../ui/rows.tsx"
+import { ReadAgain, ReadNotes } from "../../ui/screen.tsx"
+import type { Read } from "../../ui/screen.tsx"
+import type { PageLayout } from "../../core/layouts.ts"
+import { Edge } from "../edge.tsx"
+import { keepPanel, panelState } from "../panels.ts"
+import type { PanelName } from "../panels.ts"
+import { usePath } from "../path.ts"
+import type { Named, Step } from "../path.ts"
+
+/** What one object can put into the slots of any page layout. Each layout offers those it has. */
+export interface SlotsView extends Named {
+  detail?: ReactNode
+  actions?: ReactNode
+  toolbar?: ReactNode
+  reads?: Read | readonly Read[]
+  side?: ReactNode
+  work?: ReactNode
+  stage?: ReactNode
+  beside?: boolean
+  inspector?: ReactNode
+  dock?: ReactNode
+}
+
+type Width = "narrow" | "middle" | "wide"
+const widthOf = (px: number): Width => (px < 720 ? "narrow" : px < 1080 ? "middle" : "wide")
+const icons = "[&_[data-size=icon]]:size-7 [&_[data-size=icon]_svg]:size-3.5"
+/** The arrows that lead up and the buttons that hide a panel are the same everywhere. */
+function Up({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button variant="ghost" size="icon" hint={"Back to " + label} onClick={onClick}>
+      <ChevronLeft />
+    </Button>
+  )
+}
+
+/** Fills the slots of a page layout from the open levels. */
+export function Slots({ page, id, levels }: { page: PageLayout; id: string; levels: readonly Step<SlotsView>[] }) {
+  const root = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [width, setWidth] = useState(() => widthOf(innerWidth))
+  const [side, setSide] = useState(panelState("side"))
+  const [inspector, setInspector] = useState(panelState("inspector"))
+  /** Where the inspector was asked for in a place too narrow to keep it. */
+  const [asked, setAsked] = useState<string>()
+  const { shown, now, last, leave, backFrom, place } = usePath(levels)
+  const here = place(last)
+  const host = shown.findLastIndex((view) => view.side)
+  const of = shown[host]
+  /** The level whose work is seen. What was chosen beside it only brings an inspector. */
+  const seen = Math.max(
+    0,
+    shown.findLastIndex((view) => !view.beside)
+  )
+  const main = shown[seen]!
+  const chosen = seen < last
+
+  // Follows the place and not the window, because a view can stand inside another one.
+  useLayoutEffect(() => {
+    const measure = () => setWidth(widthOf(root.current!.clientWidth))
+    measure()
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(root.current!)
+    return () => sizes.disconnect()
+  }, [])
+
+  const wide = width === "wide"
+  const narrow = width === "narrow"
+  const inspecting = chosen || (!!now.inspector && (wide ? !inspector.hidden : asked === here))
+  const sided = !!of && (narrow ? host === last && !inspecting : !side.hidden && (wide || !inspecting))
+  const working = !narrow || !sided
+  const inspectorBeside = inspecting && !narrow
+
+  function keep(name: PanelName, hidden: boolean) {
+    const next = { ...(name === "side" ? side : inspector), hidden }
+    keepPanel(name, next)
+    ;(name === "side" ? setSide : setInspector)(next)
+  }
+  function toggleSide() {
+    if (!wide && inspecting) {
+      toggleInspector()
+      if (side.hidden) keep("side", false)
+    } else keep("side", !side.hidden)
+  }
+  function toggleInspector() {
+    if (chosen) update(leave(seen + 1))
+    else if (wide) keep("inspector", !inspector.hidden)
+    else setAsked(inspecting ? undefined : here)
+  }
+  useEffect(() => {
+    function press(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.key.toLowerCase() !== "b" || !(e.ctrlKey || e.metaKey) || e.shiftKey) return
+      if (e.altKey ? !now.inspector : !of || narrow) return
+      e.preventDefault()
+      e.altKey ? toggleInspector() : toggleSide()
+    }
+    window.addEventListener("keydown", press)
+    return () => window.removeEventListener("keydown", press)
+  })
+
+  // What was chosen beside the work keeps the focus. Otherwise the title of the new work, or the way that is back, gets it.
+  // The row that opened an inspector gets the focus back.
+  const before = useRef({ here, at: place(seen), chosen })
+  const opener = useRef<HTMLElement>(undefined)
+  useLayoutEffect(() => {
+    const was = before.current
+    if (was.here === here) return
+    before.current = { here, at: place(seen), chosen }
+    const active = document.activeElement
+    if (chosen && active?.matches("main [data-object]")) opener.current = active as HTMLElement
+    if (was.at === before.current.at && (chosen || was.chosen)) {
+      if (!chosen) opener.current?.focus({ preventScroll: true })
+      else if (narrow) heading.current?.focus({ preventScroll: true })
+    } else if (narrow && sided)
+      root
+        .current!.querySelector<HTMLElement>("aside [role=tree], aside [aria-current=true]")
+        ?.focus({ preventScroll: true })
+    // A list that is back has already given it to the row that was opened.
+    else if (active?.matches("main [data-object]")) return
+    else if (!active?.closest("aside, [data-layout=Strip]") || narrow) heading.current?.focus({ preventScroll: true })
+  }, [here, narrow, sided])
+
+  const at = place(seen)
+  const reads = [main.reads, chosen && now.reads].flatMap((r) => r || [])
+  const columns = [
+    sided && !narrow && { area: "side", size: side.width + "px" },
+    { area: "main", size: "minmax(0, 1fr)" },
+    inspectorBeside && { area: "inspector", size: inspector.width + "px" },
+  ].filter((column) => !!column)
+  const line = (main: string) => `"${columns.map((c) => (c.area === "main" ? main : c.area)).join(" ")}"`
+  const up = narrow ? backFrom(last) : !sided || seen > host + 1 ? backFrom(seen) : undefined
+  const sideToggle = (
+    <Button
+      variant="ghost"
+      size="icon"
+      hint={sided ? "Hide the side" : "Show the side"}
+      shortcut="Ctrl B"
+      onClick={toggleSide}
+    >
+      <PanelLeft />
+    </Button>
+  )
+  /** The side already says whose work this is, as long as nothing was chosen in it. */
+  const named = sided && !narrow && host === last
+  /** A column has one object at a time, so its title has room over the content and its bar only leads up. */
+  const column = page === "Column"
+  const title = (
+    <h1
+      ref={heading}
+      tabIndex={-1}
+      title={column ? undefined : main.title}
+      className={cn(
+        "font-semibold tracking-normal outline-none",
+        column ? "text-lg [overflow-wrap:anywhere]" : "min-w-0 shrink truncate px-1.5 text-base",
+        named && "sr-only"
+      )}
+    >
+      {main.title}
+    </h1>
+  )
+  const nothing = !main.work && !main.stage && !main.dock && host === last
+  /** Whether the side tells about its reads itself, because the bar belongs to another object or is out of sight. */
+  const alone = narrow || host < seen || nothing
+  return (
+    <div
+      ref={root}
+      data-page-layout={page}
+      className="grid h-full min-h-0 min-w-0 gap-x-1.5 bg-well p-1.5"
+      style={{
+        gridTemplateColumns: columns.map((c) => c.size).join(" "),
+        gridTemplateRows: "auto minmax(0, 1fr) auto",
+        gridTemplateAreas:
+          narrow && sided ? '"side" "side" "side"' : [line("bar"), line("work"), line("dock")].join(" "),
+      }}
+    >
+      {of && (
+        <aside
+          aria-label={of.title}
+          hidden={!sided}
+          className="relative flex min-h-0 min-w-0 flex-col"
+          style={{ gridArea: "side" }}
+          onKeyDown={moveRows}
+        >
+          <div className={cn("flex h-10 shrink-0 items-center gap-0.5 pl-0.5", icons)}>
+            {host > 0 ? <Up {...backFrom(host)!} /> : <Mark id={id} className="mx-1.5 size-4.5 shrink-0" />}
+            <button
+              type="button"
+              aria-current={host === last ? "page" : undefined}
+              disabled={host === last}
+              onClick={() => update(leave(host + 1))}
+              title={of.title}
+              className="flex h-7 min-w-0 items-center rounded-lg px-1.5 text-base font-semibold enabled:hover:bg-muted"
+            >
+              <span className="truncate">{of.title}</span>
+            </button>
+            <div className="ml-auto flex shrink-0 items-center">
+              {narrow && <Bias value={{ layout: "Bar" }}>{of.actions}</Bias>}
+              {alone && <ReadAgain reads={of.reads} />}
+              {!narrow && sideToggle}
+            </div>
+          </div>
+          {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-2.5 pb-2" />}
+          <Slot page={page} name="side" place={place(host)}>
+            {of.side}
+          </Slot>
+          {!narrow && (
+            <Edge
+              label="Width of the side"
+              at="right"
+              width={side.width}
+              onWidth={(width) => setSide({ ...side, width })}
+              onEnd={(width) => keepPanel("side", { ...side, width })}
+            />
+          )}
+        </aside>
+      )}
+      <header hidden={!working} className="sheet @container min-w-0 rounded-t-xl" style={{ gridArea: "bar" }}>
+        <div className={cn("flex min-h-10 flex-wrap items-center gap-x-1 pr-1.5", icons)}>
+          <div className="flex h-10 min-w-32 flex-1 items-center gap-0.5 pl-1.5">
+            {of && !sided && !narrow && sideToggle}
+            {up && column ? (
+              <Button
+                variant="ghost"
+                className="min-w-0 shrink pr-3 pl-1.5 text-muted-foreground pointer-coarse:h-10"
+                aria-label={"Back to " + up.label}
+                onClick={up.onClick}
+              >
+                <ChevronLeft />
+                <span className="truncate">{up.label}</span>
+              </Button>
+            ) : (
+              up && <Up {...up} />
+            )}
+            {!of && !seen && !up && <Mark id={id} className="mx-1.5 size-4.5 shrink-0" />}
+            {!nothing && !column && title}
+            {main.detail && !nothing && !column && (
+              <div className="min-w-0 flex-1 shrink-[9999] truncate text-sm text-muted-foreground tabular-nums">
+                {main.detail}
+              </div>
+            )}
+          </div>
+          {main.toolbar && (
+            <div className="order-last min-w-0 basis-full @lg:order-none @lg:basis-auto [&_[role=toolbar]]:px-1">
+              {main.toolbar}
+            </div>
+          )}
+          <Bias value={{ layout: "Bar" }}>
+            <div className="flex shrink-0 items-center">
+              {main.actions}
+              {!nothing && <ReadAgain reads={reads} />}
+              {now.inspector && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  hint={inspecting ? "Hide the inspector" : "Show the inspector"}
+                  shortcut="Ctrl Alt B"
+                  pressed={inspecting}
+                  onClick={toggleInspector}
+                >
+                  <PanelRight />
+                </Button>
+              )}
+            </div>
+          </Bias>
+        </div>
+        {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-3.5 pb-2" />}
+      </header>
+      <main
+        // Out of sight it stays loaded, such as a page that plays.
+        hidden={!working || (narrow && inspecting)}
+        className="sheet flex min-h-0 min-w-0 flex-col overflow-hidden rounded-b-xl"
+        style={{ gridArea: "work" }}
+        onKeyDown={moveRows}
+      >
+        {main.stage && (
+          <div hidden={!!main.work} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <Slot page={page} name="work" place={at}>
+              {main.stage}
+            </Slot>
+          </div>
+        )}
+        {(main.work || !main.stage) && (
+          <Slot
+            page={page}
+            name="work"
+            place={at}
+            heading={
+              column && (
+                <header className="px-2.5">
+                  {title}
+                  {main.detail && <div className="text-base text-muted-foreground tabular-nums">{main.detail}</div>}
+                </header>
+              )
+            }
+          >
+            {/* The title stands there also before the object is read, and when it is gone. */}
+            {main.work || (column && <Document />)}
+          </Slot>
+        )}
+      </main>
+      {now.inspector && (
+        <section
+          aria-label="Inspector"
+          hidden={!inspecting}
+          className={cn("relative flex min-h-0 min-w-0 flex-col", narrow && "sheet rounded-b-xl")}
+          style={{ gridArea: narrow ? "work" : "inspector" }}
+          onKeyDown={moveRows}
+        >
+          <Slot page={page} name="inspector" place={here}>
+            {now.inspector}
+          </Slot>
+          {!narrow && (
+            <Edge
+              label="Width of the inspector"
+              at="left"
+              width={inspector.width}
+              onWidth={(width) => setInspector({ ...inspector, width })}
+              onEnd={(width) => keepPanel("inspector", { ...inspector, width })}
+            />
+          )}
+        </section>
+      )}
+      {main.dock && (
+        <div
+          hidden={!working}
+          // The avatar of the HUD rests in the lower left corner.
+          className={cn("flex min-w-0 pt-1.5", !(sided && !narrow) && "pl-12 pointer-coarse:pl-14")}
+          style={{ gridArea: "dock" }}
+        >
+          <Slot page={page} name="dock" place={at}>
+            {main.dock}
+          </Slot>
+        </div>
+      )}
+    </div>
+  )
+}

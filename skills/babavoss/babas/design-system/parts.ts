@@ -10,6 +10,10 @@ import OwnPart from "./examples/own-part.tsx"
 import ownPartCode from "./examples/own-part.tsx?raw"
 import Screen from "./examples/screen.tsx"
 import screenCode from "./examples/screen.tsx?raw"
+import Column from "./examples/column.tsx"
+import columnCode from "./examples/column.tsx?raw"
+import Split from "./examples/split.tsx"
+import splitCode from "./examples/split.tsx?raw"
 import Studio from "./examples/studio.tsx"
 import studioCode from "./examples/studio.tsx?raw"
 import StudioBeside from "./examples/studio-beside.tsx"
@@ -162,6 +166,22 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     },
   ],
   "Page layouts": [
+    {
+      id: "column",
+      title: "Column",
+      Example: Column,
+      code: columnCode,
+      names: ["Column", "ColumnLevel", "ColumnView"],
+      height: 320,
+    },
+    {
+      id: "split",
+      title: "Split",
+      Example: Split,
+      code: splitCode,
+      names: ["Split", "SplitLevel", "SplitView"],
+      height: 380,
+    },
     {
       id: "studio",
       title: "Studio",

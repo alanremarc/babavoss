@@ -1,6 +1,6 @@
 // Projects, one project, one document: a level per object.
-import { Facts, Levels, Row, Rows, Section, Text, field, mount, update, useFrame } from "voss"
-import type { Shown } from "voss"
+import { Column, Document, Facts, List, Row, Rows, Section, Text, field, mount, update, useFrame } from "voss"
+import type { ColumnView } from "voss"
 
 const projects = [
   { id: "atlas", title: "Atlas", owner: "Mira" },
@@ -16,11 +16,11 @@ function Projects() {
   const frame = useFrame()
 
   // What needs a decision comes first, then the way to everything.
-  function ofAll(): Shown {
+  function ofAll(): ColumnView {
     return {
       title: "Projects",
-      body: (
-        <>
+      work: (
+        <List>
           <Rows title="Still in draft">
             {documents
               .filter((d) => d.state === "Draft")
@@ -39,17 +39,17 @@ function Projects() {
               <Row key={p.id} id={p.id} title={p.title} value={p.owner} onOpen={() => update({ project: p.id })} />
             ))}
           </Rows>
-        </>
+        </List>
       ),
     }
   }
-  function ofProject(): Shown {
+  function ofProject(): ColumnView {
     const project = projects.find((p) => p.id === field(frame, "project"))
     if (!project) return { title: "Project", detail: "No longer here" }
     return {
       title: project.title,
-      body: (
-        <>
+      work: (
+        <Document>
           <Facts rows={{ Owner: project.owner }} />
           <Rows title="Documents">
             {documents
@@ -58,25 +58,27 @@ function Projects() {
                 <Row key={d.id} id={d.id} title={d.title} value={d.state} onOpen={() => update({ document: d.id })} />
               ))}
           </Rows>
-        </>
+        </Document>
       ),
     }
   }
-  function ofDocument(): Shown {
+  function ofDocument(): ColumnView {
     const document = documents.find((d) => d.id === field(frame, "document"))
     if (!document) return { title: "Document", detail: "No longer here" }
     return {
       title: document.title,
       detail: document.state,
-      body: (
-        <Section>
-          <Text size="read">{document.text}</Text>
-        </Section>
+      work: (
+        <Document>
+          <Section>
+            <Text size="read">{document.text}</Text>
+          </Section>
+        </Document>
       ),
     }
   }
   return (
-    <Levels
+    <Column
       id="project/example/projects"
       levels={[{ show: ofAll }, { fields: ["project"], show: ofProject }, { fields: ["document"], show: ofDocument }]}
     />

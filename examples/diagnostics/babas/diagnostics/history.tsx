@@ -10,6 +10,7 @@ import {
   Facts,
   Field,
   Input,
+  List,
   Row,
   Rows,
   SearchField,
@@ -146,10 +147,9 @@ export function VossCalls({
   const listed = all ? matching : matching.slice(0, first)
   const days = [...Map.groupBy(listed, (c) => day(c.Started))]
   return (
-    <>
-      <Section>
-        <SearchField placeholder="Find a call" search={q} onSearch={(next) => update({ q: next || null }, true)} />
-      </Section>
+    <List
+      top={<SearchField placeholder="Find a call" search={q} onSearch={(next) => update({ q: next || null }, true)} />}
+    >
       {!days.length && <Rows empty={empty} />}
       {days.map(([name, some], i) => (
         <Rows
@@ -178,6 +178,6 @@ export function VossCalls({
           ))}
         </Rows>
       ))}
-    </>
+    </List>
   )
 }

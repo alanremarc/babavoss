@@ -194,7 +194,7 @@ function Cut() {
       actions: <Button onClick={() => update({ view: field(frame, "view") ? null : "takes", take: null })}>Takes</Button>,
       work: field(frame, "view") && <List><Rows>{["one", "two"].map((id) => <Row key={id} id={id} title={"Take " + id} selected={id === field(frame, "take")} onOpen={() => update({ take: id })} />)}</Rows></List>,
       stage: <Stage><Page title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onLoad={() => setLoads((n) => n + 1)} /></Stage>,
-      inspector: <Properties title="Shot" actions={changed && <Button onClick={() => { saved(); setTimeout(() => setPlace(draft), 50) }}>Save</Button>}><Field label="Place"><Input value={draft} onChange={(e) => keep(e.target.value)} /></Field></Properties>,
+      inspector: <Properties title="Shot" actions={changed && <Button onClick={() => { saved(draft); setTimeout(() => setPlace(draft), 50) }}>Save</Button>}><Field label="Place"><Input value={draft} onChange={(e) => keep(e.target.value)} /></Field></Properties>,
       dock: field(frame, "wrong") ? <List>{rows}</List> : <Strip>{rows}</Strip> }) },
     { fields: ["take"], show: () => ({ title: "Take", beside: true, inspector: <Properties title={"About " + field(frame, "take")} /> }) },
   ]} />
@@ -204,7 +204,7 @@ mount(<Cut />)
 )
 await buildTools(stagePackage, { grants: join(data, "grants"), scope: "studio-18" }, ["origins"])
 // Exercise every installed layout without writing to the source directory.
-for (const layout of ["levels", "reader"]) {
+for (const layout of ["column", "reader"]) {
   const copy = join(data, "skills", "fixture", "babas", layout)
   await mkdir(copy, { recursive: true })
   for (const name of ["main.tsx", "views.json"])
@@ -453,16 +453,16 @@ try {
       if ("agent" in window.voss) throw Error("Unexpected agent interface")
       await window.voss.hud.describe({
         title: "Module",
-        attention: [{ key: "missing", reason: "Check missing document", url: "/personal/levels?document=deleted" }],
+        attention: [{ key: "missing", reason: "Check missing document", url: "/personal/column?document=deleted" }],
       })
     })
     await page.locator('#switch[aria-label*="Needs attention"]').waitFor()
     await menu("Check missing document")
-    await page.waitForURL("**/levels?document=deleted")
+    await page.waitForURL("**/column?document=deleted")
     await page.setViewportSize({ width: 1280, height: 720 })
     await baba.getByText("No longer here").waitFor()
     await baba.getByRole("button", { name: "Back to Projects" }).click()
-    await page.waitForURL("**/personal/levels")
+    await page.waitForURL("**/personal/column")
     // A program of the project answers, refuses in its own words, and its file reaches the open baba by itself.
     await page.goto(origin + "/studio-18/films")
     await baba.getByText("Harbor", { exact: true }).waitFor()
@@ -602,9 +602,19 @@ try {
       const alerts = await baba.getByRole("alert").allInnerTexts()
       assert.deepEqual(alerts, part === "safe" ? ["This part failed: No waveform"] : [], part)
     }
-    await page.goto(origin + "/personal/levels")
+    // A Split keeps the way beside the work, and shows one of them in a narrow place.
+    const parted = baba.locator("[data-page-layout=Split]").first()
+    await parted.locator("> aside").waitFor()
+    await parted.locator("> main").waitFor()
+    await page.setViewportSize({ width: 400, height: 800 })
+    await parted.locator("> aside").waitFor({ state: "hidden" })
+    await baba.getByRole("button", { name: "Back to Design system" }).click()
+    await parted.locator("> aside").waitFor()
+    await parted.locator("> main").waitFor({ state: "hidden" })
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(origin + "/personal/column")
     // A baba is its source. A reload shows an edit, and a mistake shows where it is.
-    const source = join(data, "skills/fixture/babas/levels/main.tsx")
+    const source = join(data, "skills/fixture/babas/column/main.tsx")
     const code = await readFile(source, "utf8")
     await writeFile(source, code.replace('title: "Harbor"', 'title: "Lighthouse"'))
     await page.reload()
@@ -620,10 +630,10 @@ try {
     await baba.getByRole("alert").getByText("Sectionn").waitFor()
     errors.length = 0
     await writeFile(source, code)
-    await page.goto(origin + "/personal/levels?project=atlas&document=credits")
+    await page.goto(origin + "/personal/column?project=atlas&document=credits")
     await baba.getByRole("heading", { level: 1, name: "Credits" }).waitFor()
     await baba.getByRole("button", { name: "Back to Atlas" }).click()
-    await page.waitForURL("**/personal/levels?project=atlas")
+    await page.waitForURL("**/personal/column?project=atlas")
     await baba.getByRole("button", { name: /Outline/ }).waitFor()
     await page.goto(origin + "/personal/reader?walk=ridge&section=pack")
     await baba.locator("article [aria-current]").getByText("Packing list").waitFor()

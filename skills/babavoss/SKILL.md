@@ -18,7 +18,7 @@ description: >-
 - **Attend — Narrow and wide:** A baba often stands beside a chat, so it works at 400 px with one thing at a time. Where there is room, what leads to the work stays beside it.
 - ~~Show everything known on one screen~~ → **Open one level at a time:** A screen shows its object, the attributes that decide whether to go on, and rows that open related objects. Back names the level above and returns to the same row.
 - ~~Open on totals and charts~~ → **Open on what needs a decision:** The first screen lists the few objects worth opening now. Rows under them lead to the complete lists.
-- **Writing the first version** → [React source](assets/levels/main.tsx) and [named views](assets/levels/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies
+- **Writing the first version** → [React source](assets/column/main.tsx) and [named views](assets/column/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies
 - **The work is sustained reading, triage on a wide screen, editing or comparison** → [layout patterns](references/patterns.md)
 - **Starting from a reader with a responsive outline** → [React source](assets/reader/main.tsx) and [named views](assets/reader/views.json)
 

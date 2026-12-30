@@ -52,6 +52,9 @@ The framework arranges a baba in three levels.
 
 | Page layout | Slot | Takes |
 | --- | --- | --- |
+| `Column` | `work` | `Document`, `List` |
+| `Split` | `side` | `Outline`, `List` |
+| | `work` | `Document`, `List`, `Stage` |
 | `Studio` | `side` | `Outline`, `List` |
 | | `work` | `Stage`, `Document`, `List` |
 | | `inspector` | `Properties`, `Transcript` |
@@ -63,15 +66,19 @@ A part reads the slot layout around it for its defaults. A `Row` is one dense li
 
 The work lies on a raised sheet. The other slots lie on the darker ground around it.
 
+`Column` holds one object at a time. Its title stands over the content and scrolls with it, because it is often a sentence. The other two name the object in the bar over the work.
+
 | Width of the place | `Studio` shows |
 | --- | --- |
 | From 1080 px | Side, work with dock, inspector |
 | From 720 px | Side and work with dock. The inspector takes the place of the side while it is open. |
 | Below | One of side, work and inspector. The dock stays under the last two. |
 
-The work stays loaded while the slots around it change. A level can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot.
+`Split` shows both slots from 720 px and one of them below.
 
-A level can be `beside`: an object chosen in the work of the level above. That work stays on the screen, and the inspector shows the chosen object at every width. Closing the inspector leaves the level.
+The work stays loaded while the slots around it change. A level of a `Studio` can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot.
+
+A level of a `Studio` can be `beside`: an object chosen in the work of the level above. That work stays on the screen, and the inspector shows the chosen object at every width. Closing the inspector leaves the level.
 
 ## Browser connection
 

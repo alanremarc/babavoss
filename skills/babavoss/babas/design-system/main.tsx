@@ -1,8 +1,24 @@
 // The design system of babas: a list of its parts, then one part running, its code and its props.
-import { Button, Card, Code, Levels, Row, Rows, Section, field, mount, update, useFrame } from "voss"
+import {
+  Button,
+  Card,
+  Code,
+  Custom,
+  Document,
+  List,
+  Row,
+  Rows,
+  Section,
+  Split,
+  Text,
+  field,
+  mount,
+  update,
+  useFrame,
+} from "voss"
 import { Maximize2 } from "lucide-react"
 import type { CSSProperties } from "react"
-import type { Shown } from "voss"
+import type { SplitView } from "voss"
 import types from "../../references/voss.d.ts?raw"
 import { groups } from "./parts.ts"
 import type { Part } from "./parts.ts"
@@ -33,19 +49,29 @@ function told(name: string): { purpose: string; code: string } {
 }
 const purpose = (part: Part) => part.purpose ?? told(part.names[0]!).purpose
 
-function all(open: string): Shown {
+function all(open: string): SplitView {
   return {
     title: "Design system",
-    side: Object.entries(groups).map(([title, parts]) => (
-      <Rows key={title} title={title}>
-        {parts.map((p) => (
-          <Row key={p.id} id={p.id} title={p.title} selected={p.id === open} onOpen={() => update({ part: p.id })} />
+    side: (
+      <List>
+        {Object.entries(groups).map(([title, parts]) => (
+          <Rows key={title} title={title}>
+            {parts.map((p) => (
+              <Row
+                key={p.id}
+                id={p.id}
+                title={p.title}
+                selected={p.id === open}
+                onOpen={() => update({ part: p.id })}
+              />
+            ))}
+          </Rows>
         ))}
-      </Rows>
-    )),
+      </List>
+    ),
   }
 }
-function one(id: string): Shown {
+function one(id: string): SplitView {
   const part = Object.values(groups)
     .flat()
     .find((p) => p.id === id)
@@ -61,15 +87,17 @@ function one(id: string): Shown {
   }
   return {
     title: part.title,
-    detail: purpose(part),
     actions: part.height && (
       <Button variant="ghost" size="icon" hint="Give it the whole place" onClick={() => update({ alone: "yes" })}>
         <Maximize2 />
       </Button>
     ),
-    body: (
-      <>
+    work: (
+      <Document>
         <Section>
+          <Text tone="muted" className="pb-3">
+            {purpose(part)}
+          </Text>
           <Card style={part.height ? place : undefined}>
             <part.Example />
           </Card>
@@ -82,21 +110,21 @@ function one(id: string): Shown {
             <Code>{part.names.map((name) => told(name).code).join("\n\n")}</Code>
           </Section>
         )}
-      </>
+      </Document>
     ),
   }
 }
 /** A layout shows what it does with room only when it has some. */
-function alone(id: string): Shown {
+function alone(id: string): SplitView {
   const part = Object.values(groups)
     .flat()
     .find((p) => p.id === id)
-  return { title: part?.title ?? "Part", fill: true, body: part && <part.Example /> }
+  return { title: part?.title ?? "Part", work: <Custom>{part && <part.Example />}</Custom> }
 }
 function DesignSystem() {
   const id = field(useFrame(), "part")
   return (
-    <Levels
+    <Split
       id="project/babavoss/design-system"
       levels={[
         { show: () => all(id) },

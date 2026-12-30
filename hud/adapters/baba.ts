@@ -55,11 +55,14 @@ export function useDescription(frame: Frame, value: Description) {
 const drafts = new Map<string, unknown>()
 /** What the source said when a draft was saved. The draft stands in for it until the source says something else. */
 const settled = new Map<string, string>()
-export interface DraftState {
+export interface DraftState<T> {
   /** Whether there is something to save. */
   changed: boolean
-  /** Call it after a save. The text stays until `initial` brings it back, so the old one never shows in between. */
-  saved: () => void
+  /**
+   * Call it after a save with what was saved. The draft stays until `initial` brings it back, so the old text never shows
+   * in between. What was typed during the save is kept as a draft.
+   */
+  saved: (value: T) => void
 }
 /**
  * Unsaved input that stays when its part leaves the screen. Returns the value, a setter, a function that drops the
@@ -68,7 +71,7 @@ export interface DraftState {
 export function useDraft<T>(
   id: string,
   initial: T
-): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState] {
+): [value: T, keep: (next: T) => void, drop: () => void, state: DraftState<T>] {
   const [, redraw] = useState(0)
   const source = JSON.stringify(initial)
   const waits = settled.get(id)
@@ -99,8 +102,9 @@ export function useDraft<T>(
     drop,
     {
       changed: drafts.has(id) && waits === undefined,
-      saved() {
-        if (drafts.has(id)) settled.set(id, source)
+      saved(value) {
+        // The draft of now, because the save took a while.
+        if (JSON.stringify(drafts.get(id)) === JSON.stringify(value)) settled.set(id, source)
         told()
       },
     },

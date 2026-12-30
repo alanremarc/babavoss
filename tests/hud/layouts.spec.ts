@@ -17,3 +17,11 @@ test("a slot says what it takes instead of what it got", () => {
   )
   expect(misfit("Studio", "side", ["Outline", "List"])).toBe("The side of Studio takes one layout and got 2.")
 })
+
+test("a page layout offers only the slots it has", () => {
+  expect(misfit("Split", "work", ["Stage"])).toBeUndefined()
+  expect(misfit("Column", "work", ["Stage"])).toBe(
+    "Stage does not fit into the work of Column. It takes Document, List or Custom."
+  )
+  expect(misfit("Split", "dock", ["Strip"])).toBe("Strip does not fit into the dock of Split. It takes Custom.")
+})

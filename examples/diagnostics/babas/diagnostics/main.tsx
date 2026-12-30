@@ -1,7 +1,7 @@
 // Show how the work went, one object at a time: a problem, a thread where it happened, a note or a Voss call.
 import { useRef } from "react"
-import { Levels, Text, field, mount, update, useFrame, useResource, when } from "voss"
-import type { Shown } from "voss"
+import { Column, Document, List, Rows, Text, field, mount, update, useFrame, useResource, when } from "voss"
+import type { ColumnView } from "voss"
 import { tools } from "./tools.ts"
 import { problems } from "./calls.ts"
 import { CallFacts, Retention, VossCalls } from "./history.tsx"
@@ -48,17 +48,21 @@ function Diagnostics() {
   const showAll = () => update({ show: "all" }, true)
   const openThread = (id: string) => update({ thread: id })
 
-  function ofThread(): Shown {
+  function ofThread(): ColumnView {
     const failed = threads.get(thread)
     const left = (notes.data ?? []).filter((n) => n.thread === thread)
     return {
       title: failed?.title || left[0]?.title || (busy ? "" : "Untitled thread"),
       detail: failed && failed.harness + " · last failure " + when(failed.last),
       reads: [failures, notes],
-      body: <Thread problems={failed?.problems ?? []} notes={left} empty={nothing} />,
+      work: (
+        <List>
+          <Thread problems={failed?.problems ?? []} notes={left} empty={nothing} />
+        </List>
+      ),
     }
   }
-  function ofCall(): Shown {
+  function ofCall(): ColumnView {
     const one = calls.find((c) => c.ID === call)
     if (!one) return { title: "Voss call", detail: busy ? "" : "No longer in the history", reads: history }
     const label = outcome(one, now)
@@ -72,10 +76,14 @@ function Diagnostics() {
         </Text>
       ),
       reads: history,
-      body: <CallFacts call={one} like={at("operation") ? undefined : like} />,
+      work: (
+        <Document>
+          <CallFacts call={one} like={at("operation") ? undefined : like} />
+        </Document>
+      ),
     }
   }
-  function ofVossProblem(): Shown {
+  function ofVossProblem(): ColumnView {
     const one = voss.find((p) => p.operation === at("operation") && p.outcome === at("outcome"))
     const name = operation(at("operation"))
     return {
@@ -83,59 +91,87 @@ function Diagnostics() {
       name: reason(at("outcome")) + " · " + name,
       detail: one ? name + " · " + count(one.calls.length, "call") : name,
       reads: history,
-      body: one ? <ProblemCalls problem={one} days={days} all={all} onMore={showAll} /> : <p>{nothing}</p>,
+      work: (
+        <Document>
+          {one ? <ProblemCalls problem={one} days={days} all={all} onMore={showAll} /> : <Rows empty={nothing} />}
+        </Document>
+      ),
     }
   }
-  function ofProblem(): Shown {
+  function ofProblem(): ColumnView {
     const one = found?.problems.find((p) => p.id === problem)
     return {
       title: one?.title ?? (busy ? "" : "Problem"),
       detail: one ? count(one.calls, "call") + " in " + count(one.spread, "thread") : nothing,
       reads: failures,
-      body: one && <ProblemThreads problem={one} days={days} all={all} onMore={showAll} onThread={openThread} />,
+      work: one && (
+        <Document>
+          <ProblemThreads problem={one} days={days} all={all} onMore={showAll} onThread={openThread} />
+        </Document>
+      ),
     }
   }
-  function ofNote(): Shown {
+  function ofNote(): ColumnView {
     const one = notes.data?.find((n) => n.id === note)
     return {
       title: "Note",
       detail: one ? when(one.at) : busy ? "" : "Closed",
       actions: one && <CloseNote id={one.id} onClosed={notes.refresh} />,
       reads: notes,
-      body: one && <NoteText note={one} onThread={openThread} />,
+      work: one && (
+        <Document>
+          <NoteText note={one} onThread={openThread} />
+        </Document>
+      ),
     }
   }
-  function ofView(): Shown {
+  function ofView(view: keyof typeof views): ColumnView {
     if (view === "problems")
       return {
         title: views.problems,
         detail: "Last " + range + " days",
         reads: [failures, history],
-        body: <AllProblems rows={rows} empty={nothing} />,
+        work: (
+          <List>
+            <AllProblems rows={rows} empty={nothing} />
+          </List>
+        ),
       }
     if (view === "notes")
-      return { title: views.notes, reads: notes, body: <Notes notes={notes.data ?? []} empty={busy ? "" : "None"} /> }
+      return {
+        title: views.notes,
+        reads: notes,
+        work: (
+          <List>
+            <Notes notes={notes.data ?? []} empty={busy ? "" : "None"} />
+          </List>
+        ),
+      }
     if (view === "calls")
       return {
         title: views.calls,
         actions: history.data && <Retention limit={history.data.limit} refresh={history.refresh} />,
         reads: history,
-        body: <VossCalls calls={calls} now={now} q={at("q")} all={all} onMore={showAll} empty={busy ? "" : "None"} />,
+        work: <VossCalls calls={calls} now={now} q={at("q")} all={all} onMore={showAll} empty={busy ? "" : "None"} />,
       }
     return {
       title: views[""],
       detail: <Range value={range} />,
       reads: [failures, history, notes],
-      body: <Home rows={rows} notes={notes.data?.length} empty={nothing} />,
+      work: (
+        <List>
+          <Home rows={rows} notes={notes.data?.length} empty={nothing} />
+        </List>
+      ),
     }
   }
 
   return (
-    <Levels
+    <Column
       id="project/diagnostics/diagnostics"
       levels={[
-        { show: ofView },
-        { fields: ["view"], open: !!view, leave: { show: null, q: null }, show: ofView },
+        { show: () => ofView("") },
+        { fields: ["view"], open: !!view, leave: { show: null, q: null }, show: () => ofView(view) },
         { fields: ["problem"], leave: { show: null }, show: ofProblem },
         { fields: ["operation", "outcome"], leave: { show: null }, show: ofVossProblem },
         { fields: ["note"], list: { title: views.notes, at: { view: "notes" } }, show: ofNote },

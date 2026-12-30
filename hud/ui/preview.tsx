@@ -26,6 +26,8 @@ export function Preview({
   className?: string
 }) {
   const [broken, setBroken] = useState("")
+  /** The form of the picture itself, so that its own corners are round and not those of the place. */
+  const [form, setForm] = useState(0)
   // On a stage the place is given, and the picture is as large as fits.
   const staged = useBias().layout === "Stage" && kind === "picture"
   const words = read?.error ?? (url ? broken === url && "It could not be shown" : read?.waiting && "Loading…")
@@ -47,7 +49,9 @@ export function Preview({
         <img
           alt={label}
           src={url}
-          className={cn("rounded-2xl object-contain", staged ? "max-h-full max-w-full" : "absolute inset-0 size-full")}
+          className={cn("max-h-full max-w-full rounded-2xl object-contain", !staged && "absolute inset-0 m-auto")}
+          style={staged || !form ? undefined : { aspectRatio: form, [form > ratio ? "width" : "height"]: "100%" }}
+          onLoad={(e) => setForm(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || 0)}
           onError={() => setBroken(url)}
         />
       )}

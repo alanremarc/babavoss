@@ -1,7 +1,8 @@
 // What the person came for: something that plays or is seen whole, or something to read.
+import { useContext } from "react"
 import type { ReactNode } from "react"
 import { cn } from "../cn.ts"
-import { Layout, Pane } from "./slot.tsx"
+import { Layout, Pane, SlotPlace } from "./slot.tsx"
 
 /** For work that is seen whole and does not scroll, such as a player, a picture or a canvas. Lead with a `Page` or a `Preview`. */
 export function Stage({
@@ -24,7 +25,10 @@ export function Document({ children }: { children?: ReactNode }) {
   return (
     <Layout name="Document">
       <Pane className="avatar-room px-2">
-        <div className="mx-auto grid w-full max-w-2xl gap-5 pt-1">{children}</div>
+        <div className="mx-auto grid w-full max-w-2xl gap-5 pt-1">
+          {useContext(SlotPlace).heading}
+          {children}
+        </div>
       </Pane>
     </Layout>
   )

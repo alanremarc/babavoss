@@ -9,12 +9,15 @@ export function Timeline({
   label,
   parts,
   at,
+  selected,
   onSeek,
 }: {
   label: string
   parts: readonly { id: string; title: string; length: number; mark?: DotMark }[]
   /** The moment it is at, counted like the lengths. */
   at: number
+  /** The part that is open beside it. It stands out from those that are over. */
+  selected?: string
   /** Called with the part and the moment in the whole. */
   onSeek: (id: string, at: number) => void
 }) {
@@ -53,7 +56,13 @@ export function Timeline({
                 thin ? "h-1" : "h-1.5"
               )}
             >
-              <span className="block h-full bg-foreground" style={{ width: done * 100 + "%" }} />
+              <span
+                className={cn(
+                  "block h-full",
+                  selected === undefined || selected === id ? "bg-foreground" : "bg-foreground/45"
+                )}
+                style={{ width: done * 100 + "%" }}
+              />
             </span>
             {mark && (
               <span

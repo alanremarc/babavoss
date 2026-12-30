@@ -18,7 +18,7 @@ export default function Player() {
       <Button icon={playing ? Pause : Play} onClick={() => setPlaying(!playing)}>
         {playing ? "Pause" : "Play"}
       </Button>
-      <Timeline label="Shots" parts={parts} at={at} onSeek={(_, at) => setAt(at)} />
+      <Timeline label="Shots" parts={parts} at={at} selected="rope" onSeek={(_, at) => setAt(at)} />
       <span>{`0:${String(Math.floor(at)).padStart(2, "0")} / 0:37`}</span>
     </Transport>
   )

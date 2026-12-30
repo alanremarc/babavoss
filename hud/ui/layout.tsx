@@ -86,7 +86,11 @@ export function Section({
   action?: ReactNode
 }) {
   return (
-    <section aria-label={title} className={cn("min-w-0 px-2.5 [&_[data-slot=facts]]:px-0", className)} {...rest}>
+    <section
+      aria-label={title}
+      className={cn("min-w-0 px-2.5 [&_[data-slot=facts]]:px-0 [&_[data-slot=rows]]:-mx-2.5", className)}
+      {...rest}
+    >
       {title && <Heading title={title} mark={mark} action={action} className="pb-1.5" />}
       {children}
     </section>

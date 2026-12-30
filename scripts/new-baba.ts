@@ -3,13 +3,13 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 
 const target = process.argv[2] ?? ""
-const layout = process.argv[3] ?? "levels"
+const layout = process.argv[3] ?? "column"
 if (
   process.argv.length > 4 ||
-  !["levels", "reader"].includes(layout) ||
+  !["column", "reader"].includes(layout) ||
   !/^(skills|examples)\/[a-z0-9]+(-[a-z0-9]+)*\/babas\/[a-z0-9]+(-[a-z0-9]+)*$/.test(target)
 ) {
-  throw Error("Usage: bun run new:baba examples/<package>/babas/<name> [levels|reader]")
+  throw Error("Usage: bun run new:baba examples/<package>/babas/<name> [column|reader]")
 }
 const dir = resolve(import.meta.dir, "..", target)
 const from = resolve(import.meta.dir, "../skills/babavoss/assets", layout)

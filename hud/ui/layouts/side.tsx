@@ -25,13 +25,24 @@ export function Outline({
 
 /** For objects of one kind. Lead with `Rows`. In the side its rows are dense, as the work they have room for a second line. */
 export function List({ top, children }: { top?: ReactNode; children?: ReactNode }) {
-  const dense = useContext(SlotPlace).name === "side"
+  const { name, heading } = useContext(SlotPlace)
+  const dense = name === "side"
   const column = dense ? "" : "mx-auto w-full max-w-2xl"
   return (
     <Layout name="List" bias={{ dense }}>
-      {top && <div className={cn("grid shrink-0 gap-1.5 px-1.5 pb-2", column)}>{top}</div>}
-      <Pane className="avatar-room pl-1">
-        <div className={cn("grid", dense ? "gap-3" : "gap-5", column)}>{children}</div>
+      {top && (
+        <div className={cn("shrink-0 pb-2", dense ? "px-1.5" : "overflow-hidden px-2 pt-1 [scrollbar-gutter:stable]")}>
+          <div className={cn("grid", heading ? "gap-3" : "gap-1.5", column)}>
+            {heading}
+            <div className={cn("grid gap-1.5", !dense && "px-2.5")}>{top}</div>
+          </div>
+        </div>
+      )}
+      <Pane className={cn("avatar-room", dense ? "pl-1" : "px-2")}>
+        <div className={cn("grid", dense ? "gap-3" : "gap-5 pt-1", column)}>
+          {!top && heading}
+          {children}
+        </div>
       </Pane>
     </Layout>
   )

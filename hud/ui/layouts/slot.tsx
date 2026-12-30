@@ -9,23 +9,26 @@ import { cn } from "../cn.ts"
 import { Safe } from "../layout.tsx"
 import { useReturn, Leave } from "../return.ts"
 
-/** The slot around a layout, and the object it shows. */
-export const SlotPlace = createContext<{ name?: SlotName; place: string }>({ place: "" })
+/** The slot around a layout, the object it shows, and the heading that scrolls with it. */
+export const SlotPlace = createContext<{ name?: SlotName; place: string; heading?: ReactNode }>({ place: "" })
 
 /** Holds one layout that fits, and says so when it does not. */
 export function Slot({
   page,
   name,
   place,
+  heading,
   children,
 }: {
   page: PageLayout
   name: SlotName
   place: string
+  /** The title of the object, for a page layout whose bar leaves it out. */
+  heading?: ReactNode
   children?: ReactNode
 }) {
   return (
-    <SlotPlace value={{ name, place }}>
+    <SlotPlace value={{ name, place, heading }}>
       <Safe key={place}>
         <Fitting page={page} name={name}>
           {children}

@@ -84,7 +84,7 @@ export function Rows({
       </div>
     )
   return (
-    <section ref={section} aria-label={title} className={cn("min-w-0", strip && "shrink-0")}>
+    <section ref={section} data-slot="rows" aria-label={title} className={cn("min-w-0", strip && "shrink-0")}>
       {title && !strip && <Heading title={title} action={action} className="px-2.5 pb-1" />}
       {none ? (
         <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p>
@@ -130,6 +130,8 @@ export interface RowProps {
   value?: ReactNode
   /** Whether it is the one that stands beside the list. */
   selected?: boolean
+  /** Makes it one of several that are on or off, such as the people in a picture. `onOpen` turns it. */
+  pressed?: boolean
   onOpen?: () => void
 }
 /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
@@ -137,7 +139,7 @@ export function Row(props: RowProps) {
   const { layout, dense, follow, pictures = layout === "Strip" } = useBias()
   const leave = useContext(Leave)
   const place = useRef<HTMLElement>(null)
-  const { id, selected, onOpen } = props
+  const { id, selected, pressed, onOpen } = props
   useLayoutEffect(() => {
     if (selected && follow?.current) bringIntoView(place.current!, layout === "Transcript")
   }, [selected, follow, layout])
@@ -175,6 +177,7 @@ export function Row(props: RowProps) {
       data-object={id}
       title={pictures ? [props.title, props.detail].filter(Boolean).join("\n") : undefined}
       aria-current={selected || undefined}
+      aria-pressed={pressed}
       onClick={() => {
         leave(id)
         onOpen()
@@ -182,7 +185,7 @@ export function Row(props: RowProps) {
       className={cn(
         look,
         "pointer-coarse:min-h-11",
-        !pictures && "outline-offset-[-2px] hover:bg-muted aria-current:bg-accent"
+        !pictures && "outline-offset-[-2px] hover:bg-muted aria-current:bg-accent aria-pressed:bg-accent"
       )}
     >
       {content}
@@ -245,7 +248,7 @@ function PictureRow({ title, icon: Icon, picture, mark, value, named }: RowProps
     <>
       <span
         className={cn(
-          "relative grid place-items-center overflow-hidden rounded-lg bg-muted group-aria-current/picture:outline-2 group-aria-current/picture:outline-offset-1 group-aria-current/picture:outline-foreground",
+          "relative grid place-items-center overflow-hidden rounded-lg bg-muted outline-offset-1 outline-foreground group-aria-current/picture:outline-2 group-aria-pressed/picture:outline-2",
           named ? "h-28 w-[calc(7rem*var(--ratio))]" : "h-16 w-[calc(4rem*var(--ratio))]"
         )}
       >

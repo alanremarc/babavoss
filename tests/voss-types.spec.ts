@@ -13,7 +13,7 @@ test("a baba and its tools check against voss.d.ts alone", () => {
   const program = ts.createProgram(
     [
       target,
-      ...["levels", "reader"].map((name) => resolve(assets, name, "main.tsx")),
+      ...["column", "reader"].map((name) => resolve(assets, name, "main.tsx")),
       resolve(import.meta.dir, "typed-tools.ts"),
     ],
     {
