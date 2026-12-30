@@ -102,7 +102,8 @@ function Surface({ app, active, visible, url, rows, handle, changed, reveal }: S
       )}
       sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
       // A page that the baba shows, such as a player, plays and fills the screen on a click there.
-      allow="autoplay; fullscreen"
+      // Without an origin of its own a document is named by the star alone.
+      allow="autoplay *; fullscreen *"
       src={app.src}
     />
   )

@@ -79,7 +79,8 @@ export function Page({
       ref={frame}
       src={url}
       title={title}
-      allow="autoplay; fullscreen"
+      // Without an origin of its own a document is named by the star alone.
+      allow="autoplay *; fullscreen *"
       onLoad={() => {
         setLoaded(key)
         onLoad?.()

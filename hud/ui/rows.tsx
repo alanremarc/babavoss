@@ -1,7 +1,9 @@
 // Objects as rows, and the facts of one object. Both take their look from the layout around them.
 import { Children, useContext, useLayoutEffect, useRef } from "react"
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react"
-import { ChevronRight } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react"
+import { nextSort, sortOf } from "../core/columns.ts"
+import type { RowColumn } from "../core/columns.ts"
 import { Bias, useBias } from "./bias.ts"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
@@ -37,6 +39,9 @@ export function Rows({
   menu,
   long,
   pictures,
+  columns,
+  sort,
+  onSort,
   children,
 }: {
   title?: string
@@ -48,13 +53,19 @@ export function Rows({
   onMore?: () => void
   /** Secondary actions on a row, by its `id`. */
   menu?: (id: string) => readonly MenuAction[]
-  /** Gives names two lines where they would have one, for names that are sentences, such as commits. */
+  /** Gives names room, for names that are sentences: two lines beside the work, and all of it in the work. */
   long?: boolean
   /**
    * Stands the rows beside each other as pictures, for what is chosen by its look. It is the width of a picture divided
    * by its height. A `Strip` does it by itself.
    */
   pictures?: number
+  /** Heads over the rows, for objects that are compared. The first one names the rows, the others their `cells`. */
+  columns?: readonly RowColumn[]
+  /** The `id` of the column they are sorted by. With `-` before it the largest comes first. */
+  sort?: string
+  /** Called with the next `sort` when the person clicks a head. Sort the rows by it, and keep it in the address. */
+  onSort?: (sort: string) => void
   children?: ReactNode
 }) {
   const none = !Children.toArray(children).length
@@ -75,7 +86,7 @@ export function Rows({
   const line = strip
     ? "flex gap-1.5"
     : pictures && cn("flex flex-wrap px-2.5 py-0.5", bias.dense ? "gap-1.5" : "gap-x-3 gap-y-3.5")
-  let shown = long ? <Bias value={{ ...bias, long }}>{children}</Bias> : children
+  let shown = long || columns ? <Bias value={{ ...bias, long, columns }}>{children}</Bias> : children
   if (line)
     shown = (
       <div
@@ -87,8 +98,15 @@ export function Rows({
       </div>
     )
   return (
-    <section ref={section} data-slot="rows" aria-label={title} className={cn("min-w-0", strip && "shrink-0")}>
+    <section
+      ref={section}
+      data-slot="rows"
+      aria-label={title}
+      data-wide={(!!pictures || !!columns) && !bias.dense ? "" : undefined}
+      className={cn("min-w-0", strip && "shrink-0", columns && "@container")}
+    >
       {title && !strip && <Heading title={title} action={action} className="px-2.5 pb-1" />}
+      {columns && !none && <Heads columns={columns} sort={sort} onSort={onSort} />}
       {none ? (
         <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p>
       ) : menu ? (
@@ -120,6 +138,55 @@ export function Rows({
   )
 }
 
+/** They stay in view while the rows go. */
+function Heads({
+  columns,
+  sort,
+  onSort,
+}: {
+  columns: readonly RowColumn[]
+  sort?: string
+  onSort?: (sort: string) => void
+}) {
+  const now = sortOf(sort)
+  return (
+    <div className="sticky top-0 z-1 flex h-8 items-center gap-4 bg-background px-2.5 text-xs font-medium text-subtle-foreground">
+      {columns.map((column, i) => {
+        const { title } = column
+        const chosen = now.by === column.id
+        const Arrow = now.down ? ArrowDown : ArrowUp
+        const place = i ? cellPlace(column) : { className: "min-w-0 flex-1" }
+        return (
+          <div key={column.id} {...place}>
+            {onSort && !column.unsorted ? (
+              <button
+                type="button"
+                aria-label={`Sort by ${title}` + (chosen ? (now.down ? ", largest first" : ", smallest first") : "")}
+                aria-pressed={chosen}
+                onClick={() => onSort(nextSort(columns, sort, column.id))}
+                className={cn(
+                  "-mx-1.5 inline-flex h-6 max-w-[calc(100%+0.75rem)] items-center gap-1 rounded-md px-1.5 hover:text-foreground pointer-coarse:h-8",
+                  i > 0 && column.align !== "start" && "flex-row-reverse",
+                  chosen && "text-foreground"
+                )}
+              >
+                <span className="truncate">{title}</span>
+                {chosen && <Arrow aria-hidden className="size-3 shrink-0" />}
+              </button>
+            ) : (
+              <span className="block truncate">{title}</span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+const cellPlace = ({ width = "5rem", align, keep }: RowColumn) => ({
+  className: cn("shrink-0 truncate", align !== "start" && "text-right", !keep && "hidden @lg:block"),
+  style: { width },
+})
+
 export interface RowProps {
   id: string
   title: string
@@ -131,18 +198,24 @@ export interface RowProps {
   /** Tells apart objects with similar names. In a `Transcript` it is a second text, such as a translation. */
   detail?: string
   value?: ReactNode
+  /** Its facts by the `id` of the columns around it. */
+  cells?: Readonly<Record<string, ReactNode>>
   /** Whether it is the one that stands beside the list. */
   selected?: boolean
   /** Makes it one of several that are on or off, such as the people in a picture. `onOpen` turns it. */
   pressed?: boolean
   onOpen?: () => void
+  /** Makes it open in place, and says whether it is. `onOpen` turns it. */
+  open?: boolean
+  /** What stands under it while it is `open`. */
+  children?: ReactNode
 }
 /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
 export function Row(props: RowProps) {
-  const { layout, dense, long, follow, pictures = layout === "Strip" } = useBias()
+  const { layout, dense, long, columns, follow, pictures = layout === "Strip" } = useBias()
   const leave = useContext(Leave)
   const place = useRef<HTMLElement>(null)
-  const { id, selected, pressed, onOpen } = props
+  const { id, selected, pressed, onOpen, open, children } = props
   useLayoutEffect(() => {
     if (selected && follow?.current) bringIntoView(place.current!, layout === "Transcript")
   }, [selected, follow, layout])
@@ -151,7 +224,7 @@ export function Row(props: RowProps) {
   ) : layout === "Transcript" ? (
     <PassageRow {...props} />
   ) : (
-    <LineRow {...props} dense={!!dense} long={!!long} />
+    <LineRow {...props} dense={!!dense} long={!!long} columns={columns} />
   )
   const look = pictures
     ? "group/picture grid shrink-0 gap-1 rounded-lg text-left"
@@ -159,7 +232,8 @@ export function Row(props: RowProps) {
       ? "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left text-base text-muted-foreground aria-current:bg-accent aria-current:text-foreground"
       : cn(
           "flex w-full items-center gap-2 px-2.5 text-left text-base",
-          onOpen && !dense && "pr-1.5",
+          onOpen && !dense && !columns && "pr-1.5",
+          long && !dense && "items-start [&>svg]:mt-[3px]",
           dense ? "rounded-lg" : "rounded-2xl",
           props.detail ? "min-h-11 py-1" : dense ? "min-h-7 py-1" : "min-h-8.5 py-1.5"
         )
@@ -173,7 +247,7 @@ export function Row(props: RowProps) {
         {content}
       </div>
     )
-  return (
+  const row = (
     <button
       ref={place as RefObject<HTMLButtonElement>}
       type="button"
@@ -181,6 +255,7 @@ export function Row(props: RowProps) {
       title={pictures ? [props.title, props.detail].filter(Boolean).join("\n") : undefined}
       aria-current={selected || undefined}
       aria-pressed={pressed}
+      aria-expanded={open}
       onClick={() => {
         leave(id)
         onOpen()
@@ -194,6 +269,17 @@ export function Row(props: RowProps) {
       {content}
     </button>
   )
+  if (open === undefined) return row
+  return (
+    <div>
+      {row}
+      {open && (
+        <div className={cn("pt-1 pr-2.5 pb-3", props.icon || props.picture || props.mark ? "pl-8" : "pl-2.5")}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function LineRow({
@@ -203,11 +289,14 @@ function LineRow({
   mark,
   detail,
   value,
+  cells,
   selected,
   onOpen,
+  open,
   dense,
   long,
-}: RowProps & { dense: boolean; long: boolean }) {
+  columns,
+}: RowProps & { dense: boolean; long: boolean; columns?: readonly RowColumn[] }) {
   return (
     <>
       {picture ? (
@@ -220,14 +309,14 @@ function LineRow({
       ) : Icon ? (
         <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       ) : (
-        mark && <Dot {...mark} />
+        mark && <Dot {...mark} className={long && !dense ? "mt-[7px]" : undefined} />
       )}
       <span className="grid min-w-0 flex-1">
         {/* A name is often a sentence, and its end tells it from the next one. */}
         <span
           className={cn(
             dense && !long ? "truncate" : "[overflow-wrap:anywhere]",
-            onOpen && (!dense || long) && "line-clamp-2",
+            onOpen && dense === long && "line-clamp-2",
             onOpen && !dense && "font-medium",
             selected && "font-medium"
           )}
@@ -243,7 +332,18 @@ function LineRow({
           {value}
         </span>
       )}
-      {onOpen && !dense && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-subtle-foreground" />}
+      {columns && (
+        <span className="flex shrink-0 gap-4 pl-2 text-sm text-muted-foreground tabular-nums">
+          {columns.slice(1).map((column) => (
+            <span key={column.id} {...cellPlace(column)}>
+              {cells?.[column.id]}
+            </span>
+          ))}
+        </span>
+      )}
+      {onOpen && !dense && !columns && (
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-subtle-foreground", open && "rotate-90")} />
+      )}
     </>
   )
 }

@@ -1,10 +1,13 @@
 // Split in use
 import { useState } from "react"
-import { WrapText } from "lucide-react"
+import { LayoutDashboard, WrapText } from "lucide-react"
 import {
   Button,
+  Document,
+  Facts,
   Outline,
   SearchField,
+  Section,
   Source,
   Split,
   Stage,
@@ -40,12 +43,29 @@ export default function Files() {
                   id="split-files"
                   label="Files"
                   open
-                  items={fileTree(found.map((path) => ({ path })))}
-                  selected={path}
-                  onSelect={(file) => update({ file })}
+                  items={[
+                    { id: "overview", title: "Overview", icon: LayoutDashboard },
+                    ...fileTree(found.map((path) => ({ path }))),
+                  ]}
+                  selected={path || "overview"}
+                  onSelect={(id) => update(id === "overview" ? { view: id, file: null } : { file: id, view: null })}
                   empty="No file has this name"
                 />
               </Outline>
+            ),
+          }),
+        },
+        {
+          fields: ["view"],
+          home: true,
+          show: () => ({
+            title: "Overview",
+            work: (
+              <Document>
+                <Section>
+                  <Facts rows={{ Files: Object.keys(files).length, Scenes: 2 }} />
+                </Section>
+              </Document>
             ),
           }),
         },

@@ -54,7 +54,7 @@ export function Slots({ page, id, levels }: { page: PageLayout; id: string; leve
   const [inspector, setInspector] = useState(panelState("inspector"))
   /** Where the inspector was asked for in a place too narrow to keep it. */
   const [asked, setAsked] = useState<string>()
-  const { shown, now, last, leave, backFrom, place } = usePath(levels)
+  const { shown, now, last, leave, backFrom, place } = usePath(levels, width !== "narrow")
   const here = place(last)
   const host = shown.findLastIndex((view) => view.side)
   const of = shown[host]

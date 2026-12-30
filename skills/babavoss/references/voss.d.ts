@@ -117,13 +117,19 @@ declare module "voss" {
     onMore?: () => void
     /** Secondary actions on a row, by its `id`. */
     menu?: (id: string) => readonly MenuAction[]
-    /** Gives names two lines where they would have one, for names that are sentences, such as commits. */
+    /** Gives names room, for names that are sentences: two lines beside the work, and all of it in the work. */
     long?: boolean
     /**
      * Stands the rows beside each other as pictures, for what is chosen by its look. It is the width of a picture divided
      * by its height. A `Strip` does it by itself.
      */
     pictures?: number
+    /** Heads over the rows, for objects that are compared. The first one names the rows, the others their `cells`. */
+    columns?: readonly RowColumn[]
+    /** The `id` of the column they are sorted by. With `-` before it the largest comes first. */
+    sort?: string
+    /** Called with the next `sort` when the person clicks a head. Sort the rows by it, and keep it in the address. */
+    onSort?: (sort: string) => void
     children?: ReactNode
   }): JSX.Element | null
   export interface RowProps {
@@ -137,16 +143,85 @@ declare module "voss" {
     /** Tells apart objects with similar names. In a `Transcript` it is a second text, such as a translation. */
     detail?: string
     value?: ReactNode
+    /** Its facts by the `id` of the columns around it. */
+    cells?: Readonly<Record<string, ReactNode>>
     /** Whether it is the one that stands beside the list. */
     selected?: boolean
     /** Makes it one of several that are on or off, such as the people in a picture. `onOpen` turns it. */
     pressed?: boolean
     onOpen?: () => void
+    /** Makes it open in place, and says whether it is. `onOpen` turns it. */
+    open?: boolean
+    /** What stands under it while it is `open`. */
+    children?: ReactNode
   }
   /** One object by its name and the fact that decides whether to open it. Without `onOpen` it only tells, such as a step. */
   export function Row(props: RowProps): JSX.Element
   /** The attributes of the object on the screen. A quiet `Select` among them reads like the other values. */
   export function Facts(props: { rows: Readonly<Record<string, ReactNode>> }): JSX.Element
+
+  export interface RowColumn {
+    /** Its name in the `cells` of a row and in `sort`. */
+    id: string
+    title: string
+    /** A CSS width. By default it fits a short number. The first column takes what is left. */
+    width?: string
+    /** For words. Numbers stand at the end, so that they can be read down. */
+    align?: "start"
+    /** Keeps it where there is no room for all of them. */
+    keep?: boolean
+    /** Leaves it out of the sorting. */
+    unsorted?: boolean
+  }
+
+  type ProgressProps = {
+    /** What it is about, for a person who does not see it. */
+    label: string
+  } & (
+    | {
+        /** Between 0 and 1. */
+        value: number
+        parts?: undefined
+      }
+    | {
+        value?: undefined
+        /** The parts in their order, such as tickets by state. Each is as wide as its count, and its word stands below. */
+        parts: readonly {
+          title: string
+          count: number
+          tone: DotMark["tone"]
+        }[]
+      }
+  )
+  /** A thin bar that says how far something is. Say in words what happens beside it. */
+  export function Progress(props: ProgressProps): JSX.Element
+
+  export interface JobItem {
+    id: string
+    /** What it does and to what, such as "Import intro". Leave it out where the job stands under its own object. */
+    title?: string
+    state: "waiting" | "running" | "done" | "failed" | "cancelled"
+    /** What it does right now. */
+    step?: string
+    /** How much of it is done, between 0 and 1. Leave it out when nobody knows. */
+    share?: number
+    /** What came out of it, or why it failed. */
+    result?: string
+    /** The end of what its program said, for a failure that `result` does not explain. */
+    lines?: readonly string[]
+  }
+  /**
+   * Tells how each job is and lets the person stop it, start it again or take it off. One that went well is worth a line only
+   * where its result does not show by itself, so leave the others out of `items`.
+   */
+  export function Jobs(props: {
+    items: readonly JobItem[]
+    onStop: (id: string) => Promise<unknown>
+    onAgain?: (id: string) => Promise<unknown>
+    /** Asks before a job starts again, for one that costs money. */
+    confirm?: (id: string) => ActionProps["confirm"]
+    onForget: (id: string) => Promise<unknown>
+  }): JSX.Element | null
 
   export type Level = Step<Shown>
   export interface Shown extends Named {
@@ -434,6 +509,10 @@ declare module "voss" {
     read?: Omit<Read, "data">
     /** The width of the place divided by its height. A picture of another form fits inside. */
     ratio?: number
+    /** Lets the person look into a picture on a `Stage`: the wheel, a drag, a double click, and buttons below it. */
+    zoom?: boolean
+    /** With `zoom`, goes to the next picture of several, or with -1 to the one before. */
+    onStep?: (by: 1 | -1) => void
     className?: string
   }): JSX.Element
 
@@ -551,17 +630,25 @@ declare module "voss" {
     ref?: Ref<PageHandle>
   }): JSX.Element
 
-  /** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
-  export function Action(
-    props: Omit<ButtonProps, "onClick" | "asChild"> & {
-      run: () => Promise<unknown>
-      /** Asks first. For what costs money, cannot be undone or reaches other people. */
-      confirm?: {
-        title: string
-        detail?: ReactNode
-      }
+  export type ActionProps = Omit<ButtonProps, "onClick" | "asChild"> & {
+    /** Asks first. For what costs money, cannot be undone or reaches other people. */
+    confirm?: {
+      title: string
+      detail?: ReactNode
     }
-  ): JSX.Element
+  } & (
+      | {
+          run: () => Promise<unknown>
+          accept?: undefined
+        }
+      /** With `accept`, such as `video/*`, the person chooses a file of this computer first, and `run` gets it. */
+      | {
+          run: (file: File) => Promise<unknown>
+          accept: string
+        }
+    )
+  /** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
+  export function Action(props: ActionProps): JSX.Element
 
   export interface MarkdownProps {
     children: string
@@ -851,10 +938,14 @@ declare module "voss" {
     value?: ReactNode
     /** A dot that says how things stand with it. */
     mark?: DotMark
+    /** Told on hover after the title, such as the last thing that was said about it. */
+    hint?: string
     /** Steps back, such as a hidden file or a finished ticket. */
     quiet?: boolean
     /** What it holds. Give an empty list for a folder whose content is not read yet. */
     items?: readonly TreeItem[]
+    /** Whether it is open until the person folds it. By default the `open` of the tree says it. */
+    open?: boolean
     /** Said inside an open folder that shows nothing, such as "Reading…" or why it could not be read. */
     note?: string
     /** A folder that is a place too: a click selects and opens it, and its arrow only folds. */
@@ -897,12 +988,6 @@ declare module "voss" {
       asChild?: boolean
     }
   ): JSX.Element
-
-  /** Many objects compared by the same few facts. */
-  export function Table(props: ComponentProps<"table">): JSX.Element
-  export function TableRow(props: ComponentProps<"tr">): JSX.Element
-  export function TableHead(props: ComponentProps<"th">): JSX.Element
-  export function TableCell(props: ComponentProps<"td">): JSX.Element
 
   /** The two-tone mark of a baba by its id. */
   export function Mark(props: { id: string; className?: string }): JSX.Element
@@ -961,6 +1046,11 @@ declare module "voss" {
     fields?: readonly string[]
     /** Whether it is on the way. By default it is when all its fields are filled. */
     open?: boolean
+    /**
+     * Makes it what stands beside the side of the level above while nothing is chosen there, such as an overview. In a
+     * narrow place the person opens it like any other object, so it needs a field and a row in the side.
+     */
+    home?: boolean
     /** Other fields that end with it, such as a search. */
     leave?: Patch
     /** The list it belongs to. Back leads there when the object was opened by its address alone. */

@@ -7,6 +7,11 @@ export interface Step<View> {
   fields?: readonly string[]
   /** Whether it is on the way. By default it is when all its fields are filled. */
   open?: boolean
+  /**
+   * Makes it what stands beside the side of the level above while nothing is chosen there, such as an overview. In a
+   * narrow place the person opens it like any other object, so it needs a field and a row in the side.
+   */
+  home?: boolean
   /** Other fields that end with it, such as a search. */
   leave?: Patch
   /** The list it belongs to. Back leads there when the object was opened by its address alone. */
@@ -22,9 +27,12 @@ export interface Named {
   short?: string
 }
 
-export function usePath<View extends Named>(levels: readonly Step<View>[]) {
+/** `roomy` says that there is place for the side and something beside it. */
+export function usePath<View extends Named>(levels: readonly Step<View>[], roomy = false) {
   const frame = useFrame()
   const path = levels.filter(({ open, fields = [] }) => open ?? fields.every((field) => !!frame[field]?.length))
+  const next = levels[levels.indexOf(path.at(-1)!) + 1]
+  if (roomy && next?.home) path.push(next)
   const last = path.length - 1
   const shown = path.map((level) => level.show())
   const now = shown[last]!

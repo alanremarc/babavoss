@@ -176,7 +176,12 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 	})
 	mux.HandleFunc("POST /_/api/run", func(w http.ResponseWriter, r *http.Request) {
 		var req domain.Request
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&req) != nil {
+		// The largest input of a tool, with room for the request around it.
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 5<<20)).Decode(&req); err != nil {
+			if _, large := errors.AsType[*http.MaxBytesError](err); large {
+				http.Error(w, "This is too large to send at once", 413)
+				return
+			}
 			http.Error(w, "invalid request", 400)
 			return
 		}

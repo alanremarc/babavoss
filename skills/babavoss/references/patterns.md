@@ -10,7 +10,8 @@ Settle the [objects](objects.md) first. Then write one sentence with a real obje
 | Read, follow a reference, cite a passage | `Reader` | Document identity, section, source position |
 | Monitor changing evidence | `Column`, what needs action first | Opened ID, last successful result |
 | Write or revise one object | `Split` with the editor in `work` | Draft, selection, save state |
-| Compare two revisions | One shared comparison table | Left and right IDs, corresponding rows |
+| Compare by a few facts | `List` with `columns` on its `Rows` | Sort, active row |
+| Compare two revisions | The same, with one column per revision | Left and right IDs, corresponding rows |
 
 A page layout takes one entry per object in `levels`, from the first screen down. Each entry fills slots, and each slot takes one slot layout. Inside it stand the usual parts, whose size and look the slot layout sets.
 
@@ -57,7 +58,12 @@ Diagnostics is built this way.
 }) },
 ```
 
-- `work` of the level with the side stands beside it while nothing below is open. It is the place for the object as a whole. What stands there has a row in the side too, because a narrow screen shows the side first.
+- The object as a whole, such as an overview, is the next level with `home: true`. It stands beside the side while nothing is chosen. Give it a field and a row in the side, because a narrow screen shows the side first.
+
+```tsx
+{ fields: ["view"], home: true, show: () => ({ title: "Overview", detail: "27/30 done", work: <Document>…</Document> }) },
+```
+
 - Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object.
 - Actions on a row are in `menu` of `Tree` or `Rows`. What is needed often has a button too.
 - What acts on the side, such as a search or a switch for hidden files, goes into `top` of its `Outline` or `List`. `actions` of that level only show while nothing below it is open.
@@ -89,7 +95,7 @@ The design system is built this way.
 - `show` is a plain function and takes no hooks. Give each level one hook that holds its reads and state, call them all above `Studio`, and let a hook do nothing while its object is closed.
 - Something chosen in the work itself, such as an asset in a `List`, is a level with `beside: true` that brings only an `inspector`. The list stays, and Back closes the inspector on a narrow screen.
 - What must not start again, such as a playing page, goes into `stage`. Put the other views of the object into `work`, and leave `work` out to show the stage.
-- For what is chosen by its look, such as versions or people, give `Rows` its `pictures`.
+- For what is chosen by its look, such as versions or people, give `Rows` its `pictures`. A picture on a `Stage` takes `zoom`, and `onStep` for the next one.
 
 ## Run something slow
 
@@ -101,7 +107,9 @@ const checks = useResource(checked && (() => tools.films.check()), checked)
 // <Button onClick={() => update({ checked: "all" })}>Check all</Button>
 ```
 
-Read it above the levels, so that every level has the result. A watched file that changes runs it again. An `Action` is for work with an effect, which must run once.
+Read it above the levels, so that every level has the result. A watched file that changes runs it again. An `Action` is for work with an effect, which must run once. With `accept` it takes a file of the person first. A tool takes 4 MB at once, so send a larger file in parts and let the first answer name it.
+
+Work of minutes, such as an import, outlives the page: a tool starts it, writes its state to a watched file, and answers at once. `Jobs` tells the running and the failed ones where the person started them.
 
 ## Share a file with an agent
 
@@ -127,7 +135,7 @@ Use the [reader starter](../assets/reader/main.tsx) when the person needs the te
 - **Going through many records:** `Split`, with the most frequent action in the toolbar.
 - **Changing evidence:** “Latest” may advance. An opened ID stays, even when it leaves the list.
 - **Editing one long text:** The editor stands in the `work` of a `Split`, its draft in `useDraft`. Moving to another object saves it. After a save give what was saved to `saved` of the draft instead of dropping it: the new text stays until the read brings it back. A failed save keeps the person there.
-- **Comparing two:** Both values stand on the same row of one `Table`, under two labelled `Select` controls. On a narrow screen each pair stacks under its attribute.
+- **Comparing two:** Each attribute is a row and each of the two a column that is `keep`, under two labelled `Select` controls.
 
 ## Before handoff
 

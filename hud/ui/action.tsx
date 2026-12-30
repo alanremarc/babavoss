@@ -9,30 +9,31 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog.
 import { Text } from "./layout.tsx"
 import { PopoverContent } from "./popover.tsx"
 
-/** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
-export function Action({
-  run,
-  confirm,
-  className,
-  children,
-  ...rest
-}: Omit<ButtonProps, "onClick" | "asChild"> & {
-  run: () => Promise<unknown>
+export type ActionProps = Omit<ButtonProps, "onClick" | "asChild"> & {
   /** Asks first. For what costs money, cannot be undone or reaches other people. */
   confirm?: { title: string; detail?: ReactNode }
-}) {
+} & (
+    | { run: () => Promise<unknown>; accept?: undefined }
+    /** With `accept`, such as `video/*`, the person chooses a file of this computer first, and `run` gets it. */
+    | { run: (file: File) => Promise<unknown>; accept: string }
+  )
+
+/** Runs a tool on a click. It ignores a second click until the first is done, and shows the message of an error beside itself. */
+export function Action({ run, accept, confirm, className, children, ...rest }: ActionProps) {
   const [asked, setAsked] = useState(false)
   const [refused, setRefused] = useState("")
   const [busy, setBusy] = useState(false)
   // A second click can come before the first one is drawn.
   const running = useRef(false)
+  const chooser = useRef<HTMLInputElement>(null)
+  const file = useRef<File>(undefined)
   async function start() {
     if (running.current) return
     running.current = true
     setBusy(true)
     setRefused("")
     try {
-      await run()
+      await run(file.current!)
       setAsked(false)
     } catch (error) {
       setRefused(error instanceof Error ? error.message : String(error))
@@ -52,21 +53,39 @@ export function Action({
       {refused}
     </Text>
   )
+  const go = () => (confirm ? ask(true) : void start())
   const button = (
     <Button
       {...rest}
       aria-busy={busy || undefined}
       className={cn(working, className)}
-      onClick={() => (confirm ? ask(true) : void start())}
+      onClick={() => (accept === undefined ? go() : chooser.current!.click())}
     >
       {children}
     </Button>
+  )
+  const choice = accept !== undefined && (
+    <input
+      ref={chooser}
+      type="file"
+      accept={accept}
+      hidden
+      onChange={(e) => {
+        file.current = e.target.files?.[0]
+        // The same file can be chosen again.
+        e.target.value = ""
+        if (file.current) go()
+      }}
+    />
   )
   if (!confirm)
     return (
       <PopoverPrimitive.Root open={!!refused} onOpenChange={() => setRefused("")}>
         <PopoverPrimitive.Anchor asChild>
-          <span className="inline-flex">{button}</span>
+          <span className="inline-flex">
+            {button}
+            {choice}
+          </span>
         </PopoverPrimitive.Anchor>
         <PopoverContent
           className="w-fit max-w-72 px-3 py-2"
@@ -80,6 +99,7 @@ export function Action({
   return (
     <Dialog open={asked} onOpenChange={ask}>
       {button}
+      {choice}
       <DialogContent {...(!confirm.detail && { "aria-describedby": undefined })}>
         <DialogTitle>{confirm.title}</DialogTitle>
         {confirm.detail && <DialogDescription>{confirm.detail}</DialogDescription>}

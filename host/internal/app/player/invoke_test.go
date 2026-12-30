@@ -65,12 +65,19 @@ func TestInvoke(t *testing.T) {
 	for _, bad := range []string{"null", "{}", `{"q":1}`, `{"q":"sensitive","extra":true}`, `{"q":"x","limit":null}`} {
 		check(call("v1", bad), "invalid_input")
 	}
+	large := `{"q":"` + strings.Repeat("x", 64<<10) + `"}`
+	check(call("v1", large), "input_too_large")
+	ops.tool.Source.Kind = "command"
+	if err := call("v1", large); err != nil {
+		t.Fatal(err)
+	}
+	ops.tool.Source.Kind = ""
 	_, err := p.fromBaba(t.Context(), "browser", "project/repository/deployment", name, "v1", json.RawMessage(good))
 	check(err, "access_denied")
 	ops.tool.CLI = false
 	_, err = p.InvokeCLI(t.Context(), "project", "", name, json.RawMessage(good))
 	check(err, "access_denied")
-	if ops.runs != 2 {
+	if ops.runs != 3 {
 		t.Fatal(ops.runs)
 	}
 	ops.result = `[{"label":"x","unexpected":true}]`
@@ -81,7 +88,7 @@ func TestInvoke(t *testing.T) {
 	leave()
 	_, err = p.fromBaba(left, "browser", "project/repository/github", name, "v1", json.RawMessage(good))
 	check(err, "cancelled")
-	if len(db.values) != 13 {
+	if len(db.values) != 15 {
 		t.Fatal(len(db.values))
 	}
 	for k, v := range db.values {

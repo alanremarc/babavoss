@@ -22,10 +22,14 @@ export interface TreeItem {
   value?: ReactNode
   /** A dot that says how things stand with it. */
   mark?: DotMark
+  /** Told on hover after the title, such as the last thing that was said about it. */
+  hint?: string
   /** Steps back, such as a hidden file or a finished ticket. */
   quiet?: boolean
   /** What it holds. Give an empty list for a folder whose content is not read yet. */
   items?: readonly TreeItem[]
+  /** Whether it is open until the person folds it. By default the `open` of the tree says it. */
+  open?: boolean
   /** Said inside an open folder that shows nothing, such as "Reading…" or why it could not be read. */
   note?: string
   /** A folder that is a place too: a click selects and opens it, and its arrow only folds. */
@@ -96,7 +100,8 @@ export function Tree({
     function add(items: readonly TreeItem[], depth: number, above?: string) {
       for (const item of items) {
         const open =
-          !!item.items && (folds.get(item.id) ?? (opened === true || depth < opened || way.includes(item.id)))
+          !!item.items &&
+          (folds.get(item.id) ?? (way.includes(item.id) || (item.open ?? (opened === true || depth < opened))))
         flat.push({ item, depth, open, above })
         if (!open) continue
         add(item.items!, depth + 1, item.id)
@@ -253,7 +258,7 @@ export function Tree({
             aria-expanded={item.items && open}
             aria-selected={item.id === selected}
             data-object={item.id}
-            title={item.title}
+            title={[item.title, item.hint].filter(Boolean).join("\n")}
             onClick={() => choose(line)}
             className={cn(
               "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-lg pr-2.5 text-base hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",

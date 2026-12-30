@@ -1,6 +1,7 @@
 // What the layout around a part tells it, so that the part finds its size and look.
 import { createContext, useContext } from "react"
 import type { RefObject } from "react"
+import type { RowColumn } from "../core/columns.ts"
 import type { SlotLayout } from "../core/layouts.ts"
 
 export interface BiasOf {
@@ -12,8 +13,10 @@ export interface BiasOf {
   follow?: RefObject<boolean>
   /** Whether rows stand beside each other as pictures. */
   pictures?: boolean
-  /** Whether the names of rows are sentences, so that they take two lines beside the work too. */
+  /** Whether the names of rows are sentences, so that they take two lines beside the work, and as many as they need in it. */
   long?: boolean
+  /** What the rows are compared by, each at its own place. */
+  columns?: readonly RowColumn[]
   /** Whether it is the value of a `Field`. */
   field?: boolean
 }

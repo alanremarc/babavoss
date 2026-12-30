@@ -4,6 +4,7 @@ import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Text } from "./layout.tsx"
 import type { Read } from "./screen.tsx"
+import { Zoom } from "./zoom.tsx"
 
 /** Shows a picture or a sound. Its place keeps its height while it loads and when it is missing, so nothing below moves. */
 export function Preview({
@@ -12,6 +13,8 @@ export function Preview({
   url,
   read,
   ratio = 3 / 2,
+  zoom = false,
+  onStep,
   className,
 }: {
   kind?: "picture" | "sound"
@@ -23,6 +26,10 @@ export function Preview({
   read?: Omit<Read, "data">
   /** The width of the place divided by its height. A picture of another form fits inside. */
   ratio?: number
+  /** Lets the person look into a picture on a `Stage`: the wheel, a drag, a double click, and buttons below it. */
+  zoom?: boolean
+  /** With `zoom`, goes to the next picture of several, or with -1 to the one before. */
+  onStep?: (by: 1 | -1) => void
   className?: string
 }) {
   const [broken, setBroken] = useState("")
@@ -32,6 +39,8 @@ export function Preview({
   // On a stage the place is given, and the picture is as large as fits.
   const staged = useBias().layout === "Stage" && kind === "picture"
   const words = read?.error ?? (url ? broken === url && "It could not be shown" : read?.waiting && "Loading…")
+  if (staged && zoom && url && !words)
+    return <Zoom key={url} url={url} label={label} onStep={onStep} onError={() => setBroken(url)} />
   return (
     <div
       className={cn(

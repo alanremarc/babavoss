@@ -139,13 +139,17 @@ func (t Tool) Valid() bool {
 	return false
 }
 
+// InputLimit is how many bytes one call may bring. A program and a sealed store take files in parts.
+func (t Tool) InputLimit() int {
+	if t.Source.Kind == "append" || t.Source.Kind == "command" {
+		return 4 << 20
+	}
+	return 64 << 10
+}
+
 func (t Tool) Accepts(raw json.RawMessage) bool {
 	var input map[string]any
-	limit := 65536
-	if t.Source.Kind == "append" {
-		limit = 4 << 20
-	}
-	if len(raw) > limit || json.Unmarshal(raw, &input) != nil || input == nil {
+	if len(raw) > t.InputLimit() || json.Unmarshal(raw, &input) != nil || input == nil {
 		return false
 	}
 	for k := range input {

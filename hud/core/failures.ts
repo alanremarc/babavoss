@@ -3,6 +3,7 @@ const words: Record<string, string> = {
   tool_unavailable: "Voss doesn’t offer this here. Its tools may need a new grant.",
   access_denied: "This baba may not read that",
   invalid_input: "Voss didn’t accept the request",
+  input_too_large: "This is too large to send at once",
   source_unavailable: "Couldn’t read this. Try again.",
   invalid_result: "The answer had an unexpected form",
   revision_conflict: "Somebody else saved first",

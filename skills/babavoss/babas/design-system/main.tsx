@@ -128,7 +128,11 @@ function DesignSystem() {
       id="project/babavoss/design-system"
       levels={[
         { show: () => all(id) },
-        { fields: ["part"], leave: { film: null, scene: null, shot: null }, show: () => one(id) },
+        {
+          fields: ["part"],
+          leave: { film: null, scene: null, shot: null, view: null, file: null },
+          show: () => one(id),
+        },
         { fields: ["alone"], show: () => alone(id) },
       ]}
     />

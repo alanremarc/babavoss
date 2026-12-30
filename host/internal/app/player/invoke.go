@@ -78,6 +78,9 @@ func (p *Player) invoke(ctx context.Context, e evidence, tree, name, version str
 	if (tree != "" && !tool.Checkout) || !p.allowed(e, tool, version) {
 		return fail("access_denied")
 	}
+	if len(input) > tool.InputLimit() {
+		return fail("input_too_large")
+	}
 	if !tool.Accepts(input) {
 		return fail("invalid_input")
 	}

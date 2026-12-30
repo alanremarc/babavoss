@@ -27,9 +27,10 @@ export function Outline({
 export function List({ top, children }: { top?: ReactNode; children?: ReactNode }) {
   const { name, heading } = useContext(SlotPlace)
   const dense = name === "side"
-  const column = dense ? "" : "mx-auto w-full max-w-2xl"
+  // What is compared or chosen by its look takes the width that a text would leave.
+  const column = dense ? "" : "mx-auto w-full max-w-2xl group-has-data-wide/list:max-w-6xl"
   return (
-    <Layout name="List" bias={{ dense }}>
+    <Layout name="List" bias={{ dense }} className="group/list">
       {top && (
         <div className={cn("shrink-0 pb-2", dense ? "px-1.5" : "overflow-hidden px-2 pt-1 [scrollbar-gutter:stable]")}>
           <div className={cn("grid", heading ? "gap-3" : "gap-1.5", column)}>

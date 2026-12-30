@@ -70,8 +70,12 @@ import Collection from "./examples/collection.tsx"
 import collectionCode from "./examples/collection.tsx?raw"
 import JumpList from "./examples/jump-list.tsx"
 import jumpListCode from "./examples/jump-list.tsx?raw"
-import Table from "./examples/table.tsx"
-import tableCode from "./examples/table.tsx?raw"
+import Columns from "./examples/columns.tsx"
+import columnsCode from "./examples/columns.tsx?raw"
+import Progress from "./examples/progress.tsx"
+import progressCode from "./examples/progress.tsx?raw"
+import Jobs from "./examples/jobs.tsx"
+import jobsCode from "./examples/jobs.tsx?raw"
 import BarChart from "./examples/bar-chart.tsx"
 import barChartCode from "./examples/bar-chart.tsx?raw"
 import Status from "./examples/status.tsx"
@@ -226,7 +230,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
   "Slot layouts": [
     { id: "outline", title: "Outline", Example: Outline, code: outlineCode, names: ["Outline"], height: 190 },
     { id: "list", title: "List", Example: List, code: listCode, names: ["List"], height: 230 },
-    { id: "stage", title: "Stage", Example: Stage, code: stageCode, names: ["Stage"], height: 260 },
+    { id: "stage", title: "Stage", Example: Stage, code: stageCode, names: ["Stage"], height: 300 },
     { id: "document", title: "Document", Example: Document, code: documentCode, names: ["Document"], height: 200 },
     {
       id: "properties",
@@ -284,12 +288,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "collection", title: "Collection", Example: Collection, code: collectionCode, names: ["Collection"] },
     { id: "jump-list", title: "JumpList", Example: JumpList, code: jumpListCode, names: ["JumpList"] },
     {
-      id: "table",
-      title: "Table",
-      Example: Table,
-      code: tableCode,
-      names: ["Table", "TableHead", "TableRow", "TableCell"],
+      id: "columns",
+      title: "Rows with columns",
+      Example: Columns,
+      code: columnsCode,
+      names: ["RowColumn"],
+      purpose: "Objects compared by the same few facts. A click on a head sorts them.",
     },
+    { id: "progress", title: "Progress", Example: Progress, code: progressCode, names: ["Progress"] },
+    { id: "jobs", title: "Jobs", Example: Jobs, code: jobsCode, names: ["Jobs", "JobItem"] },
     { id: "bar-chart", title: "BarChart", Example: BarChart, code: barChartCode, names: ["BarChart"] },
     { id: "preview", title: "Preview", Example: Preview, code: previewCode, names: ["Preview"] },
     { id: "status", title: "Status", Example: Status, code: statusCode, names: ["Status"] },
@@ -298,7 +305,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
   ],
   Controls: [
     { id: "button", title: "Button", Example: Button, code: buttonCode, names: ["Button"] },
-    { id: "action", title: "Action", Example: Action, code: actionCode, names: ["Action"] },
+    { id: "action", title: "Action", Example: Action, code: actionCode, names: ["Action", "ActionProps"] },
     { id: "toolbar", title: "Toolbar", Example: Toolbar, code: toolbarCode, names: ["Toolbar", "Divider"] },
     { id: "use-keys", title: "Keys", Example: UseKeys, code: useKeysCode, names: ["useKeys"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
