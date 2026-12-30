@@ -103,6 +103,8 @@ A menu that was opened on an object marks its row. The keys it shows act on that
 
 A control that is off can say why. It then keeps its place in the order of the keyboard.
 
+The **action search** lists every action that is declared on the page at that moment: those on the open object, the settings, what is not saved and the panels of the layout. `mod+shift+p` opens it over the baba, and typing narrows it. A choice closes it and starts the action as its menu would, with the same question first. An action that is off and says why stays in the list with its reason. A menu inside a menu is listed as its path, such as "Size, Compact". The search of Voss with `mod+k` finds babas and views, and never actions.
+
 ## Browser connection
 
 Voss serves the selected document in a sandboxed iframe. Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).

@@ -610,7 +610,7 @@ declare module "voss" {
 
   /**
    * Gives the actions on the open object their keys. It returns them, so that the same list stands in a `Menu`, and each
-   * of them in an `Action`: `<Action {...replay} />`.
+   * of them in an `Action`: `<Action {...replay} />`. The search with Ctrl+Shift+P finds them too.
    */
   export function useActions<const T extends readonly MenuAction[]>(actions: T): T
 
@@ -1058,7 +1058,6 @@ declare module "voss" {
     | number
     | bigint
     | boolean
-    | JSX.Element
     | Iterable<ReactNode>
     | Promise<
         | string
@@ -1071,6 +1070,7 @@ declare module "voss" {
         | null
         | undefined
       >
+    | JSX.Element
     | null
     | undefined
 

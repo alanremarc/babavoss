@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { voss } from "./adapters/baba.ts"
 import { restoreTrees } from "./views/folds.ts"
 import { restorePanels } from "./views/panels.ts"
+import { ActionSearch } from "./ui/action-search.tsx"
 import { followAppearance } from "./ui/appearance.ts"
 import { Hints } from "./ui/controls.tsx"
 import { Safe } from "./ui/layout.tsx"
@@ -39,7 +40,7 @@ export * from "./ui/diff.tsx"
 export * from "./ui/source.tsx"
 export * from "./ui/file-tabs.tsx"
 export * from "./ui/keys.ts"
-export * from "./ui/actions.ts"
+export { useActions } from "./ui/actions.ts"
 export { notify, Notice } from "./ui/notices.tsx"
 export type { Told } from "./ui/notices.tsx"
 export type { UnsavedOf } from "./ui/unsaved.tsx"
@@ -74,6 +75,7 @@ export type { BrowserSDK, Description, Frame, Patch } from "./contracts/sdk.ts"
 
 const page = [
   createElement(Asking, { key: "asking" }),
+  createElement(ActionSearch, { key: "actions" }),
   createElement(Corner, { key: "corner", className: "fixed inset-x-0 bottom-0 p-2.5 max-[720px]:pl-14" }),
 ]
 /** Shows the baba once Voss is ready, in the palette of the desktop. */

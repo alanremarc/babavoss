@@ -1,6 +1,8 @@
 // Settings that are tried out while the work is in view.
+import { useState } from "react"
 import type { ReactNode } from "react"
 import { SlidersHorizontal } from "lucide-react"
+import { useDeclared } from "./actions.ts"
 import { Bias, useBias } from "./bias.ts"
 import { Button } from "./button.tsx"
 import type { Icon } from "./menu.tsx"
@@ -19,8 +21,10 @@ export function Settings({
   children?: ReactNode
 }) {
   const { layout } = useBias()
+  const [open, setOpen] = useState(false)
+  useDeclared([{ label, icon, run: () => setOpen(true) }])
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button icon={icon} variant={layout ? undefined : "outline"}>
           {label}

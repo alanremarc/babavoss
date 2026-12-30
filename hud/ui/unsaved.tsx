@@ -1,6 +1,8 @@
 // The bar over the end of a slot while something in it is not saved.
 import { useRef } from "react"
 import type { MouseEvent } from "react"
+import { Save, Undo2 } from "lucide-react"
+import { useDeclared } from "./actions.ts"
 import { Bias } from "./bias.ts"
 import { Button } from "./button.tsx"
 import { cn } from "./cn.ts"
@@ -34,6 +36,18 @@ export function Unsaved({ count, save, discard, blocked, action = "Save" }: Unsa
   }
   const key = count > 0 && start
   useKeys({ "mod+enter": key, "mod+s": key })
+  function drop() {
+    const undo = discard()
+    if (undo) notify({ text: changes + " discarded", undo })
+  }
+  useDeclared(
+    count
+      ? [
+          { label: `${action} ${changes}`, icon: Save, shortcut: "mod+enter", disabled: blocked || false, run: start },
+          { label: `Discard ${changes}`, icon: Undo2, run: drop },
+        ]
+      : []
+  )
   if (!count) return null
   return (
     <div data-slot="unsaved" className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex justify-center">
@@ -49,14 +63,7 @@ export function Unsaved({ count, save, discard, blocked, action = "Save" }: Unsa
           {changes}
         </span>
         <Bias value={{}}>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              const undo = discard()
-              if (undo) notify({ text: changes + " discarded", undo })
-            }}
-          >
+          <Button size="sm" variant="ghost" onClick={drop}>
             Discard
           </Button>
           <Refused work={work}>
