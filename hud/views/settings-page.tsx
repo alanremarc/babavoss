@@ -138,9 +138,9 @@ export function SettingsPage() {
             label="Mode"
             value={settings.appearance}
             options={[
-              { value: "system", label: "System", icon: <MonitorIcon /> },
-              { value: "light", label: "Light", icon: <SunIcon /> },
-              { value: "dark", label: "Dark", icon: <MoonIcon /> },
+              { value: "system", label: "System", icon: MonitorIcon },
+              { value: "light", label: "Light", icon: SunIcon },
+              { value: "dark", label: "Dark", icon: MoonIcon },
             ]}
             onChange={(appearance) => void attempt(() => patchSettings({ appearance }))}
           />

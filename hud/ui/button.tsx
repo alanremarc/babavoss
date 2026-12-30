@@ -15,7 +15,7 @@ const buttonVariants = cva(
         outline:
           "border-border hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-input/30",
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground dark:not-aria-pressed:hover:bg-muted/50",
       },
       size: {
         default:
@@ -38,6 +38,8 @@ export interface ButtonProps extends React.ComponentProps<"button"> {
   /** A tooltip. It names a button that shows only an icon. */
   hint?: string
   shortcut?: string
+  /** Makes it a switch that stays down while it is on. */
+  pressed?: boolean
 }
 
 /** Does one thing on a click. */
@@ -48,6 +50,7 @@ function Button({
   asChild = false,
   hint,
   shortcut,
+  pressed,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button"
@@ -59,6 +62,7 @@ function Button({
       data-size={size}
       // An icon says nothing by itself, so its hint is its name.
       aria-label={size?.startsWith("icon") ? hint : undefined}
+      aria-pressed={pressed}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

@@ -127,6 +127,13 @@ export interface Package {
       checkout?: boolean
       /** Files and folders of the project. When one changes, the open baba reads again. */
       watch?: readonly string[]
+      /**
+       * Where the pages, pictures, sounds and videos come from that the baba may show beside its own, such as
+       * `http://127.0.0.1:*` for a preview on this computer. It needs a grant of its own.
+       */
+      origins?: readonly string[]
+      /** Folders of the project with pictures, sounds and videos. The baba shows them at `files/` and their path. */
+      files?: readonly string[]
       observe?: string
       observeWhen?: { field: string; equals?: string; tool: string }[]
     }

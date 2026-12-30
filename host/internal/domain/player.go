@@ -27,17 +27,21 @@ type NamedView struct {
 }
 
 type Baba struct {
-	ToolVersion string      `json:"-"`
-	Checkout    bool        `json:"checkout,omitempty"`
-	Path        string      `json:"path"`
-	Views       []NamedView `json:"views,omitempty"`
-	ID          string      `json:"id"`
-	Title       string      `json:"title"`
-	Detail      string      `json:"detail"`
-	Project     string      `json:"project,omitempty"`
-	Folder      string      `json:"folder"`
-	Observer    bool        `json:"observer"`
-	Watches     bool        `json:"watches,omitempty"`
+	ToolVersion string `json:"-"`
+	Checkout    bool   `json:"checkout,omitempty"`
+	// Where the pages, pictures, sounds and videos come from that it may show beside its own.
+	Origins []string `json:"-"`
+	// Folders of the project whose pictures, sounds and videos it may show.
+	Files    []string    `json:"-"`
+	Path     string      `json:"path"`
+	Views    []NamedView `json:"views,omitempty"`
+	ID       string      `json:"id"`
+	Title    string      `json:"title"`
+	Detail   string      `json:"detail"`
+	Project  string      `json:"project,omitempty"`
+	Folder   string      `json:"folder"`
+	Observer bool        `json:"observer"`
+	Watches  bool        `json:"watches,omitempty"`
 }
 
 type ProjectChoice struct {

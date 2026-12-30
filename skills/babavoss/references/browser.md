@@ -40,7 +40,7 @@ Only build reviewed skill code. The build imports the authoring module with loca
 | Package | Command |
 | --- | --- |
 | Of the checkout, trusted | `bun run build:tools --checkout examples/<package>` |
-| Of a registered project | `bun run build:tools --grant <data directory> <project> <absolute package folder> [command]` |
+| Of a registered project | `bun run build:tools --grant <data directory> <project> <absolute package folder> [command] [origins]` |
 | Without approval | `bun run build:tools <package folder>` |
 
 The baba takes its calls from the type of the declaration, so nothing is generated and the type checker sees every field:
@@ -71,10 +71,20 @@ A `command` source is the way to data that only code of the project can reach.
 - The input arrives as JSON on standard input. What the program prints as JSON is the result, and a handler is only needed to change it.
 - Printing `{ "error": "A locked film cannot be cut" }` refuses. The baba gets those words as the message of the error. A crash only says that the source could not be read.
 - An input such as `wasTitle` is `--was-title` on the command line.
-- A picture or a sound travels as a `data:` address in the result, for `Preview`. A run gives at most 5 MB, so the file has at most 3.5 MB.
+- A picture or a sound that is no file yet travels as a `data:` address in the result, for `Preview`. A run gives at most 5 MB, so it has at most 3.5 MB.
 - `VOSS_CALLER` is `baba` or `cli`, which tells a person from an agent.
 - Set `write: true` when it changes something. A run has 30 seconds and 5 MB.
 - `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh. Name the narrowest folders, 50,000 files at most. It sees neither `.git` nor files outside the checkout.
+
+### Pictures, videos and pages from elsewhere
+
+```ts
+babas: { films: { title: "Films", files: ["shots", ".out/cuts"], origins: ["http://127.0.0.1:*", "https://media.films.example"] } }
+```
+
+- `files` names folders of the project. Their pictures, sounds and videos are at `files/` and their path, as in `<img src="files/shots/harbor.png">`. Use it for many small pictures and for anything large.
+- `origins` names other addresses whose pages, pictures, sounds and videos may appear. The person grants them by adding `origins` to `build:tools --grant`. The baba still sends no requests of its own.
+- `Page` shows a page of such an address, for example a preview that runs on this computer, and exchanges messages with it. The page has no origin of its own there, so its server answers its scripts and data with `Access-Control-Allow-Origin: *`, and its storage throws.
 
 ## Without the framework
 

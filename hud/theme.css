@@ -38,6 +38,12 @@
   --color-accent-foreground: var(--foreground);
   --color-selection: var(--selection);
   --color-chart-1: var(--chart-1);
+  --color-code-comment: var(--code-comment);
+  --color-code-keyword: var(--code-keyword);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-name: var(--code-name);
+  --color-code-type: var(--code-type);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -68,6 +74,12 @@
   --accent: oklch(0.165 0 0 / 7.5%);
   --selection: oklch(0.53 0.165 255);
   --chart-1: oklch(0.55 0.17 262);
+  --code-comment: oklch(0.5 0 0);
+  --code-keyword: oklch(0.5 0.17 300);
+  --code-string: oklch(0.48 0.12 150);
+  --code-number: oklch(0.52 0.14 50);
+  --code-name: oklch(0.5 0.15 255);
+  --code-type: oklch(0.49 0.09 200);
   --destructive: oklch(0.55 0.21 26);
   --success: oklch(0.51 0.14 152);
   --warning: oklch(0.55 0.14 66);
@@ -94,6 +106,12 @@
   --accent: oklch(1 0 0 / 10.5%);
   --selection: oklch(0.66 0.155 255);
   --chart-1: oklch(0.66 0.165 262);
+  --code-comment: oklch(0.65 0 0);
+  --code-keyword: oklch(0.77 0.13 305);
+  --code-string: oklch(0.8 0.11 150);
+  --code-number: oklch(0.81 0.11 70);
+  --code-name: oklch(0.78 0.11 250);
+  --code-type: oklch(0.81 0.08 200);
   --destructive: oklch(0.7 0.185 23);
   --success: oklch(0.74 0.145 152);
   --warning: oklch(0.79 0.14 75);

@@ -1,13 +1,14 @@
 // Diff in use
 import { Diff } from "voss"
 
-const change = `@@ -12,4 +12,5 @@ Scene 12
- The boat leaves at dawn.
--Hold on the rope.
-+Hold on the rope for four seconds.
-+Cut to the pier.
- Music fades.`
+const change = `@@ -12,4 +12,5 @@ export function cut(film: Film) {
+   const end = film.scenes.at(-1)
+-  const length = 60
++  // The rope needs four seconds.
++  const length = 64
+   return fit(film.scenes, length, end)
+ }`
 
 export default function Script() {
-  return <Diff>{change}</Diff>
+  return <Diff path="cut.ts">{change}</Diff>
 }

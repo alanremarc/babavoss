@@ -27,11 +27,7 @@ func (a *Apps) Changes(ctx context.Context, id, seen string) (string, error) {
 	if !ok || len(app.binding.Watch) == 0 || (linked && !app.Checkout) {
 		return "", errors.New("nothing to watch")
 	}
-	project, _, _ := strings.Cut(base, "/")
-	if project == "project" {
-		project = projectName(a.Root)
-	}
-	folder, err := a.ProjectFolder(ctx, project, tree)
+	folder, err := a.checkoutOf(ctx, app, tree)
 	if err != nil {
 		return "", err
 	}

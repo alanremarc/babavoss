@@ -173,6 +173,8 @@ func scan(root, data string, locations []location) (*Apps, error) {
 				baba := domain.Baba{
 					ToolVersion: binding.version,
 					Checkout:    binding.Checkout,
+					Origins:     binding.Origins,
+					Files:       binding.Files,
 					ID:          id, Title: title, Detail: detail, Observer: regular(dir, "baba.js"), Watches: len(binding.Watch) > 0, Views: namedViews(dir),
 					Folder: filepath.ToSlash(filepath.Join(loc.folder(), pkg.Name(), "babas", entry.Name())),
 				}
@@ -269,6 +271,12 @@ func (a *Apps) lookup(id string) (installation, bool) {
 	defer a.registryMu.RUnlock()
 	app, ok := a.installed[id]
 	return app, ok
+}
+
+// Origins names what a baba may show beside its own files.
+func (a *Apps) Origins(id string) []string {
+	app, _ := a.lookup(id)
+	return app.Origins
 }
 
 func (a *Apps) List() []domain.Baba {

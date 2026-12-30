@@ -7,7 +7,7 @@ import * as contract from "../hud/contracts/tools.ts"
 import type { Package } from "../hud/contracts/tools.ts"
 
 /** A source that needs a grant beyond the one for its package. */
-export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes" | "command"
+export type Capability = "audit" | "retention" | "sealed" | "threads" | "notes" | "command" | "origins"
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/
 // The command line writes `wasTitle` as `--was-title`.
 const inputName = /^[a-z][a-z0-9]*([A-Z-][a-z0-9]+)*$/
@@ -88,8 +88,8 @@ if (import.meta.main) {
   const args = process.argv.slice(2)
   if (args[0] === "--grant") {
     const [, data, scope, folder, ...capabilities] = args
-    if (!data || !scope || !slug.test(scope) || !folder || capabilities.some((c) => c !== "command"))
-      throw Error("Expected --grant <data directory> <project> <package folder> [command]")
+    if (!data || !scope || !slug.test(scope) || !folder || capabilities.some((c) => c !== "command" && c !== "origins"))
+      throw Error("Expected --grant <data directory> <project> <package folder> [command] [origins]")
     await buildTools(folder, { grants: join(resolve(data), "grants"), scope }, capabilities as Capability[])
   } else {
     const grant = args[0] === "--checkout" ? checkoutGrant : undefined

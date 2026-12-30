@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -25,7 +26,11 @@ type binding struct {
 	ObserveWhen            []observerCase
 	Title, Detail, Observe string
 	// Files and folders of the project whose change makes the baba read again.
-	Watch    []string
+	Watch []string
+	// Addresses outside Voss that the baba may show, once the person has granted them.
+	Origins []string
+	// Folders of the project with the pictures, sounds and videos it shows.
+	Files    []string
 	Checkout bool
 	version  string
 }
@@ -79,9 +84,16 @@ func (o operation) granted() bool {
 	if capability == "sealed" && o.tool.Scope != "project" {
 		return false
 	}
-	pin, err := limitedFile(strings.TrimSuffix(o.grant, ".sha256")+"."+capability+".sha256", 128)
-	return err == nil && strings.TrimSpace(string(pin)) == o.tool.Version
+	return o.pinned(capability, o.tool.Version)
 }
+
+func (o operation) pinned(capability, version string) bool {
+	pin, err := limitedFile(strings.TrimSuffix(o.grant, ".sha256")+"."+capability+".sha256", 128)
+	return err == nil && strings.TrimSpace(string(pin)) == version
+}
+
+// The address becomes part of a policy header, so nothing else may stand in it.
+var originForm = regexp.MustCompile(`^(https://[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?|http://(127\.0\.0\.1|localhost):([0-9]{1,5}|\*))$`)
 
 func (a *Apps) discoverTools(loc location, pkg string) (map[string]binding, error) {
 	if a.Data == "" {
@@ -134,10 +146,20 @@ func (a *Apps) discoverTools(loc location, pkg string) (map[string]binding, erro
 		if !slug.MatchString(name) || meta.Title == "" {
 			return nil, fmt.Errorf("invalid baba binding for %s", pkg)
 		}
-		for _, path := range meta.Watch {
-			if !fs.ValidPath(path) || path == "." || len(meta.Watch) > 16 {
-				return nil, fmt.Errorf("invalid path to watch for %s", name)
+		for _, paths := range [][]string{meta.Watch, meta.Files} {
+			for _, path := range paths {
+				if !fs.ValidPath(path) || path == "." || len(paths) > 16 {
+					return nil, fmt.Errorf("invalid path to watch or to show for %s", name)
+				}
 			}
+		}
+		for _, origin := range meta.Origins {
+			if !originForm.MatchString(origin) || len(meta.Origins) > 8 {
+				return nil, fmt.Errorf("invalid origin for %s", name)
+			}
+		}
+		if !op.pinned("origins", version) {
+			meta.Origins = nil
 		}
 		validate := func(tool string) bool {
 			spec, ok := manifest.Tools[tool]

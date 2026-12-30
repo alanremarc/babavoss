@@ -1,5 +1,6 @@
 // The design system of babas: a list of its parts, then one part running, its code and its props.
 import { Card, Code, Levels, Row, Rows, Section, field, mount, update, useFrame } from "voss"
+import type { CSSProperties } from "react"
 import type { Shown } from "voss"
 import types from "../../references/voss.d.ts?raw"
 import { groups } from "./parts.ts"
@@ -9,7 +10,12 @@ import type { Part } from "./parts.ts"
 function told(name: string): { purpose: string; code: string } {
   const start = types.search(new RegExp(`^  export (function|class|interface) ${name}\\b`, "m"))
   const before = types.slice(0, start).trimEnd()
-  const comment = before.endsWith("*/") ? before.slice(before.lastIndexOf("/**") + 3, -2).trim() : ""
+  const comment = before.endsWith("*/")
+    ? before
+        .slice(before.lastIndexOf("/**") + 3, -2)
+        .replace(/\n\s*\* ?/g, " ")
+        .trim()
+    : ""
   const lines = types.slice(start).split("\n")
   // The declaration ends where the next one at the same depth begins.
   const end = lines.findIndex((line, i) => i > 0 && (!line || /^  (\/\*\*|export|type) ?/.test(line)))
@@ -26,13 +32,13 @@ function told(name: string): { purpose: string; code: string } {
 }
 const purpose = (part: Part) => part.purpose ?? told(part.names[0]!).purpose
 
-function all(): Shown {
+function all(open: string): Shown {
   return {
     title: "Design system",
-    body: Object.entries(groups).map(([title, parts]) => (
+    side: Object.entries(groups).map(([title, parts]) => (
       <Rows key={title} title={title}>
         {parts.map((p) => (
-          <Row key={p.id} id={p.id} title={p.title} detail={purpose(p)} onOpen={() => update({ part: p.id })} />
+          <Row key={p.id} id={p.id} title={p.title} selected={p.id === open} onOpen={() => update({ part: p.id })} />
         ))}
       </Rows>
     )),
@@ -43,7 +49,14 @@ function one(id: string): Shown {
     .flat()
     .find((p) => p.id === id)
   if (!part) return { title: "Part", detail: "No longer here" }
-  const place = { height: part.height, padding: 0, overflow: "hidden", background: "var(--background)" }
+  const place: CSSProperties = {
+    display: "flex",
+    flexDirection: "column",
+    height: part.height,
+    padding: 0,
+    overflow: "hidden",
+    background: "var(--background)",
+  }
   return {
     title: part.title,
     detail: purpose(part),
@@ -71,7 +84,7 @@ function DesignSystem() {
   return (
     <Levels
       id="project/babavoss/design-system"
-      levels={[{ show: all }, { fields: ["part"], leave: { film: null }, show: () => one(id) }]}
+      levels={[{ show: () => all(id) }, { fields: ["part"], leave: { film: null }, show: () => one(id) }]}
     />
   )
 }

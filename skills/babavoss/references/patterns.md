@@ -1,19 +1,20 @@
 # Choosing a layout
 
-Settle the [objects](objects.md) first. Then write one sentence with a real object and the next decision. “See what keeps failing and open the thread where it happened.” The person goes down a few levels and comes back, so one column is enough. “Find the instruction that rules out a release and send the relevant passage.” The reader needs to see surrounding paragraphs. “Go through forty failed runs and mark each.” Here the list has to stay in view on a wide screen. When in doubt, use levels.
+Settle the [objects](objects.md) first. Then write one sentence with a real object and the next decision. “See what keeps failing and open the thread where it happened.” The person goes down a few levels and comes back, so levels are enough. “Find the instruction that rules out a release and send the relevant passage.” The reader needs to see surrounding paragraphs. “Go through forty failed runs and mark each.” Here the list has to stay in view on a wide screen, so the level that holds it gets a `side`. When in doubt, use levels.
 
 | What the person keeps doing | Start with | Preserve across actions |
 | --- | --- | --- |
 | Look something up, decide, leave | Levels | The row that was opened, scroll of every level |
 | Read, follow a reference, cite a passage | Reader | Document identity, section, source position |
-| Triage many records | Levels with a `SearchField`, or `Reader` with a permanent list on a wide screen | Active row and list scroll |
+| Go through many records, files or cards | Levels with a `side` | Active row, folds and list scroll |
+| Watch, play or check one work | Levels with a `side`, the work with `fill` | What plays, its position |
 | Monitor changing evidence | Levels, what needs action first | Opened ID, last successful result |
 | Write or revise one object | Reader with editing controls | Draft, selection, save state |
 | Compare two revisions | One shared comparison table | Left and right IDs, corresponding rows |
 
 ## Open one level at a time
 
-Use the [levels starter](../assets/levels/main.tsx). `Levels` shows one object in one column of at most 576 px, at every width. It takes one entry per object, from the first screen down.
+Use the [levels starter](../assets/levels/main.tsx). `Levels` takes one entry per object, from the first screen down, and shows the innermost one in a column of at most 576 px.
 
 - Give each object a field in the address. `Levels` renders the innermost one, and Back takes only its field out, so the level above returns with its own state and its scroll position. Name other fields that belong to a level, such as a search, in `leave`. A link can name an object alone. `list` then says where Back leads. Every level needs fields of its own, because the fields that are set decide which levels are open.
 - When two objects open each other, such as a guest and an episode, fix one order in the address. Opening against that order starts a new path: set the outer object and clear the inner one. The browser's own Back still returns.
@@ -25,6 +26,31 @@ Use the [levels starter](../assets/levels/main.tsx). `Levels` shows one object i
 - A chart describes one object and stands on its screen, about 80 px high, without a frame.
 
 Diagnostics is built this way.
+
+## Keep the way beside the work
+
+Give the level that holds a list its rows or its tree as `side` instead of `body`. From 720 px on it stays at the left while the levels below change beside it, and the person drags its edge or hides it with Ctrl+B. Below that width the same code shows one level at a time.
+
+```tsx
+{ show: () => ({
+    title: "Harbor",
+    sideTop: <SearchField value={q} onSearch={(q) => update({ q }, true)} />,
+    side: <Tree id="scenes" label="Scenes" items={items} selected={scene} onSelect={(scene) => update({ scene })} />,
+    body: film && <Facts rows={{ Director: film.director }} />,
+}) },
+{ fields: ["scene"], show: () => ({
+    title: scene.title,
+    fill: true,
+    toolbar: <Toolbar label="Playback">…</Toolbar>,
+    body: <Page url={scene.preview} title={scene.title} size={{ width: 390, height: 844 }} />,
+}) },
+```
+
+- `body` of the level with the side stands beside it while nothing below is open. It is the place for the object as a whole.
+- `fill` gives the work the whole place under a bar of one line. Leave it out for facts and text, which read better in a column.
+- Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object.
+- Actions on a row are in `menu` of `Tree` or `Rows`. What is needed often has a button too.
+- An icon stands before a name when it tells kinds apart, and in a button when everybody knows it.
 
 ## Run something slow
 
@@ -59,7 +85,7 @@ Use the [reader starter](../assets/reader/main.tsx) when the person needs the te
 
 ## Less common work
 
-- **Going through many records:** Beside a chat the list and the object take turns, as in levels. On a wide screen a `Reader` keeps the `Collection` in view, with the most frequent action in the toolbar.
+- **Going through many records:** Levels with a `side`, with the most frequent action in the toolbar.
 - **Changing evidence:** “Latest” may advance. An opened ID stays, even when it leaves the list.
 - **Editing one long text:** The editor stands in the middle of a `Reader`, its draft in `useDraft`. Moving to another object saves it. A failed save keeps the person there.
 - **Comparing two:** Both values stand on the same row of one `Table`, under two labelled `Select` controls. On a narrow screen each pair stacks under its attribute.

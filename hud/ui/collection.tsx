@@ -3,8 +3,8 @@ import { Fragment, useEffect, useRef, useState } from "react"
 import type { ComponentType, KeyboardEvent, ReactNode } from "react"
 import { RefreshCw, Search } from "lucide-react"
 import { Button } from "./button.tsx"
-import { ActionMenu } from "./controls.tsx"
-import type { MenuAction } from "./controls.tsx"
+import { ActionMenu } from "./menu.tsx"
+import type { MenuAction } from "./menu.tsx"
 import { cn } from "./cn.ts"
 
 /** The state of work as a colored dot and its word. */

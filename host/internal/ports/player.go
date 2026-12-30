@@ -4,6 +4,7 @@ package ports
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 )
@@ -17,6 +18,10 @@ type Applications interface {
 	AddProject(selection, name string) error
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
+	// Origins names what a baba may show beside its own files.
+	Origins(id string) []string
+	// Media opens a picture, sound or video in a folder that the baba declared.
+	Media(ctx context.Context, id, tree, path string) (fs.File, error)
 	Tools(scope string) []domain.Tool
 	Execute(ctx context.Context, tool domain.Tool, tree string, call domain.Invocation, input json.RawMessage) (json.RawMessage, error)
 	// Changes waits until the files a baba declared differ from the stamp it has seen.
@@ -40,6 +45,10 @@ type Personal interface {
 type Player interface {
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
+	// Origins names what a baba may show beside its own files.
+	Origins(id string) []string
+	// Media opens a picture, sound or video in a folder that the baba declared.
+	Media(ctx context.Context, id, tree, path string) (fs.File, error)
 	Run(context.Context, domain.Request) (any, error)
 }
 

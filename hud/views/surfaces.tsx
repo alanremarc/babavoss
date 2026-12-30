@@ -96,6 +96,8 @@ function Surface({ app, active, visible, url, rows, handle, changed, reveal }: S
         !visible && (active ? "z-1 opacity-1" : "opacity-0")
       )}
       sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      // A page that the baba shows, such as a player, plays and fills the screen on a click there.
+      allow="autoplay; fullscreen"
       src={app.src}
     />
   )

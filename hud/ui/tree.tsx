@@ -1,0 +1,271 @@
+// Nested things that open in place: files, chapters, a plan.
+import { useEffect, useId, useMemo, useRef, useState } from "react"
+import type { KeyboardEvent, ReactNode } from "react"
+import { ChevronRight, Folder, FolderOpen } from "lucide-react"
+import { nestPaths } from "../core/file-tree.ts"
+import type { PathNode } from "../core/file-tree.ts"
+import { cn } from "./cn.ts"
+import { fileIcon } from "./file-icon.tsx"
+import { ActionMenu, askMenu, asksMenu } from "./menu.tsx"
+import type { Icon, MenuAction } from "./menu.tsx"
+import { useWindow } from "./window.ts"
+
+export interface TreeItem {
+  id: string
+  title: string
+  icon?: Icon
+  /** The fact at the end of the row, such as a count or a `Status`. */
+  value?: ReactNode
+  /** Steps back, such as a hidden file or a finished ticket. */
+  quiet?: boolean
+  /** What it holds. Give an empty list for a folder whose content is not read yet. */
+  items?: readonly TreeItem[]
+  /** Said inside an open folder that shows nothing, such as "Reading…" or why it could not be read. */
+  note?: string
+  /** A folder that is a place too: a click selects and opens it, and its arrow only folds. */
+  place?: boolean
+}
+
+/** The items of a `Tree` out of paths. `more` adds to the row of a file, such as its `value`. */
+export function fileTree<T extends { path: string }>(
+  files: readonly T[],
+  more?: (file: T) => Partial<TreeItem>
+): TreeItem[] {
+  const item = ({ id, title, file, items }: PathNode<T>): TreeItem =>
+    items ? { id, title, items: items.map(item) } : { id, title, icon: fileIcon(title), ...more?.(file!) }
+  return nestPaths(files, (file) => file.path).map(item)
+}
+
+/** What the person opened and closed, by tree, so that it is the same after its part left the screen. */
+const remembered = new Map<string, ReadonlyMap<string, boolean>>()
+const folded = new EventTarget()
+/** Closes every folder of a tree, such as from a button above it. */
+export function foldTree(id: string) {
+  folded.dispatchEvent(new Event(id))
+}
+type Line = { item: TreeItem; depth: number; open: boolean; above?: string; note?: string }
+
+/** Shows nested things and opens them in place. It draws only what is in view, so it takes thousands. */
+export function Tree({
+  id,
+  label,
+  items,
+  selected: chosen,
+  onSelect,
+  onOpen,
+  open: opened = 0,
+  menu,
+  empty,
+}: {
+  /** Names the tree, so that it stays unfolded as it was. */
+  id: string
+  label: string
+  items: readonly TreeItem[]
+  selected?: string
+  /** Called for a thing that holds nothing, and for a folder that is a `place`. */
+  onSelect: (id: string, item: TreeItem) => void
+  /** Called when a folder opens. Read its content here when `items` was empty. */
+  onOpen?: (id: string) => void
+  /** How many levels are open at first. `true` opens all. */
+  open?: number | true
+  menu?: (id: string) => readonly MenuAction[]
+  empty?: string
+}) {
+  // An empty field of the address is nothing chosen.
+  const selected = chosen || undefined
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(() => remembered.get(id) ?? new Map())
+  const [active, setActive] = useState(selected)
+  const list = useRef<HTMLDivElement>(null)
+  const typed = useRef({ text: "", at: 0 })
+  const name = useId()
+  const coarse = matchMedia("(pointer: coarse)").matches
+  const height = coarse ? 40 : 28
+
+  const lines = useMemo(() => {
+    const flat: Line[] = []
+    const way = selected === undefined ? [] : wayTo(items, selected)
+    function add(items: readonly TreeItem[], depth: number, above?: string) {
+      for (const item of items) {
+        const open =
+          !!item.items && (folds.get(item.id) ?? (opened === true || depth < opened || way.includes(item.id)))
+        flat.push({ item, depth, open, above })
+        if (!open) continue
+        add(item.items!, depth + 1, item.id)
+        if (!item.items!.length && item.note)
+          flat.push({
+            item: { id: item.id + "\0", title: item.note },
+            depth: depth + 1,
+            open: false,
+            above: item.id,
+            note: item.note,
+          })
+      }
+    }
+    add(items, 0)
+    return flat
+  }, [items, folds, opened, selected])
+  const [from, to] = useWindow(list, lines.length, height)
+
+  function fold(ids: readonly string[], open: boolean) {
+    const next = new Map(folds)
+    for (const key of ids) next.set(key, open)
+    remembered.set(id, next)
+    setFolds(next)
+    if (open) ids.forEach((key) => onOpen?.(key))
+  }
+  function reveal(index: number) {
+    const pane = list.current!.closest<HTMLElement>(".pane")
+    if (!pane || index < 0) return
+    const top = list.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top + index * height
+    if (top < 0) pane.scrollTop += top
+    else if (top + height > pane.clientHeight) pane.scrollTop += top + height - pane.clientHeight
+  }
+  // A thing that was chosen elsewhere comes into view, with the folders around it open.
+  useEffect(() => {
+    if (selected === undefined) return
+    setActive(selected)
+    const closed = wayTo(items, selected).filter((key) => folds.get(key) === false)
+    if (closed.length) fold(closed, true)
+    else reveal(lines.findIndex((l) => l.item.id === selected))
+  }, [selected, items.length])
+
+  function go(index: number) {
+    const line = lines[Math.min(Math.max(index, 0), lines.length - 1)]
+    if (!line) return
+    setActive(line.item.id)
+    reveal(lines.indexOf(line))
+  }
+  useEffect(() => {
+    const close = () => {
+      const all = new Map<string, boolean>()
+      const add = (items: readonly TreeItem[]) =>
+        items.forEach((item) => item.items && (all.set(item.id, false), add(item.items)))
+      add(items)
+      remembered.set(id, all)
+      setFolds(all)
+    }
+    folded.addEventListener(id, close)
+    return () => folded.removeEventListener(id, close)
+  }, [id, items])
+  function choose({ item, open, note }: Line, arrow = false) {
+    if (note) return
+    setActive(item.id)
+    if (item.place && !arrow) {
+      if (!open) fold([item.id], true)
+      onSelect(item.id, item)
+    } else if (item.items) fold([item.id], !open)
+    else onSelect(item.id, item)
+  }
+  function press(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    const at = lines.findIndex((l) => l.item.id === active)
+    const line = lines[at]
+    const page = Math.floor((list.current!.closest(".pane")?.clientHeight ?? 400) / height) - 1
+    const steps: Record<string, number> = {
+      ArrowDown: at + 1,
+      ArrowUp: at - 1,
+      Home: 0,
+      End: lines.length - 1,
+      PageDown: at + page,
+      PageUp: at - page,
+    }
+    if (e.key in steps) go(steps[e.key]!)
+    else if (e.key === "ArrowRight" && line?.item.items) line.open ? go(at + 1) : fold([line.item.id], true)
+    else if (e.key === "ArrowLeft" && line)
+      line.open ? fold([line.item.id], false) : go(lines.findIndex((l) => l.item.id === line.above))
+    else if ((e.key === "Enter" || e.key === " ") && line) choose(line)
+    else if (e.key === "*" && line)
+      fold(
+        lines.filter((l) => l.above === line.above && l.item.items).map((l) => l.item.id),
+        true
+      )
+    else if (asksMenu(e) && line) askMenu(document.getElementById(name + line.item.id) ?? list.current!)
+    else if (e.key.length === 1) {
+      const text = Date.now() - typed.current.at < 700 ? typed.current.text + e.key : e.key
+      typed.current = { text, at: Date.now() }
+      const start = text.length > 1 ? at : at + 1
+      const order = [...lines.slice(start), ...lines.slice(0, start)]
+      const found = order.find((l) => l.item.title.toLowerCase().startsWith(text.toLowerCase()))
+      if (found) go(lines.indexOf(found))
+    } else return
+    e.preventDefault()
+  }
+
+  if (!items.length) return empty ? <p className="px-2.5 py-1.5 text-base text-muted-foreground">{empty}</p> : null
+  const rows = (
+    <div
+      ref={list}
+      role="tree"
+      aria-label={label}
+      tabIndex={0}
+      aria-activedescendant={active === undefined ? undefined : name + active}
+      onFocus={() => active === undefined && go(0)}
+      onKeyDown={press}
+      className="group/tree relative min-w-0 outline-none select-none"
+      style={{ height: lines.length * height }}
+    >
+      {lines.slice(from, to).map((line, i) => {
+        const { item, depth, open } = line
+        const Icon = item.icon ?? (item.items ? (open ? FolderOpen : Folder) : undefined)
+        return (
+          <div
+            key={item.id}
+            id={name + item.id}
+            role="treeitem"
+            aria-level={depth + 1}
+            aria-expanded={item.items && open}
+            aria-selected={item.id === selected}
+            data-object={item.id}
+            title={item.title}
+            onClick={() => choose(line)}
+            className={cn(
+              "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-full pr-2.5 text-base hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",
+              (item.quiet || line.note) && "text-muted-foreground",
+              line.note && "cursor-default hover:bg-transparent",
+              item.id === active &&
+                "group-focus-visible/tree:outline-2 group-focus-visible/tree:outline-offset-[-2px] group-focus-visible/tree:outline-selection"
+            )}
+            style={{ top: (from + i) * height, height, paddingLeft: 6 + depth * 14 }}
+          >
+            <ChevronRight
+              aria-hidden
+              onClick={(e) => {
+                e.stopPropagation()
+                choose(line, true)
+              }}
+              className={cn("size-3 shrink-0 text-subtle-foreground", open && "rotate-90", !item.items && "invisible")}
+            />
+            {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
+            <span className="min-w-0 flex-1 truncate">{item.title}</span>
+            {item.value !== undefined && (
+              <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">{item.value}</span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+  if (!menu) return rows
+  return (
+    <ActionMenu
+      actions={(target) => {
+        const key = target.closest<HTMLElement>("[data-object]")?.dataset.object
+        return key === undefined ? [] : menu(key)
+      }}
+    >
+      {rows}
+    </ActionMenu>
+  )
+}
+
+/** The folders around one thing, from the outside in. */
+function wayTo(items: readonly TreeItem[], id: string): string[] {
+  for (const item of items) {
+    if (item.id === id) return []
+    if (!item.items) continue
+    if (item.items.some((inner) => inner.id === id)) return [item.id]
+    const way = wayTo(item.items, id)
+    if (way.length) return [item.id, ...way]
+  }
+  return []
+}

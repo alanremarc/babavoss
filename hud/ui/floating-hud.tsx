@@ -1,7 +1,7 @@
 // The current view’s floating avatar expands into the open stack without reserving any of the baba's viewport.
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { LocateFixed, X } from "lucide-react"
-import { ActionMenu, type MenuAction } from "./controls.tsx"
+import { ActionMenu, type MenuAction } from "./menu.tsx"
 import { Button } from "./button.tsx"
 import { HOME_ID, type Baba } from "../contracts/library.ts"
 import { isModifiedClick } from "../core/keys.ts"

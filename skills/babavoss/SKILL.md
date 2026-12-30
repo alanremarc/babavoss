@@ -13,8 +13,9 @@ description: >-
 ## When starting a baba or redesigning one
 
 - **Before any layout** → [OOUX and ORCA](references/objects.md)
-- **Attend — The path in one sentence:** Problems, one problem, one thread. Each noun is a screen. Show the person the object table and this path before you build. When nobody is there to answer, build and lead your report with both.
-- **Attend — The narrow column first:** A baba often stands beside a chat. Design it at 400 px as one column, and keep that column on a wide screen.
+- **The path in one sentence:** Problems, one problem, one thread. Each noun is a screen. Show the person the object table and this path before you build. When nobody is there to answer, build and lead your report with both.
+- **Attend — The work itself on the screen:** The card plays, the diff has its colors, the picture is large. Facts stand beside it, never in its place. A rebuilt tool does what the old one did. Run the old one and look at it first.
+- **Attend — Narrow and wide:** A baba often stands beside a chat, so it works at 400 px with one thing at a time. Where there is room, what leads to the work stays beside it.
 - ~~Show everything known on one screen~~ → **Open one level at a time:** A screen shows its object, the attributes that decide whether to go on, and rows that open related objects. Back names the level above and returns to the same row.
 - ~~Open on totals and charts~~ → **Open on what needs a decision:** The first screen lists the few objects worth opening now. Rows under them lead to the complete lists.
 - **Writing the first version** → [React source](assets/levels/main.tsx) and [named views](assets/levels/views.json), which `bun run new:baba examples/<package>/babas/<name>` copies

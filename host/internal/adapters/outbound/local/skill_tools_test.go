@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
@@ -139,5 +140,63 @@ func TestWatchedFilesChange(t *testing.T) {
 	}
 	if _, err := apps.Changes(t.Context(), "studio/cards/other", ""); err == nil {
 		t.Fatal("watched for an unknown baba")
+	}
+}
+
+func TestShownOriginsNeedTheirGrant(t *testing.T) {
+	const form = `{"format":1,"code":"globalThis.__skill={tools:{'deck.read':{run:()=>1}}}","tools":{"deck.read":{"description":"read","input":{},"output":"number","source":{"kind":"none"},"babas":["deck"]}},"babas":{"deck":{"title":"Deck","origins":[%q]}}}`
+	open := func(origin string, grants ...string) (*Apps, error) {
+		root, data := t.TempDir(), t.TempDir()
+		declared := fmt.Sprintf(form, origin)
+		writeFixture(t, filepath.Join(root, "skills/cards/dist/tools.json"), declared)
+		writeFixture(t, filepath.Join(root, "skills/cards/babas/deck/main.tsx"), "")
+		for _, name := range append(grants, "cards.sha256") {
+			writeFixture(t, filepath.Join(data, "grants/studio/skills", name), fmt.Sprintf("%x", sha256.Sum256([]byte(declared))))
+		}
+		if os.Mkdir(filepath.Join(data, "projects"), 0700) != nil || os.Symlink(root, filepath.Join(data, "projects", "studio")) != nil {
+			t.Fatal("registration")
+		}
+		return DiscoverPersonal(data)
+	}
+	const id, preview = "studio/cards/deck", "http://127.0.0.1:*"
+	if apps, err := open(preview); err != nil || len(apps.Origins(id)) != 0 {
+		t.Fatal("shown without a grant", err)
+	}
+	if apps, err := open(preview, "cards.origins.sha256"); err != nil || !slices.Equal(apps.Origins(id), []string{preview}) {
+		t.Fatal(err)
+	}
+	for _, origin := range []string{"*", "https:", "http://films.example", "https://films.example; script-src *", "https://films.example/a", "https://*"} {
+		if _, err := open(origin, "cards.origins.sha256"); err == nil {
+			t.Fatal("accepted", origin)
+		}
+	}
+}
+
+func TestMediaStaysInDeclaredFolders(t *testing.T) {
+	root, data := t.TempDir(), t.TempDir()
+	const declared = `{"format":1,"code":"globalThis.__skill={tools:{'deck.read':{run:()=>1}}}","tools":{"deck.read":{"description":"read","input":{},"output":"number","source":{"kind":"none"},"babas":["deck"]}},"babas":{"deck":{"title":"Deck","files":["shots"]}}}`
+	writeFixture(t, filepath.Join(root, "skills/cards/dist/tools.json"), declared)
+	writeFixture(t, filepath.Join(root, "skills/cards/babas/deck/main.tsx"), "")
+	writeFixture(t, filepath.Join(data, "grants/studio/skills/cards.sha256"), fmt.Sprintf("%x", sha256.Sum256([]byte(declared))))
+	writeFixture(t, filepath.Join(root, "shots/one/a.png"), "picture")
+	writeFixture(t, filepath.Join(root, "shotsafe/a.png"), "other")
+	writeFixture(t, filepath.Join(data, "secret.png"), "secret")
+	if os.Mkdir(filepath.Join(data, "projects"), 0700) != nil || os.Symlink(root, filepath.Join(data, "projects", "studio")) != nil || os.Symlink(filepath.Join(data, "secret.png"), filepath.Join(root, "shots/link.png")) != nil {
+		t.Fatal("registration")
+	}
+	apps, err := DiscoverPersonal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := apps.Media(t.Context(), "studio/cards/deck", "", "shots/one/a.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	for _, path := range []string{"shotsafe/a.png", "shots/../shotsafe/a.png", "shots/link.png", "shots", "skills/cards/dist/tools.json"} {
+		if file, err := apps.Media(t.Context(), "studio/cards/deck", "", path); err == nil {
+			file.Close()
+			t.Fatal("opened", path)
+		}
 	}
 }

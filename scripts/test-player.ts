@@ -125,6 +125,57 @@ mount(<Films />)
 `
 )
 await buildTools(filmsPackage, { grants: join(data, "grants"), scope: "studio-18" }, ["command"])
+// A package that shows a picture of its project and a page of another server, with a tree beside them.
+const preview = Bun.serve({
+  port: 0,
+  hostname: "127.0.0.1",
+  fetch: () =>
+    new Response(
+      `<script>addEventListener("message", (e) => { document.title = e.data; parent.postMessage("heard " + e.data, "*") })</script>Playing`,
+      { headers: { "Content-Type": "text/html" } }
+    ),
+})
+const stagePackage = join(films, "skills", "stage")
+await mkdir(join(stagePackage, "tools"), { recursive: true })
+await mkdir(join(stagePackage, "babas", "stage"), { recursive: true })
+await mkdir(join(films, "shots", "harbor"), { recursive: true })
+await writeFile(
+  join(films, "shots", "harbor", "dawn.svg"),
+  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>'
+)
+await writeFile(
+  join(stagePackage, "tools", "index.ts"),
+  `// What the stage of the fixture may show.
+import { tool, type Package } from "@voss/tools"
+export default {
+  babas: { stage: { title: "Stage", files: ["shots"], origins: ["http://127.0.0.1:*"] } },
+  tools: { "stage.read": tool({ description: "Read", babas: ["stage"], input: {}, output: "number", source: { kind: "none" } }, () => 1) },
+} satisfies Package
+`
+)
+await writeFile(
+  join(stagePackage, "babas", "stage", "main.tsx"),
+  `// A tree of shots beside a page of another server.
+import { useRef, useState } from "react"
+import { Button, Levels, Page, Toolbar, Tree, field, fileTree, mount, update, useFrame } from "voss"
+import type { PageHandle } from "voss"
+const items = fileTree([{ path: "harbor/dawn.svg" }, { path: "harbor/night.svg" }, { path: "lake/noon.svg" }])
+function Stage() {
+  const shot = field(useFrame(), "shot")
+  const page = useRef<PageHandle>(null)
+  const [heard, hear] = useState("")
+  return <Levels id="project/stage/stage" levels={[
+    { show: () => ({ title: "Shots", side: <Tree id="shots" label="Shots" items={items} selected={shot} onSelect={(shot) => update({ shot })}
+      menu={(id) => [{ label: "Show " + id, run: () => update({ shot: id }) }]} /> }) },
+    { fields: ["shot"], show: () => ({ title: shot, fill: true,
+      toolbar: <Toolbar label="Playback"><Button onClick={() => page.current!.send(shot)}>Tell</Button><span>{heard}</span></Toolbar>,
+      body: <><img alt="Shot" src={"files/shots/" + shot} /><Page ref={page} title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onMessage={(m) => hear(String(m))} /></> }) },
+  ]} />
+}
+mount(<Stage />)
+`
+)
+await buildTools(stagePackage, { grants: join(data, "grants"), scope: "studio-18" }, ["origins"])
 // Exercise every installed layout without writing to the source directory.
 for (const layout of ["levels", "reader"]) {
   const copy = join(data, "skills", "fixture", "babas", layout)
@@ -419,6 +470,42 @@ try {
     await baba.getByRole("button", { name: "Site" }).click()
     await (await site).close()
     assert.equal(new URL(page.url()).pathname, "/studio-18/films")
+    // The tree answers to the keys, and what it opens stands beside it.
+    await page.goto(origin + "/studio-18/stage")
+    const shots = baba.getByRole("tree", { name: "Shots" })
+    await shots.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Enter")
+    await page.waitForURL("**/studio-18/stage?shot=harbor%2Fdawn.svg")
+    assert.equal(await shots.evaluate((tree) => tree === document.activeElement), true)
+    // The picture comes from the project, and the page of the other server hears and answers.
+    const picture = baba.getByRole("img", { name: "Shot" })
+    await picture.waitFor()
+    await picture.evaluate((img: HTMLImageElement) => img.decode())
+    assert.equal(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth), 40)
+    await baba.frameLocator("iframe").getByText("Playing").waitFor()
+    await baba.getByRole("button", { name: "Tell" }).click()
+    await baba.getByText("heard harbor/dawn.svg").waitFor()
+    // Typing finds a row, and a right click offers what can be done with it.
+    await shots.focus()
+    await page.keyboard.type("lake")
+    await page.keyboard.press("ArrowRight")
+    await baba.getByRole("treeitem", { name: "noon.svg" }).click({ button: "right" })
+    await baba.getByRole("menuitem", { name: "Show lake/noon.svg" }).click()
+    await baba.getByRole("heading", { level: 1, name: "lake/noon.svg" }).waitFor()
+    // The side hides and comes back. Beside a chat it takes turns with the stage.
+    await page.keyboard.press("Control+b")
+    await shots.waitFor({ state: "detached" })
+    await baba.getByRole("button", { name: "Show the side" }).click()
+    await shots.waitFor()
+    await page.setViewportSize({ width: 400, height: 800 })
+    await shots.waitFor({ state: "detached" })
+    await baba.getByRole("button", { name: "Back to Shots" }).click()
+    await shots.waitFor()
+    assert.equal(await shots.getByRole("treeitem", { name: "noon.svg" }).count(), 1)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    errors.length = 0
     // Every example of the design system runs.
     await page.goto(origin + "/" + basename(process.cwd()) + "/design-system")
     await baba.locator("[data-object=button]").waitFor()
@@ -1159,6 +1246,7 @@ try {
   }
 } finally {
   proc.kill()
+  preview.stop(true)
   await proc.exited
   await rm(data, { recursive: true, force: true })
 }

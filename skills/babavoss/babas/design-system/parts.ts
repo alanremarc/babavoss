@@ -84,6 +84,18 @@ import Hint from "./examples/hint.tsx"
 import hintCode from "./examples/hint.tsx?raw"
 import ActionMenu from "./examples/action-menu.tsx"
 import actionMenuCode from "./examples/action-menu.tsx?raw"
+import LevelsBeside from "./examples/levels-beside.tsx"
+import levelsBesideCode from "./examples/levels-beside.tsx?raw"
+import Toolbar from "./examples/toolbar.tsx"
+import toolbarCode from "./examples/toolbar.tsx?raw"
+import Tree from "./examples/tree.tsx"
+import treeCode from "./examples/tree.tsx?raw"
+import Menu from "./examples/menu.tsx"
+import menuCode from "./examples/menu.tsx?raw"
+import Source from "./examples/source.tsx"
+import sourceCode from "./examples/source.tsx?raw"
+import Page from "./examples/page.tsx"
+import pageCode from "./examples/page.tsx?raw"
 
 export interface Part {
   id: string
@@ -134,6 +146,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       names: ["Levels", "Level", "Shown"],
       height: 380,
     },
+    {
+      id: "levels-beside",
+      title: "Levels with a side",
+      Example: LevelsBeside,
+      code: levelsBesideCode,
+      names: [],
+      purpose: "What leads to the levels below stays beside them where there is room.",
+      height: 380,
+    },
     { id: "screen", title: "Screen", Example: Screen, code: screenCode, names: ["Screen", "Read"], height: 380 },
     { id: "reader", title: "Reader", Example: Reader, code: readerCode, names: ["Reader"], height: 380 },
   ],
@@ -148,10 +169,13 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "markdown", title: "Markdown", Example: Markdown, code: markdownCode, names: ["Markdown"] },
     { id: "code", title: "Code", Example: Code, code: codeCode, names: ["Code"] },
     { id: "diff", title: "Diff", Example: Diff, code: diffCode, names: ["Diff"] },
+    { id: "source", title: "Source", Example: Source, code: sourceCode, names: ["Source"], height: 190 },
+    { id: "page", title: "Page", Example: Page, code: pageCode, names: ["Page", "PageHandle"], height: 380 },
     { id: "safe", title: "Safe", Example: Safe, code: safeCode, names: ["Safe"] },
   ],
   Objects: [
     { id: "rows", title: "Rows", Example: Rows, code: rowsCode, names: ["Rows", "Row"] },
+    { id: "tree", title: "Tree", Example: Tree, code: treeCode, names: ["Tree", "TreeItem", "fileTree"] },
     { id: "facts", title: "Facts", Example: Facts, code: factsCode, names: ["Facts"] },
     { id: "collection", title: "Collection", Example: Collection, code: collectionCode, names: ["Collection"] },
     { id: "jump-list", title: "JumpList", Example: JumpList, code: jumpListCode, names: ["JumpList"] },
@@ -171,6 +195,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
   Controls: [
     { id: "button", title: "Button", Example: Button, code: buttonCode, names: ["Button"] },
     { id: "action", title: "Action", Example: Action, code: actionCode, names: ["Action"] },
+    { id: "toolbar", title: "Toolbar", Example: Toolbar, code: toolbarCode, names: ["Toolbar", "Divider"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
     { id: "segmented", title: "Segmented", Example: Segmented, code: segmentedCode, names: ["Segmented"] },
     { id: "switch", title: "Switch", Example: Switch, code: switchCode, names: ["Switch"] },
@@ -203,6 +228,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       names: ["Popover", "PopoverTrigger", "PopoverContent"],
     },
     { id: "hint", title: "Hint", Example: Hint, code: hintCode, names: ["Hint"] },
+    { id: "menu", title: "Menu", Example: Menu, code: menuCode, names: ["Menu", "MenuAction"] },
     { id: "action-menu", title: "ActionMenu", Example: ActionMenu, code: actionMenuCode, names: ["ActionMenu"] },
   ],
 }

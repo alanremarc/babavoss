@@ -190,13 +190,19 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 	})
 	mux.HandleFunc("GET /_/app/{handle}/{file...}", func(w http.ResponseWriter, r *http.Request) {
 		handlesMu.RLock()
-		id, ok := installed[r.PathValue("handle")]
+		handle, tree, _ := strings.Cut(r.PathValue("handle"), "@")
+		id, ok := installed[handle]
 		handlesMu.RUnlock()
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
 		name := r.PathValue("file")
+		// The opaque document sends no cookie, so its random address is what opens these.
+		if path, ok := strings.CutPrefix(name, "files/"); ok {
+			media(w, r, p, id, tree, path)
+			return
+		}
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 		} else {
@@ -214,7 +220,11 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		if id == domain.HomeID {
 			permissions += " allow-popups allow-popups-to-escape-sandbox"
 		}
-		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; img-src data: blob: "+origin+"; media-src data: blob:; font-src "+origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+		shown := ""
+		for _, address := range p.Origins(id) {
+			shown += " " + address
+		}
+		w.Header().Set("Content-Security-Policy", "sandbox "+permissions+"; default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; img-src data: blob: "+origin+shown+"; media-src data: blob: "+origin+shown+"; frame-src data: blob:"+shown+"; font-src "+origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
 		w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
 		w.Write(b)
 	})

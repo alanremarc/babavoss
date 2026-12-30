@@ -1,4 +1,4 @@
-// Projects, one project, one document: a level per object, in one column at every width.
+// Projects, one project, one document: a level per object.
 import { Facts, Levels, Row, Rows, Section, Text, field, mount, update, useFrame } from "voss"
 import type { Shown } from "voss"
 

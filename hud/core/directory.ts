@@ -28,6 +28,8 @@ export function withWorktrees<T extends Baba>(apps: readonly T[], trees: readonl
         id: app.id + "@" + tree.key,
         worktree: tree,
         path: "/" + tree.project + "@" + tree.key + app.path.slice(tree.project.length + 1),
+        // The document finds the files of its own checkout by its address.
+        ...("src" in app && { src: String(app.src).replace(/\/index\.html$/, "@" + tree.key + "$&") }),
       })
     }
   }
