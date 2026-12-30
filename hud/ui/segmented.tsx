@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
+import { questionOf } from "../core/consequence.ts"
 import { cn } from "./cn.ts"
 import { Confirm, Refused, useWork } from "./confirm.tsx"
 import type { Question } from "./confirm.tsx"
@@ -46,7 +47,7 @@ export function Segmented<T extends string>({
   className,
 }: SegmentedProps<T>) {
   // The question stays while its dialog leaves.
-  const [asked, setAsked] = useState<{ next: T; question: Question }>()
+  const [asked, setAsked] = useState<{ next: T; question: Question & { title: string } }>()
   const [asking, setAsking] = useState(false)
   const work = useWork()
   const root = useRef<HTMLDivElement>(null)
@@ -67,7 +68,7 @@ export function Segmented<T extends string>({
     return () => sizes.disconnect()
   }, [said, icons, size])
   function choose(next: T) {
-    const question = confirm?.(next)
+    const question = questionOf(options.find((option) => option.value === next)?.label ?? next, confirm?.(next))
     if (question) {
       setAsked({ next, question })
       setAsking(true)

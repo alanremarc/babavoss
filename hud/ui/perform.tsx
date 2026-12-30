@@ -1,12 +1,13 @@
 // Runs an action that has no button of its own on the screen, because a menu, a key or the search started it.
 import { useState, useSyncExternalStore } from "react"
+import { questionOf } from "../core/consequence.ts"
 import { Confirm, useWork } from "./confirm.tsx"
 import type { Question } from "./confirm.tsx"
 import type { MenuAction } from "./menu.tsx"
 import { notify } from "./notices.tsx"
 
 interface Asked {
-  question: Question
+  question: Question & { title: string }
   go: string
   run: () => unknown
 }
@@ -24,10 +25,11 @@ const refuse = (error: unknown) =>
  * Asks first where the action says so. A refusal stands in the corner, since what started it is gone. Work that takes a
  * while is given back.
  */
-export function perform({ label, run, confirm, disabled }: MenuAction): Promise<unknown> | undefined {
+export function perform({ label, run, confirm, consequence, disabled }: MenuAction): Promise<unknown> | undefined {
   if (disabled || !run) return
-  if (confirm) {
-    asked = { question: confirm, go: label, run }
+  const question = questionOf(label, confirm, consequence)
+  if (question) {
+    asked = { question, go: label, run }
     tell()
     return
   }

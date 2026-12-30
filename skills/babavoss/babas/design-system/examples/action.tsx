@@ -15,8 +15,8 @@ export default function Cut() {
       >
         Cut
       </Action>
-      <Action run={wait} confirm={{ title: "Send the film?", detail: "The festival gets it at once." }}>
-        Send
+      <Action run={wait} consequence={{ reaches: "The festival gets it at once." }}>
+        Send the film
       </Action>
       <Action
         variant="outline"

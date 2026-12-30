@@ -76,6 +76,20 @@ A `command` source is the way to data that only code of the project can reach.
 - Set `write: true` when it changes something. A run has 30 seconds and 5 MB.
 - `babas: { films: { title: "Films", watch: ["films.json", "notes"] } }` names files and folders of the project. When one changes, every `useResource` of the open baba reads again. Without it a person sees what an agent wrote only after a refresh. Name the narrowest folders, 50,000 files at most. It sees neither `.git` nor files outside the checkout.
 
+### A tool with a consequence
+
+A tool that costs money, cannot be undone or reaches other people says so, in one complete sentence for each kind:
+
+```ts
+consequence: { costs: "The studio charges 20 euros for each cut." }
+```
+
+- The kinds are `destroys`, `reaches` and `costs`. They hold for every input. Where only one mode of a tool costs money, make that mode a tool of its own.
+- On the command line the words come first, as in `voss --costs --project atlas cinema films cut`. Without them nothing starts, and the answer says why. The person can then allow, ask or forbid by these words in the harness of the agent.
+- Such a tool can have `cli: true` like any other. Leave `cli` out only for what an agent has no use for, such as a login in the browser.
+- In the baba, `tools.films.cut.consequence` goes into the [action](actions.md#consequences).
+- What can be taken back has none, and neither has what stays on this computer and is only slow.
+
 ### Pictures, videos and pages from elsewhere
 
 ```ts

@@ -124,7 +124,8 @@ export default {
     "history.retain": tool(
       {
         ...access,
-        description: "Keep the latest 100–2000 calls in this scope. Older entries are removed immediately.",
+        description: "Keep the latest 100–2000 calls in this scope.",
+        consequence: { destroys: "Older calls are removed from the history at once." },
         input: { limit: "number" },
         output: "number",
         source: { kind: "retention" },

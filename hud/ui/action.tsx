@@ -1,5 +1,6 @@
 // A button for work that takes a moment, can be refused, and sometimes needs a question first.
 import { useRef, useState } from "react"
+import { questionOf } from "../core/consequence.ts"
 import { Button } from "./button.tsx"
 import type { ButtonProps } from "./button.tsx"
 import { cn } from "./cn.ts"
@@ -22,6 +23,7 @@ export function Action({
   run,
   accept,
   confirm,
+  consequence,
   label,
   checked,
   danger,
@@ -31,12 +33,14 @@ export function Action({
   children = label,
   ...rest
 }: ActionProps) {
+  const name = label ?? (typeof children === "string" ? children : (rest.hint ?? "Continue"))
+  const question = questionOf(name, confirm, consequence)
   const [asked, setAsked] = useState(false)
   const work = useWork()
   const chooser = useRef<HTMLInputElement>(null)
   const file = useRef<File>(undefined)
   const start = () => run?.(file.current!)
-  const go = () => (confirm ? setAsked(true) : void work.start(start))
+  const go = () => (question ? setAsked(true) : void work.start(start))
   const button = (
     <Button
       pressed={checked}
@@ -62,12 +66,12 @@ export function Action({
       }}
     />
   )
-  if (confirm)
+  if (question)
     return (
       <Confirm
         open={asked}
         onOpen={setAsked}
-        question={confirm}
+        question={question}
         go={rest.hint && rest.size?.startsWith("icon") ? rest.hint : children}
         work={work}
         run={start}

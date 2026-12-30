@@ -12,7 +12,7 @@ declare module "voss" {
     ReactPortal,
     Ref,
   } from "react"
-  import type { Client, Package } from "@voss/tools"
+  import type { Client, Consequence, Package } from "@voss/tools"
 
   /** The connection to Voss, for what the hooks below do not cover. */
   export const voss: BrowserSDK
@@ -917,7 +917,9 @@ declare module "voss" {
     icon?: Icon
     /** When it returns the promise of a tool, a refusal is shown in the corner of the work. */
     run?: () => unknown
-    /** Asks first. For what costs money, cannot be undone or reaches other people. */
+    /** What its tool leads to, as in `tools.films.send.consequence`. The row says it, and the action asks first. */
+    consequence?: Consequence
+    /** Asks first, or says in the question what only the baba knows, such as the price of this one. */
     confirm?: Question
     /** Starts a new group. */
     divider?: boolean
@@ -1078,10 +1080,11 @@ declare module "voss" {
     }
     /** Opens another baba, or a page of another site in a new tab after a click. */
     open(url: string): Promise<void>
-    /** The package of this document, with the version of its tools. */
+    /** The package of this document, with the version of its tools and what they lead to, by group and method. */
     skill?: {
       name: string
       version: string
+      consequences: Record<string, Consequence> | null
     }
     invoke<T>(name: string, input: unknown, version: string): Promise<T>
     host: {
@@ -1097,7 +1100,8 @@ declare module "voss" {
   let save: ((all: Record<string, [string, boolean][]>) => void) | undefined
 
   interface Question {
-    title: string
+    /** The name of the action with a question mark, unless it says something else. */
+    title?: string
     detail?: ReactNode
   }
 
@@ -1323,8 +1327,21 @@ declare module "@voss/tools" {
                     }
                   ? DirectoryItem[]
                   : null
+  /**
+   * What a caller must know first, as one complete sentence for each kind that applies. A command then begins with
+   * `voss --costs`, and an action of a baba shows it and asks. It holds for every input, so other work is another tool.
+   */
+  export interface Consequence {
+    /** It cannot be undone. */
+    destroys?: string
+    /** Other people or Production notice it. */
+    reaches?: string
+    /** Somebody is paid. */
+    costs?: string
+  }
   export interface Contract {
     description: string
+    consequence?: Consequence
     input: Inputs
     output: Shape
     source: Source
@@ -1402,11 +1419,15 @@ declare module "@voss/tools" {
       ? (input?: Args<I>) => Promise<Result<O>>
       : (input: Args<I>) => Promise<Result<O>>
     : never
+  /** What its tool declares, for the `consequence` of an action. */
+  type Known = {
+    readonly consequence?: Consequence
+  }
   type Named<T extends Package> = keyof T["tools"] & string
   /** The tools of a package as its babas call them: `tools.films.list()`. */
   export type Client<T extends Package> = {
     readonly [G in Named<T> extends infer K ? (K extends `${infer Group}.${string}` ? Group : never) : never]: {
-      readonly [K in Named<T> as K extends `${G}.${infer Method}` ? Method : never]: Call<T["tools"][K]>
+      readonly [K in Named<T> as K extends `${G}.${infer Method}` ? Method : never]: Call<T["tools"][K]> & Known
     }
   }
   export {}

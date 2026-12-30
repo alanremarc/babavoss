@@ -93,8 +93,21 @@ type Snapshot<S> = S extends { kind: "github" | "command" }
                 ? DirectoryItem[]
                 : null
 
+/**
+ * What a caller must know first, as one complete sentence for each kind that applies. A command then begins with
+ * `voss --costs`, and an action of a baba shows it and asks. It holds for every input, so other work is another tool.
+ */
+export interface Consequence {
+  /** It cannot be undone. */
+  destroys?: string
+  /** Other people or Production notice it. */
+  reaches?: string
+  /** Somebody is paid. */
+  costs?: string
+}
 export interface Contract {
   description: string
+  consequence?: Consequence
   input: Inputs
   output: Shape
   source: Source
@@ -146,10 +159,12 @@ type Call<T> = T extends { spec: { input: infer I extends Inputs; output: infer 
     ? (input?: Args<I>) => Promise<Result<O>>
     : (input: Args<I>) => Promise<Result<O>>
   : never
+/** What its tool declares, for the `consequence` of an action. */
+type Known = { readonly consequence?: Consequence }
 type Named<T extends Package> = keyof T["tools"] & string
 /** The tools of a package as its babas call them: `tools.films.list()`. */
 export type Client<T extends Package> = {
   readonly [G in Named<T> extends infer K ? (K extends `${infer Group}.${string}` ? Group : never) : never]: {
-    readonly [K in Named<T> as K extends `${G}.${infer Method}` ? Method : never]: Call<T["tools"][K]>
+    readonly [K in Named<T> as K extends `${G}.${infer Method}` ? Method : never]: Call<T["tools"][K]> & Known
   }
 }

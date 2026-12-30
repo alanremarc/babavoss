@@ -46,6 +46,32 @@ The result says that a preview exists and is starting. It makes no claim that pl
 
 The generated binding sends a tool reference and data through the SDK. It does not import the tool implementation into the browser. The CLI adapter parses flags into the same data without constructing a shell command.
 
+## Consequences
+
+A tool can declare what its caller must know first. Each kind has one complete sentence:
+
+```ts
+consequence: { costs: "ElevenLabs charges by the length of the video." }
+```
+
+| Kind | Meaning | On the command line | In a menu |
+| --- | --- | --- | --- |
+| `destroys` | It cannot be undone | `--destroys` | for good |
+| `reaches` | Other people or Production notice it | `--reaches` | reaches others |
+| `costs` | Somebody is paid | `--costs` | costs |
+
+The declaration holds for every input of the tool. Work with different consequences is therefore different tools. One tool can have several kinds.
+
+On the command line the kinds come directly after `voss`, in the order of the table:
+
+```sh
+voss --costs --project atlas media videos transcribe --path intro.mp4
+```
+
+A command whose words differ from the declaration is not started, and nothing is recorded. The answer says what would happen and how the command begins. The words are therefore visible to whoever reads the command, and an agent harness can match them at its start. Voss asks nobody and grants nothing here. Permission for an agent is a matter of its harness.
+
+The document of a baba receives the declared consequences of its tools. Its [actions](babas-and-sdk.md#interaction) show them and ask first. A call from a baba is not checked for them.
+
 ## Domain operations
 
 | Operation | Domain guarantee |

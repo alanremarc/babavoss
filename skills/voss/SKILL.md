@@ -17,6 +17,7 @@ description: Use when someone wants a human-facing view of work, a Voss link, or
 ## When opening Home
 
 - **Available tools** Use `voss --project <project> tools` to discover granted operations. Append `--help` to a command for its typed flags. Calls return JSON. A failure includes a reason and, once submitted, an invocation ID. Use the same checkout key as the view.
+- **Boundary:** A command that begins with `voss --destroys`, `--reaches` or `--costs` cannot be undone, reaches other people or costs money. Its help says how. Run it when the person asked for that outcome. Never repeat it by yourself after a failure.
 - **Attend — The project:** Start from the advertised origin. `/` shows all work. Use `/babavoss` for this checkout, `/<project>` for a registered project, or `/personal` for personal babas. A baba lives at `/<project>/<baba>`. For a linked worktree, use the `/<project>@<key>` link or scoped baba URL from `voss list`. The key stays with that checkout across branch switches. Project-wide babas keep their original URLs. An unknown project stays unavailable. Do not pass an absolute path.
 - **Attend — The installation:** `/settings` checks for compatible releases. A check leaves the installation unchanged.
 

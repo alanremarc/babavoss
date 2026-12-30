@@ -14,6 +14,14 @@ const skill = {
       },
       source: { kind: "command", run: ["bun", "films.ts"] },
     }),
+    "films.send": tool({
+      description: "Send a film to the festival",
+      consequence: { reaches: "The festival gets it at once.", costs: "The festival takes 20 euros." },
+      babas: ["films"],
+      input: { film: "string" },
+      output: "boolean",
+      source: { kind: "command", run: ["bun", "films.ts", "send"], write: true },
+    }),
     "films.count": tool(
       {
         description: "Count a word",
@@ -36,5 +44,8 @@ export async function locked() {
   void tools.films.count({})
   // @ts-expect-error There is no such tool.
   void tools.films.remove
-  return [state, films[0]?.due?.length, (await tools.films.count({ word: "dawn", max: 3 })).toFixed()]
+  const known: string | undefined = tools.films.send.consequence?.costs
+  // @ts-expect-error A kind of consequence that does not exist.
+  void tools.films.send.consequence?.warns
+  return [known, state, films[0]?.due?.length, (await tools.films.count({ word: "dawn", max: 3 })).toFixed()]
 }

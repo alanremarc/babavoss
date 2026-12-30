@@ -33,6 +33,8 @@ type binding struct {
 	Files    []string
 	Checkout bool
 	version  string
+	// What its tools do that a person must know first.
+	consequences map[string]domain.Consequence
 }
 
 type operation struct {
@@ -178,6 +180,12 @@ func (a *Apps) discoverTools(loc location, pkg string) (map[string]binding, erro
 			meta.ObserveWhen[i].Tool = pkg + "." + r.Tool
 		}
 		meta.version = version
+		meta.consequences = map[string]domain.Consequence{}
+		for tool, spec := range manifest.Tools {
+			if slices.Contains(spec.Babas, name) && len(spec.Consequence.Facts()) > 0 {
+				meta.consequences[tool] = spec.Consequence
+			}
+		}
 		manifest.Babas[name] = meta
 	}
 	return manifest.Babas, nil

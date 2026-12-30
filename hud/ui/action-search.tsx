@@ -8,10 +8,10 @@ import { presses } from "../core/presses.ts"
 import { declaredActions } from "./actions.ts"
 import type { DeclaredAction } from "./actions.ts"
 import { cn } from "./cn.ts"
-import { Key } from "./key.tsx"
 import { useKeys } from "./keys.ts"
 import type { MenuAction } from "./menu.tsx"
 import { perform } from "./perform.tsx"
+import { RowEnd } from "./row-end.tsx"
 import { chosenMark, lastRow, panelRow, surface } from "./surface.ts"
 
 const OPEN = "mod+shift+p"
@@ -114,7 +114,8 @@ function Found({
       />
       <div id={id} role="listbox" aria-label="Actions" className="min-h-0 overflow-y-auto">
         {found.map(({ name, action }, i) => {
-          const { icon: Icon, disabled, danger, shortcut, checked } = action
+          const { icon: Icon, disabled, checked } = action
+          const danger = action.danger || !!action.consequence?.destroys
           return (
             <div
               key={name}
@@ -141,11 +142,7 @@ function Found({
                 </span>
               )}
               <span className="min-w-0 flex-1 truncate">{name}</span>
-              {disabled && typeof disabled === "string" ? (
-                <span className="shrink-0 pl-4 text-xs">{disabled}</span>
-              ) : (
-                shortcut && <Key of={shortcut} className="shrink-0 pl-4 font-sans text-xs text-subtle-foreground" />
-              )}
+              <RowEnd action={action} />
               {checked && <Check className={chosenMark} />}
             </div>
           )

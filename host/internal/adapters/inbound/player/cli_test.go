@@ -15,7 +15,8 @@ type fakeCommands struct{ called bool }
 
 func (*fakeCommands) Projects() map[string]string { return map[string]string{"atlas": "studio"} }
 func (*fakeCommands) Tools(scope string) []domain.Tool {
-	return []domain.Tool{{Name: "media.clip.list", Scope: scope, CLI: true, Checkout: true, Description: "List clips", Input: map[string]string{"clip": "string", "max": "number?", "audio": "boolean?", "wasTitle": "string?"}}, {Name: "private.clip.list"}}
+	return []domain.Tool{{Name: "media.clip.list", Scope: scope, CLI: true, Checkout: true, Description: "List clips", Input: map[string]string{"clip": "string", "max": "number?", "audio": "boolean?", "wasTitle": "string?"}}, {Name: "private.clip.list"},
+		{Name: "media.clip.send", Scope: scope, CLI: true, Description: "Send a clip", Input: map[string]string{"clip": "string"}, Consequence: domain.Consequence{Costs: "It takes 20 euros.", Destroys: "The old one is lost."}}}
 }
 func (c *fakeCommands) InvokeCLI(_ context.Context, scope, tree, name string, data json.RawMessage) (json.RawMessage, error) {
 	c.called = true
@@ -36,5 +37,30 @@ func TestCommand(t *testing.T) {
 	}
 	if run("--project atlas@cut media clip list --clip 042 --max 3 --audio false --was-title Pier") != nil || strings.TrimSpace(buf.String()) != `["studio","cut","media.clip.list",{"audio":false,"clip":"042","max":3,"wasTitle":"Pier"}]` {
 		t.Fatal(buf.String())
+	}
+}
+
+func TestConsequence(t *testing.T) {
+	var buf bytes.Buffer
+	c := new(fakeCommands)
+	run := func(command string) error { buf.Reset(); return Command(t.Context(), c, strings.Fields(command), &buf) }
+	if run("tools") != nil || !strings.Contains(buf.String(), "  --destroys --costs media clip send  Send a clip") {
+		t.Fatal(buf.String())
+	}
+	if run("media clip send --help") != nil || !strings.Contains(buf.String(), "It costs money: It takes 20 euros.\nvoss --destroys --costs [--project name[@worktree]] media clip send --clip <string>") {
+		t.Fatal(buf.String())
+	}
+	for _, words := range []string{"", "--costs ", "--destroys ", "--costs --destroys "} {
+		err := run(words + "--project atlas media clip send --clip 042")
+		if err == nil || !strings.Contains(err.Error(), "It cannot be undone: The old one is lost.") || !strings.HasSuffix(err.Error(), "voss --destroys --costs") {
+			t.Fatal(words, err)
+		}
+	}
+	// The words mean something only where they are true.
+	if run("--costs media clip list --clip 042") == nil || c.called {
+		t.Fatal("started")
+	}
+	if err := run("--destroys --costs --project atlas media clip send --clip 042"); err != nil || !c.called {
+		t.Fatal(err)
 	}
 }

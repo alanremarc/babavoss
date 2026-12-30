@@ -48,6 +48,7 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | --- | --- |
 | **Skill** | A directory rooted at `SKILL.md`. It carries domain knowledge and can include tools and babas. |
 | **Tool** | A named operation with a typed contract and an implementation. The contract describes inputs, results and the meaning of success. |
+| **Consequence** | What a tool does that its caller must know first: it costs money, cannot be undone or reaches other people. The tool declares it, and each client makes it visible. |
 | **Invocation** | One attempt by a caller to use a tool in a scope. A longer operation may span many invocations. |
 | **Resource** | Something the work refers to or changes. Its owning system defines its identity, revisions and recovery. |
 | **Baba** | A human-facing web application. Its entrypoint is `main.tsx`, which Voss compiles, or a ready `index.html`. |

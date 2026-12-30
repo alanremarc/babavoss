@@ -90,7 +90,7 @@ A level of a `Studio` can be `beside`: an object chosen in the work of the level
 
 ## Interaction
 
-An **action** is one thing the person can do to an object: its name, icon, key, whether it can run now and why not, and the question it asks first. A baba declares it once. The menu on right click, the menu button, the toolbar, the key and the action search all read that declaration.
+An **action** is one thing the person can do to an object: its name, icon, key, whether it can run now and why not, its [consequence](tools.md#consequences), and the question it asks first. A baba declares it once. The menu on right click, the menu button, the toolbar, the key and the action search all read that declaration.
 
 | What happens | Where it stands | How it ends |
 | --- | --- | --- |
@@ -102,6 +102,8 @@ An **action** is one thing the person can do to an object: its name, icon, key, 
 | Unsaved work | A bar over the end of its slot | Save or discard |
 | A long job, a lasting problem, a way back | Notice | The job ends, the person closes it, or some seconds pass |
 | It worked and shows | Nowhere | |
+
+An action with a consequence says so at the end of its row in the menu and in the action search. Its question names the action and tells the sentences of the consequence. A baba can put its own words there, such as the length of this video.
 
 Menus, selects and popovers share one surface, one height of a row and one side for the mark of the choice. They open and close without motion.
 

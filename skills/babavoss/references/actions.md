@@ -6,7 +6,7 @@ The person works in a baba for hours. The same thing is therefore done in the sa
 | --- | --- | --- |
 | Something is done to an object | `useActions`, `menu` of its rows, `Action` for the frequent ones | A button in every row |
 | Settings are tried out while the work changes | `Settings` | A menu that closes after each |
-| It costs money, cannot be undone or reaches other people | `confirm` of the action | A question before something that can be undone |
+| It costs money, cannot be undone or reaches other people | `consequence` of the action, from its tool | A question before something that can be undone |
 | It is done at once and can be undone | `notify` with `undo` | A question |
 | One value is wrong | `error` of its `Field` | A sentence over the form |
 | Something is typed and not saved | `unsaved` of `Properties` or `Transcript` | Save as an icon in the title |
@@ -34,6 +34,18 @@ const actions = useActions(actionsOf(open))
 - Two or three frequent actions also stand in the toolbar. The rest is behind "More".
 - Ctrl+Shift+P searches everything that `useActions` was given, the settings and the unsaved work. Name an action so that it is understood there, without its object in view: "Play from here", not "Play" beside a picture. Put what is worth finding into `useActions` even when it has no key.
 - `useKeys` is for keys that are no action on an object, such as Escape.
+
+## Consequences
+
+The tool says once what its caller must know first, and the action takes it over. The row then ends with "costs", "reaches others" or "for good", and the question comes by itself: the label with a question mark, and the sentence of the tool.
+
+```tsx
+{ label: "Transcribe the video", icon: Captions, consequence: tools.videos.transcribe.consequence, run: () => tools.videos.transcribe({ path }) }
+```
+
+- Add `confirm: { detail: "ElevenLabs charges by the length, here 4:10." }` where the baba knows more than the tool, such as the price of this one. Give a `title` only where the label makes no good question.
+- `confirm` alone is for a consequence that depends on the object or the choice, such as Production in a `Segmented`.
+- [How a tool declares it](browser.md#a-tool-with-a-consequence)
 
 ## Settings
 

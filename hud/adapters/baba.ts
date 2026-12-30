@@ -35,10 +35,12 @@ export function client<T extends Package>() {
     new Proxy(
       {},
       {
-        get:
-          (_, method) =>
-          (input: unknown = {}) =>
-            call(group + "." + String(method), input),
+        get(_, method) {
+          const name = group + "." + String(method)
+          return Object.assign((input: unknown = {}) => call(name, input), {
+            consequence: voss.skill?.consequences?.[name],
+          })
+        },
       }
     )
   return new Proxy({}, { get: (_, group) => methods(String(group)) }) as Client<T>

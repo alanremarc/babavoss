@@ -28,7 +28,9 @@ type NamedView struct {
 
 type Baba struct {
 	ToolVersion string `json:"-"`
-	Checkout    bool   `json:"checkout,omitempty"`
+	// What its tools do that a person must know first, by group and method.
+	Consequences map[string]Consequence `json:"-"`
+	Checkout     bool                   `json:"checkout,omitempty"`
 	// Where the pages, pictures, sounds and videos come from that it may show beside its own.
 	Origins []string `json:"-"`
 	// Folders of the project whose pictures, sounds and videos it may show.

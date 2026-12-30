@@ -45,6 +45,25 @@ type Source struct {
 	Write bool
 }
 
+// Consequence is what a caller must know first. Each kind that applies has one sentence.
+type Consequence struct {
+	Destroys string `json:"destroys,omitempty"`
+	Reaches  string `json:"reaches,omitempty"`
+	Costs    string `json:"costs,omitempty"`
+}
+
+// Fact is one kind of a consequence: its word on the command line, what it means, and the sentence of the tool.
+type Fact struct{ Flag, Meaning, Sentence string }
+
+// Facts lists the kinds that apply, the most serious first.
+func (c Consequence) Facts() []Fact {
+	return slices.DeleteFunc([]Fact{
+		{"--destroys", "It cannot be undone", c.Destroys},
+		{"--reaches", "It reaches other people", c.Reaches},
+		{"--costs", "It costs money", c.Costs},
+	}, func(f Fact) bool { return f.Sentence == "" })
+}
+
 type Tool struct {
 	Name, Version, Scope, Owner string `json:"-"`
 	Description                 string
@@ -53,6 +72,7 @@ type Tool struct {
 	Input                       map[string]string
 	Output                      Shape
 	Source                      Source
+	Consequence                 Consequence
 }
 
 var toolPart = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -100,6 +120,11 @@ func (t Tool) Valid() bool {
 	}
 	for _, part := range append(parts, t.Babas...) {
 		if !toolPart.MatchString(part) {
+			return false
+		}
+	}
+	for _, fact := range t.Consequence.Facts() {
+		if len(fact.Sentence) > 256 || strings.ContainsAny(fact.Sentence, "\r\n") {
 			return false
 		}
 	}

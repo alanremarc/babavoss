@@ -23,9 +23,17 @@ type Commands interface {
 	InvokeCLI(context.Context, string, string, string, json.RawMessage) (json.RawMessage, error)
 }
 
+// The words that a command with a consequence begins with.
+var consequences = flagsOf(domain.Consequence{Destroys: "-", Reaches: "-", Costs: "-"})
+
 var checkoutKey = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
 func Command(ctx context.Context, p Commands, args []string, w io.Writer) error {
+	said := 0
+	for said < len(args) && slices.Contains(consequences, args[said]) {
+		said++
+	}
+	words, args := args[:said], args[said:]
 	scope, tree := "personal", ""
 	projects := p.Projects()
 	for _, id := range projects {
@@ -51,10 +59,10 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 	}
 	list := p.Tools(scope)
 	if len(args) == 0 || len(args) == 1 && (args[0] == "tools" || args[0] == "--help") {
-		fmt.Fprintln(w, "voss [--project name[@worktree]] <skill> <group> <method> [--help]")
+		fmt.Fprintln(w, "voss [--destroys] [--reaches] [--costs] [--project name[@worktree]] <skill> <group> <method> [--help]")
 		for _, t := range list {
 			if t.CLI && (tree == "" || t.Checkout) {
-				fmt.Fprintf(w, "  %s  %s\n", strings.ReplaceAll(t.Name, ".", " "), t.Description)
+				fmt.Fprintf(w, "  %s  %s\n", strings.Join(append(flagsOf(t.Consequence), strings.ReplaceAll(t.Name, ".", " ")), " "), t.Description)
 			}
 		}
 		return nil
@@ -75,7 +83,8 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 			return errors.New("tool unavailable")
 		}
 		fmt.Fprintln(w, spec.Description)
-		fmt.Fprint(w, "voss [--project name[@worktree]] ", strings.Join(args[:3], " "))
+		tell(w, spec.Consequence)
+		fmt.Fprint(w, strings.Join(append([]string{"voss"}, flagsOf(spec.Consequence)...), " "), " [--project name[@worktree]] ", strings.Join(args[:3], " "))
 		for _, k := range slices.Sorted(maps.Keys(spec.Input)) {
 			typ, optional := strings.CutSuffix(spec.Input[k], "?")
 			flag := "--" + flagOf(k) + " <" + typ + ">"
@@ -86,6 +95,9 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 		}
 		_, err := fmt.Fprintln(w)
 		return err
+	}
+	if spec.Name != "" && !slices.Equal(words, flagsOf(spec.Consequence)) {
+		return begins(spec.Consequence)
 	}
 	input := map[string]any{}
 	for flags := args[3:]; len(flags) > 0; flags = flags[2:] {
@@ -131,6 +143,32 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 	}
 	_, err = fmt.Fprintln(w, string(result))
 	return err
+}
+
+func flagsOf(c domain.Consequence) (flags []string) {
+	for _, fact := range c.Facts() {
+		flags = append(flags, fact.Flag)
+	}
+	return flags
+}
+
+func tell(w io.Writer, c domain.Consequence) {
+	for _, fact := range c.Facts() {
+		fmt.Fprintf(w, "%s: %s\n", fact.Meaning, fact.Sentence)
+	}
+}
+
+// begins says how a command has to start, so that whoever writes or reads it knows what it leads to.
+func begins(c domain.Consequence) error {
+	flags := flagsOf(c)
+	if len(flags) == 0 {
+		return errors.New("Not started. This tool has no such consequence, so begin the command with: voss")
+	}
+	var text strings.Builder
+	fmt.Fprintln(&text, "Not started.")
+	tell(&text, c)
+	fmt.Fprintf(&text, "To run it, begin the command with: voss %s", strings.Join(flags, " "))
+	return errors.New(text.String())
 }
 
 // flagOf writes an input such as wasTitle the way a command line does, was-title.

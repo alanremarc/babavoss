@@ -8,7 +8,8 @@ import { Text } from "./layout.tsx"
 import { PopoverContent } from "./popover.tsx"
 
 export interface Question {
-  title: string
+  /** The name of the action with a question mark, unless it says something else. */
+  title?: string
   detail?: ReactNode
 }
 // Quick work changes nothing in the look of the button.
@@ -52,7 +53,7 @@ export function Confirm({
 }: {
   open: boolean
   onOpen: (open: boolean) => void
-  question: Question
+  question: Question & { title: string }
   /** What the button says that starts it. */
   go: ReactNode
   work: ReturnType<typeof useWork>

@@ -90,7 +90,7 @@ export default {
   babas: { films: { title: "Films", watch: ["films.json"] } },
   tools: {
     "films.list": tool({ description: "List", babas: ["films"], input: {}, output: { array: "string" }, source: run("list") }),
-    "films.cut": tool({ description: "Cut", babas: ["films"], input: {}, output: "string", source: run("cut") }),
+    "films.cut": tool({ description: "Cut", consequence: { destroys: "The long version is lost." }, babas: ["films"], input: {}, output: "string", source: run("cut") }),
   },
 } satisfies Package
 `
@@ -99,7 +99,7 @@ await writeFile(
   join(filmsPackage, "babas", "films", "main.tsx"),
   `// Lists films, tries to cut one, edits its title against another person and leads to another site.
 import { useState } from "react"
-import { Action, Button, Form, client, mount, useResource, voss } from "voss"
+import { Action, Button, Form, Menu, client, mount, useResource, voss } from "voss"
 import type skill from "../../tools/index.ts"
 const tools = client<typeof skill>()
 function Films() {
@@ -108,7 +108,8 @@ function Films() {
   const [title, setTitle] = useState("Harbor lights")
   return <>
     <p>{films.data?.join(", ")}</p>
-    <Action run={() => tools.films.cut()} confirm={{ title: "Cut it?" }}>Cut</Action>
+    <Action run={() => tools.films.cut()} consequence={tools.films.cut.consequence}>Cut</Action>
+    <Menu label="Film" actions={[{ label: "Cut in half", consequence: tools.films.cut.consequence, confirm: { detail: "42 minutes are lost." } }]} />
     <Action run={async () => { throw Error("The film is in use") }}>Move</Action>
     <Button onClick={() => voss.open("http://127.0.0.1:9/film")}>Site</Button>
     <Button onClick={() => edit(true)}>Rename</Button>
@@ -501,7 +502,8 @@ try {
     await writeFile(join(films, "films.json"), '["Harbor","North Ridge"]')
     await baba.getByText("Harbor, North Ridge", { exact: true }).waitFor()
     await baba.getByRole("button", { name: "Cut" }).click()
-    const question = baba.getByRole("dialog", { name: "Cut it?" })
+    const question = baba.getByRole("dialog", { name: "Cut?" })
+    await question.getByText("The long version is lost.").waitFor()
     await question.getByRole("button", { name: "Cut" }).click()
     await question.getByRole("alert").getByText("The baba cannot cut a locked film", { exact: true }).waitFor()
     await question.getByRole("button", { name: "Cancel" }).click()
@@ -1384,7 +1386,11 @@ try {
       Bun.spawnSync(["./dist/voss", ...args], {
         env: { ...process.env, BABAVOSS_DATA: data, BABAVOSS_PORT: "0", VOSS_THREADS: threads },
       })
-    assert.equal(cli("diagnostics", "history", "retain", "--limit", "5").exitCode, 1)
+    // A command says what it leads to before it starts.
+    const silent = cli("diagnostics", "history", "retain", "--limit", "5")
+    assert.equal(silent.exitCode, 1)
+    assert.match(silent.stderr.toString(), /^Not started\.\nIt cannot be undone: .+\n.+: voss --destroys\n$/)
+    assert.equal(cli("--destroys", "diagnostics", "history", "retain", "--limit", "5").exitCode, 1)
     const result = cli("diagnostics", "history", "list", "--outcome", "invalid_input")
     assert.equal(result.exitCode, 0)
     const refused = JSON.parse(result.stdout.toString()).items[0]

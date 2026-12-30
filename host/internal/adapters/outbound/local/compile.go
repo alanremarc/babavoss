@@ -72,8 +72,8 @@ func (a *Apps) compile(app installation) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The document calls the tools of its package in the version it was written against.
-	skill, err := json.Marshal(map[string]string{"name": strings.Split(app.ID, "/")[1], "version": app.ToolVersion})
+	// The document calls the tools of its package in the version it was written against, and says what they lead to.
+	skill, err := json.Marshal(map[string]any{"name": strings.Split(app.ID, "/")[1], "version": app.ToolVersion, "consequences": app.Consequences})
 	if err != nil {
 		return nil, err
 	}

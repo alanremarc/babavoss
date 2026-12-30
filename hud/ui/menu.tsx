@@ -5,9 +5,10 @@ import { Check, ChevronRight, Ellipsis } from "lucide-react"
 import { DropdownMenu, Slot } from "radix-ui"
 import { Button } from "./button.tsx"
 import { presses } from "../core/presses.ts"
+import type { Consequence } from "../contracts/tools.ts"
 import { cn } from "./cn.ts"
 import type { Question } from "./confirm.tsx"
-import { Key } from "./key.tsx"
+import { RowEnd } from "./row-end.tsx"
 import { perform } from "./perform.tsx"
 import { chosenMark, firstRow, lastRow, panel, panelRow } from "./surface.ts"
 import { overlay } from "./layer.ts"
@@ -18,7 +19,9 @@ export interface MenuAction {
   icon?: Icon
   /** When it returns the promise of a tool, a refusal is shown in the corner of the work. */
   run?: () => unknown
-  /** Asks first. For what costs money, cannot be undone or reaches other people. */
+  /** What its tool leads to, as in `tools.films.send.consequence`. The row says it, and the action asks first. */
+  consequence?: Consequence
+  /** Asks first, or says in the question what only the baba knows, such as the price of this one. */
   confirm?: Question
   /** Starts a new group. */
   divider?: boolean
@@ -38,7 +41,8 @@ function Items({ actions }: { actions: readonly MenuAction[] }) {
   // Names line up when any of them has something before it.
   const lead = actions.some((a) => a.icon)
   return actions.map((action, i) => {
-    const { label, icon: Icon, divider, checked, disabled, danger, shortcut, items } = action
+    const { label, icon: Icon, divider, checked, disabled, shortcut, items } = action
+    const danger = action.danger || !!action.consequence?.destroys
     const row = cn(
       panelRow,
       i === 0 && firstRow,
@@ -53,11 +57,7 @@ function Items({ actions }: { actions: readonly MenuAction[] }) {
           </span>
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {disabled && typeof disabled === "string" ? (
-          <span className="shrink-0 pl-4 text-xs">{disabled}</span>
-        ) : (
-          shortcut && <Key of={shortcut} className="shrink-0 pl-4 font-sans text-xs text-subtle-foreground" />
-        )}
+        <RowEnd action={action} />
         {checked !== undefined && <Check className={cn(chosenMark, !checked && "invisible")} />}
       </>
     )
