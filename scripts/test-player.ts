@@ -602,6 +602,33 @@ try {
       const alerts = await baba.getByRole("alert").allInnerTexts()
       assert.deepEqual(alerts, part === "safe" ? ["This part failed: No waveform"] : [], part)
     }
+    // Words are found in a file, tabs close, and keys answer from anywhere in the view.
+    const part = async (id: string) => {
+      await page.goto(origin + "/" + basename(process.cwd()) + "/design-system?part=" + id)
+      await baba.getByRole("heading", { name: "Code", exact: true }).waitFor()
+    }
+    await part("source")
+    await baba.getByRole("region", { name: "cut.ts" }).click()
+    await page.keyboard.press("Control+f")
+    await page.keyboard.type("film")
+    await baba.getByRole("status").getByText("1 of 7").waitFor()
+    await page.keyboard.press("Shift+Enter")
+    await baba.getByRole("status").getByText("7 of 7").waitFor()
+    await page.keyboard.press("Escape")
+    await baba.locator("mark").first().waitFor({ state: "detached" })
+    await baba.getByRole("button", { name: "Note on line 4" }).click()
+    await baba.getByRole("dialog").getByText("Mira decided this").waitFor()
+    await part("file-tabs")
+    await baba.getByRole("tab", { name: "cut.ts" }).click({ button: "right" })
+    await baba.getByRole("menuitem", { name: "Close others" }).click()
+    await baba.getByRole("tab", { name: "notes.md" }).waitFor({ state: "detached" })
+    assert.equal(await baba.getByRole("tab").count(), 1)
+    await part("use-keys")
+    await page.keyboard.press("j")
+    await baba.getByText("Second take", { exact: true }).waitFor()
+    await part("diff")
+    await page.keyboard.press("n")
+    await baba.locator("[data-change][data-now]").waitFor()
     // A Split keeps the way beside the work, and shows one of them in a narrow place.
     const parted = baba.locator("[data-page-layout=Split]").first()
     await parted.locator("> aside").waitFor()

@@ -251,6 +251,8 @@ declare module "voss" {
 
   /** For work that is seen whole and does not scroll, such as a player, a picture or a canvas. Lead with a `Page` or a `Preview`. */
   export function Stage(props: {
+    /** What stays above it, such as `FileTabs`. */
+    top?: ReactNode
     /** Lets the work reach the edges, such as for a diff or an editor. */
     flush?: boolean
     children?: ReactNode
@@ -429,15 +431,35 @@ declare module "voss" {
     className?: string
   }): JSX.Element
 
-  /** Shows the unified diff of one file, as Git and GitHub write it. With `path` the code has its colors. */
+  export interface DiffHandle {
+    /** Goes to the next change. Returns false after the last one, so that the view can go on to the next file. */
+    next: () => boolean
+    previous: () => boolean
+  }
+  /**
+   * Shows the unified diff of one file, as Git and GitHub write it. With `path` the code has its colors. In a `Stage` it
+   * fills the place and scrolls in it.
+   */
   export function Diff(props: {
     children: string
     path?: string
     /** The whole file as it is now. With it the lines between the changes open on a click. */
     text?: string
     className?: string
+    /** Steps from change to change, such as from keys or a toolbar. */
+    ref?: Ref<DiffHandle>
   }): JSX.Element
 
+  export interface SourceNote {
+    /** From the first line to the last. */
+    lines: readonly [number, number]
+    /** What there is to say about them. */
+    text: string
+  }
+  export interface SourceHandle {
+    /** Opens the find bar, such as from a button in the toolbar. */
+    find: () => void
+  }
   /** Shows a file in color. It fills the place it gets and scrolls in it. */
   export function Source(props: {
     /** Names the file and gives its language. */
@@ -454,9 +476,44 @@ declare module "voss" {
         shiftKey: boolean
       }
     ) => void
+    /** Lines that something is known about. A bar beside their numbers says it on hover and on a click. */
+    notes?: readonly SourceNote[]
+    /** Answers Ctrl+F with a bar that finds words in the file. Give it to one file of a view. */
+    find?: boolean
     wrap?: boolean
     className?: string
+    ref?: Ref<SourceHandle>
   }): JSX.Element
+
+  export interface FileTab {
+    id: string
+    title: string
+    /** Tells two files of the same name apart, such as by their folder. */
+    detail?: string
+    /** By default the one that fits the name. */
+    icon?: Icon
+    mark?: DotMark
+    /** Whether it stays open. Another file takes the place of one that does not, which is written in italics. */
+    kept?: boolean
+  }
+  /** Tabs of open files. A double click keeps one, a middle click closes it, and a right click offers both. */
+  export function FileTabs(props: {
+    tabs: readonly FileTab[]
+    selected?: string
+    onSelect: (id: string) => void
+    onKeep?: (id: string) => void
+    /** Gets several when the person closes the others. */
+    onClose: (ids: readonly string[]) => void
+    /** More actions on a file, after those that every tab has. */
+    menu?: (id: string) => readonly MenuAction[]
+  }): JSX.Element
+
+  /**
+   * Answers keys of the whole view, such as `{ j: next, "mod+p": find, "alt+z": wrap }`. A key without `mod` is silent while
+   * the person types, and all are while a menu or a dialog is open. A key whose function is missing does nothing. Name it
+   * in the `shortcut` of the button that does the same.
+   */
+  export function useKeys(keys: Readonly<Record<string, (() => void) | false | undefined>>): void
 
   export interface PageHandle {
     /** Sends a message to the page. */

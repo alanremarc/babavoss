@@ -80,6 +80,11 @@ function Surface({ app, active, visible, url, rows, handle, changed, reveal }: S
     const timer = setTimeout(show, wait)
     return () => clearTimeout(timer)
   }, [active, visible, loaded])
+  // Keys belong to the baba that came on screen, unless the person is typing in the HUD.
+  useEffect(() => {
+    if (active && visible && !document.activeElement?.closest("input, textarea, [role=dialog], [role=menu]"))
+      ref.current!.focus({ preventScroll: true })
+  }, [active && visible])
   return (
     <iframe
       ref={ref}

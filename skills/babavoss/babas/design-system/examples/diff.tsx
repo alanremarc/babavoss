@@ -1,5 +1,7 @@
 // Diff in use
-import { Diff } from "voss"
+import { useRef } from "react"
+import { Diff, useKeys } from "voss"
+import type { DiffHandle } from "voss"
 
 const now = `// Fits a film into its length.
 import { fit } from "./fit.ts"
@@ -22,8 +24,10 @@ const change = `@@ -5,4 +5,5 @@ export function cut(film: Film) {
  }`
 
 export default function Script() {
+  const diff = useRef<DiffHandle>(null)
+  useKeys({ n: () => diff.current!.next(), p: () => diff.current!.previous() })
   return (
-    <Diff path="cut.ts" text={now}>
+    <Diff ref={diff} path="cut.ts" text={now}>
       {change}
     </Diff>
   )

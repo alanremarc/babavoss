@@ -111,3 +111,13 @@ export const languageOf = (path: string) =>
       .at(-1)!
       .toLowerCase()
   ]
+
+/** The parts of a line between two of its characters. */
+export function cutParts(parts: readonly Part[] = [], from: number, to: number): Part[] {
+  let at = 0
+  return parts.flatMap((part) => {
+    const text = part.text.slice(Math.max(from - at, 0), Math.max(to - at, 0))
+    at += part.text.length
+    return text ? [{ ...part, text }] : []
+  })
+}

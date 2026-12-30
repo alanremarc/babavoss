@@ -60,6 +60,9 @@ Diagnostics is built this way.
 - `work` of the level with the side stands beside it while nothing below is open. It is the place for the object as a whole. What stands there has a row in the side too, because a narrow screen shows the side first.
 - Several views of one object are a `Segmented` in its `toolbar`, with `icons` when there are more than four. A `tone` with a `note` says where something is wrong. The choice is a field that is not in `fields`, so that switching does not count as another object.
 - Actions on a row are in `menu` of `Tree` or `Rows`. What is needed often has a button too.
+- Files that stay open side by side are `FileTabs` in `top` of the `Stage`. Keep their paths in one repeated field of the address, and let a file that is not kept give way to the next one.
+- `Source` reads a file. Give it `find`, `notes` for what is known of its lines, and the chosen lines as `mark`. `Diff` shows a change of it, and its `ref` steps from change to change.
+- Give what is done many times in a row a key with `useKeys`, a button with the same `shortcut`, and nothing else that explains it.
 - An icon stands before a name when it tells kinds apart, and in a button when everybody knows it.
 
 The design system is built this way.

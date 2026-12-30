@@ -6,16 +6,20 @@ import { Layout, Pane, SlotPlace } from "./slot.tsx"
 
 /** For work that is seen whole and does not scroll, such as a player, a picture or a canvas. Lead with a `Page` or a `Preview`. */
 export function Stage({
+  top,
   flush = false,
   children,
 }: {
+  /** What stays above it, such as `FileTabs`. */
+  top?: ReactNode
   /** Lets the work reach the edges, such as for a diff or an editor. */
   flush?: boolean
   children?: ReactNode
 }) {
   return (
-    <Layout name="Stage" className={cn("justify-center overflow-hidden", !flush && "px-3 pb-3")}>
-      {children}
+    <Layout name="Stage" className="overflow-hidden">
+      {top && <div className="grid shrink-0 gap-1.5 px-1.5 pb-1">{top}</div>}
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col justify-center", !flush && "px-3 pb-3")}>{children}</div>
     </Layout>
   )
 }

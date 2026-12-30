@@ -12,5 +12,14 @@ export function cut(film: Film, minutes: number) {
 
 export default function File() {
   const [line, setLine] = useState(3)
-  return <Source path="cut.ts" children={text} mark={[line, line]} onLine={setLine} />
+  return (
+    <Source
+      path="cut.ts"
+      children={text}
+      find
+      mark={[line, line]}
+      onLine={setLine}
+      notes={[{ lines: [4, 5], text: "Mira decided this after the first screening." }]}
+    />
+  )
 }

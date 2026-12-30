@@ -120,6 +120,10 @@ import Tree from "./examples/tree.tsx"
 import treeCode from "./examples/tree.tsx?raw"
 import Menu from "./examples/menu.tsx"
 import menuCode from "./examples/menu.tsx?raw"
+import FileTabs from "./examples/file-tabs.tsx"
+import fileTabsCode from "./examples/file-tabs.tsx?raw"
+import UseKeys from "./examples/use-keys.tsx"
+import useKeysCode from "./examples/use-keys.tsx?raw"
 import Source from "./examples/source.tsx"
 import sourceCode from "./examples/source.tsx?raw"
 import Page from "./examples/page.tsx"
@@ -254,8 +258,16 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "prose", title: "Prose", Example: Prose, code: proseCode, names: ["Prose"] },
     { id: "markdown", title: "Markdown", Example: Markdown, code: markdownCode, names: ["Markdown"] },
     { id: "code", title: "Code", Example: Code, code: codeCode, names: ["Code"] },
-    { id: "diff", title: "Diff", Example: Diff, code: diffCode, names: ["Diff"] },
-    { id: "source", title: "Source", Example: Source, code: sourceCode, names: ["Source"], height: 190 },
+    { id: "diff", title: "Diff", Example: Diff, code: diffCode, names: ["Diff", "DiffHandle"] },
+    {
+      id: "source",
+      title: "Source",
+      Example: Source,
+      code: sourceCode,
+      names: ["Source", "SourceNote", "SourceHandle"],
+      height: 190,
+    },
+    { id: "file-tabs", title: "File tabs", Example: FileTabs, code: fileTabsCode, names: ["FileTabs", "FileTab"] },
     { id: "page", title: "Page", Example: Page, code: pageCode, names: ["Page", "PageHandle"], height: 380 },
     { id: "safe", title: "Safe", Example: Safe, code: safeCode, names: ["Safe"] },
   ],
@@ -282,6 +294,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "button", title: "Button", Example: Button, code: buttonCode, names: ["Button"] },
     { id: "action", title: "Action", Example: Action, code: actionCode, names: ["Action"] },
     { id: "toolbar", title: "Toolbar", Example: Toolbar, code: toolbarCode, names: ["Toolbar", "Divider"] },
+    { id: "use-keys", title: "Keys", Example: UseKeys, code: useKeysCode, names: ["useKeys"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
     { id: "segmented", title: "Segmented", Example: Segmented, code: segmentedCode, names: ["Segmented"] },
     { id: "switch", title: "Switch", Example: Switch, code: switchCode, names: ["Switch"] },
