@@ -427,7 +427,7 @@ export function FloatingHUD(props: Props) {
       ref={root}
       className="pointer-events-none fixed inset-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 [--handle:2.25rem] [--row:1.75rem] [--stack:15rem] pointer-coarse:[--handle:2.75rem] pointer-coarse:[--row:2.5rem] pointer-coarse:[--stack:18rem]"
     >
-      {/* Keep the isolated document from taking the pointer. */}
+      {/* Keep the baba from taking the pointer. */}
       {held && <div className={cn("pointer-events-auto fixed inset-0", dragging && "cursor-grabbing")} />}
       {present && size && (
         <div className="pointer-events-auto contents" inert={!expanded}>

@@ -1,7 +1,6 @@
 // Mount a React baba against the host-injected SDK, keeping navigation and reads scoped to its document.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { move } from "../core/moves.ts"
-import { isPage } from "../core/view-path.ts"
 import type { BrowserSDK, Description, Frame, Patch } from "../contracts/sdk.ts"
 import type { Client, Package } from "../contracts/tools.ts"
 
@@ -64,36 +63,39 @@ const drafts = new Map<string, unknown>()
 const settled = new Map<string, string>()
 /** What the source of each draft said last. A save takes a while, and the source can speak meanwhile. */
 const sources = new Map<string, string>()
-/** The last answers of the reads, for a baba that is the page itself. */
+/** The last answers of the reads. */
 const answers = new Map<string, unknown>()
-// Such a baba leaves the screen as a whole. Its drafts and answers wait in the tab, so the next opening draws at once.
-const isWhole = isPage(location.pathname)
-if (isWhole) {
-  const keep = (name: string, map: Map<string, unknown>) => {
-    const place = name + " " + location.pathname
-    for (const [id, value] of Object.entries(JSON.parse(sessionStorage.getItem(place) ?? "{}"))) map.set(id, value)
-    return (left: [string, unknown][]) => {
-      try {
-        if (left.length) sessionStorage.setItem(place, JSON.stringify(Object.fromEntries(left)))
-        else sessionStorage.removeItem(place)
-      } catch {
-        // Too much for the tab. The next opening reads again.
-        sessionStorage.removeItem(place)
-      }
+/** Answers from before the last change, not read again since. The next opening must not draw them. */
+const outdated = new Set<string>()
+// A baba leaves the screen as a whole. Its drafts and answers wait in the tab, so the next opening draws at once.
+function kept(name: string, map: Map<string, unknown>) {
+  const place = "voss." + name + " " + location.pathname
+  for (const [id, value] of Object.entries(JSON.parse(sessionStorage.getItem(place) ?? "{}"))) map.set(id, value)
+  return (left: [string, unknown][]) => {
+    try {
+      if (left.length) sessionStorage.setItem(place, JSON.stringify(Object.fromEntries(left)))
+      else sessionStorage.removeItem(place)
+    } catch {
+      // Too much for the tab. The next opening reads again.
+      sessionStorage.removeItem(place)
     }
   }
-  const [keepDrafts, keepAnswers] = [keep("voss.drafts", drafts), keep("voss.answers", answers)]
-  if (drafts.size) void voss.hud.dirty(true)
-  // Locking leaves nothing behind.
-  window.addEventListener("voss:forget", () => {
-    drafts.clear()
-    answers.clear()
-  })
-  window.addEventListener("pagehide", () => {
-    keepAnswers([...answers].slice(-40))
-    keepDrafts([...drafts].filter(([id]) => !settled.has(id)))
-  })
 }
+const [keepDrafts, keepAnswers] = [kept("drafts", drafts), kept("answers", answers)]
+if (drafts.size) void voss.hud.dirty(true)
+window.addEventListener("pagehide", () => {
+  // Drafts come first when the tab has little room.
+  sessionStorage.removeItem("voss.answers " + location.pathname)
+  keepDrafts([...drafts].filter(([id]) => !settled.has(id)))
+  keepAnswers([...answers].filter(([name]) => !outdated.has(name)).slice(-40))
+})
+// Going on to another baba loses nothing here.
+window.addEventListener("voss:leave", (e) => e.preventDefault())
+// Closing the baba or locking Voss leaves nothing behind.
+window.addEventListener("voss:forget", () => {
+  drafts.clear()
+  answers.clear()
+})
 /** Counts the saves, because a read that began before one brings what was there before it. */
 let saves = 0
 export interface DraftState<T> {
@@ -148,6 +150,7 @@ export function useDraft<T>(
         // The draft of now, because the save took a while.
         if (JSON.stringify(drafts.get(id)) === JSON.stringify(value)) settled.set(id, sources.get(id) ?? source)
         saves++
+        for (const name of answers.keys()) outdated.add(name)
         told()
       },
     },
@@ -167,20 +170,23 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
   const [reload, setReload] = useState(0)
   const wanted = !!load
   // Two reads can share a key, so the text of the read tells them apart.
-  const name = isWhole && load ? key + " " + load : ""
+  const name = load ? key + " " + load : ""
   const known = () => answers.get(name) as T | undefined
   const [result, setResult] = useState<Resource<T>>(() => ({ key, data: known(), busy: wanted, waiting: false }))
   useEffect(() => {
-    if (isWhole && answers.has(name)) window.dispatchEvent(new Event("voss:drawn"))
+    if (answers.has(name)) window.dispatchEvent(new Event("voss:drawn"))
   }, [])
   const read = useEffectEvent(async () => (load as () => Promise<T>)())
   const staleAt = useRef(Infinity)
   const again = useRef(false)
+  const changed = useEffectEvent(() => {
+    outdated.add(name)
+    setReload((n) => n + 1)
+  })
   useEffect(() => {
     function resume() {
       if (Date.now() >= staleAt.current) setReload((n) => n + 1)
     }
-    const changed = () => setReload((n) => n + 1)
     window.addEventListener("voss:resume", resume)
     window.addEventListener("voss:changed", changed)
     return () => {
@@ -211,6 +217,7 @@ export function useResource<T>(load: (() => Promise<T>) | "" | false | null | un
         if (name) {
           answers.delete(name)
           answers.set(name, data)
+          outdated.delete(name)
         }
         setResult({ key, data, busy: false, waiting: false })
       } catch (err) {

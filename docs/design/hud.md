@@ -43,45 +43,43 @@ A project registration starts with a native directory choice. The host returns a
 | Hold the avatar | After 80 ms it expands into the stack. Dragging highlights the entry under the pointer and releasing opens it. Releasing outside the stack or back on the active entry changes nothing. |
 | Click or tap the avatar, or press Ctrl+K or ⌘K | It expands and stays until an entry is chosen, focus leaves or Escape is pressed. |
 | Move inside a baba | Its entry follows the URL and keeps its place. |
-| Open another view of an open baba | Add an entry. Both views share one document. |
+| Open another view of an open baba | Add an entry. Moving between the two keeps the page. |
 | Open the plain address of an open baba | Take over the entry used last. |
-| Select an entry | Open its last URL in the document that is already there. |
-| Close an entry | Release its document with the last view that uses it, after a confirmation if it reports unsaved edits. Closing the active entry returns to the previous view or Home. Home remains open. |
-| Reload | Restore tab-local addresses and load the active document. The other open documents load once it is on screen. |
-| Lock | Revoke browser access and clear the open stack. |
+| Select an entry | Open its last URL. |
+| Close an entry | Forget its drafts with the last view of that baba, after a confirmation if there are any. Closing the active entry returns to the previous view or Home. Home remains open. |
+| Reload | Keep the open stack and load the current page again. |
+| Lock | Revoke browser access and clear the open stack, drafts and kept answers in every tab. |
 
 The avatar and the active entry are one object. The stack opens around the avatar, with the active entry in its place under the pointer. Home comes first and the other entries keep the order in which they were opened. Where an edge of the window leaves no room for that order, the active entry moves along it to the avatar and the rest keep theirs. The stack opens to the right. Where only the left has room, it opens there and the marks move to the end of their rows, so they stay in the avatar’s column. Titles always start at the left. Each entry shows its baba’s avatar and its title, plus its project or worktree when that differs from the current one. The avatar starts in the lower left corner. Dragging it, or the arrow keys while it has focus, changes its position, which Voss remembers. **Reset position** in its menu returns it to that corner. Secondary click or Shift+F10 exposes actions for the targeted view. Copy link copies the framing URL. Closing a view leaves pins, saved work and independently running operations intact.
 
 ## Switching
 
-Home and every open baba keep their documents, along with scroll positions, drafts and unsaved edits. A switch changes the address and the avatar at once, then the screen.
+Every address is a page of its own: the document of the baba, with the HUD in a shadow root inside it. A tool that inspects the page sees the elements of the baba. The HUD keeps its styles, keys and focus to itself. A switch leaves one page for the next.
 
 | Moment | On screen |
 | --- | --- |
-| The next view is getting ready | The previous baba, without accepting input |
-| Still not ready after 400 ms | The mark of the next baba on the plain background |
-| Ready | The next baba |
+| The next page is getting ready | The page before. The browser holds it. |
+| Its first reads have answered and the result is drawn | The next baba |
+| Still not ready after about half a second | The next baba with its own progress |
 
-A view is ready when its first reads have answered and the result is drawn. A document that was on screen before is shown after 150 ms at the latest, and a new one 600 ms after it has loaded. From then on the baba shows its own progress. A page without the SDK is ready once it has loaded. An open document that is not active receives no frame and starts no operation.
+Scroll positions, playback and pages embedded in a baba start over. What a switch would lose otherwise is kept elsewhere:
 
-## A baba as the page
-
-`/~` before the address of a baba opens it as the page itself, without the frame of the HUD around it. Both forms stand side by side while they are compared. Home exists only in the framed form.
-
-| | In a frame | As the page |
+| What | Where | Until |
 | --- | --- | --- |
-| Address | `/asombro/dimas` | `/~/asombro/dimas` |
-| Document | Without an origin of its own | With the origin of Voss |
-| Switcher | Around the frame | In a shadow root of the page, with styles, keys and focus of its own |
-| Operations | Everything the HUD may ask for | Tools, storage and watching of the baba, visits, pins and the library, at `/_/page/run` |
-| Network | None | Voss alone, at `/_/page/run` and `/_/logout` |
-| A switch | Shows a document that stayed loaded | Loads the next page. Scroll positions, playback and embedded pages start over. |
+| Drafts of the framework’s forms and editors | The tab | They are saved or discarded, the entry is closed, or Voss is locked |
+| The last answers of the reads | The tab | The next answer, a save, or Voss is locked. The next opening draws them at once and reads again behind them. |
+| The position of the avatar | Voss, for all tabs and browsers | It is moved. It arrives with the page. |
 
-A tool that inspects a page sees the elements of a baba only in the second form. The origin lets the baba act as Voss through another window, so this form separates mistakes and not hostile code.
+A baba that keeps its unsaved edits only in the document reports them, and the browser asks before the page goes.
 
-The browser keeps the page before on screen until the next one is drawn, for at most about half a second. Drafts and the last answers of the reads wait in the tab. The next opening draws them at once and reads again behind them, and a switch does not ask about drafts. Closing the tab still does. Locking forgets both.
+## What a page may do
 
-The position of the avatar is kept by Voss for all tabs and browsers, and arrives with the document in either form.
+| | Home | Another baba |
+| --- | --- | --- |
+| Operations | All of the HUD, at `/_/api/run` | Its tools, its storage and what it watches, along with visits, pins and the library, at `/_/page/run` |
+| Network | Voss alone | Voss alone |
+
+All pages have the origin of Voss. The limits separate mistakes, not hostile code: a baba could open Home in another window and act there as the person. The code of an installed baba is trusted like any program of its project.
 
 ## Pins and attention
 

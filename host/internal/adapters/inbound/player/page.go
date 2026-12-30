@@ -1,4 +1,4 @@
-// A baba as the page itself: its document with the switcher of Voss added to it.
+// The page of a baba: its document with the switcher of Voss added to it.
 package player
 
 import (
@@ -6,15 +6,51 @@ import (
 	"context"
 	"encoding/json"
 	"html"
+	"strings"
 
 	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/host/internal/ports"
 )
 
-// What a baba and the switcher in its page may ask for. Registering projects and reading for Home stay with the HUD.
+// What a baba and the switcher in its page may ask for. Registering projects and the resources of Home are for Home alone.
 var pageOps = map[string]bool{
-	"invoke": true, "storage.get": true, "storage.set": true, "changes": true, "visit": true, "seen": true,
+	"directory": true, "invoke": true, "storage.get": true, "storage.set": true, "changes": true, "visit": true, "seen": true,
 	"library": true, "pin": true, "unpin": true, "observe": true,
+}
+
+// Shown in place of a baba that is not there. The switcher says so.
+const missing = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baba Voss</title>
+</head>
+<body></body>
+</html>
+`
+
+// find names the baba of an address, and the checkout when the address has one. Home owns the short addresses.
+func find(list []domain.Baba, path string) (app domain.Baba, tree string) {
+	scope, name, deep := strings.Cut(path[1:], "/")
+	if !deep {
+		return domain.Baba{ID: domain.HomeID}, ""
+	}
+	project, tree, linked := strings.Cut(scope, "@")
+	for _, app := range list {
+		if app.Path == "/"+project+"/"+name && (!linked || app.Checkout) {
+			return app, tree
+		}
+	}
+	return domain.Baba{}, ""
+}
+
+func checkouts(ctx context.Context, p ports.Player) []domain.Checkout {
+	value, _ := p.Run(ctx, domain.Request{Op: "directory"})
+	directory, _ := value.(map[string]any)
+	trees, _ := directory["checkouts"].([]domain.Checkout)
+	return trees
 }
 
 // position is where the person left the avatar, as JSON. It is empty until it was moved.

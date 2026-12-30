@@ -1,7 +1,6 @@
-// Each isolated document receives one browser SDK and one private reply channel.
+// Every page of a baba receives one browser SDK and one private reply channel to the switcher.
 import { failure } from "../core/failures.ts"
 import { isHomeKey } from "../core/keys.ts"
-import { isPage } from "../core/view-path.ts"
 import type { BrowserSDK, Frame } from "../contracts/sdk.ts"
 
 const { port1: port, port2 } = new MessageChannel()
@@ -19,13 +18,8 @@ const parsed = new Promise<void>((done) => {
   if (document.readyState === "complete") done()
   else window.addEventListener("DOMContentLoaded", () => done(), { once: true })
 })
-// Idle time comes after the rendering that a new frame or an answered read has queued.
-// A page that is held back until then gets no frames, so it counts the time of one.
-const calm = () =>
-  new Promise<unknown>((done) => {
-    if (isPage(location.pathname)) setTimeout(done, 16)
-    else requestAnimationFrame(() => requestIdleCallback(done, { timeout: 100 }))
-  })
+// The page is held back until then and gets no frames, so it counts the time of one.
+const calm = () => new Promise<unknown>((done) => setTimeout(done, 16))
 
 /** Report an opened view once its reads have answered and what they brought is on screen. */
 async function settle(turn: number, first: boolean) {
@@ -38,7 +32,7 @@ async function settle(turn: number, first: boolean) {
     if (turn !== opening) return
     quiet = pending.size || document.fonts.status === "loading" ? 0 : quiet + 1
   }
-  port.postMessage({ op: "settled", opening: turn })
+  port.postMessage({ op: "settled" })
 }
 
 async function call<T>(op: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -130,4 +124,4 @@ window.addEventListener("keydown", (event) => {
   event.preventDefault()
   if (!event.repeat) void call("browse")
 })
-parent.postMessage("voss:connect", "*", [port2])
+window.postMessage("voss:connect", "*", [port2])

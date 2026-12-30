@@ -32,7 +32,7 @@ Only shareable framing belongs in the URL. A private notebook can expose the who
 | Entrypoint | What Voss serves | What it can use |
 | --- | --- | --- |
 | `main.tsx` | One HTML document with the compiled code and styles in it, made when the baba opens | The [framework](../../hud/baba.ts), React, any Lucide icon, CSS, and npm packages installed in the project |
-| `index.html` | The file as it is, with the public files under `assets/` | Anything a browser runs in the sandbox |
+| `index.html` | The file as it is, with the public files under `assets/` | Anything a browser runs, without other servers |
 
 `index.html` wins when both exist. A baba composes the framework freely. Its parts are React components, so own components and packages stand between them. The theme is available as CSS variables.
 
@@ -107,7 +107,7 @@ The **action search** lists every action that is declared on the page at that mo
 
 ## Browser connection
 
-Voss serves the selected document in a sandboxed iframe, or as [the page itself](hud.md#a-baba-as-the-page). Each document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. Only the active document can initiate host operations. The document stays loaded while its baba is [open](hud.md#switching).
+Voss serves the document of the baba [as the page](hud.md#switching) and puts the HUD into it. The document has a dedicated channel to the host. A browser-only application can omit the SDK. A connected application loads `/_/sdk.js` and waits for `voss.ready`. [Its operations and its network](hud.md#what-a-page-may-do) are limited to its own.
 
 | Existing interface | Contract |
 | --- | --- |
@@ -117,7 +117,7 @@ Voss serves the selected document in a sandboxed iframe, or as [the page itself]
 | `voss.frame.subscribe(listener)` | Notify after effective navigation, including Back and Forward. Returns an unsubscribe function. |
 | `voss.open(url)` | Navigate to an addressed view, including another baba. An address of another site opens in a new tab while a click is in effect. |
 | `voss.hud.describe(description, frame)` | Associate a title and optional attention signals with the visit that produced them. Stale descriptions are ignored. |
-| `voss.hud.dirty(value)` | Report unsaved edits. Closing the baba, locking or leaving the page then asks first. |
+| `voss.hud.dirty(value)` | Report unsaved edits that only the document holds. Leaving the page, closing the baba or locking then asks first. |
 | `voss.storage.get/set` | Read and write private data scoped to the installed baba. |
 
 The [current host bridge](monorepo.md#current-operation-boundary) exposes [typed tool bindings](tools.md#first-implementation-profile) alongside specific reads and writes. The browser receives a client binding. Tool implementations, native credentials and private files remain outside public assets.

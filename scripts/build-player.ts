@@ -9,19 +9,19 @@ const hud = resolve(import.meta.dir, "../hud")
 const outdir = resolve(hud, "dist")
 await mkdir(outdir, { recursive: true })
 for (const name of await readdir(outdir)) if (name !== ".gitkeep") await rm(resolve(outdir, name), { recursive: true })
-await buildUI(resolve(hud, "views/player.tsx"), outdir, "player")
-// The switcher for a baba that is the page itself brings its styles along, for a root of its own.
-await buildUI(resolve(hud, "views/page.tsx"), outdir, "page", {
+await buildUI(resolve(hud, "views/access.tsx"), outdir, "access")
+// The HUD stands in the page of every baba, so it brings its styles along for a root of its own.
+await buildUI(resolve(hud, "views/player.tsx"), outdir, "player", {
   "document.activeElement": "vossPage.activeElement",
   "document.addEventListener": "vossPage.listen",
   "document.removeEventListener": "vossPage.unlisten",
 })
-const [page, pageStyles] = [resolve(outdir, "page.js"), resolve(outdir, "page.css")]
+const [player, playerStyles] = [resolve(outdir, "player.js"), resolve(outdir, "player.css")]
 await writeFile(
-  page,
-  `(() => {\nconst vossStyles = ${JSON.stringify(await readFile(pageStyles, "utf8"))};\n${await readFile(page, "utf8")}\n})()`
+  player,
+  `(() => {\nconst vossStyles = ${JSON.stringify(await readFile(playerStyles, "utf8"))};\n${await readFile(player, "utf8")}\n})()`
 )
-await rm(pageStyles)
+await rm(playerStyles)
 const home = resolve(hud, "babas/home")
 await buildUI(resolve(home, "main.tsx"), resolve(outdir, "home/assets/build"), "app")
 for (const file of ["index.html", "views.json"]) await copyFile(resolve(home, file), resolve(outdir, "home", file))

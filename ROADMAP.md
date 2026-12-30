@@ -7,7 +7,7 @@ A skill can carry agent knowledge, typed tools and human-facing babas. Voss expo
 | Keep | Move into skills | Retire as each migration lands |
 | --- | --- | --- |
 | Home, HUD, URLs, history, pins and attention | Domain vocabulary, tool contracts, implementations and views | Go branches keyed by application name |
-| Browser grants, isolated documents, project and worktree resolution | Selection, filtering and interpretation of source data | Parallel CLI and browser definitions of the same operation |
+| Browser grants, limits of a page, project and worktree resolution | Selection, filtering and interpretation of source data | Parallel CLI and browser definitions of the same operation |
 | React reader and workspace primitives, standalone HTML, local installation | Read-only observation inputs and descriptions | Hardcoded selection of a snapshot for each observer |
 
 Voss retains credentials, authorization, scope resolution and invocation evidence. The source system retains work and revisions. The legacy session binary remains isolated for existing installations.

@@ -3,13 +3,6 @@ import type { Frame } from "../contracts/sdk.ts"
 
 const projectName = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:@[a-z0-9]+(?:-[a-z0-9]+)*)?$/
 
-/** Before the address of a baba that is the page itself, without the frame of the HUD around it. */
-const pagePrefix = "/~"
-export const isPage = (path: string) => path.startsWith(pagePrefix + "/")
-export const pagePath = (path: string) => pagePrefix + path
-/** The address that names the view, however it is shown. */
-export const plainPath = (path: string) => (isPage(path) ? path.slice(pagePrefix.length) : path)
-
 export function applicationPath(path: string) {
   return path.startsWith("/") && projectName.test(path.slice(1)) ? "/" : path
 }

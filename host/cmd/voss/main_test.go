@@ -41,7 +41,7 @@ func TestPrivateBrowser(t *testing.T) {
 	for route, want := range map[string]int{
 		"/": 200, "/settings": 200, "/personal": 200, "/sample": 200,
 		"/sample/list?q=a&q=b": 200, "/sample/work/list": 404,
-		"/_/api/apps": 401, "/_/sdk.js": 200, "/_/not-a-baba": 404,
+		"/_/api/run": 401, "/_/sdk.js": 200, "/_/not-a-baba": 404,
 	} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "http://example.com"+route, nil))

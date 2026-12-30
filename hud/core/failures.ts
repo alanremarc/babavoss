@@ -17,3 +17,5 @@ export function failure(raw: string) {
   const code = /^([a-z]+(?:_[a-z]+)+) \([A-Z0-9]+\)$/.exec(raw)?.[1]
   return new Error((code && words[code]) ?? raw, { cause: raw })
 }
+
+export const message = (e: unknown) => (e instanceof Error ? e.message : String(e))

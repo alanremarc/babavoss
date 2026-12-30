@@ -1,9 +1,9 @@
-// Authenticated player transport and document-scoped message channel.
-import { applicationPath, homeAddress, isPage, plainPath, viewFrame } from "../core/view-path.ts"
-import type { Baba, LibraryRecord } from "../contracts/library.ts"
+// Authenticated player transport and the message channel to the SDK of the page.
+import { message } from "../core/failures.ts"
+import { applicationPath, homeAddress, viewFrame } from "../core/view-path.ts"
+import type { LibraryRecord } from "../contracts/library.ts"
 import type { Description, Frame, Patch } from "../contracts/sdk.ts"
 
-export type Installed = Baba & { src: string }
 export type BridgeMessage =
   | { op: "invoke"; name: string; version: string; value: unknown }
   | { op: "dirty"; value: boolean }
@@ -11,12 +11,13 @@ export type BridgeMessage =
   | { op: "describe"; generation: number; value: Description }
   | { op: "open"; url: string }
   | { op: "browse" }
-  | { op: "settled"; opening: number }
+  | { op: "settled" }
   | { op: "storage.get" | "storage.set" | "read" | "write"; name: string; value: unknown }
 
-// What the page of a baba may ask for is a part of what the HUD may.
-const endpoint = isPage(location.pathname) ? "/_/page/run" : "/_/api/run"
-export const here = () => plainPath(location.pathname) + location.search
+const isHome = applicationPath(location.pathname) === "/"
+// The page of a baba may ask for a part of what Home may.
+const endpoint = isHome ? "/_/api/run" : "/_/page/run"
+export const here = () => location.pathname + location.search
 export async function request<T>(
   path: string,
   data?: unknown,
@@ -45,9 +46,8 @@ function frame() {
 }
 
 export function changeFrame(patch: Patch, replace: boolean) {
-  const home = applicationPath(location.pathname) === "/"
   const params = new URLSearchParams(location.search)
-  if (home) {
+  if (isHome) {
     for (const [key, value] of Object.entries(frame())) {
       if (typeof value === "string") params.set(key, value)
     }
@@ -58,7 +58,7 @@ export function changeFrame(patch: Patch, replace: boolean) {
     params.delete(key)
     if (v !== null) for (const value of values) params.append(key, value)
   }
-  const path = home ? homeAddress(params) : location.pathname + (params.size ? "?" + params : "")
+  const path = isHome ? homeAddress(params) : location.pathname + (params.size ? "?" + params : "")
   const url = new URL(path, location.origin)
   if (url.href.length > 8192) throw Error("Framing is too long")
   const canonical = (f: Frame) => JSON.stringify(Object.entries(f).sort(([a], [b]) => a.localeCompare(b)))
@@ -67,82 +67,38 @@ export function changeFrame(patch: Patch, replace: boolean) {
   return true
 }
 
-export function connect(
-  /** The frame of the baba, or its channel when it is the page itself. */
-  doc: HTMLIFrameElement | MessagePort,
-  pathname: string,
-  handle: (m: BridgeMessage) => Promise<unknown>,
-  onChange: () => void,
-  onSettled: () => void
-) {
-  let port: MessagePort | undefined
+/** Answers the SDK of the page. */
+export function connect(port: MessagePort, handle: (m: BridgeMessage) => Promise<unknown>, onSettled: () => void) {
   let generation = 0
-  let opening = 0
   let published = ""
-  const active = () =>
-    (doc instanceof MessagePort || doc.isConnected) && applicationPath(plainPath(location.pathname)) === pathname
-  function sync() {
-    if (!active()) {
-      published = ""
-      return
-    }
-    if (!port || published === here()) return
-    const opened = !published
-    const resumed = opened && generation > 0
+  /** Tells the address when it changed. `resumed` also tells a page that the browser brought back whole. */
+  function sync(resumed = false) {
+    if (published === here() && !resumed) return
+    const opened = !published || resumed
     published = here()
+    generation++
     port.postMessage({
       frame: frame(),
-      url: location.origin + here(),
-      generation: ++generation,
-      opening: opened ? ++opening : undefined,
+      url: location.href,
+      generation,
+      opening: opened ? generation : undefined,
       resumed,
     })
   }
-  function open(channel: MessagePort) {
-    port = channel
-    channel.onmessage = async ({ data }: MessageEvent<BridgeMessage & { id: number }>) => {
-      if (data.op === "settled") {
-        if (active() && data.opening === opening) onSettled()
-        return
-      }
-      try {
-        if (data.op === "describe" && (!active() || data.generation !== generation)) {
-          channel.postMessage({ id: data.id, value: false })
-          return
-        }
-        // A save can finish after its baba left the screen.
-        if (!active() && data.op !== "dirty") throw Error("Inactive baba")
-        if (data.op === "update") {
-          if (changeFrame(data.patch, data.replace)) {
-            sync()
-            onChange()
-          }
-          channel.postMessage({ id: data.id })
-        } else channel.postMessage({ id: data.id, value: await handle(data) })
-      } catch (error) {
-        channel.postMessage({ id: data.id, error: error instanceof Error ? error.message : String(error) })
-      }
+  port.onmessage = async ({ data }: MessageEvent<BridgeMessage & { id: number }>) => {
+    if (data.op === "settled") return onSettled()
+    try {
+      const late = data.op === "describe" && data.generation !== generation
+      port.postMessage({ id: data.id, value: late ? false : await handle(data) })
+    } catch (error) {
+      port.postMessage({ id: data.id, error: message(error) })
     }
-    sync()
   }
-  function accept(e: MessageEvent) {
-    if (port || doc instanceof MessagePort || e.source !== doc.contentWindow) return
-    if (e.data === "voss:connect" && e.ports[0]) open(e.ports[0])
-  }
-  if (doc instanceof MessagePort) open(doc)
-  else window.addEventListener("message", accept)
+  sync()
   return {
     sync,
-    connected: () => !!port,
-    invalidateLibrary() {
-      if (active()) port?.postMessage({ libraryChanged: true })
-    },
-    filesChanged() {
-      port?.postMessage({ filesChanged: true })
-    },
-    close() {
-      window.removeEventListener("message", accept)
-      port?.close()
-    },
+    libraryChanged: () => port.postMessage({ libraryChanged: true }),
+    filesChanged: () => port.postMessage({ filesChanged: true }),
+    close: () => port.close(),
   }
 }

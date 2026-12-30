@@ -57,10 +57,11 @@ What the person can do to an object is declared once, as [actions](actions.md) s
 - The floating avatar starts in the lower left corner. `Screen` and `Reader` leave room for it.
 - Take the form people know from other tools: a list, a detail, a table, a plain chart. Invent one only when the usual form cannot show the data.
 - Align controls with the object they change. Reserve icon and label space across states. Keep keyboard focus, scroll and pending input through refreshes.
-- In the sandbox handle clicks and key events explicitly. Render external text as React text or with `Markdown`. Leave Ctrl+K and ⌘K to Voss.
+- Give an `iframe` its `srcDoc` once the content is known, never an empty one first. Chrome can leave it blank.
+- Handle clicks and key events explicitly, because forms cannot submit. Render external text as React text or with `Markdown`. Leave Ctrl+K and ⌘K to Voss.
 
 ## Verification
 
 To look at a baba, start a private Voss beside the managed one with `BABAVOSS_DATA=$(mktemp -d) BABAVOSS_PORT=0 ./dist/voss serve`. It prints its address. Choose **Use an access token** and enter the content of `voss.token` in that data directory. Without real data, make up objects with dates relative to today, including a late one, an empty one and one with a long name.
 
-Verify direct links, Back, an unavailable selection, keyboard navigation, loading and interrupted edits. Take screenshots with a `deviceScaleFactor` of 1 and wait for a frame after a change, because the frame of a baba paints later than the page. Look at every screen at 400 px beside a chat, then at desktop, 320px and 390px widths in both palettes with scrollbars visible.
+Verify direct links, Back, an unavailable selection, keyboard navigation, loading and interrupted edits. Take screenshots with a `deviceScaleFactor` of 1 and wait for a frame after a change. Look at every screen at 400 px beside a chat, then at desktop, 320px and 390px widths in both palettes with scrollbars visible.

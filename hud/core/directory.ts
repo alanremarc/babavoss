@@ -16,8 +16,8 @@ export type Place = {
 
 const order = new Intl.Collator(undefined, { numeric: true })
 
-// Each reader gets a separate frame and message channel but uses the registered code.
-export function withWorktrees<T extends Baba>(apps: readonly T[], trees: readonly Checkout[] = []): T[] {
+// Each reader has a page of its own but uses the registered code.
+export function withWorktrees(apps: readonly Baba[], trees: readonly Checkout[] = []): Baba[] {
   const result = [...apps]
   for (const app of apps) {
     if (!app.checkout || app.worktree) continue
@@ -28,8 +28,6 @@ export function withWorktrees<T extends Baba>(apps: readonly T[], trees: readonl
         id: app.id + "@" + tree.key,
         worktree: tree,
         path: "/" + tree.project + "@" + tree.key + app.path.slice(tree.project.length + 1),
-        // The document finds the files of its own checkout by its address.
-        ...("src" in app && { src: String(app.src).replace(/\/index\.html$/, "@" + tree.key + "$&") }),
       })
     }
   }

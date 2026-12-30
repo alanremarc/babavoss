@@ -15,7 +15,7 @@ Before handing over, check a fresh opening and both directions of browser histor
 
 A baba is a `main.tsx` in that folder. Voss compiles it each time it opens, so reload after an edit and restart Voss only for a new folder. `views.json` is optional. Baba names are unique within a project. Open a sibling with `./<name>`. For the installed player, `~/.local/bin/voss list` shows the scopes and URLs. Register trusted projects through voss-install.
 
-The isolated document cannot use host cookies, native form submissions or arbitrary network calls.
+The baba is the page itself, with the switcher in a shadow root. It reaches no server but Voss, and native form submissions are blocked.
 
 ```tsx
 import { Button, field, mount, update, useDescription, useFrame } from "voss"

@@ -40,4 +40,4 @@ The [framework](../../hud/baba.ts) consists of shadcn-style primitives on Radix 
 
 Home is embedded with its own build. The HUD shares the same component sources.
 
-The [surfaces](../../hud/views/surfaces.tsx) stack one document per open baba and [switch](hud.md#switching) between them. Inactive documents are transparent and inert. The SDK rejects their calls, except a change of their unsaved state. A returning document receives its current frame. The [open stack](hud.md#open-stack) remembers URLs separately from mounted documents. The host compiles the script engine at startup, ahead of the first invocation.
+The host [inserts](../../host/internal/adapters/inbound/player/page.go) the [HUD](../../hud/views/player.tsx) and what it needs to draw at once into the document of a baba. Without valid access it serves the [sign-in page](../../hud/views/access.tsx) in its place. The [open stack](hud.md#open-stack) remembers URLs in the tab, because each of them is a [page of its own](hud.md#switching). The host compiles the script engine at startup, ahead of the first invocation.

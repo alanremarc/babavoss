@@ -1,8 +1,8 @@
-// Puts text on the clipboard from inside the sandbox.
+// Puts text on the clipboard and tells at once whether that worked.
 
 /** Copies a text on a click or a key. Returns whether the browser allowed it. */
 export function copy(text: string): boolean {
-  // The sandbox has no clipboard of its own, but it may answer the old command.
+  // The newer clipboard answers later and is missing on a plain http address.
   const write = (e: ClipboardEvent) => {
     e.clipboardData?.setData("text/plain", text)
     e.preventDefault()

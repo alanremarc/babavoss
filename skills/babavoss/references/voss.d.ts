@@ -667,7 +667,6 @@ declare module "voss" {
   }
   /**
    * Shows a page from an address that the package declares in `origins`. It stays loaded while the parts around it change.
-   * The page runs without an origin of its own, so its server has to allow any origin for its scripts and data.
    */
   export function Page(props: {
     url: string

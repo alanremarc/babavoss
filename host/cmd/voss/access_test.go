@@ -50,11 +50,7 @@ func TestDesktopAccess(t *testing.T) {
 	const origin = "http://example.com"
 	invoke := func(path, site string, c *http.Cookie, status int) *http.Cookie {
 		t.Helper()
-		method := "POST"
-		if path == "/_/api/apps" {
-			method = "GET"
-		}
-		req := httptest.NewRequest(method, origin+path, nil)
+		req := httptest.NewRequest("POST", origin+path, strings.NewReader(`{"op":"library"}`))
 		if c != nil {
 			req.AddCookie(c)
 		}
@@ -87,7 +83,7 @@ func TestDesktopAccess(t *testing.T) {
 	if once == nil || !once.Expires.IsZero() {
 		t.Fatal("expected a session grant")
 	}
-	invoke("/_/api/apps", origin, once, 200)
+	invoke("/_/api/run", origin, once, 200)
 	choice = domain.AlwaysAllow
 	saved := invoke("/_/access", origin, nil, 204)
 	if saved == nil || !saved.Expires.After(time.Now()) || once.Value == saved.Value {
@@ -101,12 +97,12 @@ func TestDesktopAccess(t *testing.T) {
 	}
 	server, store = open()
 	defer store.Close()
-	invoke("/_/api/apps", origin, once, 401)
-	invoke("/_/api/apps", origin, saved, 200)
+	invoke("/_/api/run", origin, once, 401)
+	invoke("/_/api/run", origin, saved, 200)
 	other := invoke("/_/access", origin, nil, 204)
 	invoke("/_/logout", origin, saved, 204)
-	invoke("/_/api/apps", origin, saved, 401)
-	invoke("/_/api/apps", origin, other, 200)
+	invoke("/_/api/run", origin, saved, 401)
+	invoke("/_/api/run", origin, other, 200)
 }
 
 func TestPendingAndCancelledRequests(t *testing.T) {

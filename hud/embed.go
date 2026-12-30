@@ -3,5 +3,5 @@ package hud
 
 import "embed"
 
-//go:embed views/player.html all:dist ui/voss.css
+//go:embed views/access.html all:dist ui/voss.css
 var Files embed.FS
