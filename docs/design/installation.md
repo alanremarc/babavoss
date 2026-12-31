@@ -53,13 +53,13 @@ voss --at <machine> ┘                         names the caller          └─
 | --- | --- |
 | Who gets in? | Tailscale names the login behind each request, and replaces a name that the request brought itself. The login that owns the machine is admitted, with everything a local browser may do. Any other login, and a tagged machine, is refused. |
 | What does it replace? | The desktop dialog, the comparison number, the cookie and Lock. A device leaves by being removed from the tailnet. |
-| What can a device do? | Open every page in a browser, and run every command of the command line. |
+| What can a device do? | Open every page in a browser, and run every tool of the command line. |
 | Who can reach it? | Devices of the tailnet. Nothing is published to the internet. The name of the machine appears in the public log of its certificate. |
 | How long does it last? | Voss holds each address open as a foreground `tailscale serve`. It ends with Voss and leaves no configuration behind. Voss opens it again after Tailscale was away. |
 
 A tool answers with the loopback address of a preview, whoever asks. For a device, Voss replaces it in the answer when it is the start of a text and the package may show that address through `origins`. The replacement has the same port at the tailnet address. Voss passes its requests on to the preview, which sees its own loopback host and origin. Pictures, sounds, videos, pages and web sockets take the same way.
 
-A command line reaches the instance of another machine with `voss --at <machine>`. The machine is named as Tailscale names it, with a port when the tailnet address has one. The device sends the words of the command. The instance runs them as its own command line does, and returns what that prints or how it failed. A device therefore needs the program and Tailscale, and no instance of its own. Help, [consequences](tools.md#consequences), scope and the recorded invocation are those of the instance that ran the command. Its history names the caller a device.
+A command line reaches the instance of another machine with `voss --at <machine>`. The machine is named as Tailscale names it, with a port when the tailnet address has one. The device sends the words of the command. The instance runs them as its own command line does, and returns what that prints or how it failed. It takes the commands of tools and their help. The commands that manage an instance, such as `list` and `tailnet`, stay on its own machine. A device therefore needs the program and Tailscale, and no instance of its own. Help, [consequences](tools.md#consequences), scope and the recorded invocation are those of the instance that ran the command. Its history names the caller a device.
 
 Only a program sends commands. A request that a page made is refused, so no site that the person visits can start one. A loopback address in the answer to a command stays as the tool gave it.
 
