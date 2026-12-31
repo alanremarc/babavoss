@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -33,16 +34,25 @@ func Command(ctx context.Context, origin url.URL, words []string, w io.Writer) e
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Voss", "1")
 	// The words go to the machine that was named and no further, so a redirect is an answer and not a way on.
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := *http.DefaultClient
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("No Voss answers at %s. It needs voss tailnet on there, and Tailscale connected on both machines.", origin.String())
+		// Only a machine that was never reached has started nothing for sure.
+		if dial, ok := errors.AsType[*net.OpError](err); ok && dial.Op == "dial" {
+			return fmt.Errorf("No Voss answers at %s. It needs voss tailnet on there, and Tailscale connected on both machines.", origin.String())
+		}
+		return fmt.Errorf("No answer came from %s, so the outcome is unknown.", origin.String())
 	}
 	defer res.Body.Close()
-	// The largest answer of a tool, with room for the text around it.
-	said, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	// The largest answer of a tool is 6 MB. Written as one text inside the answer, a sign of it can take six bytes.
+	const most = 40 << 20
+	said, err := io.ReadAll(io.LimitReader(res.Body, most+1))
 	if err != nil {
 		return fmt.Errorf("The answer of %s broke off, so the outcome is unknown.", origin.String())
+	}
+	if len(said) > most {
+		return fmt.Errorf("The answer of %s is too large to bring here. The command ran there.", origin.String())
 	}
 	switch res.StatusCode {
 	case http.StatusOK:

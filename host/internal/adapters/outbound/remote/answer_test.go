@@ -70,12 +70,30 @@ func TestLargeAnswer(t *testing.T) {
 			origin, _ := url.Parse(there.URL)
 			var printed bytes.Buffer
 			err := Command(t.Context(), *origin, []string{"media", "clip", "list"}, &printed)
-			if name != "plain text" && err != nil && strings.Contains(err.Error(), "none of Voss") {
-				t.Skip("BUG: Command reads 8 MB of the answer, but a result within the 6 MB of a tool grows past that when its quotes and < are escaped, and is then reported as \"none of Voss\"")
-			}
 			if err != nil || printed.String() != result+"\n" {
 				t.Fatal(printed.Len(), err)
 			}
 		})
+	}
+}
+
+func TestAnswerTooLarge(t *testing.T) {
+	there := answering(strings.Repeat("a", 41<<20))
+	defer there.Close()
+	origin, _ := url.Parse(there.URL)
+	var printed bytes.Buffer
+	// The command ran, so this must not read as a refusal or as another program.
+	if err := Command(t.Context(), *origin, []string{"media", "clip", "list"}, &printed); err == nil || !strings.Contains(err.Error(), "too large") || printed.Len() != 0 {
+		t.Fatal(printed.Len(), err)
+	}
+}
+
+func TestNoAnswer(t *testing.T) {
+	there := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer there.Close()
+	origin, _ := url.Parse(there.URL)
+	// The machine was reached, so the tool may have started.
+	if err := Command(t.Context(), *origin, []string{"--reaches", "media", "clip", "send"}, io.Discard); err == nil || !strings.Contains(err.Error(), "outcome is unknown") {
+		t.Fatal(err)
 	}
 }

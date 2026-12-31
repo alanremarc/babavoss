@@ -139,7 +139,10 @@ func (d *Devices) command(w http.ResponseWriter, r *http.Request) {
 	}
 	answer.Output = printed.String()
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(answer)
+	// What a tool gave is JSON already, so its signs stay as they are and the answer stays near its size.
+	sent := json.NewEncoder(w)
+	sent.SetEscapeHTML(false)
+	sent.Encode(answer)
 }
 
 // pass hands a request to a preview, which believes that it is asked on this computer.
