@@ -117,3 +117,29 @@ func TestUnsupportedOperationsLeaveLibraryUnchanged(t *testing.T) {
 		t.Fatal("unexpected write")
 	}
 }
+
+type machines struct {
+	found []domain.Instance
+	err   error
+}
+
+func (m machines) Others(context.Context) ([]domain.Instance, error) { return m.found, m.err }
+
+func TestHomeListsOtherInstances(t *testing.T) {
+	read := func(p *Player, url string) (any, error) {
+		return p.Run(t.Context(), domain.Request{Op: "resource", URL: url, Name: "instances"})
+	}
+	desk := domain.Instance{Machine: "desk", Origin: "https://desk.example.ts.net"}
+	// With the tailnet address off, and without Tailscale, Home has none to show.
+	for want, p := range map[int]*Player{0: {}, -1: {Instances: machines{err: errors.New("Tailscale does not answer")}}, 1: {Instances: machines{found: []domain.Instance{desk}}}} {
+		p.Applications = &sample{}
+		got, err := read(p, "/")
+		list, _ := got.([]domain.Instance)
+		if err != nil || list == nil || len(list) != max(want, 0) || want == 1 && list[0] != desk {
+			t.Fatal(got, err)
+		}
+		if _, err := read(p, "/personal/view"); err == nil {
+			t.Fatal("expected only Home to read the other instances")
+		}
+	}
+}

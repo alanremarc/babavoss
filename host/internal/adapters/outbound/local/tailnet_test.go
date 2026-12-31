@@ -2,9 +2,16 @@
 package local
 
 import (
+	"context"
+	"crypto/tls"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -98,6 +105,79 @@ func TestTailnet(t *testing.T) {
 	}
 	if WriteTailnet(here, "") != nil || WriteTailnet(here, "") != nil {
 		t.Fatal("expected the address to be off")
+	}
+}
+
+// Every tailnet address leads to one stand-in, which answers as the machine that was asked.
+func TestOthers(t *testing.T) {
+	here := t.TempDir()
+	t.Setenv("HERE", here)
+	t.Setenv("PATH", here+":"+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(here, "tailscale"), []byte(standIn), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var asked []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked = append(asked, r.Host+r.URL.Path)
+		switch r.Host {
+		case "desk.example.ts.net", "attic.example.ts.net":
+			io.WriteString(w, "voss 42")
+		case "refused.example.ts.net":
+			http.Error(w, "voss opens for its owner only", http.StatusForbidden)
+		default:
+			io.WriteString(w, "another program")
+		}
+	}))
+	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+		},
+	}}
+	status := func(self string) {
+		t.Helper()
+		text := `{"BackendState":"Running","Self":` + self + `,"Peer":{
+			"a":{"DNSName":"desk.example.ts.net.","UserID":7,"Online":true},
+			"b":{"DNSName":"attic.example.ts.net.","UserID":7,"Online":true},
+			"c":{"DNSName":"nas.example.ts.net.","UserID":7,"Online":true},
+			"d":{"DNSName":"refused.example.ts.net.","UserID":7,"Online":true},
+			"e":{"DNSName":"away.example.ts.net.","UserID":7,"Online":false},
+			"f":{"DNSName":"server.example.ts.net.","UserID":7,"Online":true,"Tags":["tag:server"]},
+			"g":{"DNSName":"friend.example.ts.net.","UserID":8,"Online":true}}}`
+		if err := os.WriteFile(filepath.Join(here, "status"), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status(`{"UserID":7}`)
+	found, err := Machines{Client: client}.Others(t.Context())
+	if err != nil || len(found) != 2 || found[0].Machine != "attic" || found[0].Origin != "https://attic.example.ts.net" || found[1].Machine != "desk" {
+		t.Fatal(found, err)
+	}
+	mu.Lock()
+	if len(asked) != 4 {
+		t.Fatal("expected only the person's own machines that are there to be asked", asked)
+	}
+	for _, one := range asked {
+		if !strings.HasSuffix(one, "/_/health") {
+			t.Fatal(one)
+		}
+	}
+	asked = nil
+	mu.Unlock()
+	// A tagged machine has no person whose other machines it could ask.
+	status(`{"UserID":7,"Tags":["tag:server"]}`)
+	if found, err := (Machines{Client: client}).Others(t.Context()); err != nil || len(found) != 0 || len(asked) != 0 {
+		t.Fatal(found, err, asked)
+	}
+	if err := os.WriteFile(filepath.Join(here, "status"), []byte(`{"BackendState":"Stopped"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Machines{Client: client}).Others(t.Context()); err == nil {
+		t.Fatal("expected Tailscale to be needed")
 	}
 }
 

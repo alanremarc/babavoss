@@ -7,16 +7,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alanremarc/babavoss/host/internal/domain"
 )
 
 type Tailnet struct {
@@ -91,12 +96,19 @@ type network struct {
 		Tags   []string
 	}
 	User map[string]struct{ LoginName string }
+	// Peer holds the other machines, and only when they were asked for.
+	Peer map[string]struct {
+		DNSName string
+		UserID  int64
+		Online  bool
+		Tags    []string
+	}
 }
 
-func ask(ctx context.Context) (status network, err error) {
+func ask(ctx context.Context, peers bool) (status network, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, tailscale(), "status", "--json", "--peers=false").Output()
+	out, err := exec.CommandContext(ctx, tailscale(), "status", "--json", "--peers="+strconv.FormatBool(peers)).Output()
 	if err != nil {
 		return status, errors.New("Tailscale does not answer")
 	}
@@ -111,7 +123,7 @@ var machineName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // Machine returns the tailnet address of another machine of this network, named as Tailscale names it.
 // A port follows the name when the address there has one.
 func Machine(ctx context.Context, name string) (url.URL, error) {
-	status, err := ask(ctx)
+	status, err := ask(ctx, false)
 	if err != nil {
 		return url.URL{}, err
 	}
@@ -129,7 +141,7 @@ func Machine(ctx context.Context, name string) (url.URL, error) {
 
 // Find asks Tailscale for the name and the owner of this machine.
 func (t *Tailnet) Find(ctx context.Context) error {
-	status, err := ask(ctx)
+	status, err := ask(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -241,4 +253,65 @@ func (t *Tailnet) Ended(port string) <-chan struct{} {
 	done := make(chan struct{})
 	close(done)
 	return done
+}
+
+// Machines are the other machines of the person in the Tailscale network.
+type Machines struct {
+	// Client reaches a tailnet address. Without one the usual client does.
+	Client *http.Client
+}
+
+// Others returns the instances that answer at the tailnet addresses of the person's other machines.
+// A machine of another login, a tagged one and one that is away are not asked.
+func (m Machines) Others(ctx context.Context) ([]domain.Instance, error) {
+	status, err := ask(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	if len(status.Self.Tags) > 0 {
+		return nil, nil
+	}
+	// The first answer of a machine takes longest, while Tailscale finds the way to it.
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	client := m.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	var found []domain.Instance
+	var mu sync.Mutex
+	var asked sync.WaitGroup
+	for _, peer := range status.Peer {
+		host := strings.TrimSuffix(peer.DNSName, ".")
+		if peer.UserID != status.Self.UserID || len(peer.Tags) > 0 || !peer.Online || host == "" {
+			continue
+		}
+		origin := "https://" + host
+		asked.Go(func() {
+			if answers(ctx, client, origin) {
+				mu.Lock()
+				defer mu.Unlock()
+				name, _, _ := strings.Cut(host, ".")
+				found = append(found, domain.Instance{Machine: name, Origin: origin})
+			}
+		})
+	}
+	asked.Wait()
+	slices.SortFunc(found, func(a, b domain.Instance) int { return strings.Compare(a.Machine, b.Machine) })
+	return found, nil
+}
+
+// answers says whether a Voss names itself at an address.
+func answers(ctx context.Context, client *http.Client, origin string) bool {
+	req, err := http.NewRequestWithContext(ctx, "GET", origin+"/_/health", nil)
+	if err != nil {
+		return false
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	said, _ := io.ReadAll(io.LimitReader(res.Body, 64))
+	return res.StatusCode == http.StatusOK && strings.HasPrefix(string(said), "voss ")
 }

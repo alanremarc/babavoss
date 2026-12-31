@@ -63,7 +63,7 @@ A command line reaches the instance of another machine with `voss --at <machine>
 
 Only a program sends commands. A request that a page made is refused, so no site that the person visits can start one. A loopback address in the answer to a command stays as the tool gave it.
 
-Proposed: an instance asks the person's other machines whether a Voss answers there. Home and `voss list` then show those instances with their links.
+With the tailnet address on, an instance finds the instances on the person's other machines. Tailscale lists the machines of the network. Those of the same login that are connected and carry no tag are asked at `https://<machine>.<tailnet>.ts.net/_/health`, each at once and for at most three seconds. A machine whose answer begins with `voss` has an instance. An instance at another port than 443, or with the tailnet address off, is not found. `voss list` prints each found instance after its own links, and the settings of Home show them. Each is a link to the tailnet address of that instance. Nothing is kept: every list and every opening of the settings asks again.
 
 ## Release status
 

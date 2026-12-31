@@ -19,7 +19,9 @@ type Player struct {
 	Version string
 	Updates ports.PlayerUpdates
 	Data    ports.Personal
-	mu      sync.Mutex
+	// Instances is nil while the tailnet address is off.
+	Instances ports.Instances
+	mu        sync.Mutex
 }
 
 var key = regexp.MustCompile("^[a-zA-Z0-9_.-]{1,128}$")
@@ -149,6 +151,15 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 					return nil, errors.New("release check unavailable")
 				}
 				return p.Updates.CheckVoss(ctx, p.Version)
+			case "instances":
+				others := []domain.Instance{}
+				if p.Instances != nil {
+					// Without Tailscale there is none to show, which is no failure of Home.
+					if found, err := p.Instances.Others(ctx); err == nil && found != nil {
+						others = found
+					}
+				}
+				return others, nil
 			}
 			return nil, errors.New("unknown Home resource")
 		}

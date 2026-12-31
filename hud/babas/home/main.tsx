@@ -74,6 +74,35 @@ function ReleaseStatus() {
   )
 }
 
+type Instance = { machine: string; origin: string }
+
+/** The instances on the person's other machines. Each is a link to another address. */
+function OtherInstances() {
+  const others = useResource(() => voss.host.read<Instance[]>("instances"))
+  if (!others.data?.length) return null
+  return (
+    <section aria-labelledby="other-instances" className="mt-6 grid gap-px px-2.5 text-base">
+      <h2 id="other-instances" className="py-2 font-medium">
+        Voss on your other machines
+      </h2>
+      <ul className="grid gap-px">
+        {others.data.map((other) => (
+          <li key={other.origin} className="flex items-center justify-between gap-4 py-2">
+            <span className="text-muted-foreground">{other.machine}</span>
+            <a
+              href={other.origin + "/"}
+              className="inline-flex min-w-0 items-center gap-1 font-medium text-selection hover:underline"
+            >
+              <span className="truncate">{new URL(other.origin).host}</span>
+              <ArrowUpRight className="size-3.5 shrink-0" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Home() {
   const frame = useFrame()
   const env = useResource(() => voss.host.read<Environment>("environment"))
@@ -266,6 +295,7 @@ function Places({
         work: (
           <Document>
             <ReleaseStatus />
+            <OtherInstances />
           </Document>
         ),
       }),

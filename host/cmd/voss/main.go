@@ -23,6 +23,7 @@ import (
 	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/remote"
 	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/updater"
 	"github.com/alanremarc/babavoss/host/internal/app/player"
+	"github.com/alanremarc/babavoss/host/internal/domain"
 	"github.com/alanremarc/babavoss/hud"
 	"github.com/alanremarc/babavoss/skills"
 )
@@ -150,9 +151,11 @@ func run() error {
 		if secure != nil {
 			origin = secure.Origin.String()
 		}
+		var others []domain.Instance
 		if devices != nil {
 			if err := devices.Find(context.Background()); err == nil {
 				origin = devices.Origin.String()
+				others, _ = local.Machines{}.Others(context.Background())
 			} else {
 				fmt.Fprintln(os.Stderr, "Your other devices can't open these:", err)
 			}
@@ -176,6 +179,9 @@ func run() error {
 					fmt.Printf("%s%s\t%s / %s\n", prefix, strings.TrimPrefix(app.Path, "/"+tree.Project), tree.Name, app.Title)
 				}
 			}
+		}
+		for _, other := range others {
+			fmt.Printf("%s/\tVoss at %s\n", other.Origin, other.Machine)
 		}
 		return nil
 	}
@@ -267,6 +273,7 @@ func run() error {
 		fmt.Fprintln(os.Stderr, "Voss HTTPS unavailable:", tlsErr)
 	}
 	if devices != nil {
+		core.Instances = local.Machines{}
 		defer devices.Shut(func(string) bool { return true })
 		go open(ctx, devices, func(target string) http.Handler {
 			d := &web.Devices{Origin: devices.Origin, Owner: devices.Owner, Network: devices, Target: target, Commands: player.FromDevice{Player: core}}

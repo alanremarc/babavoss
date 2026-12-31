@@ -66,6 +66,11 @@ type Tailnet interface {
 	Shut(ended func(port string) bool)
 }
 
+// Instances finds the instances on the person's other machines.
+type Instances interface {
+	Others(context.Context) ([]domain.Instance, error)
+}
+
 type GrantStore interface {
 	Remember(digest string, expires int64) error
 	Remembered(digest string, now int64) bool

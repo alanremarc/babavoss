@@ -18,6 +18,13 @@ type Checkout struct {
 	Branch  string `json:"branch"`
 }
 
+// Instance is a Voss on another machine of the person, at its tailnet address.
+type Instance struct {
+	// Machine is the name that Tailscale gives it, as `voss --at` takes it.
+	Machine string `json:"machine"`
+	Origin  string `json:"origin"`
+}
+
 // HomeID is outside the three-part namespace available to installed applications.
 const HomeID = "voss/home"
 
