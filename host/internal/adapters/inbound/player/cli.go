@@ -28,6 +28,22 @@ var consequences = flagsOf(domain.Consequence{Destroys: "-", Reaches: "-", Costs
 
 var checkoutKey = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
+// At finds the machine that a command names with `--at`, and the words that the instance there reads.
+// Without one the machine is empty and the command is for this instance.
+func At(args []string) (machine string, words []string, err error) {
+	said := 0
+	for said < len(args) && slices.Contains(consequences, args[said]) {
+		said++
+	}
+	if said == len(args) || args[said] != "--at" {
+		return "", args, nil
+	}
+	if said+1 == len(args) || args[said+1] == "" {
+		return "", nil, errors.New("expected --at machine")
+	}
+	return args[said+1], slices.Concat(args[:said], args[said+2:]), nil
+}
+
 func Command(ctx context.Context, p Commands, args []string, w io.Writer) error {
 	said := 0
 	for said < len(args) && slices.Contains(consequences, args[said]) {
@@ -59,7 +75,7 @@ func Command(ctx context.Context, p Commands, args []string, w io.Writer) error 
 	}
 	list := p.Tools(scope)
 	if len(args) == 0 || len(args) == 1 && (args[0] == "tools" || args[0] == "--help") {
-		fmt.Fprintln(w, "voss [--destroys] [--reaches] [--costs] [--project name[@worktree]] <skill> <group> <method> [--help]")
+		fmt.Fprintln(w, "voss [--destroys] [--reaches] [--costs] [--at machine] [--project name[@worktree]] <skill> <group> <method> [--help]")
 		for _, t := range list {
 			if t.CLI && (tree == "" || t.Checkout) {
 				fmt.Fprintf(w, "  %s  %s\n", strings.Join(append(flagsOf(t.Consequence), strings.ReplaceAll(t.Name, ".", " ")), " "), t.Description)

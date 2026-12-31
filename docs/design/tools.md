@@ -36,6 +36,12 @@ voss --project atlas media preview ensure --clip 42
 await tools.media.preview.ensure({ clip: "42" })
 ```
 
+From another [device](installation.md#other-devices) the same command names the machine whose instance runs it.
+
+```sh
+voss --at desk --project atlas media preview ensure --clip 42
+```
+
 The optional MCP adapter publishes a corresponding tool with the same input schema. Each adapter translates its native syntax into the same operation and typed input. The string ID `"42"` stays a string. Missing required inputs, unknown fields and invalid values produce a validation error before execution.
 
 ```json
@@ -62,7 +68,7 @@ consequence: { costs: "ElevenLabs charges by the length of the video." }
 
 The declaration holds for every input of the tool. Work with different consequences is therefore different tools. One tool can have several kinds.
 
-On the command line the kinds come directly after `voss`, in the order of the table:
+On the command line the kinds come directly after `voss`, in the order of the table, and before `--at`:
 
 ```sh
 voss --costs --project atlas media videos transcribe --path intro.mp4

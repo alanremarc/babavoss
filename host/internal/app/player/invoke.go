@@ -20,6 +20,13 @@ func (p *Player) InvokeCLI(ctx context.Context, scope, tree, name string, input 
 	return p.invoke(ctx, evidence{Interface: "cli", Caller: "local", Scope: scope}, tree, name, "", input)
 }
 
+// FromDevice is the command line that another device of the person sent: the same commands, recorded as coming from there.
+type FromDevice struct{ *Player }
+
+func (d FromDevice) InvokeCLI(ctx context.Context, scope, tree, name string, input json.RawMessage) (json.RawMessage, error) {
+	return d.invoke(ctx, evidence{Interface: "cli", Caller: "device", Scope: scope}, tree, name, "", input)
+}
+
 func (p *Player) fromBaba(ctx context.Context, via, id, name, version string, input json.RawMessage) (json.RawMessage, error) {
 	caller, tree, _ := strings.Cut(id, "@")
 	scope, _, _ := strings.Cut(caller, "/")

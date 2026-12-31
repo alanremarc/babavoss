@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,6 +38,29 @@ func TestCommand(t *testing.T) {
 	}
 	if run("--project atlas@cut media clip list --clip 042 --max 3 --audio false --was-title Pier") != nil || strings.TrimSpace(buf.String()) != `["studio","cut","media.clip.list",{"audio":false,"clip":"042","max":3,"wasTitle":"Pier"}]` {
 		t.Fatal(buf.String())
+	}
+}
+
+func TestAt(t *testing.T) {
+	for command, want := range map[string]string{
+		"tools":                                " | tools",
+		"media clip list --at desk":            " | media clip list --at desk",
+		"--at desk":                            "desk | ",
+		"--at desk:8443 --project atlas tools": "desk:8443 | --project atlas tools",
+		"--destroys --costs --at desk media clip": "desk | --destroys --costs media clip",
+	} {
+		machine, words, err := At(strings.Fields(command))
+		if got := machine + " | " + strings.Join(words, " "); err != nil || got != want {
+			t.Fatalf("%q: got %q, %v", command, got, err)
+		}
+	}
+	if _, _, err := At([]string{"--costs", "--at"}); err == nil {
+		t.Fatal("expected a machine after --at")
+	}
+	// The words of the command are a list of their own, so the caller's stay as they were.
+	args := slices.Grow([]string{"--costs", "--at", "desk", "tools"}, 4)
+	if _, _, _ = At(args); strings.Join(args, " ") != "--costs --at desk tools" {
+		t.Fatal(args)
 	}
 }
 

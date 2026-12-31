@@ -24,7 +24,7 @@ For a development checkout, the [same configuration](docs/design/installation.md
 
 ## On your other devices
 
-With Tailscale on both, Voss opens on your other computers and your phone. Ask your agent to **open Voss on my devices**, or run `voss tailnet on` and restart Voss. It prints one address for all of them. Your Tailscale login lets you in, so there is no number to compare. [What this means](docs/design/installation.md#other-devices).
+With Tailscale on both, Voss opens on your other computers and your phone. Ask your agent to **open Voss on my devices**, or run `voss tailnet on` and restart Voss. It prints one address for all of them. Your Tailscale login lets you in, so there is no number to compare. An agent on another of your machines runs the tools there with `voss --at <machine>`. [What this means](docs/design/installation.md#other-devices).
 
 ## Run this checkout
 

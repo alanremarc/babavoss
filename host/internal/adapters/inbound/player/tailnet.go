@@ -2,6 +2,7 @@
 package player
 
 import (
+	"bytes"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -24,7 +25,9 @@ type Devices struct {
 	Network ports.Tailnet
 	// Target is the loopback address behind every port.
 	Target string
-	open   sync.Map
+	// Commands is the command line of this instance, for a device that sends one.
+	Commands Commands
+	open     sync.Map
 }
 
 const loopback = "http://127.0.0.1:"
@@ -99,6 +102,10 @@ func (d *Devices) Admit(voss http.Handler) http.Handler {
 			http.Error(w, "This Voss opens for the devices of its owner only.", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == "/_/command" {
+			d.command(w, r)
+			return
+		}
 		if name, port, err := net.SplitHostPort(r.Host); err == nil && name == d.Origin.Hostname() {
 			if _, preview := d.open.Load(port); preview {
 				d.pass(w, r, port)
@@ -107,6 +114,32 @@ func (d *Devices) Admit(voss http.Handler) http.Handler {
 		}
 		voss.ServeHTTP(w, r)
 	})
+}
+
+// command runs the words that `voss --at` sent from another device, as the command line of this machine does.
+func (d *Devices) command(w http.ResponseWriter, r *http.Request) {
+	// A page says where it comes from and a program does not, so no site that the person visits can send a command.
+	if r.Method != "POST" || r.Host != d.Origin.Host || r.Header.Get("Origin") != "" || r.Header.Get("X-Voss") != "1" {
+		http.Error(w, "Commands come from voss --at alone.", http.StatusForbidden)
+		return
+	}
+	var words []string
+	// The largest input of a tool, with room for the words around it.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 5<<20)).Decode(&words); err != nil {
+		http.Error(w, "invalid command", http.StatusBadRequest)
+		return
+	}
+	var printed bytes.Buffer
+	answer := struct {
+		Output string `json:"output"`
+		Error  string `json:"error,omitempty"`
+	}{}
+	if err := Command(r.Context(), d.Commands, words, &printed); err != nil {
+		answer.Error = err.Error()
+	}
+	answer.Output = printed.String()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(answer)
 }
 
 // pass hands a request to a preview, which believes that it is asked on this computer.

@@ -56,6 +56,21 @@ func TestTailnet(t *testing.T) {
 	if err := net.Find(t.Context()); err != nil || net.Origin.String() != "https://desk.example.ts.net:8443" || net.Owner != "owner@example.invalid" {
 		t.Fatal(net.Origin.String(), net.Owner, err)
 	}
+	// Another machine is named as Tailscale names it. Nothing outside the network gets an address.
+	if _, err := Machine(t.Context(), "desk"); err == nil {
+		t.Fatal("expected no address without the name of the network")
+	}
+	write("status", `{"BackendState":"Running","MagicDNSSuffix":"example.ts.net"}`, 0600)
+	for name, want := range map[string]string{
+		"desk": "https://desk.example.ts.net", "Desk.example.ts.net": "https://desk.example.ts.net", "desk:443": "https://desk.example.ts.net",
+		"home-server:8443": "https://home-server.example.ts.net:8443",
+		"desk.example.com": "", "example.com/desk": "", "desk:0443": "", "desk:": "", "": "", "-desk": "",
+	} {
+		got, err := Machine(t.Context(), name)
+		if got.String() != want || (err == nil) != (want != "") {
+			t.Fatalf("%q: got %q, %v", name, got.String(), err)
+		}
+	}
 	for range 2 {
 		if err := net.Open("8443", "http://127.0.0.1:1"); err != nil {
 			t.Fatal(err)

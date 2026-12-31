@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,30 +81,60 @@ func tailscale() string {
 	return "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 }
 
-// Find asks Tailscale for the name and the owner of this machine.
-func (t *Tailnet) Find(ctx context.Context) error {
+// What Tailscale says about this machine and its network.
+type network struct {
+	BackendState   string
+	CertDomains    []string
+	MagicDNSSuffix string
+	Self           struct {
+		UserID int64
+		Tags   []string
+	}
+	User map[string]struct{ LoginName string }
+}
+
+func ask(ctx context.Context) (status network, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, tailscale(), "status", "--json", "--peers=false").Output()
 	if err != nil {
-		return errors.New("Tailscale does not answer")
+		return status, errors.New("Tailscale does not answer")
 	}
-	var status struct {
-		BackendState string
-		CertDomains  []string
-		Self         struct {
-			UserID int64
-			Tags   []string
-		}
-		User map[string]struct{ LoginName string }
+	if err = json.Unmarshal(out, &status); err == nil && status.BackendState != "Running" {
+		err = errors.New("Tailscale is not connected")
 	}
-	if err := json.Unmarshal(out, &status); err != nil {
+	return status, err
+}
+
+var machineName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// Machine returns the tailnet address of another machine of this network, named as Tailscale names it.
+// A port follows the name when the address there has one.
+func Machine(ctx context.Context, name string) (url.URL, error) {
+	status, err := ask(ctx)
+	if err != nil {
+		return url.URL{}, err
+	}
+	host, port, found := strings.Cut(strings.ToLower(name), ":")
+	host = strings.TrimSuffix(host, "."+status.MagicDNSSuffix)
+	if status.MagicDNSSuffix == "" || !machineName.MatchString(host) || found && !validPort(port) {
+		return url.URL{}, fmt.Errorf("%s is no machine of your Tailscale network: name it as Tailscale does, such as desk or desk:8443", name)
+	}
+	host += "." + status.MagicDNSSuffix
+	if found && port != "443" {
+		host = net.JoinHostPort(host, port)
+	}
+	return url.URL{Scheme: "https", Host: host}, nil
+}
+
+// Find asks Tailscale for the name and the owner of this machine.
+func (t *Tailnet) Find(ctx context.Context) error {
+	status, err := ask(ctx)
+	if err != nil {
 		return err
 	}
 	owner := status.User[strconv.FormatInt(status.Self.UserID, 10)].LoginName
 	switch {
-	case status.BackendState != "Running":
-		return errors.New("Tailscale is not connected")
 	case len(status.CertDomains) == 0:
 		return errors.New("HTTPS certificates are off for this tailnet: turn them on under DNS in the Tailscale admin console")
 	case len(status.Self.Tags) > 0 || owner == "":

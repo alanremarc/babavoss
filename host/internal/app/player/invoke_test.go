@@ -98,3 +98,21 @@ func TestInvoke(t *testing.T) {
 		}
 	}
 }
+
+func TestFromDevice(t *testing.T) {
+	const name = "repository.test.search"
+	ops := &operations{tool: domain.Tool{Scope: "project", Owner: "repository", Name: name, Version: "v1", CLI: true, Input: map[string]string{"q": "string"}}, result: `[{"label":"x"}]`}
+	if err := json.Unmarshal([]byte(`{"array":{"fields":{"label":"string"}}}`), &ops.tool.Output); err != nil {
+		t.Fatal(err)
+	}
+	db := memory{values: map[string]json.RawMessage{}}
+	if _, err := (FromDevice{&Player{Applications: ops, Data: db}}).InvokeCLI(t.Context(), "project", "", name, json.RawMessage(`{"q":"x"}`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range db.values {
+		var e evidence
+		if json.Unmarshal(v, &e) != nil || e.Interface != "cli" || e.Caller != "device" || len(db.values) != 1 {
+			t.Fatal("expected one call of a command line, recorded as sent from a device", string(v))
+		}
+	}
+}

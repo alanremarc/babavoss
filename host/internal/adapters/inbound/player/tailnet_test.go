@@ -59,6 +59,39 @@ func TestDevices(t *testing.T) {
 		t.Fatal("a port that no tool named was passed on")
 	}
 
+	// A command line of the owner's device runs here. A page cannot send one, whoever is signed in.
+	d.Commands = new(fakeCommands)
+	send := func(words string, change func(*http.Request)) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "http://desk.example.ts.net/_/command", strings.NewReader(words))
+		r.Header.Set("Tailscale-User-Login", d.Owner)
+		r.Header.Set("X-Voss", "1")
+		change(r)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	asIs := func(*http.Request) {}
+	if w := send(`["--project","atlas","media","clip","list","--clip","042"]`, asIs); strings.TrimSpace(w.Body.String()) != `{"output":"[\"studio\",\"\",\"media.clip.list\",{\"clip\":\"042\"}]\n"}` {
+		t.Fatal(w.Code, w.Body)
+	}
+	if w := send(`["media","clip","send","--clip","042"]`, asIs); w.Code != 200 || !strings.Contains(w.Body.String(), `"error":"Not started.`) {
+		t.Fatal("expected the refusal of the command line", w.Code, w.Body)
+	}
+	for reason, change := range map[string]func(*http.Request){
+		"a guest":               func(r *http.Request) { r.Header.Set("Tailscale-User-Login", "guest@example.invalid") },
+		"a page":                func(r *http.Request) { r.Header.Set("Origin", "https://desk.example.ts.net") },
+		"a form":                func(r *http.Request) { r.Header.Del("X-Voss") },
+		"the port of a preview": func(r *http.Request) { r.Host = there },
+		"a reading request":     func(r *http.Request) { r.Method = "GET" },
+	} {
+		if w := send(`["tools"]`, change); w.Code != 403 {
+			t.Fatalf("%s sent a command: %d %s", reason, w.Code, w.Body)
+		}
+	}
+	if w := send(`"tools"`, asIs); w.Code != 400 {
+		t.Fatal(w.Code, w.Body)
+	}
+
 	// An address counts as a whole text, or as its beginning. A text about one stays as it is.
 	about := `"note":"see \"http://127.0.0.1:` + port + `/\" and http://127.0.0.1:` + port + `"`
 	answer := json.RawMessage(`{"url":"` + preview.URL + `/deck","all":["` + preview.URL + `"],` + about + `}`)

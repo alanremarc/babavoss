@@ -6,6 +6,8 @@ Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z
 
 **Voss on your other devices.** `voss tailnet on` gives it one address that opens on every computer and phone of your Tailscale login, without a prompt. Previews that run on the host open there too. Links from `voss list` then use that address.
 
+**Commands from another machine.** `voss --at <machine>` runs a command at the Voss of another of your machines, as in `voss --at desk --project atlas tools`. The machine that asks needs the `voss` program and Tailscale, and no Voss of its own. The words for a consequence still come first: `voss --costs --at desk …`.
+
 - **Add project** shows the folders in the page, so it works from another device as well. The window on the desktop is gone.
 
 ## 0.99.0

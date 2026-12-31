@@ -20,6 +20,7 @@ import (
 
 	web "github.com/alanremarc/babavoss/host/internal/adapters/inbound/player"
 	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/local"
+	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/remote"
 	"github.com/alanremarc/babavoss/host/internal/adapters/outbound/updater"
 	"github.com/alanremarc/babavoss/host/internal/app/player"
 	"github.com/alanremarc/babavoss/hud"
@@ -48,6 +49,16 @@ func threads() local.Threads {
 }
 
 func run() error {
+	// A command for another machine needs no instance here.
+	if machine, words, err := web.At(os.Args[1:]); err != nil {
+		return err
+	} else if machine != "" {
+		origin, err := local.Machine(context.Background(), machine)
+		if err != nil {
+			return err
+		}
+		return remote.Command(context.Background(), origin, words, os.Stdout)
+	}
 	action := "serve"
 	if len(os.Args) > 1 {
 		action = os.Args[1]
@@ -258,7 +269,7 @@ func run() error {
 	if devices != nil {
 		defer devices.Shut(func(string) bool { return true })
 		go open(ctx, devices, func(target string) http.Handler {
-			d := &web.Devices{Origin: devices.Origin, Owner: devices.Owner, Network: devices, Target: target}
+			d := &web.Devices{Origin: devices.Origin, Owner: devices.Owner, Network: devices, Target: target, Commands: player.FromDevice{Player: core}}
 			return d.Admit(web.Handler(core, hud.Files, d.Origin, token, access.At(d.Origin.String()), d))
 		}, limits)
 	}
