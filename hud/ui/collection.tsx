@@ -70,7 +70,7 @@ export function SearchField({
     <label
       ref={box}
       className={cn(
-        "flex h-8 min-h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-muted px-3 text-subtle-foreground focus-within:border-input pointer-coarse:h-10 pointer-coarse:min-h-10",
+        "flex h-8 max-h-8 min-h-8 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent bg-muted px-3 text-subtle-foreground focus-within:border-input pointer-coarse:h-10 pointer-coarse:max-h-10 pointer-coarse:min-h-10",
         className
       )}
     >
