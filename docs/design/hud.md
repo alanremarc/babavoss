@@ -32,7 +32,7 @@ Selecting a baba opens it. A separate control on its row leads to its pinned, na
 
 Search spans locations, including other worktrees. The group holding the closest match comes first, and the best match leads each group. The selected project wins between equal names. A named or recent view matches on its own title. Clearing the query restores the selection. Search text stays local.
 
-A project registration starts with a native directory choice. The host returns a preview and a temporary selection ID. Confirmation registers that directory under a unique name. Cancellation leaves the registry unchanged. Selecting an existing registration or known worktree reuses its address.
+A project registration starts with a choice among the folders of the machine, which Home lists in the page. The host returns a preview and a temporary selection ID. Confirmation registers that directory under a unique name. Cancellation leaves the registry unchanged. Selecting an existing registration or known worktree reuses its address.
 
 ## Open stack
 
