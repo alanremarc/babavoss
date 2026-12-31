@@ -133,7 +133,11 @@ func TestWatchedFilesChange(t *testing.T) {
 		}
 		before = after
 	}
-	// Installed packages are not what a person or an agent writes.
+	// Installed packages are not what a person or an agent writes. The last change may have been told between the creation of its file and the text in it.
+	before, err = stampOf(os.DirFS(root), []string{"deck.json", "notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	writeFixture(t, filepath.Join(root, "notes/node_modules/deep/index.js"), "")
 	if after, err := stampOf(os.DirFS(root), []string{"deck.json", "notes"}); err != nil || after != before {
 		t.Fatal("followed installed packages", err)
