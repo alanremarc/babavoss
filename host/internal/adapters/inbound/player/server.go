@@ -28,7 +28,8 @@ import (
 
 func equal(a, b string) bool { return b != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access ports.BrowserAccess) http.Handler {
+// Handler serves one address of an instance. `devices` is set at the tailnet address, where the caller is known already.
+func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access ports.BrowserAccess, devices *Devices) http.Handler {
 	authority := endpoint.Host
 	origin := endpoint.String()
 	secure := endpoint.Scheme == "https"
@@ -43,6 +44,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		}
 		return ""
 	}
+	admitted := func(r *http.Request) bool { return devices != nil || access.Valid(credential(r)) }
 	grant := func(w http.ResponseWriter, g domain.BrowserGrant) {
 		http.SetCookie(w, &http.Cookie{Name: cookie, Value: g.Credential, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode, Expires: g.Expires})
 		w.WriteHeader(http.StatusNoContent)
@@ -52,7 +54,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			http.Error(w, "Open Voss on this device to ask for access.", http.StatusForbidden)
 			return
 		}
-		if access.Valid(credential(r)) {
+		if admitted(r) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -77,7 +79,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			http.Error(w, "Invalid access token", 401)
 			return
 		}
-		if access.Valid(credential(r)) {
+		if admitted(r) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -161,6 +163,14 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if answer, ok := v.(json.RawMessage); ok && devices != nil && req.Op == "invoke" {
+			address, _, _ := strings.Cut(req.URL, "?")
+			app, _ := find(p.List(), address)
+			if v, e = devices.addresses(answer, p.Origins(app.ID)); e != nil {
+				http.Error(w, e.Error(), 502)
+				return
+			}
+		}
 		json.NewEncoder(w).Encode(v)
 	}
 	mux.HandleFunc("POST /_/api/run", func(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +200,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			http.NotFound(w, r)
 			return
 		}
-		if !access.Valid(credential(r)) {
+		if !admitted(r) {
 			serve("views/access.html")(w, r)
 			return
 		}
@@ -198,7 +208,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		// The browser may keep the page for Back and Forward.
 		h.Set("Cache-Control", "private, no-cache")
-		about := map[string]any{"apps": p.List(), "position": position(r.Context(), p)}
+		about := map[string]any{"apps": p.List(), "position": position(r.Context(), p), "device": devices != nil}
 		app, tree := find(p.List(), r.URL.Path)
 		if tree != "" {
 			// The name of a checkout counts once Git knows it.
@@ -215,7 +225,11 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			if tree != "" {
 				about["id"], base = app.ID+"@"+tree, base+"@"+tree
 			}
-			for _, address := range p.Origins(app.ID) {
+			origins := p.Origins(app.ID)
+			if devices != nil {
+				origins = devices.origins(origins)
+			}
+			for _, address := range origins {
 				shown += " " + address
 			}
 		} else {
@@ -266,7 +280,8 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
-		if r.Host != authority || secure != (r.TLS != nil) || (secure && r.TLS.ServerName != endpoint.Hostname()) {
+		// Tailscale ends the encryption of the tailnet address before Voss.
+		if r.Host != authority || devices == nil && (secure != (r.TLS != nil) || (secure && r.TLS.ServerName != endpoint.Hostname())) {
 			http.Error(w, "wrong host", 403)
 			return
 		}
@@ -278,7 +293,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		}
 		if strings.HasPrefix(r.URL.Path, "/_/api/") || strings.HasPrefix(r.URL.Path, "/_/page/") {
 			bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			if !equal(bearer, token) && !access.Valid(credential(r)) {
+			if !equal(bearer, token) && !admitted(r) {
 				http.Error(w, "Request access to Voss", 401)
 				return
 			}

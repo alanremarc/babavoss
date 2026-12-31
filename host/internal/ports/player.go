@@ -14,7 +14,9 @@ type Applications interface {
 	Projects() map[string]string
 	Checkouts(context.Context) []domain.Checkout
 	ProjectFolder(ctx context.Context, project, tree string) (string, error)
-	ChooseProject(context.Context) (*domain.ProjectChoice, error)
+	// Folder lists a directory, or without a path the one where projects are likely to be.
+	Folder(path string) (*domain.Folder, error)
+	ChooseProject(ctx context.Context, folder string) (*domain.ProjectChoice, error)
 	AddProject(selection, name string) error
 	List() []domain.Baba
 	Asset(id, path string) ([]byte, error)
@@ -55,6 +57,13 @@ type Player interface {
 // BrowserDialog asks on the host's desktop. The number is for visual comparison.
 type BrowserDialog interface {
 	Decide(ctx context.Context, number string) (domain.Decision, error)
+}
+
+// Tailnet leads ports of this machine's address in the person's private network to loopback addresses.
+type Tailnet interface {
+	Open(port, target string) error
+	// Shut ends the ports for which `ended` is true.
+	Shut(ended func(port string) bool)
 }
 
 type GrantStore interface {

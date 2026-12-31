@@ -1,0 +1,213 @@
+// The address of this machine in the person's Tailscale network, held open by the Tailscale program.
+package local
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Tailnet struct {
+	Port string
+	// Owner is the login of this machine. Origin is where its other devices find Voss.
+	Owner  string
+	Origin url.URL
+
+	mu   sync.Mutex
+	open map[string]*opened
+}
+
+type opened struct {
+	stop context.CancelFunc
+	done chan struct{}
+}
+
+func validPort(port string) bool {
+	n, err := strconv.ParseUint(port, 10, 16)
+	return err == nil && n > 0 && strconv.Itoa(int(n)) == port
+}
+
+// ReadTailnet returns nil when the person has not turned the address on.
+func ReadTailnet(data string) (*Tailnet, error) {
+	raw, err := os.ReadFile(filepath.Join(data, "tailnet"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	port := strings.TrimSpace(string(raw))
+	if !validPort(port) {
+		return nil, errors.New("expected a port in the tailnet file")
+	}
+	return &Tailnet{Port: port, open: map[string]*opened{}}, nil
+}
+
+// WriteTailnet turns the address on at a port, or off without one.
+func WriteTailnet(data, port string) error {
+	path := filepath.Join(data, "tailnet")
+	if port == "" {
+		if err := os.Remove(path); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if !validPort(port) {
+		return errors.New("expected a port")
+	}
+	if err := os.MkdirAll(data, 0700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(port+"\n"), 0600)
+}
+
+func tailscale() string {
+	if path, err := exec.LookPath("tailscale"); err == nil {
+		return path
+	}
+	// The app of macOS puts nothing on the path.
+	return "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+}
+
+// Find asks Tailscale for the name and the owner of this machine.
+func (t *Tailnet) Find(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, tailscale(), "status", "--json", "--peers=false").Output()
+	if err != nil {
+		return errors.New("Tailscale does not answer")
+	}
+	var status struct {
+		BackendState string
+		CertDomains  []string
+		Self         struct {
+			UserID int64
+			Tags   []string
+		}
+		User map[string]struct{ LoginName string }
+	}
+	if err := json.Unmarshal(out, &status); err != nil {
+		return err
+	}
+	owner := status.User[strconv.FormatInt(status.Self.UserID, 10)].LoginName
+	switch {
+	case status.BackendState != "Running":
+		return errors.New("Tailscale is not connected")
+	case len(status.CertDomains) == 0:
+		return errors.New("HTTPS certificates are off for this tailnet: turn them on under DNS in the Tailscale admin console")
+	case len(status.Self.Tags) > 0 || owner == "":
+		return errors.New("this machine belongs to a tag in Tailscale, so it has no owner to let in")
+	}
+	host := status.CertDomains[0]
+	if t.Port != "443" {
+		host = net.JoinHostPort(host, t.Port)
+	}
+	t.Owner, t.Origin = owner, url.URL{Scheme: "https", Host: host}
+	return nil
+}
+
+// Open leads a port of the tailnet address to a loopback address, until Close or until Tailscale ends it.
+func (t *Tailnet) Open(port, target string) error {
+	// Tailscale refuses a change that another one overtakes, so they go one by one.
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if one := t.open[port]; one != nil {
+		select {
+		case <-one.done:
+		default:
+			return nil
+		}
+	}
+	var err error
+	for range 3 {
+		var one *opened
+		if one, err = serve(port, target); err == nil {
+			t.open[port] = one
+			return nil
+		}
+		if !strings.Contains(err.Error(), "try again") {
+			break
+		}
+	}
+	return err
+}
+
+func serve(port, target string) (*opened, error) {
+	ctx, stop := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, tailscale(), "serve", "--https="+port, target)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	cmd.Stderr = cmd.Stdout
+	if err := cmd.Start(); err != nil {
+		stop()
+		return nil, errors.New("Tailscale is not installed")
+	}
+	one := &opened{stop, make(chan struct{})}
+	ready := make(chan struct{})
+	var said []string
+	go func() {
+		defer close(one.done)
+		lines := bufio.NewScanner(out)
+		for up := false; lines.Scan(); {
+			if up {
+				continue
+			}
+			if up = strings.HasPrefix(lines.Text(), "https://"); up {
+				close(ready)
+			} else if text := strings.TrimSpace(lines.Text()); text != "" {
+				said = append(said, text)
+			}
+		}
+		cmd.Wait()
+	}()
+	select {
+	case <-ready:
+		return one, nil
+	case <-one.done:
+		stop()
+		return nil, fmt.Errorf("Tailscale: %s", strings.Join(said, " "))
+	case <-time.After(10 * time.Second):
+		stop()
+		<-one.done
+		return nil, fmt.Errorf("Tailscale did not open port %s: %s", port, strings.Join(said, " "))
+	}
+}
+
+// Shut ends the ports for which `ended` is true.
+func (t *Tailnet) Shut(ended func(port string) bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for port, one := range t.open {
+		if ended(port) {
+			one.stop()
+			<-one.done
+			delete(t.open, port)
+		}
+	}
+}
+
+// Ended is closed when a port is no longer open.
+func (t *Tailnet) Ended(port string) <-chan struct{} {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if one := t.open[port]; one != nil {
+		return one.done
+	}
+	done := make(chan struct{})
+	close(done)
+	return done
+}

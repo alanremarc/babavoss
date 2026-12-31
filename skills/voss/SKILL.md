@@ -9,10 +9,10 @@ description: Use when someone wants a human-facing view of work, a Voss link, or
 
 ## When offering a view
 
-- **Attend — The running instance:** Use `~/.local/bin/voss list` for the installed instance. In a development checkout use `./dist/voss list`. Use the advertised origin including its scheme and port. The optional HTTPS origin has its own browser grant. A server launched on port zero prints its actual origin. Use that origin for links.
+- **Attend — The running instance:** Use `~/.local/bin/voss list` for the installed instance. In a development checkout use `./dist/voss list`. Use the advertised origin including its scheme and port. The optional HTTPS origin has its own browser grant. An origin that ends in `ts.net` opens on each device of the person without one, so a link with it works wherever they are. A server launched on port zero prints its actual origin. Use that origin for links.
 - **Attend — The question:** Read the domain skill for its supported query keys. Encode values with URLSearchParams. Repeat a key for an ordered selection. Test that a fresh opening asks the intended question.
 - ~~Create a session~~ → **Share the scoped URL:** A new visit can reconstruct its framing from resources. Include a short explanation of what will be visible.
-- **Boundary:** The person requests access in the HUD and compares the six digits with the desktop dialog. Only they approve the browser. Keep tokens, personal text and uncommitted drafts out of URLs and messages.
+- **Boundary:** At a loopback origin the person requests access in the HUD and compares the six digits with the desktop dialog. Only they approve the browser. Keep tokens, personal text and uncommitted drafts out of URLs and messages.
 
 ## When opening Home
 

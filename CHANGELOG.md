@@ -2,6 +2,12 @@
 
 Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
+## Unreleased
+
+**Voss on your other devices.** `voss tailnet on` gives it one address that opens on every computer and phone of your Tailscale login, without a prompt. Previews that run on the host open there too. Links from `voss list` then use that address.
+
+- **Add project** shows the folders in the page, so it works from another device as well. The window on the desktop is gone.
+
 ## 0.99.0
 
 **Voss, a personal browser for views of your work.** It is a new program beside `babavoss`, with its own binary, port and data. Your sessions stay where they are and keep working.

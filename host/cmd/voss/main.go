@@ -123,7 +123,14 @@ func run() error {
 	if err := apps.IncludeFramework(framework); err != nil {
 		return err
 	}
+	if action == "tailnet" {
+		return tailnet(data, os.Args[2:])
+	}
 	secure, tlsErr := local.ReadHTTPS(filepath.Join(data, "https"))
+	devices, err := local.ReadTailnet(data)
+	if err != nil {
+		return err
+	}
 	if action == "list" || action == "origin" {
 		if tlsErr != nil {
 			return tlsErr
@@ -131,6 +138,13 @@ func run() error {
 		origin := "http://127.0.0.1:" + port
 		if secure != nil {
 			origin = secure.Origin.String()
+		}
+		if devices != nil {
+			if err := devices.Find(context.Background()); err == nil {
+				origin = devices.Origin.String()
+			} else {
+				fmt.Fprintln(os.Stderr, "Your other devices can't open these:", err)
+			}
 		}
 		if action == "origin" {
 			fmt.Println(origin)
@@ -211,12 +225,15 @@ func run() error {
 	base := url.URL{Scheme: "http", Host: ln.Addr().String()}
 	core := &player.Player{Applications: apps, Data: db, Version: version, Updates: updater.New(updater.Options{})}
 	access := &player.Access{Dialog: local.Desktop{}, Store: db}
+	limits := func(handler http.Handler) *http.Server {
+		return &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
+	}
 	server := func(origin url.URL) *http.Server {
 		scope := ""
 		if origin.Scheme == "https" {
 			scope = origin.String()
 		}
-		return &http.Server{Handler: web.Handler(core, hud.Files, origin, token, access.At(scope)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
+		return limits(web.Handler(core, hud.Files, origin, token, access.At(scope), nil))
 	}
 	srv := server(base)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -238,6 +255,13 @@ func run() error {
 	if tlsErr != nil {
 		fmt.Fprintln(os.Stderr, "Voss HTTPS unavailable:", tlsErr)
 	}
+	if devices != nil {
+		defer devices.Shut(func(string) bool { return true })
+		go open(ctx, devices, func(target string) http.Handler {
+			d := &web.Devices{Origin: devices.Origin, Owner: devices.Owner, Network: devices, Target: target}
+			return d.Admit(web.Handler(core, hud.Files, d.Origin, token, access.At(d.Origin.String()), d))
+		}, limits)
+	}
 	fmt.Printf("Voss %s/  ·  request access in the browser\n", preferred)
 	defer srv.Close()
 	go func() { done <- srv.Serve(ln) }()
@@ -248,5 +272,70 @@ func run() error {
 		return nil
 	case err := <-done:
 		return err
+	}
+}
+
+// tailnet turns the address for other devices on or off. A running Voss reads it when it starts.
+func tailnet(data string, words []string) error {
+	port := "443"
+	switch {
+	case len(words) == 1 && words[0] == "off":
+		return local.WriteTailnet(data, "")
+	case len(words) == 2 && words[0] == "on":
+		port = words[1]
+	case len(words) != 1 || words[0] != "on":
+		return fmt.Errorf("usage: voss tailnet on [port] | off")
+	}
+	devices := &local.Tailnet{Port: port}
+	if err := devices.Find(context.Background()); err != nil {
+		return err
+	}
+	if err := local.WriteTailnet(data, port); err != nil {
+		return err
+	}
+	fmt.Println(devices.Origin.String())
+	return nil
+}
+
+// open keeps the tailnet address while Voss runs. Tailscale can start later than Voss, and end before it.
+func open(ctx context.Context, devices *local.Tailnet, handler func(target string) http.Handler, limits func(http.Handler) *http.Server) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Voss tailnet address unavailable:", err)
+		return
+	}
+	defer ln.Close()
+	target := "http://" + ln.Addr().String()
+	said := ""
+	for served := false; ctx.Err() == nil; {
+		err := error(nil)
+		if !served {
+			err = devices.Find(ctx)
+		}
+		if err == nil {
+			if !served {
+				served = true
+				srv := limits(handler(target))
+				defer srv.Close()
+				go srv.Serve(ln)
+			}
+			err = devices.Open(devices.Port, target)
+		}
+		if err == nil {
+			said = ""
+			fmt.Printf("Voss %s/  ·  on your other devices\n", devices.Origin.String())
+			select {
+			case <-ctx.Done():
+				return
+			case <-devices.Ended(devices.Port):
+			}
+		} else if said != err.Error() {
+			said = err.Error()
+			fmt.Fprintln(os.Stderr, "Voss tailnet address unavailable:", said)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(3 * time.Second):
+		}
 	}
 }

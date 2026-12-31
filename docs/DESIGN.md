@@ -61,6 +61,7 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | **Voss** | The personal environment that hosts babas, exposes tools and records invocations. The **host** mediates access. The **HUD** provides navigation. |
 | **Registry** | The mapping from names to installed code. A **scope** selects a personal collection or registered **project**, optionally a Git **worktree**. |
 | **Grant** | Authority for a caller to access a particular operation or resource within a boundary. A browser grant admits a browser profile to an instance. |
+| **Device** | A computer or phone that is signed in to the person's Tailscale account. Each one opens the same instance at one **tailnet address**. |
 | **Audit** | The record of observed invocations and their outcomes. **Diagnostics** makes that evidence available to authorized people and agents. |
 | **Thread** | One conversation with an agent, in whichever harness ran it. Its harness owns the record. |
 | **Problem** | Failures of the same kind, gathered with their days and their threads or invocations. |

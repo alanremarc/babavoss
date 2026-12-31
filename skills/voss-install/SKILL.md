@@ -1,7 +1,8 @@
 ---
 name: voss-install
 description: >-
-  Use when asked to install Baba Voss, update Voss, fix startup, configure local HTTPS, register a project or uninstall
+  Use when asked to install Baba Voss, update Voss, fix startup, configure local HTTPS, open Voss on another
+  computer or a phone, register a project or uninstall
   the personal player on macOS or Linux. For opening a view use voss. For legacy sessions use babavoss-sessions.
 ---
 
@@ -22,6 +23,11 @@ description: >-
 
 - **Opting into HTTPS or renewing its certificate** → [HTTPS guide](references/https.md) and [listener setup](scripts/https.sh)
 - **Boundary:** Installing trust requires a separate explicit decision. Keep private keys local and leave existing trust stores untouched during ordinary setup.
+
+## When the person wants Voss on another computer or a phone
+
+- **Opening it on their devices through Tailscale** → [devices](references/devices.md)
+- **Boundary:** Every device of the login gets full access. Turn it on only after the person agreed to that.
 
 ## When an instance already exists
 

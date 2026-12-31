@@ -71,33 +71,3 @@ func decision(platform, button string, err error) (domain.Decision, error) {
 	}
 	return domain.Deny, errors.New("desktop approval unavailable")
 }
-
-const chooseFolderScript = `try
-  return POSIX path of (choose folder with prompt "Choose a trusted project folder for Voss")
-on error number -128
-  return ""
-end try`
-
-func chooseFolder(ctx context.Context) (string, error) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "linux":
-		cmd = exec.CommandContext(ctx, "zenity", "--file-selection", "--directory", "--title=Choose a trusted project folder for Voss")
-	case "darwin":
-		cmd = exec.CommandContext(ctx, "osascript", "-e", chooseFolderScript)
-	default:
-		return "", errors.New("Folder selection is unavailable on this desktop")
-	}
-	out, err := cmd.Output()
-	if ctx.Err() != nil {
-		return "", errors.New("Folder selection timed out. Try again.")
-	}
-	if err != nil {
-		var exit *exec.ExitError
-		if runtime.GOOS == "linux" && errors.As(err, &exit) && exit.ExitCode() == 1 && !strings.Contains(strings.ToLower(string(exit.Stderr)), "open display") {
-			return "", nil
-		}
-		return "", errors.New("Couldn’t open the folder chooser on the host desktop")
-	}
-	return strings.TrimSuffix(string(out), "\n"), nil
-}

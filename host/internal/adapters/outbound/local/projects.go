@@ -1,4 +1,4 @@
-// Home registers only a folder selected on the host desktop, without changing its contents.
+// Home lists the folders of this machine and registers the chosen one, without changing its contents.
 package local
 
 import (
@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,18 +25,58 @@ type pendingProject struct {
 var separator = regexp.MustCompile("[^a-z0-9]+")
 var busyProject = errors.New("Finish the open project selection first")
 
-func (a *Apps) ChooseProject(ctx context.Context) (*domain.ProjectChoice, error) {
+func (a *Apps) Folder(path string) (*domain.Folder, error) {
+	if path == "" {
+		path = a.likelyFolder()
+	}
+	if !filepath.IsAbs(path) {
+		return nil, errors.New("Expected a complete path")
+	}
+	path = filepath.Clean(path)
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, errors.New("This folder can’t be read")
+	}
+	list := &domain.Folder{Path: path, Folders: []domain.Subfolder{}}
+	if parent := filepath.Dir(path); parent != path {
+		list.Parent = parent
+	}
+	for _, entry := range entries {
+		// A link to a folder counts as one.
+		inside := filepath.Join(path, entry.Name())
+		if info, err := os.Stat(inside); strings.HasPrefix(entry.Name(), ".") || err != nil || !info.IsDir() {
+			continue
+		}
+		project := slices.ContainsFunc(packageFolders, func(part string) bool {
+			info, err := os.Stat(filepath.Join(inside, part))
+			return err == nil && info.IsDir()
+		})
+		list.Folders = append(list.Folders, domain.Subfolder{Name: entry.Name(), Project: project})
+	}
+	slices.SortStableFunc(list.Folders, func(a, b domain.Subfolder) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return list, nil
+}
+
+// likelyFolder is the one around a registered project, or the home of the person.
+func (a *Apps) likelyFolder() string {
+	projects := a.Projects()
+	for _, name := range slices.Sorted(maps.Keys(projects)) {
+		if root, err := filepath.EvalSymlinks(a.projectRoot(projects[name])); err == nil && filepath.IsAbs(root) {
+			return filepath.Dir(root)
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return home
+}
+
+func (a *Apps) ChooseProject(ctx context.Context, folder string) (*domain.ProjectChoice, error) {
 	if !a.selectionMu.TryLock() {
 		return nil, busyProject
 	}
 	defer a.selectionMu.Unlock()
 	a.pending = nil
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	folder, err := chooseFolder(ctx)
-	if err != nil || folder == "" {
-		return nil, err
-	}
 	return a.previewProject(ctx, folder)
 }
 

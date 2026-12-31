@@ -26,7 +26,7 @@ The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.invoke(name, input, 
 
 | Baba | Access and identity |
 | --- | --- |
-| Home | Registry and personal library, selected folder lookup, native folder choice and registration, release status and personal view actions |
+| Home | Registry and personal library, folders of the machine, project registration, release status and personal view actions |
 | Diagnostics | Problems from agent threads and invocation history, agents' notes, single calls, and explicit retention changes. |
 | Promptware | Tracked Markdown in the selected checkout, plus links from skills to their babas. A linked worktree changes the source files while the registered code stays fixed. |
 

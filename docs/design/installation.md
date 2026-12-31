@@ -39,6 +39,24 @@ The private `https/` directory contains `address`, `cert.pem` and `key.pem`. Vos
 
 Each origin checks its own host and origin headers and has separate grants, cookies and asset handles. HTTPS cookies are Secure and host-only. Changing origin requires separate browser authorization. Both endpoints share the desktop's pending request slot. Relative pins resolve against the active origin.
 
+## Other devices
+
+One instance serves every device of its person. With the tailnet address on, Voss is also reachable at `https://<machine>.<tailnet>.ts.net`, on the machine it runs on too, so one link opens the same view everywhere. The `tailnet` file in the data directory turns it on and holds its port. `voss origin` and `voss list` then prefer this address. The loopback addresses keep working as before.
+
+```text
+Device ── https, tailnet only ──→ tailscaled ── loopback ──→ Voss ──→ HUD, babas, tools
+                                  names the caller            └─────→ a preview on 127.0.0.1:<port>
+```
+
+| Question | Contract |
+| --- | --- |
+| Who gets in? | Tailscale names the login behind each request, and replaces a name that the request brought itself. The login that owns the machine is admitted, with everything a local browser may do. Any other login, and a tagged machine, is refused. |
+| What does it replace? | The desktop dialog, the comparison number, the cookie and Lock. A device leaves by being removed from the tailnet. |
+| Who can reach it? | Devices of the tailnet. Nothing is published to the internet. The name of the machine appears in the public log of its certificate. |
+| How long does it last? | Voss holds each address open as a foreground `tailscale serve`. It ends with Voss and leaves no configuration behind. Voss opens it again after Tailscale was away. |
+
+A tool answers with the loopback address of a preview, whoever asks. For a device, Voss replaces it in the answer when it is the start of a text and the package may show that address through `origins`. The replacement has the same port at the tailnet address. Voss passes its requests on to the preview, which sees its own loopback host and origin. Pictures, sounds, videos, pages and web sockets take the same way.
+
 ## Release status
 
 A release pairs a platform-specific `voss-<os>-<arch>` binary with `checksums.txt`. The binary includes the HUD, SDK, Home and bundled skills. The installer stages the runtime and matching skills, activates them and checks the supervised process against its health response. Failed activation restores the prior installation.

@@ -29,6 +29,8 @@ declare const vossPage: {
   /** Comes with the address of a checkout. */
   checkouts?: Checkout[]
   position: unknown
+  /** The page is at the tailnet address, where the device opens Voss and there is nothing to lock. */
+  device: boolean
   port: Promise<MessagePort>
   /** Ends the wait for the first view. */
   show: () => void
@@ -233,6 +235,7 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
   })
   /** What Home asks for beyond a baba. */
   async function serveHome(op: "read" | "write", name: string, value: unknown) {
+    if (op === "read" && name === "folder") return run(name, { value })
     if (op === "write" && (name === "chooseProject" || name === "addProject")) return run(name, { value })
     if (op === "read" && name === "environment") {
       const env = await run<Directory & { apps: Baba[] }>("resource", { name })
@@ -382,7 +385,7 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
                   run: () => navigate(signal.url),
                 }))
               : []),
-            { label: "Lock Voss", icon: LockKeyhole, divider: true, run: lock },
+            ...(vossPage.device ? [] : [{ label: "Lock Voss", icon: LockKeyhole, divider: true, run: lock }]),
           ]}
         />
       )}

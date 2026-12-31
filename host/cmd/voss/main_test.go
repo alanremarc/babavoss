@@ -37,7 +37,7 @@ func TestPrivateBrowser(t *testing.T) {
 	}
 	defer db.Close()
 	p := &player.Player{Applications: apps, Data: db, Version: "1.0.0+dev"}
-	h := web.Handler(p, hud.Files, url.URL{Scheme: "http", Host: "example.com"}, "private", (&player.Access{Store: db}).At(""))
+	h := web.Handler(p, hud.Files, url.URL{Scheme: "http", Host: "example.com"}, "private", (&player.Access{Store: db}).At(""), nil)
 	for route, want := range map[string]int{
 		"/": 200, "/settings": 200, "/personal": 200, "/sample": 200,
 		"/sample/list?q=a&q=b": 200, "/sample/work/list": 404,

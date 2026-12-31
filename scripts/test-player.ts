@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert"
 import { Database } from "bun:sqlite"
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { chromium } from "playwright-core"
 import { buildTools } from "./build-tools.ts"
 import { testBrowserHome } from "./test-https.ts"
@@ -14,9 +14,6 @@ const dialog = process.platform === "darwin" ? "osascript" : "zenity"
 await writeFile(
   join(data, dialog),
   `#!/bin/sh
-case "$*" in
-  *--file-selection*|*"choose folder"*) cat "$BABAVOSS_DATA/folder"; exit 0 ;;
-esac
 printf '%s' "$*" > "$BABAVOSS_DATA/prompt"
 case "$(cat "$BABAVOSS_DATA/choice")" in
   remember) echo "Always allow"; if [ "$0" = "$BABAVOSS_DATA/zenity" ]; then exit 1; fi ;;
@@ -841,10 +838,24 @@ try {
     const brief = join(folder, "skills", "editorial", "babas", "brief")
     await mkdir(brief, { recursive: true })
     await writeFile(join(brief, "index.html"), '<script src="/_/sdk.js"></script><body>Studio brief</body>')
-    const chooser = join(data, "folder")
-    await writeFile(chooser, folder)
     const addProject = projects.getByRole("button", { name: "Add project" })
     const registration = baba.getByRole("dialog", { name: "Add project" })
+    /** Walks from where the list begins to a folder that holds babas. */
+    async function chooseFolder(wanted: string) {
+      wanted = await realpath(wanted)
+      const place = registration.locator("[data-folder^='/']")
+      for (;;) {
+        const at = (await place.getAttribute("data-folder"))!
+        if (at === wanted) break
+        const inside = wanted.startsWith(at === "/" ? at : at + "/")
+        const next = inside ? wanted.slice(at === "/" ? 1 : at.length + 1).split("/")[0]! : ""
+        if (inside) await registration.locator(`[data-object="${next}"]`).click()
+        else await registration.getByRole("button", { name: "Folder above" }).click()
+        await registration.locator(`[data-folder="${inside ? join(at, next) : dirname(at)}"]`).waitFor()
+      }
+      await registration.getByRole("button", { name: "Choose this folder" }).click()
+      await registration.getByRole("button", { name: "Change" }).waitFor()
+    }
     const projectName = registration.getByLabel("Project name")
     const confirmProject = registration.getByRole("button", { name: "Add project" })
     await finder.fill("review/copy")
@@ -867,8 +878,13 @@ try {
     await page.waitForURL("**/studio-1@proofs")
     await page.setViewportSize({ width: 1280, height: 720 })
     await choose("All babas")
-    await writeFile(chooser, linkedFolder)
     await addProject.click()
+    // The search and the list keep their heights in a column, so the whole dialog stays in sight.
+    const search = registration.locator("label", { has: page.locator("#find-folder") })
+    await registration.locator("[data-folder^='/']").waitFor()
+    assert.equal((await search.boundingBox())!.height, 32)
+    assert(await registration.evaluate((e) => e.scrollHeight <= e.clientHeight))
+    await chooseFolder(linkedFolder)
     await registration.getByRole("button", { name: "Open project" }).click()
     await page.waitForURL("**/studio-1@proofs")
     await across.waitFor()
@@ -878,8 +894,8 @@ try {
     await finder.press("Escape")
     await across.waitFor()
     await choose("All babas")
-    await writeFile(chooser, folder)
     await addProject.click()
+    await chooseFolder(folder)
     assert.equal(await projectName.inputValue(), "brand-studio")
     await registration.getByText("1 baba").waitFor()
     await registration.getByRole("button", { name: "Cancel" }).click()
@@ -887,6 +903,7 @@ try {
     await page.setViewportSize({ width: 390, height: 720 })
     await baba.getByRole("button", { name: "Choose project · All babas" }).click()
     await addProject.click()
+    await chooseFolder(folder)
     await projectName.fill("personal")
     assert(await confirmProject.isDisabled())
     await projectName.fill("studio-1")
@@ -902,6 +919,7 @@ try {
     await page.waitForURL("**/editorial")
     await page.setViewportSize({ width: 1280, height: 720 })
     await addProject.click()
+    await chooseFolder(folder)
     await registration.getByRole("button", { name: "Open project" }).click()
     await registration.waitFor({ state: "detached" })
     assert.deepEqual(

@@ -1,7 +1,19 @@
-// Home reviews a native folder selection and confirms its public project name.
-import { useEffect, useState } from "react"
-import { FolderOpen, LoaderCircle } from "lucide-react"
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Input, voss } from "voss"
+// Home walks through the folders of the machine that Voss runs on, and confirms the public name of the chosen project.
+import { useEffect, useRef, useState } from "react"
+import { ArrowUp, Folder, FolderOpen, Package } from "lucide-react"
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Input,
+  Row,
+  Rows,
+  Scroll,
+  SearchField,
+  voss,
+} from "voss"
 
 interface Choice {
   selection?: string
@@ -9,6 +21,12 @@ interface Choice {
   name: string
   count: number
   existing?: boolean
+}
+
+interface Listed {
+  path: string
+  parent?: string
+  folders: { name: string; project?: boolean }[]
 }
 
 interface Props {
@@ -22,24 +40,39 @@ export function AddProject({ projects, close, done }: Props) {
   const [name, setName] = useState("")
   const [error, setError] = useState("")
   const [saving, setSaving] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let current = true
-    voss.host.write<Choice | null>("chooseProject", null).then(
-      (result) => {
-        if (!current) return
-        if (!result) return close()
-        setName(result.name)
-        setChoice(result)
-      },
-      (e: Error) => {
-        if (current) setError(e.message)
-      }
-    )
-    return () => {
-      current = false
+  const [listed, setListed] = useState<Listed>()
+  const [find, setFind] = useState("")
+  /** Only the last folder asked for counts. */
+  const asked = useRef(0)
+
+  async function ask<T>(answer: Promise<T>, take: (value: T) => void) {
+    const n = ++asked.current
+    setError("")
+    try {
+      const value = await answer
+      if (n === asked.current) take(value)
+    } catch (e) {
+      if (n === asked.current) setError(e instanceof Error ? e.message : "This folder can’t be read")
     }
-  }, [attempt])
+  }
+  const go = (path: string) =>
+    ask(voss.host.read<Listed>("folder", path), (value) => {
+      setListed(value)
+      setFind("")
+    })
+  const choose = (path: string) =>
+    ask(voss.host.write<Choice>("chooseProject", path), (value) => {
+      setName(value.name)
+      setChoice(value)
+    })
+  useEffect(() => {
+    void go("")
+    return () => void asked.current++
+  }, [])
+
+  const inside = (name: string) => (listed!.path === "/" ? "" : listed!.path) + "/" + name
+  const wanted = find.trim().toLowerCase()
+  const folders = (listed?.folders ?? []).filter((f) => f.name.toLowerCase().includes(wanted))
 
   let issue = ""
   if (choice && !choice.existing) {
@@ -64,7 +97,6 @@ export function AddProject({ projects, close, done }: Props) {
   function chooseAgain() {
     setChoice(undefined)
     setError("")
-    setAttempt((n) => n + 1)
   }
 
   return (
@@ -74,16 +106,26 @@ export function AddProject({ projects, close, done }: Props) {
         if (!open && !saving) close()
       }}
     >
-      <DialogContent showCloseButton={false} className="gap-3 p-4 sm:max-w-[380px]">
+      <DialogContent
+        showCloseButton={false}
+        className="gap-3 p-4 sm:max-w-[380px]"
+        aria-describedby={choice ? undefined : ""}
+        onOpenAutoFocus={(e) => {
+          // On a phone the keyboard would take the room of the list.
+          if (matchMedia("(pointer: coarse)").matches) return
+          e.preventDefault()
+          document.getElementById("find-folder")?.focus()
+        }}
+      >
         <div className="space-y-1">
           <DialogTitle className="text-lg font-semibold tracking-tight">Add project</DialogTitle>
-          <DialogDescription>
-            {choice?.existing
-              ? "This folder is already in Home."
-              : choice
-                ? "Only add projects you trust. Voss can run their babas."
-                : "Choose a project folder on the host desktop."}
-          </DialogDescription>
+          {choice && (
+            <DialogDescription>
+              {choice.existing
+                ? "This folder is already in Home."
+                : "Only add projects you trust. Voss can run their babas."}
+            </DialogDescription>
+          )}
         </div>
         {choice ? (
           <div className="flex min-w-0 flex-col gap-3">
@@ -93,7 +135,7 @@ export function AddProject({ projects, close, done }: Props) {
                 <p className="truncate font-medium" title={choice.folder}>
                   {choice.folder.split("/").pop()}
                 </p>
-                <p className="truncate text-xs text-muted-foreground" title={choice.folder} dir="rtl">
+                <p className="truncate text-left text-xs text-muted-foreground" title={choice.folder} dir="rtl">
                   <bdi>{choice.folder}</bdi>
                 </p>
               </div>
@@ -146,25 +188,50 @@ export function AddProject({ projects, close, done }: Props) {
             </div>
           </div>
         ) : (
-          <>
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                hint="Folder above"
+                disabled={!listed?.parent}
+                onClick={() => void go(listed!.parent!)}
+              >
+                <ArrowUp />
+              </Button>
+              <p className="min-w-0 flex-1 truncate font-medium" title={listed?.path} data-folder={listed?.path}>
+                {listed && (listed.path.split("/").pop() || "/")}
+              </p>
+            </div>
+            <SearchField search={find} onSearch={setFind} placeholder="Find a folder" searchID="find-folder" />
+            <Scroll key={listed?.path} className="h-72 max-h-[45dvh] flex-none">
+              <Rows empty={listed ? (wanted ? "No folder has this name" : "No folders in here") : undefined}>
+                {folders.map((f) => (
+                  <Row
+                    key={f.name}
+                    id={f.name}
+                    title={f.name}
+                    icon={f.project ? Package : Folder}
+                    value={f.project ? "Project" : undefined}
+                    onOpen={() => void go(inside(f.name))}
+                  />
+                ))}
+              </Rows>
+            </Scroll>
             {error && (
               <p role="alert" className="text-destructive">
                 {error}
               </p>
             )}
             <div className="flex items-center justify-end gap-1">
-              {!error && (
-                <LoaderCircle
-                  aria-label="Choosing folder"
-                  className="mr-auto size-4 animate-spin text-muted-foreground"
-                />
-              )}
               <Button variant="ghost" onClick={close}>
-                {error ? "Cancel" : "Close"}
+                Cancel
               </Button>
-              {error && <Button onClick={chooseAgain}>Choose folder</Button>}
+              <Button disabled={!listed} onClick={() => void choose(listed!.path)}>
+                Choose this folder
+              </Button>
             </div>
-          </>
+          </div>
         )}
       </DialogContent>
     </Dialog>

@@ -110,12 +110,19 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 		}
 		project, tree, _ := strings.Cut(strings.TrimPrefix(r.URL, "/"), "@")
 		return p.ProjectFolder(ctx, project, tree)
-	case "chooseProject", "addProject":
+	case "folder", "chooseProject", "addProject":
 		if id != domain.HomeID {
 			return nil, errors.New("Only Home can register a project")
 		}
-		if r.Op == "chooseProject" {
-			return p.ChooseProject(ctx)
+		if r.Op != "addProject" {
+			var path string
+			if json.Unmarshal(r.Value, &path) != nil {
+				return nil, errors.New("Expected a folder")
+			}
+			if r.Op == "folder" {
+				return p.Folder(path)
+			}
+			return p.ChooseProject(ctx, path)
 		}
 		var project struct{ Selection, Name string }
 		if json.Unmarshal(r.Value, &project) != nil || project.Selection == "" {

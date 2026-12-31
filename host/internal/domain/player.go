@@ -46,6 +46,19 @@ type Baba struct {
 	Watches  bool        `json:"watches,omitempty"`
 }
 
+// Folder is a directory of the machine that Voss runs on, with the directories in it.
+type Folder struct {
+	Path    string      `json:"path"`
+	Parent  string      `json:"parent,omitempty"`
+	Folders []Subfolder `json:"folders"`
+}
+
+type Subfolder struct {
+	Name string `json:"name"`
+	// Project says that it can hold babas.
+	Project bool `json:"project,omitempty"`
+}
+
 type ProjectChoice struct {
 	Selection string `json:"selection,omitempty"`
 	Folder    string `json:"folder"`

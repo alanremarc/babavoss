@@ -22,6 +22,10 @@ The default second address is `https://voss.localhost:8443/`. The original HTTP 
 
 For a development checkout, the [same configuration](docs/design/installation.md#optional-local-https) lives under the private data directory. Use a private `https/` directory (0700), the `address` file containing `voss.localhost:8443`, `cert.pem` and `key.pem` (0600). Run `./dist/voss check-https .local/voss/https` to validate the pair. Restart the checkout service and check browser trust independently. Keep the CA key outside Voss.
 
+## On your other devices
+
+With Tailscale on both, Voss opens on your other computers and your phone. Ask your agent to **open Voss on my devices**, or run `voss tailnet on` and restart Voss. It prints one address for all of them. Your Tailscale login lets you in, so there is no number to compare. [What this means](docs/design/installation.md#other-devices).
+
 ## Run this checkout
 
 From the repository root with Go 1.27.5+ and Bun 1.4+ installed, run
@@ -44,7 +48,7 @@ Hold the floating avatar, drag to an open view and release to switch to it. Drag
 
 Right-click the avatar or a view, or press **Shift+F10** for actions on it, including **Lock Voss**. The arrow keys move the avatar while it has focus. An open baba stays loaded until you close it, unsaved edits included. Returning after 30 seconds refreshes older reads in place. Use **Refresh** for an immediate read.
 
-The root opens the built-in Baba Voss application at `/`. Use **+** beside **Projects** to choose a trusted folder on the host desktop. Select a folder containing `skills/`, `.agents/skills/` or `examples/`, review its name and baba count, then choose **Add project**. The project is available immediately. Choose a project to see its babas, pins and recent views. Search long project lists by name. On narrow screens, tap the current project to switch. Open `/babavoss`, `/personal` or `/settings`. Each baba has a short link such as `/babavoss/promptware`. Settings shows the running version and checks GitHub for a compatible release. Choose a baba to open it, or the arrow on its row to browse its views.
+The root opens the built-in Baba Voss application at `/`. Use **+** beside **Projects** to choose a trusted folder of the computer that Voss runs on. Select a folder containing `skills/`, `.agents/skills/` or `examples/`, review its name and baba count, then choose **Add project**. The project is available immediately. Choose a project to see its babas, pins and recent views. Search long project lists by name. On narrow screens, tap the current project to switch. Open `/babavoss`, `/personal` or `/settings`. Each baba has a short link such as `/babavoss/promptware`. Settings shows the running version and checks GitHub for a compatible release. Choose a baba to open it, or the arrow on its row to browse its views.
 
 ## Try a round trip
 

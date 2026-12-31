@@ -44,7 +44,7 @@ func TestDesktopAccess(t *testing.T) {
 			t.Fatal(e)
 		}
 		core := &player.Player{Applications: apps, Data: db}
-		return web.Handler(core, hud.Files, url.URL{Scheme: "http", Host: "example.com"}, "", (&player.Access{Dialog: prompt, Store: db}).At("")), db
+		return web.Handler(core, hud.Files, url.URL{Scheme: "http", Host: "example.com"}, "", (&player.Access{Dialog: prompt, Store: db}).At(""), nil), db
 	}
 	server, store := open()
 	const origin = "http://example.com"
@@ -147,7 +147,7 @@ func TestHTTPSOriginIsolation(t *testing.T) {
 	})}
 	endpoint := url.URL{Scheme: "https", Host: "voss.localhost:8443"}
 	secure := gate.At(endpoint.String())
-	server := web.Handler(core, hud.Files, endpoint, "", secure)
+	server := web.Handler(core, hud.Files, endpoint, "", secure, nil)
 	call := func(host, origin, serverName string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest("POST", endpoint.String()+"/_/access", nil)
