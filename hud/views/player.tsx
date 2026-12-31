@@ -76,7 +76,6 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
     if (app) setStack((old) => activate(old, url))
   }, [app, url])
   useLayoutEffect(() => sessionStorage.setItem(stackKey, JSON.stringify(stack)), [stack])
-  useLayoutEffect(() => bridge.current?.sync(), [url])
   useEffect(() => {
     const names = [title, app?.title, app?.worktree?.name, "Baba Voss"]
     document.title = [...new Set(names.filter(Boolean))].join(" · ")
@@ -188,6 +187,8 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
   const changed = useEffectEvent(() => {
     setInfo({ title: "" })
     setUrl(here())
+    // Back can come before the last change is drawn. The address is then what was drawn before, and only the baba is behind.
+    bridge.current?.sync()
   })
   const handle = useEffectEvent(async (m: BridgeMessage) => {
     switch (m.op) {
@@ -204,10 +205,7 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
         })
         return true
       case "update":
-        if (changeFrame(m.patch, m.replace)) {
-          bridge.current?.sync()
-          changed()
-        }
+        if (changeFrame(m.patch, m.replace)) changed()
         return
       case "open": {
         const target = new URL(m.url, location.href)

@@ -1080,6 +1080,20 @@ try {
     await page.waitForURL(/promptware[?]type=SKILL.md/)
     assert.equal(await baba.locator("#type").count(), 0)
     await baba.getByRole("button", { name: "Show all promptware" }).waitFor()
+    // Back comes before the change is drawn.
+    await page.evaluate(async () => {
+      const before = location.href
+      history.pushState = function (...change) {
+        delete (history as Partial<History>).pushState
+        history.pushState(...change)
+        queueMicrotask(() => {
+          history.replaceState(history.state, "", before)
+          window.dispatchEvent(new PopStateEvent("popstate"))
+        })
+      }
+      await window.voss.frame.update({ type: null, file: "examples/repository/SKILL.md" })
+    })
+    await baba.getByRole("button", { name: "Show all promptware" }).waitFor()
     await contents.click()
     await baba.locator("#outline button").nth(1).click()
     await page.waitForURL((url) => url.searchParams.has("line"))
