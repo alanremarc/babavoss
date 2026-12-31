@@ -32,7 +32,9 @@ func Command(ctx context.Context, origin url.URL, words []string, w io.Writer) e
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Voss", "1")
-	res, err := http.DefaultClient.Do(req)
+	// The words go to the machine that was named and no further, so a redirect is an answer and not a way on.
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("No Voss answers at %s. It needs voss tailnet on there, and Tailscale connected on both machines.", origin.String())
 	}

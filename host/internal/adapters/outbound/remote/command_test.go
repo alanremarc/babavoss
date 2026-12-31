@@ -50,3 +50,19 @@ func TestCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCommandStaysAtTheMachine(t *testing.T) {
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the words of a command went on to another address")
+	}))
+	defer elsewhere.Close()
+	there := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.URL+"/_/command", http.StatusTemporaryRedirect)
+	}))
+	defer there.Close()
+	origin, _ := url.Parse(there.URL)
+	var printed bytes.Buffer
+	if err := Command(t.Context(), *origin, []string{"tools"}, &printed); err == nil || !strings.Contains(err.Error(), "refused") || printed.Len() != 0 {
+		t.Fatal(printed.String(), err)
+	}
+}
