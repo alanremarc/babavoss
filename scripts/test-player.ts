@@ -1255,24 +1255,33 @@ try {
         width: bar.right - bar.left - 48,
         height: bar.bottom - bar.top - 8,
       }
-      const still = await page.screenshot({ clip })
       // The content passes under the tools, and nothing of it shines through.
       const passed = await tools(scope, 400)
       assert(passed.under > 0 && passed.onTop, name)
       assert.deepEqual(passed.bar, bar)
-      const paint = (color: string) =>
-        scope.evaluate((scope, color) => {
-          const body = scope.matches("[data-tools-body]")
-            ? scope
-            : scope.querySelector<HTMLElement>("[data-tools-body]")!
-          body.style.background = color
-        }, color)
-      await paint("rgb(255 0 0)")
-      const over = await page.screenshot({ clip })
-      await paint("")
-      // An icon that is drawn again can differ by a shade at its edge.
-      const far = await apart(still, over)
+      // Only the color under the tools changes between two pictures. Where text is smoothed by subpixel, a scroll alone
+      // would draw the text of the tools in another way.
+      const paint = (color: string, opacity: string) =>
+        scope.locator("[data-tools-overlay]").evaluate(
+          (bar, [color, opacity]) => {
+            bar.style.opacity = opacity
+            bar.parentElement!.style.background = color
+          },
+          [color, opacity] as const
+        )
+      const through = async (opacity: string) => {
+        await paint("rgb(255 0 0)", opacity)
+        const red = await page.screenshot({ clip })
+        await paint("rgb(0 255 255)", opacity)
+        const far = await apart(red, await page.screenshot({ clip }))
+        await paint("", "")
+        return far
+      }
+      const far = await through("")
       assert(far <= 8, name + " is opaque, and differs by " + far)
+      // The same pictures tell when a twentieth of that color shines through.
+      const faint = await through("0.95")
+      assert(faint > 8, name + " at 0.95 lets its content through, and differs by " + faint)
     }
     // The keys bring a row out from under the tools.
     await scenes.focus()
