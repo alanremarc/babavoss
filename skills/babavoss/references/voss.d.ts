@@ -714,24 +714,30 @@ declare module "voss" {
   /** Does one thing on a click. */
   export function Button(props: ButtonProps): JSX.Element
 
+  interface Option<T extends string> {
+    readonly value: T
+    readonly label: string
+    /** Stands before the label, for people and other things known by their look. */
+    readonly picture?: string
+    /** Any CSS color, as a dot before the label, where the thing has its own color elsewhere. */
+    readonly color?: string
+  }
   export interface SelectProps<T extends string> {
     label: string
     value: T
-    options: readonly {
-      readonly value: T
-      readonly label: string
-      /** Stands before the label, for people and other things known by their look. */
-      readonly picture?: string
-      /** Any CSS color, as a dot before the label, where the thing has its own color elsewhere. */
-      readonly color?: string
-    }[]
+    options: readonly Option<T>[]
     onChange: (next: T) => void
+    /**
+     * Offers to create an option when none has what was typed. It gets the words without space around them, makes the
+     * option and chooses it. When it returns the promise of a tool, a refusal is shown in the corner of the work.
+     */
+    onCreate?: (name: string) => unknown
     /** Without a surface until hovered, for a choice inside a line of text. */
     quiet?: boolean
     disabled?: boolean
     className?: string
   }
-  /** One choice out of several, shown on demand. */
+  /** One choice out of several, shown on demand and found by typing. */
   export function Select<T extends string>(props: SelectProps<T>): JSX.Element
 
   export interface SegmentedOption<T extends string> {
@@ -981,7 +987,7 @@ declare module "voss" {
     value?: ReactNode
     /** A dot that says how things stand with it. */
     mark?: DotMark
-    /** Told on hover after the title, such as the last thing that was said about it. */
+    /** Told on hover, such as the last thing that was said about it. */
     hint?: string
     /** Steps back, such as a hidden file or a finished ticket. */
     quiet?: boolean

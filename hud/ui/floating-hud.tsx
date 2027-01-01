@@ -8,6 +8,7 @@ import { isModifiedClick } from "../core/keys.ts"
 import type { View } from "../core/library.ts"
 import { arrange, opensLeft, placeStack } from "../core/stack-place.ts"
 import { Mark } from "./mark.tsx"
+import { runNames } from "./run-names.ts"
 import { cn } from "./cn.ts"
 
 // The corner under a baba's leading column, which ends with room for it.
@@ -152,6 +153,7 @@ const Stack = memo(
               return (
                 <ActionMenu key={home ? app.id : entry.url} actions={() => actions(active ? undefined : entry)}>
                   <div
+                    data-row={held ? undefined : ""}
                     data-aimed={entry.url === aimed || undefined}
                     className={cn(
                       "group/row relative flex h-(--row) items-center rounded-md ring-inset has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-ring",
@@ -378,6 +380,7 @@ export function FloatingHUD(props: Props) {
     drag?: { x: number; y: number; position: Position }
   } | null>(null)
   useEffect(() => () => window.clearTimeout(hold.current?.timer), [])
+  useEffect(() => runNames(root.current!.getRootNode() as Document | ShadowRoot), [])
   function point(x: number, y: number) {
     const link = aim(root.current!, x, y)
     if (link?.ariaCurrent !== "page") hold.current!.left = true

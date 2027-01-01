@@ -17,6 +17,7 @@ import type { Icon, MenuAction } from "./menu.tsx"
 import { bring, inSight } from "./scroll-fade.ts"
 import { finding } from "./find.ts"
 import { useSelection } from "./selection-menu.tsx"
+import { besideRun } from "./run-names.ts"
 import { besideName, nameFirst } from "./surface.ts"
 import { useWindow } from "./window.ts"
 
@@ -29,7 +30,7 @@ export interface TreeItem {
   value?: ReactNode
   /** A dot that says how things stand with it. */
   mark?: DotMark
-  /** Told on hover after the title, such as the last thing that was said about it. */
+  /** Told on hover, such as the last thing that was said about it. */
   hint?: string
   /** Steps back, such as a hidden file or a finished ticket. */
   quiet?: boolean
@@ -288,7 +289,7 @@ export function Tree({
             aria-expanded={item.items && open}
             aria-selected={item.id === selected}
             data-object={item.id}
-            title={[item.title, item.hint].filter(Boolean).join("\n")}
+            title={besideRun(item.title, item.hint)}
             onClick={() => choose(line)}
             className={cn(
               "absolute inset-x-0 flex cursor-pointer items-center gap-1.5 rounded-lg pr-2.5 text-base not-aria-selected:data-over:bg-muted hover:bg-muted aria-selected:bg-accent aria-selected:font-medium",

@@ -104,16 +104,27 @@
   to { --fade-end: 0px; }
 }
 
-/* Words that do not fit fade out at their end. The scroll range says whether they fit, so whole words stay sharp. */
+/* Words that do not fit fade out at their end. The scroll range says whether they fit, so whole words stay sharp.
+   `runNames` scrolls them in a list, and then they also fade at their start until their end is there. */
+@property --cut-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cut-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @utility truncate {
+  --across: to right;
+  /* As in `scroll-fade`: no mask without a scroll range. */
+  --scrolls: initial;
   overflow: hidden;
   white-space: nowrap;
   /* Tailwind brings its own `truncate`, whose dots would stand in the fade. */
   text-overflow: clip !important;
-  animation: cut-line 1ms both;
-  animation-timeline: scroll(self inline);
+  mask-image: var(--scrolls) linear-gradient(var(--across), transparent, black min(var(--cut-start), 60%) calc(100% - min(var(--cut-end), 60%)), transparent);
 
-  &:dir(rtl) { --cut: to right; }
+  @supports (animation-timeline: scroll()) {
+    animation: cut-start 1ms linear both, cut-end 1ms linear both;
+    animation-timeline: scroll(self inline);
+    /* The end is always whole at the start, also when less than the fade is missing. */
+    animation-range: 0px min(1.75rem, 100%), max(0px, 100% - 1.75rem) 100%;
+  }
+  &:dir(rtl) { --across: to left; }
 }
 @utility truncate-2 {
   max-height: 2lh;
@@ -127,8 +138,14 @@
   /* The cross of an empty search field takes room though nobody sees it. */
   &:placeholder-shown::-webkit-search-cancel-button { display: none; }
 }
-@keyframes cut-line {
-  from, to { mask-image: linear-gradient(var(--cut, to left), transparent, black min(1.75rem, 60%)); }
+@keyframes cut-start {
+  from { --cut-start: 0px; }
+  to { --cut-start: 1.75rem; }
+}
+@keyframes cut-end {
+  from, to { --scrolls: ; }
+  from { --cut-end: 1.75rem; }
+  to { --cut-end: 0px; }
 }
 @keyframes cut-lines {
   from, to {

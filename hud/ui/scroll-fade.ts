@@ -1,13 +1,4 @@
-// What lies over a part that scrolls: its fade, its scrollbars, a toolbar, titles that stay.
-
-/** The mask of a part also covers its scrollbars, and CSS cannot ask how wide they are. A phone draws them over the content. */
-export function measureScrollbar() {
-  const probe = document.createElement("div")
-  probe.style.cssText = "position: absolute; visibility: hidden; overflow: scroll; scrollbar-width: thin"
-  document.body.append(probe)
-  document.documentElement.style.setProperty("--scrollbar", probe.offsetWidth - probe.clientWidth + "px")
-  probe.remove()
-}
+// What lies over a part that scrolls: its fade, a toolbar, titles that stay.
 
 /** The part of the screen where the content of a pane stands clear. `scroll-padding` holds what lies over each edge. */
 export function inSight(pane: Element) {

@@ -77,7 +77,7 @@ Diagnostics is built this way.
 }) },
 ```
 
-- When the side leads through one of several collections, such as a course, choose it with a `Select` in `scope`. It stands over the side in place of the title. The title itself leads nowhere, so give the overview a row.
+- When the side leads through one of several collections, such as a course, choose it with a `Select` in `scope`. It stands over the side in place of the title, and the person finds the collection by typing. Give it `onCreate` only where a new one can be made from a name alone: make it there and choose it. The title itself leads nowhere, so give the overview a row.
 - A side can be 200 px narrow. Long names fade out by themselves, and the `value` of a row goes first. Give every option of a `Segmented` in the side an `icon`, because only the chosen one keeps its word there.
 - The object as a whole, such as an overview, is the next level with `home: true`. It stands beside the side while nothing is chosen. Give it a field and a row in the side, because a narrow screen shows the side first.
 

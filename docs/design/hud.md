@@ -19,6 +19,17 @@ Home is the built-in baba with identity `voss/home`. It works with an empty regi
 
 Home is a [`Split`](babas-and-sdk.md#layouts). Its side holds global search, personal and project locations, Settings and linked worktrees. On narrow screens a chooser beside the search replaces the side. The bar over the content names the selected place, its branch and its path. The host resolves the path separately from public addresses.
 
+The chooser opens with a field over the same rows as the side, at the selected place. Its button stays marked while it is open. With a fine pointer the field has the focus, on touch it waits for a tap.
+
+| In the chooser | Result |
+| --- | --- |
+| Arrow keys in the empty field | The focus goes to the selected place, then from row to row. Typing leads back to the field. |
+| Type | The closest matches by name, project and branch replace the rows, Settings among them. A worktree shows its project. The first match is marked and the focus stays in the field. |
+| Arrow keys while matches are shown | Mark another match, from the last on to the first. |
+| Enter | Open the marked match like a click on its link, with Ctrl, ⌘ or Shift too. Without a match nothing happens. |
+| No match | **Add project** starts the registration, without the typed text. |
+| Escape | Close and forget the typed text. The button gets the focus. Keys that compose a character belong to the input method. |
+
 The content pane starts with open work and ends with what is installed.
 
 | Group | Contents |
@@ -31,6 +42,8 @@ The content pane starts with open work and ends with what is installed.
 Selecting a baba opens it. A separate control on its row leads to its pinned, named and recent views. An empty group is absent.
 
 Search spans locations, including other worktrees. The group holding the closest match comes first, and the best match leads each group. The selected project wins between equal names. A named or recent view matches on its own title. Clearing the query restores the selection. Search text stays local.
+
+The field of this search is a combobox over the groups in the content pane, and nothing opens over them. Each group is a region with a grid, and each row of it holds the link and the button beside it. The focus stays in the field while the arrows mark a row, and Enter opens the marked one. A query marks its best match, and the field and the marked row then get an outline. While the pane holds something else, such as Settings, or nothing matches, the field is collapsed and refers to nothing.
 
 A project registration starts with a choice among the folders of the machine, which Home lists in the page. The host returns a preview and a temporary selection ID. Confirmation registers that directory under a unique name. Cancellation leaves the registry unchanged. Selecting an existing registration or known worktree reuses its address.
 

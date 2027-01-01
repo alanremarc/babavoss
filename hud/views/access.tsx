@@ -5,6 +5,7 @@ import { ArrowRight, LoaderCircle } from "lucide-react"
 import { message } from "../core/failures.ts"
 import { request } from "../adapters/player.ts"
 import { followAppearance } from "../ui/appearance.ts"
+import { followScrollbars } from "../ui/scrollbars.ts"
 import { Button } from "../ui/button.tsx"
 import { Hints } from "../ui/controls.tsx"
 import { Input } from "../ui/input.tsx"
@@ -147,6 +148,7 @@ function Access() {
 }
 
 followAppearance()
+followScrollbars()
 createRoot(document.getElementById("root")!).render(
   <Hints>
     <Access />

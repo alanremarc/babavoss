@@ -210,7 +210,7 @@ await writeFile(
   join(stagePackage, "babas", "reel", "main.tsx"),
   `// A Studio whose side, work and inspector are each longer than the screen and have tools of their own.
 import { Button, Input, List, Outline, Properties, Row, Rows, SearchField, Studio, Toolbar, Tree, field, mount, update, useFrame } from "voss"
-const many = (word: string) => Array.from({ length: 60 }, (_, i) => ({ id: word[0]!.toLowerCase() + (i + 1), title: word + " " + (i + 1) }))
+const many = (word: string) => Array.from({ length: 60 }, (_, i) => ({ id: word[0]!.toLowerCase() + (i + 1), title: word + " " + (i + 1) + (i === 1 ? " along the whole length of the harbor wall" : "") }))
 const found = (word: string, query: string) => many(word).filter((one) => one.title.includes(query))
 function Reel() {
   const frame = useFrame()
@@ -359,6 +359,91 @@ try {
     /** Whether a part that scrolls fades at its start and at its end, at a place from 0 to 1. */
     const fades = async (pane: ReturnType<typeof page.locator>, across: boolean, place: number) =>
       (await contrast(pane, { across, place })).map((far) => far > 8)
+    /** The largest difference between two pictures of one size, in one color of one pixel. */
+    const apart = (one: Buffer, other: Buffer) =>
+      page.evaluate(
+        async (shots) => {
+          const [a, b] = await Promise.all(
+            shots.map(async (shot) => {
+              const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))]))
+              const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!
+              canvas.drawImage(image, 0, 0)
+              return canvas.getImageData(0, 0, image.width, image.height).data
+            })
+          )
+          return a!.reduce((far, value, i) => Math.max(far, Math.abs(value - b![i]!)), 0)
+        },
+        [one.toString("base64"), other.toString("base64")]
+      )
+    /** How the scrollbar of a part looks: whether anything is drawn in its room, and at the two ends of that room. */
+    const scrollbar = async (pane: ReturnType<typeof page.locator>, across: boolean) => {
+      const clip = await pane.evaluate((pane: HTMLElement, across) => {
+        const { left, top, right, bottom } = pane.getBoundingClientRect()
+        const room = (across ? pane.offsetHeight - pane.clientHeight : pane.offsetWidth - pane.clientWidth) || 8
+        return across
+          ? { x: left, y: bottom - room, width: right - left, height: room }
+          : { x: right - room, y: top, width: room, height: bottom - top }
+      }, across)
+      const shot = (await page.screenshot({ clip })).toString("base64")
+      return page.evaluate(
+        async ({ across, shot }) => {
+          const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))]))
+          const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!
+          canvas.drawImage(image, 0, 0)
+          const long = across ? image.width : image.height
+          // The outermost pixels can belong in part to what stands beside it.
+          const drawn = (from: number, to: number) => {
+            const wide = (across ? image.height : image.width) - 2
+            const { data } = across
+              ? canvas.getImageData(from, 1, to - from, wide)
+              : canvas.getImageData(1, from, wide, to - from)
+            return [0, 1, 2].some((channel) => {
+              const all = data.filter((_, i) => i % 4 === channel)
+              return Math.max(...all) - Math.min(...all) > 6
+            })
+          }
+          return { shown: drawn(1, long - 1), ends: drawn(1, 12) || drawn(long - 12, long - 1) }
+        },
+        { across, shot }
+      )
+    }
+    /** Where the name of a row starts in it. */
+    const nameAt = (row: ReturnType<typeof page.locator>) =>
+      row.evaluate(async (row) => {
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        const name = document.createRange()
+        name.selectNodeContents(document.createTreeWalker(row, NodeFilter.SHOW_TEXT).nextNode()!)
+        return name.getBoundingClientRect().left - row.getBoundingClientRect().left
+      })
+    /**
+     * Follows the name of a row from where it rests, for a number of turns or for `time`. It turns when it goes, when it
+     * comes back and when it goes again. Says when it first went and how far.
+     */
+    const follow = (row: ReturnType<typeof page.locator>, rest: number, until: { turns: number } | { time: number }) =>
+      row.evaluate(
+        async (row, { rest, until }) => {
+          const started = performance.now()
+          // `last` is the farthest place since it turned.
+          let [began, far, turns, last] = [0, 0, 0, rest]
+          for (;;) {
+            await new Promise(requestAnimationFrame)
+            const passed = performance.now() - started
+            const name = document.createRange()
+            name.selectNodeContents(document.createTreeWalker(row, NodeFilter.SHOW_TEXT).nextNode()!)
+            const at = name.getBoundingClientRect().left - row.getBoundingClientRect().left
+            far = Math.max(far, Math.abs(at - rest))
+            const gone = turns % 2 === 1
+            if (gone ? at > last + 4 : at < last - 4) {
+              began ||= passed
+              turns++
+              last = at
+            } else last = gone ? Math.min(last, at) : Math.max(last, at)
+            if ("time" in until ? passed > until.time : turns >= until.turns) return { began, far }
+            if (passed > 15000) throw Error("The name stays, turns: " + turns)
+          }
+        },
+        { rest, until }
+      )
     /** Measures in one step, once the layout has settled, the tools over a part and what lies under them. */
     const tools = (scope: ReturnType<typeof page.locator>, scrollTo?: number) =>
       scope.evaluate(async (scope, scrollTo) => {
@@ -1098,7 +1183,19 @@ try {
       const passed = await tools(scope, 400)
       assert(passed.under > 0 && passed.onTop, name)
       assert.deepEqual(passed.bar, bar)
-      assert((await page.screenshot({ clip })).equals(still), name + " is opaque")
+      const paint = (color: string) =>
+        scope.evaluate((scope, color) => {
+          const body = scope.matches("[data-tools-body]")
+            ? scope
+            : scope.querySelector<HTMLElement>("[data-tools-body]")!
+          body.style.background = color
+        }, color)
+      await paint("rgb(255 0 0)")
+      const over = await page.screenshot({ clip })
+      await paint("")
+      // An icon that is drawn again can differ by a shade at its edge.
+      const far = await apart(still, over)
+      assert(far <= 8, name + " is opaque, and differs by " + far)
     }
     // The keys bring a row out from under the tools.
     await scenes.focus()
@@ -1137,8 +1234,31 @@ try {
       const [passing] = await contrast(pane, { place: 0.5, start })
       assert(resting! < 32 && passing! > 64, name + " fades from " + resting + " to " + passing)
     }
-    // Each part folds its tools on its own and keeps them so. A search goes on, in sight and with a way to end it.
     await page.reload()
+    // A name without room goes by while the pointer stays on its row, again and again. It is back as soon as the pointer
+    // leaves. A name with room stands still, and so do all of them for who wants less motion.
+    for (const [scope, long, short, turns] of [
+      [side, "s2", "s3", 3],
+      [inspector, "r2", "r3", 1],
+    ] as const) {
+      const row = scope.locator(`[data-object=${long}]`)
+      const whole = scope.locator(`[data-object=${short}]`)
+      await page.mouse.move(0, 0)
+      const rest = await nameAt(row)
+      await row.hover()
+      const { began } = await follow(row, rest, { turns })
+      await page.mouse.move(0, 0)
+      assert(Math.abs((await nameAt(row)) - rest) < 1, long + " is back")
+      const wholeRest = await nameAt(whole)
+      await whole.hover()
+      assert((await follow(whole, wholeRest, { time: began * 1.5 })).far < 1, short + " stands still")
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await row.hover()
+      assert((await follow(row, rest, { time: began * 1.5 })).far < 1, long + " stands still with less motion")
+      await page.emulateMedia({ reducedMotion: null })
+      await page.mouse.move(0, 0)
+    }
+    // Each part folds its tools on its own and keeps them so. A search goes on, in sight and with a way to end it.
     const tell = (action: "Hide" | "Show", name: string) =>
       studio.getByRole("button", { name: `${action} ${name} tools`, exact: true })
     for (const [scope, name, search, query, other] of [
@@ -1284,9 +1404,85 @@ try {
     await baba.getByRole("radio", { name: "All" }).click()
     await baba.getByRole("radio", { name: "All", checked: true }).waitFor()
     await part("select")
-    await baba.getByRole("combobox", { name: "Track" }).click()
-    await baba.getByRole("option", { name: "None" }).click()
-    await baba.getByRole("combobox", { name: "Track" }).getByText("None").waitFor()
+    const track = baba.getByRole("combobox", { name: "Track" })
+    const format = baba.getByRole("combobox", { name: "Format" })
+    const options = baba.getByRole("option")
+    const find = baba.locator("input:focus")
+    const closes = async (select: typeof track, chosen: string) => {
+      await options.first().waitFor({ state: "detached" })
+      await select.and(baba.locator(":focus")).waitFor()
+      await select.getByText(chosen, { exact: true }).waitFor()
+    }
+    /** How it looks by itself, without the pointer on it. */
+    const look = async (select: typeof track) => {
+      await page.mouse.move(0, 0)
+      return select.evaluate(async (select) => {
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        for (const a of select.getAnimations()) if (a.timeline instanceof DocumentTimeline) a.finish()
+        const { backgroundColor, borderTopColor, boxShadow } = getComputedStyle(select)
+        return [backgroundColor, borderTopColor, boxShadow]
+      })
+    }
+    const resting = await look(track)
+    await track.click()
+    await find.waitFor()
+    assert.equal(await track.getAttribute("aria-expanded"), "true")
+    assert.notDeepEqual(await look(track), resting)
+    await options.filter({ hasText: "None" }).click()
+    await closes(track, "None")
+    await page.mouse.move(0, 0)
+    // Words narrow it, in any case. Escape leaves the choice as it was, and the next time all of it is there again.
+    await track.press("Enter")
+    await find.fill("mus")
+    await options.filter({ hasText: "Voice" }).waitFor({ state: "detached" })
+    assert.deepEqual(await options.allInnerTexts(), ["Music"])
+    await page.keyboard.press("Escape")
+    await closes(track, "None")
+    await track.press("Enter")
+    await options.filter({ hasText: "Voice" }).waitFor()
+    assert.equal(await options.count(), 3)
+    await find.fill("mus")
+    await options.filter({ hasText: "Voice" }).waitFor({ state: "detached" })
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Enter")
+    await closes(track, "Music")
+    // A letter typed on the button is the first one of the search.
+    await page.keyboard.press("v")
+    await find.waitFor()
+    assert.equal(await find.inputValue(), "v")
+    await page.keyboard.press("Escape")
+    await closes(track, "Music")
+    // What is not there can be made where the baba allows it, without the spaces around it. Enter goes to the offer first
+    // and takes it with the second press.
+    await track.press("Enter")
+    await find.fill("   ")
+    await options.filter({ hasText: "Voice" }).waitFor()
+    assert.equal(await options.count(), 3)
+    await find.fill(" voice ")
+    await options.filter({ hasText: "Music" }).waitFor({ state: "detached" })
+    assert.deepEqual(await options.allInnerTexts(), ["Voice"])
+    await find.fill("  Foley  ")
+    const create = options.filter({ hasText: "Foley" })
+    await create.waitFor()
+    assert.equal(await options.count(), 1)
+    await page.keyboard.press("Enter")
+    assert(await create.isVisible())
+    await track.getByText("Music", { exact: true }).waitFor()
+    await page.keyboard.press("Enter")
+    await closes(track, "Foley")
+    await track.press("Enter")
+    await baba.getByRole("option", { name: "Foley", exact: true }).waitFor()
+    assert.equal(await options.count(), 4)
+    await page.keyboard.press("Escape")
+    await closes(track, "Foley")
+    await format.press("Enter")
+    await find.fill("Foley")
+    await baba.getByRole("status").getByText("Nothing found").waitFor()
+    assert.equal(await options.count(), 0)
+    await page.keyboard.press("Enter")
+    await format.getByText("ProRes 422", { exact: true }).waitFor()
+    await page.keyboard.press("Escape")
+    await closes(format, "ProRes 422")
     // What scrolls fades only where there is more, and not once all of it fits.
     await part("scroll")
     const takesPanes = baba.locator(".pane", { has: page.getByText("Take 1", { exact: true }) })
@@ -1294,6 +1490,42 @@ try {
       [takesPanes.nth(1), false],
       [takesPanes.nth(2), true],
     ] as const) {
+      // Its scrollbar is there while it scrolls and while the pointer is on it, and not while the pointer is elsewhere
+      // in the part. It has no arrows.
+      const seen = async (shown: boolean, meanwhile = async () => {}) => {
+        const end = performance.now() + 15000
+        for (;;) {
+          await meanwhile()
+          const bar = await scrollbar(pane, across)
+          if (bar.shown === shown) return bar
+          assert(performance.now() < end, `The scrollbar ${shown ? "does not show" : "stays"}, across: ${across}`)
+        }
+      }
+      const { left, top, right, bottom } = await edges(pane)
+      const middle = [(left + right) / 2, (top + bottom) / 2] as const
+      await page.mouse.move(...middle)
+      await seen(false)
+      let step = 12
+      let scrolled = 0
+      await seen(true, async () => {
+        scrolled = performance.now()
+        step = -step
+        await page.mouse.wheel(across ? step : 0, across ? 0 : step)
+      })
+      await seen(false)
+      const idle = performance.now() - scrolled
+      await pane.evaluate((pane, across) => {
+        if (across) pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2
+        else pane.scrollTop = (pane.scrollHeight - pane.clientHeight) / 2
+      }, across)
+      await seen(false)
+      await page.mouse.move(across ? middle[0] : right - 4, across ? bottom - 4 : middle[1])
+      assert(!(await seen(true)).ends, "The scrollbar has arrows, across: " + across)
+      // It stays longer than it does after scrolling.
+      for (const end = performance.now() + idle * 1.5; performance.now() < end;)
+        assert((await scrollbar(pane, across)).shown, "The scrollbar leaves the pointer, across: " + across)
+      await page.mouse.move(...middle)
+      await seen(false)
       assert.deepEqual(await fades(pane, across, 0), [false, true])
       assert.deepEqual(await fades(pane, across, 0.5), [true, true])
       assert.deepEqual(await fades(pane, across, 1), [true, false])
@@ -1358,7 +1590,7 @@ try {
     await page.goBack()
     await baba.locator("article [aria-current]").getByText("Packing list").waitFor()
     await page.goto(origin)
-    const finder = baba.getByRole("searchbox", { name: "Find a view" })
+    const finder = baba.getByRole("combobox", { name: "Find a view" })
     await finder.waitFor()
     const apps = baba.getByRole("region", { name: "Babas", exact: true })
     const openBaba = async (name: string) => apps.getByRole("button", { name: "Views of " + name, exact: true }).click()
@@ -1505,7 +1737,26 @@ try {
     await page.waitForURL("**/studio-2")
     await baba.getByRole("button", { name: "Choose project · studio-2" }).waitFor()
     assert.equal(await notes.getAttribute("href"), "/studio-2/notes")
+    // Typing narrows the projects. What is not there leads to the folders, and Enter opens the one that is left.
+    const chooser = baba.getByRole("dialog", { name: "Choose project" })
+    const findPlace = chooser.getByRole("combobox")
     await baba.getByRole("button", { name: "Choose project · studio-2" }).click()
+    await findPlace.fill("no such project")
+    await chooser.getByText("No matching project").waitFor()
+    await chooser.getByRole("button", { name: "Add project" }).click()
+    await chooser.waitFor({ state: "detached" })
+    await registration.getByRole("button", { name: "Choose this folder" }).waitFor()
+    await page.keyboard.press("Escape")
+    await registration.waitFor({ state: "detached" })
+    await baba.getByRole("button", { name: "Choose project · studio-2" }).click()
+    await findPlace.fill("studio-17")
+    const match = chooser.getByRole("option", { name: "studio-17", exact: true })
+    await match.waitFor()
+    assert.equal(await chooser.getByRole("option").count(), 1)
+    assert.equal(await findPlace.getAttribute("aria-activedescendant"), await match.getAttribute("id"))
+    await findPlace.press("Enter")
+    await page.waitForURL("**/studio-17")
+    await baba.getByRole("button", { name: "Choose project · studio-17" }).click()
     await choose("empty")
     await page.waitForURL("**/empty")
     await baba.getByText("No babas installed").waitFor()
@@ -1589,6 +1840,19 @@ try {
     const callsAvatar = await avatar(callsView)
     assert.equal(await callsView.getAttribute("href"), "/" + basename(process.cwd()) + "/diagnostics?view=calls")
     assert.deepEqual(await bounds(finder), searchBox)
+    // The field names its lists, one for each group, and the view in one of them that Enter opens.
+    await callsView.waitFor()
+    const { lists, opens } = await finder.evaluate((field) => {
+      const controlled = (field.getAttribute("aria-controls") ?? "").split(/\s+/).filter(Boolean)
+      const active = document.getElementById(field.getAttribute("aria-activedescendant") ?? "")
+      return {
+        lists: controlled.map((id) => document.getElementById(id)?.contains(active)),
+        opens: active?.querySelector("a")?.getAttribute("href"),
+      }
+    })
+    assert(!lists.includes(undefined), "The field names a list that is not there")
+    assert.equal(lists.filter(Boolean).length, 1)
+    assert.equal(opens, await callsView.getAttribute("href"))
     await finder.press("Enter")
     await page.waitForURL(/diagnostics[?]view=calls/)
     await page.locator('#switch[aria-label*="Voss calls"]').waitFor()

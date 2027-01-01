@@ -7,10 +7,11 @@ import { restoreTrees } from "./views/folds.ts"
 import { restorePanels } from "./views/panels.ts"
 import { ActionSearch } from "./ui/action-search.tsx"
 import { followAppearance } from "./ui/appearance.ts"
-import { measureScrollbar } from "./ui/scroll-fade.ts"
+import { followScrollbars } from "./ui/scrollbars.ts"
 import { Hints } from "./ui/controls.tsx"
 import { Safe } from "./ui/layout.tsx"
 import { leavePanels } from "./ui/leave.ts"
+import { runNames } from "./ui/run-names.ts"
 import { Corner } from "./ui/notices.tsx"
 import { Asking } from "./ui/perform.tsx"
 
@@ -82,8 +83,9 @@ const page = [
 /** Shows the baba once Voss is ready, in the palette of the desktop. */
 export function mount(view: ReactNode) {
   followAppearance()
-  measureScrollbar()
+  followScrollbars()
   leavePanels()
+  runNames()
   const root = createRoot(document.getElementById("root")!)
   void voss.ready
     .then(() => Promise.all([restorePanels(), restoreTrees()]))

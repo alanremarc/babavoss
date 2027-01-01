@@ -14,6 +14,7 @@ import { RowsMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { Leave } from "./return.ts"
 import { bring, inSight, past } from "./scroll-fade.ts"
+import { besideRun } from "./run-names.ts"
 import { besideName, nameFirst } from "./surface.ts"
 
 /** The arrows walk through the rows of the part around them. */
@@ -220,8 +221,9 @@ export function Row(props: RowProps) {
   useLayoutEffect(() => {
     if (selected && follow?.current) bringIntoView(place.current!, layout === "Transcript")
   }, [selected, follow, layout])
+  const named = !dense && layout !== "Strip"
   const content = pictures ? (
-    <PictureRow {...props} named={!dense && layout !== "Strip"} />
+    <PictureRow {...props} named={named} />
   ) : layout === "Transcript" ? (
     <PassageRow {...props} />
   ) : (
@@ -242,6 +244,7 @@ export function Row(props: RowProps) {
     return (
       <div
         ref={place as RefObject<HTMLDivElement>}
+        data-row=""
         aria-current={selected || undefined}
         className={cn(look, "select-text")}
       >
@@ -253,7 +256,13 @@ export function Row(props: RowProps) {
       ref={place as RefObject<HTMLButtonElement>}
       type="button"
       data-object={id}
-      title={pictures ? [props.title, props.detail].filter(Boolean).join("\n") : undefined}
+      title={
+        !pictures
+          ? undefined
+          : named
+            ? besideRun(props.title, props.detail)
+            : [props.title, props.detail].filter(Boolean).join("\n")
+      }
       aria-current={selected || undefined}
       aria-pressed={pressed}
       aria-expanded={open}
@@ -334,7 +343,7 @@ function LineRow({
         <span className={besideName}>
           <span
             className={cn(nameFirst, selected && "font-medium", value === undefined && "in-data-over:pr-5")}
-            title={title}
+            title={besideRun(title)}
           >
             {title}
           </span>
@@ -351,7 +360,7 @@ function LineRow({
               selected && "font-medium",
               value === undefined && dense && "in-data-over:pr-5"
             )}
-            title={title}
+            title={dense && !long ? besideRun(title) : title}
           >
             {title}
           </span>

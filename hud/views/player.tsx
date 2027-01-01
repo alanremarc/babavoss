@@ -18,6 +18,7 @@ import { Button } from "../ui/button.tsx"
 import { FloatingHUD, positionOf } from "../ui/floating-hud.tsx"
 import { Hints } from "../ui/controls.tsx"
 import { drawIn } from "../ui/layer.ts"
+import { followScrollbars } from "../ui/scrollbars.ts"
 import type { MenuAction } from "../ui/menu.tsx"
 import { viewMenu, type ViewAction } from "../ui/view-picker.tsx"
 import { PinPanel, type PinTarget } from "./pin-panel.tsx"
@@ -436,6 +437,7 @@ function mount(port?: MessagePort) {
   }
   drawIn(layer)
   followAppearance(place)
+  followScrollbars(root, place)
   createRoot(content).render(
     <Hints>
       <Player port={port} root={root} />

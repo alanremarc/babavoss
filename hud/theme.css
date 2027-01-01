@@ -152,7 +152,49 @@
   * {
     @apply border-border outline-ring/50;
     scrollbar-width: thin;
+    scrollbar-color: var(--thumb-idle, color-mix(in oklch, var(--foreground) 18%, transparent)) transparent;
+  }
+  /* `followScrollbars` sets this, and hides the thumbs of all others. Without it they stay. */
+  [data-bars] {
     scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+  }
+  /* The standard properties cannot take the arrows away, and turn these off. A touch screen keeps its own bars. */
+  @supports selector(::-webkit-scrollbar) {
+    @media (hover: hover) and (pointer: fine) {
+      *,
+      [data-bars] {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+      }
+      ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+        background: transparent;
+      }
+      ::-webkit-scrollbar-button {
+        display: none;
+      }
+      ::-webkit-scrollbar-track,
+      ::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        min-width: 32px;
+        min-height: 32px;
+        border: 3px solid transparent;
+        border-radius: 5px;
+        background-clip: content-box;
+        background-color: var(--thumb-idle, color-mix(in oklch, var(--foreground) 18%, transparent));
+      }
+      [data-bars]::-webkit-scrollbar-thumb {
+        background-color: color-mix(in oklch, var(--foreground) 18%, transparent);
+      }
+      /* A drag can leave the strip and hold still. */
+      ::-webkit-scrollbar-thumb:hover,
+      ::-webkit-scrollbar-thumb:active {
+        background-color: color-mix(in oklch, var(--foreground) 32%, transparent);
+      }
+    }
   }
   html,
   body,
