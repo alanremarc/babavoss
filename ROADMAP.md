@@ -21,13 +21,15 @@ Voss retains credentials, authorization, scope resolution and invocation evidenc
 | 3 · Generated interfaces | CLI help, flags, JSON results and typed browser calls derive from the same contract. No browser is required for CLI use. |
 | 4 · Promptware | The repository skill supplies Promptware's operations, presentation metadata and observer binding. The CLI, reader and pin refresh use the same tools across checkouts. |
 | 5 · Diagnostics | A Diagnostics baba and CLI investigate shared evidence from agent threads, notes and invocations, with separate grants and retention controls. |
-| 6 · Remaining babas | Migrate Repository pulse with its workflow runs, then Asombro. Preserve read limits, encrypted revisions and stale-write checks. Remove each superseded host handler. |
+| 6 · Remaining babas | Repository pulse with its workflow runs, then Asombro, work through tools of their own. Read limits, encrypted revisions and stale-write checks hold in the sources they use. Each superseded host handler is gone. |
 | 7 · Optional supervision | Correlate invocations with managed processes, limits, lifecycle events and redacted diagnostics. Tools still own domain semantics and external jobs. |
 | 8 · Optional MCP | Selected operations can be offered to compatible harnesses through another adapter to the same runtime. |
 
 ## Current delivery · phases 1–6
 
-The [current player](docs/design/monorepo.md) serves three skill babas, Promptware, Diagnostics and the Design system. The CLI, reader and pin observer share Promptware tools across worktrees. Repository pulse and Asombro proved the GitHub and sealed sources, then left the checkout. Both sources remain available to a skill.
+The [current player](docs/design/monorepo.md) serves three skill babas, Promptware, Diagnostics and the Design system. The CLI, reader and pin observer share Promptware tools across worktrees. Phase 6 ended with Repository pulse and Asombro outside the checkout: they proved the GitHub and sealed sources, which remain available to a skill.
+
+Beyond the phases, one instance serves the [other devices](docs/design/installation.md#other-devices) of its person, and runs commands that another of their machines sends.
 
 [Diagnostics](examples/diagnostics/SKILL.md) correlates a failure ID with its caller, operation, version and scope. The inspector and CLI share project history. Separate grants protect reads and retention changes. History defaults to 1,000 calls per scope, with no request or response bodies. It also gathers recurring failures from the agent threads in T3 Code, across harnesses, and the notes agents leave.
 

@@ -47,8 +47,9 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | Term | Meaning |
 | --- | --- |
 | **Skill** | A directory rooted at `SKILL.md`. It carries domain knowledge and can include tools and babas. |
+| **Package** | The installed folder of a skill, or of babas alone, as Voss reads it. Its name comes first in the names of its tools. Its tools share one version, and a grant names that version. |
 | **Tool** | A named operation with a typed contract and an implementation. The contract describes inputs, results and the meaning of success. |
-| **Consequence** | What a tool does that its caller must know first: it costs money, cannot be undone or reaches other people. The tool declares it, and each client makes it visible. |
+| **Consequence** | What a tool does that its caller must know first: it costs money, cannot be undone or reaches other people. The tool declares it. A command has to name it, and the action of a baba that carries it shows it and asks first. |
 | **Invocation** | One attempt by a caller to use a tool in a scope. A longer operation may span many invocations. |
 | **Resource** | Something the work refers to or changes. Its owning system defines its identity, revisions and recovery. |
 | **Baba** | A human-facing web application. Its entrypoint is `main.tsx`, which Voss compiles, or a ready `index.html`. |
@@ -58,6 +59,8 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | **Action** | One thing the person can do to an object in a baba, declared once for its menu, button, key and the search. |
 | **Notice** | A short message in the corner of the work, for a long job, a lasting problem or a way back. |
 | **Framing** | The choice of perspective encoded in a URL. The decoded fields form a **frame**. A **view** is what the baba presents for that frame. |
+| **Pin** | A URL the person keeps under a name of their own. It outlives the tab and an unavailable target. |
+| **Observation** | What a view reports about itself: a title, and the conditions that need attention. The open baba describes it, or a read-only **observer** reads it for a pin. |
 | **Voss** | The personal environment that hosts babas, exposes tools and records invocations. The **host** mediates access. The **HUD** provides navigation. |
 | **Registry** | The mapping from names to installed code. A **scope** selects a personal collection or registered **project**, optionally a Git **worktree**. |
 | **Grant** | Authority for a caller to access a particular operation or resource within a boundary. A browser grant admits a browser profile to an instance. |

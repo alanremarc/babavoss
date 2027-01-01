@@ -4,11 +4,27 @@ Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z
 
 ## Unreleased
 
-**Voss on your other devices.** `voss tailnet on` gives it one address that opens on every computer and phone of your Tailscale login, without a prompt. Previews that run on the host open there too. Links from `voss list` then use that address.
+**Voss on your other devices.** `voss tailnet on` and a restart give it one address that opens on every computer and phone of your Tailscale login, without a prompt. Voss itself has to run on Linux. Previews that run on the host open there too. Links from `voss list` then use that address.
 
-**Commands from another machine.** `voss --at <machine>` runs a command at the Voss of another of your machines, as in `voss --at desk --project atlas tools`. The machine that asks needs the `voss` program and Tailscale, and no Voss of its own. The words for a consequence still come first: `voss --costs --at desk …`.
-
+- **Commands from another machine:** `voss --at <machine>` runs a command at the Voss of another of your machines, as in `voss --at desk --project atlas tools`. The machine that asks needs the `voss` program and Tailscale, and no Voss of its own. The words for a consequence still come first: `voss --costs --at desk …`.
+- **Your other instances:** `voss list` and the settings of Home link to each Voss that answers on your other machines.
 - **Add project** shows the folders in the page, so it works from another device as well. The window on the desktop is gone.
+- **The port of Voss stays its own:** no preview takes it over on your devices, also when it is the usual 443 that the address leaves out.
+- **Nothing stays open behind it:** when a Voss that you started by hand on Linux is killed or crashes, its address on your devices closes with it, and so do those of its previews.
+
+**One sheet for the open object.** Every baba on a page layout gets this without a change. The side leads to objects, and the open one lies beside it on a raised sheet with its header, work, inspector and dock.
+
+- **Toolbars float over what they act on:** the side, the work and the inspector each have a bar of their own, and the content scrolls under it. It is 36 px high, and 48 px on a touch screen. The arrow beside the title hides it, and each baba remembers that for each part. A search that is under way stays in sight and can be cleared there.
+- **Toolbars never wrap:** in a narrow place, controls that do not fit fold behind three dots and are listed there by name. Their keys and the action search go on working.
+- **Choices are found by typing:** a `Select` opens with a field over its options, and its button stays marked while it is open. On a narrow screen Home finds projects and worktrees the same way.
+- **Settings read as a short inspector:** a popover of settings has titled sections, with the names in one column and the values in the other.
+- **Scrolling is quieter:** content fades where there is more of it, and scrollbars show only while you scroll or point at them. A name that is cut runs through its row while the mouse rests on it, unless you asked for reduced motion.
+- **Trees:** a row has one icon, which also says whether it is open. The menu of the selected row also stands behind three dots in the bar.
+
+**For authors of babas.**
+
+- **Put `SearchField` and `Toolbar` directly into `top`, or into a fragment there.** In a component of your own they stay in place and do not float. What the search leaves behind, such as a chip for a filter, goes first into the content.
+- **New in the framework:** `onCreate` of a `Select` offers to make an option that is missing. A `Tree` takes a `FoldIcon`, two icons or one that turns, and `folderIcon` is the one for folders.
 
 ## 0.99.0
 

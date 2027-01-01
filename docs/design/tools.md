@@ -2,7 +2,7 @@
 
 # Typed tools and generated interfaces
 
-A tool declares an operation once. Voss derives the CLI command, help, browser binding and optional MCP tool from its contract. The following syntax illustrates the contract. The authoring library, schema format and transport encoding remain open.
+A tool declares an operation once. Voss derives the CLI command, help, browser binding and optional MCP tool from its contract. The following syntax illustrates the contract. What runs today is under [First implementation profile](#first-implementation-profile).
 
 ## One definition
 
@@ -76,7 +76,7 @@ voss --costs --project atlas media videos transcribe --path intro.mp4
 
 A command whose words differ from the declaration is not started, and nothing is recorded. The answer says what would happen and how the command begins. The words are therefore visible to whoever reads the command, and an agent harness can match them at its start. Voss asks nobody and grants nothing here. Permission for an agent is a matter of its harness.
 
-The document of a baba receives the declared consequences of its tools. Its [actions](babas-and-sdk.md#interaction) show them and ask first. A call from a baba is not checked for them.
+The document of a compiled baba receives the declared consequences of its tools. The baba hands each one to the [action](babas-and-sdk.md#interaction) that calls the tool, and that action shows it and asks first. Voss does not check a call from a baba for them, so a call without such an action starts without a question.
 
 ## Domain operations
 
@@ -98,6 +98,7 @@ A successful invocation returns the declared result. A failure carries a stable 
 | Unknown tool, denied access or invalid input | Voss did not start the implementation |
 | Domain refusal or revision conflict | The tool rejected the proposed change and can identify the relevant resource |
 | Confirmed completion | The operation delivered its declared result, which may be a reference to ongoing work |
+| Preview not opened on a device | The tool ran. Voss returns the reason in place of the result, without the address |
 | Lost reply after dispatch | The effect may be unknown. A source receipt or later read can resolve it |
 
 A retry is a new invocation. A tool can support a request key for deduplication. Voss cannot promise exactly-once effects across arbitrary systems. A CLI exit code, a browser exception and an MCP error all preserve this distinction.
@@ -114,7 +115,7 @@ The initial execution profile runs synchronous read-only JavaScript in a disposa
 
 The [repository declaration](../../examples/repository/tools/index.ts) produces `dist/tools.json` inside the package. The development build treats this checkout as trusted and writes an approval to `dist/grants/project/<area>/<package>.sha256` at the repository root. Personal and registered installations read `<data>/grants/<scope>/<area>/<package>.sha256` independently of the project. The area is `skills` or `examples`. The file contains the SHA-256 digest of the package JSON. Discovery occurs at startup and execution rechecks the digest. Each grant binds a scope, package location and digest. The package binds individual operations to the CLI, specific local babas and optional observer reads. A new version needs a new grant. The browser never supplies a scope override. The CLI uses the same invocation service directly against the local installation.
 
-Each authorized or rejected call records an attempt in the private store. The entry includes a generated ID, timestamp, interface, resolved caller and operation when known, version, scope, elapsed time and disposition. It contains neither request values nor results. Diagnostics browsing belongs to the next phase.
+Each authorized or rejected call records an attempt in the private store. The entry includes a generated ID, timestamp, interface, resolved caller and operation when known, version, scope, elapsed time and disposition. It contains neither request values nor results. [Diagnostics](diagnostics.md#local-implementation) reads these entries.
 
 ## Extended sources and effects
 

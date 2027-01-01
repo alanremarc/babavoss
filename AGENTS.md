@@ -28,13 +28,14 @@ Build inside-out. Never import from an outer ring or across peer adapters.
 | --- | --- | --- |
 | **0 Domain** (pure entities & rules, no I/O) | `host/internal/domain/`, `hud/contracts/` | nothing |
 | **1 Ports** (inbound & outbound interfaces) | `host/internal/ports/` (`babavoss.d.ts`) | 0 |
-| **2 Application** (session engine, view-ring, CAS) | `host/internal/app/`, `hud/core/` | 0, 1 |
-| **3 Adapters** (HTTP/SSE, CLI, SQLite, QuickJS, OS) | `host/internal/adapters/{inbound,outbound}/*/`, `hud/{adapters,ui,views}/` | 0, 1 (inbound `httpapi` may call `app` via inbound port) |
-| **4 Composition** (wiring only) | `host/cmd/babavoss/` | 0, 1, 2, 3 |
-| **5 Skills, examples & tests** | `skills/`, `.agents/skills/`, `examples/canvas/`, `scripts/`, `tests/` | babas use the browser SDK, legacy skills use the old bridge |
+| **2 Application** (player, session engine, view-ring, CAS) | `host/internal/app/`, `hud/core/` | 0, 1 |
+| **3 Adapters** (HTTP/SSE, CLI, SQLite, QuickJS, OS, screens) | `host/internal/adapters/{inbound,outbound}/<name>/`, `hud/{adapters,ui,views}/` | Go: 0, 1, and `app` only through a port. `hud/`: the direction below |
+| **4 Composition** (wiring only) | `host/cmd/{voss,babavoss}/`, the files directly in `hud/`, `hud/babas/` | 0, 1, 2, 3, and Go also the embedded files |
+| **Embedded files** (Go packages `hud` and `skills`) | `hud/embed.go`, `skills/embed.go` | nothing of the repository |
+| **5 Skills, examples & tests** | `skills/`, `.agents/skills/`, `examples/`, `scripts/`, `tests/` | babas use the browser SDK, legacy skills use the old bridge |
 
-- `adapters/inbound/cli/` never imports `app/` or `adapters/inbound/httpapi/`.
-- In `hud/`, dependency direction is strictly `contracts` → `core` → `adapters` & `ui` → `views`.
+- In `hud/`, each folder may import only those before it: `contracts` → `core` → `adapters` & `ui` (never each other) → `views` → files directly in `hud/` → `babas`.
+- `host/rings_test.go` and `tests/hud/rings.spec.ts` enforce this. A Go test file follows the ring of its package. If a test needs another ring, list the import with its reason in `known`.
 - Never track compiled bundles (`httpapi/dist/*`, `<skill>/dist/*`) or runtime state in git.
 
 ## Legacy session compatibility

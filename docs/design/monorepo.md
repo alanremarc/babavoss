@@ -7,7 +7,7 @@ Repository and Diagnostics provide [typed operations](tools.md#extended-sources-
 | Component | Current implementation |
 | --- | --- |
 | [Authoring](../../hud/contracts/tools.ts) | A package exports literal input and output types, source requirements, callers and synchronous handlers. |
-| [Build](../../scripts/build-tools.ts) | Bun emits a private package and a versioned client from the same definition. |
+| [Build](../../scripts/build-tools.ts) | Bun emits a private, versioned package. A baba takes the types of its client from the same definition. |
 | [Discovery](../../host/internal/adapters/outbound/local/skill_tools.go) | Approved packages contribute operations and optional baba metadata to a scope. |
 | [Invocation](../../host/internal/app/player/invoke.go) | The CLI, active baba and pin observer share authorization, validation and private evidence. |
 | [CLI](../../host/internal/adapters/inbound/player/cli.go) | The registry provides command names, field types, help and JSON results. |
