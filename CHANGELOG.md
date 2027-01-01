@@ -2,7 +2,7 @@
 
 Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
-## Unreleased
+## 0.100.0
 
 **Voss on your other devices.** `voss tailnet on` and a restart give it one address that opens on every computer and phone of your Tailscale login, without a prompt. Voss itself has to run on Linux. Previews that run on the host open there too. Links from `voss list` then use that address.
 
@@ -17,7 +17,7 @@ Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z
 - **Ask for access once more:** each browser does so at the new address, because earlier permissions no longer count. Links to `http://127.0.0.1:7788` lead there by themselves.
 - **Save your drafts before you update:** drafts and the list of open babas that a tab kept at the old address stay behind. Pins, recent views and saved work are kept.
 - **HTTPS and your other devices** keep their addresses and permissions.
-- **What it does not cover:** a program at another port gets the cookie if you open `voss.localhost` at that port, with HTTPS too. [All limits](docs/design/installation.md#local-address).
+- **Keep `voss.localhost` for Voss alone.** If you open another program under this name on a different port, it can receive the cookie too. See [local address limits](https://github.com/alanremarc/babavoss/blob/v0.100.0/docs/design/installation.md#local-address).
 
 **One sheet for the open object.** Every baba on a page layout gets this without a change. The side leads to objects, and the open one lies beside it on a raised sheet with its header, work, inspector and dock.
 
