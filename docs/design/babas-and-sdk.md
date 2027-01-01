@@ -86,6 +86,8 @@ Side, work and inspector are three **scopes**. Each has a title, and under it wh
 | Work | The level gives a `toolbar`, or `top` of its `List` or `Document` is a search or a toolbar | All of these in one bar, `actions` and refresh |
 | Inspector | `top` of its layout is a search or a toolbar | These and its `actions` |
 
+A bar is as high as its controls with 4 px around them: 36 px for controls of 28 px, and 48 px for those of 40 px on a touch screen. The first and the last control keep the same 4 px to its ends, and so do neighbors to each other, so a round button sits evenly in the round end. A `Toolbar` outside a layout has the same height. The room under a bar, the fade and the column titles follow from that height.
+
 A scope without a bar keeps its actions and refresh in its title line. A `SearchField` or a `Toolbar` counts when it is `top` itself or stands in a fragment there. Anything else in `top`, such as `FileTabs` or a `Segmented`, is no part of the bar and stays in its place above what scrolls. A layout inside another layout has no bar and keeps its `top` above its content.
 
 The room in the scope and the width of its controls alone decide which of two forms a scope has:

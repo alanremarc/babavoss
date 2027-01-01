@@ -61,16 +61,21 @@
 /* The focus on a title that stays must not scroll the rows under it. */
 [data-sticky] * { scroll-margin-top: -3rem; }
 
+/* A control in a toolbar, and the toolbar with the same room on all sides of it. */
+:root {
+  --tool: 1.75rem;
+  --toolbar: calc(var(--tool) + 0.5rem);
+
+  @media (pointer: coarse) { --tool: 2.5rem; }
+}
 /* A toolbar over a part: its height, and with the gap under it the room that the part leaves. One that is away is only measured and takes none. */
 [data-tools-body] {
   --bar: 0px;
   --tools: 0px;
 }
 [data-tools-body]:has(> [data-tools-overlay]:not([data-tools-away])) {
-  --bar: 2.5rem;
+  --bar: var(--toolbar);
   --tools: calc(var(--bar) + 0.375rem);
-
-  @media (pointer: coarse) { --bar: 3rem; }
 }
 /* Only under a bar that shows. Without one the part keeps the padding of its own. */
 [data-tools-body]:has(> [data-tools-overlay]:not([data-tools-away])) [data-tools-pad] { padding-block-start: var(--tools); }

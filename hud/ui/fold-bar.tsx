@@ -15,7 +15,7 @@ const SEARCH = 104
 /** One button alone would only give way to another one. */
 const BUTTON = 40
 const bar = { layout: "Bar" } as const
-const icons = "[&_[data-size=icon]]:size-7 [&_[data-size=icon]_svg]:size-3.5"
+const icons = "[&_[data-size=icon]]:size-(--tool) [&_[data-size=icon]_svg]:size-3.5"
 /** Folded, every control has a row of its own, and a button with only an icon says its name. */
 const list = cn(
   "flex flex-col items-stretch gap-0.5",
@@ -205,13 +205,16 @@ export function FoldBar({
         ref={frame}
         className={cn(
           "pointer-events-auto relative flex h-full items-center",
+          icons,
+          // The room between controls, and how far a toolbar reaches past its own. It needs some for the focus outline.
+          "[--between:0px] [--past:0px]",
           folded && !lead && "ml-auto w-fit",
           className,
           away && "invisible"
         )}
       >
         {lead && (
-          <div ref={name} className={cn("flex h-full min-w-0 flex-1 items-center gap-0.5", icons)}>
+          <div ref={name} className="flex h-full min-w-0 flex-1 items-center gap-0.5">
             {lead}
           </div>
         )}
@@ -220,7 +223,6 @@ export function FoldBar({
           ref={inHome}
           className={cn(
             "flex h-full items-center",
-            icons,
             folded ? "invisible absolute top-0 right-0" : !lead && "min-w-0 flex-1"
           )}
         />
@@ -231,7 +233,8 @@ export function FoldBar({
               listed
                 ? list
                 : cn(
-                    "flex w-max items-center [&_[role=toolbar]]:px-1",
+                    "flex w-max items-center gap-(--between) [&_[role=toolbar]]:-mx-(--past) [&_[role=toolbar]]:px-1",
+                    !!lead && "ps-(--between) empty:hidden",
                     // Alone in the line they take all of it, with the actions at its end.
                     !lead && !folded && "w-auto min-w-max grow [&>[role=toolbar]]:grow"
                   )
@@ -245,7 +248,11 @@ export function FoldBar({
           >
             <Bias value={bar}>
               {toolbar}
-              {!pinned && <div className={listed ? "contents" : "ml-auto flex items-center"}>{last}</div>}
+              {!pinned && (
+                <div className={listed ? "contents" : "ml-auto flex items-center gap-(--between) empty:hidden"}>
+                  {last}
+                </div>
+              )}
             </Bias>
           </div>,
           box
@@ -265,7 +272,7 @@ export function FoldBar({
           </Popover>
         )}
         {pinned && (
-          <div ref={end} className={cn("flex shrink-0 items-center", icons)}>
+          <div ref={end} className="flex shrink-0 items-center gap-(--between) ps-(--between) empty:hidden">
             <Bias value={bar}>{last}</Bias>
           </div>
         )}

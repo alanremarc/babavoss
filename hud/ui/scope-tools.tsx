@@ -196,10 +196,7 @@ export function ToolsOverlay({
       // It stays laid out, because its width says at any time whether the controls fit.
       data-tools-away={tools?.collapsed || tools?.folded ? "" : undefined}
       onFocusCapture={show}
-      className={cn(
-        "pointer-events-none absolute inset-x-1.5 top-0 z-20 flex h-10 pointer-coarse:h-12",
-        hidden && "invisible"
-      )}
+      className={cn("pointer-events-none absolute inset-x-1.5 top-0 z-20 flex h-(--toolbar)", hidden && "invisible")}
     >
       <FoldBar
         search={search}
@@ -212,7 +209,7 @@ export function ToolsOverlay({
         onFold={tools?.setFolded}
         hidden={tools?.collapsed}
         onHand={() => tools && (tools.handing.current = true)}
-        className="rounded-[1.25rem] bg-popover px-1 shadow-sm has-[input[type=search]:focus]:ring-1 has-[input[type=search]:focus]:ring-ring pointer-coarse:rounded-3xl [&_label:has(>[type=search])]:border-transparent! [&_label:has(>[type=search])]:bg-transparent! [&_label:has(>[type=search])]:px-2"
+        className="rounded-full bg-popover px-1 shadow-sm [--between:0.25rem] [--past:0.25rem] has-[input[type=search]:focus]:ring-1 has-[input[type=search]:focus]:ring-ring pointer-coarse:[&_[data-slot=button]]:min-h-(--tool) pointer-coarse:[&_[data-slot=input]]:h-(--tool) pointer-coarse:[&_[data-slot=segmented-item]]:h-[calc(var(--tool)-0.25rem)] [&_label:has(>[type=search])]:border-transparent! [&_label:has(>[type=search])]:bg-transparent! [&_label:has(>[type=search])]:px-2"
       />
     </div>
   )

@@ -193,7 +193,7 @@ function Cut() {
     { show: () => ({ title: "Harbor", scope: <Select label="Film" value="harbor" onChange={() => {}} options={[{ value: "harbor", label: "Harbor" }]} />,
       side: <Outline top={<><Input aria-label="Find" value={find} onChange={(e) => setFind(e.target.value)} /><Segmented label="Show" value="scenes" onChange={() => {}} options={[{ value: "scenes", label: "Scenes", icon: Film }, { value: "subtitles", label: "Subtitles", icon: Captions }, { value: "recordings", label: "Recordings", icon: Volume2 }]} /></>}><Tree id="cut" label="Scenes" empty="Nothing found" items={[{ id: "rope", title: "The rope" }, { id: "wall", title: "The long walk along the harbor wall", value: "16 shots of it" }].filter((s) => s.title.includes(find))} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
     { fields: ["scene"], leave: { shot: null }, show: () => ({ title: "The rope", detail: "loaded " + loads,
-      toolbar: field(frame, "tools") === "bar" && <Toolbar label="Frames">{frames}</Toolbar>,
+      toolbar: field(frame, "tools") === "bar" && <Toolbar label="Frames"><Button icon={Film}>Mark the frame</Button><Button icon={Volume2}>Mute the frame</Button>{frames}</Toolbar>,
       actions: <>{field(frame, "tools") === "header" && frames}<Button onClick={() => update({ view: field(frame, "view") ? null : "takes", take: null })}>Takes</Button></>,
       work: field(frame, "view") && <List><Rows>{["one", "two"].map((id) => <Row key={id} id={id} title={"Take " + id} selected={id === field(frame, "take")} onOpen={() => update({ take: id })} />)}</Rows></List>,
       stage: <Stage><Page title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onLoad={() => setLoads((n) => n + 1)} /></Stage>,
@@ -221,7 +221,7 @@ function Reel() {
       side: <Outline top={<SearchField searchID="find-scene" placeholder="Find a scene" search={field(frame, "find")} onSearch={(find) => update({ find })} />}>
         <Tree id="reel" label="Scenes" items={found("Scene", field(frame, "find"))} selected={scene} onSelect={(scene) => update({ scene })}
           menu={(id) => [{ label: "Note " + id, run: () => update({ note: id }) }]} /></Outline> }) },
-    { fields: ["scene"], show: () => ({ title: "Lines", toolbar: <Toolbar label="Lines"><Input aria-label="Length" className="w-64" /><Button>Newest</Button></Toolbar>,
+    { fields: ["scene"], show: () => ({ title: "Lines", toolbar: <Toolbar label="Lines"><Input aria-label="Length" style={{ width: 288 }} /><Button>Newest</Button></Toolbar>,
       work: <List top={<SearchField searchID="find-line" placeholder="Find a line" search={field(frame, "line")} onSearch={(line) => update({ line })} />}>{rows("Line", field(frame, "line"))}</List>,
       inspector: <Properties title="Remarks" top={<Toolbar label="Remarks"><Button>Add a remark</Button></Toolbar>}>{rows("Remark")}</Properties> }) },
   ]} />
@@ -981,6 +981,29 @@ try {
       await line.getByRole("button", { name: "Takes" }).waitFor()
       assert.equal(await workBar.count(), place === "bar" ? 1 : 0)
       const heights = { header: (await bounds(header))[3], bar: (await bounds(line))[3] }
+      // A round button has the same room on all sides, so a toolbar is as high as its controls with that room around them.
+      if (place === "bar") {
+        const button = (name: string) => edges(line.getByRole("button", { name }))
+        const px = (length: number) => Number(length.toFixed(1))
+        const [bar, first, second, last] = [
+          await edges(line),
+          await button("Mark the frame"),
+          await button("Mute the frame"),
+          await button("Takes"),
+        ]
+        assert.deepEqual(
+          {
+            height: px(bar.bottom - bar.top),
+            round: [px(first.right - first.left), px(first.bottom - first.top)],
+            start: px(first.left - bar.left),
+            above: px(first.top - bar.top),
+            below: px(bar.bottom - first.bottom),
+            between: px(second.left - first.right),
+            end: px(bar.right - last.right),
+          },
+          { height: 36, round: [28, 28], start: 4, above: 4, below: 4, between: 4, end: 4 }
+        )
+      }
       for (const [width, folded, narrow] of [
         [1280, false, false],
         [720, true, false],

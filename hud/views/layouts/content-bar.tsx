@@ -5,7 +5,8 @@ import { FoldBar } from "../../ui/fold-bar.tsx"
 /** `title` is the way back, the name and a detail. */
 export function ContentBar(props: { title: ReactNode; toolbar?: ReactNode; actions?: ReactNode; refresh?: ReactNode }) {
   return (
-    <div className="mx-1.5 flex h-10 min-w-0 flex-1">
+    // Its line is as high as the one over the side, so its controls keep one size, also on a touch screen.
+    <div className="mx-1.5 flex h-10 min-w-0 flex-1 [--tool:1.75rem] [--toolbar:2.5rem]">
       <FoldBar {...props} />
     </div>
   )
