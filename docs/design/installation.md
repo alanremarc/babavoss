@@ -52,12 +52,17 @@ voss --at <machine> ┘                         names the caller          └─
 | Question | Contract |
 | --- | --- |
 | Who gets in? | Tailscale names the login behind each request, and replaces a name that the request brought itself. The login that owns the machine is admitted, with everything a local browser may do. Any other login, and a tagged machine, is refused. |
+| Who can name a login? | Tailscale, and whatever else runs as root on the machine. Tailscale reaches Voss at a loopback port, which every program there can see. Before Voss reads a connection there, it asks Linux which account holds the other end. Only root, the account that Tailscale runs under, is heard. Every other connection is closed, those to previews too. |
+| What about this machine itself? | Tailscale counts a request that this machine sends to its own tailnet address as one of its owner, whichever local account sent it. Voss admits it like one of any other device. |
+| Where can it be on? | On Linux, with Tailscale running as root. Elsewhere Voss cannot tell who connects, so it keeps the address closed and says so. A command line on any system can use `voss --at`. |
 | What does it replace? | The desktop dialog, the comparison number, the cookie and Lock. A device leaves by being removed from the tailnet. |
 | What can a device do? | Open every page in a browser, and run every tool of the command line. |
 | Who can reach it? | Devices of the tailnet. Nothing is published to the internet. The name of the machine appears in the public log of its certificate. |
 | How long does it last? | Voss holds each address open as a foreground `tailscale serve`. It ends with Voss and leaves no configuration behind. Voss opens it again after Tailscale was away. |
 
 A tool answers with the loopback address of a preview, whoever asks. For a device, Voss replaces it in the answer when it is the start of a text and the package may show that address through `origins`. The replacement has the same port at the tailnet address. Voss passes its requests on to the preview, which sees its own loopback host and origin. Pictures, sounds, videos, pages and web sockets take the same way.
+
+Voss answers 403 for a preview when `Sec-Fetch-Site` names another site, unless the request is a GET that opens the preview as a page of its own. It does the same when that header is missing or says `same-site` and the request carries an `Origin` other than this machine over HTTPS. Requests without an `Origin` pass in both cases, so a program gets in, and so does a picture or a frame on another machine that the browser counts as the same site. A link can open a preview from anywhere, with whatever a GET does there.
 
 A command line reaches the instance of another machine with `voss --at <machine>`. The machine is named as Tailscale names it, with a port when the tailnet address has one. The device sends the words of the command. The instance runs them as its own command line does, and returns what that prints or how it failed. It takes the commands of tools and their help. The commands that manage an instance, such as `list` and `tailnet`, stay on its own machine. A device therefore needs the program and Tailscale, and no instance of its own. Help, [consequences](tools.md#consequences), scope and the recorded invocation are those of the instance that ran the command. Its history names the caller a device.
 

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -91,6 +92,9 @@ func (n network) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestCommandAtAnotherMachine(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the machine that is asked runs Linux")
+	}
 	// Compiling the engine under the race detector can alone outlast a script's time limit.
 	if err := local.WarmEngine(); err != nil {
 		t.Fatal(err)
@@ -131,6 +135,8 @@ func TestCommandAtAnotherMachine(t *testing.T) {
 	if err != nil || devices == nil {
 		t.Fatal(devices, err)
 	}
+	// This test asks in place of Tailscale.
+	devices.User = uint32(os.Getuid())
 
 	stdout, said := os.Stdout, new(printed)
 	r, w, err := os.Pipe()

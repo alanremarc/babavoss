@@ -317,7 +317,7 @@ func tailnet(data string, words []string) error {
 
 // open keeps the tailnet address while Voss runs. Tailscale can start later than Voss, and end before it.
 func open(ctx context.Context, devices *local.Tailnet, handler func(target string) http.Handler, limits func(http.Handler) *http.Server) {
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	ln, err := devices.Listen()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Voss tailnet address unavailable:", err)
 		return

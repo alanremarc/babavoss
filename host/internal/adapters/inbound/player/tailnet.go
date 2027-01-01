@@ -145,8 +145,31 @@ func (d *Devices) command(w http.ResponseWriter, r *http.Request) {
 	sent.Encode(answer)
 }
 
+// foreign reports whether another site sent a request that does more than open a preview as a page of its own.
+func (d *Devices) foreign(r *http.Request) bool {
+	h := r.Header
+	switch h.Get("Sec-Fetch-Site") {
+	case "same-origin", "none":
+		return false
+	case "same-site", "":
+		// The same site can be another machine of the tailnet. An older browser names only the origin, and a program neither.
+		origin := h.Get("Origin")
+		if origin == "" {
+			return false
+		}
+		from, err := url.Parse(origin)
+		return err != nil || from.Scheme != "https" || from.Hostname() != d.Origin.Hostname()
+	}
+	return r.Method != "GET" || h.Get("Sec-Fetch-Mode") != "navigate" || h.Get("Sec-Fetch-Dest") != "document"
+}
+
 // pass hands a request to a preview, which believes that it is asked on this computer.
 func (d *Devices) pass(w http.ResponseWriter, r *http.Request, port string) {
+	// A preview expects this computer only and may answer whoever asks, so Voss checks.
+	if d.foreign(r) {
+		http.Error(w, "Another site can only link to a preview.", http.StatusForbidden)
+		return
+	}
 	here, there := loopback+port, d.at(port)
 	swap := func(h http.Header, name, from, to string) {
 		if rest, ok := strings.CutPrefix(h.Get(name), from); ok && (rest == "" || rest[0] == '/') {

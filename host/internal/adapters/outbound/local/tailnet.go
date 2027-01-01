@@ -29,6 +29,8 @@ type Tailnet struct {
 	// Owner is the login of this machine. Origin is where its other devices find Voss.
 	Owner  string
 	Origin url.URL
+	// User is the account that Tailscale runs under. It is root, except for a stand-in.
+	User uint32
 
 	mu   sync.Mutex
 	open map[string]*opened
@@ -141,6 +143,9 @@ func Machine(ctx context.Context, name string) (url.URL, error) {
 
 // Find asks Tailscale for the name and the owner of this machine.
 func (t *Tailnet) Find(ctx context.Context) error {
+	if !knowsCaller {
+		return errors.New("Voss can be opened from other devices only when it runs on Linux, where it can tell Tailscale from another program")
+	}
 	status, err := ask(ctx, false)
 	if err != nil {
 		return err
@@ -158,6 +163,38 @@ func (t *Tailnet) Find(ctx context.Context) error {
 	}
 	t.Owner, t.Origin = owner, url.URL{Scheme: "https", Host: host}
 	return nil
+}
+
+// Listen opens the loopback port that Tailscale leads to. Every program of this machine can connect to it and
+// claim any login, so a connection that Tailscale does not hold is closed before anything is read from it.
+func (t *Tailnet) Listen() (net.Listener, error) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	return &fromTailscale{Listener: ln, user: t.User}, nil
+}
+
+type fromTailscale struct {
+	net.Listener
+	user uint32
+	said sync.Once
+}
+
+func (l *fromTailscale) Accept() (net.Conn, error) {
+	for {
+		c, err := l.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		if heldBy(c, l.user) {
+			return c, nil
+		}
+		c.Close()
+		l.said.Do(func() {
+			fmt.Fprintln(os.Stderr, "Voss closed a connection to its tailnet address: it did not come from a Tailscale that runs as root")
+		})
+	}
 }
 
 // Open leads a port of the tailnet address to a loopback address, until Close or until Tailscale ends it.

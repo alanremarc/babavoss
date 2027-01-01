@@ -49,6 +49,12 @@ func TestTailnet(t *testing.T) {
 	if err != nil || net.Port != "8443" {
 		t.Fatal(net, err)
 	}
+	if !knowsCaller {
+		if err := net.Find(t.Context()); err == nil || net.Origin.Host != "" {
+			t.Fatal("expected no address where Voss cannot tell who connects")
+		}
+		t.Skip("the rest needs Linux")
+	}
 	for status, reason := range map[string]string{
 		`{"BackendState":"Stopped"}`: "not connected",
 		`{"BackendState":"Running"}`: "certificates",
