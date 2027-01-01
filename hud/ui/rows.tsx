@@ -13,6 +13,7 @@ import { Heading } from "./heading.tsx"
 import { RowsMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
 import { Leave } from "./return.ts"
+import { bring, inSight, past } from "./scroll-fade.ts"
 import { besideName, nameFirst } from "./surface.ts"
 
 /** The arrows walk through the rows of the part around them. */
@@ -149,7 +150,7 @@ function Heads({
   return (
     <div
       data-sticky
-      className="sticky top-0 z-1 flex h-8 items-center gap-4 bg-background px-2.5 text-xs font-medium text-subtle-foreground"
+      className="sticky top-(--stick) z-1 flex h-8 items-center gap-4 bg-background px-2.5 text-xs font-medium text-subtle-foreground"
     >
       {columns.map((column, i) => {
         const { title } = column
@@ -435,15 +436,13 @@ function PassageRow({ title, mark, detail, value }: RowProps) {
     </>
   )
 }
-/** Moves only the part that scrolls, and only when it has to. The row stops beside the fade of the edge. */
+/** Moves only the part that scrolls, and only when it has to. */
 function bringIntoView(row: HTMLElement, middle: boolean) {
   const pane = row.closest<HTMLElement>(".pane")
   if (!pane) return
-  const [box, own] = [pane.getBoundingClientRect(), row.getBoundingClientRect()]
-  const past = (start: number, end: number, from: number, to: number) =>
-    start - 16 < from ? start - 16 - from : Math.max(0, end + 16 - to)
-  if (middle) pane.scrollTop += own.top + own.height / 2 - (box.top + box.height / 2)
-  else pane.scrollTop += past(own.top, own.bottom, box.top, box.bottom)
+  const [box, own] = [inSight(pane), row.getBoundingClientRect()]
+  if (middle) pane.scrollTop += own.top + own.height / 2 - (box.top + box.bottom) / 2
+  else bring(pane, own.top, own.bottom)
   pane.scrollLeft += past(own.left, own.right, box.left, box.right)
 }
 

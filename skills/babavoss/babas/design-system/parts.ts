@@ -195,6 +195,8 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       Example: Split,
       code: splitCode,
       names: ["Split", "SplitLevel", "SplitView"],
+      purpose:
+        "Many objects at the side and the open one on a sheet. Each has its own bar of controls, and the bar over a tree also has the menu of the selected item.",
       height: 380,
     },
     {
@@ -211,7 +213,8 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       Example: StudioBeside,
       code: studioBesideCode,
       names: [],
-      purpose: "A row of the work opens its inspector at every width, and the work stays.",
+      purpose:
+        "A row of the work opens its inspector at every width, and the work stays. The search of the list and the toolbar of the level share one bar.",
       height: 460,
     },
   ],
@@ -301,7 +304,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       code: useActionsCode,
       names: ["useActions", "MenuAction"],
     },
-    { id: "toolbar", title: "Toolbar", Example: Toolbar, code: toolbarCode, names: ["Toolbar", "Divider"] },
+    {
+      id: "toolbar",
+      title: "Toolbar",
+      Example: Toolbar,
+      code: toolbarCode,
+      names: ["Toolbar", "Divider"],
+      purpose:
+        "Controls in one line. As the toolbar of a page layout they float over the top of the work and fold under its title, as in Split, Studio and Choice in the work.",
+    },
     { id: "use-keys", title: "Keys", Example: UseKeys, code: useKeysCode, names: ["useKeys"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },
     { id: "segmented", title: "Segmented", Example: Segmented, code: segmentedCode, names: ["Segmented"] },

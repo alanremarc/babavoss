@@ -15,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Scroll,
+  SearchField,
   Segmented,
   Split,
   Stack,
@@ -26,7 +27,7 @@ import {
 } from "voss"
 import { documentIndex, library } from "./document.ts"
 import type { SkillBaba } from "./navigation.tsx"
-import { Find, Navigation } from "./navigation.tsx"
+import { Narrowed, Navigation } from "./navigation.tsx"
 import { Paper } from "./paper.tsx"
 import "./promptware.css"
 
@@ -118,7 +119,16 @@ function Promptware() {
             name,
             reads: [read, apps],
             side: (
-              <Outline top={<Find type={type} query={q} />}>
+              <Outline
+                top={
+                  <SearchField
+                    placeholder="Find…"
+                    search={q}
+                    onSearch={(q) => update({ q: q || null, file: null, line: null, mode: null }, true)}
+                  />
+                }
+              >
+                {type && <Narrowed type={type} />}
                 <Navigation
                   babas={apps.data ?? {}}
                   launch={launch}

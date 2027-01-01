@@ -1,6 +1,6 @@
 // Studio with every slot filled
 import { useState } from "react"
-import { Captions, Film, Play, Plus, SlidersHorizontal, Trash2, Volume2 } from "lucide-react"
+import { Captions, Copy, Film, Play, Plus, SlidersHorizontal, Trash2, Volume2 } from "lucide-react"
 import {
   Button,
   Field,
@@ -22,11 +22,12 @@ import {
   Toolbar,
   Transcript,
   Tree,
+  copy,
   field,
   update,
   useFrame,
 } from "voss"
-import type { TreeItem } from "voss"
+import type { MenuAction, TreeItem } from "voss"
 import { lines, picture, shots } from "./studio-film.ts"
 
 const scenes: TreeItem[] = [
@@ -54,11 +55,21 @@ const scenes: TreeItem[] = [
   },
 ]
 
+const sceneOf = (id: string) => scenes.flatMap((act) => act.items!).find((scene) => scene.id === id)
+/** The menu on the row of a scene. While the scene is selected, the bar over the tree offers it too. */
+function actionsOf(id: string): MenuAction[] {
+  const scene = sceneOf(id)
+  return scene ? [{ label: "Copy its name", icon: Copy, run: () => copy(scene.title) }] : []
+}
+
 export default function Cut() {
   const frame = useFrame()
   const scene = field(frame, "scene")
   const shot = shots.find((s) => s.id === field(frame, "shot")) ?? shots[1]!
   const [find, setFind] = useState("")
+  const found = scenes
+    .map((act) => ({ ...act, items: act.items!.filter((s) => s.title.toLowerCase().includes(find.toLowerCase())) }))
+    .filter((act) => act.items.length)
   const [film, setFilm] = useState("harbor")
   const [panel, setPanel] = useState("shot")
   const [said, setSaid] = useState("Hold on to the rope.")
@@ -97,9 +108,11 @@ export default function Cut() {
                   id="cut"
                   label="Scenes"
                   open
-                  items={scenes}
+                  items={found}
                   selected={scene}
                   onSelect={(scene) => update({ scene, shot: null })}
+                  menu={actionsOf}
+                  empty="No scene has this name"
                 />
               </Outline>
             ),
@@ -109,7 +122,7 @@ export default function Cut() {
           fields: ["scene"],
           leave: { shot: null },
           show: () => ({
-            title: scenes.flatMap((a) => a.items!).find((s) => s.id === scene)?.title ?? "Scene",
+            title: sceneOf(scene)?.title ?? "Scene",
             toolbar: (
               <Toolbar label="Playback">
                 <Button icon={Volume2} pressed>

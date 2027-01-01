@@ -1,6 +1,6 @@
 // Split in use
 import { useState } from "react"
-import { Copy, LayoutDashboard, WrapText } from "lucide-react"
+import { Copy, LayoutDashboard, Link, WrapText } from "lucide-react"
 import {
   Action,
   Button,
@@ -22,12 +22,22 @@ import {
   update,
   useFrame,
 } from "voss"
+import type { MenuAction } from "voss"
 
 const files: Record<string, string> = {
   "scenes/harbor.ts": 'export const harbor = { light: "dawn", takes: 3 }\n',
   "scenes/lake.ts": 'export const lake = { light: "noon", takes: 1 }\n',
   "cut.ts": 'import { harbor } from "./scenes/harbor.ts"\n\nexport const cut = [harbor, harbor]\n',
 }
+
+/** One list for the row, the bar over the side and the header of the file. What is no file has none. */
+const actionsOf = (path: string): MenuAction[] =>
+  files[path] === undefined
+    ? []
+    : [
+        { label: "Copy the text", icon: Copy, run: () => copy(files[path]!) },
+        { label: "Copy the path", icon: Link, run: () => copy(path) },
+      ]
 
 export default function Files() {
   const path = field(useFrame(), "file")
@@ -53,6 +63,7 @@ export default function Files() {
                   ]}
                   selected={path || "overview"}
                   onSelect={(id) => update(id === "overview" ? { view: id, file: null } : { file: id, view: null })}
+                  menu={actionsOf}
                   empty="No file has this name"
                 />
               </Outline>
@@ -79,11 +90,7 @@ export default function Files() {
             title: path.split("/").at(-1)!,
             detail: path.split("/").slice(0, -1).join("/"),
             // In a narrow place the toolbar and the actions fold behind three dots.
-            actions: files[path] && (
-              <Action icon={Copy} run={() => copy(files[path]!)}>
-                Copy the text
-              </Action>
-            ),
+            actions: files[path] && <Action {...actionsOf(path)[0]!} />,
             toolbar: (
               <Toolbar label="The file">
                 <Segmented

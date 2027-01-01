@@ -37,7 +37,8 @@ export interface MenuAction {
   items?: readonly MenuAction[]
 }
 
-function Items({ actions }: { actions: readonly MenuAction[] }) {
+/** The rows of a menu. `led` says that something stands over the first one. */
+export function Items({ actions, led }: { actions: readonly MenuAction[]; led?: boolean }) {
   // Names line up when any of them has something before it.
   const lead = actions.some((a) => a.icon)
   return actions.map((action, i) => {
@@ -45,7 +46,7 @@ function Items({ actions }: { actions: readonly MenuAction[] }) {
     const danger = action.danger || !!action.consequence?.destroys
     const row = cn(
       panelRow,
-      i === 0 && firstRow,
+      i === 0 && !led && firstRow,
       i === actions.length - 1 && lastRow,
       danger && "text-destructive data-disabled:text-destructive/60"
     )
@@ -118,9 +119,28 @@ export function Menu({
   children?: ReactElement
 }) {
   return (
+    <MenuButton label={label} align={align} button={children}>
+      <Items actions={actions} />
+    </MenuButton>
+  )
+}
+
+/** The button of a menu and the surface it opens. The `children` are only drawn while it is open. */
+export function MenuButton({
+  label,
+  align = "end",
+  button,
+  children,
+}: {
+  label: string
+  align?: "start" | "center" | "end"
+  button?: ReactElement
+  children: ReactNode
+}) {
+  return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        {children ?? (
+        {button ?? (
           <Button variant="ghost" size="icon" hint={label}>
             <Ellipsis />
           </Button>
@@ -135,7 +155,7 @@ export function Menu({
           onKeyDown={chooseByKey}
           className={cn(panel, "z-[80] max-h-(--radix-dropdown-menu-content-available-height)")}
         >
-          <Items actions={actions} />
+          {children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

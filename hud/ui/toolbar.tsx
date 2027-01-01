@@ -5,7 +5,7 @@ import { cn } from "./cn.ts"
 
 /**
  * Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. As the
- * `toolbar` of a page layout they fold into a popover instead, together with the actions.
+ * `toolbar` of a page layout they float over the work and fold into a popover instead, together with the actions.
  */
 export function Toolbar({ label, className, children, ...rest }: ComponentProps<"div"> & { label: string }) {
   function move(e: KeyboardEvent<HTMLDivElement>) {

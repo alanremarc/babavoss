@@ -69,18 +69,32 @@ A part reads the slot layout around it for its defaults. A `Row` is one dense li
 The side lies on the dark ground. Beside it lies one raised sheet, the open object, and everything that belongs to the object stands inside it:
 
 ```text
-┌ side ┐ ╭ header: title, toolbar, actions ─╮
-│      │ ├ work ───────────────┬ inspector ─┤
-│      │ │                     │            │
-│      │ ├ dock ───────────────┤            │
-└──────┘ ╰─────────────────────┴────────────╯
+┌ title ⌄ ──┐ ╭ title ⌄ ───────────────────────────╮
+│ (search)  │ │ (search, toolbar, actions) ┬ title ─┤
+│ side      │ │ work                       │ (top)  │
+│           │ ├ dock ──────────────────────┤        │
+└───────────┘ ╰────────────────────────────┴────────╯
 ```
 
-The header is one line over the work and the inspector. A thin line parts the inspector from the work, and another one the dock. The inspector has a heading of its own under the header. A list in the `work` slot is itself the object: its filters and settings stand in its header or in its `top`.
+The header is one line over the work and the inspector. A thin line parts the inspector from the work, and another one the dock. The inspector has a heading of its own under the header. A list in the `work` slot is itself the object: its filters and settings stand in its bar.
 
-The header never wraps. Its toolbar, actions and refresh button stand after the title while they fit. Otherwise all of them fold together behind one button with three dots, which opens them in a popover as a list with their names. Whether they fit follows from their own width and the room beside the title, which keeps up to 10rem, and not from the width of the window. The controls are the same ones in both places: what was typed, chosen or started in them stays, and their keys and the action search go on working while they are folded.
+Side, work and inspector are three **scopes**. Each has a title, and under it what it holds. Its **bar** is the one line of controls that act on that scope: a search, a toolbar, actions and refresh. The bar floats, raised and rounded, over the upper edge of its own scope and never over another one. What scrolls starts below the bar and then passes under it. What does not scroll, such as a `Stage`, stays below it.
 
-`Column` holds one object at a time. Its title stands over the content and scrolls with it, because it is often a sentence. The other two name the object in the bar over the work.
+| Scope | Has a bar when | Its bar holds |
+| --- | --- | --- |
+| Side | `top` of its layout is a search or a toolbar | These, what acts on the chosen rows, and refresh |
+| Work | The level gives a `toolbar`, or `top` of its `List` or `Document` is a search or a toolbar | All of these in one bar, `actions` and refresh |
+| Inspector | `top` of its layout is a search or a toolbar | These and its `actions` |
+
+A scope without a bar keeps its actions and refresh in its title line. A `SearchField` or a `Toolbar` counts when it is `top` itself or stands in a fragment there. Anything else in `top`, such as `FileTabs` or a `Segmented`, is no part of the bar and stays in its place above what scrolls. A layout inside another layout has no bar and keeps its `top` above its content.
+
+The arrow beside the title folds the bar away and brings it back. Each scope of a baba remembers this by itself. A search that is under way stays visible beside the title while the bar is folded, and can be cleared there. Folded controls keep their keys. When one of them opens something, such as settings from the action search, the bar comes back for that visit.
+
+A title line and a bar never wrap. The controls stand in the line while they fit. Otherwise those that act on the scope fold together behind one button with three dots, which opens them in a popover as a list with their names. A search always stays in the bar, and in the side the actions and refresh do too. A title keeps up to 10rem, a search 6.5rem, and where a bar would hold nothing but the button, the button stands beside the title in place of the arrow. The bar then takes no room from what is under it, and comes back once the controls fit. A bar that the person folded away stays so, and its arrow brings back whichever of the two fits. Whether they fit follows from their own width and not from the width of the window. The controls are the same ones in both places: what was typed, chosen or started in them stays, and their keys and the action search go on working while they are folded. The toolbar of the work also stays from one object to the next.
+
+While the inspector takes the place of the work in a narrow place, the bar of the work is away with it, and the actions and refresh of the object stand in the title line.
+
+`Column` holds one object at a time. Its title stands over the content and scrolls with it, because it is often a sentence. The other two name the object in the header of the sheet.
 
 | Width of the place | `Studio` shows |
 | --- | --- |
@@ -90,13 +104,15 @@ The header never wraps. Its toolbar, actions and refresh button stand after the 
 
 `Split` shows both slots from 720 px and one of them below.
 
-The bar over the side is as high as the header of the sheet. Side and inspector share how they are sized and hidden. The edge of each drags between 200 and 520 px, and a double click brings back 288 px. Dragged below half of the smallest width it is hidden. The edge then waits at the border of the page, where a click or a drag brings it back. The button that hides a sidebar keeps its place on the screen: the upper left corner for the side, the upper right corner for the inspector. The button of the inspector always stands in the header of the sheet, and that of the side while the side is hidden. Width and visibility are kept for each baba.
+The title line of the side is as high as the header of the sheet. Side and inspector share how they are sized and hidden. The edge of each drags between 200 and 520 px, and a double click brings back 288 px. Dragged below half of the smallest width it is hidden. The edge then waits at the border of the page, where a click or a drag brings it back. The button that hides a sidebar keeps its place on the screen: the upper left corner for the side, the upper right corner for the inspector. The button of the inspector always stands in the header of the sheet, and that of the side while the side is hidden. Width and visibility are kept for each baba.
 
-The bar over the side holds its title, which is no link, or a `Select` given as `scope`: what the side leads through, such as one of several courses.
+The title line of the side holds its title, which is no link, or a `Select` given as `scope`: what the side leads through, such as one of several courses.
 
 A side fits its content into its width and scrolls only down. A name that is too long fades out at its end. The fact beside a name, such as a count, is left out where the name would keep less than 5rem. A `Segmented` without room for all its words keeps those of the chosen option and shows the icons of the others.
 
 What scrolls fades out over 1rem at each edge that has more behind it, down and across. The fade grows with the distance to that end, so an end that is reached and content that fits are sharp. It follows the scroll range itself: content that arrives, a resize and a list that draws only the rows in view need nothing more. Bars and controls around the scrolling part, its scrollbars and column titles that stay in view keep their edge. A scrolling part that has the keyboard focus itself shows its outline in place of the fade.
+
+A toolbar that floats over a scrolling part moves that edge. At the start the content stands under the toolbar. Scrolled, it fades out at the lower edge of the toolbar, and nothing shows above that edge or beside the toolbar. Column titles stay right under it. What the keyboard, a search or a link brings into view stops below all of them. When the toolbar is collapsed or comes back, a scrolled list keeps its rows where they are. Work that does not scroll takes the height that the toolbar leaves.
 
 The work stays loaded while the slots around it change. A level of a `Studio` can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot. A level with `keep` has one work for all its objects: a page that runs in it, such as an app, stays loaded from one object to the next.
 
@@ -126,6 +142,8 @@ A row of a `Tree` has one place for an icon. In a row that opens, that one icon 
 A **notice** floats in the lower right corner of the work and moves nothing. In a narrow place it takes the width. A notice that offers a way back leaves by itself, but not while the pointer or the focus is on it.
 
 A menu that was opened on an object marks its row. The keys it shows act on that object while it is open. Otherwise the keys act on the object that is open in the work.
+
+The menu of the item that is selected in a `Tree` also stands behind three dots in the bar over that tree. It is the same menu as on the row, asked for when it opens, and it starts with the name of the item. The button is there while the tree holds the selected item and that item has actions. A search that leaves the item out takes the button away, and a folder that is closed over it does not.
 
 A control that is off can say why. It then keeps its place in the order of the keyboard.
 

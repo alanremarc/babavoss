@@ -7,16 +7,18 @@ import { useActions } from "../../ui/actions.ts"
 import { Bias } from "../../ui/bias.ts"
 import { Button } from "../../ui/button.tsx"
 import { cn } from "../../ui/cn.ts"
-import { Slot } from "../../ui/layouts/slot.tsx"
+import { Slot, useSharedBar } from "../../ui/layouts/slot.tsx"
 import { Document } from "../../ui/layouts/work.tsx"
 import { Corner } from "../../ui/notices.tsx"
 import { moveRows } from "../../ui/rows.tsx"
 import { ReadAgain, ReadNotes } from "../../ui/reads.tsx"
 import type { Read } from "../../ui/reads.tsx"
+import { ScopeTools, ToolsOverlay, ToolsToggle, WithoutTools } from "../../ui/scope-tools.tsx"
+import { SelectionMenu, SelectionScope } from "../../ui/selection-menu.tsx"
 import type { PageLayout } from "../../core/layouts.ts"
 import { Edge } from "../edge.tsx"
-import { keepPanel, panelState } from "../panels.ts"
-import type { PanelName, PanelState } from "../panels.ts"
+import { barFolded, keepBar, keepPanel, panelState } from "../panels.ts"
+import type { PanelName, PanelState, ScopeName } from "../panels.ts"
 import { usePath } from "../path.ts"
 import type { Named, Step } from "../path.ts"
 import { ContentBar } from "./content-bar.tsx"
@@ -45,6 +47,15 @@ function Up({ label, onClick }: { label: string; onClick: () => void }) {
     <Button variant="ghost" size="icon" hint={"Back to " + label} onClick={onClick}>
       <ChevronLeft />
     </Button>
+  )
+}
+
+/** A title and what stands under it, with one bar that the person can fold away. */
+function Scope({ name, children }: { name: ScopeName; children: ReactNode }) {
+  return (
+    <ScopeTools scope={name} initiallyCollapsed={barFolded(name)} onCollapse={(next) => keepBar(name, next)}>
+      {children}
+    </ScopeTools>
   )
 }
 
@@ -151,6 +162,11 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
   /** The same, but a level that keeps its work has one place for all its objects. */
   const work = place(seen, true)
   const reads = [main.reads, chosen && now.reads].flatMap((r) => r || [])
+  const shared = useSharedBar()
+  /** Whether a bar floats over the work. Then it holds what otherwise stands in the title line. */
+  const floats = !!main.toolbar || !!shared.search || !!shared.toolbar
+  /** In a narrow place the inspector stands over the work and its bar. */
+  const covered = narrow && inspecting
   const columns = [
     sided && !narrow && { area: "side", size: side.width + 6 + "px" },
     { area: "main", size: "minmax(0, 1fr)" },
@@ -162,7 +178,7 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
   const sideButton = !!of && !narrow
   const inspectorButton = !!now.inspector
   /** The side already says whose work this is, as long as nothing was chosen in it. */
-  const named = sided && !narrow && host === last
+  const named = sided && !narrow && host === last && !floats
   const column = page === "Column"
   /** A column has one object at a time. Its bar leads up, and then its title has room over the content. */
   const over = column && !!up
@@ -181,9 +197,12 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
       {main.title}
     </h1>
   )
+  const refresh = <ReadAgain reads={reads} />
   const nothing = !main.work && !main.stage && !main.dock && host === last
   /** Whether the side tells about its reads itself, because the bar belongs to another object or is out of sight. */
   const alone = narrow || host < seen || nothing
+  const sideActions = narrow && of?.actions
+  const sideRefresh = alone && of && <ReadAgain reads={of.reads} />
   return (
     <div
       ref={root}
@@ -206,142 +225,184 @@ export function Slots({ page, levels }: { page: PageLayout; levels: readonly Ste
       {of && (
         <aside
           aria-label={of.title}
+          data-tools-scope="side"
           hidden={!sided}
           className={cn("relative flex min-h-0 min-w-0 flex-col", !narrow && "mr-1.5")}
           style={{ gridArea: "side" }}
           onKeyDown={moveRows}
         >
-          <div className={cn("flex h-10 shrink-0 items-center gap-0.5", narrow ? "pl-0.5" : "pl-1.5", icons)}>
-            {sideButton && <span aria-hidden className="size-7 shrink-0" />}
-            {host > 0 && <Up {...backFrom(host)!} />}
-            {/* Without a button before it, it starts where the rows do. */}
-            <div className={cn("flex min-w-0", !host && narrow && "ml-1.5")}>
-              {of.scope ? (
-                <Bias value={{ layout: "Head" }}>{of.scope}</Bias>
-              ) : (
-                !comes("scope", of) && (
-                  <span title={of.title} className="truncate px-1.5 text-base font-semibold">
-                    {of.title}
-                  </span>
-                )
-              )}
+          <Scope name="side">
+            <div className={cn("flex h-10 shrink-0 items-center gap-0.5", narrow ? "pl-0.5" : "pl-1.5", icons)}>
+              {sideButton && <span aria-hidden className="size-7 shrink-0" />}
+              {host > 0 && <Up {...backFrom(host)!} />}
+              {/* Without a button before it, it starts where the rows do. */}
+              <div className={cn("flex min-w-0", !host && narrow && "ml-1.5")}>
+                {of.scope ? (
+                  <Bias value={{ layout: "Head" }}>{of.scope}</Bias>
+                ) : (
+                  !comes("scope", of) && (
+                    <span title={of.title} className="truncate px-1.5 text-base font-semibold">
+                      {of.title}
+                    </span>
+                  )
+                )}
+              </div>
+              <ToolsToggle />
+              <WithoutTools>
+                <div className="ml-auto flex shrink-0 items-center">
+                  {sideActions && <Bias value={{ layout: "Bar" }}>{sideActions}</Bias>}
+                  {sideRefresh}
+                </div>
+              </WithoutTools>
             </div>
-            <div className="ml-auto flex shrink-0 items-center">
-              {narrow && <Bias value={{ layout: "Bar" }}>{of.actions}</Bias>}
-              {alone && <ReadAgain reads={of.reads} />}
-            </div>
-          </div>
-          {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-3.5 pb-2" />}
-          <Slot page={page} name="side" place={place(host)}>
-            {of.side}
-          </Slot>
+            {alone && <ReadNotes reads={of.reads} shown={!!of.side} className="px-3.5 pb-2" />}
+            <SelectionScope>
+              <Slot
+                page={page}
+                name="side"
+                place={place(host)}
+                actions={
+                  <>
+                    <SelectionMenu />
+                    {sideActions}
+                  </>
+                }
+                refresh={sideRefresh}
+              >
+                {of.side}
+              </Slot>
+            </SelectionScope>
+          </Scope>
         </aside>
       )}
       {/* The open object is one sheet. What belongs to it stands inside, on the rows and columns of the page. */}
       <div
         hidden={!working}
+        data-tools-scope="work"
         className="sheet grid min-h-0 min-w-0 grid-cols-subgrid grid-rows-subgrid overflow-hidden rounded-xl"
         style={{ gridArea: "1 / bar-start / -1 / -1" }}
       >
-        <header
-          className={cn("min-w-0", sideButton && !sided && "pl-7", inspectorButton && "pr-7", icons)}
-          style={{ gridArea: "bar" }}
-        >
-          <ContentBar
-            title={
-              <>
-                {up && column ? (
-                  <Button
-                    variant="ghost"
-                    className="min-w-0 shrink pr-3 pl-1.5 text-muted-foreground pointer-coarse:h-10"
-                    aria-label={"Back to " + up.label}
-                    onClick={up.onClick}
-                  >
-                    <ChevronLeft />
-                    <span className="truncate">{up.label}</span>
-                  </Button>
-                ) : (
-                  up && <Up {...up} />
-                )}
-                {!nothing && !over && title}
-                {main.detail && !nothing && !over && (
-                  <div className="min-w-0 flex-1 shrink-[9999] truncate text-sm text-muted-foreground tabular-nums">
-                    {main.detail}
-                  </div>
-                )}
-              </>
-            }
-            toolbar={main.toolbar}
-            actions={main.actions}
-            refresh={!nothing && <ReadAgain reads={reads} />}
-          />
-          {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-4.5 pb-2" />}
-        </header>
-        {inspectorButton && (
-          <div className={cn("absolute top-3 right-3 z-10 flex", icons)}>
-            <Action size="icon" {...inspectorAction} pressed={inspecting} />
-          </div>
-        )}
-        <main
-          // Out of sight it stays loaded, such as a page that plays.
-          hidden={narrow && inspecting}
-          className="flex min-h-0 min-w-0 flex-col overflow-hidden"
-          style={{ gridArea: "work" }}
-          onKeyDown={moveRows}
-        >
-          {main.stage && (
-            <div hidden={!!main.work} className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <Slot page={page} name="work" place={work}>
-                {main.stage}
+        <Scope name="work">
+          <header
+            className={cn("min-w-0", sideButton && !sided && "pl-7", inspectorButton && "pr-7", icons)}
+            style={{ gridArea: "bar" }}
+          >
+            <ContentBar
+              title={
+                <>
+                  {up && column ? (
+                    <Button
+                      variant="ghost"
+                      className="min-w-0 shrink pr-3 pl-1.5 text-muted-foreground pointer-coarse:h-10"
+                      aria-label={"Back to " + up.label}
+                      onClick={up.onClick}
+                    >
+                      <ChevronLeft />
+                      <span className="truncate">{up.label}</span>
+                    </Button>
+                  ) : (
+                    up && <Up {...up} />
+                  )}
+                  {!nothing && !over && title}
+                  {main.detail && !nothing && !over && (
+                    <div className="min-w-0 flex-1 shrink-[9999] truncate text-sm text-muted-foreground tabular-nums">
+                      {main.detail}
+                    </div>
+                  )}
+                  {floats && !covered && <ToolsToggle />}
+                </>
+              }
+              actions={(!floats || covered) && main.actions}
+              refresh={(!floats || covered) && !nothing && refresh}
+            />
+            {!nothing && <ReadNotes reads={reads} shown={!!(main.work || main.stage)} className="px-4.5 pb-2" />}
+          </header>
+          {inspectorButton && (
+            <div className={cn("absolute top-3 right-3 z-10 flex", icons)}>
+              <Action size="icon" {...inspectorAction} pressed={inspecting} />
+            </div>
+          )}
+          <main
+            // Out of sight it stays loaded, such as a page that plays.
+            hidden={covered}
+            data-tools-body
+            className="relative flex min-h-0 min-w-0 flex-col overflow-hidden"
+            style={{ gridArea: "work" }}
+            onKeyDown={moveRows}
+          >
+            {floats && (
+              <ToolsOverlay
+                search={shared.search}
+                toolbar={
+                  (main.toolbar || shared.toolbar) && (
+                    <>
+                      {main.toolbar}
+                      {shared.toolbar}
+                    </>
+                  )
+                }
+                actions={!covered && main.actions}
+                refresh={!covered && !nothing && refresh}
+              />
+            )}
+            {main.stage && (
+              <div hidden={!!main.work} className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <Slot page={page} name="work" place={work}>
+                  {main.stage}
+                </Slot>
+              </div>
+            )}
+            {(main.work || !main.stage) && (
+              <Slot
+                page={page}
+                name="work"
+                place={work}
+                bar={shared.bar}
+                heading={
+                  over && (
+                    <header className="px-2.5">
+                      {title}
+                      {main.detail && <div className="text-base text-muted-foreground tabular-nums">{main.detail}</div>}
+                    </header>
+                  )
+                }
+              >
+                {/* The title stands there also before the object is read, and when it is gone. */}
+                {main.work || (column && <Document />)}
+              </Slot>
+            )}
+          </main>
+          {now.inspector && (
+            <section
+              aria-label="Inspector"
+              data-tools-scope="inspector"
+              hidden={!inspecting}
+              className={cn("flex min-h-0 min-w-0 flex-col", !narrow && "border-l border-border-subtle")}
+              style={{ gridArea: narrow ? "work" : "inspector" }}
+              onKeyDown={moveRows}
+            >
+              <Scope name="inspector">
+                <Slot page={page} name="inspector" place={here}>
+                  {now.inspector}
+                </Slot>
+              </Scope>
+            </section>
+          )}
+          {main.dock && (
+            <div
+              // The avatar of the HUD rests in the lower left corner.
+              className={cn(
+                "flex min-w-0 border-t border-border-subtle p-1.5",
+                !(sided && !narrow) && "pl-12 pointer-coarse:pl-14"
+              )}
+              style={{ gridArea: "dock" }}
+            >
+              <Slot page={page} name="dock" place={at}>
+                {main.dock}
               </Slot>
             </div>
           )}
-          {(main.work || !main.stage) && (
-            <Slot
-              page={page}
-              name="work"
-              place={work}
-              heading={
-                over && (
-                  <header className="px-2.5">
-                    {title}
-                    {main.detail && <div className="text-base text-muted-foreground tabular-nums">{main.detail}</div>}
-                  </header>
-                )
-              }
-            >
-              {/* The title stands there also before the object is read, and when it is gone. */}
-              {main.work || (column && <Document />)}
-            </Slot>
-          )}
-        </main>
-        {now.inspector && (
-          <section
-            aria-label="Inspector"
-            hidden={!inspecting}
-            className={cn("flex min-h-0 min-w-0 flex-col", !narrow && "border-l border-border-subtle")}
-            style={{ gridArea: narrow ? "work" : "inspector" }}
-            onKeyDown={moveRows}
-          >
-            <Slot page={page} name="inspector" place={here}>
-              {now.inspector}
-            </Slot>
-          </section>
-        )}
-        {main.dock && (
-          <div
-            // The avatar of the HUD rests in the lower left corner.
-            className={cn(
-              "flex min-w-0 border-t border-border-subtle p-1.5",
-              !(sided && !narrow) && "pl-12 pointer-coarse:pl-14"
-            )}
-            style={{ gridArea: "dock" }}
-          >
-            <Slot page={page} name="dock" place={at}>
-              {main.dock}
-            </Slot>
-          </div>
-        )}
+        </Scope>
       </div>
       {sideButton && (sided || !inspecting || wide) && (
         <Edge

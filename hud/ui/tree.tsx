@@ -14,7 +14,9 @@ import { foldsOf, keepFolds } from "./folds.ts"
 import { Heading } from "./heading.tsx"
 import { RowsMenu, askMenu, asksMenu } from "./menu.tsx"
 import type { Icon, MenuAction } from "./menu.tsx"
+import { bring, inSight } from "./scroll-fade.ts"
 import { finding } from "./find.ts"
+import { useSelection } from "./selection-menu.tsx"
 import { besideName, nameFirst } from "./surface.ts"
 import { useWindow } from "./window.ts"
 
@@ -128,6 +130,8 @@ export function Tree({
     add(items, 0)
     return flat
   }, [items, folds, opened, selected])
+  const found = useMemo(() => (selected === undefined ? undefined : itemOf(items, selected)), [items, selected])
+  useSelection(found, menu)
   const [from, to] = useWindow(list, lines.length, height)
 
   function fold(ids: readonly string[], open: boolean) {
@@ -154,11 +158,8 @@ export function Tree({
     // A search can leave no rows, and then there is no list.
     const pane = list.current?.closest<HTMLElement>(".pane")
     if (!pane || index < 0) return
-    // The row stops beside the fade of the edge.
-    const top = list.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top + index * height - 16
-    const past = top + height + 32 - pane.clientHeight
-    if (top < 0) pane.scrollTop += top
-    else if (past > 0) pane.scrollTop += past
+    const top = list.current!.getBoundingClientRect().top + index * height
+    bring(pane, top, top + height)
   }
   const seen = useRef<string>(undefined)
   // A thing that was chosen elsewhere comes into view, with the folders around it open.
@@ -217,7 +218,10 @@ export function Tree({
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     const at = lines.findIndex((l) => l.item.id === active)
     const line = lines[at]
-    const page = Math.floor((list.current!.closest(".pane")?.clientHeight ?? 400) / height) - 1
+    const pane = list.current!.closest(".pane")
+    const sight = pane ? inSight(pane) : { top: 0, bottom: 400 }
+    // One row stays in sight from page to page.
+    const page = Math.max(1, Math.floor((sight.bottom - sight.top) / height) - 1)
     const steps: Record<string, number> = {
       ArrowDown: at + 1,
       ArrowUp: at - 1,
@@ -326,6 +330,13 @@ export function Tree({
   )
   if (!menu) return titled(rows)
   return titled(<RowsMenu menu={menu}>{rows}</RowsMenu>)
+}
+
+function itemOf(items: readonly TreeItem[], id: string): TreeItem | undefined {
+  for (const item of items) {
+    const found = item.id === id ? item : item.items && itemOf(item.items, id)
+    if (found) return found
+  }
 }
 
 /** The folders around one thing, from the outside in. */

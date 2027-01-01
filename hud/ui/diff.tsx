@@ -9,6 +9,7 @@ import type { Part } from "../core/colors.ts"
 import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Colored, useColors } from "./colored.tsx"
+import { inSight } from "./scroll-fade.ts"
 
 const looks: Record<DiffLine["kind"], string> = {
   added: "bg-success/12",
@@ -96,20 +97,23 @@ export function Diff({
   const now = chosen?.of === children ? chosen.change : undefined
   function step(by: 1 | -1): boolean {
     const pane = root.current!.closest(".pane") ?? root.current!
-    const place = pane.getBoundingClientRect()
+    const sight = inSight(pane)
+    // A line in the fade counts, because the first and the last one stand there.
+    const top = sight.top - 16
+    const height = sight.bottom + 16 - top
     const firsts = [...root.current!.querySelectorAll<HTMLElement>("[data-change]")]
-    const tops = firsts.map((line) => line.getBoundingClientRect().top - place.top)
-    const seen = (at: number) => tops[at]! >= 0 && tops[at]! < place.height
+    const tops = firsts.map((line) => line.getBoundingClientRect().top - top)
+    const seen = (at: number) => tops[at]! >= 0 && tops[at]! < height
     // It goes on from the last one, unless the person scrolled away from it.
     const next =
       now !== undefined && firsts[now] && seen(now)
         ? now + by
         : by > 0
           ? tops.findIndex((top) => top >= 0)
-          : tops.findLastIndex((top) => top < place.height)
+          : tops.findLastIndex((top) => top < height)
     if (!firsts[next]) return false
     choose({ of: children, change: next })
-    if (!seen(next) || tops[next]! > place.height * 0.75) pane.scrollTop += tops[next]! - place.height / 4
+    if (!seen(next) || tops[next]! > height * 0.75) pane.scrollTop += tops[next]! - height / 4
     return true
   }
   useImperativeHandle(ref, () => ({ next: () => step(1), previous: () => step(-1) }))

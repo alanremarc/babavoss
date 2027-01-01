@@ -25,27 +25,65 @@
 @property --bar-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @utility scroll-fade {
   --across: to right;
+  /* Where the content ends at the top: at the edge, or at a toolbar over it. */
+  --edge: 0px;
+  /* What lies over the content from there on: the fade, or titles that stay. */
+  --over: 1rem;
+  /* Where titles stay. */
+  --stick: 0px;
   /* Without a value the mask is invalid, which means none. A keyframe gives an empty one while there is a scroll range. */
   --scrolls: initial;
   mask-image:
-    var(--scrolls) linear-gradient(transparent, black var(--fade-top) calc(100% - var(--bar-bottom) - var(--fade-bottom)),
+    var(--scrolls) linear-gradient(black, black),
+    linear-gradient(transparent var(--edge), black calc(var(--edge) + var(--fade-top)) calc(100% - var(--bar-bottom) - var(--fade-bottom)),
       transparent calc(100% - var(--bar-bottom)), black 0),
     linear-gradient(var(--across), transparent, black var(--fade-start) calc(100% - var(--bar-end) - var(--fade-end)),
       transparent calc(100% - var(--bar-end)), black 0);
-  mask-composite: intersect;
-  /* What comes into view stops beside the fade. */
-  scroll-padding: 1rem;
+  /* The first layer keeps the scrollbar down whole beside a toolbar. */
+  mask-size: var(--bar-whole, 0px) 100%, auto, auto;
+  mask-position: right, 0 0, 0 0;
+  mask-repeat: no-repeat;
+  mask-composite: add, intersect, intersect;
+  /* What comes into view stops beside all that. `inSight` reads it too. */
+  scroll-padding: calc(var(--edge) + var(--over)) 1rem 1rem;
 
   @supports (animation-timeline: scroll()) {
     animation: fade-top 1ms linear both, fade-bottom 1ms linear both, fade-start 1ms linear both, fade-end 1ms linear both;
     animation-timeline: scroll(self block), scroll(self block), scroll(self inline), scroll(self inline);
     animation-range: 0px 1rem, calc(100% - 1rem) 100%, 0px 1rem, calc(100% - 1rem) 100%;
   }
-  &:dir(rtl) { --across: to left; }
+  &:dir(rtl) { --across: to left; mask-position: left, 0 0, 0 0; }
   /* Titles that stay at the top are not what goes on above. */
-  &:has([data-sticky]) { animation-name: none, fade-bottom, fade-start, fade-end; }
-  /* The outline of the part itself would fade with it. */
-  &:focus-visible { animation: none; }
+  &:has([data-sticky]) { --over: 2rem; animation-name: none, fade-bottom, fade-start, fade-end; }
+  /* The outline of the part itself would fade with it. Under a toolbar its sides have to do. */
+  &:focus-visible:not([data-tools-pane]) { animation: none; }
+}
+/* The focus on a title that stays must not scroll the rows under it. */
+[data-sticky] * { scroll-margin-top: -3rem; }
+
+/* A toolbar over a part: its height, and with the gap under it the room that the part leaves. Folded into the title it takes none. */
+[data-tools-body] {
+  --bar: 0px;
+  --tools: 0px;
+}
+[data-tools-body]:has(> [data-tools-overlay]:not([hidden], [data-tools-folded])) {
+  --bar: 2.5rem;
+  --tools: calc(var(--bar) + 0.375rem);
+
+  @media (pointer: coarse) { --bar: 3rem; }
+}
+/* Only under a bar that shows. Without one the part keeps the padding of its own. */
+[data-tools-body]:has(> [data-tools-overlay]:not([hidden], [data-tools-folded])) [data-tools-pad] { padding-block-start: var(--tools); }
+/* The bar ends before the scrollbar. */
+[data-tools-body]:has([data-tools-pane]) > [data-tools-overlay] { inset-inline-end: max(0.375rem, var(--scrollbar, 0px)); }
+[data-tools-pane] {
+  --edge: var(--bar);
+  --stick: var(--tools);
+  --bar-whole: var(--bar-end);
+
+  &:has([data-sticky]) { --edge: var(--tools); }
+  /* Not padding: with that the rows would jump when the bar folds. The browser holds them for a part before them. */
+  &::before { content: ""; display: block; height: var(--tools); }
 }
 @keyframes fade-top {
   from { --fade-top: 0px; }

@@ -7,7 +7,7 @@ import { Layout, SlotPlace } from "./slot.tsx"
 export function Custom({ children }: { children?: ReactNode }) {
   const { heading } = useContext(SlotPlace)
   return (
-    <Layout name="Custom">
+    <Layout name="Custom" data-tools-pad>
       {heading && <div className="mx-auto w-full max-w-2xl shrink-0 px-2 pt-1 pb-3">{heading}</div>}
       {children}
     </Layout>

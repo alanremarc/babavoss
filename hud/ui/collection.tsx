@@ -5,8 +5,9 @@ import { RefreshCw, Search } from "lucide-react"
 import { Button } from "./button.tsx"
 import { ActionMenu } from "./menu.tsx"
 import type { MenuAction } from "./menu.tsx"
+import { bring } from "./scroll-fade.ts"
 import { cn } from "./cn.ts"
-import { toStart } from "./find.ts"
+import { partOf, toStart } from "./find.ts"
 
 /** The state of work as a colored dot and its word. */
 export function Status({ value, compact = false }: { value: string; compact?: boolean }) {
@@ -91,12 +92,13 @@ export function SearchField({
         }}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
-          const items = e.currentTarget
-            .closest("aside, main, [role=dialog]")
-            ?.querySelectorAll<HTMLElement>("[role=tree], [data-object]:not([role=treeitem])")
-          if (!items?.length) return
+          const found = partOf(e.currentTarget)?.querySelectorAll<HTMLElement>(
+            "[role=tree], [data-object]:not([role=treeitem])"
+          )
+          const items = [...(found ?? [])].filter((item) => item.checkVisibility())
+          if (!items.length) return
           e.preventDefault()
-          items[e.key === "ArrowDown" ? 0 : items.length - 1]?.focus()
+          items.at(e.key === "ArrowDown" ? 0 : -1)!.focus()
         }}
       />
     </label>
@@ -144,12 +146,8 @@ export function Collection({
   useEffect(() => {
     const row = root.current?.querySelector<HTMLButtonElement>("[aria-pressed=true]")
     if (!row || !root.current) return
-    const pane = root.current
-    // The row stops beside the fade of the edge.
-    const top = row.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16
-    const past = top + row.offsetHeight + 32 - pane.clientHeight
-    if (top < 0) pane.scrollTop += top
-    else if (past > 0) pane.scrollTop += past
+    const { top, bottom } = row.getBoundingClientRect()
+    bring(root.current, top, bottom)
   }, [selected, items.length])
   function move(e: KeyboardEvent<HTMLDivElement>) {
     const buttons = Array.from(root.current!.querySelectorAll("button"))

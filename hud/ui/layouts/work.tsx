@@ -2,7 +2,7 @@
 import { useContext } from "react"
 import type { ReactNode } from "react"
 import { cn } from "../cn.ts"
-import { Layout, Pane, SlotPlace } from "./slot.tsx"
+import { Layout, Pane, SlotPlace, useTop } from "./slot.tsx"
 
 /** For work that is seen whole and does not scroll, such as a player, a picture or a canvas. Lead with a `Page` or a `Preview`. */
 export function Stage({
@@ -18,8 +18,17 @@ export function Stage({
 }) {
   return (
     <Layout name="Stage" className="overflow-hidden">
-      {top && <div className="grid shrink-0 gap-1.5 px-1.5 pb-1">{top}</div>}
-      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col justify-center", !flush && "px-3 pb-3")}>{children}</div>
+      {top && (
+        <div data-tools-pad className="grid shrink-0 gap-1.5 px-1.5 pb-1">
+          {top}
+        </div>
+      )}
+      <div
+        data-tools-pad={!top || undefined}
+        className={cn("flex min-h-0 min-w-0 flex-1 flex-col justify-center", !flush && "px-3 pb-3")}
+      >
+        {children}
+      </div>
     </Layout>
   )
 }
@@ -29,19 +38,29 @@ export function Document({
   top,
   children,
 }: {
-  /** What stays above it, such as `FileTabs`. */
+  /** A `SearchField` or a `Toolbar` floats over it. Anything else, such as `FileTabs`, stays above it. */
   top?: ReactNode
   children?: ReactNode
 }) {
+  const { heading } = useContext(SlotPlace)
+  const { still, body } = useTop(top)
   return (
     <Layout name="Document">
-      {top && <div className="grid shrink-0 gap-1.5 px-1.5 pb-1">{top}</div>}
-      <Pane className="avatar-room px-2">
-        <div className="mx-auto grid w-full max-w-2xl gap-5 pt-1">
-          {useContext(SlotPlace).heading}
-          {children}
-        </div>
-      </Pane>
+      {body(
+        <>
+          {still && (
+            <div data-tools-pad className="grid shrink-0 gap-1.5 px-1.5 pb-1">
+              {still}
+            </div>
+          )}
+          <Pane under={!still} className="avatar-room px-2">
+            <div className="mx-auto grid w-full max-w-2xl gap-5 pt-1">
+              {heading}
+              {children}
+            </div>
+          </Pane>
+        </>
+      )}
     </Layout>
   )
 }

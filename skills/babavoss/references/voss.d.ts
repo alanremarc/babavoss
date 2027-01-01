@@ -280,12 +280,16 @@ declare module "voss" {
 
   /** For things inside things, such as chapters or files. Lead with a `Tree`. */
   export function Outline(props: {
-    /** What stays above it, such as a `SearchField` or a `Segmented`. */
+    /** A `SearchField` or a `Toolbar` floats over it. Anything else, such as a `Segmented`, stays above it. */
     top?: ReactNode
     children?: ReactNode
   }): JSX.Element
   /** For objects of one kind. Lead with `Rows`. In the side its rows are dense, as the work they have room for a second line. */
-  export function List(props: { top?: ReactNode; children?: ReactNode }): JSX.Element
+  export function List(props: {
+    /** A `SearchField` or a `Toolbar` floats over it. Anything else stays above it. */
+    top?: ReactNode
+    children?: ReactNode
+  }): JSX.Element
 
   /** For work that is seen whole and does not scroll, such as a player, a picture or a canvas. Lead with a `Page` or a `Preview`. */
   export function Stage(props: {
@@ -297,7 +301,7 @@ declare module "voss" {
   }): JSX.Element
   /** For what is read from top to bottom. Lead with `Section`, `Facts`, `Markdown` and `Rows`. */
   export function Document(props: {
-    /** What stays above it, such as `FileTabs`. */
+    /** A `SearchField` or a `Toolbar` floats over it. Anything else, such as `FileTabs`, stays above it. */
     top?: ReactNode
     children?: ReactNode
   }): JSX.Element
@@ -306,7 +310,7 @@ declare module "voss" {
     title: string
     /** Buttons at the end of the title, for what the inspector shows. */
     actions?: ReactNode
-    /** What stays above it, such as a `Segmented` between two inspectors. */
+    /** A `SearchField` or a `Toolbar` floats over it. Anything else, such as a `Segmented` between two inspectors, stays above it. */
     top?: ReactNode
     /** What is typed and not saved. A bar over its end saves or discards it. */
     unsaved?: UnsavedOf
@@ -958,7 +962,7 @@ declare module "voss" {
 
   /**
    * Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. As the
-   * `toolbar` of a page layout they fold into a popover instead, together with the actions.
+   * `toolbar` of a page layout they float over the work and fold into a popover instead, together with the actions.
    */
   export function Toolbar(
     props: ComponentProps<"div"> & {

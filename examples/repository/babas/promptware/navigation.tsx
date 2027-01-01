@@ -1,7 +1,7 @@
 // Browse one skill at a time, or jump straight to a matching document.
 import { Fragment, useLayoutEffect, useRef } from "react"
 import { ChevronDown, CodeXml, FileText, X } from "lucide-react"
-import { ActionMenu, Hint, Mark, SearchField, Text, update } from "voss"
+import { ActionMenu, Hint, Mark, Text, update } from "voss"
 import type { DocumentEntry } from "./document.ts"
 
 export function openFile(file: string, mode: string | null = null) {
@@ -12,21 +12,13 @@ const views: Record<string, string> = { "AGENTS.md": "Instructions", "SKILL.md":
 
 export type SkillBaba = { id: string; title: string; path: string }
 
-export function Find({ type, query }: { type: string; query: string }) {
+/** The kind that the list is narrowed to, and the way back to all of them. */
+export function Narrowed({ type }: { type: string }) {
   return (
-    <>
-      <SearchField
-        placeholder="Find…"
-        search={query}
-        onSearch={(q) => update({ q: q || null, file: null, line: null, mode: null }, true)}
-      />
-      {type && (
-        <button className="narrowed" aria-label="Show all promptware" onClick={() => update({ type: null })}>
-          {views[type] ?? type}
-          <X />
-        </button>
-      )}
-    </>
+    <button className="narrowed" aria-label="Show all promptware" onClick={() => update({ type: null })}>
+      {views[type] ?? type}
+      <X />
+    </button>
   )
 }
 
