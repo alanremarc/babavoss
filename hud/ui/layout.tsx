@@ -102,7 +102,7 @@ export function Card({ className, ...rest }: Box) {
   return <div className={cn("min-w-0 rounded-2xl border border-border-subtle bg-card p-4", className)} {...rest} />
 }
 
-/** The part of a view that scrolls, filling the height that is left. */
+/** The part of a view that scrolls, filling the height that is left. It fades out where there is more, down and across. */
 export function Scroll({ className, ...rest }: Box) {
   return <div className={cn("pane flex-1", className)} {...rest} />
 }
@@ -176,6 +176,7 @@ export function Prose({ className, ...rest }: ComponentProps<"article">) {
         [&_blockquote]:my-5 [&_blockquote]:border-l-2 [&_blockquote]:border-selection/60 [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground
         [&_ul]:list-disc [&_ol]:list-decimal [&_li]:my-2 [&_li]:pl-1 [&_li::marker]:text-subtle-foreground [&_:is(ol,ul)]:pl-5
         [&_pre]:my-4 [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-4
+        [&_pre>code]:scroll-fade [&_pre>code]:block [&_pre>code]:overflow-x-auto
         [&_code]:text-[.9em] [&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-accent [&_:not(pre)>code]:px-1
         [&_table]:w-full [&_table]:text-base [&_:is(td,th)]:border-b [&_:is(td,th)]:py-2 [&_:is(td,th)]:pr-4 [&_th]:text-left`,
         className
@@ -188,13 +189,8 @@ export function Prose({ className, ...rest }: ComponentProps<"article">) {
 /** Source text or a command. A click selects all of it. */
 export function Code({ children, className }: { children: string; className?: string }) {
   return (
-    <pre
-      className={cn(
-        "overflow-x-auto rounded-2xl bg-muted px-4 py-3 font-mono text-sm leading-relaxed select-all",
-        className
-      )}
-    >
-      {children}
+    <pre className={cn("rounded-2xl bg-muted px-4 py-3 font-mono text-sm leading-relaxed select-all", className)}>
+      <code className="scroll-fade block overflow-x-auto">{children}</code>
     </pre>
   )
 }

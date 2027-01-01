@@ -75,7 +75,7 @@ export function FileTabs({
         role="tablist"
         aria-label="Open files"
         onKeyDown={move}
-        className="flex h-8 min-w-0 shrink-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto pointer-coarse:h-10"
+        className="scroll-fade flex h-8 min-w-0 shrink-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto pointer-coarse:h-10"
       >
         {tabs.map(({ id, title, detail, icon, mark, kept }) => {
           const Icon = icon ?? fileIcon(title)

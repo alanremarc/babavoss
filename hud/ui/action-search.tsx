@@ -112,7 +112,7 @@ function Found({
         onKeyDown={press}
         className="h-8 shrink-0 bg-transparent px-2.5 outline-none placeholder:text-muted-foreground pointer-coarse:h-10 pointer-coarse:text-base"
       />
-      <div id={id} role="listbox" aria-label="Actions" className="min-h-0 overflow-y-auto">
+      <div id={id} role="listbox" aria-label="Actions" className="scroll-fade min-h-0 overflow-y-auto">
         {found.map(({ name, action }, i) => {
           const { icon: Icon, disabled, checked } = action
           const danger = action.danger || !!action.consequence?.destroys

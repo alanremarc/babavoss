@@ -272,8 +272,9 @@ declare module "voss" {
     dock?: ReactNode
   }
   /**
-   * The work on a sheet, with the ways to it, its properties and its parts around it. Each level fills the slots for one
-   * object, and the innermost one is the work. In a narrow place the slots take turns.
+   * What leads to the work at the side, and the open object on one sheet: its header, the work, its properties and its
+   * parts. Each level fills the slots for one object, and the innermost one is the work. In a narrow place the side and
+   * the sheet take turns, and in the sheet the work and its properties.
    */
   export function Studio(props: { levels: readonly StudioLevel[] }): JSX.Element
 
@@ -303,7 +304,7 @@ declare module "voss" {
 
   interface InspectorProps {
     title: string
-    /** Buttons at the end of the title, before the one that hides the inspector. */
+    /** Buttons at the end of the title, for what the inspector shows. */
     actions?: ReactNode
     /** What stays above it, such as a `Segmented` between two inspectors. */
     top?: ReactNode
@@ -409,7 +410,7 @@ declare module "voss" {
   ): JSX.Element
   /** A raised surface for one thing that stands apart, such as a preview. Lists need none. */
   export function Card(props: Box): JSX.Element
-  /** The part of a view that scrolls, filling the height that is left. */
+  /** The part of a view that scrolls, filling the height that is left. It fades out where there is more, down and across. */
   export function Scroll(props: Box): JSX.Element
   export type Tone = "default" | "muted" | "subtle" | "danger" | "success" | "warning"
   export type TextSize = "note" | "small" | "body" | "read" | "title" | "display"
@@ -903,6 +904,12 @@ declare module "voss" {
       collisionPadding?: number
       onOpenAutoFocus?: (event: Event) => void
       onCloseAutoFocus?: (event: Event) => void
+      /** A press or the focus went elsewhere. `preventDefault` keeps it open. */
+      onInteractOutside?: (
+        event: CustomEvent<{
+          originalEvent: Event
+        }>
+      ) => void
     }
   ): JSX.Element
 
@@ -949,7 +956,10 @@ declare module "voss" {
     onOpen?: (open: boolean) => void
   }): JSX.Element
 
-  /** Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. */
+  /**
+   * Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. As the
+   * `toolbar` of a page layout they fold into a popover instead, together with the actions.
+   */
   export function Toolbar(
     props: ComponentProps<"div"> & {
       label: string
@@ -961,7 +971,8 @@ declare module "voss" {
   export interface TreeItem {
     id: string
     title: string
-    icon?: Icon
+    /** For a thing that opens, a `FoldIcon` says whether it is open. Without an icon it shows a caret that turns. */
+    icon?: Icon | FoldIcon
     /** The fact at the end of the row, such as a count or a `Status`. */
     value?: ReactNode
     /** A dot that says how things stand with it. */
@@ -976,7 +987,7 @@ declare module "voss" {
     open?: boolean
     /** Said inside an open folder that shows nothing, such as "Reading…" or why it could not be read. */
     note?: string
-    /** A folder that is a place too: a click selects and opens it, and its arrow only folds. */
+    /** A folder that is a place too: a click selects and opens it, and its icon only folds. */
     place?: boolean
   }
   /** The items of a `Tree` out of paths. `more` adds to the row of a file, such as its `value`. */
@@ -1027,8 +1038,40 @@ declare module "voss" {
     | null
     | undefined
 
+  /** The icon of a folder in a `Tree`, closed and open. `fileTree` gives it to every folder. */
+  export const folderIcon: FoldIcon
   /** Finds the icon of a file by its name. */
   export function fileIcon(name: string): Icon
+
+  /** How an icon stands in its place. What is left out is as usual. */
+  export interface IconLook {
+    /** From 0 to 1. */
+    opacity?: number
+    /** 1 is its own size. */
+    scale?: number
+    /** Degrees, clockwise. */
+    rotate?: number
+  }
+  /** How an icon changes. The change is instant without a `duration`, and for a person who asked for reduced motion. */
+  export interface IconMotion {
+    /** Milliseconds. */
+    duration?: number
+    /** A timing function of CSS. */
+    easing?: string
+    /** How the icon that comes looks at the start. */
+    enter?: IconLook
+    /** How the icon that goes looks at the end. */
+    exit?: IconLook
+  }
+  /** The icon of a thing that opens in place. Give it an `open` icon, or a `transform` for the same icon. */
+  export interface FoldIcon {
+    closed: Icon
+    /** Takes the place of the closed icon. Without it the closed one stays. */
+    open?: Icon
+    /** How the icon looks while open, such as turned by 90 degrees. */
+    transform?: IconLook
+    motion?: IconMotion
+  }
 
   /** A small pill for a state or a count. */
   export function Badge(

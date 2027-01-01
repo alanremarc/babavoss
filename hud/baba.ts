@@ -7,6 +7,7 @@ import { restoreTrees } from "./views/folds.ts"
 import { restorePanels } from "./views/panels.ts"
 import { ActionSearch } from "./ui/action-search.tsx"
 import { followAppearance } from "./ui/appearance.ts"
+import { measureScrollbar } from "./ui/scroll-fade.ts"
 import { Hints } from "./ui/controls.tsx"
 import { Safe } from "./ui/layout.tsx"
 import { leavePanels } from "./ui/leave.ts"
@@ -66,6 +67,7 @@ export type { Icon, MenuAction } from "./ui/menu.tsx"
 export * from "./ui/toolbar.tsx"
 export * from "./ui/tree.tsx"
 export * from "./ui/file-icon.tsx"
+export type { FoldIcon, IconLook, IconMotion } from "./ui/fold-icon.tsx"
 export * from "./ui/badge.tsx"
 export { Mark } from "./ui/mark.tsx"
 export { usePalette } from "./ui/appearance.ts"
@@ -80,6 +82,7 @@ const page = [
 /** Shows the baba once Voss is ready, in the palette of the desktop. */
 export function mount(view: ReactNode) {
   followAppearance()
+  measureScrollbar()
   leavePanels()
   const root = createRoot(document.getElementById("root")!)
   void voss.ready

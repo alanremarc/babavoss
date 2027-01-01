@@ -3,7 +3,10 @@ import type { ComponentProps, KeyboardEvent } from "react"
 import { Bias } from "./bias.ts"
 import { cn } from "./cn.ts"
 
-/** Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. */
+/**
+ * Controls in one line. The arrows move between them. When they do not fit, the line scrolls and keeps its height. As the
+ * `toolbar` of a page layout they fold into a popover instead, together with the actions.
+ */
 export function Toolbar({ label, className, children, ...rest }: ComponentProps<"div"> & { label: string }) {
   function move(e: KeyboardEvent<HTMLDivElement>) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
@@ -20,7 +23,7 @@ export function Toolbar({ label, className, children, ...rest }: ComponentProps<
       aria-label={label}
       onKeyDown={move}
       className={cn(
-        "flex h-10 shrink-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto px-2.5 text-base *:shrink-0 [&_[data-size=icon]]:size-7 [&_[data-size=icon]_svg]:size-3.5",
+        "scroll-fade flex h-10 shrink-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto px-2.5 text-base *:shrink-0 [&_[data-size=icon]]:size-7 [&_[data-size=icon]_svg]:size-3.5",
         className
       )}
       {...rest}

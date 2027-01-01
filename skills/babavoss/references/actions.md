@@ -32,6 +32,7 @@ const actions = useActions(actionsOf(open))
 - `disabled` as a text says why, in three or four words. The action keeps its place, so that the hand finds it again. Leave out what never applies to this kind of object.
 - A key is one letter without `mod`, on the object that is open. Inside a menu it acts on the object of the menu. `mod+b`, `mod+alt+b`, `mod+k` and `mod+shift+p` are taken, and so are `mod+enter` and `mod+s` where something can be saved.
 - Two or three frequent actions also stand in the toolbar. The rest is behind "More".
+- The header never wraps. What does not fit beside the title folds behind three dots, toolbar and `actions` together, and is listed there by name. So give a control of your own that shows only an icon an `aria-label`, and never build a second, narrow toolbar.
 - Ctrl+Shift+P searches everything that `useActions` was given, the settings and the unsaved work. Name an action so that it is understood there, without its object in view: "Play from here", not "Play" beside a picture. Put what is worth finding into `useActions` even when it has no key.
 - `useKeys` is for keys that are no action on an object, such as Escape.
 

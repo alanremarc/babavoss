@@ -73,7 +73,7 @@ export function Select<T extends string>({
             "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden"
           )}
         >
-          <SelectPrimitive.Viewport>
+          <SelectPrimitive.Viewport className="scroll-fade">
             {options.map((option, i) => (
               <SelectPrimitive.Item
                 key={option.value}

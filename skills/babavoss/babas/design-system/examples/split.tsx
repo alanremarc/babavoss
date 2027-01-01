@@ -1,18 +1,22 @@
 // Split in use
 import { useState } from "react"
-import { LayoutDashboard, WrapText } from "lucide-react"
+import { Copy, LayoutDashboard, WrapText } from "lucide-react"
 import {
+  Action,
   Button,
+  Divider,
   Document,
   Facts,
   Outline,
   SearchField,
   Section,
+  Segmented,
   Source,
   Split,
   Stage,
   Toolbar,
   Tree,
+  copy,
   field,
   fileTree,
   update,
@@ -29,6 +33,7 @@ export default function Files() {
   const path = field(useFrame(), "file")
   const [find, setFind] = useState("")
   const [wrap, setWrap] = useState(false)
+  const [view, setView] = useState("code")
   const found = Object.keys(files).filter((path) => path.includes(find))
   return (
     <Split
@@ -73,20 +78,44 @@ export default function Files() {
           show: () => ({
             title: path.split("/").at(-1)!,
             detail: path.split("/").slice(0, -1).join("/"),
+            // In a narrow place the toolbar and the actions fold behind three dots.
+            actions: files[path] && (
+              <Action icon={Copy} run={() => copy(files[path]!)}>
+                Copy the text
+              </Action>
+            ),
             toolbar: (
               <Toolbar label="The file">
+                <Segmented
+                  label="View of the file"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "code", label: "Code" },
+                    { value: "facts", label: "Facts" },
+                  ]}
+                />
+                <Divider />
                 <Button icon={WrapText} pressed={wrap} onClick={() => setWrap(!wrap)}>
                   Wrap long lines
                 </Button>
               </Toolbar>
             ),
-            work: files[path] && (
-              <Stage flush>
-                <Source path={path} wrap={wrap}>
-                  {files[path]}
-                </Source>
-              </Stage>
-            ),
+            work:
+              files[path] &&
+              (view === "facts" ? (
+                <Document>
+                  <Section>
+                    <Facts rows={{ Lines: files[path].trim().split("\n").length, Characters: files[path].length }} />
+                  </Section>
+                </Document>
+              ) : (
+                <Stage flush>
+                  <Source path={path} wrap={wrap}>
+                    {files[path]}
+                  </Source>
+                </Stage>
+              )),
           }),
         },
       ]}

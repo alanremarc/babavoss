@@ -176,10 +176,10 @@ mount(<Stage />)
 )
 await writeFile(
   join(stagePackage, "babas", "cut", "main.tsx"),
-  `// A page of another server as the work of a Studio, with something wrong in the dock on request.
+  `// A page of another server as the work of a Studio, with a toolbar or something wrong in the dock on request.
 import { useState } from "react"
 import { Captions, Film, Volume2 } from "lucide-react"
-import { Button, Field, Input, List, Outline, Page, Properties, Row, Rows, Segmented, Select, Stage, Strip, Studio, Tree, field, mount, update, useDraft, useFrame } from "voss"
+import { Button, Field, Input, List, Outline, Page, Properties, Row, Rows, Segmented, Select, Stage, Strip, Studio, Toolbar, Tree, field, mount, update, useDraft, useFrame } from "voss"
 function Cut() {
   const frame = useFrame()
   const [find, setFind] = useState("")
@@ -191,6 +191,7 @@ function Cut() {
     { show: () => ({ title: "Harbor", scope: <Select label="Film" value="harbor" onChange={() => {}} options={[{ value: "harbor", label: "Harbor" }]} />,
       side: <Outline top={<><Input aria-label="Find" value={find} onChange={(e) => setFind(e.target.value)} /><Segmented label="Show" value="scenes" onChange={() => {}} options={[{ value: "scenes", label: "Scenes", icon: Film }, { value: "subtitles", label: "Subtitles", icon: Captions }, { value: "recordings", label: "Recordings", icon: Volume2 }]} /></>}><Tree id="cut" label="Scenes" empty="Nothing found" items={[{ id: "rope", title: "The rope" }, { id: "wall", title: "The long walk along the harbor wall", value: "16 shots of it" }].filter((s) => s.title.includes(find))} selected={field(frame, "scene")} onSelect={(scene) => update({ scene })} /></Outline> }) },
     { fields: ["scene"], leave: { shot: null }, show: () => ({ title: "The rope", detail: "loaded " + loads,
+      toolbar: field(frame, "tools") && <Toolbar label="Frames"><Input aria-label="Frame" className="w-60" /><Button onClick={() => update({ shot: "noon" })}>Last shot</Button></Toolbar>,
       actions: <Button onClick={() => update({ view: field(frame, "view") ? null : "takes", take: null })}>Takes</Button>,
       work: field(frame, "view") && <List><Rows>{["one", "two"].map((id) => <Row key={id} id={id} title={"Take " + id} selected={id === field(frame, "take")} onOpen={() => update({ take: id })} />)}</Rows></List>,
       stage: <Stage><Page title="Preview" url="${preview.url}" size={{ width: 390, height: 844 }} onLoad={() => setLoads((n) => n + 1)} /></Stage>,
@@ -280,6 +281,51 @@ try {
         const { x, y, width, height } = el.getBoundingClientRect()
         return [x, y, width, height, el.clientWidth]
       })
+    }
+    const edges = async (target: ReturnType<typeof page.locator>) => {
+      const [x, y, width, height] = await bounds(target)
+      return { left: x!, top: y!, right: x! + width!, bottom: y! + height! }
+    }
+    const meet = (a: number, b: number) => Math.abs(a - b) < 1
+    /** The icons that a row of a tree shows once they stand still. */
+    const glyphs = (row: ReturnType<typeof page.locator>) =>
+      row.evaluate(async (row) => {
+        // The fade of a long name follows its scroll range and never ends.
+        const timed = row.getAnimations({ subtree: true }).filter((a) => a.timeline instanceof DocumentTimeline)
+        await Promise.allSettled(timed.map((a) => a.finished))
+        return [...row.querySelectorAll("svg")]
+          .filter((svg) => svg.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((svg) => svg.innerHTML)
+      })
+    /** Whether a part that scrolls fades at its start and at its end, read from its pixels at a place from 0 to 1. */
+    const fades = async (pane: ReturnType<typeof page.locator>, across: boolean, place: number) => {
+      await pane.evaluate(
+        async (pane, { across, place }) => {
+          pane.style.background = "rgb(255 0 0)"
+          for (const child of pane.children) (child as HTMLElement).style.visibility = "hidden"
+          // Only the fade is read, so what passes from one look to another arrives at once.
+          for (const a of pane.getAnimations({ subtree: true })) if (a.timeline instanceof DocumentTimeline) a.finish()
+          if (across) pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) * place
+          else pane.scrollTop = (pane.scrollHeight - pane.clientHeight) * place
+          for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        },
+        { across, place }
+      )
+      const shot = (await pane.screenshot()).toString("base64")
+      return pane.evaluate(
+        async (pane, { across, shot }) => {
+          const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))]))
+          const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!
+          canvas.drawImage(image, 0, 0)
+          const [width, height] = [pane.clientWidth, pane.clientHeight]
+          const long = across ? width : height
+          const at = (along: number) =>
+            canvas.getImageData(across ? along : width / 2, across ? height / 2 : along, 1, 1).data
+          const middle = at(long / 2)
+          return [at(2), at(long - 3)].map((end) => end.some((value, i) => Math.abs(value - middle[i]!) > 8))
+        },
+        { across, shot }
+      )
     }
     const noOverflow = async () => {
       for (const frame of page.frames()) {
@@ -531,8 +577,15 @@ try {
     // The tree answers to the keys, and what it opens stands beside it.
     await page.goto(origin + "/studio-18/stage")
     const shots = baba.getByRole("tree", { name: "Shots" })
+    const harbor = shots.getByRole("treeitem", { name: "harbor" })
+    const shut = await glyphs(harbor)
     await shots.focus()
     await page.keyboard.press("ArrowRight")
+    await harbor.and(baba.locator("[aria-expanded=true]")).waitFor()
+    // A folder has one icon, and it says whether the folder is open.
+    const opened = await glyphs(harbor)
+    assert.deepEqual([shut.length, opened.length], [1, 1])
+    assert.notEqual(opened[0], shut[0])
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("Enter")
     await page.waitForURL("**/studio-18/stage?shot=harbor%2Fdawn.svg")
@@ -569,11 +622,31 @@ try {
     const place = baba.getByLabel("Place")
     await place.waitFor()
     await baba.getByText("loaded 1").waitFor()
-    // Every sidebar has a bar as high as the one over the work, and its button stays where it is.
+    // The side stands beside one sheet, which holds all that belongs to the open object.
     const studio = baba.locator("[data-page-layout=Studio]")
-    const high = async (selector: string) => (await bounds(studio.locator(selector)))[3]
-    assert.equal(await high("> aside > :first-child"), await high("> header"))
-    assert.equal(await high("> section [data-layout=Properties] > :first-child"), await high("> header"))
+    const side = studio.locator("> aside")
+    const sheet = studio.locator("> .sheet")
+    const header = sheet.locator("> header")
+    const inspector = sheet.getByRole("region", { name: "Inspector" })
+    const dock = sheet.locator("[data-layout=Strip]")
+    /** The header goes over the whole sheet, and the dock ends it under what is seen. */
+    const onSheet = async (seen: ReturnType<typeof page.locator>) => {
+      const [all, top, part, end] = [await edges(sheet), await edges(header), await edges(seen), await edges(dock)]
+      assert(meet(top.top, all.top) && meet(top.left, all.left) && meet(top.right, all.right))
+      assert(meet(part.top, top.bottom) && part.left >= all.left && part.right <= all.right)
+      assert(end.top >= part.bottom && end.bottom <= all.bottom && end.left >= all.left && end.right <= all.right)
+      return { all, top, part, end }
+    }
+    {
+      const { all, top, part, end } = await onSheet(sheet.locator("> main"))
+      const beside = await edges(inspector)
+      assert((await edges(side)).right <= all.left)
+      assert(meet(beside.top, top.bottom) && meet(beside.right, all.right) && meet(beside.bottom, all.bottom))
+      assert(meet(beside.left, part.right) && end.right <= beside.left)
+      assert((await edges(inspector.getByRole("heading", { name: "Shot" }))).top >= top.bottom)
+      assert.equal((await bounds(side.locator("> :first-child")))[3], (await bounds(header))[3])
+    }
+    // The button of a sidebar stays where it is.
     for (const panel of ["side", "inspector"]) {
       const hide = baba.getByRole("button", { name: "Hide the " + panel })
       const show = baba.getByRole("button", { name: "Show the " + panel })
@@ -606,7 +679,6 @@ try {
       assert.equal(Number(await edge.getAttribute("aria-valuenow")), width)
     }
     // The narrowest side cuts nothing off: long names fade out, facts give way, and a choice keeps one of its words.
-    const side = studio.locator("> aside")
     const sideEdge = baba.getByRole("separator", { name: "Width of the side" })
     const inSide = async (width: number) => {
       const [x, y] = await bounds(sideEdge)
@@ -620,7 +692,7 @@ try {
       return await side.evaluate(async (aside) => {
         // What measures itself does so after the layout.
         for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
-        const [title, fact] = aside.querySelectorAll<HTMLElement>("[data-object=wall] > span > span")
+        const [title, fact] = aside.querySelectorAll<HTMLElement>("[data-object=wall] > span:last-child > span")
         const words = [...aside.querySelectorAll<HTMLElement>("[data-slot=segmented-item]")]
         return {
           overflows: [...aside.querySelectorAll(".pane, [data-slot=segmented]")].some(
@@ -646,6 +718,8 @@ try {
     await baba.getByRole("button", { name: "Show the inspector" }).click()
     assert.equal(await place.inputValue(), "Lake")
     await baba.locator("iframe").waitFor({ state: "hidden" })
+    // It takes the place of the work on the same sheet.
+    await onSheet(inspector)
     await baba.getByRole("button", { name: "noon" }).click()
     await page.waitForURL("**/studio-18/cut?scene=rope&shot=noon")
     await baba.getByRole("button", { name: "Hide the inspector" }).click()
@@ -708,6 +782,56 @@ try {
       .getByText("List does not fit into the dock of Studio. It takes Strip, Transport or Custom.")
       .waitFor()
     await page.setViewportSize({ width: 1280, height: 720 })
+    // The header stays one line. Controls without room wait behind one button and keep what was typed in them.
+    await page.goto(origin + "/studio-18/cut?scene=rope&tools=yes")
+    const typed = baba.getByRole("textbox", { name: "Frame", exact: true })
+    const takes = baba.getByRole("button", { name: "Takes" })
+    const more = header.getByRole("button", { name: "Controls" })
+    await typed.fill("48")
+    await header.getByRole("button", { name: "Takes" }).waitFor()
+    const lineHeight = (await bounds(header))[3]
+    const wayBack = header.getByRole("button", { name: "Back to Harbor" })
+    for (const [width, folded, narrow] of [
+      [1280, false, false],
+      [720, true, false],
+      [400, true, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 })
+      // The controls are folded at two of the widths, so the way back says which slots stand there.
+      await wayBack.waitFor({ state: narrow ? "visible" : "detached" })
+      await more.waitFor({ state: folded ? "visible" : "detached" })
+      await header.getByRole("heading", { name: "The rope" }).waitFor()
+      const { high, outside } = await studio.evaluate(async (studio) => {
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        const header = studio.querySelector(".sheet > header")!
+        const line = header.getBoundingClientRect()
+        const toggle = studio.querySelector("[aria-label$=' the inspector'][aria-pressed]")!.getBoundingClientRect()
+        const outside = [...header.querySelectorAll("button, input, h1")]
+          .filter((control) => control.checkVisibility({ visibilityProperty: true }))
+          .map((control) => ({ name: control.ariaLabel || control.textContent, box: control.getBoundingClientRect() }))
+          .filter(
+            ({ box }) =>
+              box.top < line.top || box.bottom > line.bottom || box.left < line.left || box.right > toggle.left + 1
+          )
+        return { high: line.height, outside: outside.map(({ name, box }) => [name, box.left, box.right, toggle.left]) }
+      })
+      assert.deepEqual({ high, outside }, { high: lineHeight, outside: [] }, "At " + width)
+    }
+    await takes.waitFor({ state: "hidden" })
+    await more.press("Enter")
+    const controls = baba.getByRole("dialog", { name: "Controls" })
+    await controls.getByRole("button", { name: "Takes" }).waitFor()
+    assert.equal(await baba.getByRole("button", { name: "Takes", includeHidden: true }).count(), 1)
+    assert.equal(await controls.getByRole("textbox", { name: "Frame", exact: true }).inputValue(), "48")
+    await controls.getByRole("button", { name: "Last shot" }).press("Enter")
+    await page.waitForURL((url) => url.searchParams.get("shot") === "noon")
+    await page.keyboard.press("Escape")
+    await controls.waitFor({ state: "detached" })
+    await more.and(baba.locator(":focus")).waitFor()
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await header.getByRole("button", { name: "Takes" }).waitFor()
+    assert.equal(await more.count(), 0)
+    assert.equal(await typed.inputValue(), "48")
     errors.length = 0
     // Every example of the design system runs.
     await page.goto(origin + "/" + basename(process.cwd()) + "/design-system")
@@ -759,8 +883,30 @@ try {
     await baba.getByRole("combobox", { name: "Track" }).click()
     await baba.getByRole("option", { name: "None" }).click()
     await baba.getByRole("combobox", { name: "Track" }).getByText("None").waitFor()
+    // What scrolls fades only where there is more, and not once all of it fits.
+    await part("scroll")
+    const takesPanes = baba.locator(".pane", { has: page.getByText("Take 1", { exact: true }) })
+    for (const [pane, across] of [
+      [takesPanes.nth(1), false],
+      [takesPanes.nth(2), true],
+    ] as const) {
+      assert.deepEqual(await fades(pane, across, 0), [false, true])
+      assert.deepEqual(await fades(pane, across, 0.5), [true, true])
+      assert.deepEqual(await fades(pane, across, 1), [true, false])
+    }
+    await takesPanes.nth(1).evaluate((pane) => void (pane.parentElement!.style.height = "480px"))
+    assert.deepEqual(await fades(takesPanes.nth(1), false, 0), [false, false])
     // A tree is as open as it was left, also after a reload.
     await part("tree")
+    // Anything that opens has one icon, be it a pair or a caret.
+    const script = baba.getByRole("tree", { name: "Script" })
+    for (const name of ["First act", "Second act"]) {
+      const act = script.getByRole("treeitem", { name })
+      assert.equal((await glyphs(act)).length, 1)
+      await act.click()
+      await act.and(baba.locator("[aria-expanded=true]")).waitFor()
+      assert.equal((await glyphs(act)).length, 1)
+    }
     const lake = baba.getByRole("treeitem", { name: "lake" })
     await lake.click()
     await baba.getByRole("treeitem", { name: "night.md" }).waitFor()
@@ -771,12 +917,12 @@ try {
     // A Split keeps the way beside the work, and shows one of them in a narrow place.
     const parted = baba.locator("[data-page-layout=Split]").first()
     await parted.locator("> aside").waitFor()
-    await parted.locator("> main").waitFor()
+    await parted.locator("main").first().waitFor()
     await page.setViewportSize({ width: 400, height: 800 })
     await parted.locator("> aside").waitFor({ state: "hidden" })
     await baba.getByRole("button", { name: "Back to Design system" }).click()
     await parted.locator("> aside").waitFor()
-    await parted.locator("> main").waitFor({ state: "hidden" })
+    await parted.locator("main").first().waitFor({ state: "hidden" })
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto(origin + "/personal/column")
     // A baba is its source. A reload shows an edit, and a mistake shows where it is.

@@ -230,7 +230,7 @@ function Slip({
         </div>
       )}
       {Children.toArray(children).length > 0 && (
-        <div className="max-h-40 min-w-0 overflow-auto pr-2 pb-1">{children}</div>
+        <div className="scroll-fade max-h-40 min-w-0 overflow-auto pr-2 pb-1">{children}</div>
       )}
     </div>
   )

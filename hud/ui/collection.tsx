@@ -145,9 +145,11 @@ export function Collection({
     const row = root.current?.querySelector<HTMLButtonElement>("[aria-pressed=true]")
     if (!row || !root.current) return
     const pane = root.current
-    const top = row.getBoundingClientRect().top - pane.getBoundingClientRect().top
+    // The row stops beside the fade of the edge.
+    const top = row.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16
+    const past = top + row.offsetHeight + 32 - pane.clientHeight
     if (top < 0) pane.scrollTop += top
-    else if (top + row.offsetHeight > pane.clientHeight) pane.scrollTop += top + row.offsetHeight - pane.clientHeight
+    else if (past > 0) pane.scrollTop += past
   }, [selected, items.length])
   function move(e: KeyboardEvent<HTMLDivElement>) {
     const buttons = Array.from(root.current!.querySelectorAll("button"))

@@ -1,4 +1,4 @@
-// The icon of a file by what its name says it holds.
+// The icon of a file by what its name says it holds, and the icon of a folder.
 import {
   Braces,
   File,
@@ -9,9 +9,12 @@ import {
   FilePlay,
   FileTerminal,
   FileText,
+  Folder,
+  FolderOpen,
   Lock,
   Table2,
 } from "lucide-react"
+import type { FoldIcon } from "./fold-icon.tsx"
 import type { Icon } from "./menu.tsx"
 
 const kinds: readonly [Icon, string][] = [
@@ -27,6 +30,13 @@ const kinds: readonly [Icon, string][] = [
   [Lock, "lock lockb pem key"],
 ]
 const byEnding = new Map(kinds.flatMap(([icon, endings]) => endings.split(" ").map((ending) => [ending, icon])))
+
+/** The icon of a folder in a `Tree`, closed and open. `fileTree` gives it to every folder. */
+export const folderIcon: FoldIcon = {
+  closed: Folder,
+  open: FolderOpen,
+  motion: { duration: 160, enter: { opacity: 0, scale: 0.75 }, exit: { opacity: 0, scale: 0.9 } },
+}
 
 /** Finds the icon of a file by its name. */
 export function fileIcon(name: string): Icon {

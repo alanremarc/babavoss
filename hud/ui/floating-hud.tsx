@@ -7,7 +7,6 @@ import { HOME_ID, type Baba } from "../contracts/library.ts"
 import { isModifiedClick } from "../core/keys.ts"
 import type { View } from "../core/library.ts"
 import { arrange, opensLeft, placeStack } from "../core/stack-place.ts"
-import { useScrollFade } from "./scroll-fade.ts"
 import { Mark } from "./mark.tsx"
 import { cn } from "./cn.ts"
 
@@ -88,7 +87,6 @@ const Stack = memo(
   function Stack(props: StackProps) {
     const { current, title, url, entries, attention, expand, dismiss, actions, position, size, aimed, held } = props
     const list = useRef<HTMLDivElement>(null)
-    useScrollFade(list)
     const isActive = (entry: View) => (entry.app!.id === HOME_ID ? current.id === HOME_ID : entry.url === url)
     const index = Math.max(0, entries.findIndex(isActive))
     const place = placeStack({

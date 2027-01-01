@@ -66,23 +66,37 @@ Every slot also takes `Custom`, which holds what the baba draws itself. A slot s
 
 A part reads the slot layout around it for its defaults. A `Row` is one dense line in an `Outline`, a picture in a `Strip` and a passage in a `Transcript`. A `Button` with an icon shows only the icon in a bar and also its words in a `Document`. A property that the baba sets wins over the default. Dialogs, popovers and menus stand outside the layout that opened them.
 
-The work lies on a raised sheet. The other slots lie on the darker ground around it.
+The side lies on the dark ground. Beside it lies one raised sheet, the open object, and everything that belongs to the object stands inside it:
+
+```text
+┌ side ┐ ╭ header: title, toolbar, actions ─╮
+│      │ ├ work ───────────────┬ inspector ─┤
+│      │ │                     │            │
+│      │ ├ dock ───────────────┤            │
+└──────┘ ╰─────────────────────┴────────────╯
+```
+
+The header is one line over the work and the inspector. A thin line parts the inspector from the work, and another one the dock. The inspector has a heading of its own under the header. A list in the `work` slot is itself the object: its filters and settings stand in its header or in its `top`.
+
+The header never wraps. Its toolbar, actions and refresh button stand after the title while they fit. Otherwise all of them fold together behind one button with three dots, which opens them in a popover as a list with their names. Whether they fit follows from their own width and the room beside the title, which keeps up to 10rem, and not from the width of the window. The controls are the same ones in both places: what was typed, chosen or started in them stays, and their keys and the action search go on working while they are folded.
 
 `Column` holds one object at a time. Its title stands over the content and scrolls with it, because it is often a sentence. The other two name the object in the bar over the work.
 
 | Width of the place | `Studio` shows |
 | --- | --- |
-| From 1080 px | Side, work with dock, inspector |
-| From 720 px | Side and work with dock. The inspector takes the place of the side while it is open. |
-| Below | One of side, work and inspector. The dock stays under the last two. |
+| From 1080 px | Side, and the sheet with work, dock and inspector |
+| From 720 px | Side, and the sheet with work and dock. While the inspector is open in the sheet, the side is hidden. |
+| Below | The side or the sheet. In the sheet the inspector takes the place of the work, and the dock stays under both. |
 
 `Split` shows both slots from 720 px and one of them below.
 
-Side and inspector are one kind of sidebar. The bar over each is as high as the bar over the work. Its edge drags between 200 and 520 px, and a double click brings back 288 px. Dragged below half of the smallest width it is hidden. The edge then waits at the border of the page, where a click or a drag brings it back. The button that hides a sidebar keeps its place on the screen: the upper left corner for the side, the upper right corner for the inspector. While a sidebar is hidden, the button stands in the bar over the work. Width and visibility are kept for each baba.
+The bar over the side is as high as the header of the sheet. Side and inspector share how they are sized and hidden. The edge of each drags between 200 and 520 px, and a double click brings back 288 px. Dragged below half of the smallest width it is hidden. The edge then waits at the border of the page, where a click or a drag brings it back. The button that hides a sidebar keeps its place on the screen: the upper left corner for the side, the upper right corner for the inspector. The button of the inspector always stands in the header of the sheet, and that of the side while the side is hidden. Width and visibility are kept for each baba.
 
 The bar over the side holds its title, which is no link, or a `Select` given as `scope`: what the side leads through, such as one of several courses.
 
 A side fits its content into its width and scrolls only down. A name that is too long fades out at its end. The fact beside a name, such as a count, is left out where the name would keep less than 5rem. A `Segmented` without room for all its words keeps those of the chosen option and shows the icons of the others.
+
+What scrolls fades out over 1rem at each edge that has more behind it, down and across. The fade grows with the distance to that end, so an end that is reached and content that fits are sharp. It follows the scroll range itself: content that arrives, a resize and a list that draws only the rows in view need nothing more. Bars and controls around the scrolling part, its scrollbars and column titles that stay in view keep their edge. A scrolling part that has the keyboard focus itself shows its outline in place of the fade.
 
 The work stays loaded while the slots around it change. A level of a `Studio` can give its `Stage` as `stage`. It then also stays loaded while another layout stands in the `work` slot. A level with `keep` has one work for all its objects: a page that runs in it, such as an app, stays loaded from one object to the next.
 
@@ -106,6 +120,8 @@ An **action** is one thing the person can do to an object: its name, icon, key, 
 An action with a consequence says so at the end of its row in the menu and in the action search. Its question names the action and tells the sentences of the consequence. A baba can put its own words there, such as the length of this video.
 
 Menus, selects and popovers share one surface, one height of a row and one side for the mark of the choice. They open and close without motion.
+
+A row of a `Tree` has one place for an icon. In a row that opens, that one icon also says whether it is open. In `fileTree`, a closed folder passes into an open one. Any other row that opens shows a caret that turns. A baba can give a row two icons of its own, or one icon and how it looks while open. It can also say how the one leaves, how the other enters and how long that takes. Without a duration the change is instant, and always for a person who asked for reduced motion. In a row that is a place too, the icon only folds and the rest of the row selects and opens.
 
 A **notice** floats in the lower right corner of the work and moves nothing. In a narrow place it takes the width. A notice that offers a way back leaves by itself, but not while the pointer or the focus is on it.
 

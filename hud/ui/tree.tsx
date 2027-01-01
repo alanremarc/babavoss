@@ -1,14 +1,15 @@
 // Nested things that open in place: files, chapters, a plan.
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import type { KeyboardEvent, ReactNode } from "react"
-import { ChevronRight, Folder, FolderOpen } from "lucide-react"
 import { nestPaths } from "../core/file-tree.ts"
 import type { PathNode } from "../core/file-tree.ts"
 import { useBias } from "./bias.ts"
 import { cn } from "./cn.ts"
 import { Dot } from "./dot.tsx"
 import type { DotMark } from "./dot.tsx"
-import { fileIcon } from "./file-icon.tsx"
+import { fileIcon, folderIcon } from "./file-icon.tsx"
+import { FoldMark, caret } from "./fold-icon.tsx"
+import type { FoldIcon } from "./fold-icon.tsx"
 import { foldsOf, keepFolds } from "./folds.ts"
 import { Heading } from "./heading.tsx"
 import { RowsMenu, askMenu, asksMenu } from "./menu.tsx"
@@ -20,7 +21,8 @@ import { useWindow } from "./window.ts"
 export interface TreeItem {
   id: string
   title: string
-  icon?: Icon
+  /** For a thing that opens, a `FoldIcon` says whether it is open. Without an icon it shows a caret that turns. */
+  icon?: Icon | FoldIcon
   /** The fact at the end of the row, such as a count or a `Status`. */
   value?: ReactNode
   /** A dot that says how things stand with it. */
@@ -35,7 +37,7 @@ export interface TreeItem {
   open?: boolean
   /** Said inside an open folder that shows nothing, such as "Reading…" or why it could not be read. */
   note?: string
-  /** A folder that is a place too: a click selects and opens it, and its arrow only folds. */
+  /** A folder that is a place too: a click selects and opens it, and its icon only folds. */
   place?: boolean
 }
 
@@ -45,7 +47,9 @@ export function fileTree<T extends { path: string }>(
   more?: (file: T) => Partial<TreeItem>
 ): TreeItem[] {
   const item = ({ id, title, file, items }: PathNode<T>): TreeItem =>
-    items ? { id, title, items: items.map(item) } : { id, title, icon: fileIcon(title), ...more?.(file!) }
+    items
+      ? { id, title, icon: folderIcon, items: items.map(item) }
+      : { id, title, icon: fileIcon(title), ...more?.(file!) }
   return nestPaths(files, (file) => file.path).map(item)
 }
 
@@ -150,9 +154,11 @@ export function Tree({
     // A search can leave no rows, and then there is no list.
     const pane = list.current?.closest<HTMLElement>(".pane")
     if (!pane || index < 0) return
-    const top = list.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top + index * height
+    // The row stops beside the fade of the edge.
+    const top = list.current!.getBoundingClientRect().top - pane.getBoundingClientRect().top + index * height - 16
+    const past = top + height + 32 - pane.clientHeight
     if (top < 0) pane.scrollTop += top
-    else if (top + height > pane.clientHeight) pane.scrollTop += top + height - pane.clientHeight
+    else if (past > 0) pane.scrollTop += past
   }
   const seen = useRef<string>(undefined)
   // A thing that was chosen elsewhere comes into view, with the folders around it open.
@@ -198,10 +204,10 @@ export function Tree({
     folded.addEventListener(id, close)
     return () => folded.removeEventListener(id, close)
   }, [id, items, folds])
-  function choose({ item, open, note }: Line, arrow = false) {
+  function choose({ item, open, note }: Line, onIcon = false) {
     if (note) return
     setActive(item.id)
-    if (item.place && !arrow) {
+    if (item.place && !onIcon) {
       if (!open) fold([item.id], true)
       onSelect(item.id, item)
     } else if (item.items) fold([item.id], !open)
@@ -268,7 +274,7 @@ export function Tree({
     >
       {lines.slice(from, to).map((line, i) => {
         const { item, depth, open } = line
-        const Icon = item.icon ?? (item.items ? (open ? FolderOpen : Folder) : undefined)
+        const icon = item.icon ?? (item.items && caret)
         return (
           <div
             key={item.id}
@@ -289,15 +295,21 @@ export function Tree({
             )}
             style={{ top: (from + i) * height, height, paddingLeft: 6 + depth * 14 }}
           >
-            <ChevronRight
+            <span
               aria-hidden
-              onClick={(e) => {
-                e.stopPropagation()
-                choose(line, true)
-              }}
-              className={cn("size-3 shrink-0 text-subtle-foreground", open && "rotate-90", !item.items && "invisible")}
-            />
-            {Icon && <Icon className="size-3.5 shrink-0 text-muted-foreground" />}
+              data-slot="tree-icon"
+              onClick={
+                item.items &&
+                ((e) => {
+                  e.stopPropagation()
+                  choose(line, true)
+                })
+              }
+              // It is pressed in the whole height of the row, and the icon in it moves without moving that place.
+              className="relative grid h-full w-3.5 shrink-0 place-items-center text-muted-foreground before:absolute before:-inset-x-1.5 before:inset-y-0"
+            >
+              {icon && <FoldMark icon={icon} open={open} />}
+            </span>
             <span className={besideName}>
               <span className={cn(nameFirst, item.value === undefined && "in-data-over:pr-5")}>{item.title}</span>
               {item.mark && <Dot {...item.mark} />}

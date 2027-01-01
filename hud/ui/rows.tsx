@@ -147,7 +147,10 @@ function Heads({
 }) {
   const now = sortOf(sort)
   return (
-    <div className="sticky top-0 z-1 flex h-8 items-center gap-4 bg-background px-2.5 text-xs font-medium text-subtle-foreground">
+    <div
+      data-sticky
+      className="sticky top-0 z-1 flex h-8 items-center gap-4 bg-background px-2.5 text-xs font-medium text-subtle-foreground"
+    >
       {columns.map((column, i) => {
         const { title } = column
         const chosen = now.by === column.id
@@ -432,16 +435,16 @@ function PassageRow({ title, mark, detail, value }: RowProps) {
     </>
   )
 }
-/** Moves only the part that scrolls, and only when it has to. */
+/** Moves only the part that scrolls, and only when it has to. The row stops beside the fade of the edge. */
 function bringIntoView(row: HTMLElement, middle: boolean) {
   const pane = row.closest<HTMLElement>(".pane")
   if (!pane) return
   const [box, own] = [pane.getBoundingClientRect(), row.getBoundingClientRect()]
   const past = (start: number, end: number, from: number, to: number) =>
-    start < from ? start - from : Math.max(0, end - to)
+    start - 16 < from ? start - 16 - from : Math.max(0, end + 16 - to)
   if (middle) pane.scrollTop += own.top + own.height / 2 - (box.top + box.height / 2)
   else pane.scrollTop += past(own.top, own.bottom, box.top, box.bottom)
-  pane.scrollLeft += past(own.left - 8, own.right + 8, box.left, box.right)
+  pane.scrollLeft += past(own.left, own.right, box.left, box.right)
 }
 
 /** The attributes of the object on the screen. A quiet `Select` among them reads like the other values. */

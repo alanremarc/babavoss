@@ -87,7 +87,7 @@ const components: Components = {
   pre: ({ node, children }) => <Block node={node as Node | undefined}>{children}</Block>,
   blockquote: ({ children }) => <Quote>{children}</Quote>,
   table: ({ children }) => (
-    <div className="my-3 overflow-x-auto">
+    <div className="scroll-fade my-3 overflow-x-auto">
       <table>{children}</table>
     </div>
   ),
@@ -105,7 +105,8 @@ export default function MarkdownView({ children, picture, link, block }: Markdow
         [&_blockquote]:my-3 [&_blockquote]:rounded-2xl [&_blockquote]:bg-muted [&_blockquote]:px-3.5 [&_blockquote]:py-2.5 [&_blockquote>:first-child]:mt-0 [&_blockquote>:last-child]:mb-0 [&_blockquote>p]:my-1
         [&_ul]:list-disc [&_ol]:list-decimal [&_:is(ol,ul)]:my-2 [&_:is(ol,ul)]:pl-5 [&_li]:my-1 [&_li]:pl-0.5 [&_li::marker]:text-subtle-foreground
         [&_.task-list-item]:list-none [&_.task-list-item]:-ml-5 [&_input]:mr-1.5 [&_input]:align-[-2px]
-        [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-2xl [&_pre]:bg-muted [&_pre]:px-3.5 [&_pre]:py-2.5 [&_pre]:text-sm/relaxed
+        [&_pre]:my-3 [&_pre]:rounded-2xl [&_pre]:bg-muted [&_pre]:px-3.5 [&_pre]:py-2.5 [&_pre]:text-sm/relaxed
+        [&_pre>code]:scroll-fade [&_pre>code]:block [&_pre>code]:overflow-x-auto
         [&_code]:font-mono [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-accent [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-[0.9em]
         [&_table]:w-full [&_table]:text-base [&_:is(td,th)]:min-w-24 [&_:is(td,th)]:border-b [&_:is(td,th)]:border-border-subtle [&_:is(td,th)]:py-1.5 [&_:is(td,th)]:pr-4 [&_:is(td,th)]:text-left [&_:is(td,th)]:align-top [&_:is(td,th)]:[overflow-wrap:break-word]`}
     >

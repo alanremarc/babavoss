@@ -270,7 +270,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       title: "Tree",
       Example: Tree,
       code: treeCode,
-      names: ["Tree", "TreeItem", "fileTree", "foldTree", "openTree", "copy"],
+      names: ["Tree", "TreeItem", "FoldIcon", "IconMotion", "IconLook", "fileTree", "foldTree", "openTree", "copy"],
     },
     { id: "facts", title: "Facts", Example: Facts, code: factsCode, names: ["Facts"] },
     { id: "collection", title: "Collection", Example: Collection, code: collectionCode, names: ["Collection"] },

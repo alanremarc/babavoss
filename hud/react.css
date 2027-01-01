@@ -15,16 +15,55 @@
   background-color: var(--sheet);
 }
 
+/* What scrolls fades out at the edges with more behind them. An axis without a scroll range has no timeline, and no fade. */
+@property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* The room of the scrollbars, which a mask would cover too. The fade across ends before the bar down, and the other way. */
+@property --bar-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --bar-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @utility scroll-fade {
-  scroll-padding-block: 1rem;
+  --across: to right;
+  /* Without a value the mask is invalid, which means none. A keyframe gives an empty one while there is a scroll range. */
+  --scrolls: initial;
+  mask-image:
+    var(--scrolls) linear-gradient(transparent, black var(--fade-top) calc(100% - var(--bar-bottom) - var(--fade-bottom)),
+      transparent calc(100% - var(--bar-bottom)), black 0),
+    linear-gradient(var(--across), transparent, black var(--fade-start) calc(100% - var(--bar-end) - var(--fade-end)),
+      transparent calc(100% - var(--bar-end)), black 0);
+  mask-composite: intersect;
+  /* What comes into view stops beside the fade. */
+  scroll-padding: 1rem;
 
-  &[data-fade-top] { --fade-top: 1rem; }
-  &[data-fade-bottom] { --fade-bottom: 1rem; }
-
-  &[data-fade-top], &[data-fade-bottom] {
-    mask-image: linear-gradient(to bottom, transparent, black var(--fade-top, 0px),
-      black calc(100% - var(--fade-bottom, 0px)), transparent);
+  @supports (animation-timeline: scroll()) {
+    animation: fade-top 1ms linear both, fade-bottom 1ms linear both, fade-start 1ms linear both, fade-end 1ms linear both;
+    animation-timeline: scroll(self block), scroll(self block), scroll(self inline), scroll(self inline);
+    animation-range: 0px 1rem, calc(100% - 1rem) 100%, 0px 1rem, calc(100% - 1rem) 100%;
   }
+  &:dir(rtl) { --across: to left; }
+  /* Titles that stay at the top are not what goes on above. */
+  &:has([data-sticky]) { animation-name: none, fade-bottom, fade-start, fade-end; }
+  /* The outline of the part itself would fade with it. */
+  &:focus-visible { animation: none; }
+}
+@keyframes fade-top {
+  from { --fade-top: 0px; }
+  to { --fade-top: 1rem; }
+}
+@keyframes fade-bottom {
+  from, to { --bar-end: var(--scrollbar, 0px); --scrolls: ; }
+  from { --fade-bottom: 1rem; }
+  to { --fade-bottom: 0px; }
+}
+@keyframes fade-start {
+  from { --fade-start: 0px; }
+  to { --fade-start: 1rem; }
+}
+@keyframes fade-end {
+  from, to { --bar-bottom: var(--scrollbar, 0px); --scrolls: ; }
+  from { --fade-end: 1rem; }
+  to { --fade-end: 0px; }
 }
 
 /* Words that do not fit fade out at their end. The scroll range says whether they fit, so whole words stay sharp. */
@@ -96,6 +135,7 @@
   background: repeating-conic-gradient(oklch(0.62 0 0) 0 25%, oklch(0.68 0 0) 0 50%) 0 0 / 1rem 1rem;
 }
 @utility pane {
+  @apply scroll-fade;
   /* Words that only a screen reader sees are placed, and would make the page itself longer. */
   position: relative;
   min-height: 0;

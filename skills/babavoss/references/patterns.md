@@ -22,6 +22,14 @@ A page layout takes one entry per object in `levels`, from the first screen down
 | `inspector` | `Studio` | What belongs to the work | `Properties` to set, `Transcript` to follow what is said |
 | `dock` | `Studio` | Its parts in order | `Strip` as pictures, `Transport` as time |
 
+The `side` stands on the ground. The open object is one sheet beside it, and its header, `work`, `inspector` and `dock` all stand inside that sheet. So ask of everything whose it is:
+
+- It leads to other objects: `side`.
+- It acts on the whole object: `toolbar` or `actions`, in the one header of the sheet.
+- It belongs to the object or to a part chosen in it: `inspector`, under a heading that names the part and does not repeat the object.
+- It steps through the object's parts or its time: `dock`.
+- The work is a list: the list is the object. Its name is the `title`, its filters and settings are in `toolbar` or in the `top` of the `List`, and never in the `side`.
+
 A slot refuses a layout that does not fit and names those that do. When none fits, use `Custom` and draw it yourself.
 
 ## Open one object at a time
@@ -43,7 +51,7 @@ Diagnostics is built this way.
 
 `Split` takes the same levels. The level that holds the way gives it as `side`. From 720 px on it stays at the left while the work changes. Below that width the same code shows one of the two at a time.
 
-**Every sidebar behaves the same.** It is as high as the page, its bar is as high as the bar over the work, and its edge drags. Past the smallest width it is hidden. The button that hides it (Ctrl+B) stands at the same place of the screen while the side is there and while it is not. The page layouts do all this for the `side` and the `inspector`. Take one of them, and never draw a sidebar into a `Custom` or beside a layout.
+**Every sidebar behaves the same.** Its edge drags, and past the smallest width it is hidden. The button that hides it (Ctrl+B for the side, Ctrl+Alt+B for the inspector) stands at the same place of the screen while the sidebar is there and while it is not. The page layouts do all this for the `side` on the ground and the `inspector` in the sheet. Take one of them, and never draw a sidebar into a `Custom` or beside a layout.
 
 ```tsx
 { show: () => ({
@@ -94,7 +102,7 @@ The design system is built this way.
 - Write the same `Row`, `Button`, `Field` and `Facts` everywhere. The layout around them sets their size and look. Give a `Button` its `icon` and its words, and a bar shows the icon alone.
 - The chosen part, such as a shot, is a field in `leave` and not in `fields`. It changes the inspector and the dock, not the work.
 - Several inspectors are a `Segmented` in `top`. Leave `inspector` out when nothing belongs to the work.
-- Below 720 px the side leads to the work, and a button in the bar swaps the work for its inspector. The work stays loaded.
+- Below 720 px the side leads to the work, and a button in the header swaps the work for its inspector. The work stays loaded.
 - `show` is a plain function and takes no hooks. Give each level one hook that holds its reads and state, call them all above `Studio`, and let a hook do nothing while its object is closed.
 - Something chosen in the work itself, such as an asset in a `List`, is a level with `beside: true` that brings only an `inspector`. The list stays, and Back closes the inspector on a narrow screen.
 - One page that runs on from object to object, such as an app in a phone, needs `keep: true` on the level. Its `fields` may then be alternatives, such as `turn` and `video`, with `open` saying that one of them is set.

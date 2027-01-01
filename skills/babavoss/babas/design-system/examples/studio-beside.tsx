@@ -1,4 +1,5 @@
-// A choice in the work that opens its inspector, and a stage that stays loaded behind a list
+// A list as the work with its own search, a choice in it that opens its inspector, and a stage that stays loaded behind it
+import { useState } from "react"
 import { List as ListIcon, MonitorPlay } from "lucide-react"
 import {
   Facts,
@@ -7,6 +8,7 @@ import {
   Properties,
   Row,
   Rows,
+  SearchField,
   Section,
   Segmented,
   Stage,
@@ -22,6 +24,8 @@ export default function Film() {
   const frame = useFrame()
   const listed = field(frame, "view") === "shots"
   const shot = shots.find((s) => s.id === field(frame, "still"))
+  const [find, setFind] = useState("")
+  const found = shots.filter((s) => s.title.toLowerCase().includes(find.toLowerCase()))
   return (
     <Studio
       levels={[
@@ -48,9 +52,9 @@ export default function Film() {
               </Stage>
             ),
             work: listed && (
-              <List>
-                <Rows title="Shots">
-                  {shots.map((s) => (
+              <List top={<SearchField search={find} onSearch={setFind} placeholder="Find a shot" />}>
+                <Rows title="Shots" empty="No shot has this name">
+                  {found.map((s) => (
                     <Row
                       key={s.id}
                       id={s.id}

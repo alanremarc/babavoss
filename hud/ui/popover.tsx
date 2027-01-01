@@ -28,6 +28,8 @@ function PopoverContent({
   collisionPadding?: number
   onOpenAutoFocus?: (event: Event) => void
   onCloseAutoFocus?: (event: Event) => void
+  /** A press or the focus went elsewhere. `preventDefault` keeps it open. */
+  onInteractOutside?: (event: CustomEvent<{ originalEvent: Event }>) => void
 }) {
   return (
     <PopoverPrimitive.Portal container={overlay()}>

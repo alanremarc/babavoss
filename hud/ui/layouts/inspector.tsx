@@ -8,7 +8,7 @@ import { Layout, Pane } from "./slot.tsx"
 
 interface InspectorProps {
   title: string
-  /** Buttons at the end of the title, before the one that hides the inspector. */
+  /** Buttons at the end of the title, for what the inspector shows. */
   actions?: ReactNode
   /** What stays above it, such as a `Segmented` between two inspectors. */
   top?: ReactNode
@@ -19,8 +19,8 @@ interface InspectorProps {
 function Head({ title, actions, top }: Omit<InspectorProps, "children" | "unsaved">) {
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center gap-1 pr-[var(--head-end,0.375rem)] pl-3.5">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-normal">{title}</h2>
+      <div className="flex h-10 shrink-0 items-center gap-1 pr-1.5 pl-3.5">
+        <h2 className="min-w-0 flex-1 truncate text-base font-medium tracking-normal">{title}</h2>
         <Bias value={{ layout: "Bar" }}>
           <div className="flex shrink-0 items-center [&_[data-size=icon]]:size-7 [&_[data-size=icon]_svg]:size-3.5">
             {actions}
