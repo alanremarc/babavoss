@@ -3,6 +3,7 @@ import { createContext, isValidElement, useContext, useId, useLayoutEffect, useM
 import type { FocusEvent, ReactNode, RefObject } from "react"
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react"
 import { Button } from "./button.tsx"
+import { cn } from "./cn.ts"
 import { FoldBar } from "./fold-bar.tsx"
 
 /** A bar that is mounted, and what is looked for in it. */
@@ -21,13 +22,13 @@ const Tools = createContext<
       mount: (next: Mounted) => () => void
       overlay: RefObject<HTMLDivElement | null>
       clear: RefObject<() => void>
-      /** Everything in the bar is folded, and its button stands beside the title. */
+      /** Everything in the bar is folded, and its button stands beside the title, whether the bar is hidden or not. */
       folded: boolean
       setFolded: (folded: boolean) => void
       /** Where that button stands. */
       place: HTMLElement | null
       setPlace: (place: HTMLElement | null) => void
-      /** The caret had the focus and may go away. What stands in its place takes it. */
+      /** What stands beside the title goes away with the focus. What takes its place takes that too. */
       handing: RefObject<boolean>
     }
   | undefined
@@ -63,7 +64,6 @@ export function ScopeTools({
       id,
       collapsed,
       collapse(next: boolean, keep: boolean) {
-        handing.current = onCaret()
         setCollapsed(next)
         if (keep) told.current(next)
       },
@@ -107,7 +107,7 @@ export function ToolsToggle() {
     const button = tools?.place?.querySelector("button") ?? caret.current
     if (!tools?.handing.current || !button) return
     tools.handing.current = false
-    if (document.activeElement === document.body) button.focus({ preventScroll: true })
+    button.focus({ preventScroll: true })
   })
   if (!tools?.mounted) return null
   const { scope, id, collapsed, collapse, clear, folded, setPlace } = tools
@@ -142,7 +142,7 @@ export function ToolsToggle() {
         </button>
       </span>
     )
-  if (folded && !collapsed) return <span ref={setPlace} className="inline-flex shrink-0" />
+  if (folded) return <span ref={setPlace} className="inline-flex shrink-0" />
   return (
     <Button
       ref={caret}
@@ -182,19 +182,24 @@ export function ToolsOverlay({
     if (clear) clear.current = () => typeof field?.onSearch === "function" && field.onSearch("")
   })
   useLayoutEffect(() => mount?.({ of: own.current, query }), [query])
+  /** Folded beside the title, the controls are in reach whether the bar is hidden or not. */
+  const hidden = !!tools?.collapsed && !tools.folded
   /** What was opened from elsewhere, such as settings from the action search, needs its button in sight. */
   function show(e: FocusEvent<HTMLDivElement>) {
-    if (tools?.collapsed && !e.currentTarget.contains(e.target)) tools.collapse(false, false)
+    if (hidden && !e.currentTarget.contains(e.target)) tools?.collapse(false, false)
   }
   return (
     <div
       ref={tools?.overlay}
       id={tools?.id}
       data-tools-overlay=""
-      data-tools-folded={tools?.folded ? "" : undefined}
-      hidden={tools?.collapsed}
+      // It stays laid out, because its width says at any time whether the controls fit.
+      data-tools-away={tools?.collapsed || tools?.folded ? "" : undefined}
       onFocusCapture={show}
-      className="pointer-events-none absolute inset-x-1.5 top-0 z-20 flex h-10 pointer-coarse:h-12"
+      className={cn(
+        "pointer-events-none absolute inset-x-1.5 top-0 z-20 flex h-10 pointer-coarse:h-12",
+        hidden && "invisible"
+      )}
     >
       <FoldBar
         search={search}
@@ -205,7 +210,9 @@ export function ToolsOverlay({
         pinned={tools?.scope === "side"}
         place={tools && { element: tools.place }}
         onFold={tools?.setFolded}
-        className="rounded-[1.25rem] border border-border-subtle bg-popover px-1 shadow-sm has-[input[type=search]:focus]:border-input pointer-coarse:rounded-3xl [&_label:has(>[type=search])]:border-transparent! [&_label:has(>[type=search])]:bg-transparent! [&_label:has(>[type=search])]:px-2"
+        hidden={tools?.collapsed}
+        onHand={() => tools && (tools.handing.current = true)}
+        className="rounded-[1.25rem] bg-popover px-1 shadow-sm has-[input[type=search]:focus]:ring-1 has-[input[type=search]:focus]:ring-ring pointer-coarse:rounded-3xl [&_label:has(>[type=search])]:border-transparent! [&_label:has(>[type=search])]:bg-transparent! [&_label:has(>[type=search])]:px-2"
       />
     </div>
   )

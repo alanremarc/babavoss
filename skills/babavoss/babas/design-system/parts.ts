@@ -311,7 +311,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       code: toolbarCode,
       names: ["Toolbar", "Divider"],
       purpose:
-        "Controls in one line. As the toolbar of a page layout they float over the top of the work and fold under its title, as in Split, Studio and Choice in the work.",
+        "Controls in one line. As the toolbar of a page layout they float over the top of the work, and fold behind three dots beside its title where they do not fit, as in Split, Studio and Choice in the work.",
     },
     { id: "use-keys", title: "Keys", Example: UseKeys, code: useKeysCode, names: ["useKeys"] },
     { id: "select", title: "Select", Example: Select, code: selectCode, names: ["Select"] },

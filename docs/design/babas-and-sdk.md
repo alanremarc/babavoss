@@ -78,7 +78,7 @@ The side lies on the dark ground. Beside it lies one raised sheet, the open obje
 
 The header is one line over the work and the inspector. A thin line parts the inspector from the work, and another one the dock. The inspector has a heading of its own under the header. A list in the `work` slot is itself the object: its filters and settings stand in its bar.
 
-Side, work and inspector are three **scopes**. Each has a title, and under it what it holds. Its **bar** is the one line of controls that act on that scope: a search, a toolbar, actions and refresh. The bar floats, raised and rounded, over the upper edge of its own scope and never over another one. What scrolls starts below the bar and then passes under it. What does not scroll, such as a `Stage`, stays below it.
+Side, work and inspector are three **scopes**. Each has a title, and under it what it holds. Its **bar** is the one line of controls that act on that scope: a search, a toolbar, actions and refresh. The bar floats, raised by its shadow and rounded, without a border, over the upper edge of its own scope and never over another one. What scrolls starts below the bar and then passes under it. What does not scroll, such as a `Stage`, stays below it.
 
 | Scope | Has a bar when | Its bar holds |
 | --- | --- | --- |
@@ -88,9 +88,18 @@ Side, work and inspector are three **scopes**. Each has a title, and under it wh
 
 A scope without a bar keeps its actions and refresh in its title line. A `SearchField` or a `Toolbar` counts when it is `top` itself or stands in a fragment there. Anything else in `top`, such as `FileTabs` or a `Segmented`, is no part of the bar and stays in its place above what scrolls. A layout inside another layout has no bar and keeps its `top` above its content.
 
-The arrow beside the title folds the bar away and brings it back. Each scope of a baba remembers this by itself. A search that is under way stays visible beside the title while the bar is folded, and can be cleared there. Folded controls keep their keys. When one of them opens something, such as settings from the action search, the bar comes back for that visit.
+The room in the scope and the width of its controls alone decide which of two forms a scope has:
 
-A title line and a bar never wrap. The controls stand in the line while they fit. Otherwise those that act on the scope fold together behind one button with three dots, which opens them in a popover as a list with their names. A search always stays in the bar, and in the side the actions and refresh do too. A title keeps up to 10rem, a search 6.5rem, and where a bar would hold nothing but the button, the button stands beside the title in place of the arrow. The bar then takes no room from what is under it, and comes back once the controls fit. A bar that the person folded away stays so, and its arrow brings back whichever of the two fits. Whether they fit follows from their own width and not from the width of the window. The controls are the same ones in both places: what was typed, chosen or started in them stays, and their keys and the action search go on working while they are folded. The toolbar of the work also stays from one object to the next.
+| Form | When | Beside the title | State |
+| --- | --- | --- | --- |
+| Bar | The bar has something to show: its controls fit, or it holds a search or the actions of the side | An arrow that hides the bar and shows it again | Hidden or shown, remembered by each scope of a baba |
+| Button | Everything in the bar would fold | Three dots that open the controls in a popover | Open only until the person leaves it or the form changes |
+
+Neither form knows the state of the other. A scope too narrow for its bar shows the three dots also when the bar was hidden in a wide one, and also when it starts out narrow. Opening and closing them changes nothing about the bar. Once the bar fits, it is shown or hidden as the person left it, and the popover is gone.
+
+A hidden bar takes no room. A search that is under way then stays visible beside the title and can be cleared there. Hidden controls keep their state and their keys. When one of them opens something, such as settings from the action search, the bar is shown for that visit.
+
+A title line and a bar never wrap. The controls stand in the line while they fit. Otherwise those that act on the scope fold together behind one button with three dots, which opens them in a popover as a list with their names. A search always stays in the bar, and in the side the actions and refresh do too. A title keeps up to 10rem, a search 6.5rem, and where a bar would hold nothing but the button, the button stands beside the title and the bar takes no room. Whether they fit follows from their own width and not from the width of the window. The controls are the same ones in both places: what was typed, chosen or started in them stays, and their keys and the action search go on working while they are folded. The toolbar of the work also stays from one object to the next.
 
 While the inspector takes the place of the work in a narrow place, the bar of the work is away with it, and the actions and refresh of the object stand in the title line.
 

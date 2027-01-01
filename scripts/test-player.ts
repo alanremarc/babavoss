@@ -385,6 +385,11 @@ try {
           first: rows[0]!.top,
           under: rows.filter((row) => row.top < bar.bottom && row.bottom > bar.top).length,
           controls: controls.map(box),
+          bordered: [overlay, ...overlay.querySelectorAll<HTMLElement>("*")].some((e) => {
+            const { borderTopWidth, borderTopColor } = getComputedStyle(e)
+            const whole = e.getBoundingClientRect().height >= overlay.getBoundingClientRect().height - 1
+            return whole && parseFloat(borderTopWidth) > 0 && borderTopColor !== "rgba(0, 0, 0, 0)"
+          }),
           // What lies under it takes no press that is meant for a control.
           onTop: controls.every((e) => {
             const { left, top, width, height } = e.getBoundingClientRect()
@@ -859,6 +864,29 @@ try {
     const workBar = work.locator("> [data-tools-overlay]")
     const more = header.getByRole("button", { name: "Controls" })
     const workTools = header.getByRole("button", { name: /^(Hide|Show) work tools/ })
+    /**
+     * Waits until the page of the Stage starts under the toolbar, or at the top while no toolbar is in sight. That one
+     * may keep its box to be measured. The page fits itself to whole pixels.
+     */
+    const stageStarts = (floats: boolean) =>
+      page.waitForFunction((floats) => {
+        const main = document.querySelector("main")!
+        const bar = main.querySelector(":scope > [data-tools-overlay]")
+        const painted = [...(bar?.querySelectorAll("*") ?? [])].some(
+          (e) =>
+            e.checkVisibility({ visibilityProperty: true }) &&
+            getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)"
+        )
+        const { top, height } = main.querySelector("iframe")!.getBoundingClientRect()
+        const start = floats ? bar!.getBoundingClientRect().bottom : main.getBoundingClientRect().top
+        return painted === floats && height > 0 && top >= start && top < start + 12
+      }, floats)
+    /** What can be used in the bar of a part. */
+    const inBar = (scope: ReturnType<typeof page.locator>) =>
+      scope.locator("[data-tools-overlay] :is(button, input):visible").first()
+    /** The save of a choice to fold a bar or to bring it back. */
+    const savedBar = (name: string, folded: boolean) =>
+      page.waitForResponse((r) => !!r.request().postData()?.includes(`"${name}":${folded}`))
     for (const [place, line] of [
       ["header", header],
       ["bar", workBar],
@@ -882,20 +910,7 @@ try {
         await header.getByRole("heading", { name: "The rope" }).waitFor()
         const floats = place === "bar" && !folded
         await workTools.waitFor({ state: floats ? "visible" : "detached" })
-        // The page of the Stage starts under the toolbar. Without one in sight it starts at the top. It fits itself to
-        // whole pixels.
-        await page.waitForFunction((floats) => {
-          const main = document.querySelector("main")!
-          const bar = main.querySelector(":scope > [data-tools-overlay]")
-          const painted = [...(bar?.querySelectorAll("*") ?? [])].some(
-            (e) =>
-              e.checkVisibility({ visibilityProperty: true }) &&
-              getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)"
-          )
-          const { top, height } = main.querySelector("iframe")!.getBoundingClientRect()
-          const start = floats ? bar!.getBoundingClientRect().bottom : main.getBoundingClientRect().top
-          return painted === floats && height > 0 && top >= start && top < start + 12
-        }, floats)
+        await stageStarts(floats)
         const { high, outside } = await (floats ? line : header).evaluate(async (line) => {
           for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
           const box = line.getBoundingClientRect()
@@ -961,7 +976,7 @@ try {
         )
       await fits(true)
       await header.getByRole("button", { name: "Hide work tools", expanded: true }).click()
-      await workBar.waitFor({ state: "hidden" })
+      await inBar(work).waitFor({ state: "hidden" })
       await fits(false)
       assert.deepEqual(await around(), before)
       await header.getByRole("button", { name: "Show work tools", expanded: false }).press("Enter")
@@ -970,6 +985,59 @@ try {
       assert.deepEqual(await around(), before)
       assert.equal(await typed.inputValue(), "48")
       await baba.getByText("loaded 1").waitFor()
+    }
+    // A toolbar that is folded away in a wide place stays so there. In a narrow place the button for the controls stands
+    // in the title all the same, with no arrow before it, and using it changes nothing about that choice.
+    {
+      const show = header.getByRole("button", { name: "Show work tools", expanded: false })
+      const focused = baba.locator(":focus")
+      const direct = async () => {
+        await more.waitFor()
+        await workTools.waitFor({ state: "detached" })
+        await stageStarts(false)
+      }
+      const away = async () => {
+        await show.waitFor()
+        await more.waitFor({ state: "detached" })
+        await stageStarts(false)
+      }
+      const kept = savedBar("work", true)
+      await header.getByRole("button", { name: "Hide work tools", expanded: true }).click()
+      await away()
+      await kept
+      for (const width of [720, 400]) {
+        await page.setViewportSize({ width, height: 800 })
+        await wayBack.waitFor({ state: width === 400 ? "visible" : "detached" })
+        await direct()
+        // The button takes the place of the arrow, also for the keyboard.
+        await more.and(focused).waitFor()
+      }
+      await more.press("Enter")
+      const controls = baba.getByRole("dialog", { name: "Controls" })
+      const frame = controls.getByRole("textbox", { name: "Frame", exact: true })
+      assert.equal(await frame.inputValue(), "48")
+      await frame.fill("96")
+      await page.keyboard.press("Escape")
+      await controls.waitFor({ state: "detached" })
+      await more.and(focused).waitFor()
+      await direct()
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await away()
+      await show.and(focused).waitFor()
+      await baba.getByText("loaded 1").waitFor()
+      // The same after a start in the narrow place.
+      await page.setViewportSize({ width: 400, height: 800 })
+      await direct()
+      await page.reload()
+      await direct()
+      await page.setViewportSize({ width: 1280, height: 720 })
+      await away()
+      const back = savedBar("work", false)
+      await show.press("Enter")
+      await header.getByRole("button", { name: "Hide work tools", expanded: true }).and(focused).waitFor()
+      await workBar.getByRole("button", { name: "Takes" }).waitFor()
+      await stageStarts(true)
+      await back
     }
     // Side, work and inspector each have tools that float over their own content.
     await page.goto(origin + "/studio-18/reel")
@@ -996,7 +1064,7 @@ try {
     await selected.waitFor()
     /** The tools stand in one line inside their part, and its content starts below them. */
     const floating = async (scope: ReturnType<typeof page.locator>, name: string) => {
-      const { bar, body, pane, first, controls, onTop } = await tools(scope, 0)
+      const { bar, body, pane, first, controls, onTop, bordered } = await tools(scope, 0)
       assert(bar.left > body.left && bar.right < body.right && bar.top >= body.top - 1, name + " is inset")
       assert(pane.top <= bar.top && pane.bottom > bar.bottom && first >= bar.bottom, name + " leaves room")
       assert(
@@ -1007,6 +1075,7 @@ try {
         controls.every((c) => c.left >= bar.left && c.right <= bar.right + 1) && onTop,
         name + " shows its controls"
       )
+      assert(!bordered, name + " has no border")
       return bar
     }
     for (const [scope, name] of [
@@ -1014,8 +1083,9 @@ try {
       [work, "work"],
       [inspector, "inspector"],
     ] as const) {
-      // The pointer stays away, because a row under it would change its look.
+      // The pointer and the focus stay away, because both change the look of what they are on.
       await page.mouse.move(0, 0)
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur())
       const bar = await floating(scope, name)
       const clip = {
         x: bar.left + 24,
@@ -1077,11 +1147,10 @@ try {
     ] as const) {
       await search.fill(query)
       await scope.locator(`[data-object=${other}]`).waitFor({ state: "detached" })
-      const bar = scope.locator("[data-tools-overlay]")
       const lower = (await tools(scope, 0)).first
-      const kept = page.waitForResponse((r) => !!r.request().postData()?.includes(`"${name}":true`))
+      const kept = savedBar(name, true)
       await tell("Hide", name).click()
-      await bar.waitFor({ state: "hidden" })
+      await inBar(scope).waitFor({ state: "hidden" })
       await kept
       assert((await tools(scope, 0)).first < lower)
       await studio
@@ -1096,15 +1165,15 @@ try {
       [work, header, "work", "Line 12", "l2"],
     ] as const) {
       await studio.getByRole("button", { name: new RegExp(`^Show ${name} tools.*${query}`) }).waitFor()
-      assert(await scope.locator("[data-tools-overlay]").isHidden())
+      await inBar(scope).waitFor({ state: "hidden" })
       assert.equal(await scope.locator("[data-object]").count(), 1)
       await title.getByRole("button", { name: "Clear the search" }).press("Enter")
       await scope.locator(`[data-object=${other}]`).waitFor()
       // The tools stay folded, and the same button brings them back.
       await tell("Show", name).and(baba.locator(":focus")).waitFor()
-      const kept = page.waitForResponse((r) => !!r.request().postData()?.includes(`"${name}":false`))
+      const kept = savedBar(name, false)
       await page.keyboard.press("Enter")
-      await scope.locator("[data-tools-overlay]").waitFor()
+      await inBar(scope).waitFor()
       await kept
     }
     await inspector.locator("[data-tools-overlay]").waitFor()
@@ -1149,6 +1218,13 @@ try {
     await workBar.getByRole("button", { name: "Controls" }).waitFor()
     await workTools.waitFor()
     assert.equal(await more.count(), 0)
+    // So does the arrow, which folds the whole toolbar away here too.
+    await tell("Hide", "work").click()
+    await inBar(work).waitFor({ state: "hidden" })
+    await tell("Show", "work").waitFor()
+    assert.equal(await more.count(), 0)
+    await tell("Show", "work").press("Enter")
+    await inBar(work).waitFor()
     await page.setViewportSize({ width: 400, height: 800 })
     await side.waitFor({ state: "hidden" })
     await floating(work, "work at 400")

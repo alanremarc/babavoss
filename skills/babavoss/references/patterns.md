@@ -30,7 +30,7 @@ The `side` stands on the ground. The open object is one sheet beside it, and its
 - It steps through the object's parts or its time: `dock`.
 - The work is a list: the list is the object. Its name is the `title`, its search is the `top` of the `List`, its filters and settings are the `toolbar`, and both share one bar. They never stand in the `side`.
 
-**The bar floats by itself.** Give `top` of an `Outline`, `List`, `Document`, `Properties` or `Transcript` a `SearchField` or a `Toolbar` directly, or both in a fragment. The page layout then floats them over what scrolls, folds them with the arrow at the title and keeps the room free. A component of your own around the `SearchField` hides it from the layout, and it stands still instead. So write the field into `top`, and put what the search leaves behind, such as a chip for the chosen kind, first into the content:
+**The bar floats by itself.** Give `top` of an `Outline`, `List`, `Document`, `Properties` or `Transcript` a `SearchField` or a `Toolbar` directly, or both in a fragment. The page layout then floats them over what scrolls, keeps the room free and puts an arrow beside the title that hides them, or three dots that open them where they do not fit. A component of your own around the `SearchField` hides it from the layout, and it stands still instead. So write the field into `top`, and put what the search leaves behind, such as a chip for the chosen kind, first into the content:
 
 ```tsx
 <Outline top={<SearchField search={q} onSearch={find} placeholder="Find…" />}>

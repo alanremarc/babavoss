@@ -40,6 +40,8 @@ export function FoldBar({
   pinned = false,
   place,
   onFold,
+  hidden = false,
+  onHand,
   className,
 }: {
   title?: ReactNode
@@ -53,6 +55,10 @@ export function FoldBar({
   place?: { element: HTMLElement | null }
   /** Whether everything is folded into that place. */
   onFold?: (folded: boolean) => void
+  /** Whether the line is out of sight. It still says whether its controls would fit. */
+  hidden?: boolean
+  /** The controls leave `place` with the focus for a line that is out of sight, so the focus has to go elsewhere. */
+  onHand?: () => void
   /** The surface. It is out of sight while everything is folded into `place`. */
   className?: string
 }) {
@@ -106,9 +112,14 @@ export function FoldBar({
     const next = needed.current > BUTTON && needed.current + kept > room + 0.5
     if (next === folded) return
     const active = document.activeElement
+    const inside = active instanceof HTMLElement && box.contains(active)
+    if (folded && hidden) {
+      // That also closes what the controls opened.
+      if (inside || active === dots.current || active === focused.current) onHand?.()
+    }
     // The button goes away with the focus, so the first control takes it.
-    if (folded && active === dots.current) held.current = reachable()[0]
-    else held.current = active instanceof HTMLElement && box.contains(active) ? active : undefined
+    else if (folded && active === dots.current) held.current = reachable()[0]
+    else held.current = inside ? active : undefined
     setFolded(next)
     setOpen(false)
   }
