@@ -4,7 +4,7 @@ import { Database } from "bun:sqlite"
 import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
-import { chromium } from "playwright-core"
+import { chromium, type Response as Answer } from "playwright-core"
 import { buildTools } from "./build-tools.ts"
 import { testBrowserHome } from "./test-https.ts"
 
@@ -124,14 +124,23 @@ mount(<Films />)
 )
 await buildTools(filmsPackage, { grants: join(data, "grants"), scope: "studio-18" }, ["command"])
 // A package that shows a picture of its project and a page of another server, with a tree beside them.
+/** As what the browser asked for something there, and whether the cookie of Voss ever came along. Its value stays unread. */
+const previewed = { as: new Set<string | null>(), withCookie: false }
 const preview = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
-  fetch: () =>
-    new Response(
+  fetch(request) {
+    previewed.as.add(request.headers.get("sec-fetch-dest"))
+    previewed.withCookie ||= /\bvoss_/.test(request.headers.get("cookie") ?? "")
+    if (new URL(request.url).pathname === "/still.svg")
+      return new Response('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"/>', {
+        headers: { "Content-Type": "image/svg+xml" },
+      })
+    return new Response(
       `<script>addEventListener("message", (e) => { document.title = e.data; parent.postMessage("heard " + e.data, "*") })</script>Playing`,
       { headers: { "Content-Type": "text/html" } }
-    ),
+    )
+  },
 })
 const stagePackage = join(films, "skills", "stage")
 await mkdir(join(stagePackage, "tools"), { recursive: true })
@@ -278,7 +287,32 @@ const proc = Bun.spawn(["./dist/voss", "serve"], {
 try {
   const { value } = await proc.stdout.getReader().read()
   const origin = new URL(new TextDecoder().decode(value).split(" ")[1]!).origin
-  if (https) assert.match(origin, /^https:\/\/voss\.localhost:\d+$/)
+  assert.match(origin, https ? /^https:\/\/voss\.localhost:\d+$/ : /^http:\/\/voss\.localhost:\d+$/)
+  /** Where older links lead. Beside HTTPS that address has a port that nobody prints, so the checks go straight to Voss. */
+  const former = https ? origin : origin.replace("voss.localhost", "127.0.0.1")
+  if (!https) {
+    // It answers with the way to the new address, and no token counts there.
+    for (const method of ["GET", "HEAD"]) {
+      const led = await fetch(former + "/studio-18/stage?shot=harbor%2Fdawn.svg&x=a+b", { method, redirect: "manual" })
+      assert(led.status >= 300 && led.status < 400, method + " " + led.status)
+      assert.equal(led.headers.get("location"), origin + "/studio-18/stage?shot=harbor%2Fdawn.svg&x=a+b")
+    }
+    const headers = {
+      "X-Voss": "1",
+      Origin: former,
+      Authorization: "Bearer " + (await readFile(join(data, "voss.token"), "utf8")).trim(),
+    }
+    const login = await fetch(former + "/_/login", { method: "POST", redirect: "manual", headers })
+    assert(login.status >= 400 && !login.headers.has("set-cookie"), "A login at the former address: " + login.status)
+    // The installer of 0.99.0 takes these three for a Voss that runs.
+    const answers = ["/_/health", "/", "/_/api/apps"].map((path) =>
+      fetch(former + path, { redirect: "manual", headers })
+    )
+    assert.deepEqual(
+      (await Promise.all(answers)).map((answer) => answer.status),
+      [200, 200, 401]
+    )
+  }
   const browser = await chromium.launch({
     env: browserEnv,
     ignoreDefaultArgs: ["--hide-scrollbars"],
@@ -294,6 +328,9 @@ try {
     page.on("pageerror", (e) => errors.push(e.message))
     page.on("response", (response) => {
       if (response.url().endsWith("/_/access") && response.status() === 403) return
+      // The access page asks whether the browser is let in already.
+      if (response.url().endsWith("/_/access") && response.request().method() === "HEAD" && response.status() === 401)
+        return
       if (response.status() >= 400)
         errors.push([response.status(), response.url(), response.request().postData()].join(" "))
     })
@@ -753,6 +790,23 @@ try {
     await baba.frameLocator("iframe").getByText("Playing").waitFor()
     await baba.getByRole("button", { name: "Tell" }).click()
     await baba.getByText("heard harbor/dawn.svg").waitFor()
+    // The cookie that opens Voss stays with Voss, whatever a baba shows from another port of this computer.
+    for (const kind of ["img", "video"] as const)
+      await baba.evaluate(
+        (_, [kind, url]) =>
+          new Promise<void>((resolve) => {
+            const media = document.createElement(kind)
+            // The video is none, so it ends with an error once the answer is there.
+            media.onload = media.onerror = () => resolve()
+            media.src = url
+          }),
+        [kind, preview.url + "still.svg"] as const
+      )
+    assert.deepEqual([...previewed.as].sort(), ["iframe", "image", "video"])
+    assert(!previewed.withCookie, "A preview got the cookie of Voss")
+    const ofVoss = async (url: string) =>
+      (await page.context().cookies(url)).filter((c) => /^(__Host-)?voss_/.test(c.name) && c.httpOnly).length
+    assert.deepEqual([await ofVoss(origin), await ofVoss(preview.url.href)], [1, 0])
     // Typing finds a row, and a right click offers what can be done with it.
     await shots.focus()
     await page.keyboard.type("lake")
@@ -1330,12 +1384,8 @@ try {
       await page.route("**/_/page/run", async (route) => {
         const asked = route.request().postDataJSON()
         if (asked.op !== "storage.set" || asked.name !== name) return route.continue()
-        const turn = steps.filter((step) => step === "sent").length
-        steps.push("sent")
-        if (!turn) await first.promise
-        const response = await route.fetch()
-        steps.push("saved")
-        await route.fulfill({ response })
+        if (steps.push("sent") === 1) await first.promise
+        await route.continue()
       })
       const sent = page.waitForRequest((r) => !!r.postData()?.includes(name))
       const kept = page.waitForResponse((r) => [name, shown].every((part) => r.request().postData()?.includes(part)))
@@ -1345,9 +1395,10 @@ try {
       await studio.getByRole("button", { name: "Hide " + what, exact: true }).waitFor()
       // A second request that does not wait for the first one has left by now.
       await page.evaluate(() => new Promise(requestAnimationFrame))
+      steps.push("released")
       first.resolve()
       await kept
-      assert.deepEqual(steps, ["sent", "saved", "sent", "saved"], name)
+      assert.deepEqual(steps, ["sent", "released", "sent"], name)
       await page.unroute("**/_/page/run")
       await page.reload()
       await studio.getByRole("button", { name: "Hide " + what, exact: true }).waitFor()
@@ -2461,6 +2512,65 @@ try {
     await tokenInput.fill((await readFile(join(data, "voss.token"), "utf8")).trim())
     await page.getByRole("button", { name: "Connect with token" }).click()
     await apps.getByRole("link", { name: "Promptware" }).waitFor()
+    // A locked browser that comes by an older link keeps the view it asked for and signs in with the keys alone. What the
+    // former address once stored goes away.
+    const older = (take: number) => "/studio-18/stage?shot=harbor%2Fdawn.svg&take=" + take
+    const stale = "voss_" + new URL(former).host.replace(":", "_")
+    if (!https)
+      await page
+        .context()
+        .addCookies([{ name: stale, value: "stale", url: former, httpOnly: true, sameSite: "Strict" }])
+    await menu("Lock Voss")
+    await access.waitFor()
+    await page.goto(former + older(1))
+    await tokenOption.press("Enter")
+    await tokenInput.and(baba.locator(":focus")).waitFor()
+    assert.equal(page.url(), origin + older(1))
+    assert.deepEqual([await ofVoss(origin), await ofVoss(preview.url.href)], [0, 0])
+    await page.keyboard.insertText((await readFile(join(data, "voss.token"), "utf8")).trim())
+    await page.keyboard.press("Enter")
+    await picture.waitFor()
+    assert.equal(page.url(), origin + older(1))
+    // The next one opens at once, typed or followed from another site, which keeps the cookie of Voss back at first.
+    await page.goto(former + older(2))
+    await picture.waitFor()
+    assert.equal(page.url(), origin + older(2))
+    await page.goto(preview.url.href)
+    await page.evaluate(
+      (url) => document.body.insertAdjacentHTML("beforeend", `<a href="${url}">Older</a>`),
+      former + older(3)
+    )
+    // A visit is saved a moment later. After the lock it would be refused.
+    const visited = page.waitForResponse((r) => {
+      const asked = r.url().endsWith("/_/page/run") && r.request().postDataJSON()
+      return asked && asked.op === "visit" && asked.url === older(3)
+    })
+    const asked: string[] = []
+    const ask = (r: Answer) => {
+      if (r.url().endsWith("/_/access")) asked.push(r.request().method() + " " + r.status())
+    }
+    page.on("response", ask)
+    await page.getByRole("link", { name: "Older" }).click()
+    await picture.waitFor()
+    assert.equal(page.url(), origin + older(3))
+    await visited
+    page.off("response", ask)
+    assert.deepEqual(asked, ["HEAD 204"], "The access page asks once, and nobody else")
+    if (!https) {
+      await page.goto(former)
+      await page.waitForURL(origin + "/")
+      await finder.waitFor()
+    }
+    // The lock holds for older links too, and a finger can ask for access again.
+    await menu("Lock Voss")
+    await access.waitFor()
+    await page.goto(former + older(4))
+    const [x, y] = middle(await bounds(access))
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await picture.waitFor()
+    assert.equal(page.url(), origin + older(4))
+    assert(!previewed.withCookie, "A preview got the cookie of Voss")
     assert.deepEqual(errors, [])
     console.log("Player browser checks passed")
   } catch (e) {

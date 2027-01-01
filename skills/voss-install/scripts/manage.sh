@@ -41,17 +41,25 @@ for path in "$unit" "$skills" "$data"; do
   [[ "$path" == /* && "$path" != *$'\n'* ]] || fail "Invalid installation path"
 done
 [[ "$port" =~ ^[1-9][0-9]{0,4}$ && "$port" -le 65535 && "$port" != 7777 ]] || fail "Invalid or reserved Voss port"
-origin="http://127.0.0.1:$port"
+loopback="http://127.0.0.1:$port"
+origin="http://voss.localhost:$port"
+origin=${origin%:80}
 names=(voss babavoss skill-writer voss-install)
 source "$scripts/https.sh"
-local_http() { curl -q --noproxy '*' -s --max-time 2 "$@"; }
+# Not every system knows the name.
+local_http() { curl -q --noproxy '*' --resolve "voss.localhost:$port:127.0.0.1" -s --max-time 2 "$@"; }
+serves() {
+  [[ "$(local_http -o /dev/null -w '%{http_code}' "$1/")" == 200 ]] &&
+    [[ "$(local_http -o /dev/null -w '%{http_code}' -H 'X-Voss: 1' "$1/_/api/apps")" == 401 ]] &&
+    serving=$1
+}
 health() {
   local pid
   pid=$(service_pid 2>/dev/null) || return 1
   [[ "$pid" =~ ^[1-9][0-9]*$ ]] &&
-    [[ "$(local_http -f "$origin/_/health")" == "voss $pid" ]] &&
-    [[ "$(local_http -o /dev/null -w '%{http_code}' "$origin/")" == 200 ]] &&
-    [[ "$(local_http -o /dev/null -w '%{http_code}' -H 'X-Voss: 1' "$origin/_/api/apps")" == 401 ]]
+    [[ "$(local_http -f "$loopback/_/health")" == "voss $pid" ]] || return 1
+  # Version 0.99.0 had no name. An update starts from it, and a rollback returns to it.
+  serves "$origin" || serves "$loopback"
 }
 ready() {
   local end=$((SECONDS+15))
@@ -60,7 +68,7 @@ ready() {
     sleep 0.15
   done
   registered || return 1
-  local version preferred="$origin"
+  local version preferred="$serving"
   if exists "$https_dir"; then
     preferred=$(https_health) || return 1
   fi
@@ -173,7 +181,12 @@ cleanup() {
 install_release() {
   preflight
   check_paths
-  if local_http -o /dev/null "$origin/" && { [[ "$managed" == 0 ]] || ! health; }; then fail "Another process owns $origin"; fi
+  if local_http -o /dev/null "$loopback/" && { [[ "$managed" == 0 ]] || ! health; }; then fail "Another process owns $loopback"; fi
+  # A browser can prefer IPv6 for the name. Version 0.99.0 left that address free, so anybody can have it.
+  if local_http -o /dev/null "http://[::1]:$port/" &&
+    [[ "$(local_http --resolve "voss.localhost:$port:[::1]" "$origin/_/health")" != "voss $(service_pid 2>/dev/null)" ]]; then
+    fail "Another process owns http://[::1]:$port"
+  fi
   stage_release
   if [[ "$managed" == 1 && "$actual" == "$digest" ]] && cmp -s "$stage/voss" "$current/voss" && registered && health; then
     link_files

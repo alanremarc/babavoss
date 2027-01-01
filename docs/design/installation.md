@@ -19,6 +19,34 @@ Registration names contain lowercase ASCII letters and digits separated by singl
 
 Git is optional. For a registered Git root, Home lists the current branch or detached revision and available linked worktrees. A worktree key identifies the checkout independently of branch changes. Code comes from the registered installation. Only checkout-aware operations resolve their inputs against a linked tree.
 
+## Local address
+
+A browser opens Voss at `http://voss.localhost:7788`, or without a port where that is 80. The name keeps Voss apart from what runs at `127.0.0.1`: a cookie belongs to a host name and not to a port, so a program there never receives the one of Voss.
+
+Voss listens on loopback alone, at the same port of `127.0.0.1` and `[::1]`, because a browser can choose either for the name. Without IPv6 on the machine it keeps to `127.0.0.1`. When another program holds the port at one of the two, Voss does not start and says which.
+
+| Request | Answer |
+| --- | --- |
+| At `voss.localhost` and the port of Voss | Voss, after [access](#browser-access) |
+| `GET /` without a query at `127.0.0.1` | A static page with status 200 that leads to the address above at once, and has a link to it. It runs no script. |
+| `GET` or `HEAD` of another page at `127.0.0.1`, as in an older link | A redirect to the same path and query at the address above |
+| `GET /_/health` at `127.0.0.1` | The health response, for the installer and other local checks |
+| `GET /_/api/apps` at `127.0.0.1` | Always 401 |
+| Anything else at `127.0.0.1` | Refused |
+
+Nothing at `127.0.0.1` gives access or accepts a cookie, grant or token. Both ways to the new address have a fixed target that is never taken from the request, and remove the cookie that an earlier version left there. The statuses of `/` and `/_/api/apps` are those that the installer of 0.99.0 checks, so it can update to a later version.
+
+Previews and the media of other programs stay at `127.0.0.1`. The name `voss.localhost` is reserved for Voss at every port, and so is the name of the HTTPS address. Voss leaves both out of the `origins` of a package.
+
+The name protects against a server that a baba shows, and not against every program of the machine:
+
+| Limit | Why |
+| --- | --- |
+| A program at another port gets the cookie when the browser opens `voss.localhost` at that port. | Cookies ignore ports. Voss never leads there, but a typed address or a link can. |
+| A program that takes the port while Voss is stopped is taken for Voss, and gets the cookie. | Nothing in plain HTTP proves who answers. |
+
+[HTTPS](#optional-local-https) helps with the second limit alone, and only at its own address: a program without the key of its certificate cannot answer there. It does not protect the cookie of the HTTP address. Its own cookie is Secure, but Chrome sends that one over plain HTTP too when the name ends in `.localhost`, so the first limit holds for both. Code that runs as the person can read the data directory in any case.
+
 ## Browser access
 
 Opening a URL can display the access page. A deliberate request creates one pending comparison number for up to a minute. The native desktop dialog and page show the same six digits. The number correlates the request. The desktop supplies the decision.
@@ -29,11 +57,13 @@ Opening a URL can display the access page. A deliberate request creates one pend
 | Always allow | Persistent cookie for up to a year | Stored digest and expiry |
 | Denial, cancellation, timeout or dialog failure | No new cookie | No new grant |
 
-A successful request issues an HttpOnly, SameSite Strict cookie. A local recovery token can also establish temporary access. Lock revokes the presenting grant, expires its cookie and signals tabs on that origin. Other profiles retain their own grants. The browser grant leaves resource permissions and notebook encryption unchanged.
+A successful request issues an HttpOnly, SameSite Strict cookie. A local recovery token can also establish temporary access. Each grant counts at the exact origin where it was given: scheme, name and port. Grants from `http://127.0.0.1` are ignored, so a browser asks once more at the new address. Lock revokes the presenting grant, expires its cookie and signals tabs on that origin. Other profiles retain their own grants. The browser grant leaves resource permissions and notebook encryption unchanged.
+
+A Strict cookie is missing from the first request after a link on another site, so a browser that was let in can arrive at the access page. `HEAD /_/access` with `X-Voss: 1` tells that page where it stands: 204 for a browser with a grant at this origin and 401 for any other. It asks nobody, grants nothing and says nothing else. Without the header the answer is 403.
 
 ## Optional local HTTPS
 
-The default endpoint is `http://127.0.0.1:7788`. An optional second listener serves the same instance, normally at `https://voss.localhost:8443`. Both bind to IPv4 loopback. Port 443 permits a portless URL. A local TCP forwarder can carry the encrypted stream to the unprivileged port in `https/listen-port`.
+An optional second listener serves the same instance, normally at `https://voss.localhost:8443`, beside the [local address](#local-address). It binds to IPv4 loopback. Port 443 permits a portless URL. A local TCP forwarder can carry the encrypted stream to the unprivileged port in `https/listen-port`.
 
 The private `https/` directory contains `address`, `cert.pem` and `key.pem`. Voss checks the requested name, validity and key pair. Certificate trust is external to Voss. A failed HTTPS startup leaves the HTTP endpoint available. The launcher, `voss origin` and `voss list` prefer a valid configured HTTPS address.
 
@@ -41,7 +71,7 @@ Each origin checks its own host and origin headers and has separate grants, cook
 
 ## Other devices
 
-One instance serves every device of its person. With the tailnet address on, Voss is also reachable at `https://<machine>.<tailnet>.ts.net`, on the machine it runs on too, so one link opens the same view everywhere. The `tailnet` file in the data directory turns it on and holds its port. `voss origin` and `voss list` then prefer this address. The loopback addresses keep working as before.
+One instance serves every device of its person. With the tailnet address on, Voss is also reachable at `https://<machine>.<tailnet>.ts.net`, on the machine it runs on too, so one link opens the same view everywhere. The `tailnet` file in the data directory turns it on and holds its port. `voss origin` and `voss list` then prefer this address. The local addresses keep working as before.
 
 ```text
 Browser ────────────┐

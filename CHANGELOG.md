@@ -12,6 +12,13 @@ Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z
 - **The port of Voss stays its own:** no preview takes it over on your devices, also when it is the usual 443 that the address leaves out.
 - **Nothing stays open behind it:** when a Voss that you started by hand on Linux is killed or crashes, its address on your devices closes with it, and so do those of its previews.
 
+**Voss has a name of its own on this computer.** It is now at `http://voss.localhost:7788`. A preview or another program at `127.0.0.1` no longer gets the cookie that opens Voss.
+
+- **Ask for access once more:** each browser does so at the new address, because earlier permissions no longer count. Links to `http://127.0.0.1:7788` lead there by themselves.
+- **Save your drafts before you update:** drafts and the list of open babas that a tab kept at the old address stay behind. Pins, recent views and saved work are kept.
+- **HTTPS and your other devices** keep their addresses and permissions.
+- **What it does not cover:** a program at another port gets the cookie if you open `voss.localhost` at that port, with HTTPS too. [All limits](docs/design/installation.md#local-address).
+
 **One sheet for the open object.** Every baba on a page layout gets this without a change. The side leads to objects, and the open one lies beside it on a raised sheet with its header, work, inspector and dock.
 
 - **Toolbars float over what they act on:** the side, the work and the inspector each have a bar of their own, and the content scrolls under it. It is 36 px high, and 48 px on a touch screen. The arrow beside the title hides it, and each baba remembers that for each part. A search that is under way stays in sight and can be cleared there.

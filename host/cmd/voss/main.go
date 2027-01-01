@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -147,7 +148,8 @@ func run() error {
 		if tlsErr != nil {
 			return tlsErr
 		}
-		origin := "http://127.0.0.1:" + port
+		base := localOrigin(port)
+		origin := base.String()
 		if secure != nil {
 			origin = secure.Origin.String()
 		}
@@ -225,11 +227,13 @@ func run() error {
 		fmt.Println(token)
 		return nil
 	}
-	ln, err := net.Listen("tcp4", "127.0.0.1:"+port)
+	listeners, port, err := listen(port, net.Listen)
 	if err != nil {
 		return err
 	}
-	defer ln.Close()
+	for _, ln := range listeners {
+		defer ln.Close()
+	}
 	db, err := local.Open(filepath.Join(data, "voss.sqlite"))
 	if err != nil {
 		return err
@@ -239,31 +243,28 @@ func run() error {
 	if err := db.MigrateLinks(apps); err != nil {
 		return err
 	}
-	base := url.URL{Scheme: "http", Host: ln.Addr().String()}
+	base := localOrigin(port)
 	core := &player.Player{Applications: apps, Data: db, Version: version, Updates: updater.New(updater.Options{})}
 	access := &player.Access{Dialog: local.Desktop{}, Store: db}
 	limits := func(handler http.Handler) *http.Server {
 		return &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 75 * time.Second, IdleTimeout: time.Minute}
 	}
-	server := func(origin url.URL) *http.Server {
-		scope := ""
-		if origin.Scheme == "https" {
-			scope = origin.String()
-		}
-		return limits(web.Handler(core, hud.Files, origin, token, access.At(scope), nil))
+	handler := func(origin url.URL) http.Handler {
+		return web.Handler(core, hud.Files, origin, token, access.At(origin.String()), nil)
 	}
-	srv := server(base)
+	srv := limits(web.Legacy(authority("127.0.0.1", port), base, handler(base)))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	done := make(chan error, 2)
+	done := make(chan error, 3)
 	preferred := base.String()
 	if secure != nil {
+		core.Hostnames = []string{secure.Origin.Hostname()}
 		var listener net.Listener
 		listener, tlsErr = net.Listen("tcp4", net.JoinHostPort("127.0.0.1", secure.ListenPort))
 		if tlsErr == nil {
 			defer listener.Close()
 			preferred = secure.Origin.String()
-			https := server(secure.Origin)
+			https := limits(handler(secure.Origin))
 			defer https.Close()
 			https.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{secure.Certificate}}
 			go func() { done <- https.ServeTLS(listener, "", "") }()
@@ -282,7 +283,9 @@ func run() error {
 	}
 	fmt.Printf("Voss %s/  ·  request access in the browser\n", preferred)
 	defer srv.Close()
-	go func() { done <- srv.Serve(ln) }()
+	for _, ln := range listeners {
+		go func() { done <- srv.Serve(ln) }()
+	}
 	// A failure shows up again, with its caller, on the first call.
 	go func() { _ = local.WarmEngine() }()
 	select {
@@ -291,6 +294,43 @@ func run() error {
 	case err := <-done:
 		return err
 	}
+}
+
+// listen opens a port at both loopback addresses, because a browser may look for the local name at either.
+// A machine without IPv6 has only the first. If another program holds the second, it could pass for Voss.
+func listen(port string, open func(network, address string) (net.Listener, error)) ([]net.Listener, string, error) {
+	for tries := 1; ; tries++ {
+		four, err := open("tcp4", net.JoinHostPort("127.0.0.1", port))
+		if err != nil {
+			return nil, "", err
+		}
+		_, given, _ := net.SplitHostPort(four.Addr().String())
+		six, err := open("tcp6", net.JoinHostPort("::1", given))
+		if err == nil {
+			return []net.Listener{four, six}, given, nil
+		}
+		if errors.Is(err, syscall.EADDRNOTAVAIL) || errors.Is(err, syscall.EAFNOSUPPORT) {
+			return []net.Listener{four}, given, nil
+		}
+		four.Close()
+		// Any free port will do for port 0, so one that is taken at the second address is no failure yet.
+		if port != "0" || tries == 10 || !errors.Is(err, syscall.EADDRINUSE) {
+			return nil, "", fmt.Errorf("Voss needs port %s at [::1] too, where a browser can look for %s: %w", given, domain.Hostname, err)
+		}
+	}
+}
+
+// localOrigin is where a browser of this machine opens Voss.
+func localOrigin(port string) url.URL {
+	return url.URL{Scheme: "http", Host: authority(domain.Hostname, port)}
+}
+
+// authority leaves out the port of HTTP, as browsers do.
+func authority(host, port string) string {
+	if port == "80" {
+		return host
+	}
+	return net.JoinHostPort(host, port)
 }
 
 // tailnet turns the address for other devices on or off. A running Voss reads it when it starts.

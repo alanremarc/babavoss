@@ -25,6 +25,9 @@ type Instance struct {
 	Origin  string `json:"origin"`
 }
 
+// Hostname is the name of Voss on its own machine. Nothing else is shown from there, at any port.
+const Hostname = "voss.localhost"
+
 // HomeID is outside the three-part namespace available to installed applications.
 const HomeID = "voss/home"
 

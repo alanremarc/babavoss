@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	web "github.com/alanremarc/babavoss/host/internal/adapters/inbound/player"
@@ -103,6 +104,44 @@ func TestDesktopAccess(t *testing.T) {
 	invoke("/_/logout", origin, saved, 204)
 	invoke("/_/api/run", origin, saved, 401)
 	invoke("/_/api/run", origin, other, 200)
+}
+
+func TestAdmissionCheck(t *testing.T) {
+	db, err := local.Open(filepath.Join(t.TempDir(), "voss.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	origin := url.URL{Scheme: "http", Host: "voss.localhost:7788"}
+	access := (&player.Access{Store: db, Dialog: dialogFunc(func(context.Context, string) (domain.Decision, error) {
+		t.Error("the check asked the person")
+		return domain.Deny, nil
+	})}).At(origin.String())
+	server := web.Handler(nil, fstest.MapFS{}, origin, "private", access, nil)
+	check := func(method, mark, credential string, want int) {
+		t.Helper()
+		r := httptest.NewRequest(method, origin.String()+"/_/access", nil)
+		r.Header.Set("X-Voss", mark)
+		r.Header.Set("X-Voss-Request", "012345")
+		// The recovery token stands for a program and not for this browser.
+		r.Header.Set("Authorization", "Bearer private")
+		r.AddCookie(&http.Cookie{Name: "voss_voss.localhost_7788", Value: credential})
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, r)
+		if w.Code != want || w.Body.Len() != 0 && method == "HEAD" || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Fatal(w.Code, want, w.Header(), w.Body)
+		}
+	}
+	granted := access.Temporary().Credential
+	check("HEAD", "1", granted, 204)
+	check("HEAD", "1", "another", 401)
+	check("HEAD", "1", "", 401)
+	check("HEAD", "", granted, 403)
+	check("GET", "1", granted, 404)
+	if err := access.Revoke(granted); err != nil {
+		t.Fatal(err)
+	}
+	check("HEAD", "1", granted, 401)
 }
 
 func TestPendingAndCancelledRequests(t *testing.T) {

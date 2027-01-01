@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -21,7 +22,18 @@ type Player struct {
 	Data    ports.Personal
 	// Instances is nil while the tailnet address is off.
 	Instances ports.Instances
+	// Hostnames are the local names of Voss beside the usual one.
+	Hostnames []string
 	mu        sync.Mutex
+}
+
+// Origins leaves out every port of the names of Voss. The browser sends the cookie of Voss to all of them.
+func (p *Player) Origins(id string) []string {
+	return slices.DeleteFunc(slices.Clone(p.Applications.Origins(id)), func(origin string) bool {
+		_, address, _ := strings.Cut(origin, "://")
+		host, _, _ := strings.Cut(address, ":")
+		return host == domain.Hostname || slices.Contains(p.Hostnames, host)
+	})
 }
 
 var key = regexp.MustCompile("^[a-zA-Z0-9_.-]{1,128}$")

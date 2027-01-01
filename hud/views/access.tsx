@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { ArrowRight, LoaderCircle } from "lucide-react"
 import { message } from "../core/failures.ts"
-import { request } from "../adapters/player.ts"
+import { letIn, request } from "../adapters/player.ts"
 import { followAppearance } from "../ui/appearance.ts"
 import { followScrollbars } from "../ui/scrollbars.ts"
 import { Button } from "../ui/button.tsx"
@@ -147,10 +147,20 @@ function Access() {
   )
 }
 
+/**
+ * A link on another site brings no cookie, also in a browser that was let in, such as an older link that leads here. What
+ * this page asks for itself brings it, and so does its reload. After one the answer is known.
+ */
+async function open() {
+  const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
+  if (visit?.type !== "reload" && (await letIn())) return location.reload()
+  createRoot(document.getElementById("root")!).render(
+    <Hints>
+      <Access />
+    </Hints>
+  )
+}
+
 followAppearance()
 followScrollbars()
-createRoot(document.getElementById("root")!).render(
-  <Hints>
-    <Access />
-  </Hints>
-)
+void open()

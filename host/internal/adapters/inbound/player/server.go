@@ -34,7 +34,7 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 	origin := endpoint.String()
 	secure := endpoint.Scheme == "https"
 	mux := http.NewServeMux()
-	cookie := "voss_" + strings.ReplaceAll(authority, ":", "_")
+	cookie := cookieName(authority)
 	if secure {
 		cookie = "__Host-" + cookie
 	}
@@ -72,6 +72,17 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			http.Error(w, "Request expired. Try again.", http.StatusRequestTimeout)
 		default:
 			http.Error(w, "Desktop approval is unavailable. Try again or use an access token.", http.StatusServiceUnavailable)
+		}
+	})
+	// A link from another site brings no Strict cookie. The access page asks here whether this browser has one.
+	mux.HandleFunc("HEAD /_/access", func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Header.Get("X-Voss") != "1":
+			w.WriteHeader(http.StatusForbidden)
+		case !admitted(r):
+			w.WriteHeader(http.StatusUnauthorized)
+		default:
+			w.WriteHeader(http.StatusNoContent)
 		}
 	})
 	mux.HandleFunc("POST /_/login", func(w http.ResponseWriter, r *http.Request) {

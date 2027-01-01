@@ -18,7 +18,7 @@ Ask the same agent to update, diagnose or uninstall Voss. Personal data remains 
 
 Ask your agent to **enable local HTTPS for Voss**. For a managed installation, [voss-install](skills/voss-install/references/https.md) can issue a leaf certificate with an already trusted mkcert authority or accept a dedicated certificate and private key. It checks trust and service identity before announcing the new URL. Trust installation is a separate decision and is never automatic.
 
-The default second address is `https://voss.localhost:8443/`. The original HTTP address keeps working. Both are loopback-only. You approve the browser separately on each origin. Pins and work remain shared. `voss origin` and `voss list` prefer the configured HTTPS address. Renew the certificate before expiry or disable HTTPS to return to the original address.
+The default second address is `https://voss.localhost:8443/`. The HTTP address `http://voss.localhost:7788/` keeps working. Both are loopback-only. You approve the browser separately on each origin. Pins and work remain shared. `voss origin` and `voss list` prefer the configured HTTPS address. Renew the certificate before expiry or disable HTTPS to return to the HTTP address.
 
 For a development checkout, the [same configuration](docs/design/installation.md#optional-local-https) lives under the private data directory. Use a private `https/` directory (0700), the `address` file containing `voss.localhost:8443`, `cert.pem` and `key.pem` (0600). Run `./dist/voss check-https .local/voss/https` to validate the pair. Restart the checkout service and check browser trust independently. Keep the CA key outside Voss.
 
@@ -36,11 +36,11 @@ bun run build:player
 ./dist/voss serve
 ```
 
-Open [the local HUD](http://127.0.0.1:7788/). Choose **Request access** and match the six digits on the page with the number in the desktop dialog. **Allow once** connects this browser session until you lock Voss or restart the host. **Always allow** remembers this browser for up to a year. **Lock** revokes its access. Deny any request you didn't start.
+Open [the local HUD](http://voss.localhost:7788/). Choose **Request access** and match the six digits on the page with the number in the desktop dialog. **Allow once** connects this browser session until you lock Voss or restart the host. **Always allow** remembers this browser for up to a year. **Lock** revokes its access. Deny any request you didn't start.
 
 Linux uses Zenity on the host desktop. macOS uses the system dialog via AppleScript. Without a graphical desktop, choose **Use an access token** and run `./dist/voss token` privately in the same checkout. Keep the token out of chat and links.
 
-`./dist/voss list` shows the installed babas. The process binds only to loopback. Stop it with Ctrl+C.
+`./dist/voss list` shows the installed babas. The process binds only to loopback. Older links to `http://127.0.0.1:7788` lead to the new address. Stop it with Ctrl+C.
 
 The default data directory is `.local/voss/`, ignored by Git. `BABAVOSS_DATA` selects a different directory and `BABAVOSS_PORT` selects the port. Use the same settings for each command. A port of zero selects an available port at startup. The printed origin then takes precedence over example links.
 
@@ -52,8 +52,8 @@ The root opens the built-in Baba Voss application at `/`. Use **+** beside **Pro
 
 ## Try a round trip
 
-1. Open [Promptware](http://127.0.0.1:7788/babavoss/promptware?file=AGENTS.md). Choose a file and section, select a line, copy the link and reopen it in a fresh tab. The URL preserves the path and line. The inspector reads current working copies of tracked Markdown files.
-2. Open [Diagnostics](http://127.0.0.1:7788/babavoss/diagnostics). It starts with what keeps failing across agent threads. Open a problem to see where it happened, then a thread to see what else went wrong there. **Voss calls** lists every call.
+1. Open [Promptware](http://voss.localhost:7788/babavoss/promptware?file=AGENTS.md). Choose a file and section, select a line, copy the link and reopen it in a fresh tab. The URL preserves the path and line. The inspector reads current working copies of tracked Markdown files.
+2. Open [Diagnostics](http://voss.localhost:7788/babavoss/diagnostics). It starts with what keeps failing across agent threads. Open a problem to see where it happened, then a thread to see what else went wrong there. **Voss calls** lists every call.
 3. Right-click the avatar and choose **Pin view**. Adjust the view in the baba, then update the pin or pin it as new. The menu beside a pin can refresh its observation, show a reason for attention or unpin it.
 
 ## Build a baba
@@ -67,7 +67,7 @@ bun run check
 
 Edit the generated `main.tsx` and `views.json`, then reload. Restart the player once for a new folder. The default [column](skills/babavoss/assets/column/main.tsx) layout shows one object at a time and fits beside a chat. Append `reader` for a [document reader](skills/babavoss/assets/reader/main.tsx).
 
-[Design system](http://127.0.0.1:7788/babavoss/design-system) shows every part running, with its code and its props. All of them are in one [type file](skills/babavoss/references/voss.d.ts). Own components, CSS and npm packages fit between the parts. A folder with an `index.html` is served as it is. See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md).
+[Design system](http://voss.localhost:7788/babavoss/design-system) shows every part running, with its code and its props. All of them are in one [type file](skills/babavoss/references/voss.d.ts). Own components, CSS and npm packages fit between the parts. A folder with an `index.html` is served as it is. See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md).
 
 ## Development
 

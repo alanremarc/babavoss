@@ -95,6 +95,18 @@ func serving(t *testing.T) (said *printed, end func(syscall.Signal) error) {
 	return said, end
 }
 
+// here reaches the names of Voss on this machine without asking a resolver or a proxy for them.
+var here = &http.Client{
+	Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil || host != "voss.localhost" && host != "127.0.0.1" {
+			return nil, fmt.Errorf("%s is no address of this machine", address)
+		}
+		return new(net.Dialer).DialContext(ctx, "tcp4", "127.0.0.1:"+port)
+	}},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
 var announced = regexp.MustCompile(`(?m)^Voss (https?://\S+)/  ·  request access in the browser$`)
 
 func origin(t *testing.T, said *printed) string {
@@ -130,7 +142,7 @@ func TestServe(t *testing.T) {
 		}
 		req.Header.Set("X-Voss", "1")
 		req.Header.Set("Authorization", "Bearer "+token)
-		res, err := http.DefaultClient.Do(req)
+		res, err := here.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -141,10 +153,22 @@ func TestServe(t *testing.T) {
 
 	said, end := serving(t)
 	at := origin(t, said)
-	if !strings.HasPrefix(at, "http://127.0.0.1:") {
-		t.Fatal("expected a loopback address", at)
+	port, found := strings.CutPrefix(at, "http://voss.localhost:")
+	if !found {
+		t.Fatal("expected the local name", at)
 	}
-	healthy(t, http.DefaultClient, at)
+	healthy(t, here, at)
+	// The earlier address tells that Voss runs and leads links on.
+	earlier := "http://127.0.0.1:" + port
+	healthy(t, here, earlier)
+	res, err := here.Get(earlier + "/settings?a=b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if to := res.Header.Get("Location"); res.StatusCode != 307 || to != at+"/settings?a=b" {
+		t.Fatal(res.StatusCode, to)
+	}
 	file := filepath.Join(data, "voss.token")
 	raw, err := os.ReadFile(file)
 	info, statErr := os.Stat(file)
@@ -152,16 +176,26 @@ func TestServe(t *testing.T) {
 		t.Fatal("expected a private token", info, err, statErr)
 	}
 	token := strings.TrimSpace(string(raw))
+	if code, _ := ask(earlier, token, `{"op":"library"}`); code != 403 {
+		t.Fatal("the token counts at the earlier address", code)
+	}
 	if code, _ := ask(at, "another", `{"op":"library"}`); code != 401 {
 		t.Fatal("a wrong token got in", code)
 	}
 	if code, answer := ask(at, token, `{"op":"pin","url":"/","title":"Kept"}`); code != 200 {
 		t.Fatal(code, answer)
 	}
+	// A browser that looks for the name at the other loopback address finds the same Voss.
+	if six, err := net.Listen("tcp6", "[::1]:0"); err == nil {
+		six.Close()
+		healthy(t, &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "tcp6", net.JoinHostPort("::1", port))
+		}}}, at)
+	}
 	if err := end(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := http.Get(at + "/_/health"); err == nil {
+	if res, err := here.Get(at + "/_/health"); err == nil {
 		res.Body.Close()
 		t.Fatal("the address still answers")
 	}
@@ -265,10 +299,10 @@ func TestServeHTTPS(t *testing.T) {
 	// While another program has the port, Voss says so and the loopback address works.
 	said, end := serving(t)
 	at := origin(t, said)
-	if !strings.Contains(said.String(), "Voss HTTPS unavailable: ") || !strings.HasPrefix(at, "http://127.0.0.1:") {
+	if !strings.Contains(said.String(), "Voss HTTPS unavailable: ") || !strings.HasPrefix(at, "http://voss.localhost:") {
 		t.Fatal(said.String())
 	}
-	healthy(t, http.DefaultClient, at)
+	healthy(t, here, at)
 	if err := end(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
@@ -288,10 +322,10 @@ func TestServeTailnet(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the tailnet address needs Linux")
 	}
-	data, here := t.TempDir(), t.TempDir()
+	data, home := t.TempDir(), t.TempDir()
 	alone(t, data)
-	t.Setenv("HERE", here)
-	t.Setenv("PATH", here+":"+os.Getenv("PATH"))
+	t.Setenv("HERE", home)
+	t.Setenv("PATH", home+":"+os.Getenv("PATH"))
 	script := `#!/bin/sh
 if [ "$1" = status ]; then
 	echo '{"BackendState":"Running","CertDomains":["desk.example.ts.net"],"Self":{"UserID":7},"User":{"7":{"LoginName":"owner@example.invalid"}}}'
@@ -301,7 +335,7 @@ echo "$$ $*" > "$HERE/serve"
 echo "https://desk.example.ts.net:8443/"
 exec sleep 60
 `
-	if err := os.WriteFile(filepath.Join(here, "tailscale"), []byte(script), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "tailscale"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := local.WriteTailnet(data, "8443"); err != nil {
@@ -311,16 +345,16 @@ exec sleep 60
 	until(t, "the address for the other devices", func() bool {
 		return strings.Contains(said.String(), "Voss https://desk.example.ts.net:8443/  ·  on your other devices\n")
 	})
-	raw, err := os.ReadFile(filepath.Join(here, "serve"))
+	raw, err := os.ReadFile(filepath.Join(home, "serve"))
 	var pid, port int
 	if _, scan := fmt.Sscanf(string(raw), "%d serve --https=8443 http://127.0.0.1:%d\n", &pid, &port); err != nil || scan != nil {
 		t.Fatal(string(raw), err, scan)
 	}
 	// The address for the devices has a way in of its own, beside the one for this machine.
-	if at := origin(t, said); at == fmt.Sprintf("http://127.0.0.1:%d", port) {
+	if at := origin(t, said); at == fmt.Sprintf("http://voss.localhost:%d", port) {
 		t.Fatal("devices were led to the local address", at)
 	}
-	healthy(t, http.DefaultClient, origin(t, said))
+	healthy(t, here, origin(t, said))
 	if err := end(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}

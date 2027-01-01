@@ -39,6 +39,12 @@ export async function request<T>(
 export function run<T = unknown>(op: string, params: Record<string, unknown> = {}, signal?: AbortSignal) {
   return request<T>(endpoint, { op, url: here(), ...params }, {}, signal)
 }
+/** Whether this browser is let in, without asking the person. */
+export const letIn = () =>
+  fetch("/_/access", { method: "HEAD", headers: { "X-Voss": "1" } }).then(
+    (res) => res.status === 204,
+    () => false
+  )
 export const records = () => run<LibraryRecord[]>("library")
 
 function frame() {

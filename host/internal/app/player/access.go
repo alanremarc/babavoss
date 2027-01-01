@@ -23,22 +23,19 @@ type Access struct {
 
 var requestNumber = regexp.MustCompile(`^[0-9]{6}$`)
 
-// OriginAccess shares the desktop prompt gate while separating grants for each endpoint.
+// OriginAccess shares the desktop prompt gate while separating grants for each exact origin.
 type OriginAccess struct {
 	*Access
 	scope string
 }
 
-func (a *Access) At(scope string) *OriginAccess {
-	return &OriginAccess{Access: a, scope: scope}
+func (a *Access) At(origin string) *OriginAccess {
+	return &OriginAccess{Access: a, scope: origin}
 }
 
 func (a *OriginAccess) digest(value string) string {
-	// Keep installed grants on the original HTTP endpoint valid.
-	if a.scope != "" {
-		value = a.scope + "\x00" + value
-	}
-	sum := sha256.Sum256([]byte(value))
+	// The grants of the earlier address have no scope in their digest, so none of them fits an origin.
+	sum := sha256.Sum256([]byte(a.scope + "\x00" + value))
 	return hex.EncodeToString(sum[:])
 }
 
