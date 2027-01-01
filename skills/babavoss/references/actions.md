@@ -53,6 +53,10 @@ The tool says once what its caller must know first, and the action takes it over
 
 `Settings` stays open while its values change. The filter of a list is one too: put it beside the `SearchField` with `size="icon"`, and `pressed` while it hides something. In the title of a `Section` it has `size="icon-sm"`.
 
+- Group them in `Section`, each about one thing, and name every line with a `Field` for what can be changed or `Facts` for what can only be read. The popover lines them up by itself, so add no width, gap or divider.
+- Put the actions on a value behind it, in `<Inline between>` with the value first and the buttons in an `Inline` of their own. One or two short words each: "Restart", "Build again".
+- Do not repeat the name of the popover as a title in it.
+
 ## Unsaved work
 
 Give `count`, `save` and `discard`, and `blocked` with the first thing that is wrong, such as "Task needs text". Discard drops everything at once. Let it return what brings the draft back, and the person can undo it. Read the draft of that moment then, because others may have been typed since.

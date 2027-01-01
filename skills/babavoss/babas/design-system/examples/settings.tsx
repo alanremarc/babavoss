@@ -1,12 +1,31 @@
 // Settings in use
 import { useState } from "react"
 import { ListFilter } from "lucide-react"
-import { Field, Inline, SearchField, Section, Segmented, Settings, Slider, Stack, Switch, Text } from "voss"
+import {
+  Action,
+  Facts,
+  Field,
+  Inline,
+  SearchField,
+  Section,
+  Segmented,
+  Select,
+  Settings,
+  Slider,
+  Stack,
+  Switch,
+  Text,
+} from "voss"
 
 const all = "All"
+const sizes = { Phone: "390 × 844", Tablet: "820 × 1180", Cinema: "1920 × 1080" }
+type Size = keyof typeof sizes
 
 export default function Screen() {
-  const [size, setSize] = useState("Phone")
+  const [size, setSize] = useState<Size>("Phone")
+  const [language, setLanguage] = useState("en")
+  const [running, setRunning] = useState(true)
+  const [built, setBuilt] = useState("31 Dec, 00:49")
   const [volume, setVolume] = useState(60)
   const [words, setWords] = useState("")
   const [state, setState] = useState("Open")
@@ -14,14 +33,26 @@ export default function Screen() {
     <Stack>
       <Inline>
         <Settings label="Playback">
-          <Section title="Screen">
+          <Section title="Picture">
             <Field label="Size">
               <Segmented
                 label="Size"
                 size="xs"
                 value={size}
                 onChange={setSize}
-                options={["Phone", "Tablet", "Cinema"].map((value) => ({ value, label: value }))}
+                options={(Object.keys(sizes) as Size[]).map((value) => ({ value, label: value }))}
+              />
+            </Field>
+            <Facts rows={{ Screen: sizes[size] }} />
+            <Field label="Language">
+              <Select
+                label="Language"
+                value={language}
+                onChange={setLanguage}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "es", label: "Spanish" },
+                ]}
               />
             </Field>
             <Field label="Subtitles">
@@ -32,6 +63,27 @@ export default function Screen() {
             <Field label="Volume">
               <Slider label="Volume" value={volume} onChange={setVolume} />
             </Field>
+          </Section>
+          <Section title="Preview">
+            <Facts
+              rows={{
+                Server: (
+                  <Inline between>
+                    {running ? "Running" : "Stopped"}
+                    <Inline gap="xs">
+                      <Action run={() => setRunning(true)}>{running ? "Restart" : "Start"}</Action>
+                      {running && <Action run={() => setRunning(false)}>Stop</Action>}
+                    </Inline>
+                  </Inline>
+                ),
+                Build: (
+                  <Inline between>
+                    {built}
+                    <Action run={() => setBuilt("1 Jan, 09:30")}>Build again</Action>
+                  </Inline>
+                ),
+              }}
+            />
           </Section>
         </Settings>
         <Text>{`${size}, volume ${volume}`}</Text>

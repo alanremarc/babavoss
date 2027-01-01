@@ -353,7 +353,15 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
       code: popoverCode,
       names: ["Popover", "PopoverTrigger", "PopoverContent"],
     },
-    { id: "settings", title: "Settings", Example: Settings, code: settingsCode, names: ["Settings"] },
+    {
+      id: "settings",
+      title: "Settings",
+      purpose:
+        "Settings that are tried out while the work is in view. Each section is about one thing, and its lines have a name and a value, some with buttons behind it. The filter of a list needs no section.",
+      Example: Settings,
+      code: settingsCode,
+      names: ["Settings"],
+    },
     { id: "notice", title: "Notice", Example: Notice, code: noticeCode, names: ["Notice", "notify", "Told"] },
     { id: "hint", title: "Hint", Example: Hint, code: hintCode, names: ["Hint"] },
     { id: "menu", title: "Menu", Example: Menu, code: menuCode, names: ["Menu", "MenuAction"] },

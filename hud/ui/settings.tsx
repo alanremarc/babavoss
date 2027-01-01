@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 
 const look = { layout: "Properties", dense: true } as const
 
-/** A button that opens settings and keeps them open while they are changed. Put `Field` and `Section` in it, as in `Properties`. */
+/** A button that opens settings and keeps them open while they are changed. Put `Section` in it, with a `Field` or `Facts` for each line, as in `Properties`. They line up by themselves. */
 export function Settings({
   label,
   icon = SlidersHorizontal,
@@ -48,10 +48,11 @@ export function Settings({
         align="end"
         collisionPadding={8}
         aria-label={label}
-        // A field without a section lines up with those in one.
-        className="w-80 gap-3 px-1 py-2.5 [&>:not(section,[data-slot=rows])]:px-2.5"
+        className="max-h-(--radix-popover-content-available-height) w-80 max-w-(--radix-popover-content-available-width) p-0"
       >
-        <Bias value={look}>{children}</Bias>
+        <div data-slot="settings" className="scroll-fade min-h-0 overflow-y-auto overscroll-contain">
+          <Bias value={look}>{children}</Bias>
+        </div>
       </PopoverContent>
     </Popover>
   )

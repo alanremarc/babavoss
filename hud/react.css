@@ -205,6 +205,75 @@
   scrollbar-gutter: stable;
 }
 
+/* Settings in a popover: titled sections, and in them lines of one height with a name and its value. */
+[data-slot="settings"] {
+  --inset: 0.875rem;
+  --line: 1.75rem;
+  --act: 1.5rem;
+
+  @media (pointer: coarse) { --line: 2.5rem; --act: 2.25rem; }
+
+  > * { padding-inline: var(--inset); }
+  /* Rows bring most of the inset with them. */
+  > [data-slot="rows"] { padding-inline: calc(var(--inset) - 0.625rem); }
+  > :first-child { padding-block-start: 0.75rem; }
+  > :last-child { padding-block-end: 0.75rem; }
+  > * + *,
+  > section > * + * { margin-block-start: 0.25rem; }
+  > section:not(:first-child),
+  > section + * {
+    margin-block-start: 0.625rem;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: 0.75rem;
+  }
+  > section > :first-child:has(> h2) { padding-block-end: 0.125rem; }
+  > section > :first-child > h2 {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  /* A name stands by the first line of its value. */
+  [data-slot="facts"] { align-items: first baseline; gap: 0.25rem 0.75rem; }
+  [data-slot="facts"] dd { padding-block: calc((var(--line) - 1.25rem) / 2); }
+  [data-slot="facts"] dd:has([data-slot="button"], [data-slot="select-trigger"]) { padding-block: calc((var(--line) - var(--act)) / 2); }
+  [data-slot="facts"] [data-slot="select-trigger"] { height: var(--act); }
+  label:has(> [data-slot="field-name"]) { min-height: var(--line); column-gap: 0.75rem; }
+
+  /* A choice fills its column, so that its edges are those of the values and of their buttons. */
+  label [data-slot="segmented"] { width: 100%; }
+  label [data-slot="segmented-item"] { flex-grow: 1; height: calc(var(--line) - 0.25rem); }
+  label [data-slot="switch"] { justify-self: end; }
+  label [data-slot="select-trigger"] {
+    justify-content: space-between;
+    width: 100%;
+    height: var(--line);
+    margin-inline: 0;
+    border-radius: calc(infinity * 1px);
+    padding-inline: 0.625rem;
+    background: var(--muted);
+
+    &:hover { background: var(--accent); }
+  }
+
+  [data-slot="button"]:not([data-size^="icon"]) {
+    @media (pointer: coarse) { min-height: var(--act); }
+  }
+  /* A value that leaves its buttons no room stays whole, and they go under it. */
+  [data-slot="facts"] [data-slot="inline"] { flex-wrap: wrap; gap: 0.25rem; }
+  [data-slot="facts"] dd > [data-slot="inline"] { column-gap: 0.5rem; }
+  [data-slot="facts"] dd > [data-slot="inline"] > :last-child:has([data-slot="button"]) { margin-inline-start: auto; }
+  [data-slot="facts"] [data-slot="button"]:not([data-size^="icon"]) {
+    height: var(--act);
+    border-color: var(--border);
+    background-color: var(--muted);
+
+    &:not([aria-disabled="true"]):hover { background-color: var(--accent); }
+    &:focus-visible { border-color: var(--ring); }
+  }
+}
+
 /* Match the background immediately when the OS switches palettes. */
 [data-changing-theme] * {
   transition: none !important;

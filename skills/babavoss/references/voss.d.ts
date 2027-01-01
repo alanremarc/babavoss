@@ -602,7 +602,7 @@ declare module "voss" {
     action?: string
   }
 
-  /** A button that opens settings and keeps them open while they are changed. Put `Field` and `Section` in it, as in `Properties`. */
+  /** A button that opens settings and keeps them open while they are changed. Put `Section` in it, with a `Field` or `Facts` for each line, as in `Properties`. They line up by themselves. */
   export function Settings(props: {
     label: string
     icon?: Icon

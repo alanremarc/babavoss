@@ -1506,6 +1506,101 @@ try {
     await format.getByText("ProRes 422", { exact: true }).waitFor()
     await page.keyboard.press("Escape")
     await closes(format, "ProRes 422")
+    // Settings stand in two columns with a line between their sections, in a wide window and in the narrowest one.
+    await part("settings")
+    const playback = baba.getByRole("button", { name: "Playback" })
+    const settings = baba.getByRole("dialog", { name: "Playback" })
+    const buildAgain = settings.getByRole("button", { name: "Build again" })
+    for (const [width, height] of [
+      [1280, 900],
+      [320, 900],
+      [320, 300],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await playback.click()
+      await settings.waitFor()
+      const { inside, scrolls, across, names, choices, values, sections } = await settings.evaluate(async (panel) => {
+        await document.fonts.ready
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+        const body = panel.querySelector("[data-slot=settings]")!
+        const box = panel.getBoundingClientRect()
+        // Both edges of what the settings can use. A scrollbar takes its room from the end.
+        const from = body.getBoundingClientRect().left + body.clientLeft
+        const to = from + body.clientWidth
+        const words = (node: Node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return { rect: range.getBoundingClientRect(), lines: range.getClientRects().length }
+        }
+        const all = (selector: string) => [...panel.querySelectorAll(selector)]
+        const round = (length: number) => Math.round(length)
+        return {
+          inside: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+          scrolls: body.scrollHeight > body.clientHeight,
+          across: body.scrollWidth > body.clientWidth,
+          names: all("h2, dt, [data-slot=field-name]").map((e) => round(words(e).rect.left - from)),
+          choices: all("[data-slot=segmented], [data-slot=select-trigger]").map((e) => {
+            const { left, right } = e.getBoundingClientRect()
+            return { start: round(left - from), end: round(to - right) }
+          }),
+          values: all("dd").map((e) => {
+            const value = words(document.createTreeWalker(e, NodeFilter.SHOW_TEXT).nextNode()!)
+            const buttons = [...e.querySelectorAll("button")].map((button) => button.getBoundingClientRect())
+            return {
+              start: round(value.rect.left - from),
+              lines: value.lines,
+              end: buttons.length ? round(to - buttons.at(-1)!.right) : undefined,
+              covered: buttons.some((b) => b.left < value.rect.right && b.top < value.rect.bottom),
+              outlined: [...e.querySelectorAll("button")].every(
+                (button) => getComputedStyle(button).borderTopColor !== "rgba(0, 0, 0, 0)"
+              ),
+            }
+          }),
+          sections: all("section").map((e) => ({
+            whole: e.getBoundingClientRect().width === body.clientWidth,
+            line: parseFloat(getComputedStyle(e).borderTopWidth) > 0,
+          })),
+        }
+      })
+      const at = `settings at ${width} × ${height}`
+      assert(inside && !across, at + " stay in the window")
+      assert.equal(scrolls, height === 300, at)
+      assert.equal(new Set(names).size, 1, at + ": " + names)
+      const { start, end } = choices[0]!
+      assert(
+        choices.every((c) => meet(c.start, start) && meet(c.end, end)) && meet(names[0]!, end),
+        at + ": " + JSON.stringify({ names, choices })
+      )
+      assert(
+        values.every((v) => Math.abs(v.start - start) <= 1 && v.lines === 1 && !v.covered && v.outlined) &&
+          values.filter((v) => v.end !== undefined).length === 2 &&
+          values.every((v) => v.end === undefined || meet(v.end, end)),
+        at + ": " + JSON.stringify(values)
+      )
+      assert.deepEqual(
+        sections.map((s) => s.line),
+        [false, true, true],
+        at
+      )
+      assert(scrolls || sections.every((s) => s.whole), at + " have lines across all of it")
+      // The keyboard brings into view what is further down.
+      await buildAgain.focus()
+      assert((await edges(buildAgain)).bottom <= height, at)
+      await page.keyboard.press("Escape")
+      await settings.waitFor({ state: "detached" })
+      await playback.and(baba.locator(":focus")).waitFor()
+    }
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // A choice that opens over the settings closes alone.
+    await playback.press("Enter")
+    await settings.getByRole("combobox", { name: "Language" }).click()
+    await find.waitFor()
+    await page.keyboard.press("Escape")
+    await options.first().waitFor({ state: "detached" })
+    await settings.getByRole("button", { name: "Stop" }).click()
+    await settings.getByRole("button", { name: "Start", exact: true }).waitFor()
+    await page.keyboard.press("Escape")
+    await settings.waitFor({ state: "detached" })
     // What scrolls fades only where there is more, and not once all of it fits.
     await part("scroll")
     const takesPanes = baba.locator(".pane", { has: page.getByText("Take 1", { exact: true }) })
@@ -1676,7 +1771,7 @@ try {
     await page.route("**/_/api/run", (route) =>
       route.request().postDataJSON().name === "updates" ? route.fulfill({ json: "" }) : route.continue()
     )
-    await baba.getByRole("link", { name: "Settings" }).click()
+    await projects.getByRole("link", { name: "Settings", exact: true }).click()
     await page.waitForURL("**/settings?project=studio-1%40proofs")
     await page.setViewportSize({ width: 390, height: 720 })
     await baba.getByRole("button", { name: "Back to studio-1 / proofs" }).click()
@@ -1809,7 +1904,7 @@ try {
       if (updateChecks === 1) return route.abort("internetdisconnected")
       return route.fulfill({ json: updateChecks === 2 ? "1.10.0" : "" })
     })
-    await baba.getByRole("link", { name: "Settings", exact: true }).click()
+    await projects.getByRole("link", { name: "Settings", exact: true }).click()
     await page.waitForURL("**/settings")
     const version = Bun.spawnSync(["./dist/voss", "version"]).stdout.toString().trim()
     await baba.getByText(version, { exact: true }).waitFor()
@@ -1833,7 +1928,7 @@ try {
     await page.goForward()
     await home.waitFor()
     await page.setViewportSize({ width: 1280, height: 720 })
-    await baba.getByRole("link", { name: "Settings", exact: true }).click()
+    await projects.getByRole("link", { name: "Settings", exact: true }).click()
     await baba.getByText("No updates available").waitFor()
     await editPin()
     const settingsPin = page.locator("#pin-dialog")

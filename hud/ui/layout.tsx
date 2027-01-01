@@ -47,6 +47,7 @@ export function Inline({
 }) {
   return (
     <div
+      data-slot="inline"
       className={cn(
         "flex min-w-0",
         wrap && "flex-wrap",
