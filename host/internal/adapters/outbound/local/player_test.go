@@ -18,8 +18,11 @@ import (
 
 // Compiling the engine under the race detector can alone outlast a script's time limit.
 func TestMain(m *testing.M) {
-	if err := WarmEngine(); err != nil {
-		panic(err)
+	// The stand-in for Voss runs no script.
+	if os.Getenv("VOSS_STAND_IN") == "" {
+		if err := WarmEngine(); err != nil {
+			panic(err)
+		}
 	}
 	os.Exit(m.Run())
 }

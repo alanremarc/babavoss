@@ -232,15 +232,17 @@ func serve(port, target string) (*opened, error) {
 		return nil, err
 	}
 	cmd.Stderr = cmd.Stdout
-	if err := cmd.Start(); err != nil {
-		stop()
-		return nil, errors.New("Tailscale is not installed")
-	}
 	one := &opened{stop, make(chan struct{})}
-	ready := make(chan struct{})
+	started, ready := make(chan error, 1), make(chan struct{})
 	var said []string
 	go func() {
 		defer close(one.done)
+		defer endWithVoss(cmd)()
+		err := cmd.Start()
+		started <- err
+		if err != nil {
+			return
+		}
 		lines := bufio.NewScanner(out)
 		for up := false; lines.Scan(); {
 			if up {
@@ -254,6 +256,10 @@ func serve(port, target string) (*opened, error) {
 		}
 		cmd.Wait()
 	}()
+	if <-started != nil {
+		stop()
+		return nil, errors.New("Tailscale is not installed")
+	}
 	select {
 	case <-ready:
 		return one, nil

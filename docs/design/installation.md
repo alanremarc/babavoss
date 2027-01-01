@@ -58,7 +58,7 @@ voss --at <machine> ┘                         names the caller          └─
 | What does it replace? | The desktop dialog, the comparison number, the cookie and Lock. A device leaves by being removed from the tailnet. |
 | What can a device do? | Open every page in a browser, and run every tool of the command line. |
 | Who can reach it? | Devices of the tailnet. Nothing is published to the internet. The name of the machine appears in the public log of its certificate. |
-| How long does it last? | Voss holds each address open as a foreground `tailscale serve`. It ends with Voss and leaves no configuration behind. Voss opens it again after Tailscale was away. |
+| How long does it last? | Voss holds each address open with a foreground `tailscale serve`, a program of its own that leaves no configuration behind when it ends. Voss ends it when it stops in order, and opens it again after Tailscale was away. When Voss is killed or crashes, Linux ends it, however Voss was started. |
 
 A tool answers with the loopback address of a preview, whoever asks. For a device, Voss replaces it in the answer when it is the start of a text and the package may show that address through `origins`. The replacement has the same port at the tailnet address. Voss passes its requests on to the preview, which sees its own loopback host and origin. Pictures, sounds, videos, pages and web sockets take the same way.
 

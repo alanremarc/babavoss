@@ -4,12 +4,14 @@ package player
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -42,12 +44,20 @@ func (d *Devices) at(port string) string {
 
 // addresses replaces the local addresses in an answer that the baba may show, and opens them.
 func (d *Devices) addresses(answer json.RawMessage, origins []string) (json.RawMessage, error) {
+	// Voss keeps its own port, which its address leaves out when it is that of HTTPS.
+	own := d.Origin.Port()
+	if own == "" {
+		own = "443"
+	}
 	may := func(port string) bool {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil || port[0] == '0' || port == own {
+			return false
+		}
 		return slices.Contains(origins, loopback+"*") || slices.Contains(origins, loopback+port)
 	}
 	for _, found := range localAddress.FindAllSubmatch(answer, -1) {
 		port := string(found[2])
-		if !may(port) || port == d.Origin.Port() {
+		if !may(port) {
 			continue
 		}
 		if _, known := d.open.Load(port); !known {
@@ -61,13 +71,13 @@ func (d *Devices) addresses(answer json.RawMessage, origins []string) (json.RawM
 			})
 		}
 		if err := d.Network.Open(port, d.Target); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("The tool already ran. Only its preview could not be opened on this device: %w", err)
 		}
 		d.open.Store(port, true)
 	}
 	return localAddress.ReplaceAllFunc(answer, func(text []byte) []byte {
 		found := localAddress.FindSubmatch(text)
-		if port := string(found[2]); may(port) && port != d.Origin.Port() {
+		if port := string(found[2]); may(port) {
 			return []byte(string(found[1]) + d.at(port) + string(found[3]))
 		}
 		return text

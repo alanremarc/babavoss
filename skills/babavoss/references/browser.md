@@ -93,13 +93,17 @@ consequence: { costs: "The studio charges 20 euros for each cut." }
 ### Pictures, videos and pages from elsewhere
 
 ```ts
-babas: { films: { title: "Films", files: ["shots", ".out/cuts"], origins: ["http://127.0.0.1:*", "https://media.films.example"] } }
+babas: { films: { title: "Films", files: ["shots", ".out/cuts"], origins: ["http://127.0.0.1:4101", "https://media.films.example"] } }
 ```
 
 - `files` names folders of the project. Their pictures, sounds and videos are at `files/` and their path, as in `<img src="files/shots/harbor.png">`. Use it for many small pictures and for anything large.
 - `origins` names other addresses whose pages, pictures, sounds and videos may appear. The person grants them by adding `origins` to `build:tools --grant`. The baba still sends no requests of its own.
 - A tool answers with `http://127.0.0.1:<port>`, wherever the person sits. On another device Voss puts an address that works there in its place, and passes requests on to that port. It must be a text of its own in the answer, with a path after it or not. Addresses inside the served page stay as they are, so its files come from the same port or from the internet. A page that checks its own host has to accept one that ends in `.ts.net`.
-- `Page` shows a page of such an address, for example a preview that runs on this computer, and exchanges messages with it. The page has no origin of its own there, so its server answers its scripts and data with `Access-Control-Allow-Origin: *`, and its storage throws. It may not use a service worker either. Any site could ask that server the same, so what costs money or is private needs a key that only this baba reads, through a tool without `cli`. The `ref` of `Page` sends messages and tells with `inView()` whether an app in it can answer.
+- Name the exact port of a preview. `http://127.0.0.1:*` is for one that gets another port each time. It lets the baba show whatever answers at any port of this computer, and load pictures and media from there. Each such port that a tool of the baba answers with also opens on the person's other devices, except the port of Voss itself. Say so before the person grants it.
+- `Page` shows a page of such an address, for example a preview that runs on this computer, and exchanges messages with it. The page keeps the origin of its server. Serve its scripts and data from the same port, and it needs no CORS header. Never answer with `Access-Control-Allow-Origin: *`, because then every site the person visits can read the answers. The server must allow the frame, so it sends no `X-Frame-Options`.
+- Show only servers the person trusts. Over `http://127.0.0.1` the browser sends the cookie of Voss to every port there, and the cookie opens Voss.
+- Any site can send a request to such a server, even where it cannot read the answer. Refuse one whose `Origin` is another than its own. What costs money or is private also needs a key that only this baba reads, through a tool without `cli`.
+- The `ref` of `Page` sends messages and tells with `inView()` whether an app in it can answer.
 
 ## Without the framework
 
