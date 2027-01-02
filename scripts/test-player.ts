@@ -1944,13 +1944,13 @@ try {
     await projects.getByRole("link", { name: "Personal", exact: true }).press("Enter")
     await page.waitForURL("**/personal")
     await apps.getByRole("link", { name: "Module" }).waitFor()
-    assert.equal(await apps.getByRole("link", { name: "Promptware" }).count(), 0)
+    assert.equal(await apps.getByRole("link", { name: "Promptware", exact: true }).count(), 0)
     await choose(basename(process.cwd()))
     await page.waitForURL((u) => u.pathname === "/" + basename(process.cwd()))
-    await apps.getByRole("link", { name: "Promptware" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware", exact: true }).waitFor()
     assert.equal(await apps.getByRole("link", { name: "Module" }).count(), 0)
     await page.reload()
-    await apps.getByRole("link", { name: "Promptware" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware", exact: true }).waitFor()
     await page.goBack()
     await page.waitForURL("**/personal")
     await apps.getByRole("link", { name: "Module" }).waitFor()
@@ -2354,7 +2354,7 @@ try {
     // The page before stays until the reads of the next one have answered, for at most half a second.
     await page.goto(origin)
     await finder.waitFor()
-    await apps.getByRole("link", { name: "Diagnostics" }).click()
+    await apps.getByRole("link", { name: "Diagnostics", exact: true }).click()
     await baba.getByRole("heading", { name: "Diagnostics" }).waitFor()
     const drawn = () => page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0)
     await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length)
@@ -2521,7 +2521,7 @@ try {
     await tokenOption.click()
     await tokenInput.fill((await readFile(join(data, "voss.token"), "utf8")).trim())
     await page.getByRole("button", { name: "Connect with token" }).click()
-    await apps.getByRole("link", { name: "Promptware" }).waitFor()
+    await apps.getByRole("link", { name: "Promptware", exact: true }).waitFor()
     // A locked browser that comes by an older link keeps the view it asked for and signs in with the keys alone. What the
     // former address once stored goes away.
     const older = (take: number) => "/studio-18/stage?shot=harbor%2Fdawn.svg&take=" + take
