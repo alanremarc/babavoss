@@ -1,6 +1,6 @@
 {
   "name": "babavoss",
-  "version": "0.100.0",
+  "version": "0.101.0",
   "private": true,
   "description": "A personal browser for human-facing, URL-addressable babas.",
   "license": "Apache-2.0",

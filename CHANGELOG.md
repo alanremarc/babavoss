@@ -2,6 +2,25 @@
 
 Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
+## 0.101.0
+
+**A face for your agent.** The new `voss-face` skill gives an agent a place beside the chat: one page per conversation that shows what it is doing and what it wants you to look at. Ask it to show its face.
+
+- **Always fits:** it is made of small widgets, never scrolls, and changes while you look at it. A widget can fill the page for a closer look.
+- **Agenda:** the steps of a longer piece of work, with what is done, what is being worked on and what comes next. Only the current phase is unfolded.
+- **Diagrams:** flows, sequences, states, schemas, schedules and more. Zoom with the wheel, drag to move. A flowchart runs down instead of across where that makes it larger.
+- **Other babas in it:** the face can show a player, a diff or an editor beside its own widgets.
+- **It remembers:** an agent keeps what it needs for the conversation in `.local/threads/<thread>/` of the project, also across a change of model. Once you delete the thread in T3 Code, Voss removes the folder within an hour, or at its next start. An archived thread keeps it. Keep `.local/` out of Git.
+
+**Babas without a package.** A folder in `.local/babas/<name>/` of a registered project opens at once, without a restart. It has no access to tools. Move it into a package to keep it.
+
+**For authors of babas.**
+
+- **New in the framework:** `Diagram` draws a description in Mermaid in the colors of Voss. It loads only for a page that shows one.
+- **State of a conversation:** `voss.state(name, thread)` reads what an agent keeps. A baba asks for it in `baba.json`, with `{"dynamic":true}` for any thread or `{"thread":"<id>"}` for its own. The second kind is removed along with its thread.
+
+**To upgrade Voss, run its update twice.** The installer you have does not know the new skill yet, so the first run leaves it out and the second adds it. Nothing else changes, and your pins and saved work stay. `babavoss` itself has no changes for your sessions.
+
 ## 0.100.0
 
 **Voss on your other devices.** `voss tailnet on` and a restart give it one address that opens on every computer and phone of your Tailscale login, without a prompt. Voss itself has to run on Linux. Previews that run on the host open there too. Links from `voss list` then use that address.
