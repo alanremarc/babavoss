@@ -695,6 +695,24 @@ declare module "voss" {
   export function BarChart(props: BarChartProps): JSX.Element
 
   export interface ButtonProps extends Omit<ComponentProps<"button">, "disabled"> {
+  export interface DiagramProps {
+    /** What it shows, for a screen reader. */
+    label: string
+    /**
+     * The description in Mermaid: a flowchart, sequence, state, class, entity relationship, Gantt, mind map, timeline, Git,
+     * quadrant, Sankey, architecture or another of its kinds. In a flowchart or a state diagram `:::now`, `:::done`,
+     * `:::ahead` and `:::bad` mark a node in the colors of the theme.
+     */
+    children: string
+    /** Lets a flowchart run down instead of across, or across instead of down, where that makes it larger. */
+    turn?: boolean
+  }
+  /**
+   * Takes the place it gets and shrinks to fit it. The wheel, a pinch or a double click goes in, a drag moves it. In a page
+   * that scrolls the wheel needs Ctrl. A mistake in the description is said in its place.
+   */
+  export function Diagram(props: DiagramProps): JSX.Element | null
+
     /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. As the only thing in a `Field` of properties it looks like the value it changes. */
     variant?: "default" | "outline" | "ghost"
     size?: "default" | "sm" | "icon" | "icon-sm"

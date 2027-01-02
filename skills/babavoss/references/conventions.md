@@ -9,7 +9,7 @@
 | Types | `bun run check` | `tsc` with the configuration below |
 | Tests | `bun run build:player`, `bun run test:player` | A script with Playwright against a private Voss |
 
-Restart Voss for a new folder or a new grant. A changed baba only needs a reload.
+For a throwaway, use `bun run new:baba .local/babas/<name>` in this checkout, or copy a starter there in a registered project. Check that Git ignores it. Open the link directly or reload Home. Restart Voss for a new packaged baba or a new grant. A changed baba only needs a reload.
 
 ## Compose
 
@@ -52,6 +52,7 @@ What the person can do to an object is declared once, as [actions](actions.md) s
 ## Presentation
 
 - `Text` is 13 px by default. Use `read` for sustained reading, `title` for a heading inside a screen and `note` for metadata. Pair a tone with words: `danger` for what went wrong or is late, `success` for what works again.
+- `Diagram` draws a description in Mermaid, such as a flowchart, a sequence or a schema. Mark nodes with `:::now`, `:::done`, `:::ahead` and `:::bad` and leave other colors to the theme. Check the result: a mistake shows in place of the diagram.
 - `BarChart` covers a count per day or per name. For another form install Recharts, use `var(--chart-1)` for a single series and turn animation off.
 - Rows and controls are pills. A group of rows is set apart by its title and spacing. It needs no card and no border. Menus, selects and popovers bring their own surface.
 - The floating avatar says which baba is open, so a baba never shows its own. `Mark` stands for another baba, such as in a list that opens it. The avatar starts in the lower left corner and the layouts leave room for it.

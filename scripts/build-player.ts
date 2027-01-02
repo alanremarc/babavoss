@@ -38,6 +38,10 @@ if (!built.success) throw new AggregateError(built.logs, "Failed to build Voss")
 const inter = resolve(hud, "node_modules/@fontsource-variable/inter")
 await copyFile(resolve(inter, "files/inter-latin-wght-normal.woff2"), resolve(outdir, "inter.woff2"))
 const licenses = await Promise.all(
-  [resolve(inter, "LICENSE"), resolve(hud, "node_modules/lucide/LICENSE")].map((p) => readFile(p, "utf8"))
+  [
+    resolve(inter, "LICENSE"),
+    resolve(hud, "node_modules/lucide/LICENSE"),
+    resolve(hud, "node_modules/mermaid/LICENSE"),
+  ].map((p) => readFile(p, "utf8"))
 )
 await writeFile(resolve(outdir, "licenses.txt"), licenses.join("\n\n"))

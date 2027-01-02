@@ -74,6 +74,8 @@ import Jobs from "./examples/jobs.tsx"
 import jobsCode from "./examples/jobs.tsx?raw"
 import BarChart from "./examples/bar-chart.tsx"
 import barChartCode from "./examples/bar-chart.tsx?raw"
+import Diagram from "./examples/diagram.tsx"
+import diagramCode from "./examples/diagram.tsx?raw"
 import Status from "./examples/status.tsx"
 import statusCode from "./examples/status.tsx?raw"
 import Badge from "./examples/badge.tsx"
@@ -289,6 +291,7 @@ export const groups: Readonly<Record<string, readonly Part[]>> = {
     { id: "progress", title: "Progress", Example: Progress, code: progressCode, names: ["Progress"] },
     { id: "jobs", title: "Jobs", Example: Jobs, code: jobsCode, names: ["Jobs", "JobItem"] },
     { id: "bar-chart", title: "BarChart", Example: BarChart, code: barChartCode, names: ["BarChart"] },
+    { id: "diagram", title: "Diagram", Example: Diagram, code: diagramCode, names: ["Diagram"] },
     { id: "preview", title: "Preview", Example: Preview, code: previewCode, names: ["Preview"] },
     { id: "status", title: "Status", Example: Status, code: statusCode, names: ["Status"] },
     { id: "badge", title: "Badge", Example: Badge, code: badgeCode, names: ["Badge"] },
