@@ -1,10 +1,21 @@
 // Keep the state of one thread in its folder: the composition of its face, its live widgets and anything else.
-import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { spawnSync } from "node:child_process"
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
+import { basename, dirname, join } from "node:path"
 import { allSteps, composition, members, readCanvas, readSource, validId, validThread } from "./babas/face/model.ts"
 import type { Canvas, Item, Leaf, Step, StepState, Widget } from "./babas/face/model.ts"
 
 export * from "./babas/face/model.ts"
+
+/** One place for the faces of all projects: the checkout of Voss this skill belongs to. An installed copy uses the project. */
+function home() {
+  const { stdout } = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+    cwd: import.meta.dirname,
+    encoding: "utf8",
+  })
+  const root = dirname((stdout ?? "").trim())
+  return existsSync(join(root, "skills/voss-face/face.ts")) ? root : process.cwd()
+}
 
 function folder(root: string, thread: string) {
   for (const part of [".local", "threads", thread]) {
@@ -51,9 +62,12 @@ function edit(widgets: Widget[], change: (w: Widget) => Widget | undefined) {
   return next
 }
 
-export function face(thread: string, root = process.cwd()) {
-  if (!validThread(thread)) throw Error("Invalid thread ID")
+/** The face of this conversation, or of the one named. */
+export function face(thread = process.env.T3CODE_THREAD_ID ?? "", root = home()) {
+  if (!validThread(thread)) throw Error("Pass the ID of this thread")
   const dir = folder(root, thread)
+  // Voss calls a checkout "project" when its folder has no name that fits an address.
+  const project = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(basename(root)) ? basename(root) : "project"
   function at(name: string) {
     if (!validId(name)) throw Error("Invalid name " + name)
     return join(dir, name + ".json")
@@ -91,6 +105,8 @@ export function face(thread: string, root = process.cwd()) {
     })
   }
   return {
+    /** Its address in Voss, after the origin. */
+    url: `/${project}/face?thread=${thread}`,
     read,
     compose(first?: Widget | string, ...rest: Widget[]) {
       const title = typeof first === "string" ? first : undefined

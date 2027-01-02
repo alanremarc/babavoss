@@ -29,7 +29,7 @@ Only shareable framing belongs in the URL. A private notebook can expose the who
 
 ## Thread state and dynamic babas
 
-An agent keeps the state of a conversation in `.local/threads/<thread>/` of its project, one `<name>.json` per document. `<thread>` is the ID that the harness gives the conversation, up to 80 ASCII letters, digits, underscores or hyphens. A name has up to 64 of the same. The folder outlives turns and a change of model. Other files in it stay unread by Voss.
+An agent keeps the state of a conversation in `.local/threads/<thread>/` of its project, one `<name>.json` per document. `<thread>` is the ID that the harness gives the conversation, up to 80 ASCII letters, digits, underscores or hyphens. A name has up to 64 of the same. The folder outlives turns and a change of model. The voss-face skill of a checkout keeps the folders of every project's threads in that checkout, so each face has the same address and needs no registration. Other files in it stay unread by Voss.
 
 A project baba is static by default. A sibling `baba.json` opens thread state to it:
 

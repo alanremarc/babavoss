@@ -1,10 +1,10 @@
 // The expression inside one tile. A live source uses exactly the same vocabulary as a literal.
 import { Check, Minus, X } from "lucide-react"
 import { createContext, useContext, useState } from "react"
-import { Diagram, Facts, Inline, Page, Progress, Status, Text } from "voss"
+import { Diagram, Facts, Inline, Link, Page, Progress, Status, Text } from "voss"
 import { shownSteps, work } from "./agenda.ts"
 import { label } from "./model.ts"
-import type { Item, Leaf, Step } from "./model.ts"
+import type { Item, Leaf, Row, Step } from "./model.ts"
 
 import { Paged } from "./paging.tsx"
 import type { Box, Sheet } from "./layout.ts"
@@ -72,6 +72,8 @@ function Framed({ thread, w }: { thread: string; w: Embed }) {
   )
 }
 
+const Label = ({ row }: { row: Row }) => (row.url ? <Link href={row.url}>{row.label}</Link> : row.label)
+
 function Milestones({ w }: { w: Extract<Leaf, { kind: "timeline" }> }) {
   return (
     <ol className="face-timeline">
@@ -95,13 +97,17 @@ function Milestones({ w }: { w: Extract<Leaf, { kind: "timeline" }> }) {
             </span>
             {phase === "past" ? (
               <div className="face-past">
-                <Text strong>{row.label}</Text>
+                <Text strong>
+                  <Label row={row} />
+                </Text>
                 {when}
               </div>
             ) : (
               <>
                 {when}
-                <Text strong>{row.label}</Text>
+                <Text strong>
+                  <Label row={row} />
+                </Text>
               </>
             )}
             {row.detail && (
@@ -227,7 +233,9 @@ function Body({ w, focused }: { w: Leaf; focused: boolean }) {
           {w.rows.map((r, i) => (
             <li key={i}>
               <Inline between>
-                <Text strong={!!r.detail}>{r.label}</Text>
+                <Text strong={!!r.detail}>
+                  <Label row={r} />
+                </Text>
                 {(r.value || r.state) && (
                   <Inline>
                     {r.value && (

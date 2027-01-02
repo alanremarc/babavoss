@@ -1,6 +1,6 @@
 // Exercise publishing, validation and identity without running a browser or touching the project snapshots.
 import { afterEach, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { shownSteps } from "../skills/voss-face/babas/face/agenda.ts"
@@ -245,6 +245,29 @@ test("the steps of an agenda move on their own, and the phase at work opens", ()
   expect(() => a.steps("plan", { missing: "done" })).toThrow()
   expect(() => a.publish(agenda("plan", [...plan, { id: "host", label: "Again" }]))).toThrow()
   expect(readSource(a.recall("plan"), "plan")).toEqual(next)
+})
+
+test("a row can lead to a view or a web page, and nowhere else", () => {
+  const a = face("demo", project())
+  const row = (url: string) => collection("links", [{ label: "Here", url }])
+  for (const url of ["/asombro/dimas?turn=traje", "https://example.com/pull/1", "http://127.0.0.1:4101/"])
+    a.compose(row(url))
+  for (const url of ["javascript:alert(1)", "//example.com", "file:///etc/hosts", "https://", ""])
+    expect(() => a.compose(row(url))).toThrow()
+})
+
+test("a face knows its thread and its address", () => {
+  const before = process.env.T3CODE_THREAD_ID
+  try {
+    process.env.T3CODE_THREAD_ID = "one"
+    const root = join(project(), "atlas")
+    mkdirSync(root)
+    expect(face(undefined, root).url).toBe("/atlas/face?thread=one")
+    delete process.env.T3CODE_THREAD_ID
+    expect(() => face(undefined, root)).toThrow()
+  } finally {
+    if (before !== undefined) process.env.T3CODE_THREAD_ID = before
+  }
 })
 
 test("bad edits cannot replace the last valid revision or escape the project", () => {

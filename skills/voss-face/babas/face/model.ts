@@ -9,7 +9,8 @@ export type Layout = {
   life?: "turn" | "replace" | "keep"
 }
 type Identity = Layout & { id: string }
-export type Row = { label: string; detail?: string; value?: string; state?: string }
+/** With a `url` its label leads to a view in Voss or to a web page. */
+export type Row = { label: string; detail?: string; value?: string; state?: string; url?: string }
 export type StepState = "done" | "now" | "blocked" | "dropped"
 /** Without a state it is still ahead. A phase has steps of its own and takes its state from them. */
 export type Step = { id: string; label: string; detail?: string; state?: StepState; steps?: Omit<Step, "steps">[] }
@@ -98,6 +99,8 @@ export const validId = (id: string) => typeof id === "string" && /^[a-zA-Z0-9_-]
 export const allSteps = (steps: Step[]) => steps.flatMap((s): Step[] => [s, ...(s.steps ?? [])])
 const slug = "[a-z0-9]+(?:-[a-z0-9]+)*"
 const framed = new RegExp("^/" + slug + "(?:@" + slug + ")?/" + slug + "(?:[?][^#\\s\\\\]*)?$")
+const leads = (url: string) =>
+  string(url) && url.length <= 8192 && (framed.test(url) || (/^https?:\/\/\S+$/.test(url) && URL.canParse(url)))
 function size(n: number) {
   return Number.isInteger(n) && n > 0 && n <= 8192
 }
@@ -139,7 +142,12 @@ function validLeaf(w: Leaf) {
         (w.kind !== "timeline" ||
           w.current === undefined ||
           (Number.isInteger(w.current) && w.current >= 0 && w.current < w.rows.length)) &&
-        w.rows.every((r) => string(r?.label) && [r.detail, r.value, r.state].every((v) => v === undefined || string(v)))
+        w.rows.every(
+          (r) =>
+            string(r?.label) &&
+            (r.url === undefined || leads(r.url)) &&
+            [r.detail, r.value, r.state].every((v) => v === undefined || string(v))
+        )
       )
     case "agenda":
       return validSteps(w.steps)
