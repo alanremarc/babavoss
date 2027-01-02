@@ -2,6 +2,16 @@
 
 Release notes for Voss and `babavoss`, newest first. Releases are tagged `vX.Y.Z` on GitHub; upgrade the `babavoss` binary anytime with `babavoss update` (or `curl -fsSL https://babavoss.org/install.sh | sh`) and refresh the skills with `npx skills add alanremarc/babavoss -g --skill babavoss-sessions skill-writer`. When upgrading across multiple versions, read every section from your current version up—later rules supersede earlier ones.
 
+## 0.101.1
+
+**The face in every project.** In a checkout of Voss, the faces of all your conversations now live in that checkout, at one address, whichever project the agent works in. The other projects no longer have to be registered for it. With Voss installed from a release, a face still lives in the project the agent works in.
+
+- **Links:** a row on the face can open a view in Voss or a web page, such as a pull request.
+- **Used more often:** agents now also turn to the face for long-term plans, working artifacts and links worth keeping in view, and not only when you ask for it.
+- **Faces from 0.101.0:** those of other projects stay behind in `.local/threads/` of their project. Move a folder from there into `.local/threads/` of the checkout to keep it.
+
+**To upgrade Voss from 0.100.0 or earlier, run its update twice,** as described for 0.101.0. From 0.101.0 once is enough.
+
 ## 0.101.0
 
 **A face for your agent.** The new `voss-face` skill gives an agent a place beside the chat: one page per conversation that shows what it is doing and what it wants you to look at. Ask it to show its face.
