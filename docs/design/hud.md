@@ -37,9 +37,9 @@ The content pane starts with open work and ends with what is installed.
 | Needs attention | Pins whose condition still holds, with the reason |
 | Pinned | The remaining pins |
 | Recent | The latest six visits outside the pins, with their time |
-| Babas | Each available baba once |
+| Babas | Each available baba once. Dynamic babas carry the label Dynamic. Search matches the words static and dynamic as well as names. |
 
-Selecting a baba opens it. A separate control on its row leads to its pinned, named and recent views. An empty group is absent.
+Home includes the project’s local babas on its next read. An open document keeps its contents when its source folder disappears. Selecting a baba opens it. A separate control on its row leads to its pinned, named and recent views. An empty group is absent.
 
 Search spans locations, including other worktrees. The group holding the closest match comes first, and the best match leads each group. The selected project wins between equal names. A named or recent view matches on its own title. Clearing the query restores the selection. Search text stays local.
 
@@ -93,6 +93,10 @@ A baba that keeps its unsaved edits only in the document reports them, and the b
 | Network | Voss alone | Voss alone |
 
 All pages have the origin of Voss. The limits separate mistakes, not hostile code: a baba could open Home in another window and act there as the person. The code of an installed baba is trusted like any program of its project.
+
+A dynamic baba can frame a static baba or a window through `/_/embed/<scope>/<baba>` with the target's query. This route requires browser access and allows only same-origin ancestors. Home, other dynamic babas and ordinary top-level URLs stay outside frames. The embedded document has its own address, SDK, grants and file watches. The containing page alone owns the HUD, visit and open stack.
+
+On navigation the embedded player posts `{type: "voss:frame", url}` to its same-origin parent. The URL is the scoped path and current query. Face keeps that framing in the tab by thread, widget and starting URL, together with the selected item of each deck. A changed starting URL opens the new view.
 
 ## Pins and attention
 

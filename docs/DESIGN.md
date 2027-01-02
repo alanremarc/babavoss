@@ -53,6 +53,10 @@ The feedback loop runs through the skill. Diagnostics can reveal a repeated fail
 | **Invocation** | One attempt by a caller to use a tool in a scope. A longer operation may span many invocations. |
 | **Resource** | Something the work refers to or changes. Its owning system defines its identity, revisions and recovery. |
 | **Baba** | A human-facing web application. Its entrypoint is `main.tsx`, which Voss compiles, or a ready `index.html`. |
+| **Static baba** | An application whose code owns the composition, usually tracked with its project. It can show live data. |
+| **Dynamic baba** | An application whose composition comes from the state of a thread, such as its face. |
+| **Thread state** | The JSON documents an agent keeps for one conversation, in a folder of the project named by the ID of the thread. Babas read them, and they end with the thread. |
+| **Window** | A local baba that belongs to one thread, reads its state and is removed with it. |
 | **Framework** | The components, hooks and theme that Voss serves to every compiled baba under the name `voss`. |
 | **Page layout** | The arrangement of a whole baba into named **slots**, such as `Studio`. It owns their widths and how they take turns in a narrow place. |
 | **Slot layout** | What fills one slot, such as `Outline` in the side. It sets the size and the look of the parts inside it. |

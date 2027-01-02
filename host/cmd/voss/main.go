@@ -286,6 +286,7 @@ func run() error {
 	for _, ln := range listeners {
 		go func() { done <- srv.Serve(ln) }()
 	}
+	go sweep(ctx, apps)
 	// A failure shows up again, with its caller, on the first call.
 	go func() { _ = local.WarmEngine() }()
 	select {
@@ -293,6 +294,20 @@ func run() error {
 		return nil
 	case err := <-done:
 		return err
+	}
+}
+
+// sweep follows deletions in T3 Code, which tells nobody about them. A machine without it has nothing to follow.
+func sweep(ctx context.Context, apps *local.Apps) {
+	for {
+		if err := apps.Sweep(ctx); err != nil && !errors.Is(err, domain.ErrSourceUnavailable) {
+			fmt.Fprintln(os.Stderr, "Couldn’t remove what deleted threads left:", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
 	}
 }
 

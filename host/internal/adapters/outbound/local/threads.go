@@ -1,4 +1,4 @@
-// Read agent threads from T3 Code's own history, whichever harness ran them. Nothing is copied or changed.
+// Read agent threads from T3 Code's own history, whichever harness ran them. Nothing in it is copied or changed.
 package local
 
 import (
@@ -83,6 +83,29 @@ func (t Threads) open() (*sql.DB, error) {
 		db.SetMaxOpenConns(1)
 	}
 	return db, err
+}
+
+// T3 Code empties a deleted thread and keeps its row with the time.
+func (t Threads) deleted(ctx context.Context) ([]string, error) {
+	db, err := t.open()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(ctx, "SELECT thread_id FROM orchestration_v2_projection_threads WHERE deleted_at IS NOT NULL")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 const threadScope = " t.project_id IN (SELECT project_id FROM projection_projects WHERE workspace_root=?) AND i.updated_at>=? "

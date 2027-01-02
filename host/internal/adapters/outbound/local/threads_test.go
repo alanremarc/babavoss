@@ -15,12 +15,12 @@ import (
 
 const threadTables = `
 CREATE TABLE projection_projects(project_id TEXT, workspace_root TEXT);
-CREATE TABLE orchestration_v2_projection_threads(thread_id TEXT, project_id TEXT, title TEXT, default_provider TEXT);
+CREATE TABLE orchestration_v2_projection_threads(thread_id TEXT, project_id TEXT, title TEXT, default_provider TEXT, deleted_at TEXT);
 CREATE TABLE orchestration_v2_projection_runs(run_id TEXT, provider TEXT);
 CREATE TABLE orchestration_v2_projection_nodes(node_id TEXT, started_at TEXT, completed_at TEXT);
 CREATE TABLE orchestration_v2_projection_turn_items(thread_id TEXT, run_id TEXT, node_id TEXT, type TEXT, status TEXT, updated_at TEXT, payload_json TEXT);
 INSERT INTO projection_projects VALUES('p','/work/voss'),('q','/work/other');
-INSERT INTO orchestration_v2_projection_threads VALUES('t','p','Port the reader','claudeAgent'),('u','q','Elsewhere','codex');
+INSERT INTO orchestration_v2_projection_threads VALUES('t','p','Port the reader','claudeAgent',NULL),('u','q','Elsewhere','codex',NULL),('gone','p','','codex','2027-01-02T10:00:00.000Z');
 INSERT INTO orchestration_v2_projection_runs VALUES('r','codex');`
 
 func threadFixture(t *testing.T) (Threads, func(thread, run, kind, status string, at time.Time, took time.Duration, payload string)) {

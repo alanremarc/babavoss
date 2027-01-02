@@ -24,6 +24,8 @@ import { viewMenu, type ViewAction } from "../ui/view-picker.tsx"
 import { PinPanel, type PinTarget } from "./pin-panel.tsx"
 
 declare const vossPage: {
+  /** The scoped path of a static baba framed by another page. */
+  embedded?: string
   /** Empty when the address leads to no baba. */
   id?: string
   apps: Baba[]
@@ -76,9 +78,14 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
   const open = stack.views.map((v) => model.view(v.url)).filter((v) => v.app && v.app.id !== HOME_ID)
 
   useLayoutEffect(() => {
-    if (app) setStack((old) => activate(old, url))
+    if (app && !vossPage.embedded) setStack((old) => activate(old, url))
   }, [app, url])
-  useLayoutEffect(() => sessionStorage.setItem(stackKey, JSON.stringify(stack)), [stack])
+  useLayoutEffect(() => {
+    if (!vossPage.embedded) sessionStorage.setItem(stackKey, JSON.stringify(stack))
+  }, [stack])
+  useEffect(() => {
+    if (vossPage.embedded && parent !== window) parent.postMessage({ type: "voss:frame", url }, location.origin)
+  }, [url])
   useEffect(() => {
     const names = [title, app?.title, app?.worktree?.name, "Baba Voss"]
     document.title = [...new Set(names.filter(Boolean))].join(" · ")
@@ -117,7 +124,12 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
     if (next.origin !== location.origin || !target) throw Error("Unknown baba")
     showSwitcher(false)
     if (path === here()) return
-    if (target !== app) return leaveFor(path)
+    if (target !== app) {
+      if (!vossPage.embedded) return leaveFor(path)
+      if (!navigator.userActivation.isActive) throw Error("Another baba opens on a click")
+      window.open(path, "_blank", "noopener")
+      return
+    }
     history.pushState(null, "", path)
     changed()
   }
@@ -223,6 +235,8 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
         return browse()
       case "invoke":
         return run("invoke", { name: m.name, version: m.version, value: m.value })
+      case "state":
+        return run(m.op, { name: m.name })
       case "storage.get":
       case "storage.set":
         return run(m.op, { name: m.name, value: m.value })
@@ -290,14 +304,15 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
       }
     }
     const start = () => {
-      refresh()
-        .catch((e) => notify(message(e)))
-        .finally(() => setReady(true))
+      if (!vossPage.embedded)
+        refresh()
+          .catch((e) => notify(message(e)))
+          .finally(() => setReady(true))
       if (app?.watches) follow((watch = new AbortController())).catch(() => {})
     }
     start()
     // Home reads the directory for itself.
-    if (app && !atHome && !vossPage.checkouts) {
+    if (app && !atHome && !vossPage.checkouts && !vossPage.embedded) {
       run<Directory>("directory").then(
         ({ checkouts }) => discover({ checkouts }),
         (e) => notify(message(e))
@@ -347,6 +362,7 @@ function Player({ port, root }: { port?: MessagePort; root: ShadowRoot }) {
     return () => clearTimeout(timer)
   }, [app, url, info.title, ready, view.observation])
 
+  if (vossPage.embedded) return null
   return (
     <div
       onClick={(event) => {

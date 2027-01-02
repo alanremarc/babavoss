@@ -623,7 +623,8 @@ declare module "voss" {
     inView: () => boolean
   }
   /**
-   * Shows a page from an address that the package declares in `origins`. It stays loaded while the parts around it change.
+   * Shows a page declared in `origins`, or a static baba at `/_/embed/<scope>/<baba>` inside a dynamic baba.
+   * It stays loaded while the parts around it change.
    */
   export function Page(props: {
     url: string
@@ -694,7 +695,6 @@ declare module "voss" {
   /** One bar per day, week or name. The space for it is there before it is. */
   export function BarChart(props: BarChartProps): JSX.Element
 
-  export interface ButtonProps extends Omit<ComponentProps<"button">, "disabled"> {
   export interface DiagramProps {
     /** What it shows, for a screen reader. */
     label: string
@@ -713,6 +713,7 @@ declare module "voss" {
    */
   export function Diagram(props: DiagramProps): JSX.Element | null
 
+  export interface ButtonProps extends Omit<ComponentProps<"button">, "disabled"> {
     /** One `default` per screen at most, for the main action. A bar and a dock make it `ghost`, properties `outline`, unless you say so. As the only thing in a `Field` of properties it looks like the value it changes. */
     variant?: "default" | "outline" | "ghost"
     size?: "default" | "sm" | "icon" | "icon-sm"
@@ -1158,6 +1159,11 @@ declare module "voss" {
       consequences: Record<string, Consequence> | null
     }
     invoke<T>(name: string, input: unknown, version: string): Promise<T>
+    /**
+     * A JSON document that an agent keeps for a thread, or null until it does. A baba that belongs to one thread reads
+     * that one. Read it with useResource to follow changes.
+     */
+    state(name: string, thread?: string): Promise<unknown>
     host: {
       read<T>(name: string, input?: unknown): Promise<T>
       write<T>(name: string, input: unknown): Promise<T>

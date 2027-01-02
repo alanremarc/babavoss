@@ -7,9 +7,9 @@ const layout = process.argv[3] ?? "column"
 if (
   process.argv.length > 4 ||
   !["column", "reader"].includes(layout) ||
-  !/^(skills|examples)\/[a-z0-9]+(-[a-z0-9]+)*\/babas\/[a-z0-9]+(-[a-z0-9]+)*$/.test(target)
+  !/^((skills|examples)\/[a-z0-9]+(-[a-z0-9]+)*|\.local)\/babas\/[a-z0-9]+(-[a-z0-9]+)*$/.test(target)
 ) {
-  throw Error("Usage: bun run new:baba examples/<package>/babas/<name> [column|reader]")
+  throw Error("Usage: bun run new:baba <examples/<package>|skills/<package>|.local>/babas/<name> [column|reader]")
 }
 const dir = resolve(import.meta.dir, "..", target)
 const from = resolve(import.meta.dir, "../skills/babavoss/assets", layout)

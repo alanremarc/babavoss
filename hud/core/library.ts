@@ -169,7 +169,17 @@ export function choices(model: Library, query: string, scope?: Baba, near?: Read
     add("Recent", model.recent, 6)
   }
   const babas = installed.flatMap((app) => {
-    const score = rank(query, app.title, app.detail, app.project, app.folder, app.worktree?.name, app.worktree?.branch)
+    const kind = app.dynamic ? "dynamic" : "static"
+    const score = rank(
+      query,
+      app.title,
+      app.detail,
+      app.project,
+      app.folder,
+      app.worktree?.name,
+      app.worktree?.branch,
+      query.toLowerCase().split(/\s+/).includes(kind) ? kind : ""
+    )
     if (searching && score === undefined) return []
     const item: Result = { type: "baba", app, more: hasMore(model, app) }
     return [{ item, rank: score ?? 0, far: far(app) }]

@@ -22,6 +22,11 @@ export interface BrowserSDK {
   /** The package of this document, with the version of its tools and what they lead to, by group and method. */
   skill?: { name: string; version: string; consequences: Record<string, Consequence> | null }
   invoke<T>(name: string, input: unknown, version: string): Promise<T>
+  /**
+   * A JSON document that an agent keeps for a thread, or null until it does. A baba that belongs to one thread reads
+   * that one. Read it with useResource to follow changes.
+   */
+  state(name: string, thread?: string): Promise<unknown>
   host: { read<T>(name: string, input?: unknown): Promise<T>; write<T>(name: string, input: unknown): Promise<T> }
   storage: { get<T>(name: string): Promise<T | null>; set(name: string, value: unknown): Promise<void> }
 }

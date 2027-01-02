@@ -47,7 +47,7 @@ func (a *Apps) Folder(path string) (*domain.Folder, error) {
 		if info, err := os.Stat(inside); strings.HasPrefix(entry.Name(), ".") || err != nil || !info.IsDir() {
 			continue
 		}
-		project := slices.ContainsFunc(packageFolders, func(part string) bool {
+		project := localBabaDir(inside) != "" || slices.ContainsFunc(packageFolders, func(part string) bool {
 			info, err := os.Stat(filepath.Join(inside, part))
 			return err == nil && info.IsDir()
 		})
@@ -136,7 +136,7 @@ func (a *Apps) previewProject(ctx context.Context, folder string) (*domain.Proje
 	}
 	name := strings.Trim(separator.ReplaceAllString(strings.ToLower(filepath.Base(root)), "-"), "-")
 	a.pending = &pendingProject{rand.Text(), root, info, time.Now().Add(10 * time.Minute)}
-	return &domain.ProjectChoice{Folder: root, Name: name, Count: len(preview.installed), Selection: a.pending.id}, nil
+	return &domain.ProjectChoice{Folder: root, Name: name, Count: len(preview.List()), Selection: a.pending.id}, nil
 }
 
 func scanProject(name, root string) (*Apps, error) {
@@ -144,10 +144,7 @@ func scanProject(name, root string) (*Apps, error) {
 	for _, part := range packageFolders {
 		path := filepath.Join(root, part)
 		info, err := os.Stat(path)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil || !info.IsDir() {
+		if !errors.Is(err, os.ErrNotExist) && (err != nil || !info.IsDir()) {
 			return nil, errors.New("The project’s " + part + " path must be a readable directory")
 		}
 		folders = append(folders, location{name, path, root})
@@ -196,6 +193,7 @@ func (a *Apps) AddProject(selection, name string) error {
 	defer a.registryMu.Unlock()
 	maps.Copy(a.installed, apps.installed)
 	maps.Copy(a.routes, apps.routes)
+	maps.Copy(a.roots, apps.roots)
 	a.projects[name] = name
 	a.pending = nil
 	return nil

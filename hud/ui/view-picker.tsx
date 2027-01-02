@@ -234,8 +234,10 @@ export function useViewPicker({ viewActions, model, current, visit, action, show
       const owner = scope && !global ? "" : app.title
       return [owner.toLowerCase() !== view.title.toLowerCase() && owner, home].filter(Boolean).join(" · ")
     }
-    if (twins.has(app.id)) return (home || app.project || "Personal") + " · " + app.id.split("/")[1]
-    return home || app.detail || ""
+    const context = twins.has(app.id)
+      ? (home || app.project || "Personal") + " · " + app.id.split("/")[1]
+      : home || app.detail
+    return [context, app.dynamic && "Dynamic"].filter(Boolean).join(" · ")
   }
   let next = 0
   const search = (

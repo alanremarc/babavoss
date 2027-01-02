@@ -28,6 +28,8 @@ type Applications interface {
 	Execute(ctx context.Context, tool domain.Tool, tree string, call domain.Invocation, input json.RawMessage) (json.RawMessage, error)
 	// Changes waits until the files a baba declared differ from the stamp it has seen.
 	Changes(ctx context.Context, id, seen string) (string, error)
+	// State reads one document that an agent keeps for a thread, by "<thread>/<name>".
+	State(ctx context.Context, id, address string) (json.RawMessage, error)
 	Observe(ctx context.Context, id string, frame map[string]any, read func(name, version string) (any, error)) (domain.Observation, error)
 }
 

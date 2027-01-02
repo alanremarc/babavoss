@@ -11,9 +11,10 @@ Before handing over, check a fresh opening and both directions of browser histor
 | Installation | Folder | Address |
 | --- | --- | --- |
 | Checkout of Voss, or a registered project | `<package>/babas/<name>/` under `skills/`, `.agents/skills/` or `examples/` | `/<project>/<name>` |
+| Local to the checkout or a registered project | `.local/babas/<name>/` in the project root | `/<project>/<name>` |
 | Personal | `skills/<package>/babas/<name>/` in the user data directory | `/personal/<name>` |
 
-A baba is a `main.tsx` in that folder. Voss compiles it each time it opens, so reload after an edit and restart Voss only for a new folder. `views.json` is optional. Baba names are unique within a project. Open a sibling with `./<name>`. For the installed player, `~/.local/bin/voss list` shows the scopes and URLs. Register trusted projects through voss-install.
+A baba is a `main.tsx` in that folder. Voss compiles it each time it opens, so reload after an edit and restart Voss for new packaged babas. Local folders are discovered on open, have no tool grants and yield to an installed baba of the same name. `views.json` is optional. Baba names are unique within a project. Open a sibling with `./<name>`. For the installed player, `~/.local/bin/voss list` shows the scopes and URLs. Register trusted projects through voss-install.
 
 The baba is the page itself, with the switcher in a shadow root. It reaches no server but Voss, and native form submissions are blocked.
 
@@ -109,6 +110,17 @@ babas: { films: { title: "Films", files: ["shots", ".out/cuts"], origins: ["http
 ## Without the framework
 
 A page with its own `index.html` loads `/_/sdk.js` and calls `voss` directly, as [voss.d.ts](voss.d.ts) declares it. It renders after `await voss.ready` and on every `voss.frame.subscribe`, because one document serves every open view. It names each view with `voss.hud.describe({ title }, frame)`.
+
+## State of a thread
+
+An agent keeps JSON for its conversation at `.local/threads/<thread>/<name>.json`. A baba reads it after declaring so in its `baba.json`.
+
+- **A window into one thread:** `{"thread":"<id>"}` in a baba under `.local/babas/`. Read with `useResource(() => voss.state("devices"), "devices")`. The answer is unknown until checked, null when absent. The baba follows the files as they change. Voss removes it along with the folder once T3 Code has deleted the thread. Take the declaration out before you keep the baba.
+- **A dynamic baba:** `{"dynamic":true}` takes its composition from the thread in its URL, with `voss.state(name, thread)`. The face of a thread is one, which the voss-face skill covers.
+- **Writing:** A thread ID takes up to 80 ASCII letters, digits, underscores or hyphens, a name up to 64. Publish up to 1 MiB by atomic rename.
+- **Framing:** In a dynamic baba, `<Page title="Scene" url="/_/embed/atlas/editor?clip=42" />` opens a static baba or a window of this instance with its own tools. The child sends `{type:"voss:frame",url}` to the parent for changes of framing. Home and dynamic babas cannot be embedded.
+
+## Shared facilities
 
 These work in every baba:
 

@@ -30,6 +30,8 @@ func TestOwnName(t *testing.T) {
 	for path, text := range map[string]string{
 		"examples/media/dist/tools.json":                    shownTools,
 		"examples/media/babas/cut/index.html":               "<html><head></head><body></body></html>",
+		"examples/media/babas/face/index.html":              "<html><head></head><body></body></html>",
+		"examples/media/babas/face/baba.json":               `{"dynamic":true}`,
 		"dist/grants/project/examples/media.sha256":         digest,
 		"dist/grants/project/examples/media.origins.sha256": digest,
 	} {
@@ -95,9 +97,30 @@ func TestOwnName(t *testing.T) {
 	// A baba shows other programs of this machine, and never one at a name of Voss.
 	const shown = " http://127.0.0.1:4101 http://localhost:* https://voss.localhost.example https://my-voss.localhost:4101;"
 	for endpoint, cookie := range map[*url.URL]string{plain: "voss_voss.localhost_7788", secure: "__Host-voss_desk.localhost_8443"} {
-		w := ask(endpoint, endpoint.Host, "/atlas/cut", &http.Cookie{Name: cookie, Value: access.At(endpoint.String()).Temporary().Credential})
+		session := &http.Cookie{Name: cookie, Value: access.At(endpoint.String()).Temporary().Credential}
+		w := ask(endpoint, endpoint.Host, "/atlas/cut", session)
 		if policy := w.Header().Get("Content-Security-Policy"); w.Code != 200 || !strings.Contains(policy, "frame-src data: blob:"+shown) || strings.Count(policy, shown) != 3 {
 			t.Errorf("%s: %d %s", endpoint, w.Code, policy)
+		}
+		if !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+			t.Error("ordinary document allows framing")
+		}
+		w = ask(endpoint, endpoint.Host, "/atlas/face", session)
+		if policy := w.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "frame-src data: blob: "+endpoint.String()+"/_/embed/;") || !strings.Contains(policy, "frame-ancestors 'none'") {
+			t.Error(policy)
+		}
+		const child = "/_/embed/atlas/cut?scene=rope"
+		if w = ask(endpoint, endpoint.Host, child); w.Code != 401 {
+			t.Error("frame without access", w.Code)
+		}
+		w = ask(endpoint, endpoint.Host, child, session)
+		if policy := w.Header().Get("Content-Security-Policy"); w.Code != 200 || !strings.Contains(policy, "frame-ancestors 'self'") || !strings.Contains(policy, "frame-src data: blob:"+shown) || !strings.Contains(w.Body.String(), `"embedded":"/atlas/cut"`) {
+			t.Error(w.Code, policy)
+		}
+		for _, path := range []string{"/_/embed/atlas/face", "/_/embed/atlas/missing", "/_/embed/personal", "/_/embed/settings", "/_/embed/"} {
+			if w = ask(endpoint, endpoint.Host, path, session); w.Code != 404 {
+				t.Error(path, w.Code)
+			}
 		}
 	}
 }

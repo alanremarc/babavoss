@@ -207,11 +207,16 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		}
 	})
 	view := func(w http.ResponseWriter, r *http.Request) {
-		if !domain.ViewPath.MatchString(r.URL.EscapedPath()) {
+		address, embedded := strings.CutPrefix(r.URL.EscapedPath(), "/_/embed")
+		if !domain.ViewPath.MatchString(address) {
 			http.NotFound(w, r)
 			return
 		}
 		if !admitted(r) {
+			if embedded {
+				http.Error(w, "Request access to Voss", http.StatusUnauthorized)
+				return
+			}
 			serve("views/access.html")(w, r)
 			return
 		}
@@ -219,8 +224,9 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		// The browser may keep the page for Back and Forward.
 		h.Set("Cache-Control", "private, no-cache")
-		about := map[string]any{"apps": p.List(), "position": position(r.Context(), p), "device": devices != nil}
-		app, tree := find(p.List(), r.URL.Path)
+		apps := p.List()
+		about := map[string]any{"apps": apps, "position": position(r.Context(), p), "device": devices != nil}
+		app, tree := find(apps, address)
 		if tree != "" {
 			// The name of a checkout counts once Git knows it.
 			trees := checkouts(r.Context(), p)
@@ -228,6 +234,18 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 			if !slices.ContainsFunc(trees, func(t domain.Checkout) bool { return t.Key == tree && t.Project == app.Project }) {
 				app = domain.Baba{}
 			}
+		}
+		ancestors, frames := "'none'", ""
+		if embedded {
+			if app.ID == "" || app.ID == domain.HomeID || app.Dynamic {
+				h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+				http.Error(w, "This view is unavailable here.", http.StatusNotFound)
+				return
+			}
+			about["embedded"] = address
+			ancestors = "'self'"
+		} else if app.Dynamic {
+			frames = " " + origin + "/_/embed/"
 		}
 		document, err := p.Asset(app.ID, "index.html")
 		base, shown, operations := "", "", "/_/page/run"
@@ -249,12 +267,13 @@ func Handler(p ports.Player, files fs.FS, endpoint url.URL, token string, access
 		if app.ID == domain.HomeID {
 			operations = "/_/api/run"
 		}
-		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; connect-src "+origin+operations+" "+origin+"/_/logout; img-src data: blob: "+origin+shown+"; media-src data: blob: "+origin+shown+"; frame-src data: blob:"+shown+"; font-src "+origin+"; frame-ancestors 'none'; base-uri 'self'; form-action 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' "+origin+"; style-src 'unsafe-inline' "+origin+"; connect-src "+origin+operations+" "+origin+"/_/logout; img-src data: blob: "+origin+shown+"; media-src data: blob: "+origin+shown+"; frame-src data: blob:"+shown+frames+"; font-src "+origin+"; frame-ancestors "+ancestors+"; base-uri 'self'; form-action 'none'")
 		w.Write(asPage(document, base+"/", scriptPath, about))
 	}
 	mux.HandleFunc("GET /{$}", view)
 	mux.HandleFunc("GET /{scope}", view)
 	mux.HandleFunc("GET /{scope}/{baba}", view)
+	mux.HandleFunc("GET /_/embed/{scope}/{baba}", view)
 	mux.HandleFunc("GET /_/app/{handle}/{file...}", func(w http.ResponseWriter, r *http.Request) {
 		handlesMu.RLock()
 		handle, tree, _ := strings.Cut(r.PathValue("handle"), "@")

@@ -27,6 +27,29 @@ A URL normally resolves against current data. A fixed revision is possible when 
 
 Only shareable framing belongs in the URL. A private notebook can expose the whole notebook as a destination while keeping individual notes, searches and drafts inside the unlocked document.
 
+## Thread state and dynamic babas
+
+An agent keeps the state of a conversation in `.local/threads/<thread>/` of its project, one `<name>.json` per document. `<thread>` is the ID that the harness gives the conversation, up to 80 ASCII letters, digits, underscores or hyphens. A name has up to 64 of the same. The folder outlives turns and a change of model. Other files in it stay unread by Voss.
+
+A project baba is static by default. A sibling `baba.json` opens thread state to it:
+
+| Declaration | The baba |
+| --- | --- |
+| `{"dynamic":true}` | Takes its composition from the thread its URL names. |
+| `{"thread":"<thread>"}` | Is a window of that thread. Its code owns the composition, and a dynamic baba can frame it. |
+
+The browser SDK reads a document with `voss.state(name, thread)`. A window may leave the thread out. An absent document is null. A malformed one or one over 1 MiB fails the read. Changes invalidate the open baba's resource reads. Thread state grants no tool or file access.
+
+T3 Code empties a deleted thread and keeps its row with the time of deletion. While Voss serves, it reads these marks when it starts and then every hour. It removes the folder of a deleted thread and the local babas that declare it. A thread that is archived or unknown to T3 Code keeps both, and without the database of T3 Code nothing is removed.
+
+The [face](../../skills/voss-face/babas/face/) is the dynamic baba of a thread. Its URL carries `thread` and optionally `focus`. The document `face` carries the current revision: ordered widgets, their stable IDs, layout preferences and default focus. A later composition replaces the previous one and keeps explicitly retained widgets. A `source` widget shows the document named by its ID, which changes independently of the composition. An explicit focus in the URL takes precedence over the author's default. The harness keeps the conversation. Only the published expression is visible to Voss.
+
+An agenda holds phases and steps. A step is ahead, now, done, blocked or dropped. A phase takes its state from its steps. The phase being worked on shows them, and the others show how many are over. Focus shows all of them.
+
+The face occupies one `Stage` in a `Studio`. The grid allocates both dimensions of the stage. Priority determines order. Spans and minimum dimensions guide packing within the available space. Additional rows form pages, with the selected widget kept in view across resizes. A group has its own grid and a deck shows one item at a time. The tiles cover the stage to its edges. Type keeps one size. A row takes the height of its content. Free height first shows the rest of a shortened list, then goes to embedded babas, diagrams and drawings, or under the last row. A source is measured by what it holds. Only the tile under the avatar of the HUD keeps room for it. Text and lists that do not fit continue on successive pages inside their widget. Focus gives one widget the stage. Embedded applications own their internal navigation.
+
+The first widget in priority order marked `rail` occupies a narrow column the height of the grid. It stays beside each page of the other widgets. Where two columns cannot fit, it comes first at full width. A timeline orders milestones from top to bottom. Its optional zero-based `current` index marks the present and separates earlier events from proposed ones. A paged timeline opens at the present.
+
 ## From source to view
 
 | Entrypoint | What Voss serves | What it can use |

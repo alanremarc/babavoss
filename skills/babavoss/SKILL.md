@@ -13,7 +13,7 @@ description: >-
 ## When starting a baba or redesigning one
 
 - **Before any layout** → [OOUX and ORCA](references/objects.md)
-- **The path in one sentence:** Problems, one problem, one thread. Each noun is a screen. Show the person the object table and this path before you build. When nobody is there to answer, build and lead your report with both.
+- **The path in one sentence:** Problems, one problem, one thread. Each noun is a screen. Show the person the object table and this path before you build. For a local sketch, a sentence naming the object and path is enough. When nobody is there to answer, build and lead your report with both.
 - **Attend — The work itself on the screen:** The card plays, the diff has its colors, the picture is large. Facts stand beside it, never in its place. A rebuilt tool does what the old one did. Run the old one and look at it first.
 - **Attend — Narrow and wide:** A baba often stands beside a chat, so it works at 400 px with one thing at a time. Where there is room, what leads to the work stays beside it.
 - ~~Show everything known on one screen~~ → **Open one level at a time:** A screen shows its object, the attributes that decide whether to go on, and rows that open related objects. Back names the level above and returns to the same row.
@@ -41,4 +41,6 @@ description: >-
 - **Attend — Incoming changes:** Preserve draft, focus, scroll and selection. Offer an explicit choice when refreshed evidence conflicts with an edit.
 - **Boundary:** The host decides access. A new baba has none to the project, its tools or secrets until it is granted.
 
-An agent finds the baba through the `SKILL.md` of its package. Write that with skill-writer: example URLs, the valid fields, which observations are live and what to do when evidence is missing.
+A local sketch’s framing can live in the conversation until someone wants to keep it.
+
+An agent finds a packaged baba through the `SKILL.md` of its package. Write that with skill-writer: example URLs, the valid fields, which observations are live and what to do when evidence is missing.

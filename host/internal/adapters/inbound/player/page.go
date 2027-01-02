@@ -14,6 +14,7 @@ import (
 
 // What a baba and the switcher in its page may ask for. Registering projects and the resources of Home are for Home alone.
 var pageOps = map[string]bool{
+	"state":     true,
 	"directory": true, "invoke": true, "storage.get": true, "storage.set": true, "changes": true, "visit": true, "seen": true,
 	"library": true, "pin": true, "unpin": true, "observe": true,
 }
@@ -68,6 +69,7 @@ func asPage(document []byte, source, script string, about map[string]any) []byte
 	data, _ := json.Marshal(about)
 	// A style that never arrives keeps the page before this one on screen, until the first reads are drawn here or it took too long.
 	head := "<base href=\"" + html.EscapeString(source) + "\">\n<script>vossPage = " + string(data) + `
+if (vossPage.embedded) history.replaceState(null, "", vossPage.embedded + location.search)
 vossPage.port = new Promise((done) => addEventListener("message", (e) => e.source === window && e.data === "voss:connect" && done(e.ports[0])))
 const wait = document.createElement("link")
 Object.assign(wait, { rel: "stylesheet", blocking: "render", href: "/_/page-wait.css" })

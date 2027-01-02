@@ -5,6 +5,7 @@ import type { LibraryRecord } from "../contracts/library.ts"
 import type { Description, Frame, Patch } from "../contracts/sdk.ts"
 
 export type BridgeMessage =
+  | { op: "state"; name: string }
   | { op: "invoke"; name: string; version: string; value: unknown }
   | { op: "dirty"; value: boolean }
   | { op: "update"; patch: Patch; replace: boolean }

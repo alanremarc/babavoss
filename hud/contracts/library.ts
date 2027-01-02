@@ -5,6 +5,7 @@ export type Checkout = { project: string; key: string; name: string; branch: str
 export type Directory = { projects: Record<string, string>; checkouts?: Checkout[] }
 
 export interface Baba {
+  dynamic?: boolean
   checkout?: boolean
   worktree?: Checkout
   path: string

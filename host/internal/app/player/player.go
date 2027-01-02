@@ -145,6 +145,8 @@ func (p *Player) Run(ctx context.Context, r domain.Request) (any, error) {
 		return true, p.AddProject(project.Selection, project.Name)
 	case "changes":
 		return p.Changes(ctx, id, r.Version)
+	case "state":
+		return p.State(ctx, id, r.Name)
 	case "invoke":
 		return p.fromBaba(ctx, "browser", id, r.Name, r.Version, r.Value)
 	case "resource":

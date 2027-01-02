@@ -12,7 +12,8 @@ export interface PageHandle {
 }
 
 /**
- * Shows a page from an address that the package declares in `origins`. It stays loaded while the parts around it change.
+ * Shows a page declared in `origins`, or a static baba at `/_/embed/<scope>/<baba>` inside a dynamic baba.
+ * It stays loaded while the parts around it change.
  */
 export function Page({
   url,

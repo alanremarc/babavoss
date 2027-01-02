@@ -29,6 +29,12 @@ test("a pin replaces the same recent result and survives a missing baba", () => 
   expect(choices(model, "").map((g) => g.title)).toEqual(["Pinned", "Recent", "Babas"])
   expect(choices(model, "", app).map((g) => g.items.length)).toEqual([1, 1, 1])
 })
+test("the HUD can find dynamic and static babas independently of where they are installed", () => {
+  const face = { id: "project/expressions/face", path: "/babavoss/face", title: "Face", dynamic: true }
+  const model = library([app, face], [])
+  expect(choices(model, "dynamic")[0]?.items).toMatchObject([{ type: "baba", app: face }])
+  expect(choices(model, "static")[0]?.items).toMatchObject([{ type: "baba", app }])
+})
 test("search reaches unvisited named views and older visits", () => {
   const model = library(
     [app],

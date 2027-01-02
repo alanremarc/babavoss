@@ -37,6 +37,7 @@ type NamedView struct {
 }
 
 type Baba struct {
+	Dynamic     bool   `json:"dynamic,omitempty"`
 	ToolVersion string `json:"-"`
 	// What its tools do that a person must know first, by group and method.
 	Consequences map[string]Consequence `json:"-"`

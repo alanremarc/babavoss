@@ -7,7 +7,7 @@
 - See [ROADMAP.md](ROADMAP.md) for scope. Keep application code under `babas/<name>/` and every durable edit in the system that owns the resource. SDK operations and the player use the player ports. No dependency on the legacy engine.
 - Use `skills/voss` for operating the player, `skills/babavoss` for making or changing a baba (open it before any layout), `skills/babavoss-sessions` for legacy sessions and `skills/skill-writer` for promptware. A baba is a `main.tsx` that Voss compiles when it opens. Scaffold with `bun run new:baba examples/<package>/babas/<name>` and compose it from `voss`, the shared framework in `hud/baba.ts`. When a part of the framework changes, update its example in `skills/babavoss/babas/design-system` and every baba that uses it.
 - Never put personal notes or credentials in a URL, a saved description, Git or a test fixture. The HUD copies only the framing URL.
-- `bun run build:player` builds the project tools, `skills/babavoss/references/voss.d.ts` and the player with its framework. A changed baba only needs a reload, a new folder a restart. `bun run test:player` checks the resulting binary in a local Chrome installation. The regular build also builds the legacy compatibility target for its tests.
+- `bun run build:player` builds the project tools, `skills/babavoss/references/voss.d.ts` and the player with its framework. A changed baba only needs a reload, a new packaged baba a restart. Use `skills/voss-face` to express a perspective beside the conversation. Throwaway babas in `.local/babas/<name>/` are Git-ignored and discovered on open. `bun run test:player` checks the resulting binary in a local Chrome installation. The regular build also builds the legacy compatibility target for its tests.
 
 ## Feedback
 

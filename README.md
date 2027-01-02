@@ -65,9 +65,13 @@ bun run new:baba examples/editorial/babas/explorer
 bun run check
 ```
 
-Edit the generated `main.tsx` and `views.json`, then reload. Restart the player once for a new folder. The default [column](skills/babavoss/assets/column/main.tsx) layout shows one object at a time and fits beside a chat. Append `reader` for a [document reader](skills/babavoss/assets/reader/main.tsx).
+Edit the generated `main.tsx` and `views.json`, then reload. Restart the player once for a new packaged baba. The default [column](skills/babavoss/assets/column/main.tsx) layout shows one object at a time and fits beside a chat. Append `reader` for a [document reader](skills/babavoss/assets/reader/main.tsx).
 
 [Design system](http://voss.localhost:7788/babavoss/design-system) shows every part running, with its code and its props. All of them are in one [type file](skills/babavoss/references/voss.d.ts). Own components, CSS and npm packages fit between the parts. A folder with an `index.html` is served as it is. See the [layout guide](skills/babavoss/references/patterns.md) and [authoring conventions](skills/babavoss/references/conventions.md).
+
+For a throwaway, run `bun run new:baba .local/babas/glance`. This checkout ignores `.local/` in Git. Open `/babavoss/glance` or reload Home without restarting Voss. The [voss-face skill](skills/voss-face/SKILL.md) can use this space to show a perspective beside a conversation. Local babas have no tool grants and are visible to everyone with access to the instance. To keep one, review its contents, move its folder into `examples/<package>/babas/` and restart Voss. Its URL stays the same.
+
+A static baba owns its layout. A dynamic baba takes its composition from the state an agent keeps for a thread. The [face of a thread](skills/voss-face/references/canvas.md) at `/babavoss/face?thread=example` follows `.local/threads/example/` as it changes. It can show an agenda, diagrams, readings and other babas beside each other. Voss removes that folder once T3 Code has deleted the thread. Search the HUD for `dynamic` or `static` to find each kind.
 
 ## Development
 

@@ -22,6 +22,7 @@ type installation struct {
 	domain.Baba
 	dir     string
 	root    string
+	thread  string
 	binding binding
 }
 
@@ -35,6 +36,7 @@ type Apps struct {
 	home        fs.FS
 	framework   Framework
 	projects    map[string]string
+	roots       map[string]string
 	vaultMu     sync.Mutex
 	registryMu  sync.RWMutex
 	selectionMu sync.Mutex
@@ -123,8 +125,14 @@ func discover(root, data string) (*Apps, error) {
 }
 
 func scan(root, data string, locations []location) (*Apps, error) {
-	a := &Apps{tools: map[string]operation{}, Root: root, Data: data, installed: map[string]installation{}, projects: map[string]string{}, routes: map[string]string{}}
+	a := &Apps{
+		Root: root, Data: data, tools: map[string]operation{}, installed: map[string]installation{},
+		projects: map[string]string{}, roots: map[string]string{}, routes: map[string]string{},
+	}
 	for _, loc := range locations {
+		if loc.scope != "personal" {
+			a.roots[loc.scope] = loc.project
+		}
 		if loc.scope == "project" {
 			a.projects[projectName(root)] = loc.scope
 		} else if loc.scope != "personal" {
@@ -193,7 +201,7 @@ func scan(root, data string, locations []location) (*Apps, error) {
 					return nil, fmt.Errorf("duplicate baba name at %s (%s and %s)", baba.Path, other, id)
 				}
 				a.routes[baba.Path] = id
-				a.installed[id] = installation{Baba: baba, dir: dir, root: loc.root(), binding: binding}
+				a.installed[id] = withComposition(installation{Baba: baba, dir: dir, root: loc.root(), binding: binding})
 			}
 		}
 	}
@@ -252,7 +260,11 @@ func (a *Apps) Resolve(path string) string {
 	scope, name, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	project, tree, linked := strings.Cut(scope, "@")
 	if !linked {
-		return a.routes[path]
+		if id := a.routes[path]; id != "" || !strings.HasPrefix(path, "/") {
+			return id
+		}
+		app, _ := a.localBaba(a.projects[project], name)
+		return app.ID
 	}
 	id := a.routes["/"+project+"/"+name]
 	if !a.installed[id].Checkout || !slug.MatchString(tree) {
@@ -270,6 +282,9 @@ func (a *Apps) Projects() map[string]string {
 func (a *Apps) lookup(id string) (installation, bool) {
 	a.registryMu.RLock()
 	defer a.registryMu.RUnlock()
+	if scope, name, local := strings.Cut(id, "/.local/"); local {
+		return a.localBaba(scope, name)
+	}
 	app, ok := a.installed[id]
 	return app, ok
 }
@@ -286,6 +301,22 @@ func (a *Apps) List() []domain.Baba {
 	list := []domain.Baba{}
 	for _, app := range a.installed {
 		list = append(list, app.Baba)
+	}
+	for scope, root := range a.roots {
+		parent := localBabaDir(root)
+		if parent == "" {
+			continue
+		}
+		entries, _ := os.ReadDir(parent)
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			if app, ok := a.localBaba(scope, entry.Name()); ok {
+				app.Views = namedViews(app.dir)
+				list = append(list, app.Baba)
+			}
+		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 	return list

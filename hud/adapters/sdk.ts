@@ -112,6 +112,7 @@ const sdk: BrowserSDK = {
   },
   open: (url) => call("open", { url }),
   invoke: (name, value, version) => call("invoke", { name, value, version }),
+  state: (name, thread = "") => call("state", { name: thread + "/" + name }),
   host: {
     read: (name, value) => call("read", { name, value }),
     write: (name, value) => call("write", { name, value }),

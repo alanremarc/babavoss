@@ -20,6 +20,8 @@ The built-in project's internal scope is `project`. Its URL uses the checkout na
 
 The [registry](../../host/internal/adapters/outbound/local/apps.go) discovers folders `<package>/babas/<name>/` that hold a `main.tsx` or an `index.html`. A baba without a title of its own is called by its folder name. The document and public assets have application-specific handles. A handle carries no authority to call the host API. Optional `views.json` supplies an ordered list of title and query pairs. An empty query selects the default. A malformed list leaves the default address available.
 
+Each project also has a local package at `.local/babas/<name>/`. The registry reads it when listing babas or resolving an address, including after startup. Its babas use the same project URLs and named views, with no tool bindings. A packaged baba already registered at that address takes precedence. Moving a local baba into a package under the same name preserves the URL once the package is loaded.
+
 ## Current operation boundary
 
 The [browser SDK](../../hud/contracts/sdk.ts) exposes `voss.invoke(name, input, version)` alongside `voss.host.read(name, input)` and `voss.host.write(name, input)`. The [player](../../hud/views/player.tsx) identifies the active caller, and the [host](../../host/internal/app/player/player.go) dispatches recognized operations. The checkout grants capabilities to specific package versions. Another registered project with a similarly named baba receives none of those grants.
