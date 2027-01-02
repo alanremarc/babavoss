@@ -44,7 +44,7 @@ done
 loopback="http://127.0.0.1:$port"
 origin="http://voss.localhost:$port"
 origin=${origin%:80}
-names=(voss babavoss skill-writer voss-install)
+names=(voss babavoss skill-writer voss-install voss-face)
 source "$scripts/https.sh"
 # Not every system knows the name.
 local_http() { curl -q --noproxy '*' --resolve "voss.localhost:$port:127.0.0.1" -s --max-time 2 "$@"; }
@@ -124,6 +124,7 @@ stage_release() {
   "$stage/voss" export-skills "$stage/skills"
   local name
   for name in "${names[@]}"; do
+    [[ "$name" == voss-face && ! -d "$stage/skills/$name" ]] && continue # Older releases
     [[ -s "$stage/skills/$name/SKILL.md" ]] || fail "Release is missing $name"
   done
   printf '%s\n' voss-1 "$port" "$skills" "$actual" > "$stage/manifest"
@@ -140,6 +141,7 @@ link_files() {
   mkdir -p "$(dirname "$unit")" "$(dirname "$launcher")" "$skills" || return 1
   if ! exists "$launcher"; then ln -s "$current/launch" "$launcher" || return 1; fi
   for name in "${names[@]}"; do
+    [[ -d "$current/skills/$name" ]] || continue
     if ! exists "$skills/$name"; then ln -s "$current/skills/$name" "$skills/$name" || return 1; fi
   done
   if ! cmp -s "$current/service" "$unit"; then cp "$current/service" "$unit" || return 1; fi
@@ -214,7 +216,7 @@ project() {
   if [[ "$1" == add ]]; then
     [[ ${3:-} == /* && -d "$3" ]] || fail "Expected an absolute project directory"
     dir=$(cd -P "$3" && pwd)
-    [[ -d "$dir/skills" || -d "$dir/.agents/skills" || -d "$dir/examples" ]] || fail "Missing skills, .agents/skills or examples directory"
+    [[ -d "$dir/skills" || -d "$dir/.agents/skills" || -d "$dir/examples" || -d "$dir/.local/babas" ]] || fail "Missing skills, .agents/skills, examples or .local/babas directory"
     mkdir -p "$data/projects"
     ! exists "$link" || fail "Scope already registered"
     ln -s "$dir" "$link"
@@ -237,7 +239,8 @@ main() {
       check_paths
       [[ -f "$unit" ]] || fail "Missing service definition"
       for name in "${names[@]}"; do
-        [[ -s "$skills/$name/SKILL.md" ]] || fail "Missing skill $name"
+        [[ "$name" == voss-face && ! -d "$current/skills/$name" ]] && continue
+        [[ -s "$skills/$name/SKILL.md" ]] || fail "Missing skill $name. Run update again to link it"
       done
       [[ -x "$launcher" ]] && registered && health || fail "Service unavailable at $origin"
       ready || fail "Check the configured HTTPS address, certificate and trust"

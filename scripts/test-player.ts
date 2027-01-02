@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path"
 import { chromium, type Response as Answer } from "playwright-core"
 import { buildTools } from "./build-tools.ts"
 import { testBrowserHome } from "./test-https.ts"
+import { testFace } from "./test-face.ts"
 
 const data = await mkdtemp(join(tmpdir(), "voss-browser-"))
 // Keep OS prompts off the developer's desktop. Only these test processes see this PATH.
@@ -251,14 +252,14 @@ const threads = join(data, "threads.sqlite")
 {
   const db = new Database(threads)
   db.run("create table projection_projects(project_id, workspace_root)")
-  db.run("create table orchestration_v2_projection_threads(thread_id, project_id, title, default_provider)")
+  db.run("create table orchestration_v2_projection_threads(thread_id, project_id, title, default_provider, deleted_at)")
   db.run("create table orchestration_v2_projection_runs(run_id, provider)")
   db.run("create table orchestration_v2_projection_nodes(node_id, started_at, completed_at)")
   db.run(
     "create table orchestration_v2_projection_turn_items(thread_id, run_id, node_id, type, status, updated_at, payload_json)"
   )
   db.run("insert into projection_projects values('p', ?)", [process.cwd()])
-  db.run("insert into orchestration_v2_projection_threads values('t', 'p', 'Port the reader', 'claudeAgent')")
+  db.run("insert into orchestration_v2_projection_threads values('t', 'p', 'Port the reader', 'claudeAgent', null)")
   const item = db.prepare(
     "insert into orchestration_v2_projection_turn_items values('t', null, null, 'command_execution', ?, ?, ?)"
   )
@@ -2580,6 +2581,7 @@ try {
     await picture.waitFor()
     assert.equal(page.url(), origin + older(4))
     assert(!previewed.withCookie, "A preview got the cookie of Voss")
+    await testFace(page, origin, films)
     assert.deepEqual(errors, [])
     console.log("Player browser checks passed")
   } catch (e) {

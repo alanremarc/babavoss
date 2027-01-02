@@ -1,0 +1,328 @@
+/* A single sheet divided into slots. Only the application inside an embedded Page owns a scroll surface. */
+.face-board,
+.face-group,
+.face-grid,
+.face-pages,
+.face-window,
+.face-embed {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: clip;
+}
+.face-board {
+  border-top: 1px solid var(--border-subtle);
+}
+.face-board [hidden] {
+  display: none !important;
+}
+.face-grid {
+  position: relative;
+}
+.face-tile {
+  position: absolute;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  border-color: var(--border);
+  container-type: size;
+}
+/* The avatar of the HUD rests here. Every other tile reaches the edge. */
+.face-tile[data-corner]:not([data-kind="baba"]) {
+  padding-bottom: 44px;
+}
+.face-tile > header,
+.face-choices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 12px 4px 18px;
+}
+.face-tile > header h2 {
+  flex: 1;
+}
+.face-controls {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.face-choices {
+  padding: 2px 12px 8px;
+}
+.face-choices > :first-child {
+  min-width: 0;
+  max-width: calc(100% - 58px);
+}
+.face-tile[data-kind="group"]:not([data-bare]) > .face-group {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+.face-pages {
+  margin: 3px 18px 10px;
+}
+.face-window {
+  position: relative;
+}
+.face-flow {
+  position: absolute;
+  inset: 0;
+  column-count: 1;
+  column-fill: auto;
+  column-gap: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.face-flow p,
+.face-flow pre {
+  orphans: 1;
+  widows: 1;
+}
+.face-flow pre {
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  font: 12px/1.55 var(--font-mono, monospace);
+  border-radius: 8px;
+  background: var(--muted);
+  user-select: text;
+}
+.face-flow dl {
+  padding-inline: 0;
+}
+.face-number {
+  margin: 0 0 8px;
+}
+.face-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.face-rows li {
+  break-inside: avoid;
+  padding: 4px 0;
+}
+.face-rows li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+.face-rows li > p {
+  margin-top: 2px;
+}
+.face-timeline {
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.face-timeline li {
+  position: relative;
+  padding: 0 0 14px 25px;
+  break-inside: avoid;
+}
+.face-timeline li:last-child {
+  padding-bottom: 0;
+}
+.face-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 18px auto -1px 8px;
+  border-left: 1px solid var(--border);
+}
+.face-timeline li:is([data-phase="now"], [data-phase="future"])::before {
+  border-left: 1px dashed var(--subtle-foreground);
+}
+.face-point {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: 2px;
+  top: 3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+[data-phase="now"] .face-point {
+  background: var(--selection);
+  border: 2px solid var(--background);
+  box-shadow: 0 0 0 1.5px var(--selection);
+}
+.face-timeline [data-phase="now"] {
+  break-after: avoid;
+}
+[data-phase="now"] .face-when {
+  color: var(--selection);
+  font-weight: 600;
+}
+[data-phase="future"] .face-point {
+  border: 1px dashed var(--subtle-foreground);
+  background: transparent;
+}
+/* What is behind takes one line for its name and its time, so the eye lands on the present. */
+.face-past {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.face-past > :last-child:not(:first-child) {
+  flex: none;
+}
+.face-detail {
+  margin-top: 2px;
+}
+@container (height < 210px) {
+  .face-number {
+    margin-bottom: 4px;
+  }
+}
+/* One mark per step, so how much is behind reads before any word does. */
+.face-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 6px;
+}
+.face-strip > div {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+.face-strip i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.face-strip [data-state="done"] {
+  background: var(--subtle-foreground);
+}
+.face-strip [data-state="now"] {
+  background: var(--selection);
+}
+.face-strip [data-state="blocked"] {
+  background: var(--destructive);
+}
+.face-strip [data-state="dropped"] {
+  opacity: 0.5;
+}
+.face-agenda,
+.face-agenda ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.face-agenda li {
+  position: relative;
+  padding: 2px 0 2px 25px;
+  break-inside: avoid;
+}
+.face-agenda > li {
+  break-inside: auto;
+}
+.face-agenda ol {
+  margin: 2px 0 2px -2px;
+}
+.face-agenda ol li {
+  padding-left: 22px;
+}
+.face-agenda .face-point {
+  top: 5px;
+  border: 1px solid var(--subtle-foreground);
+  background: transparent;
+}
+.face-agenda .face-point[data-state="done"],
+.face-agenda .face-point[data-state="dropped"] {
+  border: 0;
+  background: var(--muted);
+}
+.face-agenda .face-point[data-state="now"] {
+  border: 2px solid var(--background);
+  background: var(--selection);
+  box-shadow: 0 0 0 1.5px var(--selection);
+}
+.face-agenda .face-point[data-state="blocked"] {
+  border: 0;
+  background: var(--destructive);
+  color: var(--background);
+}
+.face-diagram {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 2px 12px 10px;
+}
+.face-pager {
+  justify-content: center;
+  position: absolute;
+  inset: auto 0 0;
+  height: 30px;
+}
+.face-pages {
+  position: relative;
+}
+.face-grid > .face-pager {
+  border-top: 1px solid var(--border-subtle);
+}
+.face-embed {
+  margin: 0 6px 6px;
+  border-radius: 8px;
+}
+.face-tile figure {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  padding: 0 16px 10px;
+}
+.face-tile figure svg {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+}
+.face-tile figcaption {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.face-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  margin: auto;
+  padding: 12px;
+  color: var(--muted-foreground);
+}
+.face-board > .face-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+@container (height < 80px) {
+  .face-tile > header {
+    padding-top: 2px;
+    padding-bottom: 1px;
+  }
+  .face-pages {
+    margin-block: 0 4px;
+  }
+  .face-number {
+    font-size: var(--text-lg);
+    line-height: 1.4;
+    margin-bottom: 4px;
+  }
+}
+@container (width < 340px) {
+  .face-pages {
+    margin-inline: 12px;
+  }
+  .face-tile > header {
+    padding-inline: 12px 6px;
+  }
+}
